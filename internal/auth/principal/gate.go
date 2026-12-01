@@ -3,14 +3,14 @@ package principal
 import (
 	"context"
 	"errors"
-	"fmt"
-	"runtime/debug"
 	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // Freshness tells whether the replica's last completed change-log poll started
@@ -153,7 +153,15 @@ func (f *Flights[K, V]) Do(ctx context.Context, k K, bound time.Duration, fn fun
 	if !ok || time.Since(fl.start) >= bound {
 		fl = &flight[V]{start: time.Now(), done: make(chan struct{})}
 		f.m[k] = fl
-		go f.run(ctx, k, fl, fn)
+		// No net/http goroutine recovers a panic here: it would end the process and leave every waiter without an answer. The helper
+		// logs it with its stack and run ends the lookup with the internal error (R-ARCH-028).
+		panics.Go(observability.LoggerFrom(ctx), "a shared lookup of a principal", func() { f.run(ctx, fl, fn) }, func(err error) {
+			if err != nil {
+				var zero V
+				fl.val, fl.err = zero, errs.Wrap(err, "principal.lookup")
+			}
+			f.end(k, fl)
+		})
 	}
 	f.mu.Unlock()
 	select {
@@ -166,24 +174,21 @@ func (f *Flights[K, V]) Do(ctx context.Context, k K, bound time.Duration, fn fun
 }
 
 // run is the shared lookup. Its context keeps the values of the request that started it and not that request's end.
-func (f *Flights[K, V]) run(ctx context.Context, k K, fl *flight[V], fn func(context.Context) (V, error)) {
-	defer func() {
-		// No net/http goroutine recovers a panic here: it would end the process and leave every waiter without an answer.
-		if p := recover(); p != nil {
-			var zero V
-			fl.val, fl.err = zero, errs.E(errs.Internal, errs.CodeInternal, "The request failed.", errs.WithCause(fmt.Errorf("a shared lookup panicked: %v\n%s", p, debug.Stack())))
-		}
-		// Leave the map before the answer is out: a caller that comes after the answer starts its own lookup instead of joining one that has ended.
-		f.mu.Lock()
-		if f.m[k] == fl {
-			delete(f.m, k)
-		}
-		f.mu.Unlock()
-		close(fl.done)
-	}()
+func (f *Flights[K, V]) run(ctx context.Context, fl *flight[V], fn func(context.Context) (V, error)) {
 	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flightTimeout)
 	defer cancel()
 	fl.val, fl.err = fn(fctx)
+}
+
+// end leaves the map before the answer is out, so that a caller that comes after the answer starts its own lookup instead of joining
+// one that has ended, and releases the waiters.
+func (f *Flights[K, V]) end(k K, fl *flight[V]) {
+	f.mu.Lock()
+	if f.m[k] == fl {
+		delete(f.m, k)
+	}
+	f.mu.Unlock()
+	close(fl.done)
 }
 
 func (m *Metrics) claimMissing(provider, reason string) {

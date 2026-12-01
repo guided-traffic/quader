@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -103,8 +104,9 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 			continue
 		}
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		// A panic in a member's search, the parse of an upstream's answer included, fails the search with the internal error a
+		// handler's panic answers (R-ARCH-028); it never ends the replica.
+		panics.Go(logOf(rq), "a member search of a NuGet virtual repository", func() {
 			defer func() { <-sem }()
 			if m.Tier == formats.TierLocal {
 				t := searchTarget{key: m.Member.Name, id: m.Member.ID, admits: admits[m.Member.Name.String()]}
@@ -112,7 +114,12 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 				return
 			}
 			results[i].hits, results[i].total, results[i].err = f.searchRemote(ctx, rq, st, m, mp, admits[m.Member.Name.String()], budget)
-		}()
+		}, func(err error) {
+			if err != nil {
+				results[i].err = errs.Wrap(err, "nuget.search")
+			}
+			wg.Done()
+		})
 	}
 	wg.Wait()
 

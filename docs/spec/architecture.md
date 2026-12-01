@@ -463,7 +463,7 @@ Normative rules:
   1. Edge: `httpserver`, `api/v1`, `api/edge`, `api/dispatch`, `webui`, `formats` (the contract and the format handlers), `formathost`.
   2. Domain: `repository`, `files`, `items`, `packages`, `proxy`, `virtual`, `formatdata`, `authz`, `auth`, `jobs`, `audit`, `backup`, `journal`.
   3. Infrastructure: `meta/postgres`, `blob` (the store and its spool; the S3 client is `blob/s3`), `cluster`, `outbound`, `secrets`.
-  4. Leaf: `config`, `errs`, `buildinfo`, `observability`, `cache`, `meta`, `upstreamurl` (the one builder of an upstream address below a remote's URL, each path segment encoded once, R-REPO-025; the engine and every format use it), `backup/tables`, `backup/target` (the port of the backup target, Q-BAK-15), `tlsfiles`, `syncwrite` (the flushed write of every large local file, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-225, [storage.md](storage.md) Q-STOR-486), `textfold` (the one case fold of text: the folded columns, the folded question and the pattern of a filter, [ha-and-helm.md](ha-and-helm.md) Q-HA-511; a format and the Bastion may import it), `formats/catalog`, `formats/nuget/id`, `formats/nuget/version`, `formats/nuget/nupkg`, `formats/nuget/nuspec`, `formats/deb/control`, `formats/deb/debfile`, `formats/deb/version`, `formats/deb/index` (the Debian rule libraries: the deb822 parser and writer, the package archive reader, dpkg's version order and the index renderers, shared by the format, its data port and its jobs, Q-ARCH-383), `formats/deb/archivekeys` (the archive keyrings of Debian and Ubuntu, embedded once and read by the format's presets and the shipped trust anchors of the signatures, R-SIG-017), `formats/ansible/version`, `formats/ansible/collection`, `formats/ansible/galaxydoc`, `formats/ansible/merge` (the Ansible Galaxy rule libraries: semantic versions and their sort key, the collection archive reader, the Galaxy documents and the merge of version lists, shared by the format, its data port and the importer, R-ANS-002, R-ANS-004, R-ANS-010), `formats/npm/semver` (the version order and the dist-tag rule, shared by the format and its data port's journal replay, R-NPM-047), `formats/npm/manifest`, `formats/npm/tarball` (the manifest rules and the tarball reader, shared by the publish and the data port's description of a cached version and its README, R-NPM-050, R-NPM-051), `formats/oci/manifest` (the OCI manifest and configuration reader, shared by the push and the data port's description of a stored manifest, R-OCI-040), `formats/<id>/rows`, `auth/scope`, `auth/jws` (the compact-JWS verifier the login and the CI exchange share, Q-CI-19), `ci/reason`, `ci/claims`, `ci/subject` (the pure parts of the CI federation, Q-CI-21). Every layer may import them, and they import only each other.
+  4. Leaf: `config`, `errs`, `buildinfo`, `observability`, `cache`, `meta`, `upstreamurl` (the one builder of an upstream address below a remote's URL, each path segment encoded once, R-REPO-025; the engine and every format use it), `panics` (the one way to start a goroutine in the request path, R-ARCH-028; every format, the Bastion and the documentation site may import it), `backup/tables`, `backup/target` (the port of the backup target, Q-BAK-15), `tlsfiles`, `syncwrite` (the flushed write of every large local file, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-225, [storage.md](storage.md) Q-STOR-486), `textfold` (the one case fold of text: the folded columns, the folded question and the pattern of a filter, [ha-and-helm.md](ha-and-helm.md) Q-HA-511; a format and the Bastion may import it), `formats/catalog`, `formats/nuget/id`, `formats/nuget/version`, `formats/nuget/nupkg`, `formats/nuget/nuspec`, `formats/deb/control`, `formats/deb/debfile`, `formats/deb/version`, `formats/deb/index` (the Debian rule libraries: the deb822 parser and writer, the package archive reader, dpkg's version order and the index renderers, shared by the format, its data port and its jobs, Q-ARCH-383), `formats/deb/archivekeys` (the archive keyrings of Debian and Ubuntu, embedded once and read by the format's presets and the shipped trust anchors of the signatures, R-SIG-017), `formats/ansible/version`, `formats/ansible/collection`, `formats/ansible/galaxydoc`, `formats/ansible/merge` (the Ansible Galaxy rule libraries: semantic versions and their sort key, the collection archive reader, the Galaxy documents and the merge of version lists, shared by the format, its data port and the importer, R-ANS-002, R-ANS-004, R-ANS-010), `formats/npm/semver` (the version order and the dist-tag rule, shared by the format and its data port's journal replay, R-NPM-047), `formats/npm/manifest`, `formats/npm/tarball` (the manifest rules and the tarball reader, shared by the publish and the data port's description of a cached version and its README, R-NPM-050, R-NPM-051), `formats/oci/manifest` (the OCI manifest and configuration reader, shared by the push and the data port's description of a stored manifest, R-OCI-040), `formats/<id>/rows`, `auth/scope`, `auth/jws` (the compact-JWS verifier the login and the CI exchange share, Q-CI-19), `ci/reason`, `ci/claims`, `ci/subject` (the pure parts of the CI federation, Q-CI-21). Every layer may import them, and they import only each other.
      `formats/<id>/rows` is the values of a format's data port, shared by the format and `formatdata/<id>` (Q-ARCH-193). It is a leaf by rule, not by a
      list entry: archtest's `layerOf` gives every `internal/formats/<id>/rows` the leaf layer, and `CheckLayers` fails it when it imports anything but `errs` and
      the standard library (npm and NuGet each have one).
@@ -803,6 +803,7 @@ quader/
 │   ├── tlsfiles/                # TLS material read from PEM files and reloaded by content (leaf layer, R-ARCH-035)
 │   ├── textfold/                # the one case fold of text: Fold, Words, PrefixQuery, Pattern (leaf layer, R-HA-013, Q-HA-511)
 │   ├── upstreamurl/             # the one builder of an upstream address: Join, Dir, Path, each segment encoded once (leaf layer, R-REPO-025)
+│   ├── panics/                  # Go and Contain: every goroutine of the request path, a panic logged and contained (leaf layer, R-ARCH-028)
 │   ├── syncwrite/               # the copy of a large local write, flushed every 32 MiB (leaf layer, vulnerability-scanning.md Q-VULN-225)
 │   ├── errs/
 │   ├── observability/
@@ -5950,6 +5951,18 @@ Priority: **MVP** · Covers: quader-only
 - A panic in a format handler, a storage hook, `Rewrite`, `Merge` or a job handler is recovered. The
   request answers `500` and the job is retried. The process never crashes, and the log names the
   format and route.
+- The same holds on every goroutine a request or a format's code runs on, beyond the handler's own:
+  such a goroutine starts through `internal/panics` (`Go`, `Contain`), which logs the panic with its
+  stack and hands it back as the work's failure. A remote's fetch ends its flight with the internal
+  error that the leader and every request that joined it answer (`500`), and the flight and its
+  cross-replica lock are released as failed; a member slot of a virtual repository's merge, a probe of
+  the shadowing check and a member search fail their request the same way; a request of a mirror pass
+  is a failed attempt of its item; a rendering of package text answers its plain-text fallback.
+- In the trees that serve requests or run a format's code, a bare `go` statement fails the
+  architecture test. Left bare, each with its reason in the test's allow-list: a loop of the replica's
+  life started once at start-up, which reads no request and runs no format's code (a process that ends
+  and is restarted is safer than a replica that runs on without the loop), and a goroutine that only
+  waits on channels.
 - `GOMEMLIMIT` follows the container memory limit, as the chart sets it
   ([ha-and-helm.md](ha-and-helm.md)).
 
@@ -5958,6 +5971,12 @@ Acceptance criteria:
   RSS stays within 512 MiB of its baseline. The inputs are a `.nupkg` that expands to 10 GiB, an npm
   tarball with a 2 GiB `package.json`, a JSON document nested 100,000 deep, and a `.nuspec` with a
   DOCTYPE.
+- A format adapter that panics under a remote's fetch leaves the process running; the request that
+  led the flight and one that joined it both answer the internal error, and the flight is released.
+  The same panic in a member slot of a merge, a probe of the shadowing check, a NuGet member search or
+  a read of a NuGet registration page is the request's internal error.
+- The architecture test names a bare `go` statement added to a tree that serves requests, and an
+  allowance that names no `go` statement any more.
 
 ## Deferred
 

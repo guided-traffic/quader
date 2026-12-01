@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // CacheState is the name of the registered cache of the per-repository state: the
@@ -142,7 +143,7 @@ func (e *Engine) reloadAsync(repoID int64) {
 		return
 	}
 	e.bg.Add(1)
-	go func() {
+	panics.Go(e.log, "a reload of an upstream's state", func() {
 		defer e.bg.Done()
 		ctx, cancel := context.WithTimeout(e.base, 10*time.Second)
 		defer cancel()
@@ -152,7 +153,7 @@ func (e *Engine) reloadAsync(repoID int64) {
 			return
 		}
 		e.publishUp(repoID, st)
-	}()
+	}, nil)
 }
 
 // notifyState attaches the change of a repository's state to the transaction

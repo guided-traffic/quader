@@ -39,7 +39,7 @@ func (a *App) markupWork(reg *cache.Registry) *readme.Work {
 				Weigh: func(k string, r readme.Result) int64 { return int64(len(k) + len(r.HTML) + 32) },
 			})}
 		}
-		a.markup = readme.NewWork(readme.WorkOptions{Store: store})
+		a.markup = readme.NewWork(readme.WorkOptions{Store: store, Log: a.log.With("component", "markup")})
 	})
 	return a.markup
 }

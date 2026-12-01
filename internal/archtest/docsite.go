@@ -8,13 +8,14 @@ const (
 
 // docsSiteAllowed is the whole of this module that the public documentation site's binary may hold: the site and its renderer
 // (internal/manual with the embedded sources docs/manual and the build internal/manual/dist), the README renderer's sanitizer for
-// the operator's legal texts (internal/packages/readme), the hashed-name rule of internal/webui (standard library only; the UI's
-// bundle, internal/webui/dist, is not allowed), the TLS reloader and the version. No configuration of the product, no listener
+// the operator's legal texts (internal/packages/readme, with internal/panics, standard library only, which contains a panic of its
+// renderings, R-ARCH-028), the hashed-name rule of internal/webui (standard library only; the UI's bundle, internal/webui/dist, is not
+// allowed), the TLS reloader and the version. No configuration of the product, no listener
 // stage of it, no database, no object store, no outbound client: an internet-facing pod of text holds nothing else.
 func docsSiteAllowed() []string {
 	return []string{
 		docsSiteCmd, docsSiteRoot, "internal/manual", "internal/manual/dist", "docs/manual", "internal/packages/readme",
-		"internal/webui", "internal/tlsfiles", "internal/buildinfo",
+		"internal/panics", "internal/webui", "internal/tlsfiles", "internal/buildinfo",
 	}
 }
 

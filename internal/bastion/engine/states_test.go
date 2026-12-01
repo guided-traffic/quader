@@ -489,3 +489,17 @@ func TestR_BAS_019_AnAnonymousRequestBeforeTheFirstHandshakeIs503(t *testing.T) 
 		t.Fatalf("anonymous access off after the handshake: %d %s", w.Code, w.Body)
 	}
 }
+
+// R-ARCH-028: a fill or a refresh runs in the engine's background, outside the recovery of the request. A panic there is logged and
+// ends that work, never the role, and the drain does not wait for it. Unit tier, milliseconds, no data.
+func TestR_ARCH_028_APanicInTheEnginesBackgroundEndsThatWorkNotTheRole(t *testing.T) {
+	s := newSiteHarness(t, options{})
+	if !s.e.background(func() { panic("a fill panicked") }) {
+		t.Fatal("the background task was refused")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.e.Drain(ctx); err != nil {
+		t.Fatalf("the drain waits for a task that panicked: %v", err)
+	}
+}

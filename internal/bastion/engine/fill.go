@@ -183,6 +183,9 @@ func (r *fillRun) release() {
 func (r *fillRun) run(body io.ReadCloser, end, flightDone func()) {
 	e := r.e
 	defer r.release()
+	// A fill that ends without a state, by a panic its goroutine contains (R-ARCH-028), has failed: its callers are released with the
+	// failure after the flight ended, as fail does. After fillOK or fillFailed the call changes nothing.
+	defer r.finishWith(fillFailed)
 	defer flightDone()
 	fail := func() {
 		flightDone()

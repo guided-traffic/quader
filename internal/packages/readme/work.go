@@ -2,9 +2,12 @@ package readme
 
 import (
 	"crypto/sha256"
+	"log/slog"
 	"runtime"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // Store keeps finished renderings by a key that names everything their output depends on: what the call does, the policy and the
@@ -22,6 +25,7 @@ type Store interface {
 type Work struct {
 	slots   chan struct{}
 	store   Store
+	log     *slog.Logger
 	mu      sync.Mutex
 	flights map[string]*flight
 }
@@ -40,6 +44,8 @@ type WorkOptions struct {
 	Slots int
 	// Store keeps finished renderings; nil keeps none.
 	Store Store
+	// Log receives the panic of a rendering (R-ARCH-028); nil discards it.
+	Log *slog.Logger
 }
 
 // NewWork returns the shared state of a replica's renderers.
@@ -48,7 +54,7 @@ func NewWork(o WorkOptions) *Work {
 	if n <= 0 {
 		n = max(1, runtime.GOMAXPROCS(0)/2)
 	}
-	return &Work{slots: make(chan struct{}, n), store: o.Store, flights: map[string]*flight{}}
+	return &Work{slots: make(chan struct{}, n), store: o.Store, log: o.Log, flights: map[string]*flight{}}
 }
 
 // The kinds of call a key names.
@@ -115,18 +121,23 @@ func (w *Work) bounded(k string, timeout time.Duration, fallback func() Result, 
 		close(f.done)
 		return res
 	}
-	go func() {
-		res := job()
+	// The rendering runs on a goroutine of its own over a package's own text: a panic of the renderer on a crafted input is logged and
+	// answered and kept as the fallback, never the end of the replica (R-ARCH-028).
+	var out Result
+	panics.Go(w.log, "a rendering of package text", func() { out = job() }, func(err error) {
+		if err != nil {
+			out = fallback()
+		}
 		<-w.slots
 		w.mu.Lock()
-		f.res, f.finished = res, true
+		f.res, f.finished = out, true
 		if k != "" {
 			delete(w.flights, k)
-			w.keep(k, res)
+			w.keep(k, out)
 		}
 		w.mu.Unlock()
 		close(f.done)
-	}()
+	})
 	select {
 	case <-f.done:
 		return f.res

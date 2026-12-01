@@ -16,8 +16,11 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -556,7 +559,16 @@ func (r *epochReader) read(ctx context.Context, arrived time.Time) (Label, error
 			c = &epochCall{start: time.Now(), done: make(chan struct{})}
 			r.inflight, r.last = c, c.start
 			r.mu.Unlock()
-			go r.run(c)
+			// The read is shared by the callers that wait for it: a panic under it is their internal error (R-ARCH-028).
+			panics.Go(observability.LoggerFrom(ctx), "a shared read of the authorization epochs", func() { r.run(c) }, func(err error) {
+				if err != nil {
+					c.label, c.err = Label{}, errs.Wrap(err, "authz.epochs")
+				}
+				r.mu.Lock()
+				r.inflight = nil
+				r.mu.Unlock()
+				close(c.done)
+			})
 		} else {
 			r.mu.Unlock()
 		}
@@ -577,8 +589,4 @@ func (r *epochReader) run(c *epochCall) {
 	ctx, cancel := context.WithTimeout(r.bg, r.budget)
 	defer cancel()
 	c.label, c.err = r.src.Epochs(ctx)
-	r.mu.Lock()
-	r.inflight = nil
-	r.mu.Unlock()
-	close(c.done)
 }

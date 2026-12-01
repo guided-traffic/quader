@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -134,14 +135,20 @@ func (r *Resolver) build(ctx context.Context, c Caller, p *Plan, m Merger, ttl t
 	var wg sync.WaitGroup
 	for i, mem := range p.Members {
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		// A panic in a member's slot, the format's code of a remote member included, fails the merge with the internal error a
+		// handler's panic answers (R-ARCH-028); it never ends the replica.
+		panics.Go(r.o.Log, "a member slot of a virtual repository's merge", func() {
 			if mem.Local() {
 				r.localSlot(ctx, m, mem, d, &slots[i])
 			} else {
 				r.remoteSlot(ctx, c, p, m, mem, &slots[i])
 			}
-		}()
+		}, func(err error) {
+			if err != nil {
+				slots[i] = slot{fatal: errs.Wrap(err, "virtual.merge")}
+			}
+			wg.Done()
+		})
 	}
 	wg.Wait()
 

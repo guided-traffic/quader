@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // call sends one request of the pass through the window (R-REPO-054): it waits while a wait is in force and while the window
@@ -20,7 +21,11 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 		if err != nil {
 			return err
 		}
-		err = fn(ctx)
+		// A panic of the request, the format's code under the engine included, is a failure of the request like any other: the
+		// ticket goes back and the item fails (R-ARCH-028).
+		if perr := panics.Contain(p.log, "a request of a mirror pass", func() { err = fn(ctx) }); perr != nil {
+			err = perr
+		}
 		if err == nil {
 			p.th.success(tk)
 			return nil

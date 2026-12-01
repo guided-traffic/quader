@@ -167,6 +167,15 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
 - **Cancellation.** The fetch runs detached from the client that started it: a client that goes away stops receiving and does not stop a fetch
   others wait for (`detached`). Fetches still running 5 s before the shutdown deadline are cancelled and their flights released with `failed`,
   so waiters on other replicas take over (`Quiesce`); a draining replica leads no new cross-replica flight (`Drain`).
+- **A panic.** The flight runs on a goroutine of its own, outside the recovery of the handler. A panic of the format's code under it
+  (`Discover`, `AcceptResponse`, `PrepareFill`, `OnFill`, a document hook) on what a hostile upstream or package sent ends the flight with
+  the internal error that the leader and every waiter answer (`500`), logged with its stack; the flight and its lock are released as
+  failed, and no negative entry or circuit failure is recorded, since the upstream did not fail (`contained`, `runFlight`,
+  [panics](../../internal/panics/panics.go)). Without it one name would end the leading replica, and the next request for it the next
+  replica, until every replica of the serving tier was down. The member slots of a virtual repository's merge, the shadowing check, the
+  NuGet member searches and page reads, a mirror pass's requests and every other goroutine of the request path are held the same way; the
+  architecture test fails a bare `go` statement there ([R-ARCH-028](../spec/architecture.md#r-arch-028--resource-limits-for-untrusted-package-content)).
+  The same input still panics on every request for it: the cost is a `500` and a log line each time, never the replica.
 - **Across replicas.** The flight lock in Valkey (`cluster.FlightLock`, [R-ARCH-033](../spec/architecture.md#r-arch-033--cross-replica-request-collapsing-through-valkey-flightlock));
   a waiter repeats the checks of steps 4 to 8 after every wait and fetches without the lock after `proxy.fetch_wait_timeout_seconds` (120 s by
   default), so a stuck or foreign lock delays a request and never fails it. Without Valkey each replica fetches under its own single flight.

@@ -195,3 +195,20 @@ func TestR_UI_008_TheKeyNamesWhatDecidesTheOutput(t *testing.T) {
 		t.Fatalf("the cut is not the caller's: %v %v", cut.Truncated, again.Truncated)
 	}
 }
+
+// TestR_ARCH_028_APanickingRenderingIsTheFallback: a rendering runs on a goroutine of its own, outside the recovery of the request; a
+// renderer that panics on a crafted input answers the fallback and keeps it under the input's key, so the input is not rendered again,
+// and the slot is free for the next rendering. Unit tier, milliseconds, no data.
+func TestR_ARCH_028_APanickingRenderingIsTheFallback(t *testing.T) {
+	store := newMapStore()
+	w := NewWork(WorkOptions{Slots: 1, Store: store})
+	boom := func() Result { panic("the renderer panicked on a crafted README") }
+	if got := w.bounded("crafted", time.Second, fallbackOf("crafted"), boom); got.HTML != "plain crafted" {
+		t.Fatalf("a panicking rendering answered %q, want the fallback", got.HTML)
+	}
+	store.wait(t, "crafted", "plain crafted")
+	var runs atomic.Int32
+	if got := w.bounded("next", time.Second, fallbackOf("next"), job(&runs, "next", nil)); got.HTML != "next" {
+		t.Fatalf("the next rendering answered %q: the panic kept its slot", got.HTML)
+	}
+}

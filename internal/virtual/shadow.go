@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -126,13 +127,20 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 	var mu sync.Mutex
 	for _, x := range remotes {
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			res := r.serves(ctx, c, x, name, docPath)
+		// A panic in the probe of a remote, the format's code included, fails the check with the internal error a handler's panic
+		// answers (R-ARCH-028); it never ends the replica.
+		var res shadowResult
+		panics.Go(r.o.Log, "a probe of the shadowing check", func() {
+			res = r.serves(ctx, c, x, name, docPath)
+		}, func(err error) {
+			if err != nil {
+				res = shadowResult{err: errs.Wrap(err, "virtual.shadow")}
+			}
 			mu.Lock()
 			results[key(x)] = &res
 			mu.Unlock()
-		}()
+			wg.Done()
+		})
 	}
 	wg.Wait()
 

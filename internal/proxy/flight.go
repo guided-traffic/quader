@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // The reasons a fetch goes on without the cross-replica lock
@@ -171,7 +172,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 	for round := 0; ; round++ {
 		fl, leader := e.joinOrLead(key)
 		if leader {
-			go e.runFlight(ctx, f, key, fl, rq, st)
+			panics.Go(e.log, "a remote's fetch", func() { e.runFlight(ctx, f, key, fl, rq, st) }, nil)
 			end := e.await(ctx, fl, deadline)
 			if end == endDone {
 				return fl.res, end
@@ -207,7 +208,18 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 func (e *Engine) fetchDirect(ctx context.Context, rq Request, st *reqState) flightResult {
 	fctx, cancel := e.detached(ctx)
 	defer cancel()
-	return e.quiesced(e.fetch(fctx, rq, st, &flight{done: make(chan struct{})}))
+	return e.quiesced(e.contained(func() flightResult { return e.fetch(fctx, rq, st, &flight{done: make(chan struct{})}) }))
+}
+
+// contained runs a fetch, and the format's code under it, so that a panic there is the fetch's failure: the internal error a
+// handler's panic answers, logged with its stack (R-ARCH-028). Nothing of the fetch is recorded for it: no negative entry, no failure
+// of the circuit, since the upstream did not fail.
+func (e *Engine) contained(fetch func() flightResult) flightResult {
+	var res flightResult
+	if err := panics.Contain(e.log, "a remote's fetch", func() { res = fetch() }); err != nil {
+		return flightResult{err: errs.Wrap(err, "proxy.fetch")}
+	}
+	return res
 }
 
 // quiesced classifies the result of a flight (or of fetchDirect, which runs outside one) after Quiesce. The detached context does
@@ -253,12 +265,14 @@ func (e *Engine) detached(ctx context.Context) (context.Context, context.CancelF
 	return c, func() { stop(); cancel() }
 }
 
-// runFlight is the flight: it runs detached from the request that leads it.
+// runFlight is the flight: it runs detached from the request that leads it, on a goroutine of its own. A panic under it, the
+// format's code included, ends the flight with the internal error every waiter answers, as a handler's panic would (R-ARCH-028);
+// the flight is released all the same.
 func (e *Engine) runFlight(reqCtx context.Context, f cluster.FlightKey, key string, fl *flight, rq Request, st *reqState) {
 	ctx, cancel := e.detached(reqCtx)
 	defer cancel()
 	defer e.endFlight(key, fl)
-	fl.res = e.quiesced(e.lead(ctx, f, rq, st, fl))
+	fl.res = e.contained(func() flightResult { return e.quiesced(e.lead(ctx, f, rq, st, fl)) })
 }
 
 // lead is the cross-replica part of the protocol (R-REPO-026 steps 3 to 6): it
@@ -332,7 +346,7 @@ loop:
 	} else {
 		e.m.bypass.WithLabelValues(bypass).Inc()
 	}
-	res := e.fetch(ctx, rq, st, fl)
+	res := e.contained(func() flightResult { return e.fetch(ctx, rq, st, fl) }) // a panic releases the lock as failed
 	if hold != nil {
 		o := cluster.OutcomeFailed
 		if res.stored || res.doc != nil || res.negative || res.unrepaired {

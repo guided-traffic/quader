@@ -104,6 +104,9 @@ type Remote struct {
 	calls  []string
 	// OnProbe runs at the start of every probe; the shadowing tests use it to look at what is open.
 	OnProbe func(rc virtual.RemoteCall)
+	// OnMetadata runs at the start of every Metadata call; a test that stands for a format's code panicking on an upstream's
+	// document panics in it.
+	OnMetadata func(rc virtual.RemoteCall)
 	// MetadataErr makes Metadata fail for a repository key whatever is configured; ProbeErr and
 	// StateErr do the same for a probe and for EntryState.
 	MetadataErr, ProbeErr, StateErr map[string]error
@@ -218,6 +221,9 @@ func (f *Remote) Cached(_ context.Context, rc virtual.RemoteCall) (bool, error) 
 // Metadata implements virtual.Remotes. A caller that may not fill gets the stored document,
 // expired or not, and nothing else.
 func (f *Remote) Metadata(_ context.Context, rc virtual.RemoteCall) (*virtual.RemoteDoc, error) {
+	if f.OnMetadata != nil {
+		f.OnMetadata(rc)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.record("metadata:%s:%s:fill=%t", rc.Remote.Name.Key, rc.Path, rc.MayFill)

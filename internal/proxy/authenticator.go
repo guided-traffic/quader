@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -422,34 +423,32 @@ func (e *Engine) leadToken(ctx context.Context, repo string, key tokenKey, c *to
 	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tokenTimeout)
 	stop := context.AfterFunc(e.base, cancel)
 	e.bg.Add(1)
-	go func() {
+	// A panic of the format's code is logged with its stack by the helper and is the request's failure (R-ARCH-028).
+	panics.Go(e.log, "the token handshake of "+repo, func() {
+		c.ent, c.err = fn(bctx)
+	}, func(perr error) {
 		defer e.bg.Done()
 		defer cancel()
 		defer stop()
-		defer func() {
-			panicked := false
-			if r := recover(); r != nil {
-				panicked = true
-				e.log.Error("the token handshake of a format panicked", "repo", repo, "panic", r)
-				c.ent, c.err = tokenEntry{}, &handshakeError{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-					"The token handshake of "+repo+" failed.")}
-			}
-			e.amu.Lock()
-			if c.err == nil && e.tokens != nil && e.now().Before(c.ent.expires) {
-				// Stored without the fill rule of R-ARCH-018: the key holds the configuration version this request read, so
-				// the token is reached only under the configuration it was obtained with.
-				e.tokens.Set(key, c.ent)
-			}
-			if c.err != nil && !panicked {
-				// A failure of the service is remembered; a panic of the format's own code is no answer of the service.
-				e.rememberTokenFailure(key, c.err)
-			}
-			delete(e.acalls, key)
-			e.amu.Unlock()
-			close(c.done)
-		}()
-		c.ent, c.err = fn(bctx)
-	}()
+		panicked := perr != nil
+		if panicked {
+			c.ent, c.err = tokenEntry{}, &handshakeError{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+				"The token handshake of "+repo+" failed.")}
+		}
+		e.amu.Lock()
+		if c.err == nil && e.tokens != nil && e.now().Before(c.ent.expires) {
+			// Stored without the fill rule of R-ARCH-018: the key holds the configuration version this request read, so
+			// the token is reached only under the configuration it was obtained with.
+			e.tokens.Set(key, c.ent)
+		}
+		if c.err != nil && !panicked {
+			// A failure of the service is remembered; a panic of the format's own code is no answer of the service.
+			e.rememberTokenFailure(key, c.err)
+		}
+		delete(e.acalls, key)
+		e.amu.Unlock()
+		close(c.done)
+	})
 }
 
 // rememberTokenFailure keeps a failed token request for tokenFailHold; expired failures are dropped on the way, so the map holds only

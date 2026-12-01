@@ -95,6 +95,10 @@ func layerTable() []layerRule {
 		// The one builder of an upstream address below a remote's URL (repositories-and-proxy.md R-REPO-025): errs and the standard
 		// library only, a leaf so that the remote engine and every format's adapter encode each path segment the same way.
 		{"internal/upstreamurl", layerLeaf},
+		// The one way to run code off a request's goroutine (R-ARCH-028): the standard library only, a leaf so that the engines, the
+		// formats, the Bastion and the documentation site start their goroutines through it and a panic there is a request's 500, not
+		// the end of the process.
+		{"internal/panics", layerLeaf},
 		// The untrusted-content limits and bounded readers import only errs and the standard library. They are a leaf since
 		// the vulnerability scanning (Q-VULN-23): the OSV decoder (internal/vuln/osv, a leaf like the other pure parsers)
 		// reads the advisory archives through them, and a leaf may not import an edge package.

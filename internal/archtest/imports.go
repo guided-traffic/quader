@@ -223,6 +223,9 @@ func formatAllowed() []string {
 		// The one builder of an upstream address, a leaf: a format's remote adapter appends its segments through it, as the engine
 		// does (repositories-and-proxy.md R-REPO-025).
 		"internal/upstreamurl",
+		// The one way to start a goroutine in a format, a leaf: a panic there is the request's 500, not the end of the process
+		// (R-ARCH-028).
+		"internal/panics",
 	}
 }
 

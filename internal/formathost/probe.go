@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -145,7 +146,7 @@ func (r *remote) Probed(ctx context.Context, rq *formats.Request, p formats.Prob
 	charge := limits.FromContext(ctx)
 	dctx := context.WithoutCancel(ctx)
 	h.pr.wg.Add(1)
-	go func() {
+	panics.Go(h.o.Log, "the decision on a probe", func() {
 		defer h.pr.wg.Done()
 		defer func() { <-h.pr.sem }()
 		c, cancel := context.WithTimeout(dctx, probeDecisionTimeout)
@@ -155,7 +156,7 @@ func (r *remote) Probed(ctx context.Context, rq *formats.Request, p formats.Prob
 			h.o.Log.Warn("the decision on a probe failed; no background download starts", "repo", rq.Repo.Name.String(), "error", err)
 		}
 		h.countProbe(repo, out)
-	}()
+	}, nil)
 }
 
 // decideFor is the decision on a probe of rq's repository; for a virtual repository, on the member that serves the probe's content.

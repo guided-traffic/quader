@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/registration"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
@@ -456,11 +457,16 @@ func storedPages(ctx context.Context, rq *formats.Request, lowerID string, bound
 	for i, b := range bounds {
 		wg.Add(1)
 		sem <- struct{}{}
-		go func() {
-			defer wg.Done()
+		// A panic in a page's read fails the index with the internal error a handler's panic answers (R-ARCH-028).
+		panics.Go(logOf(rq), "a read of a NuGet registration page", func() {
 			defer func() { <-sem }()
 			docs[i], errsOf[i] = storedDocument(ctx, rq, RegistrationPagePath(lowerID, b.lower, b.upper))
-		}()
+		}, func(err error) {
+			if err != nil {
+				docs[i], errsOf[i] = nil, errs.Wrap(err, "nuget.pages")
+			}
+			wg.Done()
+		})
 	}
 	wg.Wait()
 	for i, err := range errsOf {

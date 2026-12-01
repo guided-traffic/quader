@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // End reasons of a session row (ui_session.end_reason).
@@ -368,27 +369,26 @@ func (s *Store) sharedFill(ctx context.Context, key string, fill func(context.Co
 		// The query runs on its own, with its own bound: the request that started it
 		// waits for it like the ones that join it, and stops waiting when its own
 		// context ends, without taking the others' answer with it.
-		go func() {
-			// A panic in the query would otherwise end the process, since no net/http
-			// goroutine recovers it here, and leave every waiter without an answer.
-			defer func() {
-				if p := recover(); p != nil {
-					s.log.Error("a shared session lookup panicked", "panic", p)
-					f.e, f.err = nil, errs.E(errs.Internal, errs.CodeInternal, "The session cannot be checked right now.")
-				}
-				// Leave the map before the answer is out: a request that comes after the
-				// answer starts its own query instead of joining one that has ended.
-				s.fmu.Lock()
-				if s.flights[key] == f {
-					delete(s.flights, key)
-				}
-				s.fmu.Unlock()
-				close(f.done)
-			}()
+		// A panic in the query would otherwise end the process, since no net/http
+		// goroutine recovers it here, and leave every waiter without an answer
+		// (R-ARCH-028).
+		panics.Go(s.log, "a shared session lookup", func() {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flightFillTimeout)
 			defer cancel()
 			f.e, f.err = fill(fctx, key)
-		}()
+		}, func(err error) {
+			if err != nil {
+				f.e, f.err = nil, errs.E(errs.Internal, errs.CodeInternal, "The session cannot be checked right now.")
+			}
+			// Leave the map before the answer is out: a request that comes after the
+			// answer starts its own query instead of joining one that has ended.
+			s.fmu.Lock()
+			if s.flights[key] == f {
+				delete(s.flights, key)
+			}
+			s.fmu.Unlock()
+			close(f.done)
+		})
 	}
 	s.fmu.Unlock()
 	select {

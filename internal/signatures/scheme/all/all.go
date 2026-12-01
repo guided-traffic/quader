@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/notation"
@@ -63,15 +65,17 @@ func Check(ctx context.Context, in scheme.Input, timeout time.Duration) (out sch
 		err error
 	}
 	done := make(chan answer, 1)
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				done <- answer{out: final(in, signatures.StateMalformed, signatures.ReasonContentUnreadable)}
-			}
-		}()
-		o, e := verify(ctx, in)
-		done <- answer{out: o, err: e}
-	}()
+	// The library runs on a goroutine of its own, so that the time bound can leave it; its panic is logged with its stack and is the
+	// signature's malformed state (R-ARCH-028).
+	var a answer
+	panics.Go(observability.LoggerFrom(ctx), "a signature verifier", func() {
+		a.out, a.err = verify(ctx, in)
+	}, func(err error) {
+		if err != nil {
+			a = answer{out: final(in, signatures.StateMalformed, signatures.ReasonContentUnreadable)}
+		}
+		done <- a
+	})
 	select {
 	case a := <-done:
 		if a.err != nil && !errors.Is(a.err, scheme.ErrTransient) {

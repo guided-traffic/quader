@@ -52,6 +52,9 @@ func bastionAllowed() []string {
 		"internal/syncwrite",
 		// The one case fold of text: the catalogue's search folds as the main installation's does (ha-and-helm.md Q-HA-511).
 		"internal/textfold",
+		// The one way to start a goroutine in the request path, the standard library only: a panic in a fill or a refresh
+		// of the engine is logged and contained, not the end of the role (architecture.md R-ARCH-028).
+		"internal/panics",
 	}
 }
 

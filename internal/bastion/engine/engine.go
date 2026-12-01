@@ -34,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/shared"
 	"github.com/guided-traffic/quader/internal/bastion/throughput"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // Deps is everything the engine is given. The server builds it from the configuration and runs the loops of
@@ -314,7 +315,9 @@ func (e *engine) background(f func()) bool {
 	}
 	e.wg.Add(1)
 	e.mu.Unlock()
-	go func() { defer e.wg.Done(); f() }()
+	// A fill or a refresh runs here, outside the recovery of the request: a panic is logged with its stack and ends that work, never
+	// the role (R-ARCH-028). What waits on the work is released by the work's own deferred calls (fillRun.run).
+	panics.Go(e.log, "background work of the engine", f, func(error) { e.wg.Done() })
 	return true
 }
 

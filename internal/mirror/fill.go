@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -79,12 +80,15 @@ func (p *pass) fillRound(ctx context.Context) (int, error) {
 	var wg sync.WaitGroup
 	for range p.ceiling {
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		// A panic of a request is that item's failure (call); a panic of the pass's own code ends the pass with an internal error,
+		// and its job is retried (R-ARCH-028). Neither ends the replica.
+		panics.Go(p.log, "a worker of a mirror pass", func() {
 			for name := range names {
-				p.fillPackage(ctx, name)
+				if err := panics.Contain(p.log, "the fill of a mirrored package", func() { p.fillPackage(ctx, name) }); err != nil {
+					p.fatal(&passError{code: CodeInternal, err: err})
+				}
 			}
-		}()
+		}, func(error) { wg.Done() })
 	}
 	n := p.feed(ctx, names)
 	close(names)

@@ -291,6 +291,7 @@ synthetic violation and asserts that the offending edge is named.
 | No package-level variable of map, slice, pointer or `sync.Map` type outside `cache`, `cluster`, `observability` and the start-up registries | R-ARCH-032 | `CheckPackageState` |
 | Nothing below `internal/blob` imports the Valkey client or uses a session-level advisory lock | R-STOR-046 | `CheckStorageValkey`, `CheckSourceBans` |
 | `internal/proxy` and `internal/virtual` use no `pg_advisory*` call | R-ARCH-033 | `CheckSourceBans` |
+| No bare `go` statement in the trees that serve requests or run a format's code (`GoroutineTrees`): a goroutine starts through `panics.Go`; a loop of the replica's life or a pure wait stays bare only with its reason in `GoroutineAllowed`, and an allowance that names nothing fails | R-ARCH-028 | `CheckBareGoroutines` ([goroutines.go](../../internal/archtest/goroutines.go)) |
 
 To add a package: give it a layer in `layerTable`. A package under `internal/` without a layer fails the
 test and says so. The trees `internal/archtest`, `internal/tools`, `test`, `tools`, `perf`, `web`,
