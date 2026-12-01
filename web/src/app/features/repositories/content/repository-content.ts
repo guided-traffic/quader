@@ -224,7 +224,7 @@ export class RepositoryContent {
   protected readonly upstreamName = computed<string | null>(() => {
     const url = this.upstream();
     if (!url) return null;
-    const same = (a: string): boolean => a.replace(/\/+$/, '').toLowerCase() === url.replace(/\/+$/, '').toLowerCase();
+    const same = (a: string): boolean => a.replace(/(?<!\/)\/+$/, '').toLowerCase() === url.replace(/(?<!\/)\/+$/, '').toLowerCase();
     return this.descriptor()?.upstreamPresets.find((p) => same(p.url))?.displayName ?? null;
   });
   /** The repository is disabled: the full document and the reader's view say so alike (R-REPO-010), so every reader's page knows it. */

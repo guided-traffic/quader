@@ -40,7 +40,7 @@ export class ServerAddress {
 
   private async resolve(): Promise<string | null> {
     const base = await this.repositories.baseUrl();
-    if (base) this.known = base.replace(/\/+$/, '');
+    if (base) this.known = base.replace(/(?<!\/)\/+$/, '');
     return this.known;
   }
 }

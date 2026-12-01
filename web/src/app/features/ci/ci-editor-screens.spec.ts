@@ -21,7 +21,7 @@ type Get = <A>(token: abstract new (...args: never[]) => A) => A;
 const ci = (get: Get): FakeCiApi => get(CiApi) as FakeCiApi;
 
 const b64url = (v: unknown): string =>
-  btoa(JSON.stringify(v)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  btoa(JSON.stringify(v)).replace(/\+/g, '-').replace(/\//g, '_').replace(/(?<!=)=+$/, '');
 const SIGNATURE = 'c2lnbmF0dXJlLW9mLXRoZS10b2tlbg';
 const token = (claims: unknown): string => `${b64url({ alg: 'RS256', typ: 'JWT' })}.${b64url(claims)}.${SIGNATURE}`;
 

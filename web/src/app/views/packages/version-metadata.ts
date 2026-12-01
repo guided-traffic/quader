@@ -289,7 +289,7 @@ function repositoryBase(raw: string): { readonly url: string; readonly host: 'gi
     return null;
   }
   if (u.search !== '' || u.hash !== '' || u.username !== '' || u.password !== '') return null;
-  const url = `${u.origin}${u.pathname.replace(/\/+$/, '').replace(/\.git$/, '')}`;
+  const url = `${u.origin}${u.pathname.replace(/(?<!\/)\/+$/, '').replace(/\.git$/, '')}`;
   const host = u.hostname.toLowerCase();
   if (host === 'github.com') return { url, host: 'github' };
   if (host === 'bitbucket.org') return { url, host: 'bitbucket' };

@@ -29,7 +29,7 @@ const b64url = (v: unknown): string =>
   btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v))))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
-    .replace(/=+$/, '');
+    .replace(/(?<!=)=+$/, '');
 const jwt = (claims: unknown): string => `${b64url({ alg: 'RS256', typ: 'JWT' })}.${b64url(claims)}.c2lnbmF0dXJl`;
 
 describe('The condition model (R-UI-035, R-CI-010)', () => {

@@ -51,7 +51,7 @@ export function bastionDestinations(member: readonly Schema<'RepositoryBastion'>
 /** Whether two destinations are the same deployment: the same Bastion, and the same base URL without regard to case and a trailing slash. */
 export function sameDestination(a: Destination | null, b: Destination | null): boolean {
   if (a === null || b === null) return a === b;
-  const norm = (u: string) => u.replace(/\/+$/, '').toLowerCase();
+  const norm = (u: string) => u.replace(/(?<!\/)\/+$/, '').toLowerCase();
   return a.bastion === b.bastion && norm(a.address) === norm(b.address);
 }
 
@@ -77,7 +77,7 @@ export function destinationLabel(d: Destination): string {
  */
 export function onDestination(address: string, main: string | null, d: Destination): string | null {
   if (main === null || d.address === '') return null;
-  const base = main.replace(/\/+$/, '');
+  const base = main.replace(/(?<!\/)\/+$/, '');
   if (address !== base && !address.startsWith(`${base}/`)) return null;
-  return d.address.replace(/\/+$/, '') + address.slice(base.length);
+  return d.address.replace(/(?<!\/)\/+$/, '') + address.slice(base.length);
 }

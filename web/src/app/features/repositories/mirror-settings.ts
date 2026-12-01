@@ -101,7 +101,7 @@ export function boundsMirror(pattern: string): boolean {
       prefix += c;
     }
   }
-  return prefix.replace(/^[@/]+|[@/]+$/g, '') !== '';
+  return prefix.replace(/^[@/]+|(?<![@/])[@/]+$/g, '') !== '';
 }
 
 interface NumberMember {

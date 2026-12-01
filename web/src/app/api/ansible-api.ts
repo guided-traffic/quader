@@ -62,7 +62,7 @@ export class HttpAnsibleApi extends AnsibleApi {
       // longest it lives (Q-ANS-140).
       this.tokens.revoke(issued);
     }
-    const id = (answer.task ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
+    const id = (answer.task ?? '').replace(/(?<!\/)\/+$/, '').split('/').pop() ?? '';
     return (await this.client.getJson<AnsibleImportTask>(`${repositoryUrl(ref)}/ansible/imports/${seg(id)}`)).body;
   }
 

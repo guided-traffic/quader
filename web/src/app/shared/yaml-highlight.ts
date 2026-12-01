@@ -134,7 +134,7 @@ function scan(s: string, out: YamlToken[], depth: number): number {
     } else {
       const j = plainEnd(s, i, depth > 0);
       const word = s.slice(i, j);
-      const trimmed = word.replace(/\s+$/, '');
+      const trimmed = word.replace(/(?<!\s)\s+$/, '');
       const isKey = depth > 0 && /^:(\s|$)/.test(s.slice(i + trimmed.length).replace(/^\s+/, ''));
       out.push(...(isKey ? [{ text: trimmed, kind: 'key' as const }] : withJinja(trimmed, scalarKind(trimmed))));
       push(out, word.slice(trimmed.length), 'plain');

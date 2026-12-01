@@ -281,12 +281,12 @@ export function clientAddress(
   ref: string,
 ): string {
   if (!format || !baseUrl) return '';
-  return baseUrl.replace(/\/+$/, '') + protocolPath(format, ref);
+  return baseUrl.replace(/(?<!\/)\/+$/, '') + protocolPath(format, ref);
 }
 
 /** The management API address of a path, or the path with a marker while the base URL is unknown. */
 export function apiAddress(baseUrl: string | null | undefined, path: string): string {
-  return (baseUrl ? baseUrl.replace(/\/+$/, '') : '<base URL>') + path;
+  return (baseUrl ? baseUrl.replace(/(?<!\/)\/+$/, '') : '<base URL>') + path;
 }
 
 /**

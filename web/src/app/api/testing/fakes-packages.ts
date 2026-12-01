@@ -1051,7 +1051,7 @@ export class FakeClientSetupReads extends ClientSetupReads {
     const reported = this.bastionBases[query.bastion];
     if (reported === undefined) throw notFound();
     if (reported === null) throw new ApiError(409, { code: 'bastion_base_url_unknown' }, null);
-    return (query.address ?? reported).replace(/\/+$/, '');
+    return (query.address ?? reported).replace(/(?<!\/)\/+$/, '');
   }
 
   private answer(repository: string, query: ClientSetupQuery): RawSetup {
@@ -1510,7 +1510,7 @@ function curlSetup(repository: string, query: ClientSetupQuery, mayPublish: bool
   const token =
     credentials === 'placeholder' ? '{{token}}' : credentials === 'env' ? (client === 'powershell' ? '$env:QUADER_TOKEN' : '${QUADER_TOKEN}') : null;
   const folder = query.path !== undefined && query.path.endsWith('/');
-  const clean = query.path?.replace(/^\/+|\/+$/g, '') ?? '';
+  const clean = query.path?.replace(/^\/+|(?<!\/)\/+$/g, '') ?? '';
   const target =
     query.path === undefined ? '<path>' : folder ? `${clean === '' ? '' : `${escapeFilePath(clean)}/`}<file>` : escapeFilePath(clean);
   const rawName = clean.split('/').at(-1) ?? '';

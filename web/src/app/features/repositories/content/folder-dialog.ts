@@ -71,7 +71,7 @@ export class FolderDialog {
   protected async create(): Promise<void> {
     const name = this.name()
       .trim()
-      .replace(/^\/+|\/+$/g, '');
+      .replace(/^\/+|(?<!\/)\/+$/g, '');
     if (name === '' || this.busy()) return;
     const path = this.data.parent === '' ? name : `${this.data.parent}/${name}`;
     this.busy.set(true);

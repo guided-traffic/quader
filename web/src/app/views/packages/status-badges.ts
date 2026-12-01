@@ -125,15 +125,15 @@ export function badgeSnippet(host: BadgeHost, target: BadgeTarget, check: BadgeC
  * Bastion's application (no destinations) the Bastion itself, on the origin it is served from.
  */
 export function badgeHosts(destinations: RepositoryDestinations | null, origin: string): readonly BadgeHost[] {
-  if (destinations === null) return [{ base: origin.replace(/\/+$/, ''), door: 'bastion' }];
+  if (destinations === null) return [{ base: origin.replace(/(?<!\/)\/+$/, ''), door: 'bastion' }];
   const seen = new Set<string>();
   const bastions: BadgeHost[] = [];
   for (const d of destinations.bastions) {
-    const base = d.address.replace(/\/+$/, '');
+    const base = d.address.replace(/(?<!\/)\/+$/, '');
     if (base === '' || seen.has(base.toLowerCase())) continue;
     seen.add(base.toLowerCase());
     bastions.push({ base, door: 'bastion' });
   }
   if (bastions.length > 0) return bastions;
-  return [{ base: (destinations.main ?? origin).replace(/\/+$/, ''), door: 'main' }];
+  return [{ base: (destinations.main ?? origin).replace(/(?<!\/)\/+$/, ''), door: 'main' }];
 }

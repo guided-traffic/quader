@@ -22,9 +22,9 @@ export function keyOf(title: string): string {
   return title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-+|(?<!-)-+$/g, '')
     .slice(0, 64)
-    .replace(/-+$/g, '');
+    .replace(/(?<!-)-+$/g, '');
 }
 
 /**

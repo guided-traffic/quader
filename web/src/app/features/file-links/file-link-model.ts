@@ -21,7 +21,7 @@ export function linkAddresses(link: Pick<FileLink, 'url' | 'address'>, destinati
   const out: LinkAddress[] = [];
   const seen = new Set<string>();
   for (const d of destinations?.bastions ?? []) {
-    const base = d.address.replace(/\/+$/, '');
+    const base = d.address.replace(/(?<!\/)\/+$/, '');
     if (base === '' || seen.has(base.toLowerCase())) continue;
     seen.add(base.toLowerCase());
     out.push({ label: destinationLabel(d), url: base + address, bastion: true });

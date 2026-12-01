@@ -212,7 +212,7 @@ function commandWords(
   let opensHeredoc: string | null = null;
   let endsContinued = false;
   const re = /(\s+)|(&&|\|\||[|;])|(<<-?\s*'?[A-Za-z_]+'?)|(>>?|<)|((?:"(?:[^"\\]|\\.)*"?|'[^']*'?|[^\s|;<>"'])+)/g;
-  const trimmed = line.replace(/\s+$/, '');
+  const trimmed = line.replace(/(?<!\s)\s+$/, '');
   const lastWord = trimmed.slice(trimmed.lastIndexOf(' ') + 1);
   const hasContinuation = trimmed.length > 0 && lastWord === cont;
   const body = hasContinuation ? line.slice(0, line.lastIndexOf(cont)) : line;

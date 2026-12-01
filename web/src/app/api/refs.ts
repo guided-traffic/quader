@@ -28,7 +28,7 @@ export function isFilesAddress(template: string): boolean {
  */
 export function filesAddress(origin: string, ref: string): string {
   const { project, key } = splitRef(ref);
-  return `${origin.replace(/\/+$/, '')}/files/${encodeURIComponent(project)}/${encodeURIComponent(key)}`;
+  return `${origin.replace(/(?<!\/)\/+$/, '')}/files/${encodeURIComponent(project)}/${encodeURIComponent(key)}`;
 }
 
 /** Percent-encodes every segment of a repository path and keeps the slashes. */

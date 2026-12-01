@@ -271,7 +271,7 @@ export class Login {
    */
   protected start(provider: LoginOptions['providers'][number]): void {
     const resolved = new URL(this.document.baseURI).pathname;
-    const base = (resolved.startsWith('/ui/') ? resolved : '/ui/').replace(/\/+$/, '');
+    const base = (resolved.startsWith('/ui/') ? resolved : '/ui/').replace(/(?<!\/)\/+$/, '');
     const target = new URLSearchParams({
       return_to: `${base}${safeReturnTo(this.returnTo())}`,
     });

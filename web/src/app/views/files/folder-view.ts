@@ -253,7 +253,7 @@ export class FolderView {
   /** The download address of a file: the repository's address for downloads by path and the file's path (R-REPO-002). */
   protected fileUrl(c: Child): string {
     const root = this.filesAddress();
-    return root ? `${root.replace(/\/*$/, '/')}${this.fullPath(c).split('/').map(encodeURIComponent).join('/')}` : '';
+    return root ? `${root.replace(/(?<!\/)\/*$/, '/')}${this.fullPath(c).split('/').map(encodeURIComponent).join('/')}` : '';
   }
 
   protected copyUrlLabel(c: Child): string {

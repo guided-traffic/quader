@@ -304,7 +304,7 @@ export class PolicyEditor {
 
   protected addSelector(key: string): void {
     if (!lines(this.repositories()).includes(key)) {
-      this.repositories.update((text) => (text.trim() === '' ? key : `${text.replace(/\s+$/, '')}\n${key}`));
+      this.repositories.update((text) => (text.trim() === '' ? key : `${text.replace(/(?<!\s)\s+$/, '')}\n${key}`));
     }
   }
 

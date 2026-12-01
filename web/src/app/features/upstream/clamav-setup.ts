@@ -17,7 +17,7 @@ export interface FreshclamLines {
  * guide. The token is the variable `QUADER_TOKEN`, never a value.
  */
 export function freshclamLines(address: string): FreshclamLines {
-  const trimmed = address.replace(/\/+$/, '');
+  const trimmed = address.replace(/(?<!\/)\/+$/, '');
   const at = trimmed.indexOf('://');
   return {
     plain: trimmed === '' ? '' : `PrivateMirror ${trimmed}`,
@@ -45,7 +45,7 @@ export interface FreshclamCertificate {
  * `freshclam.conf` has no option for. The files are examples; nothing of the certificate is a value of Quader.
  */
 export function freshclamCertificate(certificateAddress: string): FreshclamCertificate {
-  const trimmed = certificateAddress.replace(/\/+$/, '');
+  const trimmed = certificateAddress.replace(/(?<!\/)\/+$/, '');
   return {
     conf: `PrivateMirror ${trimmed}\n`,
     dropIn: [
@@ -68,7 +68,7 @@ export const DOWNLOAD_SCRIPT = 'update-clamav.sh';
  * names the certificate, its key and the authority, and the address of the endpoint that admits certificates.
  */
 export function plainDownload(address: string, way: 'public' | 'token' | 'certificate'): string {
-  const base = address.replace(/\/+$/, '');
+  const base = address.replace(/(?<!\/)\/+$/, '');
   const fetch: Record<typeof way, string[]> = {
     public: [`  curl -fsS -o "$db.cvd.part" "${base}/$db.cvd" && mv "$db.cvd.part" "$db.cvd"`],
     token: [

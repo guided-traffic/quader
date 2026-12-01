@@ -28,8 +28,8 @@ export function keyFromName(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^[^a-z]+/, '')
-    .replace(/-+$/, '');
-  return slug.slice(0, 32).replace(/-+$/, '');
+    .replace(/(?<!-)-+$/, '');
+  return slug.slice(0, 32).replace(/(?<!-)-+$/, '');
 }
 
 /**

@@ -293,7 +293,7 @@ export class UploadDialog {
   }
 
   private target(file: File): string {
-    const folder = this.folder().replace(/^\/+|\/+$/g, '');
+    const folder = this.folder().replace(/^\/+|(?<!\/)\/+$/g, '');
     return folder === '' ? file.name : `${folder}/${file.name}`;
   }
 

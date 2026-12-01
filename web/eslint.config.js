@@ -20,6 +20,14 @@ const restrictedSyntax = [
     selector: "Identifier[name=/^(localStorage|sessionStorage)$/]",
     message: 'R-UI-046: browser storage only through the storage wrapper.',
   },
+  {
+    // A quantified run of one kind of character at the end that is not anchored at its start (/\/+$/, /\s+$/) is tried from every
+    // position of a run that does not end the text, in time quadratic in the run's length: text a publisher writes can hold a
+    // reader's page that way. A run of any character (/#.*$/) matches from its first position and is left alone.
+    selector: "Literal[regex.pattern=/(^|\\|)(?!\\^|\\(\\?<)[^|)]*[^.|)][+*]\\$(\\||$)/]",
+    message:
+      'R-UI-001: a trailing run that is not anchored at its start is quadratic. Anchor it with a lookbehind, as (?<!\\/)\\/+$.',
+  },
 ];
 
 module.exports = defineConfig([

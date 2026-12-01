@@ -1,4 +1,4 @@
-import { ansibleDependencies, debFacts, dependencyNames, licenseLink, npmDependencies, npmFacts, nugetDependencies } from './version-metadata';
+import { ansibleDependencies, debFacts, dependencyNames, licenseLink, npmDependencies, npmFacts, nugetDependencies, nugetRepository } from './version-metadata';
 
 /*
  * What each format feeds the blocks of a version's general properties (R-UI-221): the dependency groups in the format's words, the facts
@@ -65,5 +65,18 @@ describe('The facts of a version, per format (R-UI-221)', () => {
     expect(licenseLink({ licenseUrl: 'https://licenses.nuget.org/MIT' })).toBe('https://licenses.nuget.org/MIT');
     expect(licenseLink({ licenseUrl: 'javascript:alert(1)' })).toBeNull();
     expect(licenseLink({})).toBeNull();
+  });
+
+  /*
+   * The repository address of a NuGet package is the publisher's (the nuspec's <repository url>, up to the nuspec's 1 MiB, uncut by the
+   * server). repositoryBase trims its trailing slashes with /\/+$/, which V8 matches in time quadratic in a run of slashes that does not
+   * end the path: 20,000 of them hold the page's thread about 0.6 s, 160,000 about 40 s (Node 26, Apple M1 Ultra). Every reader of the
+   * version's page runs it, an anonymous one on a public repository. Fails today.
+   */
+  it('R-UI-221 NuGet: a repository address of a long run of slashes is read in time linear in its length', () => {
+    const url = 'https://github.com/' + '/'.repeat(20_000) + 'a';
+    const start = performance.now();
+    nugetRepository({ repositoryUrl: url, repositoryBranch: 'main' });
+    expect(performance.now() - start).toBeLessThan(100);
   });
 });

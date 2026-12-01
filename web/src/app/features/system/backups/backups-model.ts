@@ -136,6 +136,6 @@ export function manualRunCommand(manualRun: BackupSummary['manualRun'], unixSeco
   const cronJob = manualRun.cronJob ?? '<cronjob>';
   const suffix = `${MANUAL_INFIX}${Math.floor(unixSeconds)}`;
   const room = Math.max(1, JOB_NAME_MAX - suffix.length);
-  const base = cronJob.length > room ? cronJob.slice(0, room).replace(/[^a-z0-9]+$/, '') : cronJob;
+  const base = cronJob.length > room ? cronJob.slice(0, room).replace(/(?<![^a-z0-9])[^a-z0-9]+$/, '') : cronJob;
   return `kubectl -n ${namespace} create job --from=cronjob/${cronJob} ${base}${suffix}`;
 }
