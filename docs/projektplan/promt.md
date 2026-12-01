@@ -1081,6 +1081,19 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     repaired, or written as a gap on the page of `docs/security/` whose mechanism has it. Rule 2 holds: the repository names
     no product as the source of a question, only the class; the collection of the product the catalog was derived from
     stays outside the checkout. The owner's order stands in for the rule of no checking agents, for this topic.
+  - **Read at 20:30: the push of 20:15 released.** `Semantic Release` succeeded; the links at a Bastion and in the screens,
+    the badges' preview and the stacked tables are out. The owner's installation is read once the images and charts are
+    built.
+  - **Landed at 20:45: `make generate-check` holds the web's generated files** (one builder, one commit): the API types
+    (`schema.d.ts`), the brand files, the badges' outlines, the banner's SVGs and the translation files, behind
+    `make web-generate` and `make web-generate-check`; where `web/node_modules` is absent the web's part is skipped with a
+    line that says so, and CI's `web` job, which has run `npm ci`, gains the step (2.3 s measured locally, not on a runner).
+    Locally `generate-check` takes about 30 s instead of 10, 26 s of it the translation files' extraction. On the merged
+    tree: build, vet, the unit run, `generate-check`, `web-generate-check`, the coverage check and links, the scan.
+    **Open, the builder's:** `npm-reference-check` runs in no CI job.
+  - **Step one of the published security fixes is done (20:45).** Three collections, each ending in questions checkable
+    in Quader's code: 40, 39 and 65 questions, from 122, about 110 and 852 fixes read (the third cut to what a repository
+    manager has: 798 left out by area, counted). Nothing is judged yet. Step two starts: checkers cut by Quader's areas.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
