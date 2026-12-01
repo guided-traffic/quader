@@ -69,7 +69,7 @@
         - cell "The public registries this installation offers to every project."
         - cell "Visibility Each registry has its own visibility."
         - cell "Repositories 14"
-      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 19 Members 2":
+      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 20 Members 2":
         - rowheader "Platform engineering platform":
           - link "Platform engineering":
             - /url: /ui/projects/platform
@@ -80,7 +80,7 @@
           - img "Public": public
           - text: Public
         - cell "Your role Developer"
-        - cell "Repositories 19"
+        - cell "Repositories 20"
         - cell "Members 2"
       - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Visibility Internal Internal Your role Owner Repositories 10 Members 2":
         - rowheader "Web frontend web-frontend":
