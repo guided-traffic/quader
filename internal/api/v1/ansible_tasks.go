@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 type ansibleTaskMessage struct {
@@ -50,13 +51,22 @@ func ansibleTaskRep(t rows.Task) ansibleTask {
 }
 
 // ListAnsibleImportTasks implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/imports (R-ANS-009): the import
-// tasks of a local Ansible Galaxy repository, newest first, optionally of one state; a virtual repository lists its deployment target's.
+// tasks of a local Ansible Galaxy repository, newest first, optionally of one state; a virtual repository lists its deployment target's
+// to a caller who may read the target, and none to any other.
 func (s *Server) ListAnsibleImportTasks(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey gen.RepoKey, _ gen.ListAnsibleImportTasksParams) {
 	store, repo, ok := s.ansibleTarget(w, r, projectKey, repoKey, true)
 	if !ok {
 		return
 	}
 	lq, err := ParseList(r, ListSpec{Filters: []string{"state", "package", "version"}, Sorts: []string{"createdAt"}, DefaultSort: "-createdAt"}, s.o.API.Config)
+	readsTarget := true
+	if err == nil && repo.Name != (qname.Repo{Project: projectKey, Key: repoKey}) {
+		readsTarget, err = s.readsRepository(r.Context(), repo.Name)
+	}
+	if err == nil && !readsTarget {
+		WritePage(w, r, MapPage(NewPage(lq, []rows.Task(nil), func(t rows.Task) []string { return []string{t.ID} }), ansibleTaskRep))
+		return
+	}
 	if err == nil && lq.After != nil && len(lq.After) != 1 {
 		err = invalidCursor()
 	}

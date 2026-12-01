@@ -106,8 +106,10 @@ refusal's notice and its "Copy report" hold the call's method and path and the a
 (integration `ansiblelocal`, a replica of the role `api` and one of the role `packages`).
 
 The import tasks are read with `read` on the repository, the tombstones are listed and cleared with `manage`. A task names the collection and the version and
-nothing else of the archive; its id is a random UUID. A virtual repository shows its deployment target's tasks only to a caller who may read the virtual
-repository. Tasks are deleted after `ansible.import_task_keep` by a task that touches no version.
+nothing else of the archive; its id is a random UUID. A virtual repository lists its deployment target's tasks only to a caller who may read the
+target too, and an empty list to a reader of the virtual repository alone (`readsRepository`, no audit event;
+`TestR_ANS_009_TheImportTasksOfADeploymentTargetNeedReadOnTheTarget`); the single task through it is guarded by its random id, which only
+the publish answered. Tasks are deleted after `ansible.import_task_keep` by a task that touches no version.
 
 A collection is deprecated as a whole through `PUT …/packages/{collection}/deprecation` (R-ANS-060, R-API-085), decided by the format as a
 publish into the collection is: deploy on the collection document's path and the ownership of the collection, on the request's index

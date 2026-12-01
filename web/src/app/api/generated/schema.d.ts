@@ -8007,7 +8007,8 @@ export interface paths {
         /**
          * List the import tasks of an Ansible Galaxy repository
          * @description The import tasks of the publishes of a local Ansible Galaxy repository, newest first (R-ANS-009), optionally of one state. A
-         *     virtual repository lists the tasks of its deployment target; a remote repository answers `405 not_applicable`. A task is kept for
+         *     virtual repository lists the tasks of its deployment target to a caller who may also read the target, and none to any other; a
+         *     remote repository answers `405 not_applicable`. A task is kept for
          *     `ansible.import_task_keep`. Needs `read` on the repository.
          */
         get: operations["listAnsibleImportTasks"];

@@ -438,6 +438,9 @@ Priority: **P1** · Covers: PKG-ANSIBLE-003
 - A task is readable with `read` on the repository whose URL the publish answered. Through a virtual repository the task is looked up in
   its deploy target at the time of the read; a task whose target has changed since is 404 (R-ANS-024). The id is a random UUID and
   unguessable; the document names the collection and the version and nothing else of the archive.
+- The list of a repository's tasks (`GET …/ansible/imports`) needs `read` on it; a virtual repository lists its deployment target's tasks
+  only to a caller who may also read the target, asked without an audit event, and an empty list to any other: the list names every
+  upload of the target, failed ones and their uploaders included, which the random id keeps out of reach for the single task.
 - Tasks are kept for `ansible.import_task_keep` (default 30 days) and then deleted by a periodic task; the version stays.
 - `404` for an unknown id; the client retries a 404 while polling (verified), so an id lost to the retention ends in the client's
   timeout, which is the reason the retention is far longer than any client's wait.

@@ -67,6 +67,20 @@ func (s *Server) ansibleTarget(w http.ResponseWriter, r *http.Request, project, 
 	return store, v, true
 }
 
+// readsRepository asks whether the caller may read a repository the path does not name (a virtual repository's deployment target), on
+// the request's index. It is a question: nothing is audited, so a screen that refreshes a list fills no audit log with refusals.
+func (s *Server) readsRepository(ctx context.Context, key qname.Repo) (bool, error) {
+	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz, key)
+	if err != nil {
+		return false, err
+	}
+	if acc == nil {
+		return false, errNoDecisionPoint()
+	}
+	readable, err := acc.Readable(ctx, []qname.Repo{key})
+	return len(readable) == 1, err
+}
+
 func ansibleAudit(r *http.Request, repo repository.Repository) rows.Audit {
 	a := ActorFrom(httpserver.PrincipalFrom(r.Context()))
 	return rows.Audit{
