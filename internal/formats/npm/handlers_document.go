@@ -316,7 +316,13 @@ func (f *Format) serveForWrite(ctx context.Context, rq *formats.Request, w http.
 	if !found || !filterOf(rq, n)(&p) {
 		return notFound()
 	}
-	body, err := document.FullDocument(&p, f.optionsOf(rq, rep, n, rq.Host.Links(rq), &p))
+	readme, err := readmeForWrite(ctx, rq, n)
+	if err != nil {
+		return err
+	}
+	opts := f.optionsOf(rq, rep, n, rq.Host.Links(rq), &p)
+	opts.OmitReadme = !readme
+	body, err := document.FullDocument(&p, opts)
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}

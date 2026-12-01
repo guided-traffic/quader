@@ -728,7 +728,9 @@ Priority: **MVP** · Covers: PKG-NPM-057
 - `GET {name}?write=true` MUST return the full document regardless of `Accept`, read from
   PostgreSQL inside the request, without `_attachments`; it carries no ETag and `Cache-Control:
   no-store` (Q-NPM-26). On a virtual repository it returns the
-  deployment target's own document (R-NPM-029). A read-modify-write client (`npm deprecate`,
+  deployment target's own document (R-NPM-029). `write=true` is the client's to set, so the README members follow R-NPM-010 as in
+  the plain read, except that a caller who may publish to the package (`deploy` on it, asked without an audit event) gets them
+  whatever its wiki answer: it sends the document back, and a document without them would drop the README. A read-modify-write client (`npm deprecate`,
   `npm unpublish`) may send its read and its write to different replicas; both see the same
   `packages.rev_seq`, because neither reads it from a replica's memory (INV-18).
 - Remote documents carry the upstream's `_rev` if any; virtual documents carry a synthetic `_rev`
@@ -802,7 +804,8 @@ Priority: **MVP** · Covers: PKG-NPM-025, PKG-NPM-029, FMT-011
   ([Q-UI-1245](../api-and-ui.md#q-ui-1245--a-version-without-documentation-opens-on-its-first-tab-with-content-and-its-readme-tab-says-so)).
 - **The README is wiki content** ([authorization.md](../authorization.md) R-AUTHZ-034). `readme` and `readmeFilename` are
   present only for a caller who may read the wiki of the repository that supplies the version `latest` points to, asked
-  through `Host.WikiReadable`; for any other caller both members are absent and the rest of the document is unchanged. The wiki content
+  through `Host.WikiReadable` (the read for a write of R-NPM-009 also to a caller who may publish to the package); for any other
+  caller both members are absent and the rest of the document is unchanged. The wiki content
   of a packument is the top-level `readme` and `readmeFilename` and the same two members of every version manifest in `versions`
   (a remote or virtual document passes the manifests of an upstream through, and a manifest may carry a `readme`; a local manifest keeps
   `readmeFilename`), and the same two members of the single-version document (`GET /<package>/<version>`, R-NPM-014), which is one such

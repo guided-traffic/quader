@@ -104,11 +104,16 @@ func (f *Format) virtualWriteDocument(ctx context.Context, rq *formats.Request, 
 	if !found || !filterOf(trq, n)(&p) {
 		return notFound()
 	}
+	readme, err := readmeForWrite(ctx, trq, n)
+	if err != nil {
+		return err
+	}
 	rep := f.replicaOf(rq.Host)
 	body, err := document.FullDocument(&p, document.Options{
 		Name: n.String(), Basename: n.Package(),
 		TarballPrefix: remote.TarballPrefix(rq.Host.Links(rq).Registry(rq.Repo.Name), n.String()),
 		Rev:           Rev(trq.RepoRef().ID, formats.PackageID(p.PackageID), formats.RevSeq(p.RevSeq)), AbbreviatedTime: rep.cfg.AbbreviatedTime,
+		OmitReadme: !readme,
 	})
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))

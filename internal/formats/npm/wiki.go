@@ -29,6 +29,21 @@ func wikiReadableOf(ctx context.Context, rq *formats.Request, n name.Name) bool 
 	return rq.Host.WikiReadable(ctx, rq, documentTarget(n, "", formats.ActionRead))
 }
 
+// readmeForWrite is the wiki answer of the read for a write (GET {name}?write=true, R-NPM-009, R-NPM-029): write=true is the client's
+// to set, so the README goes to a caller who may read the wiki, as in the plain read, or who may publish to the package, who sends
+// the document back (npm deprecate, npm unpublish) and would drop the README with a document without it. Both are questions: nothing
+// is audited.
+func readmeForWrite(ctx context.Context, rq *formats.Request, n name.Name) (bool, error) {
+	if wikiReadableOf(ctx, rq, n) {
+		return true, nil
+	}
+	ok, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionDeploy, []string{n.String()})
+	if err != nil {
+		return false, err
+	}
+	return len(ok) == 1 && ok[0], nil
+}
+
 // membersWiki answers the wiki check for every member of a virtual repository, in the order of its member list: the string is an
 // input of the validator and of the rendition key (the README comes from the member that supplies `latest`, which only the merge
 // knows), and the function answers for one member by name. A member the request cannot be made for answers no.
