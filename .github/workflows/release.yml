@@ -753,7 +753,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Install the web workspace and the browser
         timeout-minutes: 20
@@ -856,7 +856,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       # The product's ClamAV (CLAMAV_IMAGE) runs freshclam and clamscan (R-MAL-031). Its database lives in a cache whose key changes
       # once a day: a run restores the newest one and fetches the day's differences, ClamAV's network sees one whole download per
@@ -1022,7 +1022,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       # Built as the kind legs deploy it (guidedtraffic/quader:dev, VERSION=dev): they load this image from the artifact quader-image
       # instead of building the Containerfile again (Q-ARCH-522).
@@ -1090,7 +1090,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -1146,7 +1146,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: make image (for the scan)
         run: make image IMAGE=quader:scan
@@ -1247,7 +1247,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Install the pinned Trivy
         timeout-minutes: 10
@@ -1352,7 +1352,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: make integration-up
         run: make integration-up
@@ -1449,7 +1449,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: make silo-up (serve Silo over TLS and seed the buckets)
         run: make silo-up
@@ -1607,7 +1607,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       # A healthy build took 21 to 250 s in the logs of 2026-11-19 to 2026-11-23 (NuGet on GitHub-hosted runners, three at
       # once), the deletion of the hosted runner's SDKs about two minutes more; the longest retry cycle of one stalled fetch is
@@ -1735,7 +1735,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Tools on the runner
         run: |
@@ -1919,7 +1919,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: The dev profile's dependency pins and the runner architecture
         run: |
@@ -2085,7 +2085,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Load the NuGet clients image
         timeout-minutes: 10
@@ -2245,7 +2245,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Load the OCI clients images
         timeout-minutes: 10
@@ -2407,7 +2407,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Load the APT clients images
         timeout-minutes: 10
@@ -2569,7 +2569,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       # The set runs the browser journey of the documentation of collections (TestAnsibleDocsJourney, web/e2e/ansible-docs).
       - name: Set up Node.js for the browser journeys
@@ -2753,7 +2753,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Load the npm clients image
         timeout-minutes: 10
@@ -2945,7 +2945,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Load the npm clients image
         timeout-minutes: 10
@@ -3145,7 +3145,7 @@ jobs:
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_PAT }}
 
       - name: Load the npm clients image
         timeout-minutes: 10

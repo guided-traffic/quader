@@ -13702,24 +13702,19 @@ design.
 
 - **Component and subject:** the self-hosted runners and the pipeline. The subject is the organisation's secrets
   that the jobs of a pull request receive, and the host and network of a runner while a job runs.
-- **Live or dormant:** live for every pull request from a branch of this repository. GitHub passes the secrets of the
-  repository and the organisation to pull requests from the same repository, not to pull requests from forks. Whether a
-  fork's pull request reaches these runners at all depends on the repository's Actions settings, which are not in the
-  repository and are not verified here. For the jobs on GitHub-hosted runners the host-and-network part is dormant (a fresh
-  virtual machine per job that GitHub discards afterwards); their secret part stays live.
+- **Live or dormant:** live for every pull request from a branch of this repository. Those runs receive the
+  repository's secrets: the jobs `image`, `container-scan`, `integration`, `s3-conformance`, `e2e` and `e2e-npm` on the
+  self-hosted runners, and `e2e-nuget`, `e2e-ci`, `e2e-bastion` and `e2e-vuln` on GitHub-hosted runners, log in to
+  Docker Hub with `secrets.DOCKERHUB_PAT`. GitHub passes repository secrets to pull requests from the same
+  repository, not to pull requests from forks. Whether a fork's pull request reaches these runners at all depends
+  on the repository's Actions settings, which are not in the repository and are not verified here. For the jobs on
+  GitHub-hosted runners the host-and-network part is dormant (a fresh virtual machine per job that GitHub discards
+  afterwards); their secret part stays live.
   The job `sbom-generator` pulls public images anonymously and holds no secret.
-- **Narrowed on 2026-12-01:** the jobs of [release.yml](../../.github/workflows/release.yml) and
-  [performance.yml](../../.github/workflows/performance.yml) log in to Docker Hub with `secrets.DOCKERHUB_READ_TOKEN`, a token
-  that reads public repositories only (the owner's, a secret of this repository). `secrets.DOCKERHUB_PAT`, which publishes
-  the image, is named in [build.yml](../../.github/workflows/build.yml) alone, which a published release starts
-  (`TestOnlyThePublishingWorkflowHoldsTheWritingRegistryToken`). Code that a pull request brings into a test job (a changed
-  test, a dependency of an update) finds the read-only token in that job and no other.
-- **What makes it real:** a pull request can change the workflow file of its own branch, and the changed file can name any
-  secret GitHub passes to the run. Whoever can push a branch to this repository can therefore still read `DOCKERHUB_PAT` and
-  the GitHub App's key from a job, by writing them into a workflow. Secrets bound to a GitHub environment that only `main`
-  and release tags may use would close that; it is a setting of the repository and the organisation, not a file here. The
-  runners are ephemeral pods ([releasing.md](../developer/releasing.md#ci)), which bounds what a build leaves behind. What a
-  running job can reach from the pod's network is not verified here.
+- **What makes it real:** a pull request can change the workflow file or the Makefile of its own branch, and the
+  changed file runs with the secrets. Whoever can push a branch to this repository can therefore read
+  `DOCKERHUB_PAT` from a job. The runners are ephemeral pods ([releasing.md](../developer/releasing.md#ci)), which
+  bounds what a build leaves behind. What a running job can reach from the pod's network is not verified here.
 
 ### H-564 · The platform check does not show that a base backup exists or a restore works
 
