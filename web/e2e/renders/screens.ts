@@ -255,7 +255,8 @@ function filtersOpen(fill?: (drawer: Locator) => Promise<void>): Screen['walk'] 
  * and one deleted since, by name and as deleted, never by ID. The filters close by Escape, without applying.
  */
 async function* issuances(page: Page): AsyncGenerator<string> {
-  yield* filtersOpen()(page);
+  const open = filtersOpen();
+  if (open) yield* open(page);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Filters' })).toBeHidden();
   await page.locator('main quader-ci-issuance-list tbody tr td.actions button').first().click();
