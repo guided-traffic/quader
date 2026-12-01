@@ -1,0 +1,83 @@
+import looksTable from '../../../../internal/statusbadge/looks.json';
+import gradeTable from './vulnerability/grade-text.cases.json';
+import { MalwareAge, MalwareState } from '../api/malware-api';
+import { malwareSummary } from '../api/testing/fakes-malware';
+import { sampleGrade } from '../api/testing/fakes-vulnerabilities';
+import { SignatureBadgeState } from '../api/signatures-api';
+import { VulnerabilityGrade, VulnerabilitySeverityCounts } from '../api/vulnerabilities-api';
+import { signatureBadge } from '../views/signatures/signature-words';
+import { malwareMarkLook } from './malware/malware-mark';
+import { gradeText } from './vulnerability/grade-words';
+
+/*
+ * The status badges of the main installation and the Bastion are drawn in Go (internal/statusbadge) from a table of words and symbols,
+ * looks.json. This spec holds that table to the web's own functions: a word, a glyph or a tone changed here fails until the badge
+ * follows (R-VULN-055, R-MAL-043, R-SIG-079). The Go tests hold the same table to the translation source.
+ */
+
+interface LookRow {
+  readonly state: string;
+  readonly words: string;
+  readonly glyph: string;
+  readonly tone: 'ok' | 'warn' | 'bad' | 'text';
+}
+
+const looks = looksTable as unknown as { malware: LookRow[]; signature: LookRow[] };
+
+interface GradeCase {
+  readonly grade: VulnerabilityGrade['grade'];
+  readonly open: Partial<VulnerabilitySeverityCounts>;
+  readonly eosl: boolean;
+  readonly state: VulnerabilityGrade['state'];
+  readonly text: string;
+}
+
+const gradeCases = gradeTable.cases as unknown as GradeCase[];
+
+/** The member of a unit in the state a row of the table names. */
+function memberOf(state: string) {
+  const clean = (age: MalwareAge | null) => malwareSummary({ state: 'clean', age });
+  switch (state) {
+    case 'checked-current':
+    case 'checked-older':
+    case 'checked-due':
+    case 'checked-overdue':
+      return clean(state.slice('checked-'.length) as MalwareAge);
+    case 'checked':
+      return clean(null);
+    case 'malware':
+      return malwareSummary({ state: 'infected' as MalwareState });
+    case 'not-checkable':
+      return malwareSummary({ state: 'failed' as MalwareState });
+    case 'released':
+      return malwareSummary({ state: 'infected' as MalwareState, released: true });
+    default:
+      return malwareSummary({ state: 'pending' as MalwareState, age: null, waiting: null });
+  }
+}
+
+describe('The status badges speak as the web does (R-VULN-055)', () => {
+  it.each(gradeCases.map((c) => [c.text, c] as const))('R-VULN-055 R-VULN-038 the grade reads %s', (_, c) => {
+    expect(gradeText(sampleGrade(c.grade, c.open, { eosl: c.eosl, state: c.state }))).toBe(c.text);
+  });
+
+  it.each(looks.malware.map((r) => [r.state, r] as const))('R-MAL-043 R-UI-255 the malware scan in the state %s', (_, r) => {
+    const look = malwareMarkLook(memberOf(r.state));
+    const words = r.state === 'checked-overdue' ? `${look.word} · ${look.phrase}` : look.word;
+    expect({ words, glyph: look.glyph, tone: look.tone || 'text' }).toEqual({ words: r.words, glyph: r.glyph, tone: r.tone });
+  });
+
+  it.each(looks.signature.map((r) => [r.state, r] as const))('R-SIG-079 R-SIG-009 the signature in the state %s', (_, r) => {
+    const badge = signatureBadge(r.state === 'none' ? null : (r.state as SignatureBadgeState));
+    if (r.state === 'none') {
+      expect(badge).toBeNull();
+      expect(r.glyph).toBe('');
+      return;
+    }
+    expect({ words: badge!.words, glyph: badge!.icon, tone: badge!.tone === 'neutral' ? 'text' : badge!.tone }).toEqual({
+      words: r.words,
+      glyph: r.glyph,
+      tone: r.tone,
+    });
+  });
+});

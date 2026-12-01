@@ -1607,6 +1607,31 @@ dashboard.
 
 Acceptance criteria: web unit (Vitest, under a second): the empty list's text; a row of each kind.
 
+### R-SIG-079 · A public package's signature as a status badge
+Priority: **P1** · Covers: quader-only
+
+The badge **Signature** of a public package's version or a generic file, at the address of [api-and-ui.md](api-and-ui.md) R-API-087, in
+the picture of [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-055: the state of the member `signatures` an anonymous caller
+reads (R-SIG-034), in the badge's words, glyph and tone of R-SIG-035, offered in every state
+([Q-SIG-423](#q-sig-423--the-signature-has-a-status-badge-in-every-state)).
+
+| State | Words | Glyph | Tone |
+|---|---|---|---|
+| `verified_public` | **Verified · public** | `gpp_good` | ok |
+| `verified_internal` | **Verified · internal** | `gpp_good` | ok |
+| `untrusted` | **Signed · signer not trusted** | `shield` | text |
+| `invalid` | **Invalid signature** | `gpp_bad` | bad |
+| `none`, `not_checked`, `unsupported`, signatures off, Debian | **No signature** | none | text |
+| an address that names nothing public | **not found** | none | text |
+
+A signature says who signed, not that the content is safe (H-1171); the badge says no more than the badge on the version's page.
+
+Acceptance criteria: the signature states of R-VULN-055's unit tests (the approved sheet's pictures, the words against the translation
+source); Vitest ([status-badge-looks.spec.ts](../../web/src/app/shared/status-badge-looks.spec.ts)): every row is `signatureBadge`'s words,
+icon and tone, and the states without a badge have none.
+
+Built (2026-12-01, the status badges' package 1): `Signature` ([internal/statusbadge](../../internal/statusbadge/state.go)).
+
 ## Operations
 
 ### R-SIG-039 · Audit events, metrics and alerts
@@ -6790,6 +6815,19 @@ from the request's method; `serve.go` is unchanged. Tests: `TestR_SIG_064_AWrite
 `internal/signatures/gate`: a writer's `HEAD` through `Serve.Run` and through `Check` records nothing, two `GET`s one event and two counts),
 and the pusher's read in `TestR_SIG_070_ReleasesPreviewImpactAndTheAPI` (integration, area `signatures`: after the `HEAD` the replica's
 `quader_signatures_downloads_by_writer_total{reason="missing"}` has no series, after the `GET` it is 1).
+
+### Q-SIG-423 · The signature has a status badge, in every state
+
+Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 1, the research's open question 3); it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A badge **Signature** in every state, **No signature** where the product draws none (chosen) | Three checks, one address scheme | A README shows what the version page shows; the author chooses whether to embed it, the panel of package 2 offers it | A README may advertise **No signature** |
+| (b) Only while the newest version is verified | The badge vanishes otherwise | Never a negative badge | A badge that turns into **not found** when a signature goes, which reads as an error |
+| (c) None | Two checks | Smaller | The owner's malware and vulnerabilities only; a signature is the third public fact of a version |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-079.
 
 ## What this does not cover
 

@@ -78,6 +78,11 @@ func layerTable() []layerRule {
 		// repositories the product declares from the catalog. The catalog, qname and the standard library only, so that the
 		// repository model, the project service, the authorization engine and the edge read one set of names.
 		{"internal/wellknown", layerLeaf},
+		// The renderer of the status badges (api-and-ui.md R-API-087): the standard library only, a pure function of a state, so that
+		// the main installation's address and a Bastion's draw the same pictures and the Bastion imports nothing of the main installation.
+		{"internal/statusbadge", layerLeaf},
+		// The main installation's kept badges (00170): the table's one door, below the renderer it stores the pictures of.
+		{"internal/statusbadge/store", layerDomain},
 		// The rows a serve-time check decides on, read by the item lookup (R-ARCH-027): plain types, no imports. A leaf so that
 		// the item store, the format contract and the remote engine spell one type.
 		{"internal/servefacts", layerLeaf},

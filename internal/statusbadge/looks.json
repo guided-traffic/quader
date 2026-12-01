@@ -1,0 +1,44 @@
+{
+ "//": "The words and the symbol of every state of a status badge (R-VULN-055, R-MAL-043, R-SIG-079). Every word and glyph here is the web's: status-badge-looks.spec.ts holds this table to grade-words.ts, malware-mark.ts and signature-words.ts, and the Go tests to the translation source; a change there fails until this table follows.",
+ "labels": {
+  "vulnerabilities": "Vulnerabilities",
+  "malware": "Malware scan",
+  "signature": "Signature"
+ },
+ "notFound": "not found",
+ "grade": {
+  "critical": "Critical",
+  "high": "High",
+  "medium": "Medium",
+  "low": "Low",
+  "unknown": "Unknown",
+  "lowOrUnknown": "Low or Unknown",
+  "eosl": "OS end of life",
+  "clean": "no known vulnerabilities",
+  "states": {
+   "checked": "Checked",
+   "pending": "Not checked yet",
+   "not_checked": "Not checked",
+   "not_an_image": "Not an image",
+   "format_not_scanned": "Not scanned"
+  }
+ },
+ "malware": [
+  {"state": "checked-current", "words": "Checked", "glyph": "verified_user", "tone": "ok"},
+  {"state": "checked-older", "words": "Checked", "glyph": "verified_user", "tone": "ok"},
+  {"state": "checked-due", "words": "Checked", "glyph": "verified_user", "tone": "ok"},
+  {"state": "checked-overdue", "words": "Checked · recheck overdue", "glyph": "gpp_maybe", "tone": "warn"},
+  {"state": "checked", "words": "Checked", "glyph": "shield", "tone": "text"},
+  {"state": "malware", "words": "Malware", "glyph": "bug_report", "tone": "bad"},
+  {"state": "not-checkable", "words": "Not checkable", "glyph": "help_outline", "tone": "warn"},
+  {"state": "unchecked", "words": "Unchecked", "glyph": "hourglass_empty", "tone": "text"},
+  {"state": "released", "words": "Released", "glyph": "lock_open", "tone": "text"}
+ ],
+ "signature": [
+  {"state": "verified_public", "words": "Verified · public", "glyph": "gpp_good", "tone": "ok"},
+  {"state": "verified_internal", "words": "Verified · internal", "glyph": "gpp_good", "tone": "ok"},
+  {"state": "untrusted", "words": "Signed · signer not trusted", "glyph": "shield", "tone": "text"},
+  {"state": "invalid", "words": "Invalid signature", "glyph": "gpp_bad", "tone": "bad"},
+  {"state": "none", "words": "No signature", "glyph": "", "tone": "text"}
+ ]
+}

@@ -261,8 +261,10 @@ image-marked: ## Build IMAGE_MARKED: make image with the second UI bundle (UI_BU
 ##@ Code generation
 
 .PHONY: generate
-generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list)
+generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list), then draw the status badges' outlines from the web workspace's fonts
 	go generate $(PKGS)
+	@if [ -d web/node_modules/opentype.js ]; then cd web && node scripts/status-badge-drawing.mjs; \
+	  else echo "generate: web/node_modules is not installed, so internal/statusbadge/drawing.json is not drawn again (TestR_VULN_055_EveryGlyphOfTheTableIsDrawn holds its glyphs and font versions)"; fi
 
 .PHONY: shipped-anchors
 shipped-anchors: ## Refresh the release's snapshot of the public Sigstore TUF repository (trusted_root.json, npm's keys, the TUF metadata) into internal/signatures/shipped/data (R-SIG-017; needs the network; commit the result)

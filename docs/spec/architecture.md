@@ -739,6 +739,7 @@ quader/
 │   ├── repository/              # model, snapshot, CleanPath, classification, routing of virtual repositories (members, claims, pins)
 │   ├── wellknown/               # the built-in project upstream: its names, the states of its repositories, the declarations from the catalog (leaf layer, R-REPO-066)
 │   ├── scanreport/              # a scanner replica's report of itself: route, body, bounds, the sending loop (leaf layer, R-OPS-048)
+│   ├── statusbadge/             # the status badges' pictures, a pure function of a state, and the class of a check by dates (leaf layer, R-API-087)
 │   ├── items/                   # the item store: spool, the one commit, stat, open, listing rows, subtree delete, statistics; no authz (Q-ARCH-207)
 │   ├── files/                   # the generic layer: decides on the request's index, resolves and admits, over items (R-STOR-007 to R-STOR-018, Q-ARCH-206)
 │   ├── formats/                 # contract (Format, Host), registry
