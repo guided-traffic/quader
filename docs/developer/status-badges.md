@@ -34,7 +34,7 @@ flowchart LR
 | [internal/statusbadge/looks.json](../../internal/statusbadge/looks.json) | The labels, the grade's words, every malware and signature state's words, glyph and tone; edited by hand, held to the web by tests |
 | [internal/statusbadge/drawing.json](../../internal/statusbadge/drawing.json) | Generated: the wall, the crest, its gradients and rim, the colours, the letters and the glyph outlines |
 | [internal/statusbadge/verdana.json](../../internal/statusbadge/verdana.json) | Generated once with `--verdana <Verdana.ttf>`: the advance widths of the badge's characters |
-| [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170): one row per address, its three pictures and the fingerprint of its states |
+| [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170): one row per address, its three pictures and the fingerprint of its states. Its rows go with their repository (the key cascades), and the purge of a retired repository of the project `upstream` deletes them with the content (00171, R-REPO-067) |
 | [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the row, the first request's live read; the job's live read (`WithBadgeSink`) |
 | [internal/app/wire_status_badges.go](../../internal/app/wire_status_badges.go) | The area: the store, the cache where the API is served, the job `status-badges` and its trigger where jobs are claimed |
 | [web/scripts/status-badge-drawing.mjs](../../web/scripts/status-badge-drawing.mjs) | The drawing's generator |
