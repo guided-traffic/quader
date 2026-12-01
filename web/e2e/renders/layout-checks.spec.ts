@@ -1086,6 +1086,29 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(only(own, 'column-lines'), describe(own)).toEqual([]);
   });
 
+  test('R-UI-277 tables of the same first columns that name no group, or two groups, are found though their lines meet', async ({ page }) => {
+    // The same widths in both, as equally wide values give tables of no group: lines that meet by luck.
+    const shared = ['200px', '400px', '200px'];
+    const api = roleTable('api', 'node-a', shared);
+    const worker = roleTable('worker', 'n1', shared);
+    const ungrouped = (html: string): string => html.replace(' data-table-group="replicas"', '');
+    const none = await check(page, `<div style="inline-size:1000px">${ungrouped(api)}${ungrouped(worker)}</div>`, '', true);
+    expect(
+      only(none, 'column-lines').map((f) => `${f.text}: ${f.detail}`),
+      describe(none),
+    ).toEqual(['Replicas of worker: its columns read the same as the table above\'s, but the two are in no group: name one group for both (R-UI-277)']);
+    const two = await check(page, `<div style="inline-size:1000px">${api}${worker.replace('"replicas"', '"workers"')}</div>`, '', true);
+    expect(
+      only(two, 'column-lines').map((f) => f.detail),
+      describe(two),
+    ).toEqual([
+      'its columns read the same as the table above\'s, but the two are in the group replicas and the group workers: name one group for both (R-UI-277)',
+    ]);
+    // One group: the lines meet and nothing is found.
+    const one = await check(page, `<div style="inline-size:1000px">${api}${worker}</div>`, '', true);
+    expect(only(one, 'column-lines'), describe(one)).toEqual([]);
+  });
+
   test('R-UI-277 tables whose headers differ are not compared, and a sort arrow does not make a column another', async ({ page }) => {
     const found = await check(
       page,

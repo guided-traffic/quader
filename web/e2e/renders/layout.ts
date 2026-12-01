@@ -1744,7 +1744,9 @@ export function layoutFindings(): LayoutFinding[] {
   // of a stacked list stands by that list's rules and is not compared, nor is one its group marks as laid out alone (`data-lines-own`:
   // the group's tables do not fit their shared lines into the narrowest room); one that shares its lines only with the tables of its
   // own columns (`data-lines-columns`) is compared only with tables whose headers read the same throughout.
-  const lineTables: { host: Element; context: string; starts: number[]; labels: string[]; columnsOnly: boolean }[] = [];
+  // Two such tables that do not name one group (`data-table-group`) are found whatever their widths: tables of no group line up only
+  // while their values happen to be equally wide, so a check of the positions alone saw them only with unlucky data.
+  const lineTables: { host: Element; context: string; starts: number[]; labels: string[]; columnsOnly: boolean; group: string }[] = [];
   const headWords = (th: Element): string => {
     const words: string[] = [];
     const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
@@ -1770,6 +1772,7 @@ export function layoutFindings(): LayoutFinding[] {
       labels: heads.map(headWords),
       starts: heads.map((th) => th.getBoundingClientRect().left),
       columnsOnly: host.hasAttribute('data-lines-columns'),
+      group: host.getAttribute('data-table-group') ?? '',
     });
   }
   lineTables.forEach((other, k) => {
@@ -1778,7 +1781,19 @@ export function layoutFindings(): LayoutFinding[] {
       let n = 0;
       while (n < first.labels.length && first.labels[n] === other.labels[n]) n++;
       const same = n === first.labels.length && n === other.labels.length;
-      if (n < 2 || ((first.columnsOnly || other.columnsOnly) && !same)) continue;
+      if (n < 2) continue;
+      if (!other.group || other.group !== first.group) {
+        const groups = [first, other].map((t) => (t.group ? `the group ${t.group}` : 'no group'));
+        add(
+          'column-lines',
+          other.host,
+          other.host.querySelector('caption')?.textContent ?? '',
+          `its ${same ? 'columns read' : `first ${n} columns read`} the same as the table above's, but the two are in ` +
+            `${groups[0] === groups[1] ? groups[0] : `${groups[0]} and ${groups[1]}`}: name one group for both (R-UI-277)`,
+        );
+        return;
+      }
+      if ((first.columnsOnly || other.columnsOnly) && !same) continue;
       // The first column starts where its table does: a table in an indented section starts further right by design. The column after
       // the shared ones starts where the last of them ends.
       const upto = Math.min(n + 1, first.starts.length, other.starts.length);
@@ -1790,7 +1805,7 @@ export function layoutFindings(): LayoutFinding[] {
         other.host.querySelector('caption')?.textContent ?? '',
         `column ${at + 1} (${other.labels[at] || 'unnamed'}) starts at ${Math.round(other.starts[at]!)} px, in the table above whose ` +
           `${same ? 'columns read the same' : `first ${n} columns read the same`} at ${Math.round(first.starts[at]!)} px: the tables ` +
-          `share no column lines (group them, R-UI-277)`,
+          `share no column lines though they are in one group (R-UI-277)`,
       );
       return;
     }
