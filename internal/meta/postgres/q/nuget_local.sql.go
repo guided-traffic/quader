@@ -341,7 +341,7 @@ type NuGetSearchFieldsPendingRow struct {
 	Metadata   json.RawMessage
 }
 
-// The versions stored without search_fields (before migration 00172, or emptied by 00174): the migration Job's fill (TextFolds,
+// The versions stored without search_fields (before migration 00172, or emptied by 00176): the migration Job's fill (TextFolds,
 // Q-HA-511) folds the words of their ID as published and of their metadata in Go and writes search_doc and search_fields with
 // NuGetSearchFieldsSet. At most max_rows.
 func (q *Queries) NuGetSearchFieldsPending(ctx context.Context, maxRows int32) ([]NuGetSearchFieldsPendingRow, error) {

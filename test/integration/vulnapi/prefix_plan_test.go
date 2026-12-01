@@ -12,7 +12,7 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_VULN_028_ThePackagePrefixReadsItsIndex: the prefix filter compares the folded prefix with package_fold (migration 00173,
+// TestR_VULN_028_ThePackagePrefixReadsItsIndex: the prefix filter compares the folded prefix with package_fold (migration 00175,
 // Q-HA-511) and reads vuln_finding_package_fold for it, as it read vuln_finding_package with the lower-cased prefix before: the
 // statements of the scope, the list and the count, planned for their values (the plan a statement sent with its values gets), with
 // enable_seqscan off, on 3,000 findings of which one matches. The rows are written by SQL and folded by the fill of `quader migrate`.

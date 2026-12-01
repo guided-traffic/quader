@@ -12,7 +12,7 @@ import (
 // Q-HA-511), which the prefix and text filters of the lists compare (R-VULN-020). Every writer of a finding stores it.
 func PackageFold(name string) string { return textfold.Fold(name) }
 
-// FillFolds writes package_fold of at most limit findings stored without it (before migration 00173, or by a replica of an older
+// FillFolds writes package_fold of at most limit findings stored without it (before migration 00175, or by a replica of an older
 // release) and returns how many it wrote: the migration Job calls it until it returns fewer than limit (app.TextFolds, Q-HA-511).
 func FillFolds(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	qs, err := queries(tx)

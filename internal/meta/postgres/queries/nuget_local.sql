@@ -31,7 +31,7 @@ VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(repository_id)::bigint, sqlc.arg(
         sqlc.arg(origin)::text, NULLIF(sqlc.arg(search_fields)::text, '')::jsonb);
 
 -- name: NuGetSearchFieldsPending :many
--- The versions stored without search_fields (before migration 00172, or emptied by 00174): the migration Job's fill (TextFolds,
+-- The versions stored without search_fields (before migration 00172, or emptied by 00176): the migration Job's fill (TextFolds,
 -- Q-HA-511) folds the words of their ID as published and of their metadata in Go and writes search_doc and search_fields with
 -- NuGetSearchFieldsSet. At most max_rows.
 SELECT version_id, declared_id, metadata FROM nuget_version WHERE search_fields IS NULL ORDER BY version_id LIMIT sqlc.arg(max_rows)::int;

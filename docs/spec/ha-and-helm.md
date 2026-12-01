@@ -13756,7 +13756,7 @@ umlaut the composed one. Cost: `strasse` does not find `Straße`, and `istanbul`
 R-ANS-036 and R-ANS-057 ([ansible.md](formats/ansible.md)), R-NUGET-010 ([nuget.md](formats/nuget.md), Q-NUGET-18), R-AUTH-007
 ([identity-and-authentication.md](identity-and-authentication.md)), R-VULN-020 ([vulnerability-scanning.md](vulnerability-scanning.md)). Code: [textfold.go](../../internal/textfold/textfold.go), migrations
 [00172_case_fold.sql](../../internal/meta/postgres/migrations/00172_case_fold.sql) and
-[00173_vuln_finding_package_fold.sql](../../internal/meta/postgres/migrations/00173_vuln_finding_package_fold.sql) (the vulnerability
+[00175_vuln_finding_package_fold.sql](../../internal/meta/postgres/migrations/00175_vuln_finding_package_fold.sql) (the vulnerability
 lists' filters, R-VULN-020). Tests: `TestR_HA_013_FoldFoldsCaseOnceTheSameForEveryScript`,
 `TestR_HA_013_FoldIsTheEquivalenceOfSimpleCaseFolding`, `TestR_HA_013_WordsAreTheRunsOfLettersAndDigitsOfTheFoldedText`,
 `TestR_HA_013_PatternMatchesEveryCaseOfTheQuestion` ([textfold_test.go](../../internal/textfold/textfold_test.go), unit, 0.03 s);
