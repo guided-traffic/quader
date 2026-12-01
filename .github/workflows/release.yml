@@ -350,7 +350,8 @@ jobs:
             echo '```'
           } >> "${GITHUB_STEP_SUMMARY}"
 
-  # The generated code (sqlc, oapi-codegen, the config schema) regenerated and compared with the tree.
+  # The generated code (sqlc, oapi-codegen, the config schema) regenerated and compared with the tree. Without Node.js here,
+  # make generate-check leaves the web workspace's generated files out; the job web checks them.
   generate:
     name: generate
     runs-on: self-hosted
@@ -589,6 +590,12 @@ jobs:
       # location note fail here instead of drifting.
       - name: make web-i18n-check (the translation files against a fresh extraction)
         run: make web-i18n-check
+
+      # The web workspace's generated files (the API's TypeScript types, the brand files, the status badges' outlines, the README
+      # banner's SVGs) against a fresh generation: the job generate has no Node.js, so make generate-check leaves them out there.
+      # About two seconds, no network.
+      - name: make web-generate-check (the web's generated files against a fresh generation)
+        run: make web-generate-check
 
       # The JUnit report of the Angular unit tests (angular.json), the evidence of the R-UI requirements the specs name.
       - name: Upload the Vitest JUnit report

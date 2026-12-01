@@ -260,21 +260,40 @@ image-marked: ## Build IMAGE_MARKED: make image with the second UI bundle (UI_BU
 
 ##@ Code generation
 
+# What the web workspace's generators write (web/scripts/generate.mjs). Without web/node_modules, generate and generate-check leave
+# them and the translation files out and say so, so a Go-only checkout needs no npm ci: the CI job generate has no Node.js, and
+# the job web, which has, runs web-generate-check and web-i18n-check.
+WEB_GENERATED := web/src/app/api/generated web/public/brand web/public/favicon.svg web/public/favicon.ico web/src/bastion/public \
+	web/src/app/shared/brand/mark-geometry.ts internal/statusbadge/drawing.json docs/images/banner-light.svg docs/images/banner-dark.svg
+
 .PHONY: generate
-generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list), then draw the status badges' outlines from the web workspace's fonts
+generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list), then web-generate when web/node_modules is installed
 	go generate $(PKGS)
-	@if [ -d web/node_modules/opentype.js ]; then cd web && node scripts/status-badge-drawing.mjs; \
-	  else echo "generate: web/node_modules is not installed, so internal/statusbadge/drawing.json is not drawn again (TestR_VULN_055_EveryGlyphOfTheTableIsDrawn holds its glyphs and font versions)"; fi
+	@if [ -d web/node_modules ]; then $(MAKE) --no-print-directory web-generate; \
+	  else echo "generate: web/node_modules is not installed, so the web's generated files are not written: run make web-ci, then make generate"; fi
+
+.PHONY: web-generate
+web-generate: ## The web workspace's generators: the API's TypeScript types, the brand files, the status badges' outlines, the README banner's SVGs (after web-ci; web/scripts/generate.mjs)
+	cd web && node scripts/generate.mjs
+
+.PHONY: web-generate-check
+web-generate-check: web-generate ## web-generate, then fail when its files differ from the committed ones (after web-ci; CI: web)
+	git diff --exit-code -- $(WEB_GENERATED)
+	@untracked="$$(git ls-files --others --exclude-standard -- $(WEB_GENERATED))"; \
+	  if [ -n "$$untracked" ]; then echo "generated files are not committed:"; echo "$$untracked"; exit 1; fi
 
 .PHONY: shipped-anchors
 shipped-anchors: ## Refresh the release's snapshot of the public Sigstore TUF repository (trusted_root.json, npm's keys, the TUF metadata) into internal/signatures/shipped/data (R-SIG-017; needs the network; commit the result)
 	go run ./internal/tools/shippedanchors -out internal/signatures/shipped/data
 
 .PHONY: generate-check
-generate-check: generate ## Generate, then fail when the tree differs from the committed files (CI: E0.1)
+generate-check: generate ## Generate, then fail when the tree differs from the committed files; with web/node_modules also the translation files (web-i18n-check) (CI: generate, the web's part in web)
 	git diff --exit-code
-	@untracked="$$(git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$|^docs/manual/reference/' || true)"; \
+	@untracked="$$( { git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$|^docs/manual/reference/'; \
+	  git ls-files --others --exclude-standard -- $(WEB_GENERATED); } || true)"; \
 	  if [ -n "$$untracked" ]; then echo "generated files are not committed:"; echo "$$untracked"; exit 1; fi
+	@if [ -d web/node_modules ]; then $(MAKE) --no-print-directory web-i18n-check; \
+	  else echo "generate-check: web/node_modules is not installed, so the web's generated files and translation files were not checked: run make web-ci, then make generate-check (CI: the job web checks them)"; fi
 
 ##@ Quality
 

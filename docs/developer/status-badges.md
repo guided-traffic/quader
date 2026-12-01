@@ -48,8 +48,8 @@ flowchart LR
 ## The drawing and where it comes from
 
 `make generate` runs the generator after `go generate` when `web/node_modules` is installed, and `make generate-check` holds the output
-fresh. Without the packages (the CI job `generate`) it draws nothing; `TestR_VULN_055_EveryGlyphOfTheTableIsDrawn` then holds the drawing to
-the glyphs looks.json names and to the font versions `web/package-lock.json` pins, so a font that moved fails the unit tests.
+fresh (CI: the job `web`, [generated files](build-and-test.md#generated-files)). `TestR_VULN_055_EveryGlyphOfTheTableIsDrawn` also holds the
+drawing to the glyphs looks.json names and to the font versions `web/package-lock.json` pins, so a font that moved fails the unit tests.
 
 | Data | Source | Licence |
 |---|---|---|

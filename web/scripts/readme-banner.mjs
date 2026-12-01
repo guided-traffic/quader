@@ -2,7 +2,8 @@
 //   docs/images/banner-light.svg, banner-dark.svg   the banner, one per colour scheme, every letter an outline
 //   docs/images/banner-light.png, banner-dark.png   the same, 2560 x 640, rendered by Playwright's Chromium
 // The README shows the one of the reader's scheme with a <picture>. `make readme-banner` then runs oxipng over the PNGs
-// (lossless), so the committed PNGs are this script's pixels in fewer bytes.
+// (lossless), so the committed PNGs are this script's pixels in fewer bytes. `--svg-only` writes the SVGs alone, without a
+// browser: `make generate` runs it so, and `make generate-check` holds the SVGs to their sources (a PNG is the platform's pixels).
 //
 // The mark is read from public/brand/quader-mark.svg, which scripts/brand-logo.mjs writes from the owner's coordinates, so the
 // banner shows the mark the web application shows. The name and the slogan are outlined from Inter of @fontsource/inter (the
@@ -13,7 +14,6 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import opentype from 'opentype.js';
-import { chromium } from '@playwright/test';
 
 const webDir = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const outDir = join(webDir, '..', 'docs', 'images');
@@ -123,6 +123,11 @@ if (slogan.right > RIGHT_LIMIT || name.right > RIGHT_LIMIT) {
 }
 
 mkdirSync(outDir, { recursive: true });
+if (process.argv.includes('--svg-only')) {
+  for (const scheme of Object.keys(SCHEMES)) writeFileSync(join(outDir, `banner-${scheme}.svg`), banner(scheme, stones, name, slogan));
+  process.exit(0);
+}
+const { chromium } = await import('@playwright/test');
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });

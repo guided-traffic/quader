@@ -30,8 +30,9 @@ It also runs [check-pins.sh](../../tools/sbom-generator/check-pins.sh), which ke
 | Target | What it does |
 |---|---|
 | `build` | `CGO_ENABLED=0 go build -trimpath` into `bin/quader`, with version, commit and date set through `-ldflags` in [internal/buildinfo](../../internal/buildinfo) |
-| `generate` | `go generate` over every package: the configuration schemas, sqlc, oapi-codegen, and the documentation's generated reference and typed page list ([manual.md](manual.md#the-generated-reference)) |
-| `generate-check` | `generate`, then `git diff --exit-code` and a check for untracked generated files (E0.1); a stale page of the documentation's reference fails it |
+| `generate` | `go generate` over every package: the configuration schemas, sqlc, oapi-codegen, and the documentation's generated reference and typed page list ([manual.md](manual.md#the-generated-reference)); then `web-generate` when `web/node_modules` is installed |
+| `generate-check` | `generate`, then `git diff --exit-code`, a check for untracked generated files and, with `web/node_modules`, `web-i18n-check`: every file of [Generated files](#generated-files) against a fresh generation (about 10 s without the web's part, 31 s with it, most of it the translation extraction). Without `web/node_modules` it checks the Go side alone and prints a line that says so: a Go-only checkout needs no `npm ci`, and CI's job `web` checks the rest |
+| `web-generate`, `web-generate-check` | The web workspace's generators ([generate.mjs](../../web/scripts/generate.mjs), about 2 s, no network, no browser), after a check that `node_modules` holds their packages at the lock file's versions (else: run `make web-ci`); `web-generate-check` then diffs their files alone (CI: the job `web`) |
 | `lint` | pinned golangci-lint over `./...` with the build tags `integration`, `e2e`, `compat` and `chart`, so every test tier is linted (configuration in [.golangci.yml](../../.golangci.yml)), then `go vet`. Its one time limit is `LINT_TIMEOUT` (default 20 minutes; `.golangci.yml` sets none, and golangci-lint v2 has none by default): the CI job took 2.2 to 2.6 minutes, a development machine at a load of 70 more than ten, and 20 stays below the lint job's 25, so a hung run there ends with the linter's own message. It runs with `--allow-serial-runners`: a second golangci-lint on the machine (another worktree, `make gosec`) waits for the lock of the first instead of ending at once with "parallel golangci-lint is running", and make says so before it starts (`LINT_WAIT`, which looks for a process of the pinned binary under `.bin`, never a shell whose command names a run). A run started with `--allow-parallel-runners` takes no lock, so one beside it does not wait. Its cache is the checkout's own, `LINT_CACHE` ([below](#the-lints-cache)) |
 | `gosec` | the same golangci-lint with only gosec enabled, with the same limit and the same wait (CI: GoSec Security Scan) |
 | `vuln` | pinned govulncheck over `./...` |
@@ -81,6 +82,23 @@ It also runs [check-pins.sh](../../tools/sbom-generator/check-pins.sh), which ke
 | `readme-banner` | draws the README's banner into `docs/images` with [web/scripts/readme-banner.mjs](../../web/scripts/readme-banner.mjs) and recompresses its PNGs losslessly with oxipng, fetched into `.bin` at `OXIPNG_VERSION` of [tools/versions.env](../../tools/versions.env) and checked against the SHA-256 of the platform ([design-language.md](design-language.md#logo)) |
 | `trivy`, `trivy-dir` | takes the analyser's binary out of `TRIVY_IMAGE` of [tools/versions.env](../../tools/versions.env) (the image the chart's init container copies into every scanner pod, [R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod)): `docker create --platform linux/<arch>` by the index digest, `docker cp` of `/usr/local/bin/trivy` into `.bin/trivy-<tag>-<12 hex of the digest>/`, and a check that the copy says the pin's tag; Linux only (amd64, arm64), on macOS it refuses with a message that names the image, which then runs as `docker run --rm <TRIVY_IMAGE> …`. `trivy-dir` prints the directory, which the container scan job puts on `PATH`, so the scan of the release image runs the scanner's own analyser |
 | `dev-up`, `dev-down`, `dev-failover`, `dev-valkey-failover`, `dev-valkey-kill`, `dev-valkey-outage` (`DURATION=60s`), `dev-drain`, `dev-valkey-stop`, `dev-valkey-start`, `e2e` | call `deploy/dev/<name>.sh` (`up`, `down`, `failover`, `valkey-failover`, `valkey-kill`, `valkey-outage`, `valkey-stop`, `valkey-start`, `drain`, `e2e`); the Valkey scripts are in [deploy/dev/](../../deploy/dev/); the other scripts of the list were not checked in this pass |
+
+### Generated files
+
+Every generated file is committed and something regenerates and compares it. `make generate-check` holds the first two groups
+before a change lands; the web's group only where `web/node_modules` is installed (the generators' packages at the lock file's
+versions, else it fails with `make web-ci`).
+
+| Files | Generator | Held by |
+|---|---|---|
+| `internal/api/v1/openapi.yaml`, `internal/api/v1/gen/`, `internal/meta/postgres/q/`, `internal/config/schema.json`, `bastion.schema.json`, the Bastion chart's `values.schema.json` and `chart-managed-keys.yaml`, `docs/manual/reference/`, the reference part of `docs/manual/nav.yaml`, `web/src/app/core/docs-pages.generated.ts` | `go generate` (copy, oapi-codegen, sqlc, schemagen, refdocs, pagesgen) | `generate-check`; CI: `generate` |
+| `web/src/app/api/generated/schema.d.ts`; `web/public/brand/`, the favicons, `mark-geometry.ts`; `internal/statusbadge/drawing.json`; `docs/images/banner-{light,dark}.svg` | `web-generate`: openapi-typescript, [brand-logo.mjs](../../web/scripts/brand-logo.mjs), [status-badge-drawing.mjs](../../web/scripts/status-badge-drawing.mjs), [readme-banner.mjs](../../web/scripts/readme-banner.mjs) `--svg-only` | `generate-check` with `web/node_modules`; CI: `web` (`web-generate-check`) |
+| `web/src/locale/messages.xlf`, `messages.de.xlf` | `ng extract-i18n` (`make web-i18n`) | `web-i18n-check`, also in `generate-check` with `web/node_modules`; CI: `web` |
+| `docs/images/banner-{light,dark}.png` | `make readme-banner` (Chromium, oxipng) | none: the pixels are the platform's. A changed source changes the SVGs, which fail the check, and `make readme-banner` writes both |
+| `internal/statusbadge/verdana.json` | `status-badge-drawing.mjs --verdana <font file>` | none: the font is not in the workspace; the widths change only with it |
+| `docs/manual/_diagrams/` | `make docs-diagrams` (Chromium) | the `internal/manual` tests: a block without its drawing, a drawing no block has, another Mermaid version ([manual.md](manual.md#illustrations)) |
+| `audit-actions.fixture.ts`, `snippet-ids.fixture.ts` of `web/src/app/features/` | the Go tests their headers name | those tests |
+| `docs/coverage/`, the indexes of `decisions.md` and `security/README.md` | `go run ./internal/tools/coverage` | `coverage -check` ([coverage.md](coverage.md)) |
 
 ### The lint's cache
 

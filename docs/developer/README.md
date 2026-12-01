@@ -349,5 +349,5 @@ rebase it resolves a conflict in the index ([coverage.md](coverage.md#the-index-
 
 - English only, in code, comments, commits and documentation.
 - Documentation of a behaviour changes in the same change as the behaviour.
-- Generated files are committed and carry the `DO NOT EDIT` header; `make generate-check` fails on a diff.
+- Generated files are committed and never edited by hand; `make generate-check` fails on a diff ([generated files](build-and-test.md#generated-files)).
 - No secret in a repository file, a ConfigMap or a log line; secrets are referenced as files.
