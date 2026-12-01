@@ -18,6 +18,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { fieldErrorAt, fieldMessage, problemsAt } from '../../shared/field-errors';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Busy } from '../../shared/ui/busy';
+import { Checkbox } from '../../shared/ui/checkbox';
 import { ProjectBastion } from '../../api/projects-api';
 import { DistributingBastion } from '../../shared/ui/distribution-mark';
 import { RepositoryBastions } from './repository-bastions';
@@ -26,6 +27,8 @@ import { RepositoryBastions } from './repository-bastions';
 export interface VisibilityChange {
   readonly visibility?: Partial<RepositoryVisibility>;
   readonly bastions?: readonly string[];
+  /** The member `unlisted` while the box changed (R-GENERIC-018). */
+  readonly unlisted?: boolean;
 }
 
 /**
@@ -46,13 +49,18 @@ export interface VisibilityChange {
  * What the server answers for one level (`/visibility/artifacts`, `/visibility/wiki` of a 422 or a 403) stands under that
  * level's group; an answer that names no level (409 `public_not_allowed`) is the block's notice.
  *
+ * For a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format) the box **Unlisted** stands
+ * under the level while it is Internal or Public (R-GENERIC-018): what it does behind its help sign, and its weakness in one line under
+ * it, because that is what must be read before it is chosen. On a private repository nobody reads by the level, so it is not offered;
+ * a stored choice stays and shows again when the level opens.
+ *
  * Under the level and the wiki's fold stands the group **Bastions** (R-UI-271, Q-REPO-491): the Bastions that distribute the repository
  * beyond the network, chosen among those an administrator allowed for the project, saved with the same Save changes; absent while no
  * Bastion allows the project. On a repository of `upstream` the level is set in the admin area, the group stays the administrator's.
  */
 @Component({
   selector: 'quader-repository-visibility',
-  imports: [Busy, Disclosure, ErrorNotice, NgTemplateOutlet, RepositoryBastions, VisibilityLevelControl],
+  imports: [Busy, Checkbox, Disclosure, ErrorNotice, NgTemplateOutlet, RepositoryBastions, VisibilityLevelControl],
   template: `
     @if (levelsShown()) {
       <section class="visibility" aria-labelledby="repo-visibility">
@@ -76,6 +84,25 @@ export interface VisibilityChange {
             [error]="artifactsError()"
             [disabled]="!canWrite()"
           />
+          @if (unlistedShown()) {
+            <div class="unlisted">
+              <quader-checkbox
+                [checked]="unlisted()"
+                (checkedChange)="unlisted.set($event)"
+                [disabled]="!canWrite()"
+                [help]="unlistedHelp"
+                [about]="unlistedLabel"
+                describedBy="repo-unlisted-weakness"
+                >{{ unlistedLabel }}</quader-checkbox
+              >
+              <p id="repo-unlisted-weakness" class="hint" i18n="@@repo.visibility.unlisted-weakness">
+                The path is the secret: a path that can be guessed is found, and a file is withdrawn only by deleting or moving it.
+              </p>
+              @if (unlistedError(); as e) {
+                <p class="field-error" role="alert">{{ e }}</p>
+              }
+            </div>
+          }
           <!-- A well-known repository has one level for its packages and its documentation, set in the admin area: no fold. -->
           @if (hasWiki() && !managed()) {
             <quader-disclosure class="wiki" [inline]="true" [heading]="wikiHeading" [note]="wikiNote()" [(expanded)]="wikiOpen">
@@ -145,6 +172,15 @@ export interface VisibilityChange {
     .wiki {
       margin-block-start: var(--quader-space-2);
     }
+    /* The box stands apart from the level's options as the fold does; its weakness is the line under it, at the box's text. */
+    .unlisted {
+      margin-block-start: var(--quader-space-3);
+    }
+    /* Under the box's label, as a level's sentence stands under its name: the box's 16 px and the row's gap. */
+    .unlisted p {
+      margin-block: var(--quader-space-1) 0;
+      padding-inline-start: calc(1rem + var(--quader-space-2));
+    }
     /* The fold's sentence, then its options: the room a label has above its group. */
     .wiki-text {
       margin-block-end: var(--quader-space-2);
@@ -193,8 +229,22 @@ export class RepositoryVisibilityBlock {
    * to say.
    */
   readonly levelsShown = input(true);
+  /** The format's clients read no listing (`unlistable` of `GET /api/v1/formats`): a repository of it may be unlisted. */
+  readonly unlistable = input(false);
+  /** The stored member `unlisted`. */
+  readonly storedUnlisted = input(false);
   /** Only the parts that differ from the stored levels and Bastions. */
   readonly save = output<VisibilityChange>();
+
+  protected readonly unlistedLabel = $localize`:@@repo.visibility.unlisted:Unlisted`;
+  protected readonly unlistedHelp = $localize`:@@repo.visibility.unlisted-help:Whoever reads the repository by its visibility level opens a file only by its exact address and sees no list of files, here or at a Bastion.`;
+  /** The box as the form has it: the stored value until the person changes it. */
+  protected readonly unlisted = linkedSignal<boolean>(() => this.storedUnlisted());
+  /** Offered for an unlistable format while the level lets someone read by it; a well-known repository is no such format. */
+  protected readonly unlistedShown = computed(() => this.unlistable() && !this.managed() && this.artifacts() !== 'private');
+  /** What the server answered for the member (`/unlisted`), under the box. */
+  protected readonly unlistedError = computed(() => fieldErrorAt(this.failure(), '/unlisted'));
+  private readonly unlistedDirty = computed(() => this.unlistedShown() && this.unlisted() !== this.storedUnlisted());
 
   /** The group has boxes: the caller chooses and a Bastion allows the project. */
   protected readonly bastionsChoosable = computed(() => this.canChooseBastions() && (this.offered()?.length ?? 0) > 0);
@@ -263,7 +313,13 @@ export class RepositoryVisibilityBlock {
   /** A refusal that names no level and no Bastion shown here is the block's. */
   protected readonly blockFailure = computed(() => {
     const failure = this.failure();
-    return failure && this.artifactsError() === null && this.wikiError() === null && this.bastionsError() === null ? failure : null;
+    return failure &&
+      this.artifactsError() === null &&
+      this.wikiError() === null &&
+      this.bastionsError() === null &&
+      this.unlistedError() === null
+      ? failure
+      : null;
   });
 
   /**
@@ -281,7 +337,7 @@ export class RepositoryVisibilityBlock {
   );
 
   private readonly levelsDirty = computed(() => this.artifacts() !== this.stored().artifacts || this.wiki() !== this.stored().wiki);
-  protected readonly dirty = computed(() => this.levelsDirty() || this.bastionsDirty());
+  protected readonly dirty = computed(() => this.levelsDirty() || this.bastionsDirty() || this.unlistedDirty());
 
   protected submit(event: Event): void {
     event.preventDefault();
@@ -292,6 +348,7 @@ export class RepositoryVisibilityBlock {
     this.save.emit({
       ...(this.levelsDirty() ? { visibility: levels } : {}),
       ...(this.bastionsDirty() ? { bastions: this.chosen() } : {}),
+      ...(this.unlistedDirty() ? { unlisted: this.unlisted() } : {}),
     });
   }
 }

@@ -4624,6 +4624,10 @@ own and no tree across the repositories of a project.
   file's page. Entries load in pages of `ui.browser.page_size` with **Load more**
   ([Q-UI-513](#q-ui-513--a-folder-loads-in-pages-of-200-and-its-filter-says-when-it-has-not-seen-every-entry)); the field **Filter
   files** narrows the loaded entries and says so while more are to load.
+- An unlisted repository ([formats/generic.md](formats/generic.md) R-GENERIC-018) answers a caller who reads it only by its level
+  `404` for every listing. Its folder then shows no filter and, in place of the list, the calm sentence "This repository lists no
+  files. A file opens by its address, which its publisher shares." (*added on 2026-12-01*; `folder-view.ts`, the render
+  `repository-generic-unlisted`). A member lists it as any repository.
 - A file's page ([Q-UI-514](#q-ui-514--a-files-page-is-its-name-download-its-address-and-its-facts-the-rest-is-details)): the file's
   name with its icon is the last segment of its path, and **Download** (through the content route, R-API-025) and, for a holder of
   `delete`, **Delete** stand at the end of that row; the name is not repeated as a heading (the section's `h2` is for assistive
@@ -6194,6 +6198,12 @@ Priority: **MVP** · Covers: quader-only
 - **The group Bastions** under the level and the wiki's fold, while a Bastion allows the project: the Bastions that distribute the
   repository, saved with the same **Save changes** (R-UI-271,
   [Q-UI-1645](#q-ui-1645--the-bastions-of-a-repository-are-a-group-of-its-section-visibility-saved-with-the-level)).
+- **Unlisted** (*added on 2026-12-01*, [formats/generic.md](formats/generic.md) R-GENERIC-018). For a format whose clients read no
+  listing (`unlistable: true` in `GET /api/v1/formats`, the generic format) the box **Unlisted** stands under the level while it is
+  Internal or Public, saved with the same **Save changes**. What it does is behind its help sign ("Whoever reads the repository by its
+  visibility level opens a file only by its exact address and sees no list of files, here or at a Bastion."); its weakness is the one
+  line under it, because it must be read before the box is checked: "The path is the secret: a path that can be guessed is found, and a
+  file is withdrawn only by deleting or moving it." On a Private repository the box is not offered and a stored choice stays.
 - Editable for the project's Owner and for `repositories:write-config`; read-only otherwise. A level the installation restricts is
   disabled for whoever may not choose it, after the project's reason, and kept where the part has it (R-UI-141).
 

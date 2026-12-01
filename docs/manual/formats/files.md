@@ -73,8 +73,29 @@ quader_curl --fail "https://quader.example.com/files/web/assets/releases/?limit=
 
 The other codes are in [Error codes](../reference/error-codes.md).
 
+## Publish a file only its address opens
+
+Check **Unlisted** under **Visibility level** in the repository's settings (the level Internal or Public). Whoever reads the repository
+by its level then opens a file by its exact address and sees no list of its files, here or at a Bastion; members see everything.
+
+| A reader by the level asks | Answer |
+|---|---|
+| A file's address, `GET` or `HEAD` | The file |
+| A folder, the root, a missing file, a folder without its `/` | `404 not_found`, the same for an existing and a missing path |
+| The repository's page in the browser | Its name and description, and "This repository lists no files." |
+| The repository at a Bastion | Not shown on its pages or in its sitemap |
+
+- **The path is the secret.** Put a random segment into the path (`acme/2026-12/7f3c9e2a/export.zip`); `release.zip` is found by
+  guessing. A guess that misses counts as a refused request, and enough of them block the caller for a while.
+- **Withdraw a file** by deleting or moving it; a Bastion may serve it for up to ten minutes after.
+- The path appears in request logs and audit events, which operators and auditors read.
+
+```shell
+curl -fsSLO "https://quader.example.com/files/web/partner-drops/acme/2026-12/7f3c9e2a/export.zip"   # example
+```
+
 ## Settings
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A generic repository has no settings of its format; the settings every repository has are on [Managing repositories](../administer/repositories.md). On an endpoint with exposure rules, a file outside the exposed paths answers `404`, and uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.
+A generic repository has one setting of its own, **Unlisted** (above); the settings every repository has are on [Managing repositories](../administer/repositories.md). On an endpoint with exposure rules, a file outside the exposed paths answers `404`, and uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.

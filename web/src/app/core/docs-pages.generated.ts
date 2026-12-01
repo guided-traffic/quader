@@ -102,6 +102,7 @@ export interface DocPages {
     | 'sign-a-collection';
   'formats/files':
     | 'browse'
+    | 'publish-a-file-only-its-address-opens'
     | 'settings'
     | 'upload-create-and-delete-in-the-browser'
     | 'with-curl-wget-or-powershell';

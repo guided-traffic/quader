@@ -355,6 +355,36 @@ describe('The visibility of a repository in the creation form (R-UI-055, R-UI-08
   });
 });
 
+describe('The box Unlisted of a generic repository (R-GENERIC-018)', () => {
+  const unlistedBox = (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLInputElement>('quader-repository-visibility input[type="checkbox"]')].find((i) =>
+      i.labels?.[0]?.textContent?.includes('Unlisted'),
+    );
+
+  it('R-GENERIC-018 a generic repository read by a level offers Unlisted with its weakness in one line; checking it sends the member alone; a private level and a package format offer none', async () => {
+    const r = await openAccess({ format: 'generic' });
+    expect(unlistedBox(r.root)?.checked).toBe(false);
+    expect(text(r.root.querySelector('quader-repository-visibility')!)).toContain(
+      'The path is the secret: a path that can be guessed is found, and a file is withdrawn only by deleting or moving it.',
+    );
+    unlistedBox(r.root)!.click();
+    await settle(r.fixture);
+    await r.save();
+    expect(r.fake.patches[0]?.patch).toEqual({ unlisted: true });
+    expect(unlistedBox(r.root)?.checked).toBe(true);
+    await expectAccessible(r.root);
+
+    // Nobody reads a private repository by its level: the box is not offered, and the stored choice stays.
+    await r.choose(LEVEL, 'Private');
+    expect(unlistedBox(r.root)).toBeUndefined();
+    await r.save();
+    expect(r.fake.patches[1]?.patch).toEqual({ visibility: { artifacts: 'private', wiki: 'private' } });
+
+    const npm = await openAccess({});
+    expect(unlistedBox(npm.root)).toBeUndefined();
+  });
+});
+
 function navigateSpy(): void {
   vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 }

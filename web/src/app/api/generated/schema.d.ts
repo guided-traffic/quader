@@ -12907,6 +12907,12 @@ export interface components {
              */
             wiki: boolean;
             /**
+             * @description Whether the format's clients fetch every file by its exact address and read no listing (the generic format): a repository of
+             *     it may be `unlisted` (R-GENERIC-018). `false` for a format whose clients read a listing (a packument, a tag list, a
+             *     `Packages` index), where hiding it would break them.
+             */
+            unlistable: boolean;
+            /**
              * @description Whether the format's only repository is one Quader declares in the project `upstream` (`clamav`, R-CLAMAV-001, ADR-225): no
              *     repository of it is created (`422 validation_failed` with `format_system_only` at `/format`), and the create form does
              *     not offer it.
@@ -13459,6 +13465,15 @@ export interface components {
             priorityMember?: boolean;
             /** @enum {string} */
             hideExistence?: "inherit" | "true" | "false";
+            /**
+             * @description A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format)
+             *     lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path,
+             *     and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and
+             *     holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by
+             *     deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on
+             *     another format answers `422 not_applicable`.
+             */
+            unlisted?: boolean;
             local?: {
                 [key: string]: unknown;
             };
@@ -13633,6 +13648,8 @@ export interface components {
             disabled: boolean;
             /** @description The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074). */
             signatureGate: boolean;
+            /** @description The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing. */
+            unlisted: boolean;
         };
         /** @description The answer of a read, by the caller's view. */
         RepositoryRead: components["schemas"]["Repository"] | components["schemas"]["RepositoryConsumerView"];
@@ -27271,6 +27288,7 @@ export interface operations {
                      *           "vulnerabilityScanning": false,
                      *           "mirror": false,
                      *           "wiki": false,
+                     *           "unlistable": true,
                      *           "systemOnly": false,
                      *           "namespaces": null,
                      *           "signatureKinds": [

@@ -143,6 +143,8 @@
             [canChooseBastions]="canChange()"
             [repositoryClass]="repo.class"
             [missingMembers]="missingMembers()"
+            [unlistable]="format()?.unlistable ?? false"
+            [storedUnlisted]="repo.unlisted ?? false"
             (save)="saveVisibility($event)"
           />
           @if (managed()) {

@@ -43,6 +43,21 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     expect(root.textContent).not.toContain('Upload files');
   });
 
+  it('R-GENERIC-018 an unlisted repository whose listing is refused says what it is in a calm sentence, without an error or a filter; a refusal elsewhere stays an error', async () => {
+    const refused = (unlisted: boolean) =>
+      renderScreen(FolderView, {
+        inputs: { repository: 'web/hidden', unlisted, generic: true },
+        setup: (get) => (get(FilesApi) as FakeFilesApi).childrenRefused.add('web/hidden'),
+      });
+    const { root } = await refused(true);
+    expect(text(root)).toContain('This repository lists no files. A file opens by its address, which its publisher shares.');
+    expect(root.querySelector('quader-error-notice')).toBeNull();
+    expect(root.querySelector<HTMLElement>('.files-toolbar')!.hidden).toBe(true);
+    const { root: other } = await refused(false);
+    expect(text(other)).not.toContain('This repository lists no files.');
+    expect(other.querySelector('quader-error-notice')).not.toBeNull();
+  });
+
   it("R-UI-223 the file's view has its facts and its checksums, the section Signatures only where the application reads a file's report", async () => {
     const { root } = await renderScreen(FileView, { inputs: { item: file(), signatures: false } });
     const facts = [...root.querySelectorAll('dl.file-facts dt')].map((dt) => text(dt));

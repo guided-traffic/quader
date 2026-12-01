@@ -22,6 +22,7 @@ function format(f: Pick<FormatDescriptor, 'name' | 'displayName' | 'clients'> & 
     mirror: false,
     settingsSchema: null,
     wiki: false,
+    unlistable: false,
     systemOnly: false,
     namespaces: null,
     signatureKinds: [],

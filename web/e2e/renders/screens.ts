@@ -33,6 +33,7 @@ import {
   ciIssuer,
   ciProject,
   genericNotes,
+  unlistedFiles,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
 import { descriptionOpened, repositoryItems } from './descriptions';
@@ -3443,6 +3444,18 @@ export const screens: readonly Screen[] = [
   // was pulled through it, which the seed cannot do (Docker Hub is not reachable for certain): in a fresh database it is the empty
   // state, and the opened rows of `repository-oci` show the same rows with data.
   { id: 'repository-oci-public-remote', path: `${O}/repositories/guidedtraffic`, kinds: ['anonymous', 'plain'], expected: noSession },
+  // A public unlisted generic repository (R-GENERIC-018): a visitor reads it by its level and gets the calm sentence instead of a list;
+  // the plain user, a reader of the project, lists it.
+  {
+    id: 'repository-generic-unlisted',
+    path: `${O}/repositories/${unlistedFiles.repo}`,
+    kinds: ['anonymous', 'plain'],
+    expected: [
+      ...noSession,
+      { match: /^GET \/api\/v1\/projects\/platform\/repositories\/partner-drops\/children\?\S* answered 404$/, why: 'a visitor reads an unlisted repository by its level and lists nothing (R-GENERIC-018)' },
+    ],
+    de: ['anonymous'],
+  },
   // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known. Its list of
   // eight columns is a table at 1,440 px (Q-UI-1666), in German too (repository-oci-cache-description).
   { id: 'repository-oci-cache', path: `${O}/repositories/${remoteCache.key}`, kinds: all, walk: rowOpened, tables: repositoryItems, tablesFrom: 1440 },
@@ -3953,6 +3966,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-npm-virtual', path: `${P}/repositories/npm/settings`, kinds: all, walk: allSections, de: true },
   { id: 'repository-settings-generic', path: `${P}/repositories/assets/settings`, kinds: owners, walk: allSections },
   { id: 'repository-settings-generic-advanced', path: `${P}/repositories/assets/settings`, kinds: admins, walk: advancedOpen },
+  // The box Unlisted checked, under the level Public (R-GENERIC-018).
+  { id: 'repository-settings-generic-unlisted', path: `${O}/repositories/${unlistedFiles.repo}/settings`, kinds: admins, de: true },
   { id: 'repository-settings-oci', path: `${P}/repositories/images/settings`, kinds: all, walk: allSections },
   { id: 'repository-new', path: `${P}/repositories/new`, kinds: owners, walk: chooser, de: ['power'] },
   // The form's address with a system-only format: no form, the sentence and its repository's link, the chooser (Q-UI-1201).

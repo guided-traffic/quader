@@ -30,6 +30,7 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
       [shape]="shape()"
       [generic]="generic()"
       [disabled]="disabled()"
+      [unlisted]="unlisted()"
     >
       @if (permissions().deploy || (permissions().delete && path() !== '')) {
         <div folderActs class="files-actions">
@@ -118,6 +119,8 @@ export class RepositoryFiles {
   readonly disabled = input(false);
   /** A generic repository: a file's row and the folder's upload offer the clients' commands (R-GENERIC-017). */
   readonly generic = input(false);
+  /** The repository is unlisted: a refused listing says what it is (R-GENERIC-018). */
+  readonly unlisted = input(false);
 
   /** The verb of the upload's commands. */
   protected readonly uploadVerb = $localize`:@@files.upload-verb:Upload`;

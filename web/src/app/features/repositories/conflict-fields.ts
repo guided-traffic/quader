@@ -79,6 +79,11 @@ export function repositoryConflictFields(nodes: readonly SettingNode[]): (pointe
         return { label: $localize`:@@repo.visibility.wiki-fold:Wiki visibility`, show: (v) => levelName(v as VisibilityLevel) };
       case '/bastions':
         return { label: $localize`:@@repo.bastions.label:Bastions` };
+      case '/unlisted':
+        return {
+          label: $localize`:@@repo.visibility.unlisted:Unlisted`,
+          show: (v) => (v === true ? $localize`:@@switch.on:On` : $localize`:@@switch.off:Off`),
+        };
       case '/remote/url':
         return { label: $localize`:@@upstream.url:Upstream URL` };
       case '/remote/authMode':

@@ -54,6 +54,8 @@ export interface RepoSeed {
   readonly downloadOnProbe?: boolean;
   /** The levels of the artifacts and of the wiki (R-AUTHZ-033); absent takes the lower of the installation's default and the project's level. */
   readonly visibility?: { readonly artifacts: 'private' | 'internal' | 'public'; readonly wiki: 'private' | 'internal' | 'public' };
+  /** The member `unlisted` of a generic repository (R-GENERIC-018). Set on an existing repository too. */
+  readonly unlisted?: boolean;
 }
 
 export const projects = [
@@ -96,6 +98,9 @@ export const remoteImageDescription =
   'the installed packages and the open ports of every machine it runs on and sends them to the platform dashboards every five minutes. ' +
   "It runs on amd64 and arm64, from a developer's laptop to the nodes of every Kubernetes cluster, and needs no privileges beyond " +
   'reading /proc and /etc. Small, fast and quiet, the agent keeps the inventory of more than 4,000 hosts current.';
+
+/** The public unlisted generic repository of the platform team and a file in it (R-GENERIC-018). */
+export const unlistedFiles = { repo: 'partner-drops', file: 'acme/2026-12/handover-7f3c9e2a/portal-export.zip' } as const;
 
 /** The project the power user owns, and in which the screens of a project are rendered. */
 export const mainProject = 'web-frontend';
@@ -186,6 +191,16 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: 'nuget-internal', format: 'nuget', class: 'local', description: 'Shared .NET libraries.', visibility: { artifacts: 'public', wiki: 'public' } },
   // Public generic files: the folders and files of the profile's Bastion (R-UI-229, publicDownloads below).
   { project: otherProject, key: 'downloads', format: 'generic', class: 'local', description: 'Release downloads of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  // Public and unlisted (R-GENERIC-018): a visitor fetches a file by its address and lists nothing; the members list it.
+  {
+    project: otherProject,
+    key: unlistedFiles.repo,
+    format: 'generic',
+    class: 'local',
+    description: 'Files the platform team hands to partners by their address.',
+    visibility: { artifacts: 'public', wiki: 'public' },
+    unlisted: true,
+  },
   // The advisory data of the profile, which reads it instead of the network (R-VULN-005, deploy/ui-dev/up.sh).
   { project: advisoryMirror.project, key: advisoryMirror.key, format: 'generic', class: 'local', description: 'Advisory data for the offline sync.' },
   { project: otherProject, key: 'nuget-org', format: 'nuget', class: 'remote' },
@@ -285,6 +300,7 @@ export const genericFiles: readonly { project?: string; repo: string; path: stri
   { repo: 'assets', path: `${genericNotes.folder}/${genericNotes.deployed}`, content: 'Release notes\n', type: 'text/plain; charset=utf-8' },
   { repo: 'assets', path: `${genericNotes.folder}/${genericNotes.hostile}`, content: 'a name to quote\n', type: null },
   { repo: 'assets', path: 'README.md', content: '# Assets\n\nStatic files of the customer portal.\n' },
+  { project: otherProject, repo: unlistedFiles.repo, path: unlistedFiles.file, content: 'export bytes' },
   { repo: 'assets', path: 'fonts/inter/Inter-Regular.woff2', content: 'font bytes' },
   { repo: 'assets', path: 'icons/sprite.svg', content: '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n' },
   { repo: 'assets', path: 'releases/design-system/2.4.0/design-system-2.4.0.tar.gz', content: 'archive 2.4.0' },
@@ -468,6 +484,7 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
     if (r.class === 'remote' && r.downloadOnProbe !== undefined) body['remote'] = { ...(body['remote'] as object), downloadOnProbe: r.downloadOnProbe };
     if (publicRemotes.includes(r)) body['remote'] = { ...(body['remote'] as object | undefined), availability: { mode: 'offline' } };
     if (r.vulnerabilities) body['vulnerabilities'] = r.vulnerabilities;
+    if (r.unlisted) body['unlisted'] = true;
     if (r.class === 'virtual') {
       const target = r.members?.find((m) => repositories.find((x) => x.key === m)?.class === 'local');
       body['virtual'] = { members: r.members ?? [], deployTarget: target ?? null };
@@ -480,6 +497,10 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
       await expectStatus(set, [200], `downloadOnProbe of ${r.project}/${r.key}`);
     }
     if (res.status() === 409 && publicRemotes.includes(r)) await setAvailability(admin, r, 'offline');
+    if (res.status() === 409 && r.unlisted) {
+      const set = await admin.patch(`/api/v1/projects/${r.project}/repositories/${r.key}`, { unlisted: true }, { 'If-Match': '*' });
+      await expectStatus(set, [200], `unlisted of ${r.project}/${r.key}`);
+    }
     if (res.status() === 409 && r.visibility) {
       // A database of an earlier run holds the repository with another level: the seed's is set, as the Bastion's pages need it.
       const set = await admin.patch(`/api/v1/projects/${r.project}/repositories/${r.key}`, { visibility: r.visibility }, { 'If-Match': '*' });

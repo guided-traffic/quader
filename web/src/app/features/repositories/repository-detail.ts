@@ -766,8 +766,13 @@ export class RepositoryDetail implements HasUnsavedChanges {
       this.visibilityFailure.set(error);
       return;
     }
-    const current = visibilityPart(theirs.value.visibility, theirs.value.bastions);
-    const wanted = { ...current, ...change.visibility, ...(change.bastions ? { bastions: [...change.bastions] } : {}) };
+    const current = visibilityPart(theirs.value.visibility, theirs.value.bastions, theirs.value.unlisted);
+    const wanted = {
+      ...current,
+      ...change.visibility,
+      ...(change.bastions ? { bastions: [...change.bastions] } : {}),
+      ...(change.unlisted !== undefined ? { unlisted: change.unlisted } : {}),
+    };
     if (JSON.stringify(current) === JSON.stringify(wanted)) {
       this.takeStored(theirs.value, theirs.etag);
       return;
@@ -1228,10 +1233,18 @@ function visibilityPatch(change: VisibilityChange): Record<string, unknown> {
   return {
     ...(change.visibility ? { visibility: change.visibility } : {}),
     ...(change.bastions ? { bastions: [...change.bastions] } : {}),
+    ...(change.unlisted !== undefined ? { unlisted: change.unlisted } : {}),
   };
 }
 
-/** What the section shows of a stored repository, in the shape the conflict dialog compares: its levels and the names of its Bastions. */
-function visibilityPart(levels: RepositoryVisibility | undefined, bastions: Repository['bastions']): Record<string, unknown> {
-  return { ...levels, bastions: distributingBastions(bastions).map((b) => b.name).sort() };
+/**
+ * What the section shows of a stored repository, in the shape the conflict dialog compares: its levels, the names of its Bastions and
+ * whether it is unlisted.
+ */
+function visibilityPart(
+  levels: RepositoryVisibility | undefined,
+  bastions: Repository['bastions'],
+  unlisted: boolean | undefined,
+): Record<string, unknown> {
+  return { ...levels, bastions: distributingBastions(bastions).map((b) => b.name).sort(), unlisted: unlisted ?? false };
 }

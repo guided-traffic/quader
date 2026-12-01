@@ -213,6 +213,7 @@
           [revision]="revision()"
           [generic]="isGeneric()"
           [disabled]="disabled()"
+          [unlisted]="r.unlisted ?? false"
           (remove)="remove()"
         />
       }

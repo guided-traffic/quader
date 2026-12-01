@@ -150,6 +150,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   mirror: false,
   settingsSchema: null,
   wiki: false,
+  unlistable: true,
   systemOnly: false,
   namespaces: null,
   signatureKinds: [{ name: 'signature file', role: 'publisher' }],
@@ -177,6 +178,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   mirror: false,
   settingsSchema: null,
   wiki: false,
+  unlistable: false,
   systemOnly: true,
   namespaces: null,
   signatureKinds: [],
@@ -266,6 +268,7 @@ export const RICH_SETTINGS_SCHEMA = {
 /** A package format as the catalog could list it: name patterns, versions, tags and settings. */
 export const PACKAGE_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
+  unlistable: false,
   name: 'npm',
   displayName: 'npm',
   namespaces: { kind: 'scope', separator: '/', marker: '@', nested: false },
@@ -345,6 +348,7 @@ export const NUGET_FORMAT: FormatDescriptor = {
  */
 export const OCI_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
+  unlistable: false,
   name: 'oci',
   namespaces: { kind: 'path', separator: '/', marker: '', nested: true },
   signatureKinds: [
@@ -908,6 +912,8 @@ export class FakeFilesApi extends FilesApi {
   childCalls: { path: string; cursor: string | null; limit: number }[] = [];
   /** While set, every children read waits for it: a load that stays in flight. */
   childGate: Promise<void> | null = null;
+  /** The repositories whose listings answer 404, as an unlisted repository does to a reader by its level (R-GENERIC-018). */
+  childrenRefused = new Set<string>();
 
   private nodes(repository: string): FakeNode[] {
     const nodes = this.tree.get(repository);
@@ -953,6 +959,12 @@ export class FakeFilesApi extends FilesApi {
   }
 
   override children(repository: string, path: string, limit: number): PageFetcher<Child> {
+    if (this.childrenRefused.has(repository)) {
+      return async (cursor) => {
+        this.childCalls.push({ path, cursor, limit });
+        throw notFound();
+      };
+    }
     const prefix = path === '' ? '' : `${path}/`;
     const all: Child[] = this.nodes(repository)
       .filter(

@@ -27,12 +27,15 @@ export const FILES_PAGE = 200;
  * which answers no client (Q-UI-898). The filter narrows the entries loaded so far, because the server has no name filter on children
  * (Q-UI-513). The operations on the folder are no part of the view: the page that may act projects them as `[folderActs]` at the end of
  * the toolbar (R-UI-011, Q-UI-512, Q-UI-1458); the Bastion's page projects none.
+ *
+ * In an unlisted repository a caller who reads it only by its level gets the 404 of every listing (R-GENERIC-018): the view says in a
+ * calm sentence what the repository is and that a file opens by its address, instead of an error or an empty list, and shows no filter.
  */
 @Component({
   selector: 'quader-folder-view',
   imports: [ClientCommandMenu, TimeAgo, RouterLink, CopyButton, DataTable, MalwareMark, NoValue],
   template: `
-    <div class="toolbar files-toolbar">
+    <div class="toolbar files-toolbar" [hidden]="refused()">
       <div class="filter">
         <input
           class="text-input"
@@ -58,12 +61,12 @@ export const FILES_PAGE = 200;
     <quader-data-table
       [caption]="caption"
       [columns]="columns()"
-      [loaded]="list.loaded()"
+      [loaded]="list.loaded() || refused()"
       [loading]="list.loading()"
       loadingText="Loading the files."
       i18n-loadingText="@@files.loading"
-      [error]="list.error()"
-      [empty]="shown().length === 0"
+      [error]="refused() ? null : list.error()"
+      [empty]="refused() || shown().length === 0"
       [emptyText]="emptyText()"
       [hasMore]="list.hasMore()"
       (more)="list.more()"
@@ -156,6 +159,8 @@ export class FolderView {
   readonly generic = input(false);
   /** The repository is disabled: it answers every download by path 404, so no file's row offers its address (Q-UI-965). */
   readonly disabled = input(false);
+  /** The repository is unlisted (R-GENERIC-018): a refused listing is its calm sentence, not an error. */
+  readonly unlisted = input(false);
 
   protected readonly list = new PagedResource<Child>(FILES_PAGE);
   protected readonly filter = signal('');
@@ -166,7 +171,12 @@ export class FolderView {
   });
 
   protected readonly caption = contentShapeOf('generic').itemsLabel;
+  /** The listing was refused as the 404 of a missing path because the caller reads the unlisted repository only by its level. */
+  protected readonly refused = computed(() => this.unlisted() && this.list.error()?.status === 404);
   protected readonly emptyText = computed(() => {
+    if (this.refused()) {
+      return $localize`:@@files.unlisted:This repository lists no files. A file opens by its address, which its publisher shares.`;
+    }
     if (this.filter()) return $localize`:@@repo.content.files-empty-filtered:No file matches the filter.`;
     if (this.path() !== '') return $localize`:@@files.folder-empty:This folder is empty.`;
     if (this.uploads()) return $localize`:@@files.empty-upload:This repository holds no files yet. Upload files here or with your client.`;
