@@ -28,24 +28,34 @@ cross-origin`) and a script of any page may read its document (`Access-Control-A
    │ chain: anonymous, rate-limit class api_anonymous (5/s, burst 20 per address)
    ├─ decision on the index in memory ──no──▶ 200 "not found" (rendered once per server)
    ├─ replica's cache (status_badge) ──hit──▶ 200, no statement
+   ├─ replica's refusals (status_badge_refusal, a minute) ──hit──▶ 200 "not found", no statement
    ├─ its row of status_badge ──found──▶ 200, one statement
-   └─ the address's first request: the live read (28 statements for an npm package), keep the row ──▶ 200
+   └─ the address's first request: the live read (28 statements for an npm package, 5 for a name that names nothing)
+        ├─ names nothing ──▶ keep the refusal a minute ──▶ 200 "not found"
+        ├─ read-only maintenance ──▶ 200, kept nowhere
+        └─ keep the row ──▶ 200
 ```
+
+A kept refusal answers the same bytes and headers as a refusal decided in memory: its `max-age` stays 60 whatever is left of its minute, so
+the header tells no unknown name from a private one.
 
 ## What this does not cover
 
-### H-2491 · An address's first request reads the package live, and an unknown name in a public repository does so each time
+### H-2491 · An address's first request reads the package live, and an unknown name once a minute per replica
 
-Component: `keptBadge` (R-API-087). Subject: any anonymous caller. Live. An address that no one asked before is read as the anonymous reads
-answer it, about 28 statements for an npm package, once; a name that names nothing public keeps no row, so each replica reads it again a
-minute after its last answer. A crawler that asks many names of a public repository costs that per name and replica. What bounds it: the
-class `api_anonymous` per client address and the minute a replica keeps a **not found**. What makes it real: a caller with many addresses.
+Component: `keptBadge` (R-API-087). Subject: any anonymous caller. Live, narrowed by the status badges' package 2. An address that no one
+asked before is read as the anonymous reads answer it, 28 statements for an npm package, once. A name that names nothing public costs 5
+statements and keeps no row; each replica keeps its refusal for the minute its **not found** is fresh, in a cache of 16,384 addresses (about
+4 MB) apart from the kept pictures, so a walk costs each name once per replica and minute, its memory is the cache's bound, and it pushes
+no picture out. What bounds it: the class `api_anonymous` per client address. What makes it real: a caller with many addresses that asks
+many distinct names, or more than 16,384 within a minute, which ends the refusals of the first before their minute.
 
 ### H-2492 · The kept rows grow with the addresses asked for
 
 Component: the table `status_badge` (00170). Subject: the database's size. Live. Every pinned version anyone asks for of a public package keeps
-a row of about 8 KB until it names nothing public any more; nothing evicts a row because no one asks for it. Bounded by the public packages'
-versions times one. What makes it real: a caller that walks every version of a large public repository.
+a row of about 8 KB until it names nothing public any more; nothing evicts a row because no one asks for it. A name that names nothing keeps
+none, nor does a first request during read-only maintenance mode. Bounded by the public packages' versions times one. What makes it real: a
+caller that walks every version of a large public repository.
 
 ### H-2493 · A badge shows a state up to five minutes old, and a change the job does not hear up to an hour
 

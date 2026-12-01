@@ -2819,7 +2819,10 @@ Bastion's (below `/ui/data/v1/`) and the panel that offers the snippet are the s
   cache (`status_badge`, 4,096 addresses, safety TTL 10 minutes), which the change area `status_badge` empties; after a change the next
   request reads its address's one row of `status_badge` (migration 00170). An address's first request reads the package as the anonymous
   reads answer it (28 statements measured for an npm package), keeps its three pictures in the row, and every later request of it is
-  served from memory. A "not found" keeps no row and is the replica's for a minute.
+  served from memory. A name that names nothing (5 statements measured) keeps no row: the replica keeps the refusal for as long as its
+  **not found** is fresh (`max-age=60`), in a cache of its own (`status_badge_refusal`, 16,384 addresses, emptied by `status_badge` too),
+  so a walk of unknown names costs each name once per replica and minute and pushes no kept picture out. While read-only maintenance mode
+  holds writes (R-OPS-024) a first request answers its picture and keeps it nowhere.
 - **What keeps it current.** The job `status-badges` (queue `default`, Coalesce, hourly `23 * * * *`, and 5 s after the signals
   `metadata_changed`, `malware_verdict`, `signature_verdict`, `vuln_findings` and the change areas `repo_config`, `authz`, `vuln_data`,
   `malware_database`, `malware_settings` while a badge is kept) reads every kept address as its first request did, rewrites a row whose
@@ -2851,7 +2854,9 @@ Acceptance criteria:
   content answer the same status, bytes and headers for every check and form, also with a token, a cookie or an Origin),
   `TestR_API_087_TheAnswerIsLoadableCacheableAndAnswers304` (the headers, `304`, `HEAD`, the age of **not found**, another route unchanged,
   the `400`s), `TestR_API_087_AKeptBadgeCostsNoReadAndAfterAChangeOneRow` (five requests read one row; after `status_badge` one more),
-  `TestR_API_087_NoNameReachesThePicture`, `TestR_API_087_EveryFormatIsAddressed`.
+  `TestR_API_087_NoNameReachesThePicture`, `TestR_API_087_EveryFormatIsAddressed`,
+  `TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime` (no read within the refusal's minute, read again after it and after
+  `status_badge`), `TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut`, `TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt`.
 - Unit (`internal/auth`, `TestR_AUTH_037_AnonymousAccess/R-API-087…`): an invalid token, Basic credentials or a forged cookie on the address
   are anonymous; with the endpoint closed every request is `401`.
 - Unit (`internal/app`, `TestR_API_087_TheJobWritesOnlyWhatMoved`, microseconds): a moved address is rewritten, a gone one deleted, an
@@ -2859,7 +2864,8 @@ Acceptance criteria:
 - Integration (area `querybudget`, [badge_test.go](../../test/integration/querybudget/badge_test.go),
   `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`, about 5 s with the world's set-up, one npm package of a few hundred
   bytes): the first request answers the picture, three more cost no statement, an unknown name and a private package with a token answer
-  the same bytes and tag, and after the job rewrote the row the next request reads one statement.
+  the same bytes and tag, the unknown name asked twice more costs no statement, and after the job rewrote the row the next request reads
+  one statement.
 
 Built (2026-12-01, the status badges' package 1): `GetStatusBadge` ([status_badges_api.go](../../internal/api/v1/status_badges_api.go)),
 the store ([store.go](../../internal/statusbadge/store/store.go)), the job and its trigger
@@ -30911,8 +30917,10 @@ Status: **Decided by the development agent** on 2026-12-01; it stands until the 
 | (c) Render per request from the anonymous reads | Nothing kept | Simple | The cost the owner ruled out |
 
 **Choice:** (a). `max-age=300` lets an image proxy keep a badge five minutes; a "not found" `max-age=60`, so a package published under a
-name asked for before shows within a minute. Between a change and the job's run (5 s) a badge may show the state before. **Applied in
-the spec:** R-API-087; the gaps are H-2491 to H-2496 of [status-badges.md](../security/status-badges.md).
+name asked for before shows within a minute. A replica keeps the refusal of a name for the same minute and no longer, in a bounded cache
+apart from the pictures (the status badges' package 2), so neither a repeated nor a walked unknown name costs more than once a minute.
+Between a change and the job's run (5 s) a badge may show the state before. **Applied in the spec:** R-API-087; the gaps are H-2491 to
+H-2496 of [status-badges.md](../security/status-badges.md).
 
 ### Q-UI-1350 · Used by stands under the dependencies, in their block
 

@@ -18,6 +18,8 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/legaltext"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/statusbadge"
 	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
@@ -332,6 +334,8 @@ type Server struct {
 	overview overviewCache
 	// badgeNotFound are the status badges' pictures "not found", rendered once (status_badges_api.go).
 	badgeNotFound badgestore.Pictures
+	// badgeLive is a status badge's live read (liveBadge); the package's tests count it.
+	badgeLive func(r *http.Request, repo qname.Repo, a badgeAddr) ([]statusbadge.State, error)
 }
 
 var _ gen.ServerInterface = (*Server)(nil)
@@ -339,6 +343,7 @@ var _ gen.ServerInterface = (*Server)(nil)
 // New returns the handlers.
 func New(o Options) *Server {
 	s := &Server{o: o, badgeNotFound: notFoundBadges()}
+	s.badgeLive = s.liveBadge
 	if o.API.Store != nil {
 		s.idem = NewIdempotency(o.API.Store, o.API.Config.IdempotencyRetention)
 	}

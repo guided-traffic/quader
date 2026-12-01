@@ -36,31 +36,45 @@ type BadgeStore interface {
 	Insert(ctx context.Context, k badgestore.Key, p badgestore.Pictures, fingerprint string) error
 }
 
+// BadgeWrites is the question the read-only maintenance mode puts to the row of an address's first request (R-OPS-024): nil while
+// writes are allowed. *sysstate.Store implements it.
+type BadgeWrites interface {
+	RefuseWrite(ctx context.Context) error
+}
+
 // StatusBadgeServices are what the address needs.
 type StatusBadgeServices struct {
 	// Store keeps the pictures; nil answers the address 503.
 	Store BadgeStore
 	// Cache is the replica's cache of kept addresses, flushed by the change area status_badge; nil reads the row every time.
-	Cache *cache.Cache[badgestore.Key, KeptBadge]
-	// Now is the clock of the entries of addresses that named nothing public; nil is time.Now.
-	Now func() time.Time
+	Cache *cache.Cache[badgestore.Key, badgestore.Pictures]
+	// Refusals is the replica's cache of the addresses whose live read named nothing public, each kept for BadgeRefusalFor (its safety
+	// TTL), flushed by the same area; nil reads such an address live every time.
+	Refusals *cache.Cache[badgestore.Key, struct{}]
+	// Writes holds the first request's row back while the installation is in read-only maintenance mode; nil never does.
+	Writes BadgeWrites
 }
 
-// KeptBadge is a replica's entry of an address: its pictures, or none while it names nothing public (kept for badgeNotFoundFor, so
-// that a package published under a name asked for before shows within a minute).
-type KeptBadge struct {
-	Pictures badgestore.Pictures
-	At       time.Time
-}
+// BadgeRefusalFor is how long a "not found" is fresh: its max-age, and how long a replica keeps an address whose live read named
+// nothing public, so that a package published under a name asked for before is found when both end (R-API-087, Q-API-484).
+const BadgeRefusalFor = time.Minute
 
 const (
-	// badgeCache is the caching of a found badge: a cache in between (an image proxy) may show it five minutes; badgeNotFoundCache the
-	// one of the "not found" picture, which turns into a badge once a package is published under the name (R-API-087, Q-API-484).
-	badgeCache         = "public, max-age=300"
-	badgeNotFoundCache = "public, max-age=60"
-	badgeNotFoundFor   = time.Minute
+	// badgeCache is the caching of a found badge: a cache in between (an image proxy) may show it five minutes.
+	badgeCache = "public, max-age=300"
 	// fileSubjectPrefix marks a generic repository's file among the kept addresses: no package name starts with a slash.
 	fileSubjectPrefix = "/"
+)
+
+// badgeNotFoundCache is the caching of the "not found" picture: one value for every refusal, decided in memory or kept, so the header
+// tells none apart.
+var badgeNotFoundCache = "public, max-age=" + strconv.Itoa(int(BadgeRefusalFor/time.Second))
+
+// errBadgeRefused and errBadgeNotKept end a fill of the replica's cache without an entry: the live read named nothing public (kept among
+// the refusals instead), or the pictures are answered but not kept while maintenance holds writes.
+var (
+	errBadgeRefused = errors.New("status badge: the address names nothing public")
+	errBadgeNotKept = errors.New("status badge: not kept while writes are held")
 )
 
 // notFoundBadges renders the "not found" pictures once, for the server's life.
@@ -130,7 +144,7 @@ func (s *Server) GetStatusBadge(w http.ResponseWriter, r *http.Request, projectK
 	}
 	repo := qname.Repo{Project: projectKey, Key: repoKey}
 	if sink, ok := r.Context().Value(badgeSinkKey{}).(*[]statusbadge.State); ok {
-		states, err := s.liveBadge(r, repo, a)
+		states, err := s.badgeLive(r, repo, a)
 		if err != nil {
 			httpserver.Problem(w, r, err)
 			return
@@ -177,7 +191,8 @@ func writeBadge(w http.ResponseWriter, r *http.Request, p statusbadge.Picture, f
 }
 
 // keptBadge answers an address's pictures, nil for one that names nothing the anonymous caller may read. The decision is the request's
-// index in memory; a decided address is the replica's cache, else its one row, else (its first request) the live read, which it keeps.
+// index in memory; a decided address is the replica's cache, else a refusal the replica keeps, else its one row, else (its first
+// request) the live read, which keeps the pictures in the row or, naming nothing public, the refusal for BadgeRefusalFor.
 func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badgestore.Pictures, error) {
 	bs := s.o.StatusBadges
 	if bs.Store == nil {
@@ -187,31 +202,57 @@ func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badge
 	if err != nil || !visible {
 		return nil, err
 	}
-	now := time.Now
-	if bs.Now != nil {
-		now = bs.Now
+	if bs.Refusals != nil {
+		if _, refused := bs.Refusals.Get(key); refused {
+			return nil, nil
+		}
 	}
-	load := func(ctx context.Context) (KeptBadge, error) {
+	// unkept are the pictures of a first request that maintenance kept out of the row: answered, never cached.
+	var unkept badgestore.Pictures
+	load := func(ctx context.Context) (badgestore.Pictures, error) {
 		p, ok, err := bs.Store.Get(ctx, key)
 		if err != nil || ok {
-			return KeptBadge{Pictures: p, At: now()}, err
+			return p, err
 		}
-		states, err := s.liveBadge(r, repo, a)
-		if err != nil || len(states) == 0 {
-			return KeptBadge{At: now()}, err
+		p, unkept, err = s.firstBadge(r, repo, a, key)
+		return p, err
+	}
+	var p badgestore.Pictures
+	if bs.Cache != nil {
+		p, err = bs.Cache.Load(r.Context(), key, load)
+	} else {
+		p, err = load(r.Context())
+	}
+	switch {
+	case errors.Is(err, errBadgeRefused):
+		if bs.Refusals != nil {
+			// The live read that refused was made against the package, which no change area of the badges announces: kept without the
+			// fill rule, it ends with BadgeRefusalFor whatever happened meanwhile.
+			bs.Refusals.Set(key, struct{}{})
 		}
-		pictures, fingerprint := badgestore.Render(states)
-		return KeptBadge{Pictures: pictures, At: now()}, bs.Store.Insert(ctx, key, pictures, fingerprint)
+		return nil, nil
+	case errors.Is(err, errBadgeNotKept):
+		return unkept, nil
 	}
-	if bs.Cache == nil {
-		v, err := load(r.Context())
-		return v.Pictures, err
+	return p, err
+}
+
+// firstBadge is an address's first request: the live read, its pictures kept in the row; errBadgeRefused where it names nothing public,
+// and errBadgeNotKept with the pictures as unkept while read-only maintenance mode holds writes (or its mode cannot be read).
+func (s *Server) firstBadge(r *http.Request, repo qname.Repo, a badgeAddr, key badgestore.Key) (kept, unkept badgestore.Pictures, err error) {
+	bs := s.o.StatusBadges
+	states, err := s.badgeLive(r, repo, a)
+	switch {
+	case err != nil:
+		return nil, nil, err
+	case len(states) == 0:
+		return nil, nil, errBadgeRefused
 	}
-	if v, ok := bs.Cache.Get(key); ok && v.Pictures == nil && now().Sub(v.At) >= badgeNotFoundFor {
-		bs.Cache.Remove(key)
+	pictures, fingerprint := badgestore.Render(states)
+	if bs.Writes != nil && bs.Writes.RefuseWrite(r.Context()) != nil {
+		return nil, pictures, errBadgeNotKept
 	}
-	v, err := bs.Cache.Load(r.Context(), key, load)
-	return v.Pictures, err
+	return pictures, nil, bs.Store.Insert(r.Context(), key, pictures, fingerprint)
 }
 
 // badgeRepository is the repository an address names, from the replica's snapshot, with the topology of every repository; false for

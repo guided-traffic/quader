@@ -14,7 +14,7 @@ import (
 // R-API-087, R-VULN-055: a public package's status badge, as the anonymous caller reads it on the real chain. Its first request reads
 // the package live and keeps the pictures; after that a request costs no statement at all; when the job status-badges rewrites a kept
 // row, the next request reads that one row. An unknown name in a public repository and a package of a private one answer the same
-// bytes and tag, and a presented token changes nothing. One npm package of a few hundred bytes, the role all, about 3 s of which the
+// bytes and tag, a presented token changes nothing, and the unknown name asked again within its refusal's minute costs no statement. One npm package of a few hundred bytes, the role all, about 3 s of which the
 // job's run is most.
 func TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow(t *testing.T) {
 	e := newEnv(t)
@@ -54,6 +54,13 @@ func TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow(t *testing.T)
 		return n
 	}
 	t.Logf("MEASURE the first request of an address: %d statements (the live read and the row it keeps)", statements(first))
+	// A name that names nothing: its first request reads live, the next ones within the minute of its refusal read nothing.
+	t.Logf("MEASURE the first request of an unknown name: %d statements", statements(unknown))
+	for i := range 2 {
+		if a := e.st.Do(r, "GET", base+rNPM+"/badges/malware.svg?package=no-such-package", "", nil); a.Status != 200 || !bytes.Equal(a.Body, unknown.Body) || statements(a) != 0 {
+			t.Fatalf("request %d of an unknown name: %d, %d statements", i+2, a.Status, statements(a))
+		}
+	}
 	for i := range 3 {
 		a := e.st.Do(r, "GET", badge, "", nil)
 		if a.Status != 200 || !bytes.Equal(a.Body, first.Body) || statements(a) != 0 {

@@ -40,6 +40,10 @@ const (
 	statusBadgeEntries = 4096
 	// statusBadgeSafetyTTL bounds an entry's age should an invalidation be missed (R-ARCH-018).
 	statusBadgeSafetyTTL = 10 * time.Minute
+	// statusBadgeRefusals bounds a replica's cache of the addresses that named nothing public: an entry is its key, a name or a path of
+	// at most a few hundred bytes, so the cache holds at most about 4 MB whatever names a caller walks; a name asked for again within
+	// v1.BadgeRefusalFor costs nothing while fewer than this many others were refused since.
+	statusBadgeRefusals = 16384
 )
 
 // statusBadgesArea is what the management API's handler of the address takes.
@@ -51,19 +55,22 @@ type statusBadgeRuntime struct {
 	read  func() (http.Handler, error)
 }
 
-// wireStatusBadges builds the store; on a replica that serves the management API the cache of kept addresses, which the change area
-// status_badge empties; on a replica that claims jobs the job's runtime and its trigger, which starts it on the changes that start the
+// wireStatusBadges builds the store; on a replica that serves the management API the cache of kept addresses and the one of refused
+// addresses, which the change area status_badge empties; on a replica that claims jobs the job's runtime and its trigger, which starts it on the changes that start the
 // public catalogue's builder, while some address is kept.
 func (a *App) wireStatusBadges(_ context.Context, in infra, co coordArea) (statusBadgesArea, error) {
 	if err := requireInputs(AreaStatusBadges, given("database", in.db)); err != nil {
 		return statusBadgesArea{}, err
 	}
 	store := badgestore.New(in.db, in.changes)
-	out := statusBadgesArea{services: v1.StatusBadgeServices{Store: store}}
+	out := statusBadgesArea{services: v1.StatusBadgeServices{Store: store, Writes: in.sys}}
 	role := a.id.Role
 	if role != config.RoleWorker && co.caches != nil {
-		out.services.Cache = cache.Register(co.caches, "status_badge", cache.Options[badgestore.Key, v1.KeptBadge]{
+		out.services.Cache = cache.Register(co.caches, "status_badge", cache.Options[badgestore.Key, badgestore.Pictures]{
 			MaxEntries: statusBadgeEntries, SafetyTTL: statusBadgeSafetyTTL, Areas: []string{cluster.AreaStatusBadge},
+		})
+		out.services.Refusals = cache.Register(co.caches, "status_badge_refusal", cache.Options[badgestore.Key, struct{}]{
+			MaxEntries: statusBadgeRefusals, SafetyTTL: v1.BadgeRefusalFor, Areas: []string{cluster.AreaStatusBadge},
 		})
 	}
 	if role != config.RoleWorker && role != config.RoleAll {

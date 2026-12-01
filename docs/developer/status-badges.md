@@ -35,8 +35,8 @@ flowchart LR
 | [internal/statusbadge/drawing.json](../../internal/statusbadge/drawing.json) | Generated: the wall, the crest, its gradients and rim, the colours, the letters and the glyph outlines |
 | [internal/statusbadge/verdana.json](../../internal/statusbadge/verdana.json) | Generated once with `--verdana <Verdana.ttf>`: the advance widths of the badge's characters |
 | [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170): one row per address, its three pictures and the fingerprint of its states. Its rows go with their repository (the key cascades), and the purge of a retired repository of the project `upstream` deletes them with the content (00171, R-REPO-067) |
-| [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the row, the first request's live read; the job's live read (`WithBadgeSink`) |
-| [internal/app/wire_status_badges.go](../../internal/app/wire_status_badges.go) | The area: the store, the cache where the API is served, the job `status-badges` and its trigger where jobs are claimed |
+| [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the kept refusals, the row, the first request's live read (no row in read-only maintenance); the job's live read (`WithBadgeSink`) |
+| [internal/app/wire_status_badges.go](../../internal/app/wire_status_badges.go) | The area: the store, the caches `status_badge` and `status_badge_refusal` where the API is served, the job `status-badges` and its trigger where jobs are claimed |
 | [web/scripts/status-badge-drawing.mjs](../../web/scripts/status-badge-drawing.mjs) | The drawing's generator |
 
 ## The drawing and where it comes from
@@ -72,10 +72,10 @@ until looks.json follows.
 | Test | Tier | Time | Data |
 |---|---|---|---|
 | `internal/statusbadge` (the sheet, XML and words, widths, symbol height, words and glyphs against the web, the class by dates) | unit | under a second | the sheet's 21 pictures, the two case tables |
-| `internal/api/v1` `TestR_API_087_…` (refusals, headers, reads, names, formats) | unit | about 0.1 s | the renderer's pictures |
+| `internal/api/v1` `TestR_API_087_…` (refusals, headers, reads, names, formats, kept refusals and their bound, maintenance) | unit | about 0.1 s | the renderer's pictures |
 | `internal/auth` `TestR_AUTH_037_AnonymousAccess/R-API-087…`, `internal/app` `TestR_API_087_TheJobWritesOnlyWhatMoved`, `TestR_BAS_105_AFindingChangeStartsTheBuilder` | unit | milliseconds | none |
 | `status-badge-looks.spec.ts`, `malware-age.spec.ts` | Vitest | under a second | the tables |
 | `querybudget` `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` | integration | about 5 s | one npm package |
 
 A request served from a replica's memory measured 21 µs, 22 KB and 116 allocations in the unit fixture (a ping 3.7 µs, 41 allocations);
-the first request of an address 28 statements (npm, integration).
+the first request of an address 28 statements, of a name that names nothing 5 (npm, integration).

@@ -3,10 +3,13 @@ package v1
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -57,31 +60,58 @@ func (b badgeScoper) ReadScopeOn(context.Context, *authz.Index, authz.Subject, q
 	return b.scope, nil
 }
 
-// countingStore is a store whose rows are a map; reads counts every Get, which is one statement of the real store.
+// countingStore is a store whose rows are a map; reads counts every Get, which is one statement of the real store, and inserts every
+// Insert.
 type countingStore struct {
-	rows  map[badgestore.Key]badgestore.Pictures
-	reads atomic.Int64
+	mu      sync.Mutex
+	rows    map[badgestore.Key]badgestore.Pictures
+	reads   atomic.Int64
+	inserts atomic.Int64
 }
 
 func (s *countingStore) Get(_ context.Context, k badgestore.Key) (badgestore.Pictures, bool, error) {
 	s.reads.Add(1)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	p, ok := s.rows[k]
 	return p, ok, nil
 }
 
 func (s *countingStore) Insert(_ context.Context, k badgestore.Key, p badgestore.Pictures, _ string) error {
+	s.inserts.Add(1)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.rows[k] = p
 	return nil
 }
 
-// badgeFixture is a server with a public npm repository that keeps left-pad's badges, a private one, and the cache of a replica.
-type badgeFixture struct {
-	h       http.Handler
-	store   *countingStore
-	caches  *cache.Registry
-	gateOff *atomic.Bool
-	kept    badgestore.Pictures
+// heldWrites is the read-only maintenance mode while held is set.
+type heldWrites struct{ held atomic.Bool }
+
+func (w *heldWrites) RefuseWrite(context.Context) error {
+	if w.held.Load() {
+		return errors.New("read-only maintenance mode")
+	}
+	return nil
 }
+
+// badgeFixture is a server with a public npm repository that keeps left-pad's badges, a private one, the caches of a replica, and a
+// live read that finds only the package "fresh" (the real one sends 28 statements; here each read counts once).
+type badgeFixture struct {
+	h        http.Handler
+	store    *countingStore
+	caches   *cache.Registry
+	refusals *cache.Cache[badgestore.Key, struct{}]
+	gateOff  *atomic.Bool
+	writes   *heldWrites
+	kept     badgestore.Pictures
+	live     atomic.Int64
+	// clock is the refusals' clock in seconds, moved by the tests.
+	clock atomic.Int64
+}
+
+// refusalBound is the fixture's bound of the refused addresses a replica keeps.
+const refusalBound = 8
 
 func newBadgeFixture(t *testing.T) *badgeFixture {
 	t.Helper()
@@ -101,10 +131,15 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := cache.Register(caches, "status_badge", cache.Options[badgestore.Key, KeptBadge]{MaxEntries: 64, SafetyTTL: time.Hour, Areas: []string{cluster.AreaStatusBadge}})
-	var gateOff atomic.Bool
+	f := &badgeFixture{store: store, caches: caches, writes: &heldWrites{}, kept: kept, gateOff: &atomic.Bool{}}
+	c := cache.Register(caches, "status_badge", cache.Options[badgestore.Key, badgestore.Pictures]{MaxEntries: 64, SafetyTTL: time.Hour, Areas: []string{cluster.AreaStatusBadge}})
+	f.refusals = cache.Register(caches, "status_badge_refusal", cache.Options[badgestore.Key, struct{}]{
+		MaxEntries: refusalBound, SafetyTTL: BadgeRefusalFor, Areas: []string{cluster.AreaStatusBadge},
+		Now: func() time.Time { return time.Unix(f.clock.Load(), 0) },
+	})
+	gateOff := f.gateOff
 	router := httpserver.NewClientRouter()
-	New(Options{
+	srv := New(Options{
 		Document: testDocument(t), Identity: Identity{Replica: "r", Role: "web"}, Ready: func() bool { return true },
 		Access: allowAll{}, Replicas: fakeReplicas{}, Facts: fakeFacts{},
 		Repositories: RepositoryServices{PublicContent: func(context.Context) bool { return !gateOff.Load() }},
@@ -113,14 +148,26 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 			Scoper: badgeScoper{badgeScope{public: []string{"it/npm-pub", "it/files"}, hidden: "secret"}},
 			Reader: packagesReader{repos: map[string]repository.Repository{"npm-pub": public, "npm-local": private, "files": files}},
 		},
-		StatusBadges: StatusBadgeServices{Store: store, Cache: c},
-	}).Register(router)
+		StatusBadges: StatusBadgeServices{Store: store, Cache: c, Refusals: f.refusals, Writes: f.writes},
+	})
+	srv.badgeLive = func(_ *http.Request, _ qname.Repo, a badgeAddr) ([]statusbadge.State, error) {
+		f.live.Add(1)
+		if a.pkg != "fresh" {
+			return nil, nil
+		}
+		return []statusbadge.State{
+			statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "S", State: "checked"}),
+			statusbadge.MalwareScan(statusbadge.Malware{State: "pending", Files: 1}), statusbadge.Signature("none"),
+		}, nil
+	}
+	srv.Register(router)
 	res, err := httpserver.NewResolver(nil, "https://quader.example.com", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	chain := httpserver.Chain{Router: router, Resolver: res}
-	return &badgeFixture{h: EdgeStage(CORS([]string{"https://ui.example.com"}), nil)(chain.Handler()), store: store, caches: caches, gateOff: &gateOff, kept: kept}
+	f.h = EdgeStage(CORS([]string{"https://ui.example.com"}), nil)(chain.Handler())
+	return f
 }
 
 func (f *badgeFixture) get(path string, hdr ...string) *httptest.ResponseRecorder {
@@ -305,5 +352,84 @@ func TestR_API_087_EveryFormatIsAddressed(t *testing.T) {
 	slices.Sort(graded)
 	if !slices.Equal(graded, []string{"npm", "nuget"}) {
 		t.Errorf("the formats matched against advisories are %v; the table of R-API-087 says npm and nuget (and OCI images by their scan)", graded)
+	}
+}
+
+// TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime: an unknown name in a public repository costs its row's read and the live
+// read once; asked again while its "not found" is fresh (BadgeRefusalFor, the answer's max-age) it costs neither, with the same bytes and
+// headers as every other refusal. When the refusal ends the name is read again, so a package published meanwhile is found then; the
+// change area status_badge empties the refusals with the kept pictures.
+func TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime(t *testing.T) {
+	f := newBadgeFixture(t)
+	unknown := badgeBase + "npm-pub/badges/malware.svg?package=no-such-package"
+	private := f.get(badgeBase + "npm-local/badges/malware.svg?package=left-pad")
+	cost := func() (int64, int64) { return f.store.reads.Load(), f.live.Load() }
+	first := f.get(unknown)
+	if reads, live := cost(); reads != 1 || live != 1 {
+		t.Fatalf("the first request read %d rows and %d times live, want 1 and 1", reads, live)
+	}
+	if !bytes.Equal(first.Body.Bytes(), private.Body.Bytes()) || !headersEqual(stable(first.Header()), stable(private.Header())) {
+		t.Fatalf("an unknown name answers otherwise than a private package: %v %v", stable(first.Header()), stable(private.Header()))
+	}
+	quarter := int64(BadgeRefusalFor/time.Second) / 4
+	for i := range 3 {
+		f.clock.Add(quarter)
+		w := f.get(unknown)
+		if reads, live := cost(); reads != 1 || live != 1 || !bytes.Equal(w.Body.Bytes(), first.Body.Bytes()) ||
+			!headersEqual(stable(w.Header()), stable(first.Header())) {
+			t.Fatalf("request %d within the refusal: %d rows, %d live reads, %d %v", i+2, reads, live, w.Code, stable(w.Header()))
+		}
+	}
+	f.clock.Add(quarter)
+	f.get(unknown)
+	if reads, live := cost(); reads != 2 || live != 2 {
+		t.Fatalf("when the refusal ended: %d rows, %d live reads, want 2 and 2", reads, live)
+	}
+	f.caches.ApplyChange(cluster.AreaStatusBadge, 1, []byte(`{}`))
+	f.get(unknown)
+	if reads, live := cost(); reads != 3 || live != 3 {
+		t.Fatalf("after the change area: %d rows, %d live reads, want 3 and 3", reads, live)
+	}
+}
+
+// TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut: a walk of five times more unknown names than a replica keeps refusals of holds
+// at most its bound, and pushes no kept picture out: left-pad is served from memory before and after.
+func TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut(t *testing.T) {
+	f := newBadgeFixture(t)
+	kept := badgeBase + "npm-pub/badges/signature.svg?package=left-pad"
+	f.get(kept)
+	for i := range 5 * refusalBound {
+		f.get(badgeBase + "npm-pub/badges/malware.svg?package=walk-" + strconv.Itoa(i))
+		if n := f.refusals.Len(); n > refusalBound {
+			t.Fatalf("after %d names the replica keeps %d refusals, more than its bound %d", i+1, n, refusalBound)
+		}
+	}
+	before := f.store.reads.Load()
+	if w := f.get(kept); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), f.kept[statusbadge.CheckSignature].SVG) || f.store.reads.Load() != before {
+		t.Fatalf("the kept badge after the walk: %d, %d rows read", w.Code, f.store.reads.Load()-before)
+	}
+}
+
+// TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt: while read-only maintenance mode holds writes, an address's first
+// request answers its picture from the live read, writes no row and keeps nothing in memory; once writes are allowed the next request
+// keeps it, and the one after costs nothing.
+func TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt(t *testing.T) {
+	f := newBadgeFixture(t)
+	fresh := badgeBase + "npm-pub/badges/vulnerabilities.svg?package=fresh"
+	f.writes.held.Store(true)
+	for i := range 2 {
+		w := f.get(fresh)
+		if w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte("S · no known vulnerabilities")) || w.Header().Get("Cache-Control") != badgeCache {
+			t.Fatalf("request %d in maintenance: %d %q %.120s", i+1, w.Code, w.Header().Get("Cache-Control"), w.Body)
+		}
+	}
+	if ins, live := f.store.inserts.Load(), f.live.Load(); ins != 0 || live != 2 {
+		t.Fatalf("in maintenance: %d rows written, %d live reads, want 0 and 2", ins, live)
+	}
+	f.writes.held.Store(false)
+	f.get(fresh)
+	f.get(fresh)
+	if ins, live := f.store.inserts.Load(), f.live.Load(); ins != 1 || live != 3 {
+		t.Fatalf("after maintenance: %d rows written, %d live reads, want 1 and 3", ins, live)
 	}
 }
