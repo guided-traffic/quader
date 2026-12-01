@@ -12,7 +12,7 @@ const ADDRESS = new URL(URL_MAIN).pathname;
 const LIVE = { url: URL_MAIN, address: ADDRESS };
 
 function destinations(over: Partial<RepositoryDestinations>): RepositoryDestinations {
-  return { main: 'https://quader.internal.example', bastions: [], public: false, ...over };
+  return { main: 'https://quader.internal.example', bastions: [], ...over };
 }
 
 function link(id: string, state: FileLink['state']): FileLink {
