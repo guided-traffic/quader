@@ -801,6 +801,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     gilt das in gleicher Form auch für den Bastion solange sich der user dort authentifizieren kann." His Docker Hub account
     has no pull limit by its plan (his statement). Written down: Q-BAS-531 confirmed with his words, the consequence as gap
     H-2482 on the Bastion's security page.
+  - **The second function, files only the right link opens: both ways are built, the path way first (10:21).** His words:
+    "Beide bauen, U zuerst." U is a setting of a generic repository: who reads it by its level alone fetches a file by its exact
+    path and is shown nothing else, anywhere. L is a generated link, `/files/-/qdr_lnk_<random>/<name>`, a read-only credential
+    for one file, revocable, for every format's stored files but an image. A link signed without stored state was put aside: a
+    Bastion would hold a key worth every file it distributes. **Decided by the development agent, until he objects:** who may
+    deploy to a file's path may create its link; a link follows its path when the file is replaced and ends with a delete; a
+    link can be shown again. Left out, as he did not name them: an expiry, links to folders, a budget per link. The brief of U
+    is written (`.dev/briefs/unlisted-1.md`); it starts when one of the four builders ends.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
