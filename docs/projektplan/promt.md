@@ -706,6 +706,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     the plain placeholder file of that Secret in his Flux checkout, which held the token, through a redaction that did not match.
     Told to the owner at once with the advice to replace the token; the value was used nowhere. Rule since then: a Secret
     manifest is never printed, only its key names are read.
+  - **H-2449, decided: the owner's Bastion gets a Valkey of its own** (his choice of three: a Valkey, one replica, leave it).
+    Written into his Flux repository under `apps/quader` and pushed (`c5df98a`): the Valkey of the guided-traffic
+    valkey-operator `quader-bastion-valkey` (two data pods, three Sentinels, TLS only, 256 MiB for the data pods, H-2453), its
+    password and the Bastion's signing key as Secrets the cluster's operator generates, two network policies that admit the
+    Bastion's pods only, a Kustomization of its own that the Bastion's waits for, the values of the Bastion's release. Checked
+    before the push: the chart renders with the values, the manifests pass the cluster's schema in a server-side dry run.
+    **Read after the rollout (09:13):** the Valkey ready, both Bastion pods restarted and ready, each logged "valkey connected"
+    once, no warning and no error line. **Not verified:** the card's Replicas line (no sign-in), and the limits counted over
+    both replicas (no request to the public host). The gap stays on its page for every Bastion without a Valkey.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
