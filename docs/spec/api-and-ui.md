@@ -2789,8 +2789,8 @@ Priority: **P1** · Covers: quader-only
 
 The owner (2026-12-01): "Quader und Bastion sollen Endpunkte anbieten (für public images) um die aktuellen Vulnerabilities und Malware
 findings in eine (fremde, z.B. github) Seite einzubinden", and "Die Bilder sollen pro öffentliches Image und Scanzeitpunkt so gerendert
-werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wird." The main installation's address is built here; a
-Bastion's (below `/ui/data/v1/`) and the panel that offers the snippet are the second package.
+werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wird." Both doors answer the same address, a Bastion's below
+`/ui/data/v1/` (section **At a Bastion**).
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
@@ -2847,6 +2847,32 @@ flowchart LR
   job[job status-badges] -->|rewrites moved rows,<br/>notifies status_badge| cache
 ```
 
+**At a Bastion.** `GET https://<bastion>/ui/data/v1/projects/{projectKey}/repositories/{repoKey}/badges/{check}.{svg|json}` with the same
+parameters, `400`s, pictures and answer, read from the replica's catalogue alone ([bastion.md](bastion.md) R-BAS-118), never from the
+main installation:
+
+| The address names | Read from |
+|---|---|
+| a package's newest version | its entry in the repository's index (the project's, filtered, while the repositories are hidden, R-BAS-130): the grade and the malware member with its check's set; the signature from the version's document |
+| a pinned version | the version's document (malware member, signature), its state (the check's set, R-BAS-103), its open findings (the repository's grade; a virtual repository's the worst of the holders listed, since the catalogue names no members) |
+| a generic file | its description, which keeps its check's set |
+| a clean check's class | `statusbadge.AgeBySignatures` against today's set of the catalogue's state, the rule of the Bastion's pages (R-MAL-043) |
+
+- **Decided by the development agent until the owner objects** (each follows from the owner's request for both doors):
+  - A Bastion serves badges only while its web interface is on, with no switch of its own: the badge reads the web interface's catalogue.
+    Off, not ready, a repository outside the public set, a package, version or file the catalogue does not hold: the **not found** picture
+    with the main installation's status and headers.
+  - One picture per state: the wall on both doors, so a state's bytes are the same at the main installation and at a Bastion.
+  - A replica whose state is stale (R-BAS-111) shows no green it cannot vouch for: a clean check of a green class reads **Checked** with the
+    plain shield (the row of a check without a class), a grade S, A or B **N/A · Not checked**. A grade C to E, an overdue check, malware
+    and a verified signature stay: green withheld is the green that holds only while the main installation keeps checking, new advisories
+    and new signature sets; a signature's verification is a fact of the bytes the Bastion serves.
+- **Cost.** A replica keeps each address's states until the catalogue's next round (`confirmedAt`, every poll interval), at most 4,096
+  addresses, and each state's picture, at most 1,024; a full map is emptied. A request reads nothing; an address's first request in a
+  round reads one document of the store for a newest version, three for a pinned one, and the round's first badge the catalogue's state.
+- **Limits and headers.** A badge request counts in the class `gui` (R-BAS-035), never as a package request. This address alone carries
+  `cross-origin`, `Access-Control-Allow-Origin: *` and a public `Cache-Control`; every other address keeps R-BAS-117's headers.
+
 Acceptance criteria:
 
 - Unit (`internal/api/v1`, [status_badges_api_test.go](../../internal/api/v1/status_badges_api_test.go), milliseconds, the fixture's pictures):
@@ -2857,6 +2883,14 @@ Acceptance criteria:
   `TestR_API_087_NoNameReachesThePicture`, `TestR_API_087_EveryFormatIsAddressed`,
   `TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime` (no read within the refusal's minute, read again after it and after
   `status_badge`), `TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut`, `TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt`.
+- Unit (`internal/bastion/gui`, [badges_test.go](../../internal/bastion/gui/badges_test.go), microseconds, the reader in memory):
+  `TestR_API_087_ABastionAnswersABadgeFromItsCatalogueAlone` (the three pictures of the newest version, both forms, the headers, `304`,
+  `HEAD`, no read for a kept address, a read again at the next round, another address's headers unchanged),
+  `TestR_API_087_ABastionReadsAPinnedVersionAndAFile` (the repository's grade, a class from the version's state, a file; a new set turns a
+  check due without a new document), `TestR_API_087_EveryRefusalOfABastionIsTheMainInstallationsNotFound` (off, not ready and five
+  addresses the catalogue does not show; the `400`s), `TestR_API_087_AStaleBastionShowsNoGreenItCannotVouchFor`,
+  `TestR_API_087_ABadgeCountsInTheClassOfPages`; ([server/gui_test.go](../../internal/bastion/server/gui_test.go)) a badge answered by the
+  whole replica forwards nothing and checks nothing.
 - Unit (`internal/auth`, `TestR_AUTH_037_AnonymousAccess/R-API-087…`): an invalid token, Basic credentials or a forged cookie on the address
   are anonymous; with the endpoint closed every request is `401`.
 - Unit (`internal/app`, `TestR_API_087_TheJobWritesOnlyWhatMoved`, microseconds): a moved address is rewritten, a gone one deleted, an
@@ -2866,12 +2900,15 @@ Acceptance criteria:
   bytes): the first request answers the picture, three more cost no statement, an unknown name and a private package with a token answer
   the same bytes and tag, the unknown name asked twice more costs no statement, and after the job rewrote the row the next request reads
   one statement.
+- Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`'s malware mark, about
+  0.1 s): the Bastion's malware badge of the world's npm package is the picture of **Checked** under today's set, `cross-origin`.
 
 Built (2026-12-01, the status badges' package 1): `GetStatusBadge` ([status_badges_api.go](../../internal/api/v1/status_badges_api.go)),
 the store ([store.go](../../internal/statusbadge/store/store.go)), the job and its trigger
 ([wire_status_badges.go](../../internal/app/wire_status_badges.go)), `EndpointRules.CredentialsIgnored`
-([stage.go](../../internal/auth/stage.go)), the renderer ([internal/statusbadge](../../internal/statusbadge/doc.go)). A Bastion's address
-and the panel with the snippet are not built (package 2).
+([stage.go](../../internal/auth/stage.go)), the renderer ([internal/statusbadge](../../internal/statusbadge/doc.go)). Built (2026-12-01,
+the status badges' package 2): the kept refusals and the maintenance mode's hold, a Bastion's address
+([badges.go](../../internal/bastion/gui/badges.go)).
 
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only

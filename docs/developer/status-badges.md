@@ -2,8 +2,8 @@
 
 A public package's state as a picture another site embeds ([api-and-ui.md](../spec/api-and-ui.md) R-API-087,
 [vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-055, [malware-scanning.md](../spec/malware-scanning.md) R-MAL-043,
-[signatures.md](../spec/signatures.md) R-SIG-079; the security view on [status-badges.md](../security/status-badges.md)). Built: the
-renderer and the main installation's address. Not built: a Bastion's address and the panel with the snippet (package 2).
+[signatures.md](../spec/signatures.md) R-SIG-079; the security view on [status-badges.md](../security/status-badges.md)): the renderer,
+the main installation's address and a Bastion's.
 
 What to have in your head first: a picture is a function of a `statusbadge.State` and nothing else, so it is rendered once per state and
 kept; the address answers every caller as the anonymous one; a request reads nothing in the steady state.
@@ -20,7 +20,9 @@ flowchart LR
   drawing --> r
   verdana[verdana.json] --> r
   r --> store[(status_badge)]
-  store --> cache[replica cache] --> api[GET …/badges/…]
+  store --> cache[replica cache] --> api[GET /api/v1/…/badges/…]
+  r --> keep[pictures by state] --> bastion[GET /ui/data/v1/…/badges/…]
+  catalogue[(Bastion's catalogue)] --> bastion
 ```
 
 ## Files
@@ -36,6 +38,8 @@ flowchart LR
 | [internal/statusbadge/verdana.json](../../internal/statusbadge/verdana.json) | Generated once with `--verdana <Verdana.ttf>`: the advance widths of the badge's characters |
 | [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170): one row per address, its three pictures and the fingerprint of its states. Its rows go with their repository (the key cascades), and the purge of a retired repository of the project `upstream` deletes them with the content (00171, R-REPO-067) |
 | [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the kept refusals, the row, the first request's live read (no row in read-only maintenance); the job's live read (`WithBadgeSink`) |
+| [internal/statusbadge/answer.go](../../internal/statusbadge/answer.go) | How long an answer is fresh at both doors (`CacheControl`, `NotFoundFor`) |
+| [internal/bastion/gui/badges.go](../../internal/bastion/gui/badges.go) | A Bastion's address: the states from the catalogue's index entry, a version's documents or a file's description, kept until the next round; the stale replica's withheld green (`badgeVouched`) |
 | [internal/app/wire_status_badges.go](../../internal/app/wire_status_badges.go) | The area: the store, the caches `status_badge` and `status_badge_refusal` where the API is served, the job `status-badges` and its trigger where jobs are claimed |
 | [web/scripts/status-badge-drawing.mjs](../../web/scripts/status-badge-drawing.mjs) | The drawing's generator |
 
@@ -73,9 +77,11 @@ until looks.json follows.
 |---|---|---|---|
 | `internal/statusbadge` (the sheet, XML and words, widths, symbol height, words and glyphs against the web, the class by dates) | unit | under a second | the sheet's 21 pictures, the two case tables |
 | `internal/api/v1` `TestR_API_087_…` (refusals, headers, reads, names, formats, kept refusals and their bound, maintenance) | unit | about 0.1 s | the renderer's pictures |
+| `internal/bastion/gui` `TestR_API_087_…` (a Bastion's pictures from the catalogue, a pinned version and a file, refusals, stale, the class `gui`) | unit | milliseconds | the reader in memory, documents of a few hundred bytes |
 | `internal/auth` `TestR_AUTH_037_AnonymousAccess/R-API-087…`, `internal/app` `TestR_API_087_TheJobWritesOnlyWhatMoved`, `TestR_BAS_105_AFindingChangeStartsTheBuilder` | unit | milliseconds | none |
 | `status-badge-looks.spec.ts`, `malware-age.spec.ts` | Vitest | under a second | the tables |
 | `querybudget` `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` | integration | about 5 s | one npm package |
+| `bastion` `TestR_BAS_109_…`, one badge in its malware mark | integration | about 0.1 s | the walk's package |
 
 A request served from a replica's memory measured 21 µs, 22 KB and 116 allocations in the unit fixture (a ping 3.7 µs, 41 allocations);
 the first request of an address 28 statements, of a name that names nothing 5 (npm, integration).

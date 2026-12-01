@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -48,27 +47,22 @@ type StatusBadgeServices struct {
 	Store BadgeStore
 	// Cache is the replica's cache of kept addresses, flushed by the change area status_badge; nil reads the row every time.
 	Cache *cache.Cache[badgestore.Key, badgestore.Pictures]
-	// Refusals is the replica's cache of the addresses whose live read named nothing public, each kept for BadgeRefusalFor (its safety
+	// Refusals is the replica's cache of the addresses whose live read named nothing public, each kept for statusbadge.NotFoundFor (its safety
 	// TTL), flushed by the same area; nil reads such an address live every time.
 	Refusals *cache.Cache[badgestore.Key, struct{}]
 	// Writes holds the first request's row back while the installation is in read-only maintenance mode; nil never does.
 	Writes BadgeWrites
 }
 
-// BadgeRefusalFor is how long a "not found" is fresh: its max-age, and how long a replica keeps an address whose live read named
-// nothing public, so that a package published under a name asked for before is found when both end (R-API-087, Q-API-484).
-const BadgeRefusalFor = time.Minute
+// fileSubjectPrefix marks a generic repository's file among the kept addresses: no package name starts with a slash.
+const fileSubjectPrefix = "/"
 
-const (
-	// badgeCache is the caching of a found badge: a cache in between (an image proxy) may show it five minutes.
-	badgeCache = "public, max-age=300"
-	// fileSubjectPrefix marks a generic repository's file among the kept addresses: no package name starts with a slash.
-	fileSubjectPrefix = "/"
+// The caching of a found badge and of the "not found" picture (statusbadge.CacheControl): one value for every refusal, decided in memory
+// or kept, so the header tells none apart. A replica keeps a refusal statusbadge.NotFoundFor, as long as its answer is fresh.
+var (
+	badgeCache         = statusbadge.CacheControl(true)
+	badgeNotFoundCache = statusbadge.CacheControl(false)
 )
-
-// badgeNotFoundCache is the caching of the "not found" picture: one value for every refusal, decided in memory or kept, so the header
-// tells none apart.
-var badgeNotFoundCache = "public, max-age=" + strconv.Itoa(int(BadgeRefusalFor/time.Second))
 
 // errBadgeRefused and errBadgeNotKept end a fill of the replica's cache without an entry: the live read named nothing public (kept among
 // the refusals instead), or the pictures are answered but not kept while maintenance holds writes.
@@ -192,7 +186,7 @@ func writeBadge(w http.ResponseWriter, r *http.Request, p statusbadge.Picture, f
 
 // keptBadge answers an address's pictures, nil for one that names nothing the anonymous caller may read. The decision is the request's
 // index in memory; a decided address is the replica's cache, else a refusal the replica keeps, else its one row, else (its first
-// request) the live read, which keeps the pictures in the row or, naming nothing public, the refusal for BadgeRefusalFor.
+// request) the live read, which keeps the pictures in the row or, naming nothing public, the refusal for statusbadge.NotFoundFor.
 func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badgestore.Pictures, error) {
 	bs := s.o.StatusBadges
 	if bs.Store == nil {
@@ -227,7 +221,7 @@ func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badge
 	case errors.Is(err, errBadgeRefused):
 		if bs.Refusals != nil {
 			// The live read that refused was made against the package, which no change area of the badges announces: kept without the
-			// fill rule, it ends with BadgeRefusalFor whatever happened meanwhile.
+			// fill rule, it ends with statusbadge.NotFoundFor whatever happened meanwhile.
 			bs.Refusals.Set(key, struct{}{})
 		}
 		return nil, nil

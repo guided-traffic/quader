@@ -42,7 +42,7 @@ const (
 	statusBadgeSafetyTTL = 10 * time.Minute
 	// statusBadgeRefusals bounds a replica's cache of the addresses that named nothing public: an entry is its key, a name or a path of
 	// at most a few hundred bytes, so the cache holds at most about 4 MB whatever names a caller walks; a name asked for again within
-	// v1.BadgeRefusalFor costs nothing while fewer than this many others were refused since.
+	// statusbadge.NotFoundFor costs nothing while fewer than this many others were refused since.
 	statusBadgeRefusals = 16384
 )
 
@@ -70,7 +70,7 @@ func (a *App) wireStatusBadges(_ context.Context, in infra, co coordArea) (statu
 			MaxEntries: statusBadgeEntries, SafetyTTL: statusBadgeSafetyTTL, Areas: []string{cluster.AreaStatusBadge},
 		})
 		out.services.Refusals = cache.Register(co.caches, "status_badge_refusal", cache.Options[badgestore.Key, struct{}]{
-			MaxEntries: statusBadgeRefusals, SafetyTTL: v1.BadgeRefusalFor, Areas: []string{cluster.AreaStatusBadge},
+			MaxEntries: statusBadgeRefusals, SafetyTTL: statusbadge.NotFoundFor, Areas: []string{cluster.AreaStatusBadge},
 		})
 	}
 	if role != config.RoleWorker && role != config.RoleAll {

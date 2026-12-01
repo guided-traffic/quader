@@ -62,6 +62,7 @@ func bastionScoped() map[string][]string {
 		"internal/packages/readme": {"internal/bastion/legal"},
 		"internal/legaltext":       {"internal/bastion/legal"},
 		"internal/webui":           {"internal/bastion/gui"},
+		"internal/statusbadge":     {"internal/bastion/gui"},
 	}
 }
 

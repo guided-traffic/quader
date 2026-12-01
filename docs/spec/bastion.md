@@ -7179,7 +7179,9 @@ Priority: **P1** · Covers: quader-only
   and `/ui` answer `302` to `/ui/`, and `/ui/` and an address without a locale `302` to the locale of `Accept-Language` (English
   otherwise), with `Vary: Accept-Language` and `Cache-Control: no-store`.
 - **Headers** (W-35's B.7). Every answer carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-  `Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`. A page carries the policy
+  `Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`; a status badge alone (R-BAS-118's `badges`,
+  [api-and-ui.md](api-and-ui.md) R-API-087) carries `cross-origin`, `Access-Control-Allow-Origin: *` and a public `Cache-Control`, and
+  answers its "not found" picture also while `gui` is off or the replica is not ready. A page carries the policy
   `default-src 'none'; script-src 'self'; style-src 'self' 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self';
   base-uri 'self'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types angular angular#bundler`
   with a nonce of its own; every other answer `default-src 'none'; frame-ancestors 'none'`. No answer sets a cookie or carries a `Server`
@@ -7233,6 +7235,7 @@ to (R-BAS-107), in the main installation's JSON shapes, so that the shared views
 | `search/documentation?q&project&cursor&limit` | the documentation of the public packages' newest versions searched across packages, in the shape of `GET /api/v1/search/documentation` (R-BAS-125; added by W-35's P11) |
 | `malware/signatures` | today's signatures of the malware scan from the catalogue's state, in the shape of `GET /api/v1/malware/signatures` with `importedAt` and `engine` null and `stale` false, or `404` while the state holds no set ([malware-scanning.md](malware-scanning.md) R-MAL-042, [Q-BAS-492](#q-bas-492--the-bastion-answers-todays-signatures-in-the-main-installations-shape-from-its-catalogue); added by W-36's P8) |
 | `vulnerabilities/database` | today's vulnerability database of the image scanning from the catalogue's state, in the shape of `GET /api/v1/vulnerabilities/database` with `syncedAt` null and `stale` false, or `404` while the state holds none ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-052, Q-BAS-492; added by W-36's P8) |
+| `projects/<project>/repositories/<key>/badges/<check>.<svg\|json>?package&version` or `?path` | a public package's or file's status badge as the main installation answers it, from the catalogue alone ([api-and-ui.md](api-and-ui.md) R-API-087; added by the status badges' package 2) |
 | every other path of the grammar (R-BAS-103) | the document as the builder stored it, by `Reader.Document`: a package, its open findings per version, an image's list by content, a version, its README, findings, signatures, contents, documentation, a set-up (a package's without a version too), a generic folder or file, a project's or a repository's index while the reader shows it (R-BAS-112), a signature object, `signing/trusted-root.json` and `signing/chain.pem` (the last three as attachments); a page of the catalogue's own index and the catalogue's own `state` are not answered |
 
 - **One spelling.** A path is read segment by segment and written in the grammar's one spelling before it is looked up, so a browser that

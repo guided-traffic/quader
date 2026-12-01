@@ -2,7 +2,7 @@
 
 Status: built on 2026-12-01 for the main installation ([api-and-ui.md](../spec/api-and-ui.md) R-API-087,
 [vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-055, [malware-scanning.md](../spec/malware-scanning.md) R-MAL-043,
-[signatures.md](../spec/signatures.md) R-SIG-079). A Bastion's address is not built (package 2).
+[signatures.md](../spec/signatures.md) R-SIG-079), and for a Bastion on the same day (the status badges' package 2).
 
 The perspective of this page is what changes when a public package's state is offered as a picture that any site may load and any script
 may read: what the address tells, to whom, what it costs, and what it never reads.
@@ -39,6 +39,20 @@ cross-origin`) and a script of any page may read its document (`Access-Control-A
 A kept refusal answers the same bytes and headers as a refusal decided in memory: its `max-age` stays 60 whatever is left of its minute, so
 the header tells no unknown name from a private one.
 
+## At a Bastion
+
+The same address below `/ui/data/v1/` ([badges.go](../../internal/bastion/gui/badges.go)), answered from the replica's catalogue, which
+holds only what the main installation answers its anonymous caller for the registration's public repositories (R-BAS-106): a Bastion's
+badge tells nothing its pages do not.
+
+| Case | What holds it |
+|---|---|
+| A request reaching the main installation | Impossible by construction: `internal/bastion/gui` imports neither the main installation's client, nor the handover, nor the engine (`CheckBastionGUIImports`); the replica's route test asks a badge and counts no forward and no check |
+| The web interface off, a replica without a state, anything the catalogue does not show | The **not found** picture with the main installation's status and headers, no `404` that would tell a switched-off Bastion from an unknown name |
+| Another address of the web interface embedded elsewhere | Only the badge's answer carries `Cross-Origin-Resource-Policy: cross-origin` and `Access-Control-Allow-Origin: *`; every other keeps `same-origin` and no CORS (`TestR_API_087_ABastionAnswersABadgeFromItsCatalogueAlone`) |
+| A link cut for longer than `stale_after` | The badge withholds the green of a grade and of a check's class, which hold only while the main installation keeps checking (`badgeVouched`) |
+| A walk of names | Each name costs reads in memory (lookup, search) and is kept until the next round, at most 4,096 addresses; no store read for a name the catalogue does not hold |
+
 ## What this does not cover
 
 ### H-2491 · An address's first request reads the package live, and an unknown name once a minute per replica
@@ -62,15 +76,19 @@ caller that walks every version of a large public repository.
 Component: the caching (`max-age=300`) and the job `status-badges` (R-API-087). Subject: every reader of an embedding page. Live. An image
 proxy may show a picture for five minutes after Quader changed it; the job runs 5 s after the signals and change areas it hears; a check that
 only downloads make overdue (R-MAL-037), and every change while Valkey is unavailable (the signals are lost), wait for the hourly run. A
-narrowed level or grant answers **not found** at once at Quader, but not in the proxy's copy. What makes it real: a finding or a release
-within those windows.
+narrowed level or grant answers **not found** at once at Quader, but not in the proxy's copy. A Bastion's badge follows its catalogue: a
+change reaches it with the builder's run and the replica's next round (R-BAS-105, H-2311, H-2314 of [bastion.md](bastion.md)), and while
+the link is cut it shows the state of the last round, its green withheld once that is older than `stale_after`. What makes it real: a
+finding or a release within those windows.
 
-### H-2494 · An image proxy's requests share one anonymous budget
+### H-2494 · An image proxy's requests share one budget per address
 
-Component: the rate limit of the class `api_anonymous` ([api-edge.md](api-edge.md#h-114--anonymous-callers-behind-one-address-share-one-bucket)).
-Subject: an embedding page behind a proxy that fetches from few addresses (GitHub's). Live. Many badges fetched through one address may be
-refused `429` beyond 5 a second, burst 20, which a page shows as a broken picture. What makes it real: a popular page with many badges and
-a proxy that does not keep them.
+Component: the rate limit of the class `api_anonymous` ([api-edge.md](api-edge.md#h-114--anonymous-callers-behind-one-address-share-one-bucket)),
+at a Bastion the class `gui` of R-BAS-035. Subject: an embedding page behind a proxy that fetches from few addresses (GitHub's). Live. Many
+badges fetched through one address may be refused `429` beyond 5 a second, burst 20, at the main installation, beyond 20 a second, burst
+100, at a Bastion, where they also share the class with every page that address reads; a page shows a refused picture as a broken one. A
+proxy that fetches at will, ignoring `max-age`, meets the same bound and nothing more: a refused badge costs the door a token and no read.
+What makes it real: a popular page with many badges and a proxy that does not keep them.
 
 ### H-2495 · The job reads every kept address as the default endpoint's anonymous caller
 

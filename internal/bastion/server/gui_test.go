@@ -39,6 +39,7 @@ func TestR_BAS_116_TheWebInterfaceIsMountedBeforeTheEngineAndNeverReachesTheMain
 	paths := []string{
 		"/", "/ui", "/ui/", "/ui/en/projects/acme/packages/npm/left-pad", "/ui/data/v1/state", "/ui/data/v1/legal?locale=en",
 		"/ui/data/v1/packages", "/ui/data/v1/packages/" + id + "/versions/1.0.0",
+		"/ui/data/v1/projects/acme/repositories/npm-local/badges/malware.svg?package=left-pad",
 	}
 	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	for _, p := range paths {
@@ -66,6 +67,9 @@ func TestR_BAS_116_TheWebInterfaceIsMountedBeforeTheEngineAndNeverReachesTheMain
 		"/ui/data/v1/packages/" + id + "/versions/1.0.0":       200,
 		"/ui/data/v1/packages/" + id + "/versions/9.9.9":       404,
 		"/ui/data/v1/packages/lookup?format=npm&name=other":    404,
+		// A status badge (R-API-087): from the catalogue alone, and "not found" as a picture for a name it does not hold.
+		"/ui/data/v1/projects/acme/repositories/npm-local/badges/malware.svg?package=left-pad": 200,
+		"/ui/data/v1/projects/acme/repositories/npm-local/badges/malware.svg?package=other":    200,
 	} {
 		code, hd, body := get(t, base+p)
 		if code != want || hd.Get("Quader-Bastion-Replica") != "" || hd.Get("X-Quader-Replica") != "" {

@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/catalogue"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
+	"github.com/guided-traffic/quader/internal/statusbadge"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -264,6 +265,19 @@ func markOfAVersion(t *testing.T, w *world, r *replica, id string) {
 	})
 	if state.Times["version"]["/malware/scannedAt"] == stateBefore {
 		t.Errorf("the version's state kept the check before the rescan: %v", stateBefore)
+	}
+
+	// The package's malware badge at the Bastion (api-and-ui.md R-API-087): its newest version's check under today's set, the main
+	// installation's picture of that state, loadable by another site; read from the catalogue at the round after the builder's run.
+	badge := "/ui/data/v1/projects/" + strings.Replace(npmLocal, "/", "/repositories/", 1) + "/badges/malware.svg?package=plain-lib"
+	want := statusbadge.Render(statusbadge.MalwareScan(statusbadge.Malware{State: "clean", Files: 1, Age: statusbadge.AgeCurrent}))
+	var got reply
+	testenv.WaitFor(t, "the malware badge at the Bastion", 30*time.Second, func() bool {
+		got = r.get(t, badge, "")
+		return got.Status == http.StatusOK && bytes.Equal(got.Body, want.SVG)
+	})
+	if got.Header.Get("Cross-Origin-Resource-Policy") != "cross-origin" || got.Header.Get("Cache-Control") != "public, max-age=300" {
+		t.Errorf("the badge's headers at the Bastion: %v", got.Header)
 	}
 }
 

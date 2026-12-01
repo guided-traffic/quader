@@ -16,7 +16,8 @@
 // class gui (Q-LIM-307), where a page view is never a miss, robots.txt, the sitemap and a refused method in the anonymous class
 // (Q-BAS-525).
 //
-// The state decides first (R-BAS-117, R-BAS-111): while the switch gui is off every address answers 404 not_found; while the
+// The state decides first (R-BAS-117, R-BAS-111), but for a status badge (badges.go), which answers its "not found" picture instead:
+// while the switch gui is off every address answers 404 not_found; while the
 // replica holds no state to show (or knows neither its switches nor a state) the data answers 503 not_ready with Retry-After 30
 // and a page is served with that status, so that a person reads the application's sentence and a crawler indexes nothing. The
 // legal pages and the bundle's own files are served while the replica is not ready, since they come from the binary and the chart.
@@ -131,6 +132,8 @@ type Handler struct {
 	sm sitemapState
 	// pages writes what a crawler reads of a page and the page of a refusal (R-BAS-121, R-BAS-123).
 	pages *pg.Renderer
+	// badges is what the replica keeps of the status badges (badges.go, R-API-087).
+	badges badgeKeeper
 }
 
 // New builds the handler over the application's build.
@@ -196,6 +199,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
+	if strings.HasPrefix(path, dataRoot) {
+		if repo, file, ok := badgePath(strings.TrimPrefix(r.URL.EscapedPath(), dataRoot)); ok {
+			// A status badge answers whatever the state: off and not ready are its "not found", as every refusal is (R-API-087).
+			h.badge(w, r, repo, file)
+			return
+		}
+	}
 	st := h.o.Catalogue.State()
 	if path == pathRobots {
 		// Also while the web interface is off: then it keeps every crawler away from the host (R-BAS-122).

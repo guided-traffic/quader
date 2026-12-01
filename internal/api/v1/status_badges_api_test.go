@@ -134,7 +134,7 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 	f := &badgeFixture{store: store, caches: caches, writes: &heldWrites{}, kept: kept, gateOff: &atomic.Bool{}}
 	c := cache.Register(caches, "status_badge", cache.Options[badgestore.Key, badgestore.Pictures]{MaxEntries: 64, SafetyTTL: time.Hour, Areas: []string{cluster.AreaStatusBadge}})
 	f.refusals = cache.Register(caches, "status_badge_refusal", cache.Options[badgestore.Key, struct{}]{
-		MaxEntries: refusalBound, SafetyTTL: BadgeRefusalFor, Areas: []string{cluster.AreaStatusBadge},
+		MaxEntries: refusalBound, SafetyTTL: statusbadge.NotFoundFor, Areas: []string{cluster.AreaStatusBadge},
 		Now: func() time.Time { return time.Unix(f.clock.Load(), 0) },
 	})
 	gateOff := f.gateOff
@@ -356,7 +356,7 @@ func TestR_API_087_EveryFormatIsAddressed(t *testing.T) {
 }
 
 // TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime: an unknown name in a public repository costs its row's read and the live
-// read once; asked again while its "not found" is fresh (BadgeRefusalFor, the answer's max-age) it costs neither, with the same bytes and
+// read once; asked again while its "not found" is fresh (statusbadge.NotFoundFor, the answer's max-age) it costs neither, with the same bytes and
 // headers as every other refusal. When the refusal ends the name is read again, so a package published meanwhile is found then; the
 // change area status_badge empties the refusals with the kept pictures.
 func TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime(t *testing.T) {
@@ -371,7 +371,7 @@ func TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime(t *testing.T) 
 	if !bytes.Equal(first.Body.Bytes(), private.Body.Bytes()) || !headersEqual(stable(first.Header()), stable(private.Header())) {
 		t.Fatalf("an unknown name answers otherwise than a private package: %v %v", stable(first.Header()), stable(private.Header()))
 	}
-	quarter := int64(BadgeRefusalFor/time.Second) / 4
+	quarter := int64(statusbadge.NotFoundFor/time.Second) / 4
 	for i := range 3 {
 		f.clock.Add(quarter)
 		w := f.get(unknown)
