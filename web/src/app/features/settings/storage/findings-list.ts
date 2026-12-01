@@ -12,7 +12,7 @@ import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { QuaderDialog } from '../../../shared/ui/dialog';
 import { formatSize } from '../../packages/format-size';
 import { AcknowledgeDialog } from './acknowledge-dialog';
-import { FindingState, findingState, findingStateWord, findingTone, reasonWord, sourceWord } from './storage-history';
+import { FindingState, findingState, findingStateWord, findingTone, periodColumns, reasonWord, sourceWord } from './storage-history';
 
 /** The findings one page shows; **Load more** reads the next. */
 export const FINDINGS_PAGE = 10;
@@ -176,11 +176,10 @@ export class FindingsList {
   protected readonly caption = $localize`:@@storage.findings.caption:Damaged copies of the period`;
   protected readonly loadingText = $localize`:@@storage.findings.loading:Loading the findings.`;
   // Each least width holds what its cells say and no more (CLAUDE.md, "a field is as wide as its expected input"): the seven columns need
-  // 1,080 px with their padding, so the list is a table in the content panel at 1,440 px with the sidebar open (1,113 px) and stacks
-  // only below; with the widths before (1,152 px) it stood as cards there (R-UI-265, Q-UI-1613).
+  // 1,084 px with their padding, so the list is a table in the content panel at 1,440 px with the sidebar open and the page's scrollbar
+  // (1,113 px), its first two columns on the problems' lines (`periodColumns`), and stacks only below (R-UI-265, Q-UI-1613).
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'when', label: $localize`:@@storage.col.when:When`, width: '11rem' },
-    { id: 'connection', label: $localize`:@@storage.col.connection:Connection`, width: '5.5rem' },
+    ...periodColumns(),
     { id: 'blob', label: $localize`:@@storage.col.blob:Blob`, width: '10rem', prefer: true },
     { id: 'bytes', label: $localize`:@@storage.col.bytes:Bytes`, width: '4.5rem' },
     { id: 'found', label: $localize`:@@storage.col.found-by:Found by`, width: '11.5rem' },

@@ -1,12 +1,28 @@
 import { StorageFinding, StorageHistoryBucket, StorageHistoryConnection, StoragePeriod, StorageProblem } from '../../../api/storage-api';
 import { formatTime } from '../../../shared/time-format';
 import { formatSize } from '../../packages/format-size';
+import type { TableColumn } from '../../../shared/ui/data-table';
 
 /**
  * Pure helpers of the history on Settings › Storage (api-and-ui.md R-UI-265; storage.md R-STOR-111): the words of a period, a problem's
  * kind, a finding's source, reason and state, a duration, and a cell's text summary. Every tone and state is the server's (Q-STOR-528);
  * what stands here picks the words a value of the API is shown with.
  */
+
+/**
+ * The two columns the period's lists start with, the damaged copies of Integrity and the problems of Problems, whose lines they share
+ * (R-UI-277): one least width each, for the same values in both. With a wider least in the problems' list (12 and 7 rem against 11 and
+ * 5.5) the two needed 1,120 px together, 40 px more than the damaged copies alone, and at 1,440 px with the page's scrollbar (1,113 px)
+ * each list stood on its own lines.
+ */
+export function periodColumns(): readonly TableColumn[] {
+  return [
+    // A time of the chosen format, on one line (`.when`): its value is wider than its least.
+    { id: 'when', label: $localize`:@@storage.col.when:When`, width: '11rem' },
+    // A connection's name wraps after a hyphen.
+    { id: 'connection', label: $localize`:@@storage.col.connection:Connection`, width: '5.5rem' },
+  ];
+}
 
 /** The period's word in the group of the header and the tile's label (E.2). */
 export function periodWord(p: StoragePeriod): string {

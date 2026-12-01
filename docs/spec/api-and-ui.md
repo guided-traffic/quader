@@ -12748,18 +12748,25 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   `prefer`s the room (R-UI-275) takes what the others leave, else each column gains in proportion to its natural width; where the natural
   widths do not fit, each column keeps its least, the columns that lack least for their widest value get it in full first (a short
   name stands in one line beside a column of long warnings), and the rest goes by what they lack. A table in an indented section (a disclosure's
-  body) counts from the group's leftmost table and has its first column narrower by its indent; a table with more room gives the rest to
-  its last column. So every column but the first starts at the same x on the page. No page sets a width in pixels for this.
+  body) counts from the group's leftmost table and has its first column narrower by its indent; a table's last column has no width of
+  its own and takes the rest of its table's room from the browser, so a table with more room gives the rest to it, whatever room the
+  table had when the group's share reached it (a rest counted in pixels at that moment stayed in one list of Settings › Storage after the
+  page's scrollbar went, and the browser spread the 15 px over its columns: Connection 3 px off the other's on the CI runner). So every
+  column but the first starts at the same x on the page. No page sets a width in pixels for this.
 - **Shared in the room with the page's scrollbar.** A group shares its lines in the room its tables have with the page's scrollbar,
   whether the page shows it or not; a table with more room gives the rest to its last column, and one that lays out its columns alone
   (`data-lines-own`) has the room it has. Shared by the room each table had, a group that fit at one room and not at a room a scrollbar
   narrower changed the page's height, and at a window as high as the page the scrollbar came and went every few frames, the lines with
   it: in one CI run of several the check measured one table 5 px (Settings › Storage) and 14 px (System status) off the other.
 
-  | Page at 1,440 px, side bar open | Scrollbar | Room | Before: lines | Now: lines |
-  |---|---|---|---|---|
-  | Settings › Storage, period's lists (need 1,120 px) | shown | 1,113 px | each list its own | each list its own |
-  | | not shown | 1,128 px | shared, so the page grew a scrollbar | each list its own, as with it |
+  | Settings › Storage at 1,440 px, side bar open | Need | Scrollbar shown (1,113 px) | Not shown (1,128 px) |
+  |---|---|---|---|
+  | Before, room by each table's region | 1,120 px | each list its own | shared, so the page grew a scrollbar |
+  | Room with the scrollbar | 1,120 px | each list its own | each list its own, as with it |
+  | Now, When and Connection of one width in both lists (`periodColumns`) | 1,084 px | shared | shared |
+
+  The 1,120 px were the damaged copies' 1,084 and the problems' wider least widths of When and Connection (12 and 7 rem against 11
+  and 5.5) for the same values.
 - **Leading columns, how.** The shared columns are laid out as one table whose last column stands for each set's remaining columns
   (each set: the tables of one set of columns), at the largest least and natural width any set's remaining columns have together; then
   each set shares what is left of its narrowest room over its remaining columns by the rule above. A shared column that one set
@@ -12788,7 +12795,8 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
 `groupLines` of table-group.ts, the System page's role and scanner tables in one group, and the render screen `admin-system-roles`
 ([role-replicas.ts](../../web/e2e/renders/role-replicas.ts): three roles of several replicas, answered in the browser). *Shared in the room
 with the scrollbar, built on 2026-12-01:* `scrollbarToCome` of data-table.ts and `own` of table-group.ts; `column-lines` fails tables
-of the same leading columns that name no group, or two, whatever their widths.
+of the same leading columns that name no group, or two, whatever their widths. The last column left to the browser (`take`) and
+`periodColumns` of [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts) followed the same day.
 
 Acceptance criteria:
 
@@ -12798,7 +12806,8 @@ Acceptance criteria:
   (`R-UI-277 …`, twelve tests);
   ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), jsdom with the browser's widths given): `R-UI-277 tables of one
   group and the same columns share their column widths; a table of other columns keeps its own` and `R-UI-277 a group shares its lines
-  in the room with the page's scrollbar while the page shows none; each table's last column takes the rest`.
+  in the room with the page's scrollbar while the page shows none; each table's last column takes the rest` and `R-UI-277 the widths a
+  table of a group takes do not depend on its room at the moment of the share: its last column is the browser's`.
 - Layout fixture ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), `make ui-layout-test`, under a second each in
   three engines): `R-UI-277 the owner's three tables of the same columns, each laid out by its own values, are found; with shared widths
   they pass`, `R-UI-277 a role's table and a scanner kind's agree on their first four columns: found where those start apart, pass when

@@ -6,7 +6,7 @@ import { TimePipe } from '../../../shared/time-pipe';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { Loading } from '../../../shared/ui/loading';
 import { formatSize } from '../../packages/format-size';
-import { durationText, problemKindWord, reasonWord, sourceWord } from './storage-history';
+import { durationText, periodColumns, problemKindWord, reasonWord, sourceWord } from './storage-history';
 import { Timeline } from './timeline';
 
 /** The problems one page shows; **Load more** reads the next. */
@@ -40,8 +40,7 @@ export class ProblemsSection {
   protected readonly loadingText = $localize`:@@storage.problems.loading:Loading the problems.`;
   protected readonly emptyText = $localize`:@@storage.problems.empty:No problem in this period.`;
   protected readonly columns: readonly TableColumn[] = [
-    { id: 'when', label: $localize`:@@storage.col.when:When`, width: '12rem' },
-    { id: 'connection', label: $localize`:@@storage.col.connection:Connection`, width: '7rem' },
+    ...periodColumns(),
     { id: 'what', label: $localize`:@@storage.col.what:What`, width: '12rem', prefer: true },
     { id: 'amount', label: $localize`:@@storage.col.duration-amount:Duration / amount`, width: '10rem' },
     { id: 'state', label: $localize`:@@storage.col.problem-state:State`, width: '7rem' },

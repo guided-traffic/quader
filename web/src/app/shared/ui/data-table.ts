@@ -487,13 +487,15 @@ export class DataTable {
     const shared = widths !== null && !stacked && widths.length === heads.length ? [...widths] : null;
     // A table that starts right of the group's start (in an indented section) has its first column narrower by its indent.
     if (shared && shared.length > 0) shared[0] = shared[0]! - Math.max(0, region.getBoundingClientRect().left - start);
-    // A table with more room than the group's (the group's is its narrowest) gives the rest to its last column shown: every column
-    // still starts where it starts in the others.
+    // A table with more room than the group's (the group's is its narrowest) gives the rest to its last column shown, which has no width
+    // of its own: the browser gives it the table's rest whatever room the table has when it is laid out. A rest counted in px from the
+    // room at the moment of the share went stale where the room changed and no share reached the table again: the browser spread the
+    // 15 px of a scrollbar gone over every column of one list, and its Connection stood 3 px right of the other list's (Settings ›
+    // Storage at 1,440 px, CI runs 46723817100, 46729178549, 46731751632).
     const last = shared ? shared.reduce((at, w, i) => (w > 0 ? i : at), -1) : -1;
-    if (shared && last >= 0) shared[last] = shared[last]! + Math.max(0, Math.floor(region.clientWidth) - shared.reduce((a, b) => a + b, 0));
     heads.forEach((th, i) => {
       const w = shared?.[i] ?? 0;
-      th.style.inlineSize = w > 0 ? `${w - frameOf(th)}px` : this.keptAt(columns, i);
+      th.style.inlineSize = i === last ? '' : w > 0 ? `${w - frameOf(th)}px` : this.keptAt(columns, i);
     });
     const was = host.classList.contains('stacked');
     host.classList.toggle('stacked', stacked);

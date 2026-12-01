@@ -723,17 +723,18 @@ describe('Data tables in a group', () => {
       const root = fixture.nativeElement as HTMLElement;
       const widths = (t: string): string[] =>
         [...root.querySelectorAll<HTMLElement>(`quader-data-table.${t} thead th`)].map((h) => h.style.inlineSize);
-      // The natural widths 200 and 120 in 1,000 px, the rest in proportion: the same lines in both.
-      expect(widths('api')).toEqual(['625px', '375px']);
-      expect(widths('worker')).toEqual(['625px', '375px']);
+      // The natural widths 200 and 120 in 1,000 px, the rest in proportion: the same lines in both; the last column takes the table's
+      // rest from the browser.
+      expect(widths('api')).toEqual(['625px', '']);
+      expect(widths('worker')).toEqual(['625px', '']);
       expect(root.querySelector('quader-data-table.api')!.getAttribute('data-table-group')).toBe('replicas');
       // The key table names the group, but its columns are others: it shares nothing with the replicas' tables.
-      expect(widths('keys')).toEqual(['500px', '500px']);
+      expect(widths('keys')).toEqual(['500px', '']);
       // A table that goes leaves the group: the one left lays out by its own widths (160 and 120, the rest in proportion).
       fixture.componentInstance.tables.set(['api']);
       fixture.detectChanges();
       await fixture.whenStable();
-      expect(widths('api')).toEqual(['572px', '428px']);
+      expect(widths('api')).toEqual(['572px', '']);
     } finally {
       rect.mockRestore();
       client.mockRestore();
@@ -787,15 +788,69 @@ describe('Data tables in a group', () => {
       const root = fixture.nativeElement as HTMLElement;
       const widths = (t: string): string[] =>
         [...root.querySelectorAll<HTMLElement>(`quader-data-table.${t} thead th`)].map((h) => h.style.inlineSize);
-      // The natural widths 200 and 120 shared in 985 px (616 and 369), the 15 px of the scrollbar to come in the last column: the same
-      // lines whether the scrollbar shows or not.
-      expect(widths('api')).toEqual(['616px', '384px']);
-      expect(widths('worker')).toEqual(['616px', '384px']);
+      // The natural widths 200 and 120 shared in 985 px (616 and 369): the same lines whether the scrollbar shows or not. The last column
+      // has no width of its own: the browser gives it the rest of each table's room, the 15 px of the scrollbar to come among it.
+      expect(widths('api')).toEqual(['616px', '']);
+      expect(widths('worker')).toEqual(['616px', '']);
       expect(root.querySelector('main')!.childElementCount).toBe(2);
     } finally {
       rect.mockRestore();
       client.mockRestore();
       offset.mockRestore();
+    }
+  });
+
+  it("R-UI-277 the widths a table of a group takes do not depend on its room at the moment of the share: its last column is the browser's", async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        @for (t of ['api', 'worker']; track t) {
+          <quader-data-table [class]="t" [caption]="t" [columns]="columns" group="replicas">
+            <tr><th scope="row">{{ t }}-1</th><td>node</td><td>ready</td></tr>
+          </quader-data-table>
+        }
+      `,
+    })
+    class Rooms {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'name', label: 'Name' },
+        { id: 'node', label: 'Node' },
+        { id: 'state', label: 'State' },
+      ];
+    }
+    const sizes: [number, number][] = [
+      [120, 200],
+      [80, 120],
+      [60, 80],
+    ];
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = this.parentElement;
+      const head = this.tagName === 'TH' && row?.parentElement?.tagName === 'THEAD' ? Array.from(row.children).indexOf(this) : -1;
+      const least = this.closest('table')?.style.inlineSize === '0px';
+      const width = head >= 0 ? sizes[head]![least ? 0 : 1] : this.tagName === 'TABLE' ? 260 : 1000;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    // The worker's list is shared while the page shows its scrollbar (1,000 px less 15), the api's after it went: on the CI runner the
+    // rest counted in px stayed in one list of Settings › Storage, and the browser spread it over every column of that one.
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.closest('quader-data-table.worker') ? 985 : 1000;
+    });
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Rooms] }).compileComponents();
+      const fixture = TestBed.createComponent(Rooms);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const widths = (t: string): string[] =>
+        [...root.querySelectorAll<HTMLElement>(`quader-data-table.${t} thead th`)].map((h) => h.style.inlineSize);
+      // 400 natural px shared in the narrower 985: 493 and 295 in both (the whole px of the rounding to the widest), the state column
+      // the rest of each table's own room.
+      expect(widths('api')).toEqual(['493px', '295px', '']);
+      expect(widths('worker')).toEqual(widths('api'));
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
     }
   });
 });
