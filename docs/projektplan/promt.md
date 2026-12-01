@@ -757,6 +757,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     source in the product (the text's face, "not found", "No signature", the size). **Open with him:** the crest of N/A, whose
     light grey vanishes on the badge's ground. **Rule kept from it:** a picture of the product shown to the owner is compared
     with the product's source first, drawing by drawing and word by word.
+  - **Two more of his decisions on the status pictures (09:55):** "Das Schild von malware scan genau so groß wie das von den
+    vulnerabilities" and "NA weiß". Every state's glyph is now fitted to the crest's visible height and centred on it
+    (measured: 14.72 px each, the crest 12.4 px wide, the shields 11.8 to 12.0); the crest of N/A is white. The cause of the
+    smaller shield, asked by him: the development agent had kept the layout numbers of the first draft (a box of 14 for a
+    glyph, of 16 for the crest) and compared drawings and words with the product, not the pictures with each other. Kept from
+    it: symbols in the same place of sibling pictures are measured against each other before a sheet is shown. The generator
+    of the chosen design is kept in `.dev/research/post-beta/badge-b-gen.mjs`.
   - **H-2459 is asked** (a start check that the database's collation is `C`, his own database has it); no answer yet.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
