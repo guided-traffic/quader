@@ -778,6 +778,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     pages, the gap closed. His own database is created with `localeCollate: C` and `localeCType: C` (read from the cluster).
     **After its landing, the development agent's to do:** the shared integration stacks and the UI profile's instances were
     created before the check and are recreated then; his instance 1 only after telling him.
+  - **H-720, decided (10:11): a path pattern is not allowed on a repository whose packages have no path** (Debian, the
+    product's ClamAV repository, and every later format without package documents). His words: "Ich denke wir können hier nicht
+    sinnvoll einschränken und sollten das auch so kommunizieren indem wir eine Einschränkung (mit Hinweis) nicht erlauben. Ich
+    tendiere zu C." The development agent had favoured leaving it. With a builder
+    (`.dev/briefs/no-path-patterns-without-package-paths.md`, base `8d370f45f`): the refusal at every writer that takes path
+    patterns, as the sibling of the refusal of a pattern inside a package (Q-AUTHZ-255), the sentence, the forms, the pages.
+  - **Three builders run** (status pictures 1, the collation check, the path patterns), each in its own worktree; a fourth
+    place is free.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
