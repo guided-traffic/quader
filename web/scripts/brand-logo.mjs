@@ -23,7 +23,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { crc32, deflateSync } from 'node:zlib';
+import { constants as zlibConstants, crc32, deflateSync } from 'node:zlib';
 import opentype from 'opentype.js';
 import * as prettier from 'prettier';
 
@@ -338,14 +338,22 @@ function png(size, rgba) {
   ihdr.writeUInt32BE(size, 4);
   ihdr.set([8, 6, 0, 0, 0], 8); // 8 bits, RGBA, no interlace
   const rows = Buffer.alloc((size * 4 + 1) * size);
+  // Filter "Sub" and run-length matching only: a run of equal pixels becomes a run of zeros, and the compressed bytes do
+  // not depend on the match finder, whose choices differ between processor architectures (the same Node.js wrote other
+  // bytes on arm64 than on amd64, and the check of generated files compares bytes).
+  const px = Buffer.from(rgba.buffer, rgba.byteOffset, size * size * 4);
   for (let y = 0; y < size; y++) {
-    rows[y * (size * 4 + 1)] = 0; // filter: none
-    Buffer.from(rgba.buffer, y * size * 4, size * 4).copy(rows, y * (size * 4 + 1) + 1);
+    const row = y * (size * 4 + 1);
+    rows[row] = 1; // filter: Sub
+    for (let x = 0; x < size * 4; x++) {
+      const left = x >= 4 ? px[y * size * 4 + x - 4] : 0;
+      rows[row + 1 + x] = (px[y * size * 4 + x] - left) & 0xff;
+    }
   }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(rows, { level: 9 })),
+    chunk('IDAT', deflateSync(rows, { level: 9, strategy: zlibConstants.Z_RLE })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
