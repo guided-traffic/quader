@@ -6358,6 +6358,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderBackupCheckFailed` | `min(quader_backup_check_ok) == 0` | 1h | critical |
 | `QuaderRevocationJournalBacklog` | `max by (connection) (quader_revocation_journal_pending) > 0` (R-HA-054, per connection) | 15m | warning |
 | `QuaderRevocationJournalQuarantined` | `sum(increase(quader_revocation_journal_quarantined_total[1h])) > 0`: an outbox row that could not be encoded was set aside, so a change is missing from the journal (R-HA-054, Q-HA-162) | 0m | critical |
+| `QuaderAuditEventsDropped` | `sum by (reason) (increase(quader_audit_events_dropped_total[1h])) > 0`: an access event never reached the audit table and is in the log stream only ([operations-and-observability.md](operations-and-observability.md) R-OPS-015). One event is a loss, so no `for`, critical like the other losses, and the hour keeps it visible; one alert per `reason` (`buffer_full`, `refused`, `shutdown`), which names what to look at | 0m | critical |
 | `QuaderValkeyUnavailable` | `max(quader_valkey_available) == 0` (every replica degraded, R-HA-057) | 2m | critical |
 | `QuaderValkeyUnavailableSingleReplica` | `min(quader_valkey_available) == 0 and max(quader_valkey_available) == 1` | 5m | warning |
 | `QuaderValkeySentinelsDegraded` | `min(quader_valkey_sentinels_reachable) < 2` (no majority of three, R-HA-056; the gauge counts the answers to a probe of every configured Sentinel, R-HA-057) | 5m | warning |

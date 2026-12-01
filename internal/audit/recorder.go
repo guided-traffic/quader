@@ -18,17 +18,30 @@ import (
 
 // Metrics counts what the writer does (R-OPS-008): quader_audit_events_total by
 // category and outcome for every event that was stored, and
-// quader_audit_events_dropped_total for access events that never reached the
-// table. Nil in [Options] counts nothing.
+// quader_audit_events_dropped_total by reason for access events that never
+// reached the table. Nil in [Options] counts nothing.
 type Metrics interface {
 	Recorded(category string, outcome Outcome)
-	Dropped()
+	Dropped(reason string)
 }
+
+// The reasons of quader_audit_events_dropped_total (R-OPS-008), which the alert QuaderAuditEventsDropped names.
+const (
+	// DropBufferFull: the buffer was full, because PostgreSQL did not take the batches fast enough or at all.
+	DropBufferFull = "buffer_full"
+	// DropRefused: the table refused the row, a data error that writing it again does not cure.
+	DropRefused = "refused"
+	// DropShutdown: the shutdown deadline ended before the event was written, or the event came after the writer closed.
+	DropShutdown = "shutdown"
+)
+
+// DropReasons are the values of the label reason, so that every series exists from the first scrape.
+var DropReasons = []string{DropBufferFull, DropRefused, DropShutdown}
 
 type noMetrics struct{}
 
 func (noMetrics) Recorded(string, Outcome) {}
-func (noMetrics) Dropped()                 {}
+func (noMetrics) Dropped(string)           {}
 
 // sink stores rows and keeps the table's partitions. The PostgreSQL implementation is pgSink; tests inject their own.
 type sink interface {

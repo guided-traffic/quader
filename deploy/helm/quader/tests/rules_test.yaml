@@ -684,6 +684,43 @@ tests:
     alert_rule_test:
       - {eval_time: 12m, alertname: QuaderBlobCorrupt, exp_alerts: []}
 
+  # --- QuaderAuditEventsDropped ---------------------------------------------------------------------------
+  # A replica counts every access event that never reached the audit table, by reason (R-OPS-015); every reason's series exists
+  # from the first scrape. One event is already a loss: the alert fires at once, per reason, and clears an hour after the last.
+  - name: QuaderAuditEventsDropped fires per reason when a replica dropped an event within the last hour, and clears after it
+    interval: 1m
+    input_series:
+      - {series: 'quader_audit_events_dropped_total{namespace="default",reason="buffer_full",pod="p1"}', values: '0x10 40x200'}
+      - {series: 'quader_audit_events_dropped_total{namespace="default",reason="refused",pod="p1"}', values: '0x210'}
+      - {series: 'quader_audit_events_dropped_total{namespace="default",reason="refused",pod="p2"}', values: '0x10 1x200'}
+      - {series: 'quader_audit_events_dropped_total{namespace="default",reason="shutdown",pod="p1"}', values: '0x210'}
+    alert_rule_test:
+      - {eval_time: 9m, alertname: QuaderAuditEventsDropped, exp_alerts: []}
+      - eval_time: 12m
+        alertname: QuaderAuditEventsDropped
+        exp_alerts:
+          - exp_labels: {severity: critical, reason: buffer_full}
+            exp_annotations:
+              summary: Access events did not reach the audit table within the last hour (buffer_full).
+              description: 'The events are in the log stream only (records with log audit), so the audit trail in the database lacks them (R-OPS-015). buffer_full: PostgreSQL did not take the batches for longer than audit.async_buffer holds; check QuaderDatabaseUnreachable and the database latency, and raise audit.async_buffer for longer outages. refused: the table refused the row, and the app log''s error "audit: an event the table refuses was dropped" names the event and the error; a replica creates a missing month''s partition itself, so what is left is a replica clock months off or an event the table''s checks refuse. shutdown: a drain ended before PostgreSQL took the buffer; the replica exits before most scrapes see this, so its app log''s warning "audit events are not reaching the table" holds the count.'
+          - exp_labels: {severity: critical, reason: refused}
+            exp_annotations:
+              summary: Access events did not reach the audit table within the last hour (refused).
+              description: 'The events are in the log stream only (records with log audit), so the audit trail in the database lacks them (R-OPS-015). buffer_full: PostgreSQL did not take the batches for longer than audit.async_buffer holds; check QuaderDatabaseUnreachable and the database latency, and raise audit.async_buffer for longer outages. refused: the table refused the row, and the app log''s error "audit: an event the table refuses was dropped" names the event and the error; a replica creates a missing month''s partition itself, so what is left is a replica clock months off or an event the table''s checks refuse. shutdown: a drain ended before PostgreSQL took the buffer; the replica exits before most scrapes see this, so its app log''s warning "audit events are not reaching the table" holds the count.'
+      - {eval_time: 75m, alertname: QuaderAuditEventsDropped, exp_alerts: []}
+
+  - name: QuaderAuditEventsDropped stays quiet while nothing is dropped, after a counter reset and for another namespace
+    interval: 1m
+    input_series:
+      - {series: 'quader_audit_events_dropped_total{namespace="default",reason="buffer_full",pod="p1"}', values: '0x200'}
+      - {series: 'quader_audit_events_dropped_total{namespace="default",reason="refused",pod="p1"}', values: '0x200'}
+      # drops counted before, then the container restarted under the same pod name: the counter falls to 0, which is no drop
+      - {series: 'quader_audit_events_dropped_total{namespace="default",reason="shutdown",pod="p1"}', values: '3x60 0x140'}
+      - {series: 'quader_audit_events_dropped_total{namespace="other",reason="refused",pod="p1"}', values: '0x10 1x190'}
+    alert_rule_test:
+      - {eval_time: 12m, alertname: QuaderAuditEventsDropped, exp_alerts: []}
+      - {eval_time: 190m, alertname: QuaderAuditEventsDropped, exp_alerts: []}
+
   # === R-HA-045: the alerts of the table ======================================================================
   # The Deployments of release quader are quader-api, quader-packages, quader-worker and the pools quader-<role>-<pool>. The
   # series carry the labels of a scrape through the Prometheus operator (namespace, pod).
@@ -725,6 +762,9 @@ tests:
       - {series: "quader_db_pool_acquire_duration_seconds_bucket{namespace=\"default\",db_pool=\"request\",le=\"+Inf\",pod=\"p1\"}", values: "0+10x400"}
       - {series: "quader_db_pool_acquire_duration_seconds_bucket{namespace=\"default\",db_pool=\"control\",le=\"0.005\",pod=\"p1\"}", values: "0+10x400"}
       - {series: "quader_db_pool_acquire_duration_seconds_bucket{namespace=\"default\",db_pool=\"control\",le=\"+Inf\",pod=\"p1\"}", values: "0+10x400"}
+      - {series: "quader_audit_events_dropped_total{namespace=\"default\",reason=\"buffer_full\",pod=\"p1\"}", values: "0x400"}
+      - {series: "quader_audit_events_dropped_total{namespace=\"default\",reason=\"refused\",pod=\"p1\"}", values: "0x400"}
+      - {series: "quader_audit_events_dropped_total{namespace=\"default\",reason=\"shutdown\",pod=\"p1\"}", values: "0x400"}
     alert_rule_test:
       - {eval_time: 300m, alertname: QuaderReplicasNotReady, exp_alerts: []}
       - {eval_time: 300m, alertname: QuaderDatabaseUnreachable, exp_alerts: []}
@@ -748,6 +788,7 @@ tests:
       - {eval_time: 300m, alertname: QuaderValkeySentinelsDegraded, exp_alerts: []}
       - {eval_time: 300m, alertname: QuaderValkeyFailoverFlapping, exp_alerts: []}
       - {eval_time: 300m, alertname: QuaderValkeyPrimaryDisagreement, exp_alerts: []}
+      - {eval_time: 300m, alertname: QuaderAuditEventsDropped, exp_alerts: []}
 
   # A role or pool without redundancy fires on its own Deployment. The regex covers api, packages, worker and their pools;
   # quader-bastion-api (another release) and quader-apiary do not match, and the series of another namespace is not read.

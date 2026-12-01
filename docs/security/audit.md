@@ -86,8 +86,9 @@ warning in the migrate Job and in every replica.
   ([recorder.go](../../internal/audit/recorder.go), `RecordTx`; the log copy is an `After` hook).
 - An asynchronous event is prepared on the request path and written in batches. While PostgreSQL is away the writer keeps its batch
   and retries; the buffer (`audit.async_buffer`) fills behind it; an event that finds it full is written to the log stream and
-  counted in `quader_audit_events_dropped_total`. At shutdown the writer flushes under the shutdown deadline and writes what is left
-  to the log stream.
+  counted in `quader_audit_events_dropped_total` with its `reason` (`buffer_full`; a row the table refuses is `refused`). At shutdown
+  the writer flushes under the shutdown deadline and writes what is left to the log stream (`shutdown`). Any drop fires the critical
+  alert `QuaderAuditEventsDropped`, so the gap in the table is announced, not only logged.
 - An event that reached the table is also written as a `log: audit` record after the commit. For an event that never reached the
   table, the log record is the only copy, which is why shipping the stream out of Quader matters ([H-39](#h-39--audit-records-are-not-tamper-evident)).
 

@@ -74,10 +74,29 @@ var errData = errors.New("data exception")
 // errNoPartition is the fake's missing partition; like PostgreSQL's (a check violation) it is a data error too.
 var errNoPartition = fmt.Errorf("no partition of relation found for row: %w", errData)
 
-type countMetrics struct{ recorded, dropped atomic.Int64 }
+type countMetrics struct {
+	recorded, dropped atomic.Int64
+	mu                sync.Mutex
+	reasons           map[string]int64
+}
 
 func (m *countMetrics) Recorded(string, Outcome) { m.recorded.Add(1) }
-func (m *countMetrics) Dropped()                 { m.dropped.Add(1) }
+func (m *countMetrics) Dropped(reason string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.reasons == nil {
+		m.reasons = map[string]int64{}
+	}
+	m.reasons[reason]++
+	m.dropped.Add(1)
+}
+
+// droppedFor is the count of the label reason.
+func (m *countMetrics) droppedFor(reason string) int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.reasons[reason]
+}
 
 type clock struct {
 	mu sync.Mutex
@@ -201,8 +220,8 @@ func TestR_OPS_015_ARecordNeverBlocksAndAFullBufferDropsToTheLog(t *testing.T) {
 		t.Fatal("Record blocked while the sink did not answer")
 	}
 	// The writer holds at most one batch; the buffer holds 10; the rest dropped.
-	if got := m.dropped.Load(); got < 5000-10-batchMax {
-		t.Errorf("dropped = %d", got)
+	if got := m.dropped.Load(); got < 5000-10-batchMax || m.droppedFor(DropBufferFull) != got {
+		t.Errorf("dropped = %d, of them for a full buffer %d", got, m.droppedFor(DropBufferFull))
 	}
 	if n := strings.Count(logs.String(), `"msg":"audit"`); int64(n) != m.dropped.Load() {
 		t.Errorf("log copies = %d, dropped = %d", n, m.dropped.Load())
@@ -249,8 +268,8 @@ func TestR_OPS_015_AnEventTheTableRefusesDoesNotStopTheOthers(t *testing.T) {
 	if err != nil || len(rest) != 0 {
 		t.Fatalf("writeBatch = %v, %v", rest, err)
 	}
-	if len(s2.stored()) != 4 || m2.dropped.Load() != 1 || m2.recorded.Load() != 4 {
-		t.Errorf("stored %d dropped %d recorded %d", len(s2.stored()), m2.dropped.Load(), m2.recorded.Load())
+	if len(s2.stored()) != 4 || m2.droppedFor(DropRefused) != 1 || m2.dropped.Load() != 1 || m2.recorded.Load() != 4 {
+		t.Errorf("stored %d dropped %d (refused %d) recorded %d", len(s2.stored()), m2.dropped.Load(), m2.droppedFor(DropRefused), m2.recorded.Load())
 	}
 }
 
@@ -397,8 +416,8 @@ func TestR_OPS_015_AfterFlushEventsGoToTheLogOnly(t *testing.T) {
 	w.Start()
 	flush(t, w)
 	w.Record(context.Background(), Event{Type: "wtest.denied", Actor: Actor{Kind: "user", Name: "ann"}, Outcome: Denied})
-	if m.dropped.Load() != 1 || !strings.Contains(logs.String(), `"msg":"audit"`) {
-		t.Errorf("dropped = %d, log = %s", m.dropped.Load(), logs.String())
+	if m.droppedFor(DropShutdown) != 1 || !strings.Contains(logs.String(), `"msg":"audit"`) {
+		t.Errorf("dropped at shutdown = %d, log = %s", m.droppedFor(DropShutdown), logs.String())
 	}
 	flush(t, w) // twice is fine
 }
@@ -406,6 +425,8 @@ func TestR_OPS_015_AfterFlushEventsGoToTheLogOnly(t *testing.T) {
 func TestR_OPS_015_ShutdownGivesUpAtTheDeadlineAndLogsWhatIsLeft(t *testing.T) {
 	s := &fakeSink{failing: errors.New("connection refused")}
 	w, m, logs := newTestWriter(t, s, baseCfg(), &clock{t: time.Unix(1_700_000_000, 0)})
+	app := &lockedWriter{w: &bytes.Buffer{}}
+	w.app = slog.New(slog.NewJSONHandler(app, nil))
 	w.Start()
 	for range 3 {
 		w.Record(context.Background(), Event{Type: "wtest.denied", Actor: Actor{Kind: "user", Name: "ann"}, Outcome: Denied})
@@ -415,9 +436,20 @@ func TestR_OPS_015_ShutdownGivesUpAtTheDeadlineAndLogsWhatIsLeft(t *testing.T) {
 	if err := w.Flush(ctx); err == nil {
 		t.Fatal("Flush reported success with PostgreSQL away")
 	}
-	waitFor(t, "the leftovers in the log", func() bool { return m.dropped.Load() == 3 })
+	waitFor(t, "the leftovers in the log", func() bool { return m.droppedFor(DropShutdown) == 3 })
 	if n := strings.Count(logs.String(), `"msg":"audit"`); n != 3 {
 		t.Errorf("log copies = %d", n)
+	}
+	// The process exits next, mostly before a scrape: one line of the app log names all three.
+	waitFor(t, "the app log's line", func() bool {
+		app.mu.Lock()
+		defer app.mu.Unlock()
+		return strings.Contains(app.w.String(), `"msg":"audit events are not reaching the table; they are in the log stream only"`)
+	})
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	if !strings.Contains(app.w.String(), `"events":3`) || strings.Count(app.w.String(), "not reaching the table") != 1 {
+		t.Errorf("app log = %s, want one line that names the three events", app.w.String())
 	}
 }
 

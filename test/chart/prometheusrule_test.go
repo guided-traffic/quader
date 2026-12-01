@@ -66,6 +66,7 @@ func alertSeverities() []alertSeverity {
 		{"QuaderBackupCheckFailed", "critical"},
 		{"QuaderRevocationJournalBacklog", "warning"},
 		{"QuaderRevocationJournalQuarantined", "critical"},
+		{"QuaderAuditEventsDropped", "critical"},
 		{"QuaderValkeyUnavailable", "critical"},
 		{"QuaderValkeyUnavailableSingleReplica", "warning"},
 		{"QuaderValkeySentinelsDegraded", "warning"},
@@ -159,7 +160,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			"QuaderTLSCertificateExpiring": "1h", "QuaderTLSCertificateExpired": "",
 			"QuaderBlobMissing": "", "QuaderGCStale": "1h", "QuaderValkeyUnavailable": "2m", "QuaderValkeyUnavailableSingleReplica": "5m",
 			"QuaderValkeySentinelsDegraded": "5m", "QuaderValkeyFailoverFlapping": "", "QuaderValkeyPrimaryDisagreement": "5m", "QuaderBastionCallersPooled": "15m",
-			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
+			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
 			"QuaderBackupGlobalHoldLong": "30m", "QuaderBackupSourceDamage": "", "QuaderBackupVerifyFindings": "",
 			// R-SIG-039's table and R-SIG-075's.
 			"QuaderSignatureInvalid": "", "QuaderSignatureBacklog": "15m", "QuaderSignatureTrustRootStale": "1h", "QuaderSignatureGatePending": "15m",
@@ -210,6 +211,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 		for name, want := range map[string]string{
 			"QuaderBackupCheckFailed":        `min(quader_backup_check_ok{ namespace="default" }) == 0`,
 			"QuaderRevocationJournalBacklog": `max by (connection) (quader_revocation_journal_pending{ namespace="default" }) > 0`,
+			"QuaderAuditEventsDropped":       `sum by (reason) (increase(quader_audit_events_dropped_total{ namespace="default" }[1h])) > 0`,
 			"QuaderObjectStoreUnreachable":   `min(quader_storage_s3_circuit_open{ namespace="default" }) == 1`,
 			"QuaderObjectStoreConnectionUnreachable": `min by (connection) (quader_storage_s3_circuit_open{ namespace="default" }) == 1 unless on () ` +
 				`(min(quader_storage_s3_circuit_open{ namespace="default" }) == 1)`,

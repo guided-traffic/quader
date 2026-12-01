@@ -1622,7 +1622,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_authz_stale_waits_total` | counter | `outcome` (`decided`, `refused`) | Decisions that waited for a fresh grant index, and those that ended `503` `authz_stale` (R-AUTHZ-028) |
 | `quader_authz_min_epoch_total` | counter | `outcome` (`current`, `waited`, `unknown`, `timeout`) | Requests that named a minimum `authz` epoch, by how they were served ([authorization.md](authorization.md) R-AUTHZ-032) |
 | `quader_audit_events_total` | counter | `kind` (category), `outcome` | Audit events recorded |
-| `quader_audit_events_dropped_total` | counter | — | Access events lost to a full buffer (R-OPS-015) |
+| `quader_audit_events_dropped_total` | counter | `reason` (`buffer_full`, `refused`, `shutdown`), every series from the first scrape | Access events that never reached the audit table and are in the log stream only (R-OPS-015, `QuaderAuditEventsDropped`) |
 | `quader_webhook_deliveries_total` | counter | `subscription`, `outcome` (succeeded, failed, retrying, abandoned) | Delivery attempts, on `worker` replicas |
 | `quader_webhook_delivery_duration_seconds` | histogram | — | Receiver response time |
 | `quader_webhook_render_duration_seconds` | histogram | — | Time to prepare a request (template, signing) |
@@ -1790,6 +1790,7 @@ backup alerts' expressions.
 |---|---|---|---|
 | HA PostgreSQL | Primary unreachable beyond the retry budget | `quader_db_retries_total{kind="connection"}`, `quader_health_check_passing{name="database"}` | `QuaderDatabaseUnreachable` |
 | HA PostgreSQL | Change log stalled on a replica | `quader_cluster_poll_last_success_timestamp_seconds`, the `invalidation` check | `QuaderReplicasNotReady` once a role is short |
+| HA PostgreSQL | Access events never reach the audit table: the buffer filled while the primary was away, the table refused a row, or a drain ran out of time (R-OPS-015) | `quader_audit_events_dropped_total{reason}` | `QuaderAuditEventsDropped` (new): `sum by (reason) (increase(quader_audit_events_dropped_total[1h])) > 0`, critical, no `for`; a drain with PostgreSQL reachable drops nothing, so maintenance stays quiet |
 | Load beyond one replica | Request pool saturated | `quader_db_pool_acquire_duration_seconds{db_pool="request"}`, `quader_db_pool_canceled_acquires_total` | `QuaderDatabasePoolSaturated`; its expression selects `db_pool="request"`, so the control connection's waits stay with the next row (cross-page R-HA-045) |
 | Load beyond one replica | Readiness-critical loops wait for the control connection ([ha-and-helm.md](ha-and-helm.md) Q-HA-20) | `quader_db_pool_acquire_duration_seconds{db_pool="control"}` | `QuaderControlConnectionWaits` (new): p95 above 1 s for 5 minutes, before the `invalidation` and `database` checks start failing on every replica; the rule counts the five minutes on the waits, `for: 10m` on the five-minute window ([Q-OPS-425](#q-ops-425--quadercontrolconnectionwaits-fires-on-waits-that-go-on-for-five-minutes-for-10m-on-the-five-minute-window)) |
 | Load beyond one replica | Connections growing with the replica count (INV-12) | `sum by (role, db_pool) (quader_db_pool_connections)` against the budget of [ha-and-helm.md](ha-and-helm.md) R-HA-016 | none: the migration Job's budget check refuses a deployment that would exceed it |
@@ -2215,11 +2216,13 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
 - **Asynchronous events** record access: logins, denials, rejected tokens, failed CI exchanges.
   They go through a bounded in-process buffer (`audit.async_buffer`), written in batches every
   second or every 500 events. When the buffer is full, the event is still written to the log
-  stream, and `quader_audit_events_dropped_total` is incremented. A burst of denials can
+  stream, and `quader_audit_events_dropped_total{reason="buffer_full"}` is incremented. A burst of denials can
   therefore never block request handling. On `SIGTERM` the replica flushes the buffer before it
   exits (step 4 of the shutdown in R-OPS-001, which is step 6 of
   [architecture.md](architecture.md) R-ARCH-024), so a drain or a rollout loses no event while
-  PostgreSQL is reachable.
+  PostgreSQL is reachable. What the shutdown deadline leaves unwritten counts as `reason="shutdown"`, and one app-log warning
+  names how many, because the replica exits before most scrapes read the counter. Every drop fires `QuaderAuditEventsDropped`
+  ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
 - **Log copy.** After the commit, each event is also written as a `log: audit` record with the same
   fields. The database copy is authoritative. A crash between commit and log write can lose the log
   copy, not the record.
@@ -2377,7 +2380,7 @@ audit events, but it can neither change nor delete them, and it cannot shorten t
   months while the task is switched off or no worker runs still finds the next month's partition
   before the month begins. An asynchronous batch that meets a missing partition is written again
   after the writer created it; only a row that still has none (a clock months off) is dropped
-  and counted in `quader_audit_events_dropped_total`.
+  and counted in `quader_audit_events_dropped_total{reason="refused"}`.
 - **First migration.** The migration that creates the table seeds `audit_policy` with the default of
   `audit.retention_days` (365) and calls `audit_maintain_partitions()` once, so the table accepts
   inserts from the first migration on (Q-OPS-38). The shared attach procedure is a third function,

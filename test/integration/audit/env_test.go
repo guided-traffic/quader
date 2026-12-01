@@ -229,7 +229,7 @@ func mustExec(t testing.TB, c *pgx.Conn, sql string, args ...any) {
 type metrics struct{ recorded, dropped atomic.Int64 }
 
 func (m *metrics) Recorded(string, audit.Outcome) { m.recorded.Add(1) }
-func (m *metrics) Dropped()                       { m.dropped.Add(1) }
+func (m *metrics) Dropped(string)                 { m.dropped.Add(1) }
 
 // logBuf is a concurrency-safe log sink.
 type logBuf struct {

@@ -88,7 +88,11 @@ RecordTx(ctx, tx, ev)                       Record(ctx, ev)
   returning at once, and events that find the buffer full go to the log stream and the dropped counter. A batch the table refuses for
   its data (class 22/23) is split, and only the refused rows are dropped (Q-OPS-41).
 - `Flush(ctx)` at shutdown (the `Flusher` phase, step 6): stops intake, writes the buffer and every open deduplication summary, and gives
-  up at the context's deadline, writing the rest to the log stream. After `Flush` an event goes to the log stream only.
+  up at the context's deadline, writing the rest to the log stream and naming their number in one app-log warning. After `Flush` an
+  event goes to the log stream only.
+- `drop` counts by the label `reason` of `quader_audit_events_dropped_total`: `buffer_full`, `refused` (a row class 22/23 refuses) and
+  `shutdown` (after `Flush`, or past its deadline); `audit.DropReasons` lists them for the series made at start-up. The chart's alert
+  `QuaderAuditEventsDropped` fires per reason.
 
 ## Journal row
 

@@ -50,21 +50,21 @@ func (w *Writer) wanted(ev Event) bool {
 // enqueue hands a row to the batch writer without ever waiting.
 func (w *Writer) enqueue(r row) {
 	if w.closed.Load() {
-		w.drop(r, "the writer is closed")
+		w.drop(r, DropShutdown, "the writer is closed")
 		return
 	}
 	select {
 	case w.ch <- r:
 	default:
-		w.drop(r, "the buffer is full")
+		w.drop(r, DropBufferFull, "the buffer is full")
 	}
 }
 
 // drop is the path of an event that cannot reach the table: it is written to the
-// log stream, counted, and announced on the app log at most once a minute.
-func (w *Writer) drop(r row, why string) {
+// log stream, counted by reason, and announced on the app log at most once a minute.
+func (w *Writer) drop(r row, reason, why string) {
 	w.logCopy(r)
-	w.metrics.Dropped()
+	w.metrics.Dropped(reason)
 	w.mu.Lock()
 	w.droppedSince++
 	n, due := w.droppedSince, w.now().Sub(w.lastDropWarn) >= time.Minute
@@ -207,7 +207,7 @@ func (w *Writer) writeBatch(parent context.Context, rows []row) (rest []row, err
 			w.storedAll(one)
 		case w.isData(e):
 			w.app.Error("audit: an event the table refuses was dropped", "type", r.Action, "id", r.ID, "error", e)
-			w.drop(r, "the table refuses the event")
+			w.drop(r, DropRefused, "the table refuses the event")
 		default:
 			return rows[i:], e
 		}
@@ -280,9 +280,14 @@ func (w *Writer) finish(pending []row) {
 		w.finalErr = err
 		select {
 		case <-ctx.Done():
+			// The process exits after this, mostly before a scrape reads the counter, so one line says how many were lost;
+			// drop's limit of a line a minute would name the first only.
 			for _, r := range pending {
-				w.drop(r, "the shutdown ended before the event was written")
+				w.logCopy(r)
+				w.metrics.Dropped(DropShutdown)
 			}
+			w.app.Warn("audit events are not reaching the table; they are in the log stream only",
+				"reason", "the shutdown ended before the event was written", "events", len(pending))
 			return
 		case <-time.After(wait):
 			wait = min(wait*2, retryMax)

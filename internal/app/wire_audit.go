@@ -70,21 +70,23 @@ func (c *auditComponent) Stop(ctx context.Context) error { return c.w.Flush(ctx)
 // counters adapts the two families of R-OPS-008 to audit.Metrics.
 type counters struct {
 	recorded func(kind, outcome string)
-	dropped  func()
+	dropped  func(reason string)
 }
 
 func newAuditMetrics(m *observability.Metrics) audit.Metrics {
 	ev := m.NewCounterVec("quader_audit_events_total", "Audit events recorded.", "kind", "outcome")
-	dr := m.NewCounterVec("quader_audit_events_dropped_total", "Access events lost to a full buffer.")
-	dr.WithLabelValues() // the series exists from the first scrape
+	dr := m.NewCounterVec("quader_audit_events_dropped_total", "Access events that never reached the audit table, by reason.", "reason")
+	for _, r := range audit.DropReasons {
+		dr.WithLabelValues(r) // every series exists from the first scrape, so the alert's increase sees the first drop
+	}
 	return counters{
 		recorded: func(kind, outcome string) { ev.WithLabelValues(kind, outcome).Inc() },
-		dropped:  func() { dr.WithLabelValues().Inc() },
+		dropped:  func(reason string) { dr.WithLabelValues(reason).Inc() },
 	}
 }
 
 func (c counters) Recorded(category string, o audit.Outcome) { c.recorded(category, string(o)) }
-func (c counters) Dropped()                                  { c.dropped() }
+func (c counters) Dropped(reason string)                     { c.dropped(reason) }
 
 // taskAuditRetention is the daily partition maintenance of R-OPS-015 and
 // R-OPS-017: audit_maintain_partitions() creates the partitions ahead and drops
