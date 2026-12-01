@@ -280,3 +280,23 @@ export async function* headLoading(page: Page): AsyncGenerator<string> {
   await release();
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
+
+/**
+ * The panel **Badge** of a public package's head (api-and-ui.md R-API-087's snippet): open on the tab Markdown with the three pictures as
+ * the door draws them now, then on the tab HTML. The pictures are waited for, so a shot shows them drawn.
+ */
+export async function* badgeHead(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-page-header h1')).toBeVisible();
+  await page.locator('main quader-page-header quader-status-badge-menu button').click();
+  const panel = page.locator('.badge-panel');
+  await expect(panel.locator('quader-address-field input').first()).toBeVisible();
+  await expect
+    .poll(() =>
+      panel.locator('img.badge-preview').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)),
+    )
+    .toBe(true);
+  yield 'badge';
+  await panel.getByRole('tab', { name: 'HTML' }).click();
+  yield 'badge-html';
+  await page.keyboard.press('Escape');
+}

@@ -184,8 +184,11 @@ func TestR_API_087_EveryRefusalOfABastionIsTheMainInstallationsNotFound(t *testi
 			r.state = onState()
 		}
 	}
-	for _, bad := range []string{"malware.svg", "malware.svg?package=a&path=b", "malware.svg?package=a&x=1", "malware.png?package=a", "files.svg?package=a",
-		"malware.svg?path=a&version=1", "malware.svg?package=a&version="} {
+	bads := []string{
+		"malware.svg", "malware.svg?package=a&path=b", "malware.svg?package=a&x=1", "malware.png?package=a", "files.svg?package=a",
+		"malware.svg?path=a&version=1", "malware.svg?package=a&version=",
+	}
+	for _, bad := range bads {
 		if rec := do(h, http.MethodGet, badgeAt+bad); rec.Code != 400 || problemCode(t, rec) != "malformed_request" {
 			t.Errorf("%s answers %d %s", bad, rec.Code, rec.Body)
 		}
@@ -227,10 +230,12 @@ type countingGuard struct{ pages, requests int }
 func (g *countingGuard) Blocked(context.Context, string) guard.Verdict {
 	return guard.Verdict{Allowed: true}
 }
+
 func (g *countingGuard) Page(context.Context, string) guard.Verdict {
 	g.pages++
 	return guard.Verdict{Allowed: true}
 }
+
 func (g *countingGuard) Request(context.Context, string, guard.Credentialed) guard.Verdict {
 	g.requests++
 	return guard.Verdict{Allowed: true}

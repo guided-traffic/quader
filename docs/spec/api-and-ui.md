@@ -2790,7 +2790,7 @@ Priority: **P1** · Covers: quader-only
 The owner (2026-12-01): "Quader und Bastion sollen Endpunkte anbieten (für public images) um die aktuellen Vulnerabilities und Malware
 findings in eine (fremde, z.B. github) Seite einzubinden", and "Die Bilder sollen pro öffentliches Image und Scanzeitpunkt so gerendert
 werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wird." Both doors answer the same address, a Bastion's below
-`/ui/data/v1/` (section **At a Bastion**).
+`/ui/data/v1/` (section **At a Bastion**), and a public package's page offers the snippet that embeds it (section **The snippet**).
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
@@ -2873,6 +2873,27 @@ main installation:
 - **Limits and headers.** A badge request counts in the class `gui` (R-BAS-035), never as a package request. This address alone carries
   `cross-origin`, `Access-Control-Allow-Origin: *` and a public `Cache-Control`; every other address keeps R-BAS-117's headers.
 
+**The snippet** ([status-badge-menu.ts](../../web/src/app/views/packages/status-badge-menu.ts),
+[status-badges.ts](../../web/src/app/views/packages/status-badges.ts)). In the head of a package's page and a version's, in both
+applications, a button **Badge** beside the commands' opens a panel hung from it as theirs is: the three pictures as the door that serves
+the page draws them now, and a tab each for **Markdown** and **HTML** with each badge's snippet in the product's copyable field, the
+picture wrapped in a link to the package's page (the version's where the page's address names a version, whose badge then keeps it):
+
+```markdown
+[![Vulnerabilities of portal/web](https://packages.example.com/ui/data/v1/projects/web/repositories/docker/badges/vulnerabilities.svg?package=portal/web)](https://packages.example.com/ui/projects/web/packages/oci/portal/web)
+```
+
+- **Decided by the development agent until the owner objects:** the snippet names the host of a Bastion that distributes the repository,
+  the internet-facing door another site reaches, else this installation's base URL; with several hosts a select **Host**, the first
+  chosen, and with several public repositories a select **Repository**. A Bastion's pages name the Bastion.
+- **Only where a badge answers a state:** at the main installation a repository whose artifacts are public (`visibility.artifacts`, read
+  with the page, the read the commands' **From** shares); at a Bastion every package it shows. For anything else there is no button. The
+  panel does not see an endpoint's anonymous gate or exposure rules, a virtual repository's private member or whether a Bastion's web
+  interface is on: a badge there reads **not found**. The alternative text is English (`Vulnerabilities of <name>`), as the picture's
+  words are.
+- **One size of symbol:** each picture stands at its drawn height of 20 px; the panel shows no crest, mark or badge of the screens beside
+  them, and no component of the screens changes.
+
 Acceptance criteria:
 
 - Unit (`internal/api/v1`, [status_badges_api_test.go](../../internal/api/v1/status_badges_api_test.go), milliseconds, the fixture's pictures):
@@ -2902,13 +2923,17 @@ Acceptance criteria:
   one statement.
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`'s malware mark, about
   0.1 s): the Bastion's malware badge of the world's npm package is the picture of **Checked** under today's set, `cross-origin`.
+- Vitest ([status-badges.spec.ts](../../web/src/app/views/packages/status-badges.spec.ts), milliseconds): the addresses at both doors,
+  the page linked, the Markdown and the HTML, the hosts named; ([status-badge-menu.spec.ts](../../web/src/app/views/packages/status-badge-menu.spec.ts),
+  about 0.1 s) the panel of a public repository names the Bastion, none for a private one.
+- Renders: `package-nuget-badge` and `bastion-version-nuget-badge`, the tabs **Markdown** and **HTML**; the manual's shot `package-badge`.
 
 Built (2026-12-01, the status badges' package 1): `GetStatusBadge` ([status_badges_api.go](../../internal/api/v1/status_badges_api.go)),
 the store ([store.go](../../internal/statusbadge/store/store.go)), the job and its trigger
 ([wire_status_badges.go](../../internal/app/wire_status_badges.go)), `EndpointRules.CredentialsIgnored`
 ([stage.go](../../internal/auth/stage.go)), the renderer ([internal/statusbadge](../../internal/statusbadge/doc.go)). Built (2026-12-01,
 the status badges' package 2): the kept refusals and the maintenance mode's hold, a Bastion's address
-([badges.go](../../internal/bastion/gui/badges.go)).
+([badges.go](../../internal/bastion/gui/badges.go)), the panel **Badge** ([status-badge-menu.ts](../../web/src/app/views/packages/status-badge-menu.ts)).
 
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only

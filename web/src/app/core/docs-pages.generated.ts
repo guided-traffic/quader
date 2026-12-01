@@ -39,6 +39,7 @@ export interface DocPages {
     | 'deprecated-and-unlisted-versions'
     | 'the-command-of-a-version'
     | 'the-packages-list';
+  'use/status-badges': 'copy-a-badge' | 'what-a-badge-says' | 'which-address-the-snippet-names';
   'use/access-tokens':
     | 'choose-the-scope'
     | 'create-a-token'

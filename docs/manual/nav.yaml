@@ -19,6 +19,7 @@ sections:
     pages:
       - { id: repositories, kind: task }
       - { id: packages, kind: task }
+      - { id: status-badges, kind: task }
       - { id: access-tokens, kind: task }
       - { id: usage-and-limits, kind: task }
       - { id: gitlab-ci-pipelines, kind: concept }

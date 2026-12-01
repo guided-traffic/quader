@@ -7,7 +7,7 @@ import { factsNugetReadme } from './facts';
 import { bastionEdge, locale } from './paths';
 import { fileCommands } from './file-commands';
 import { descriptionOpened, repositoryItems } from './descriptions';
-import { rowCommandFromList } from './version-heads';
+import { badgeHead, rowCommandFromList } from './version-heads';
 import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource } from './seed';
 import type { Screen } from './screens';
 
@@ -272,6 +272,8 @@ export const bastionScreens: readonly Screen[] = [
   },
   // A NuGet package with its signatures (seeded by signatures.ts) and its dependency groups.
   { id: 'bastion-version-nuget', path: ver(nugetPackage, nugetPackage.versions[1]), kinds: ['anonymous'], expected: lookups, de: true },
+  // The panel Badge at the Bastion (R-API-087): the pictures its own catalogue draws, the snippet on its own host.
+  { id: 'bastion-version-nuget-badge', path: ver(nugetPackage, nugetPackage.versions[1]), kinds: ['anonymous'], walk: badgeHead, expected: lookups, de: true },
   { id: 'bastion-version-deb', path: ver(debian, debian.version), kinds: ['anonymous'], expected: lookups, de: true },
   // An image of the public remote: its tags, then a tag with its platforms and layers.
   { id: 'bastion-image', path: pkg(image), kinds: ['anonymous'], de: true },

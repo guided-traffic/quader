@@ -75,6 +75,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'repository-images', screen: 'repository-oci', kind: 'plain', state: '', region: 'main' },
   { id: 'packages-install', screen: 'packages-row-menu', kind: 'plain', state: 'row-menu', region: 'body' },
   { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main', maskNumbers: true },
+  // A public package's panel Badge (docs/manual/use/status-badges.md): the pictures and their Markdown on the profile's Bastion.
+  { id: 'package-badge', screen: 'package-nuget-badge', kind: 'plain', state: 'badge', region: '.badge-panel' },
   { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
   { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main section[aria-labelledby="own-limits"]', maskNumbers: true },
   // The format pages (docs/manual/formats/): each shows Set up client of one of its repositories as it opens, the client, the token

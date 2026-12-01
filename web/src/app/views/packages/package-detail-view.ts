@@ -48,6 +48,7 @@ import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { clientsOf } from '../../features/setup/clients';
 import { contentShapeOf } from '../repositories/content-shape';
 import { ClientCommandMenu } from './client-command-menu';
+import { StatusBadgeMenu } from './status-badge-menu';
 import { versionCommandReads } from './version-command';
 
 /**
@@ -72,6 +73,7 @@ function sameVersion(a: { id: string; version: string } | undefined, b: { id: st
   selector: 'quader-package-detail-view',
   imports: [Loading, DeprecationMark,
     ClientCommandMenu,
+    StatusBadgeMenu,
     MalwareMark,
     NoValue,
     NamespaceOf,

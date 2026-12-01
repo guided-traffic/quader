@@ -1,6 +1,6 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, FlexibleConnectedPositionStrategy } from '@angular/cdk/overlay';
+import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, FlexibleConnectedPositionStrategy, OverlayRef } from '@angular/cdk/overlay';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, resource, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
@@ -23,7 +23,7 @@ let nextId = 0;
  * Below the button, its end on the button's end, as GitLab's **Code** menu opens; above it where the window has no room below; and
  * from the button's start where its end leaves no room on the left. The window's margin keeps it 16 px from every edge.
  */
-const POSITIONS: ConnectedPosition[] = [
+export const POSITIONS: ConnectedPosition[] = [
   { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
   { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
   { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
@@ -66,7 +66,30 @@ const POSITIONS: ConnectedPosition[] = [
  * version's page at 390 px); with the end's margin left out it stands 16 px from either edge, and the panel's own width rule keeps it
  * 16 px from the end.
  */
-const MARGIN = { start: 16, end: 0, top: 16, bottom: 16 };
+export const MARGIN = { start: 16, end: 0, top: 16, bottom: 16 };
+
+/**
+ * Places a panel hung from a button again (`POSITIONS`), its end on the button's end and never nearer than 16 px to the window's start,
+ * and answers the shift it applied, which the caller passes in again. The CDK counts a panel as inside the window from 0 px, not from the
+ * margin: a row's button that ends 357 px into a window of 390 px (a stacked list's row) hung a panel of 358 px at 0 px (R-UI-269). The
+ * end-aligned positions are shifted towards the end by what is missing.
+ */
+export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, panel: HTMLElement | null, shift: number): number {
+  if (!ref || !panel) return shift;
+  const end = origin.getBoundingClientRect().right;
+  // Only where the CDK keeps the end-aligned place (it starts at 0 px or later) but nearer than the margin; a panel that would start
+  // before 0 px is pushed by the CDK itself (the head of a NuGet version, whose button stands mid-line at 390 px).
+  const start = end - panel.offsetWidth;
+  const next = start > -1.5 && start < MARGIN.start ? Math.ceil(MARGIN.start - start) : 0;
+  if (next !== shift) {
+    const strategy = ref.getConfig().positionStrategy;
+    if (strategy instanceof FlexibleConnectedPositionStrategy) {
+      strategy.withPositions(POSITIONS.map((p) => (p.originX === 'end' ? { ...p, offsetX: next } : p)));
+    }
+  }
+  ref.updatePosition();
+  return next;
+}
 
 @Component({
   selector: 'quader-client-command-menu',
@@ -655,27 +678,9 @@ export class ClientCommandMenu {
     });
   }
 
-  /**
-   * Places the panel again, its end on the button's end and never nearer than 16 px to the window's start. The CDK counts a panel as
-   * inside the window from 0 px, not from the margin: a row's button that ends 357 px into a window of 390 px (a stacked list's row)
-   * hung a panel of 358 px at 0 px (R-UI-269). The end-aligned positions are shifted towards the end by what is missing.
-   */
+  /** Places the panel again, its end on the button's end and never nearer than 16 px to the window's start (`placePanel`). */
   private place(panel: HTMLElement | null): void {
-    const ref = this.overlay()?.overlayRef;
-    if (!ref || !panel) return;
-    const end = this.origin().elementRef.nativeElement.getBoundingClientRect().right;
-    // Only where the CDK keeps the end-aligned place (it starts at 0 px or later) but nearer than the margin; a panel that would start
-    // before 0 px is pushed by the CDK itself (the head of a NuGet version, whose button stands mid-line at 390 px).
-    const start = end - panel.offsetWidth;
-    const shift = start > -1.5 && start < MARGIN.start ? Math.ceil(MARGIN.start - start) : 0;
-    if (shift !== this.shift) {
-      this.shift = shift;
-      const strategy = ref.getConfig().positionStrategy;
-      if (strategy instanceof FlexibleConnectedPositionStrategy) {
-        strategy.withPositions(POSITIONS.map((p) => (p.originX === 'end' ? { ...p, offsetX: shift } : p)));
-      }
-    }
-    ref.updatePosition();
+    this.shift = placePanel(this.overlay()?.overlayRef, this.origin().elementRef.nativeElement, panel, this.shift);
   }
 
   /**

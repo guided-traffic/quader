@@ -56,7 +56,7 @@ import { withVerify } from './verify';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { mirrorFilled } from './mirror';
-import { formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
+import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import {
   damagedBlobs,
@@ -3534,6 +3534,8 @@ export const screens: readonly Screen[] = [
   // An image's page of twelve images: every tag in its row, the header's count of tags, the filter by any tag (Q-UI-1130).
   { id: 'package-oci-many', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagsFiltered, de: true },
   { id: 'package-nuget', path: pkg(O, nugetPackage), kinds: all, walk: versionHead, de: true },
+  // The panel Badge of a public package (R-API-087): its three pictures and their snippets, naming the profile's Bastion.
+  { id: 'package-nuget-badge', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeHead, de: true },
   { id: 'package-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'] },
   // Deprecation (R-API-085, Q-UI-1300 to Q-UI-1302): the banner of each format, the table and the switch with their marks, the act's
   // menu and dialog, the list Packages filtered by it (deprecations.ts).

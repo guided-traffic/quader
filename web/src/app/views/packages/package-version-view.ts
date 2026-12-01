@@ -29,6 +29,7 @@ import { DeliveryNote } from './delivery-note';
 import { formatSize } from '../../features/packages/format-size';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { ClientCommandMenu } from './client-command-menu';
+import { StatusBadgeMenu } from './status-badge-menu';
 import { VersionSwitch } from './version-switch';
 import { clamavInstallNote, versionCommandFacts } from './version-command';
 import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
@@ -157,6 +158,7 @@ interface TabEntry {
   selector: 'quader-package-version-view',
   imports: [
     Loading,
+    StatusBadgeMenu,
     ValueTextView,
     NamespaceOf,
     TimeAgo,

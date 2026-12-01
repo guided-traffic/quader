@@ -22,6 +22,12 @@
       </span>
     }
   </span>
+  <!-- The status badges of the package's newest version, to embed in another site's page (R-API-087), where a public repository holds it. -->
+  <ng-container actions>
+    @if (pkg(); as p) {
+      <quader-status-badge-menu [format]="format()" [name]="name()" [repositories]="p.repositories" />
+    }
+  </ng-container>
 </quader-page-header>
 
 @if (loadFailure(); as f) {

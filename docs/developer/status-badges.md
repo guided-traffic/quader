@@ -3,7 +3,7 @@
 A public package's state as a picture another site embeds ([api-and-ui.md](../spec/api-and-ui.md) R-API-087,
 [vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-055, [malware-scanning.md](../spec/malware-scanning.md) R-MAL-043,
 [signatures.md](../spec/signatures.md) R-SIG-079; the security view on [status-badges.md](../security/status-badges.md)): the renderer,
-the main installation's address and a Bastion's.
+the main installation's address, a Bastion's, and the panel **Badge** that offers the snippet.
 
 What to have in your head first: a picture is a function of a `statusbadge.State` and nothing else, so it is rendered once per state and
 kept; the address answers every caller as the anonymous one; a request reads nothing in the steady state.
@@ -42,6 +42,8 @@ flowchart LR
 | [internal/bastion/gui/badges.go](../../internal/bastion/gui/badges.go) | A Bastion's address: the states from the catalogue's index entry, a version's documents or a file's description, kept until the next round; the stale replica's withheld green (`badgeVouched`) |
 | [internal/app/wire_status_badges.go](../../internal/app/wire_status_badges.go) | The area: the store, the caches `status_badge` and `status_badge_refusal` where the API is served, the job `status-badges` and its trigger where jobs are claimed |
 | [web/scripts/status-badge-drawing.mjs](../../web/scripts/status-badge-drawing.mjs) | The drawing's generator |
+| [web/src/app/views/packages/status-badges.ts](../../web/src/app/views/packages/status-badges.ts) | The snippet: the address at either door, the page it links to, the Markdown and the HTML, the hosts it may name (`badgeHosts`) |
+| [web/src/app/views/packages/status-badge-menu.ts](../../web/src/app/views/packages/status-badge-menu.ts) | The panel **Badge** in a package's and a version's head, hung from its button with the commands' placement (`placePanel` of client-command-menu.ts); present only for a public repository, whose visibility `RepositoryDestinationReads` reads with the page |
 
 ## The drawing and where it comes from
 
@@ -80,6 +82,7 @@ until looks.json follows.
 | `internal/bastion/gui` `TestR_API_087_…` (a Bastion's pictures from the catalogue, a pinned version and a file, refusals, stale, the class `gui`) | unit | milliseconds | the reader in memory, documents of a few hundred bytes |
 | `internal/auth` `TestR_AUTH_037_AnonymousAccess/R-API-087…`, `internal/app` `TestR_API_087_TheJobWritesOnlyWhatMoved`, `TestR_BAS_105_AFindingChangeStartsTheBuilder` | unit | milliseconds | none |
 | `status-badge-looks.spec.ts`, `malware-age.spec.ts` | Vitest | under a second | the tables |
+| `status-badges.spec.ts`, `status-badge-menu.spec.ts` | Vitest | about 0.2 s | the fakes' repositories |
 | `querybudget` `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` | integration | about 5 s | one npm package |
 | `bastion` `TestR_BAS_109_…`, one badge in its malware mark | integration | about 0.1 s | the walk's package |
 

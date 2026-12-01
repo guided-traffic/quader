@@ -1,0 +1,18 @@
+- dialog "Status badges of Acme.Logging.Abstractions":
+  - tablist:
+    - tab "Markdown" [selected]
+    - tab "HTML"
+  - tabpanel "Markdown":
+    - list:
+      - listitem:
+        - img "Vulnerabilities"
+        - textbox "Markdown of the badge Vulnerabilities": "[![Vulnerabilities of Acme.Logging.Abstractions](https://localhost:<port>/ui/data/v1/projects/platform/repositories/nuget-internal/badges/vulnerabilities.svg?package=Acme.Logging.Abstractions)](https://localhost:<port>/ui/projects/platform/packages/nuget/Acme.Logging.Abstractions)"
+        - button "Copy the Markdown of the badge Vulnerabilities"
+      - listitem:
+        - img "Malware scan"
+        - textbox "Markdown of the badge Malware scan": "[![Malware scan of Acme.Logging.Abstractions](https://localhost:<port>/ui/data/v1/projects/platform/repositories/nuget-internal/badges/malware.svg?package=Acme.Logging.Abstractions)](https://localhost:<port>/ui/projects/platform/packages/nuget/Acme.Logging.Abstractions)"
+        - button "Copy the Markdown of the badge Malware scan"
+      - listitem:
+        - img "Signature"
+        - textbox "Markdown of the badge Signature": "[![Signature of Acme.Logging.Abstractions](https://localhost:<port>/ui/data/v1/projects/platform/repositories/nuget-internal/badges/signature.svg?package=Acme.Logging.Abstractions)](https://localhost:<port>/ui/projects/platform/packages/nuget/Acme.Logging.Abstractions)"
+        - button "Copy the Markdown of the badge Signature"
