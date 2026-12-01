@@ -61848,7 +61848,7 @@
     </unit>
     <unit id="pkg.status-badges.label">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:258</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:262</note>
       </notes>
       <segment>
         <source>Status badges of <ph id="0" equiv="name" disp="this.name()"/></source>
@@ -61856,7 +61856,7 @@
     </unit>
     <unit id="pkg.status-badges.check.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:295</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:299</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -61864,7 +61864,7 @@
     </unit>
     <unit id="pkg.status-badges.check.malware">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:297</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:301</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -61872,7 +61872,7 @@
     </unit>
     <unit id="pkg.status-badges.check.signature">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:299</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:303</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -61880,7 +61880,7 @@
     </unit>
     <unit id="pkg.status-badges.field">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:304</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:308</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="form" disp="form"/> of the badge <ph id="1" equiv="check" disp="this.checkLabel(check)"/></source>
@@ -61888,7 +61888,7 @@
     </unit>
     <unit id="pkg.status-badges.copy">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:308</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:312</note>
       </notes>
       <segment>
         <source>Copy the <ph id="0" equiv="form" disp="form"/> of the badge <ph id="1" equiv="check" disp="this.checkLabel(check)"/></source>
