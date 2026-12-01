@@ -14,18 +14,22 @@ function at(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
+/** The change of an answer: its body, and the address it answers (a list's page by its `cursor` and `limit`). */
+type Change = (body: Record<string, unknown>, url: URL) => Record<string, unknown>;
+
 /** A GET of the app's API answered by the server and changed in the browser. */
-async function changeAnswer(page: Page, url: string, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+async function changeAnswer(page: Page, url: string, change: Change): Promise<void> {
   await page.unroute(url);
   await page.route(url, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Record<string, unknown>)) });
+    const body = change((await res.json()) as Record<string, unknown>, new URL(route.request().url()));
+    await route.fulfill({ response: res, body: JSON.stringify(body) });
   });
 }
 
 /** The same, and the page loaded again so that it reads the changed answer. */
-async function reloadWith(page: Page, url: string, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+async function reloadWith(page: Page, url: string, change: Change): Promise<void> {
   await changeAnswer(page, url, change);
   const answered = page.waitForResponse(url);
   await page.reload();
@@ -352,7 +356,13 @@ export async function* jobsFailures(page: Page): AsyncGenerator<string> {
   ];
   const id = failed[0]!['id'] as string;
   failed[0]!['href'] = `/api/v1/system/jobs/${id}`;
-  await reloadWith(page, '**/api/v1/system/jobs?**', (b) => ({ ...b, items: [...failed, ...((b['items'] as unknown[]) ?? [])] }));
+  // The failed jobs head the first page only, which stays a page long: the list reads its pages again while a job is active
+  // (R-UI-213), and the same jobs added to its second read too stood twice in it (CI run 46532639225, NG0955).
+  await reloadWith(page, '**/api/v1/system/jobs?**', (b, url) => {
+    const items = (b['items'] as unknown[] | undefined) ?? [];
+    if (url.searchParams.has('cursor')) return b;
+    return { ...b, items: [...failed, ...items].slice(0, Number(url.searchParams.get('limit') ?? items.length + failed.length)) };
+  });
   const first = page.locator('main tbody tr').first();
   await openDetails(page, first);
   yield 'failed';

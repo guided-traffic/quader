@@ -944,7 +944,12 @@ async function* setupWalk(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-setup-snippet pre').first()).toContainText('npmRegistryServer');
   yield 'yarn';
   // By its place, not its words: the German pass walks the page too (UI_RENDERS_LOCALE=de).
-  await page.locator('main quader-disclosure.more-options button.inline-toggle').click();
+  // The choice is made once the fold has opened: while it opens, Playwright's scroll into view scrolls the fold's clipping box, which
+  // scrolls back as the fold grows and moved the radio away between the press and the release (CI run 46532611736).
+  const more = page.locator('main quader-disclosure.more-options button.inline-toggle');
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await page.locator('main input[name="credentials"][value="paste"]').check();
   await expect(page.locator('main #setup-token')).toBeVisible();
   yield 'more';

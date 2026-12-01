@@ -710,7 +710,11 @@ of each state to render (an empty name is the screen as it opens). A walk that c
 and ends with `page.unroute`; in a render the page's `unroute` waits for the handler's calls in flight before it removes it
 ([renders/routes.ts](../../web/e2e/renders/routes.ts)), because a live view's read of itself (R-UI-213) can arrive as the walk ends,
 and Playwright's own `unroute` let such a call go to the network and then failed the screen with "Route is already handled!" when
-the handler fulfilled it. The seed writes some rows by SQL (`psql` of `seed.ts`, used by
+the handler fulfilled it. A walk that adds rows to a paged list's answer adds them to the first page only and keeps it a page long:
+a live list reads its pages again, and rows added to every page stood twice in it (NG0955, `failure-system-jobs`). A walk that opens a
+fold waits for `aria-expanded` and the fold's animation before it clicks inside: while the fold opens, Playwright's scroll into view
+scrolls its clipping box, which scrolls back as the fold grows and moves the target between press and release (`setup-npm-virtual`).
+The seed writes some rows by SQL (`psql` of `seed.ts`, used by
 `seed.ts`, `malware.ts`, `scanners.ts` and `signatures.ts`), which no compiler and no unit test checks against the schema, so a
 migration that renames or removes a column is followed by a search of `web/e2e/renders/` for it and by a render run (on 2026-11-21
 the signatures' seed still wrote `signature_trust.epoch` after migration 00100 had renamed it, and the job `ui-layout` failed in its
