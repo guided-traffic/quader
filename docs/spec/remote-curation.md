@@ -297,7 +297,8 @@ Priority: **P1** · Covers: SEC-035
 | Download one version the rules do not deliver (examination), every version of a package, a sub-section | `manage`, or `admin` | `admin` |
 | Set up, pause, resume, run or remove a sync (R-CUR-027) | `manage`, or `admin` | `admin` |
 | See the queue and the syncs | `read` | `read` |
-| Retry or cancel a row | the person who started it, `manage`, or `admin`; a row a probe or a client caused: who may download that version | the same |
+| Retry a row | `manage`, or `admin`; the person who started it, or for a row a probe or a client caused anyone, while they may download that version (a delivered one, with the populate right): the right a start of the row asks, decided at the retry | the same |
+| Cancel a row | the person who started it, `manage`, or `admin`; a row a probe or a client caused: who may download that version | the same |
 | Ask for an allow (a request) | a signed-in caller with `read` who may not set rules | the same |
 | See the requests | `manage` or `admin` see all; a person sees the entries they asked in | the same |
 | Allow or decline a request; discard what was examined | as adding a rule | `admin` |

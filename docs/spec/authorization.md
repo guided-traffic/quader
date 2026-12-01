@@ -2117,7 +2117,7 @@ an encoded `/` in that segment.
 | Method and path | Purpose | Status | Required |
 |---|---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners` | Read state and owners | 200; 404 per R-AUTHZ-016 | `read` on the coordinate |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners` | Add an owner. On a name that is unclaimed and has no version, this pre-assigns it: the name is claimed for the given owner before anything is published. | 201; 403; 409 `already_exists` (already an owner); 422 `unknown_principal` | an owner, `manage` on the coordinate, or `content:bypass`; pre-assigning needs `manage` or `content:bypass` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners` | Add an owner. On a name that is unclaimed and has no version, this pre-assigns it: the name is claimed for the given owner before anything is published. | 201; 403; 409 `already_exists` (already an owner); 422 `unknown_principal` | an owner that may publish the name (`deploy` on the coordinate, decided at the change), `manage` on the coordinate, or `content:bypass`; pre-assigning needs `manage` or `content:bypass` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners/{owner}` | Remove an owner | 204; 403; 404; 409 `last_owner` unless `?release=true` | as for adding; `release=true` needs `manage` or `content:bypass` |
 | `GET /api/v1/package-owners?owner={owner}&repository={projectKey}/{repoKey}` | Names owned by an identity, for offboarding and transfers: the entries that name the identity itself, not those of its groups | 200, cursor paging per [api-and-ui.md](api-and-ui.md) | `policies:read`, or the caller is that owner (directly or as group member); such a caller sees only names of repositories it may read (R-AUTHZ-016) |
 
@@ -2141,6 +2141,9 @@ an encoded `/` in that segment.
 ```
 
 - Add request: `{"owner": "group:team-web"}` or `{"owner": "ci:gitlab-internal:project:4712"}`.
+- **An owner without the right to publish changes nothing.** An owner entry outlives the rights it came with (a member removed from the
+  project, a policy entry removed, the repository moved), so the owner path also asks of the principal what a publish of the name asks,
+  `deploy` on the coordinate, decided on the index of the change; a token's scope is asked as "An owner's narrowed token" below says.
 - An owner may hand a package over (add the new owner, then remove itself). Removing the last owner
   without `release=true` is refused. With `release=true` the name is `released`: it is unclaimed
   again, so rule 1 and rule 3 of R-AUTHZ-018 decide its next publish. The owners are read under the

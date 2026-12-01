@@ -380,8 +380,10 @@ caller cannot change them in a race, and two removals of the last two owners can
 `TestR_AUTHZ_019_OwnerOperations`). The declarations admit an authenticated caller (or a repository-level `read` for the
 owners view) and the handler decides the rest; an anonymous caller is 401 and a CI token 403 `ci_token_restricted` before
 anything is looked up. Adding and removing owners need recent authentication through a session (R-API-007), because an added
-owner may publish the name. Being an owner is a fact about the principal, so the owner path does not by itself respect a token's
-scope: an owner that presents a token whose scope does not inherit its rights counts as an owner only where an element of the scope
+owner may publish the name. Being an owner is a fact about the principal and outlives the rights it came with (a removed member, a
+removed policy entry, a moved repository), so the owner path also asks what a publish of the name asks of the principal, `deploy` on
+the coordinate, decided on the index of the change (`publishes` in [ownership.go](../../internal/authz/ownership.go),
+`TestR_AUTHZ_019_AnOwnerWithoutAnyRightOnTheRepositoryChangesNoOwners`). Nor does it by itself respect a token's scope: an owner that presents a token whose scope does not inherit its rights counts as an owner only where an element of the scope
 lists `manage` on the repository and the name (`scopeReachesName` in [ownership.go](../../internal/authz/ownership.go), Q-AUTHZ-240);
 a publish token, a token for another repository or for one system capability gets the 403 of any refused change and cannot hand
 the owner's names to another principal. A session and an inheriting token keep the owner path

@@ -72,9 +72,10 @@ var ownerRightsExempt = map[string]string{
 	"previewRemoteDownload": "read and the populate right, or manage, through the decision point with the scope (mayStart, " +
 		"remote-curation.md R-CUR-005); nothing is written",
 	"startRemoteDownload": "read and the populate right, or manage, through the decision point with the scope (mayStart, R-CUR-005)",
-	"retryRemoteDownload": "the starter of the row, manage, or the populate right on a probe's or a client's row, through the decision " +
+	"retryRemoteDownload": "manage, or the right a start of the row asks (the populate right on a delivered version) of its starter " +
+		"or on a probe's or a client's row, through the decision point with the scope (mayActOnRow, R-CUR-005)",
+	"cancelRemoteDownload": "the starter of the row, manage, or the populate right on a probe's or a client's row, through the decision " +
 		"point with the scope (mayActOnRow, R-CUR-005)",
-	"cancelRemoteDownload":     "as retryRemoteDownload",
 	"retryRemoteDownloads":     "manage through the decision point with the scope (R-CUR-005)",
 	"cancelRemoteDownloadBulk": "the starter of the bulk or manage through the decision point with the scope (R-CUR-005)",
 	"createRemoteDownloadSync": "manage through the decision point with the scope (R-CUR-005, R-CUR-027)",

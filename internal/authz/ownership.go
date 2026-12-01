@@ -855,10 +855,22 @@ func refuseForeignAccount(ctx context.Context, qs *q.Queries, r Ref, id, repoPro
 // release. An owner that presents a token whose scope does not inherit passes as
 // an owner only where that scope admits manage on the name (scopeReachesName).
 func (o *Ownership) changeAllowed(ctx context.Context, idx *Index, sub Subject, k ownKey, owners []Owner, needManage bool) error {
-	if o.manages(idx, sub, k.repo.Name, k.name) || (!needManage && owns(idx, sub, owners) && o.scopeReachesName(sub, k)) {
+	if o.manages(idx, sub, k.repo.Name, k.name) ||
+		(!needManage && owns(idx, sub, owners) && o.publishes(idx, sub, k) && o.scopeReachesName(sub, k)) {
 		return nil
 	}
 	return o.refuseChange(ctx, idx, sub, k.repo.Name, k.name)
+}
+
+// publishes is the principal's part in the owner path of an owner change (R-AUTHZ-019): an owner entry outlives the rights it came
+// with (a member removed from the project, a policy entry removed, the repository moved), so an owner changes owners only while the
+// principal holds what a publish of the name asks, deploy on the coordinate, decided on the index of the change. The credential's
+// scope is not asked here: scopeReachesName is its part.
+func (o *Ownership) publishes(idx *Index, sub Subject, k ownKey) bool {
+	principal := sub
+	principal.Scope = nil
+	c := o.e.atPackage(idx, Coordinate{Repository: k.repo.Name, Package: k.name, Kind: KindWrite, Actions: []Action{Deploy}})
+	return o.e.evaluate(idx, principal, c).Outcome == Allow
 }
 
 // scopeReachesName is the token scope's part in the owner path of an owner change

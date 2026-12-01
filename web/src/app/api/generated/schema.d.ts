@@ -5376,7 +5376,8 @@ export interface paths {
         /**
          * Add an owner, or pre-assign a name nobody has published
          * @description Adds an owner identity (`user:`, `group:`, `sa:`, `ci:<issuer>/<mapping>`) to the name
-         *     (R-AUTHZ-019). Allowed to an owner, a holder of `manage` on the package and `content:bypass`;
+         *     (R-AUTHZ-019). Allowed to an owner that may publish the name (`deploy`, decided at the change), a holder of `manage` on
+         *     the package and `content:bypass`;
          *     an owner that presents a token whose scope does not inherit its rights counts as an owner only where
          *     the scope lists `manage` on the repository and the name (Q-AUTHZ-240); a name without an owner to ask (unclaimed, released, or claimed after its last owner was
          *     deleted) takes an owner only from `manage` or `content:bypass`, and on an unclaimed name without
@@ -9059,8 +9060,9 @@ export interface paths {
          * Retry a failed or cancelled download
          * @description A failed or cancelled row waits again with its attempts reset (R-CUR-012); a row of a client's failed fetch becomes a download
          *     ahead of that file's version by the caller, charged to the caller as one version is. `409 not_retryable` for a row in another
-         *     state, `409 already_queued` when the version waits or runs in another row. Needs the person who started the row, `manage` or
-         *     the system role `admin`; a row a probe or a client caused, who may download that version. Writes `remote.download.retried`.
+         *     state, `409 already_queued` when the version waits or runs in another row. Needs `manage` or the system role `admin`, or the
+         *     right a start of the row asks: the person who started it (for a row a probe or a client caused, anyone) while they may
+         *     download that version. Writes `remote.download.retried`.
          */
         post: operations["retryRemoteDownload"];
         delete?: never;
@@ -9088,7 +9090,8 @@ export interface paths {
         /**
          * Cancel a download
          * @description A waiting row is cancelled at once; a running row stops after the file it stores and ends cancelled (R-CUR-012). A row that
-         *     ended is answered as it is. Needs what a retry of the row needs. Writes `remote.download.cancelled`.
+         *     ended is answered as it is. Needs the person who started the row, `manage` or the system role `admin`; a row a probe or a
+         *     client caused, who may download that version. Writes `remote.download.cancelled`.
          */
         post: operations["cancelRemoteDownload"];
         delete?: never;

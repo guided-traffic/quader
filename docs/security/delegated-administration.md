@@ -65,7 +65,7 @@ project's objects inside it. It does not repeat the model of permissions ([permi
 - **Ownership.** A `deploy` through a role makes the member through which the role came the owner of a new name: the group whose
   membership carries the role, or the user for its own membership ([ownership.go](../../internal/authz/ownership.go), `roleClaimers`,
   R-AUTHZ-018 rule 2). A role is never an owner identity of its own, so a member who leaves the project keeps owning what it published
-  through its own membership.
+  through its own membership; it changes the owners only while it may still publish the name (`publishes`, R-AUTHZ-019).
 - **Cost.** A decision reads a map entry of the repository's project per user and group ID and allocates nothing for the role; nothing
   depends on the number of projects of the installation or of the subject's memberships, and nothing is queried; a listing decides every
   key on one state derived from the subject (`ReadableOn`) (`TestR_AUTHZ_015_ARoleDecisionDoesNotGrowWithTheProjects`,

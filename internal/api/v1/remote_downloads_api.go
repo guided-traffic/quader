@@ -800,24 +800,30 @@ func (s *Server) GetRemoteDownload(w http.ResponseWriter, r *http.Request, proje
 	writeJSON(w, r, http.StatusOK, s.downloadView(ctx, acc, t, row))
 }
 
-// mayActOnRow is R-CUR-005's retry and cancel: the person who started the row, the holders of manage and the administrator; a row a
-// probe or a client caused, who may download that version.
-func (s *Server) mayActOnRow(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row) error {
-	switch {
-	case row.StartedBy != "" && row.StartedBy == callerID(ctx):
-		return nil
-	case downloadManager(ctx, acc, t.Key):
-		return nil
-	case (row.Origin == remotecuration.OriginProbe || row.Origin == remotecuration.OriginClient) &&
-		s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), row.Name, row.Version).Delivered &&
-		downloadPopulate(ctx, acc, t.Key, row.Name, row.Version):
+// mayActOnRow is R-CUR-005's retry and cancel of one row: the holders of manage and the administrator; the person who started the row;
+// a row a probe or a client caused, who may download that version. A retry fetches again, so the starter retries only while it holds
+// the right a start of that row asks, decided now: who may download the version, for one the rules deliver; manage otherwise (a bulk's
+// versions the rules do not deliver). A cancel only stops work and keeps the starter's path.
+func (s *Server) mayActOnRow(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row, retry bool) error {
+	if downloadManager(ctx, acc, t.Key) {
 		return nil
 	}
-	return errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who started the download, or who manages "+strconv.Quote(t.Key.String())+", may change it.")
+	starter := row.StartedBy != "" && row.StartedBy == callerID(ctx)
+	if starter && !retry {
+		return nil
+	}
+	if starter || row.Origin == remotecuration.OriginProbe || row.Origin == remotecuration.OriginClient {
+		if s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), row.Name, row.Version).Delivered &&
+			downloadPopulate(ctx, acc, t.Key, row.Name, row.Version) {
+			return nil
+		}
+	}
+	return errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who started the download, while they may still start it, or who "+
+		"manages "+strconv.Quote(t.Key.String())+", may change it.")
 }
 
 // rowAct runs a retry or a cancel of one row in an idempotent operation.
-func (s *Server) rowAct(w http.ResponseWriter, r *http.Request, key qname.Repo, id, op string,
+func (s *Server) rowAct(w http.ResponseWriter, r *http.Request, key qname.Repo, id, op string, retry bool,
 	act func(ctx context.Context, tx meta.Tx, svc *queue.Service, acc *edge.Access, t downloadTarget, row queue.Row) (queue.Row, string, error),
 ) {
 	ctx, svc, acc, t, err := s.downloadSetup(r.Context(), key)
@@ -833,7 +839,7 @@ func (s *Server) rowAct(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 		}
 	}
 	if err == nil {
-		err = s.mayActOnRow(ctx, acc, t, row)
+		err = s.mayActOnRow(ctx, acc, t, row, retry)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(s.downloadError(ctx, acc, t, err), op))
@@ -858,7 +864,7 @@ func (s *Server) rowAct(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 
 // RetryRemoteDownload implements POST …/downloads/{downloadId}/retry (R-CUR-012).
 func (s *Server) RetryRemoteDownload(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey, downloadID string, _ gen.RetryRemoteDownloadParams) {
-	s.rowAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, downloadID, "api.retryRemoteDownload",
+	s.rowAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, downloadID, "api.retryRemoteDownload", true,
 		func(ctx context.Context, tx meta.Tx, svc *queue.Service, _ *edge.Access, t downloadTarget, row queue.Row) (queue.Row, string, error) {
 			var ticket []byte
 			if row.Origin == remotecuration.OriginClient {
@@ -874,7 +880,7 @@ func (s *Server) RetryRemoteDownload(w http.ResponseWriter, r *http.Request, pro
 
 // CancelRemoteDownload implements POST …/downloads/{downloadId}/cancel (R-CUR-012).
 func (s *Server) CancelRemoteDownload(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey, downloadID string, _ gen.CancelRemoteDownloadParams) {
-	s.rowAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, downloadID, "api.cancelRemoteDownload",
+	s.rowAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, downloadID, "api.cancelRemoteDownload", false,
 		func(ctx context.Context, tx meta.Tx, svc *queue.Service, _ *edge.Access, t downloadTarget, row queue.Row) (queue.Row, string, error) {
 			if !row.State.Active() {
 				return row, "", nil
