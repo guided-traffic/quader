@@ -695,6 +695,17 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   reason what an operator does. Promtool cases, the chart's Go tests, the alert counts 63 and 43 on their pages; `chart-test` and
   the area `audit` green. Not verified: the scenario "Maintenance stays quiet" with this alert on a cluster (the nightly after its
   landing shows it).
+- **After the beta, the owner's questions one at a time (2026-12-01, from 09:00).** He asked for the open questions that came up
+  in the closing, not the paused series of design decisions, and for two new functions: a bound on what a Bastion endpoint in
+  front of a remote repository fetches anew for an outsider, restricted by default, and files of a generic repository published
+  through a Bastion that only the holder of the right link finds (by path, or by an unguessable identifier). Two researches
+  read the code for the two functions (`.dev/research/post-beta/`); nothing is built before he chose.
+  - **H-1025, answered:** the account of his remote `upstream/docker-hub` is a token of the scope "Public Repo Read-only". The
+    gap's case (private content of the account becoming content of the installation) is not live in his installation; the gap
+    stays on its page, because Quader checks no account's scope. **A mistake of the development agent on that read:** it printed
+    the plain placeholder file of that Secret in his Flux checkout, which held the token, through a redaction that did not match.
+    Told to the owner at once with the advice to replace the token; the value was used nowhere. Rule since then: a Secret
+    manifest is never printed, only its key names are read.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
