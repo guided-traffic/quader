@@ -4,6 +4,7 @@
   - text: npm latest
   - button "Version <n> switch the version": <n>
   - 'button "<n>: Install"'
+  - button "Badge"
   - region "Facts of this version":
     - paragraph:
       - text: ·
