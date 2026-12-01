@@ -13716,8 +13716,10 @@ design.
   test, a dependency of an update) finds the read-only token in that job and no other.
 - **What makes it real:** a pull request can change the workflow file of its own branch, and the changed file can name any
   secret GitHub passes to the run. Whoever can push a branch to this repository can therefore still read `DOCKERHUB_PAT` and
-  the GitHub App's key from a job, by writing them into a workflow. Secrets bound to a GitHub environment that only `main`
-  and release tags may use would close that; it is a setting of the repository and the organisation, not a file here. The
+  the GitHub App's key from a job, by writing them into a workflow. A job's own code cannot push such a branch: the workflows
+  run with `contents: read`. Secrets bound to a GitHub environment that only `main` and release tags may use would close it;
+  that is a setting of the repository and the organisation, not a file here, and the owner decided on 2026-12-01 to leave it
+  until anyone but himself and the organisation's automation may push to this repository. Dormant until then. The
   runners are ephemeral pods ([releasing.md](../developer/releasing.md#ci)), which bounds what a build leaves behind. What a
   running job can reach from the pod's network is not verified here.
 

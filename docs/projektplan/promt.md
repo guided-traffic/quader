@@ -786,6 +786,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     patterns, as the sibling of the refusal of a pattern inside a package (Q-AUTHZ-255), the sentence, the forms, the pages.
   - **Three builders run** (status pictures 1, the collation check, the path patterns), each in its own worktree; a fourth
     place is free.
+  - **The rest of H-80, decided (10:12): the release's secrets are not bound to a protected environment yet** (his choice of
+    two). It becomes due when anyone but himself and the organisation's automation may push to the repository; the gap says so.
+    With it the questions that came up in the closing are answered; the three functions follow, one at a time.
+  - **A finding of the pipeline, read at its cause by a builder:** `TestHeldDownloadCost` failed again (run 46608362064, shard
+    b: 705 KiB of heap and stacks per held download of 5 MiB against a bound of 704; in the night 707; the 8 MiB case read 620
+    in the same run). Twice in half a day is no noise. The bound is not widened and the job not simply run again:
+    `.dev/briefs/held-download-cost.md` asks what holds about 8 MiB more between the two readings in the 5 MiB case.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
