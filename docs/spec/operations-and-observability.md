@@ -237,7 +237,7 @@ R-ARCH-024. This page owns what probes, the registry and the records show:
    abandoned. A `worker` that holds the `scheduler` lease stops its scheduler tick and releases
    that lease now, not at the end of its drain (R-OPS-019).
 2. `web`: keep serving for `health.shutdown_drain_delay`, so that requests a proxy still routes to
-   the replica succeed; responses completed from now on carry `Connection: close` on HTTP/1.1. The
+   the replica succeed; responses completed from now on carry `Connection: close` (on HTTP/2 a `GOAWAY`). The
    delay must exceed the edge's endpoint-removal time ([ha-and-helm.md](ha-and-helm.md) R-HA-059
    rule 4). `worker`: no delay, because no Service routes to it; it stops claiming at once.
 3. `web`: stop accepting connections and let in-flight requests finish within

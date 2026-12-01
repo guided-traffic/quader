@@ -79,10 +79,14 @@ type Server struct {
 	// phase is where the shutdown is; lingering holds the connections that closed
 	// while it was draining with bytes the peer has not acknowledged (linger.go).
 	phase     atomic.Int32
-	lingering map[*lingerConn]struct{}
+	lingering map[*lingerConn]*held
 	// heldConns and heldBytes count what the shutdown held open (for the log).
 	heldConns, heldBytes int
 	heldSince            time.Time
+	// queue reads a connection's send queue (readQueue) and stall ends a hold that
+	// makes no progress (lingerStall); a test replaces both.
+	queue func(*net.TCPConn) (sendQueue, bool)
+	stall time.Duration
 }
 
 // h2FlushWindow is how long a committing HTTP/2 request counts as flushing after
@@ -148,7 +152,10 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	if cfg.CommitGrace == 0 {
 		cfg.CommitGrace = DefaultCommitGrace
 	}
-	s := &Server{cfg: cfg, active: map[*activeRequest]struct{}{}, flushing: map[any]struct{}{}, lingering: map[*lingerConn]struct{}{}}
+	s := &Server{
+		cfg: cfg, active: map[*activeRequest]struct{}{}, flushing: map[any]struct{}{}, lingering: map[*lingerConn]*held{},
+		queue: readQueue, stall: lingerStall,
+	}
 	s.srv = &http.Server{
 		Handler:           s.track(cfg.Handler),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
@@ -268,17 +275,18 @@ func (s *Server) ShutdownBy(ctx context.Context, commitBy time.Time) error {
 	return fmt.Errorf("%s listener: %d request(s) cut: %w: %w", s.cfg.Name, cut, ErrCut, err)
 }
 
-// lingerOut waits until the peers have acknowledged the bytes of the connections
-// that closed with a send queue, at most until by, and resets the ones that did not.
+// lingerOut holds the connections that closed with a send queue while their peers
+// take the bytes, at most until by, and logs how each hold ended (linger.go).
 func (s *Server) lingerOut(by time.Time) {
-	reset := s.flushLingering(by)
+	ends := s.flushLingering(by)
 	s.mu.Lock()
 	conns, bytes, since := s.heldConns, s.heldBytes, s.heldSince
 	s.mu.Unlock()
 	if conns > 0 {
 		s.cfg.Log.Info("connections held open until the peer acknowledged their last bytes",
-			"listener", s.cfg.Name, "connections", conns, "unacknowledged_bytes", bytes,
-			"waited", time.Since(since).Round(time.Millisecond).String(), "reset", reset)
+			"connections", conns, "unacknowledged_bytes", bytes, "waited", time.Since(since).Round(time.Millisecond).String(),
+			"acknowledged", ends.acknowledged, "closed_by_peer", ends.closedByPeer,
+			"reset_stalled", ends.stalled, "reset_at_bound", ends.atBound)
 	}
 }
 

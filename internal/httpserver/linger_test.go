@@ -3,14 +3,21 @@ package httpserver
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"runtime"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 )
 
 // slowPeer opens a connection whose receive window stays tiny until it reads, so
@@ -47,7 +54,200 @@ func bigBody(n int, entered chan<- struct{}, release <-chan struct{}) http.Handl
 	})
 }
 
+// holdLog records the attributes of the shutdown's hold line.
+type holdLog struct {
+	mu    sync.Mutex
+	attrs map[string]int64
+}
+
+func (l *holdLog) Enabled(context.Context, slog.Level) bool { return true }
+func (l *holdLog) WithAttrs([]slog.Attr) slog.Handler       { return l }
+func (l *holdLog) WithGroup(string) slog.Handler            { return l }
+func (l *holdLog) Handle(_ context.Context, r slog.Record) error {
+	if r.Message != "connections held open until the peer acknowledged their last bytes" {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.attrs = map[string]int64{}
+	r.Attrs(func(a slog.Attr) bool {
+		if a.Value.Kind() == slog.KindInt64 {
+			l.attrs[a.Key] = a.Value.Int64()
+		}
+		return true
+	})
+	return nil
+}
+
+// ends returns the counts of the hold line, nil if none was logged.
+func (l *holdLog) ends() map[string]int64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.attrs
+}
+
+// wantEnds fails unless the hold line counts exactly these ends (the others zero).
+func wantEnds(t *testing.T, l *holdLog, want map[string]int64) {
+	t.Helper()
+	got := l.ends()
+	if got == nil {
+		t.Fatal("no hold was logged")
+	}
+	for _, k := range []string{"acknowledged", "closed_by_peer", "reset_stalled", "reset_at_bound"} {
+		if got[k] != want[k] {
+			t.Errorf("%s = %d, want %d (all: %v)", k, got[k], want[k], got)
+		}
+	}
+}
+
+// heldIdle starts a plain listener whose send queue is the given fake, and leaves one
+// kept-alive connection idle on it, so the shutdown closes it as idle and holds it.
+func heldIdle(t *testing.T, queue func(*net.TCPConn) (sendQueue, bool)) (*Server, *holdLog) {
+	t.Helper()
+	log := &holdLog{}
+	s, addr := start(t, ServerConfig{Log: slog.New(log), Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})})
+	s.queue, s.stall = queue, 100*time.Millisecond
+	tr := &http.Transport{}
+	t.Cleanup(tr.CloseIdleConnections)
+	resp, err := (&http.Client{Transport: tr}).Get("http://" + addr + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	return s, log
+}
+
+// draining is a fake send queue that starts with 1000 bytes and loses 100 every 50 ms.
+func draining() func(*net.TCPConn) (sendQueue, bool) {
+	var once sync.Once
+	var begin time.Time
+	return func(*net.TCPConn) (sendQueue, bool) {
+		once.Do(func() { begin = time.Now() })
+		return sendQueue{bytes: max(0, 1000-100*int(time.Since(begin)/(50*time.Millisecond)))}, true
+	}
+}
+
+func TestLingerHoldEnds(t *testing.T) {
+	t.Run("R-ARCH-024 a held connection whose peer acknowledges nothing is reset after the stall bound, not held to the deadline", func(t *testing.T) {
+		s, log := heldIdle(t, func(*net.TCPConn) (sendQueue, bool) { return sendQueue{bytes: 24}, true })
+		begin := time.Now()
+		if err := s.ShutdownBy(t.Context(), begin.Add(10*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(begin); took < 100*time.Millisecond || took > 2*time.Second {
+			t.Errorf("Shutdown took %s, want about the 100 ms stall bound (the deadline is 10 s)", took)
+		}
+		wantEnds(t, log, map[string]int64{"reset_stalled": 1})
+	})
+
+	t.Run("R-ARCH-024 a queue that drains slowly is held past the stall bound until it is empty", func(t *testing.T) {
+		s, log := heldIdle(t, draining())
+		begin := time.Now()
+		if err := s.ShutdownBy(t.Context(), begin.Add(10*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(begin); took < 450*time.Millisecond || took > 3*time.Second {
+			t.Errorf("Shutdown took %s, want the 500 ms the queue needs to drain", took)
+		}
+		wantEnds(t, log, map[string]int64{"acknowledged": 1})
+	})
+
+	t.Run("R-ARCH-024 a queue that still drains at the deadline is reset there and not before", func(t *testing.T) {
+		s, log := heldIdle(t, draining())
+		begin := time.Now()
+		if err := s.ShutdownBy(t.Context(), begin.Add(300*time.Millisecond)); err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(begin); took < 280*time.Millisecond || took > 2*time.Second {
+			t.Errorf("Shutdown took %s, want the 300 ms deadline", took)
+		}
+		wantEnds(t, log, map[string]int64{"reset_at_bound": 1})
+	})
+
+	t.Run("R-ARCH-024 a connection the peer has reset ends its hold at once", func(t *testing.T) {
+		var looks atomic.Int32
+		s, log := heldIdle(t, func(*net.TCPConn) (sendQueue, bool) {
+			// Open when it is closed, reset by the peer at the first look of the hold.
+			return sendQueue{bytes: 24, closed: looks.Add(1) > 1}, true
+		})
+		begin := time.Now()
+		if err := s.ShutdownBy(t.Context(), begin.Add(10*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(begin); took > 90*time.Millisecond {
+			t.Errorf("Shutdown took %s, want no wait (the stall bound is 100 ms)", took)
+		}
+		wantEnds(t, log, map[string]int64{"closed_by_peer": 1})
+	})
+}
+
 func TestLingerShutdown(t *testing.T) {
+	t.Run("R-ARCH-024 an idle HTTP/2 connection ends its hold at once when the peer resets the close", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("the send queue is read with SIOCOUTQ and TCP_INFO, which the pods have (Linux)")
+		}
+		// The owner's installation, 2026-12-01: a Bastion's kept HTTP/2 connection held an api pod for 113 s. The shutdown's
+		// GOAWAY makes the client close first; the server's TLS close_notify (24 bytes) then reaches a closed socket, which
+		// answers with a reset, and SIOCOUTQ keeps counting the 24 bytes on the reset socket.
+		ca := tlstest.NewCA(t, "linger ca")
+		certFile, keyFile := ca.Issue(t, tlstest.Options{}).Files(t, t.TempDir(), "tls")
+		l, err := NewListenerTLS("client", config.ServerTLS{Certificates: pairOf(certFile, keyFile), ReloadInterval: time.Minute})
+		if err != nil {
+			t.Fatal(err)
+		}
+		log := &holdLog{}
+		s, addr := start(t, ServerConfig{Log: slog.New(log), TLS: l, Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})})
+		tr := &http.Transport{ForceAttemptHTTP2: true, TLSClientConfig: &tls.Config{RootCAs: ca.Pool(), ServerName: "localhost"}}
+		defer tr.CloseIdleConnections()
+		resp, err := (&http.Client{Transport: tr}).Get("https://" + addr + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.ProtoMajor != 2 {
+			t.Fatalf("served over %s, want HTTP/2", resp.Proto)
+		}
+		begin := time.Now()
+		if err := s.ShutdownBy(t.Context(), begin.Add(10*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(begin); took > time.Second {
+			t.Errorf("Shutdown took %s with an idle HTTP/2 peer, want well under the 5 s stall bound (the deadline is 10 s)", took)
+		}
+		// Held or not depends on whether the peer's reset arrives before or after the server closes; neither may wait.
+		if got := log.ends(); got != nil && (got["reset_stalled"] != 0 || got["reset_at_bound"] != 0) {
+			t.Errorf("the idle connection's hold ended by a reset: %v", got)
+		}
+	})
+
+	t.Run("R-ARCH-024 a peer behind a zero window is reset at the stall bound", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("the send queue is read with SIOCOUTQ, which the pods have (Linux)")
+		}
+		entered, release := make(chan struct{}, 1), make(chan struct{})
+		close(release)
+		log := &holdLog{}
+		s, addr := start(t, ServerConfig{Log: slog.New(log), Handler: bigBody(64<<10, entered, release)})
+		s.stall = 200 * time.Millisecond
+		c := slowPeer(t, addr)
+		<-entered
+		time.Sleep(50 * time.Millisecond) // the response is written and the peer's window is closed
+
+		begin := time.Now()
+		if err := s.ShutdownBy(t.Context(), begin.Add(10*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(begin); took < 150*time.Millisecond || took > 2*time.Second {
+			t.Errorf("Shutdown took %s, want about the 200 ms stall bound (the deadline is 10 s)", took)
+		}
+		wantEnds(t, log, map[string]int64{"reset_stalled": 1})
+		_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
+		if _, err := io.Copy(io.Discard, c); !errors.Is(err, syscall.ECONNRESET) {
+			t.Errorf("the peer saw %v, want a reset", err)
+		}
+	})
+
 	t.Run("R-ARCH-024 the shutdown waits until the peer has acknowledged the bytes of a finished response", func(t *testing.T) {
 		if runtime.GOOS != "linux" {
 			t.Skip("the send queue is read with SIOCOUTQ, which the pods have (Linux)")

@@ -2,16 +2,21 @@ package httpserver
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 )
 
 // stage returns a middleware that records its name when a request enters it.
@@ -356,6 +361,35 @@ func TestDrainingConnectionClose(t *testing.T) {
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/x", nil))
 		if w.Header().Get("Connection") != "close" {
 			t.Fatalf("Connection = %q", w.Header().Get("Connection"))
+		}
+	})
+
+	t.Run("R-ARCH-024 an HTTP/2 peer of a draining replica is sent GOAWAY and opens a new connection", func(t *testing.T) {
+		// The Bastion and the worker reach the pods over HTTP/2 and keep their connections: without GOAWAY they would stay on a
+		// draining replica until its listener closes.
+		ca := tlstest.NewCA(t, "drain ca")
+		certFile, keyFile := ca.Issue(t, tlstest.Options{}).Files(t, t.TempDir(), "tls")
+		router := newTestRouter("GET /x", func(http.ResponseWriter, *http.Request) {})
+		_, addr := tlsListener(t, config.ServerTLS{Certificates: pairOf(certFile, keyFile)},
+			Chain{Router: router, Draining: func() bool { return true }}.Handler())
+		tr := &http.Transport{ForceAttemptHTTP2: true, TLSClientConfig: &tls.Config{RootCAs: ca.Pool(), ServerName: "localhost"}}
+		defer tr.CloseIdleConnections()
+		var conns []net.Addr
+		for range 2 {
+			trace := &httptrace.ClientTrace{GotConn: func(i httptrace.GotConnInfo) { conns = append(conns, i.Conn.LocalAddr()) }}
+			req, _ := http.NewRequestWithContext(httptrace.WithClientTrace(t.Context(), trace), "GET", "https://"+addr+"/x", nil)
+			resp, err := (&http.Client{Transport: tr}).Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.ProtoMajor != 2 || resp.Header.Get("Connection") != "" {
+				t.Fatalf("served over %s with Connection %q, want HTTP/2 without the header", resp.Proto, resp.Header.Get("Connection"))
+			}
+		}
+		// A second request that raced the GOAWAY is retried by the client on a new connection: the last one counts.
+		if last := conns[len(conns)-1]; last.String() == conns[0].String() {
+			t.Errorf("the second request was served on the connection %s of the draining replica", last)
 		}
 	})
 }

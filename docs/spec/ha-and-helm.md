@@ -1664,7 +1664,7 @@ background work.
   the two cannot drift apart. The process exits before the kubelet's `SIGKILL`.
 - No `preStop` hook is needed or rendered. The delay is implemented in the process, because the
   image contains no shell or `sleep` binary.
-- Responses completed during the drain carry `Connection: close`, so clients reconnect through the
+- Responses completed during the drain carry `Connection: close` (on HTTP/2 a `GOAWAY`), so clients reconnect through the
   Service to a remaining replica.
 - Workers stop claiming jobs at `SIGTERM`. Running jobs get the shutdown timeout to finish or to
   persist their cursor; a job's call to a scanner is cancelled with its handler (R-VULN-041). A scanner admits no new analysis at

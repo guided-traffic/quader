@@ -52,7 +52,7 @@ flowchart LR
 |---|---|
 | [cmd/quader/serve.go](../../cmd/quader/serve.go) | Loads the configuration, turns `SIGTERM`/`SIGINT` into a context, calls `app.RunWith`. A second signal ends the process at once |
 | [internal/app](../../internal/app) | Composition root: role subsystems, start order, shutdown sequence, wiring of every infrastructure client |
-| [internal/httpserver](../../internal/httpserver) | Listeners and their TLS (`ListenerTLS`), `Router` (ServeMux wrapper), the middleware `Chain`, client address, in-flight limit and memory guard (`memory.go`), route-table rules, graceful shutdown (`server.go`; `linger*.go` holds a closing connection until the peer has acknowledged its last bytes and resets a cut one, Q-ARCH-187; `unread_body.go` sends the answer to a request with an unread body and then discards the rest within a bound, so the close is a FIN and not an RST, Q-ARCH-446), and the endpoint model (`Endpoint`, host check, surface), see [endpoints.md](endpoints.md) |
+| [internal/httpserver](../../internal/httpserver) | Listeners and their TLS (`ListenerTLS`), `Router` (ServeMux wrapper), the middleware `Chain`, client address, in-flight limit and memory guard (`memory.go`), route-table rules, graceful shutdown (`server.go`; `linger*.go` holds a closing connection while the peer takes its last bytes, ends the hold when the peer reset the connection or nothing moved for 5 s, and resets a cut one, Q-ARCH-187; `unread_body.go` sends the answer to a request with an unread body and then discards the rest within a bound, so the close is a FIN and not an RST, Q-ARCH-446), and the endpoint model (`Endpoint`, host check, surface), see [endpoints.md](endpoints.md) |
 | [internal/tlsfiles](../../internal/tlsfiles) | Reloadable TLS material of every listener and client (leaf package), see [tls.md](tls.md) |
 | [internal/syncwrite](../../internal/syncwrite) | `Copy` and `Writer`, the write of a large local file flushed every 32 MiB (leaf package): the scanner units (Q-VULN-225), the upload spool, the Bastion's fills, the offline tool and the importer (Q-STOR-486) write through it |
 | [internal/observability/health](../../internal/observability/health) | Readiness checks with debounce, the liveness watchdog, the probe handlers |
@@ -421,7 +421,8 @@ start ──drain──▶ ReleaseAt ─▶ QuiesceAt ─▶ ServerBy ──comm
    worker); one that has not returned by then is named in the log (`components were still draining ...`) and the shutdown goes on
    ([Q-ARCH-460](../spec/architecture.md#q-arch-460--the-drain-step-of-the-shutdown-is-bounded-by-the-plan)).
 2. `web`/`all`: keep serving for `health.shutdown_drain_delay`, counted from the start of the shutdown, not from the end of step 1;
-   responses carry `Connection: close`. `worker`: no delay.
+   responses carry `Connection: close`, which `net/http` sends on HTTP/2 as `GOAWAY` (the Bastion's and the worker's kept
+   connections move with it). `worker`: no delay.
 3. `Server.ShutdownBy` until `ServerBy`: the listener closes, in-flight requests finish; `Settle` of
    every component runs alongside.
 4. `ReleaseAt` (`CloseBy - jobs.SettleDeadline`, 15 s, so `ServerBy - 11 s`; not before the drain ends, not after `QuiesceAt`): the components that
@@ -441,6 +442,15 @@ start ──drain──▶ ReleaseAt ─▶ QuiesceAt ─▶ ServerBy ──comm
    that must not be interrupted; the arrival of the complete request body is the fallback signal. The cut waits for the answer, not only the handler: a committing request whose handler has returned keeps its connection in a flushing set until `net/http` has written the response (`ConnState` idle or closed), so a commit that went through is never reported to the client as a broken connection. The
    grace is `min(4 s, margin - close reserve - ops reserve - slack)`, i.e. 3 s with the default 5 s margin
    (the spec text says 4 s: the margin cannot carry 4 s plus the close budget).
+   A connection that closed in steps 3 to 5 with bytes its peer has not acknowledged is held until `CommitBy` at most
+   (`flushLingering`); the log line `connections held open until the peer acknowledged their last bytes` counts how each hold ended:
+
+   | Field | The hold ended because |
+   |---|---|
+   | `acknowledged` | the send queue is empty |
+   | `closed_by_peer` | the socket is `TCP_CLOSE`: the peer reset it (an idle HTTP/2 connection after `GOAWAY`) |
+   | `reset_stalled` | the queue did not shrink for `lingerStall` (5 s): a peer gone, unreachable or behind a zero window |
+   | `reset_at_bound` | the queue still drained at `CommitBy` |
 6. `Flush` (reverse start order), then `Stop`: **signals first** (pending signals are published before the
    leases go), then job worker and leases, replica row, change log, Valkey, pools; until `CloseBy`. A component
    that ignores its context is abandoned 250 ms after `CloseBy` and reported (`close phase overran`). The loops on the control

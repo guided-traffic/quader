@@ -133,9 +133,9 @@ type Chain struct {
 	Replica       string
 	ReplicaHeader string
 
-	// Draining, when it returns true, adds Connection: close to every HTTP/1.1
-	// response so clients reconnect through the Service to another replica
-	// (R-ARCH-024 step 2).
+	// Draining, when it returns true, adds Connection: close to every response so
+	// clients reconnect through the Service to another replica (R-ARCH-024 step 2):
+	// HTTP/1.1 closes after the response, HTTP/2 sends GOAWAY.
 	Draining func() bool
 }
 
@@ -207,7 +207,9 @@ func (c Chain) recoverStage(next http.Handler) http.Handler {
 		// an API body, a problem or a package file must never be sniffed into
 		// another content type.
 		ww.Header().Set("X-Content-Type-Options", "nosniff")
-		if c.Draining != nil && c.Draining() && r.ProtoMajor == 1 {
+		if c.Draining != nil && c.Draining() {
+			// HTTP/2 sends no such header: net/http turns it into a GOAWAY and closes
+			// the connection once its streams are done, which tells the peer the same.
 			ww.Header().Set("Connection", "close")
 		}
 		defer func() {

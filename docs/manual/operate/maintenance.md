@@ -28,8 +28,11 @@ On `SIGTERM` a replica shuts down within its grace period (`terminationGracePeri
 `worker`):
 
 1. `/readyz` answers `503` at once and the replica is marked draining.
-2. `api` and `packages` keep serving for `health.shutdown_drain_delay`, with `Connection: close`, so the ingress removes them.
+2. `api` and `packages` keep serving for `health.shutdown_drain_delay`, with `Connection: close` (on HTTP/2 a `GOAWAY`), so the
+   ingress and kept connections, a Bastion's among them, move to another replica.
 3. The listeners close; requests in flight finish until `server.shutdown_timeout`, then are cut (`quader_http_transfers_cut_total`).
+   A response's last bytes are held for a reader that still takes them; a peer that takes nothing for 5 s is reset. An idle replica
+   stops a few seconds after the drain delay.
 4. A worker stops claiming jobs; shortly before the timeout it returns the running ones to the queue without spending an attempt, and
    another worker continues them from their last checkpoint.
 5. Buffered audit events are written and the replica's row is deleted.

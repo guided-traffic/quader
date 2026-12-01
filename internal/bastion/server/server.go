@@ -751,9 +751,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.linkStop != nil {
 		s.linkStop()
 	}
-	octx, ocancel := context.WithTimeout(ctx, config.ShutdownMargin/2)
+	opsBy := time.Now().Add(config.ShutdownMargin / 2)
+	octx, ocancel := context.WithDeadline(ctx, opsBy)
 	if s.ops != nil {
-		_ = s.ops.Shutdown(octx)
+		// A probe or a scrape is never committing: its connection is held no longer than the listener's own bound.
+		_ = s.ops.ShutdownBy(octx, opsBy)
 	}
 	ocancel()
 	if s.healthStop != nil {

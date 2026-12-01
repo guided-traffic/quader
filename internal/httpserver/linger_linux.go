@@ -8,21 +8,32 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// unsentBytes returns the bytes of the connection's send queue that the peer has not
-// acknowledged (SIOCOUTQ: unsent plus unacknowledged). ok is false when the queue
-// cannot be read; the caller then treats the connection as drained.
-func unsentBytes(c *net.TCPConn) (n int, ok bool) {
+// tcpClose is TCP_CLOSE of the kernel's socket states (include/net/tcp_states.h).
+const tcpClose = 7
+
+// readQueue reads the connection's send queue: the bytes the peer has not
+// acknowledged (SIOCOUTQ: unsent plus unacknowledged) and whether the socket is
+// still open (TCP_INFO). A socket the peer has reset is TCP_CLOSE, and SIOCOUTQ
+// then keeps the count it had: nothing will acknowledge those bytes any more.
+// ok is false when the queue cannot be read; the caller then treats the
+// connection as drained.
+func readQueue(c *net.TCPConn) (q sendQueue, ok bool) {
 	rc, err := c.SyscallConn()
 	if err != nil {
-		return 0, false
+		return q, false
 	}
 	var ioErr error
 	if err := rc.Control(func(fd uintptr) {
-		n, ioErr = unix.IoctlGetInt(int(fd), unix.TIOCOUTQ)
+		var info *unix.TCPInfo
+		if info, ioErr = unix.GetsockoptTCPInfo(int(fd), unix.IPPROTO_TCP, unix.TCP_INFO); ioErr != nil {
+			return
+		}
+		q.closed = info.State == tcpClose
+		q.bytes, ioErr = unix.IoctlGetInt(int(fd), unix.TIOCOUTQ)
 	}); err != nil || ioErr != nil {
-		return 0, false
+		return sendQueue{}, false
 	}
-	return n, true
+	return q, true
 }
 
 // resetOnClose: the pods are Linux, where SO_LINGER 0 sends an RST at once.

@@ -5337,8 +5337,11 @@ learns of the removal with a delay. The steps cover that delay first:
    proxy still routes to it succeed. That includes `GET /api/v1/system/ping`, which answers `200`
    until the listener closes ([operations-and-observability.md](operations-and-observability.md)
    R-OPS-002, Q-OPS-30). Every response it completes from now on carries
-   `Connection: close` on HTTP/1.1, so clients and proxies reconnect through the Service to another
-   replica. The drain delay must cover the endpoint-propagation time of the edge in use; the drain
+   `Connection: close`, which HTTP/2 sends as `GOAWAY`, so clients and proxies (the Bastion and the worker
+   among them, which keep HTTP/2 connections) reconnect through the Service to another
+   replica. Nothing else moves a kept connection: a terminating pod's endpoint stays in the EndpointSlice
+   with `ready: false` and `terminating: true` until the pod is gone, and a Service balances new connections
+   only. The drain delay must cover the endpoint-propagation time of the edge in use; the drain
    test below measures it.
 3. At the start of this step, before `http.Server.Shutdown` waits for idle connections, the
    replica sends `retry: 1000` on every open event stream and ends it, through
@@ -5395,11 +5398,12 @@ learns of the removal with a delay. The steps cover that delay first:
      transfer may run without being cut is decided in Q-ARCH-18.
    - A request that finishes before the deadline is not finished when its handler returns: its last
      bytes may still sit in the replica's send queue, behind a slow reader. A connection that closes
-     during the shutdown with unacknowledged bytes stays open until the peer has acknowledged them,
-     at most until the end of the commit grace, because the sockets of an exited process die with
-     the pod's network namespace without a `FIN` or an `RST`. A connection that is cut at the
-     deadline, or still unacknowledged at that bound, is reset (`RST`), so that the peer learns of
-     the end at once and not at its own timeout (Q-ARCH-187).
+     during the shutdown with unacknowledged bytes stays open while the peer takes them, at most until
+     the end of the commit grace, because the sockets of an exited process die with the pod's network
+     namespace without a `FIN` or an `RST`. The hold ends early when the peer has reset the connection,
+     and when the queue has not shrunk for 5 s (a peer that is gone, unreachable or behind a zero window).
+     A connection that stalled, is cut at the deadline, or still drains at the bound is reset (`RST`), so
+     that the peer learns of the end at once and not at its own timeout (Q-ARCH-187).
 6. After the last request has finished, the write-only buffers of R-ARCH-032 are flushed before
    the pools close: download statistics, the `lastActivityAt` buffer
    ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012), the metadata
@@ -7524,7 +7528,27 @@ download cut at the shutdown deadline is noticed by its client only after the ed
 (`planShutdown`), inside the margin that is already reserved. Revisit if a platform without `SIOCOUTQ` runs the pods, or if a
 reader that is slower than the margin allows must be served to the end (then the shutdown timeout, not this wait, is the knob).
 
-**Applied in the spec:** R-ARCH-024 step 5; [../developer/e2e.md](../developer/e2e.md#findings-of-the-suite) finding 5.
+**Refined (2026-12-01): the hold ends when nothing moves.** In the owner's installation both `api` pods stopped 118 s after the
+signal without load: the hold waited 113 s for two idle kept connections of the Bastion, 24 bytes each, and reset them at the
+bound. The Bastion's client and the listener both offer HTTP/2, which the log does not record. Reproduced on Linux loopback with an
+idle HTTP/2 connection: the shutdown's `GOAWAY` makes the client close first, the server's TLS `close_notify`
+(24 bytes) reaches a closed socket, the peer answers with a reset, and `SIOCOUTQ` keeps counting the 24 bytes on the reset socket
+(state `TCP_CLOSE`). The hold now ends by one of four rules, each counted in its log line:
+
+| Case | What the queue does | End |
+|---|---|---|
+| A slow download's tail | Shrinks whenever the reader reads | Held until empty (`acknowledged`), or reset at the bound (`reset_at_bound`) |
+| The peer reset the connection (the idle HTTP/2 connection after `GOAWAY`) | Frozen on a closed socket (`TCP_INFO`) | Ends at once (`closed_by_peer`) |
+| The close's bytes to a peer that is gone or unreachable | Never shrinks | Reset after 5 s (`reset_stalled`) |
+| A peer behind a zero window | Never shrinks; its acks only answer window probes | Reset after 5 s, like a gone peer: the hold exists to deliver bytes, and a peer that takes none for 5 s gets none by waiting longer |
+
+5 s covers four retransmissions of a lost segment in a row (Linux backs off from 200 ms: 0.2 + 0.4 + 0.8 + 1.6 s) plus an internet
+round trip; a living reader shrinks the queue every time it reads. A reader that pauses longer than that during the shutdown loses
+its tail and hears of it by the reset. Revisit if such pauses must be served.
+
+**Applied in the spec:** R-ARCH-024 steps 2 and 5; [../developer/e2e.md](../developer/e2e.md#findings-of-the-suite) finding 5.
+Code: `flushLingering` and `lingerStall` in `internal/httpserver/linger.go`, `readQueue` in `linger_linux.go`. Tests: `TestLingerHoldEnds`,
+`TestLingerShutdown`, `TestDrainingConnectionClose`.
 
 ### Q-ARCH-188 · The format catalog is a leaf package that every consumer reads, not a copy in each layer
 
