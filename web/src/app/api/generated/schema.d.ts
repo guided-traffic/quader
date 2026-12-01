@@ -3721,6 +3721,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the links of a file or a repository
+         * @description The links to stored files of the repository (R-API-088, storage.md R-STOR-112), newest first, at most 1,000: with `path`
+         *     the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked
+         *     and those whose file was deleted are listed alike, each with its state, who created and revoked it, and how often it was
+         *     downloaded. No entry carries the link itself: `GET …/links/{linkId}` shows it again. Needs `deploy` on the path, or on the
+         *     repository without one; the entries are decided per path on the coordinate the format gives it.
+         */
+        get: operations["listFileLinks"];
+        put?: never;
+        /**
+         * Create a link to a stored file
+         * @description Creates a link to the stored file at `path` (R-API-088, storage.md R-STOR-112): `url` opens the file to whoever holds it,
+         *     with no other credential, at `/files/-/<link>/<name>` below the main installation's base URL; `address` is the same path
+         *     for another base URL, such as a Bastion's that distributes the repository. The link is a token of the type `lnk`
+         *     (R-AUTH-022); the file's own name follows it for the downloader and is no part of the secret. A link follows its file: an
+         *     overwrite serves the new bytes, a delete ends it for good. It has no expiry; revoke it with `DELETE …/links/{linkId}`.
+         *     Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator restricted the level
+         *     `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the file wider than its
+         *     repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an OCI repository
+         *     have no links (`400 not_applicable` with the reason); a path that holds no stored file answers `404`.
+         */
+        post: operations["createFileLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Show a link again
+         * @description One link of the repository (R-API-088): a live one with `url` and `address`, so that a publisher who lost the link gets it
+         *     back without breaking what he sent out (storage.md Q-STOR-535); a revoked one, or one whose file was deleted, without them.
+         *     Needs `deploy` on the link's file, decided on the coordinate the format gives its path; a link the caller may not manage
+         *     answers `404` like a missing one.
+         */
+        get: operations["getFileLink"];
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a link
+         * @description Revokes a live link of the repository for good (R-API-088): from the commit on it opens nothing at the main installation,
+         *     and a Bastion drops it with its next poll of the feed (`file.link.revoked`, journaled). Needs `deploy` on the link's file; a
+         *     link the caller may not manage, one revoked already and one whose file was deleted answer `404`.
+         */
+        delete: operations["revokeFileLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/children": {
         parameters: {
             query?: never;
@@ -10023,12 +10097,12 @@ export interface components {
             lastPrimaryChangeAt: string | null;
         };
         AuditActor: {
-            /** @description `user`, `service_account`, `ci`, `breakglass`, `anonymous`, `admin-cli` or `system`. */
+            /** @description `user`, `service_account`, `ci`, `breakglass`, `anonymous`, `admin-cli`, `system`, or `link` for a download through a link to a file (its `tokenId` is the link's ID, its `name` the hint). */
             type: string;
             id: string | null;
             name: string | null;
             tokenId: string | null;
-            /** @description `bearer`, `basic`, `session`, `api_key`, or null. */
+            /** @description `bearer`, `basic`, `session`, `api_key`, `link`, or null. */
             authMethod: string | null;
         };
         AuditSource: {
@@ -13795,6 +13869,47 @@ export interface components {
             /** @description The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off. */
             malware?: components["schemas"]["MalwareStatus"];
         };
+        /**
+         * @description A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
+         *     its creation and of `GET …/links/{linkId}` while it is live, `null` everywhere else.
+         */
+        FileLink: {
+            /** Format: uuid */
+            id: string;
+            /** @description The path of the file the link opens, as it was when the link was created. */
+            path: string;
+            /** @description The file's own name, the last segment of the link's address. */
+            name: string;
+            /** @description The prefix and the first four characters of the link's random part, which tell links apart; no secret. */
+            hint: string;
+            /**
+             * @description `active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file.
+             * @enum {string}
+             */
+            state: "active" | "revoked" | "fileDeleted";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description `<kind>:<name>` of the principal who created the link, empty when it is gone. */
+            createdBy: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description `<kind>:<name>` of who revoked the link or deleted its file; null while it is live. */
+            revokedBy: string | null;
+            /**
+             * Format: int64
+             * @description The downloads through the link the replicas counted, written every 30 seconds.
+             */
+            downloads: number;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** @description The link at the main installation's base URL of the request. */
+            url: string | null;
+            /** @description The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well. */
+            address: string | null;
+        };
+        FileLinkList: {
+            items: components["schemas"]["FileLink"][];
+        };
         ChildrenPage: {
             items: components["schemas"]["Child"][];
             nextCursor: string | null;
@@ -13839,7 +13954,7 @@ export interface components {
             surface: ("ui" | "api" | "ci_exchange" | "packages" | "files")[];
             /** @description The credentials the endpoint accepts (R-EP-010). */
             auth: {
-                tokenTypes: ("pat" | "sat" | "cit")[];
+                tokenTypes: ("pat" | "sat" | "cit" | "lnk")[];
                 boundTokensOnly: boolean;
                 anonymous: boolean;
             };
@@ -29558,6 +29673,174 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listFileLinks: {
+        parameters: {
+            query?: {
+                /** @description The canonical path of a stored file; absent lists the repository's links. */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12",
+                     *           "path": "tools/installer/2.4.1/installer-2.4.1.msi",
+                     *           "name": "installer-2.4.1.msi",
+                     *           "hint": "qdr_lnk_7Hq2",
+                     *           "state": "active",
+                     *           "createdAt": "2026-12-01T10:14:03Z",
+                     *           "createdBy": "user:alice",
+                     *           "revokedAt": null,
+                     *           "revokedBy": null,
+                     *           "downloads": 12,
+                     *           "lastUsedAt": "2026-12-01T16:40:00Z",
+                     *           "url": null,
+                     *           "address": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FileLinkList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createFileLink: {
+        parameters: {
+            query: {
+                /** @description The canonical path of a stored file, without a leading or trailing slash. */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link, with the link itself in `url` and `address`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12",
+                     *       "path": "tools/installer/2.4.1/installer-2.4.1.msi",
+                     *       "name": "installer-2.4.1.msi",
+                     *       "hint": "qdr_lnk_7Hq2",
+                     *       "state": "active",
+                     *       "createdAt": "2026-12-01T10:14:03Z",
+                     *       "createdBy": "user:alice",
+                     *       "revokedAt": null,
+                     *       "revokedBy": null,
+                     *       "downloads": 0,
+                     *       "lastUsedAt": null,
+                     *       "url": "https://quader.example.com/files/-/qdr_lnk_7Hq2000000000000000000000000000000000000002Xb9Qa/installer-2.4.1.msi",
+                     *       "address": "/files/-/qdr_lnk_7Hq2000000000000000000000000000000000000002Xb9Qa/installer-2.4.1.msi"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FileLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getFileLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    revokeFileLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link is revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listChildren: {
         parameters: {
             query?: {
@@ -30160,7 +30443,8 @@ export interface operations {
                      *               "tokenTypes": [
                      *                 "pat",
                      *                 "sat",
-                     *                 "cit"
+                     *                 "cit",
+                     *                 "lnk"
                      *               ],
                      *               "boundTokensOnly": false,
                      *               "anonymous": true
