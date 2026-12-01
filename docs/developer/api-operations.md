@@ -508,6 +508,7 @@ The operations of GitLab CI federation ([docs/developer/ci-oidc.md](ci-oidc.md),
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs` | `getPackageVersionDocs` | public; read the documentation tree of a version |
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name}` | `getPackageVersionDocEntry` | public; read the documentation page of one module, plugin or role |
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs/files/{file}` | `getPackageVersionDocFile` | public; read the README, a Markdown file or the changelog of the documentation of a version |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | `getStatusBadge` | public; credentials ignored (`x-quader-credentials: ignored`): a public package's status badge, every refusal the same **not found** picture, loadable by any site (R-API-087) |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | `setPackageDeprecation` | authenticated; deprecate a version or a package |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | `clearPackageDeprecation` | authenticated; undo the deprecation of a version or a package |
 

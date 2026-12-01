@@ -194,8 +194,10 @@ type App struct {
 	reseal     late[resealDeps]
 	// catalogue is the builder of the Bastions' public catalogues, the job bastion-catalogue's (wire_bastion_catalogue.go).
 	catalogue late[catalogueRuntime]
-	host      late[formats.Host]
-	semver2   late[*nugetdata.Semver2]
+	// badges is the store and the reader of the job status-badges (wire_status_badges.go).
+	badges  late[statusBadgeRuntime]
+	host    late[formats.Host]
+	semver2 late[*nugetdata.Semver2]
 	// sortKeys is the background migration version_sort_key (Q-HA-492).
 	sortKeys   late[*sortkey.Fill]
 	ociSweep   late[*ocidata.Sweeper]
@@ -718,7 +720,9 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The endpoint and exposure-rule operations (R-EP-016, wire_exposure.go).
 		Endpoints:    a.endpointServices(),
 		Repositories: a.repositoryAPI(), Packages: part[packagesAPIArea](a.parts).services,
-		Files: part[filesArea](a.parts).service, FilesDecider: part[filesArea](a.parts).decider,
+		// The status badges of public packages (wire_status_badges.go).
+		StatusBadges: part[statusBadgesArea](a.parts).services,
+		Files:        part[filesArea](a.parts).service, FilesDecider: part[filesArea](a.parts).decider,
 		Cache: a.cacheAPI(),
 		// The delivery rules of a remote repository (wire_delivery_rules.go).
 		DeliveryRules: a.deliveryRulesAPI(),

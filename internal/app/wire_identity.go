@@ -227,7 +227,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 		return authArea{}, err
 	}
 	cfg := a.cfg.Auth
-	publicOps, err := a.publicOperations()
+	publicOps, ignoredOps, err := a.publicOperations()
 	if err != nil {
 		return authArea{}, err
 	}
@@ -263,7 +263,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 		// The scope of a route's challenge below /v2/ is the endpoint's enforcement point's (wire_registry.go).
 		Registry: signer, RegistryRealm: registryRealm, RegistryScope: a.registryScope,
 	})
-	return authArea{stage: stage, publicOps: publicOps, registry: signer}, nil
+	return authArea{stage: stage, publicOps: publicOps, ignoredOps: ignoredOps, registry: signer}, nil
 }
 
 // credentialRules are the rules the authentication stage applies on an endpoint (R-EP-010): the endpoint's own and the
@@ -272,6 +272,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 	rules := endpointRules(rt)
 	rules.PublicRoute = a.publicRoute(rt)
+	rules.CredentialsIgnored = a.credentialsIgnoredRoute(rt)
 	// A route of a family this process does not serve is not always open: it is decided like an unknown path (Q-ARCH-302).
 	rules.Served = func(r *http.Request) bool { return rt.ep.ServesRequest(r.URL.Path) }
 	rules.APIKeyRoute = a.apiKeyRoute()
@@ -295,7 +296,7 @@ func registryRealm(r *http.Request) (realm, service string) {
 // wireShell is the shell area: the same stage over an empty token store, so the
 // HTTP shell of the tests has one authentication code path.
 func (a *App) wireShell(context.Context) (shellArea, error) {
-	publicOps, err := a.publicOperations()
+	publicOps, ignoredOps, err := a.publicOperations()
 	if err != nil {
 		return shellArea{}, err
 	}
@@ -303,23 +304,26 @@ func (a *App) wireShell(context.Context) (shellArea, error) {
 		Tokens: emptyTokens{}, BasicEnabled: a.cfg.Auth.Clients.Basic.Enabled, ClientAddr: clientAddr, Log: a.log,
 		APIKeyHeader: a.cfg.Auth.Clients.NuGetAPIKeyHeader,
 	})
-	return shellArea{auth: authArea{stage: stage, publicOps: publicOps}}, nil
+	return shellArea{auth: authArea{stage: stage, publicOps: publicOps, ignoredOps: ignoredOps}}, nil
 }
 
-// publicOperations lists the patterns of the management API operations whose
-// declaration is public, or public by a switch.
-func (a *App) publicOperations() (map[string]bool, error) {
+// publicOperations lists the patterns of the management API operations whose declaration is public, or public by a switch, and of
+// those among them that ignore credentials (x-quader-credentials: ignored, R-API-087).
+func (a *App) publicOperations() (public, ignored map[string]bool, err error) {
 	doc, err := a.apiDocument()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := map[string]bool{}
+	public, ignored = map[string]bool{}, map[string]bool{}
 	for pattern, op := range doc.Operations() {
 		if op.Requirement.Public || op.Requirement.PublicSwitch != "" {
-			out[pattern] = true
+			public[pattern] = true
+		}
+		if op.CredentialsIgnored {
+			ignored[pattern] = true
 		}
 	}
-	return out, nil
+	return public, ignored, nil
 }
 
 // authStage is the authentication stage of this replica: the auth area's, or the
@@ -348,6 +352,17 @@ func (a *App) publicRoute(rt *endpointRuntime) func(*http.Request) bool {
 			return false
 		}
 		return a.authStage().publicOps[rt.router.Pattern(r)]
+	}
+}
+
+// credentialsIgnoredRoute tells the stage which requests reach an operation that answers every caller as the anonymous one (a status
+// badge, R-API-087): the router's own match, as for the public operations.
+func (a *App) credentialsIgnoredRoute(rt *endpointRuntime) func(*http.Request) bool {
+	return func(r *http.Request) bool {
+		if rt.router == nil {
+			return false
+		}
+		return a.authStage().ignoredOps[rt.router.Pattern(r)]
 	}
 }
 

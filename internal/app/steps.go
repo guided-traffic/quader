@@ -234,6 +234,9 @@ func wiringSteps() []step {
 		newStep(AreaVulnAPI, onManagement|onWorker, (*App).wireVulnAPI),
 		// The builder of the Bastions' public catalogues and its trigger, where jobs are claimed (R-BAS-105).
 		newStep(AreaBastionCatalogue, onWorker|onAll, (*App).wireBastionCatalogue),
+		// The status badges of public packages: their store and cache where the API is served, their job and its trigger where jobs are
+		// claimed (R-API-087).
+		newStep(AreaStatusBadges, onManagement|onWorker, (*App).wireStatusBadges),
 		newStep(AreaSessions, onManagement, (*App).wireSessions),
 		newStep(AreaLogin, onManagement, (*App).wireLogin),
 		newStep(AreaUIAssets, onManagement, (*App).wireUIAssets),

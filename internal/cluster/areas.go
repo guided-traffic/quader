@@ -171,7 +171,16 @@ func init() {
 	// >>> storage keys
 	RegisterArea(Area{Name: AreaStorageKeys, Owner: "R-STOR-083", Class: ChangeArea, PayloadVersion: 2})
 	// <<< storage keys
+	//
+	// The area of the kept status badges (api-and-ui.md R-API-087). Its cluster_epoch row is seeded by 00170_status_badges.
+	// >>> status badges
+	RegisterArea(Area{Name: AreaStatusBadge, Owner: "R-API-087", Class: ChangeArea, PayloadVersion: 1})
+	// <<< status badges
 }
+
+// AreaStatusBadge carries a write of the job status-badges (R-API-087): it changed or deleted kept badges, and every api replica forgets
+// what its cache holds of them, so the next request of each address reads its row once. The payload is {}.
+const AreaStatusBadge = "status_badge"
 
 // Names of the areas of this package.
 const (
@@ -263,7 +272,7 @@ const AreaVulnData = "vuln_data"
 
 // AreaVulnFindings is the signal raised after the commit of a write of findings (R-VULN-054): an evaluation that inserted, refreshed,
 // resolved, merged or changed the status of findings, an image scan's recorded detection, and a triage. The payload is the decimal id of
-// the repository whose findings changed. The public catalogue's builder starts a run on it, so a finding change
+// the repository whose findings changed. The public catalogue's builder and the status badges' job start a run on it, so a finding change
 // reaches what an anonymous visitor reads within seconds instead of the hourly run; a consumer that misses it takes the change with that run.
 const AreaVulnFindings = "vuln_findings"
 

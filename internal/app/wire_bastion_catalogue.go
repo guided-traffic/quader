@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -329,11 +330,15 @@ func (l lateRenderer) Get(ctx context.Context, bastion, base, target string) (ca
 // only while some registration's web interface is on or some registration still holds a catalogue, so an installation without
 // one queues nothing. When its replica starts it starts a run once if the store does not hold what a run would leave, so that a
 // change of the configuration a run reads, which only a restart applies, does not wait for the hourly run (catalogue.Builder.Drift).
+// The status badges' job starts on the same changes (wire_status_badges.go, R-API-087): the trigger is the same with another cache's
+// name and no drift.
 type catalogueTrigger struct {
 	signals *cluster.Signals
 	log     *slog.Logger
+	// name is the trigger's cache in the registry, "bastion_catalogue_trigger" when empty; what names the job in its log lines.
+	name, what string
 	// active answers whether some registration holds a catalogue or has its web interface on; enqueue starts the job a debounce
-	// later; drift answers whether a run would change what the store holds.
+	// later; drift answers whether a run would change what the store holds (nil: no run at a start).
 	active  func(context.Context) bool
 	enqueue func(context.Context) error
 	drift   func(context.Context) (bool, error)
@@ -370,7 +375,11 @@ func catalogueTriggerSignals() []string {
 // register hears the change areas through the cache registry. A change of a registration's configuration forgets the cached answer
 // of active first: the switch it carries may be what turns a web interface on.
 func (t *catalogueTrigger) register(caches *cache.Registry) {
-	cache.Register(caches, "bastion_catalogue_trigger", cache.Options[struct{}, struct{}]{
+	name := t.name
+	if name == "" {
+		name = "bastion_catalogue_trigger"
+	}
+	cache.Register(caches, name, cache.Options[struct{}, struct{}]{
 		MaxEntries: 1, SafetyTTL: time.Hour, Areas: catalogueTriggerAreas(),
 		OnChange: func(_ *cache.Cache[struct{}, struct{}], area string, _ int, _ json.RawMessage) {
 			if area == cluster.AreaBastionConfiguration {
@@ -390,7 +399,20 @@ func (t *catalogueTrigger) forget() {
 }
 
 // Name implements Component.
-func (t *catalogueTrigger) Name() string { return "bastion-catalogue-trigger" }
+func (t *catalogueTrigger) Name() string {
+	if t.name != "" {
+		return strings.ReplaceAll(t.name, "_", "-")
+	}
+	return "bastion-catalogue-trigger"
+}
+
+// job is what the log lines name.
+func (t *catalogueTrigger) job() string {
+	if t.what != "" {
+		return t.what
+	}
+	return "the public catalogue's builder"
+}
 
 func (t *catalogueTrigger) fire() {
 	select {
@@ -410,7 +432,7 @@ func (t *catalogueTrigger) Start(ctx context.Context) error {
 		for _, area := range catalogueTriggerSignals() {
 			unsub, err := t.signals.Subscribe(lctx, area, func([]string, bool) { t.fire() })
 			if err != nil {
-				t.log.Warn("the public catalogue's builder does not hear a signal; its hourly run takes the change", "area", area, "error", err)
+				t.log.Warn(t.job()+" does not hear a signal; its hourly run takes the change", "area", area, "error", err)
 				continue
 			}
 			t.unsub = append(t.unsub, unsub)
@@ -419,10 +441,12 @@ func (t *catalogueTrigger) Start(ctx context.Context) error {
 	t.wg.Add(1)
 	go func() {
 		defer t.wg.Done()
-		if drift, err := t.drift(lctx); err != nil && lctx.Err() == nil {
-			t.log.Warn("the public catalogue's builder could not compare its store with the configuration; its hourly run does", "error", err)
-		} else if drift {
-			t.start(lctx)
+		if t.drift != nil {
+			if drift, err := t.drift(lctx); err != nil && lctx.Err() == nil {
+				t.log.Warn(t.job()+" could not compare its store with the configuration; its hourly run does", "error", err)
+			} else if drift {
+				t.start(lctx)
+			}
 		}
 		for {
 			select {
@@ -441,7 +465,7 @@ func (t *catalogueTrigger) Start(ctx context.Context) error {
 // start enqueues the job.
 func (t *catalogueTrigger) start(ctx context.Context) {
 	if err := t.enqueue(ctx); err != nil && ctx.Err() == nil {
-		t.log.Warn("the public catalogue's builder was not started after a change; its hourly run takes it", "error", err)
+		t.log.Warn(t.job()+" was not started after a change; its hourly run takes it", "error", err)
 	}
 }
 

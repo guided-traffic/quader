@@ -67,6 +67,10 @@ type Operation struct {
 	// check of R-AUTHZ-034 and not under the artifact check alone (R-ANS-037). The marker makes the seam declarative: a test lists the
 	// wiki operations from the document, and the check that runs before the handler reads it.
 	Part string
+	// CredentialsIgnored is x-quader-credentials: ignored. The operation answers as the endpoint's anonymous caller whatever the request
+	// carries: the authentication stage reads no token, cookie or certificate on it (a status badge, R-API-087), so that another site's
+	// page that embeds it learns nothing of who views it. Only a public GET declares it.
+	CredentialsIgnored bool
 }
 
 // PartWiki is the value of x-quader-part for an operation that serves the wiki part of a repository (Q-API-260).
@@ -160,10 +164,14 @@ func LoadDocument(raw []byte) (*Document, error) {
 			if err != nil {
 				problems = append(problems, fmt.Errorf("%s (%s): x-quader-part: %w", pattern, id, err))
 			}
+			ignored, err := parseCredentialsIgnored(op, m, req)
+			if err != nil {
+				problems = append(problems, fmt.Errorf("%s (%s): x-quader-credentials: %w", pattern, id, err))
+			}
 			o := Operation{
 				ID: id, Pattern: pattern, Permission: perm, Requirement: req, RecentAuth: recent, OwnerRights: ownerRights,
 				IfMatchRequired: op["x-quader-if-match"] == "required", CIAdmitted: admitted, MaintenanceAllowed: allowed,
-				BastionInterface: bastionVersion, Part: part,
+				BastionInterface: bastionVersion, Part: part, CredentialsIgnored: ignored,
 			}
 			if isFilesPattern(pattern) {
 				d.files[pattern] = o
@@ -211,6 +219,22 @@ func parseOwnerRights(op map[string]any, req Requirement, pattern string) (bool,
 	}
 	if !req.Authenticated {
 		return false, fmt.Errorf("only an operation declared {authenticated: true} needs it; the decision point applies the token scope to %s", req)
+	}
+	return true, nil
+}
+
+// parseCredentialsIgnored reads x-quader-credentials of an operation: absent is false, and the only other accepted value is "ignored",
+// on a GET declared {public: true} alone: an operation that ignores credentials answers every caller what it answers the anonymous one.
+func parseCredentialsIgnored(op map[string]any, method string, req Requirement) (bool, error) {
+	raw, has := op["x-quader-credentials"]
+	if !has {
+		return false, nil
+	}
+	if v, ok := raw.(string); !ok || v != "ignored" {
+		return false, fmt.Errorf("must be ignored (leave it out on an operation that reads the caller's credential), not %v", raw)
+	}
+	if method != "get" || !req.Public {
+		return false, fmt.Errorf("only a GET declared {public: true} may ignore credentials, not %s %s", strings.ToUpper(method), req)
 	}
 	return true, nil
 }

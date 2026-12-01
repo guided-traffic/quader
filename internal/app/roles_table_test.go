@@ -26,7 +26,8 @@ func roleTable() map[string][]Area {
 	// The background engine runs where jobs are claimed (R-REPO-053) and where the management API lends the upstream catalogue an
 	// upstream (remote-curation.md R-CUR-008): worker, api, web and all. The package and vulnerability services serve the management
 	// API and the renderer of the Bastions' public catalogue, which a replica that claims jobs runs (bastion.md R-BAS-104).
-	jobs := []Area{AreaMirrorEngine, AreaPackagesAPI, AreaVulnAPI}
+	// The status badges keep their store and cache where the API is served and their job where jobs are claimed (R-API-087).
+	jobs := []Area{AreaMirrorEngine, AreaPackagesAPI, AreaVulnAPI, AreaStatusBadges}
 	// The builder of the public catalogue and its trigger, where jobs are claimed (R-BAS-105): worker and all.
 	claims := []Area{AreaBastionCatalogue}
 	join := func(parts ...[]Area) []Area {

@@ -197,6 +197,8 @@ type loginArea struct {
 type authArea struct {
 	stage     auth.Authenticator
 	publicOps map[string]bool
+	// ignoredOps are the patterns of the operations that ignore credentials (x-quader-credentials: ignored, R-API-087).
+	ignoredOps map[string]bool
 	// registry signs and verifies the registry tokens of the OCI token service (R-OCI-005); the stage verifies with it,
 	// the token service of the registry root issues with it. Nil in the shell, which serves no registry.
 	registry *registrytoken.Signer

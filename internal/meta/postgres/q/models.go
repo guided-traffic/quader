@@ -1918,6 +1918,15 @@ type SigningWork struct {
 	Code      pgtype.Text
 }
 
+type StatusBadge struct {
+	RepositoryID int64
+	Subject      string
+	Version      string
+	Fingerprint  string
+	Pictures     json.RawMessage
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type StorageConnection struct {
 	ID             string
 	Bucket         string

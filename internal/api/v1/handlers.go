@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/legaltext"
+	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
@@ -208,6 +209,12 @@ type Options struct {
 	Packages PackageServices
 	// <<< M2 packages
 
+	// >>> status badges
+	// StatusBadges keeps the status badges of public packages (status_badges_api.go, R-API-087); without its store the address answers
+	// 503.
+	StatusBadges StatusBadgeServices
+	// <<< status badges
+
 	// >>> T-17 deb
 	// Deb holds the services of the Debian (APT) operations (deb_coordinates.go); a nil member answers its operation with 503.
 	Deb DebServices
@@ -323,13 +330,15 @@ type Server struct {
 	// overview is this replica's cache of GET /api/v1/system/overview
 	// (overview_api.go).
 	overview overviewCache
+	// badgeNotFound are the status badges' pictures "not found", rendered once (status_badges_api.go).
+	badgeNotFound badgestore.Pictures
 }
 
 var _ gen.ServerInterface = (*Server)(nil)
 
 // New returns the handlers.
 func New(o Options) *Server {
-	s := &Server{o: o}
+	s := &Server{o: o, badgeNotFound: notFoundBadges()}
 	if o.API.Store != nil {
 		s.idem = NewIdempotency(o.API.Store, o.API.Config.IdempotencyRetention)
 	}

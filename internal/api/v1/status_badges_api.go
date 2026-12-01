@@ -1,0 +1,542 @@
+package v1
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/cache"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/statusbadge"
+	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
+)
+
+// The status badges of a public package (api-and-ui.md R-API-087): GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/
+// {check}.{svg|json}. The address answers every caller as the endpoint's anonymous one (the authentication stage reads no credential on
+// it, x-quader-credentials: ignored), decides in memory whether that caller may read the package, and serves the kept picture: from the
+// replica's cache with no statement, after a change from its one row, and at an address's first request from what the anonymous reads
+// answer now, which it keeps. Every refusal answers the same picture, "not found".
+
+// BadgeStore keeps the pictures of the addresses (*badgestore.Store, the table status_badge).
+type BadgeStore interface {
+	// Get reads an address's pictures with one statement; false when none is kept.
+	Get(ctx context.Context, k badgestore.Key) (badgestore.Pictures, bool, error)
+	// Insert keeps an address's first pictures; a row the job wrote meanwhile stays.
+	Insert(ctx context.Context, k badgestore.Key, p badgestore.Pictures, fingerprint string) error
+}
+
+// StatusBadgeServices are what the address needs.
+type StatusBadgeServices struct {
+	// Store keeps the pictures; nil answers the address 503.
+	Store BadgeStore
+	// Cache is the replica's cache of kept addresses, flushed by the change area status_badge; nil reads the row every time.
+	Cache *cache.Cache[badgestore.Key, KeptBadge]
+	// Now is the clock of the entries of addresses that named nothing public; nil is time.Now.
+	Now func() time.Time
+}
+
+// KeptBadge is a replica's entry of an address: its pictures, or none while it names nothing public (kept for badgeNotFoundFor, so
+// that a package published under a name asked for before shows within a minute).
+type KeptBadge struct {
+	Pictures badgestore.Pictures
+	At       time.Time
+}
+
+const (
+	// badgeCache is the caching of a found badge: a cache in between (an image proxy) may show it five minutes; badgeNotFoundCache the
+	// one of the "not found" picture, which turns into a badge once a package is published under the name (R-API-087, Q-API-484).
+	badgeCache         = "public, max-age=300"
+	badgeNotFoundCache = "public, max-age=60"
+	badgeNotFoundFor   = time.Minute
+	// fileSubjectPrefix marks a generic repository's file among the kept addresses: no package name starts with a slash.
+	fileSubjectPrefix = "/"
+)
+
+// notFoundBadges renders the "not found" pictures once, for the server's life.
+func notFoundBadges() badgestore.Pictures {
+	out := badgestore.Pictures{}
+	for _, c := range statusbadge.Checks() {
+		out[c] = statusbadge.Render(statusbadge.NotFound(c))
+	}
+	return out
+}
+
+// badgeAddr is what a badge's address names besides its repository: a package (and a version) or a file.
+type badgeAddr struct {
+	pkg, version, path string
+}
+
+// badgeFile reads the last segment: the check and the form.
+func badgeFile(s string) (statusbadge.Check, string, bool) {
+	name, form, ok := strings.Cut(s, ".")
+	c := statusbadge.Check(name)
+	if !ok || !c.Valid() || (form != "svg" && form != "json") {
+		return "", "", false
+	}
+	return c, form, true
+}
+
+// badgeAddress reads the query: exactly one of package and path, version only with package, nothing else.
+func badgeAddress(r *http.Request) (badgeAddr, error) {
+	q := r.URL.Query()
+	for k, v := range q {
+		if (k != "package" && k != "version" && k != "path") || len(v) != 1 {
+			return badgeAddr{}, badParam(k, "is no parameter of a badge, or is given twice")
+		}
+	}
+	a := badgeAddr{pkg: q.Get("package"), version: q.Get("version"), path: q.Get("path")}
+	switch {
+	case (a.pkg == "") == (a.path == ""):
+		return a, badParam("package", "exactly one of package and path names what the badge shows")
+	case a.path != "" && q.Has("version"):
+		return a, badParam("version", "a file has no version")
+	case q.Has("version") && a.version == "":
+		return a, badParam("version", "must not be empty")
+	}
+	return a, nil
+}
+
+// badgeSinkKey carries the job's sink of a live read (WithBadgeSink).
+type badgeSinkKey struct{}
+
+// WithBadgeSink makes a request of the badge address that runs in process (the job status-badges, wire_status_badges.go) read the
+// states live and put them into sink, empty for an address that names nothing public, instead of answering a picture: the job keeps the
+// rows current with the same reads the address's first request makes.
+func WithBadgeSink(ctx context.Context, sink *[]statusbadge.State) context.Context {
+	return context.WithValue(ctx, badgeSinkKey{}, sink)
+}
+
+// GetStatusBadge implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge} (R-API-087).
+func (s *Server) GetStatusBadge(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey gen.RepoKey, badge string, _ gen.GetStatusBadgeParams) {
+	check, form, ok := badgeFile(badge)
+	a, err := badgeAddress(r)
+	if err == nil && !ok {
+		err = badParam("badge", "names no check and form")
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	repo := qname.Repo{Project: projectKey, Key: repoKey}
+	if sink, ok := r.Context().Value(badgeSinkKey{}).(*[]statusbadge.State); ok {
+		states, err := s.liveBadge(r, repo, a)
+		if err != nil {
+			httpserver.Problem(w, r, err)
+			return
+		}
+		*sink = states
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	pictures, err := s.keptBadge(r, repo, a)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	if pictures == nil {
+		writeBadge(w, r, s.badgeNotFound[check], form, badgeNotFoundCache)
+		return
+	}
+	writeBadge(w, r, pictures[check], form, badgeCache)
+}
+
+// writeBadge answers a picture or its document: loadable by every site, cacheable, no credential, the same headers for every state but
+// the age of a "not found" (R-API-087).
+func writeBadge(w http.ResponseWriter, r *http.Request, p statusbadge.Picture, form, caching string) {
+	body, tag, ctype := p.SVG, p.SVGETag, "image/svg+xml"
+	if form == "json" {
+		body, tag, ctype = p.JSON, p.JSONETag, "application/json"
+	}
+	h := w.Header()
+	h.Set("ETag", tag)
+	h.Set("Cache-Control", caching)
+	h.Set("Cross-Origin-Resource-Policy", "cross-origin")
+	h.Set("Access-Control-Allow-Origin", "*")
+	h.Set("X-Robots-Tag", "noindex")
+	if IfNoneMatchHits(r, tag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	h.Set("Content-Type", ctype)
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body) //nolint:gosec // G705: the renderer's own bytes, no request value reaches them (statusbadge)
+	}
+}
+
+// keptBadge answers an address's pictures, nil for one that names nothing the anonymous caller may read. The decision is the request's
+// index in memory; a decided address is the replica's cache, else its one row, else (its first request) the live read, which it keeps.
+func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badgestore.Pictures, error) {
+	bs := s.o.StatusBadges
+	if bs.Store == nil {
+		return nil, unavailable("The status badges")
+	}
+	key, visible, err := s.badgeVisible(r, repo, a)
+	if err != nil || !visible {
+		return nil, err
+	}
+	now := time.Now
+	if bs.Now != nil {
+		now = bs.Now
+	}
+	load := func(ctx context.Context) (KeptBadge, error) {
+		p, ok, err := bs.Store.Get(ctx, key)
+		if err != nil || ok {
+			return KeptBadge{Pictures: p, At: now()}, err
+		}
+		states, err := s.liveBadge(r, repo, a)
+		if err != nil || len(states) == 0 {
+			return KeptBadge{At: now()}, err
+		}
+		pictures, fingerprint := badgestore.Render(states)
+		return KeptBadge{Pictures: pictures, At: now()}, bs.Store.Insert(ctx, key, pictures, fingerprint)
+	}
+	if bs.Cache == nil {
+		v, err := load(r.Context())
+		return v.Pictures, err
+	}
+	if v, ok := bs.Cache.Get(key); ok && v.Pictures == nil && now().Sub(v.At) >= badgeNotFoundFor {
+		bs.Cache.Remove(key)
+	}
+	v, err := bs.Cache.Load(r.Context(), key, load)
+	return v.Pictures, err
+}
+
+// badgeRepository is the repository an address names, from the replica's snapshot, with the topology of every repository; false for
+// an unknown one.
+func (s *Server) badgeRepository(ctx context.Context, ps PackageServices, repo qname.Repo) (repository.Repository, view.Topology, bool, error) {
+	all, err := ps.Reader.List(ctx)
+	if err != nil {
+		return repository.Repository{}, view.Topology{}, false, err
+	}
+	for _, rp := range all {
+		if rp.Name == repo {
+			return rp, view.NewTopology(all), true, nil
+		}
+	}
+	return repository.Repository{}, view.Topology{}, false, nil
+}
+
+// badgeSubject is the kept address's subject: a package's name as its format stores it, or a file's path behind the prefix of a file;
+// false for a name the format's rule refuses.
+func badgeSubject(format string, a badgeAddr) (string, bool) {
+	if a.path != "" {
+		p, ok := itemPathOf(a.path)
+		return fileSubjectPrefix + p, ok
+	}
+	return normalizeName(format, a.pkg)
+}
+
+// itemPathOf is a file's path as the item store keeps it; false for one it refuses, which names no file.
+func itemPathOf(path string) (string, bool) {
+	p, err := CheckItemPath(path, PathOptions{})
+	return p, err == nil
+}
+
+// anonymousAdmitted reports whether the anonymous gate admits the request: an endpoint with public content (anonymousGate).
+func (s *Server) anonymousAdmitted(ctx context.Context) bool { return s.anonymousGate(ctx) == nil }
+
+// badgeVisible decides whether the endpoint's anonymous caller may read what the address names (R-API-087), on the request's index in
+// memory and without a statement: the anonymous gate, the repository's level, a virtual repository and its members, the endpoint's
+// exposure rules over the package's or the file's path. It answers the address's key.
+func (s *Server) badgeVisible(r *http.Request, repo qname.Repo, a badgeAddr) (badgestore.Key, bool, error) {
+	ps, err := s.packageServices()
+	if err != nil {
+		return badgestore.Key{}, false, err
+	}
+	ctx := r.Context()
+	if !s.anonymousAdmitted(ctx) {
+		return badgestore.Key{}, false, nil
+	}
+	rp, topo, ok, err := s.badgeRepository(ctx, ps, repo)
+	if err != nil || !ok {
+		return badgestore.Key{}, false, err
+	}
+	subject, ok := badgeSubject(rp.Format, a)
+	if !ok {
+		return badgestore.Key{}, false, nil
+	}
+	ids := topo.IDs([]qname.Repo{repo})
+	members := topo.Names(topo.Expand(ids))
+	ctx, acc, err := requestHolder(ctx, ps.Decider, append([]qname.Repo{repo}, members...)...)
+	if err != nil {
+		return badgestore.Key{}, false, err
+	}
+	if acc == nil {
+		return badgestore.Key{}, false, errNoDecisionPoint()
+	}
+	addressed := qname.Repo{}
+	if rp.Class == repository.Virtual {
+		readable, err := acc.Readable(ctx, []qname.Repo{repo})
+		if err != nil || len(readable) == 0 {
+			return badgestore.Key{}, false, err
+		}
+		addressed = repo
+	}
+	rs, err := ps.Scoper.ReadScopeOn(ctx, acc.Index(), acc.Subject, addressed, members)
+	if err != nil {
+		return badgestore.Key{}, false, err
+	}
+	key := badgestore.Key{RepoID: ids[0], Subject: subject, Version: a.version}
+	for _, m := range members {
+		if a.path != "" {
+			if pr, ok := rs.(authz.PathReader); ok && pr.MayReadPath(m, "", "", strings.TrimPrefix(subject, fileSubjectPrefix)) {
+				return key, true, nil
+			}
+			continue
+		}
+		if rs.MayRead(m, subject, a.version) {
+			return key, true, nil
+		}
+	}
+	return key, false, nil
+}
+
+// liveBadge reads an address's states as the anonymous caller's reads answer them now: none for an address that names nothing it may
+// read. It is the address's first request's read and the job's (WithBadgeSink); it makes a fixed number of statements.
+func (s *Server) liveBadge(r *http.Request, repo qname.Repo, a badgeAddr) ([]statusbadge.State, error) {
+	states, err := s.liveStates(r, repo, a)
+	if err != nil && isAbsence(err) {
+		return nil, nil
+	}
+	return states, err
+}
+
+// isAbsence reports whether an error of a read is the anonymous caller's absence of the thing: unknown, not readable, not admitted.
+func isAbsence(err error) bool {
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		return false
+	}
+	switch e.Kind {
+	case errs.NotFound, errs.Forbidden, errs.Unauthenticated:
+		return true
+	}
+	return false
+}
+
+// liveStates reads the three states of a package's version or of a file.
+func (s *Server) liveStates(r *http.Request, repo qname.Repo, a badgeAddr) ([]statusbadge.State, error) {
+	ps, err := s.packageServices()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.anonymousGate(r.Context()); err != nil {
+		return nil, err
+	}
+	rp, topo, ok, err := s.badgeRepository(r.Context(), ps, repo)
+	if err != nil || !ok {
+		return nil, err
+	}
+	if a.path != "" {
+		return s.fileStates(r, repo, a.path)
+	}
+	name, ok := normalizeName(rp.Format, a.pkg)
+	if !ok {
+		return nil, nil
+	}
+	ctx, sc, err := s.badgeScope(r, ps, topo, rp, view.ScopeRequest{Formats: []string{rp.Format}, ExactName: name})
+	if err != nil {
+		return nil, err
+	}
+	version := a.version
+	if version == "" {
+		p, found, err := ps.View.Package(ctx, sc, rp.Format, name)
+		if err != nil || !found {
+			return nil, err
+		}
+		version = p.LatestVersion
+	}
+	d, found, err := ps.View.Version(ctx, sc, rp.Format, name, version)
+	if err != nil || !found {
+		return nil, err
+	}
+	var out gen.PackageVersion
+	if err := s.addVersionMalware(ctx, d, &out); err != nil {
+		return nil, err
+	}
+	if err := s.addSignatureStatus(ctx, d, &out); err != nil {
+		return nil, err
+	}
+	grade, err := s.badgeGrade(r, topo, rp, name, version)
+	if err != nil {
+		return nil, err
+	}
+	m := statusbadge.Malware{State: "pending"}
+	if out.Malware != nil {
+		m = statusbadge.Malware{State: string(out.Malware.State), Files: int(out.Malware.Files), Released: out.Malware.Released}
+		if out.Malware.Age != nil {
+			m.Age = string(*out.Malware.Age)
+		}
+	}
+	sig := ""
+	if out.Signatures != nil {
+		sig = string(out.Signatures.State)
+	}
+	return []statusbadge.State{statusbadge.Vulnerabilities(grade), statusbadge.MalwareScan(m), statusbadge.Signature(sig)}, nil
+}
+
+// badgeScope is the package view's scope of the anonymous caller over the one repository the address names (its members, for a virtual
+// one, decided as reads through it): the version, the malware and the signature it reads are the ones of that repository.
+func (s *Server) badgeScope(r *http.Request, ps PackageServices, topo view.Topology, rp repository.Repository, req view.ScopeRequest) (context.Context, view.Scope, error) {
+	ids := topo.IDs([]qname.Repo{rp.Name})
+	members := topo.Names(topo.Expand(ids))
+	ctx, acc, err := requestHolder(r.Context(), ps.Decider, append([]qname.Repo{rp.Name}, members...)...)
+	if err != nil {
+		return ctx, view.Scope{}, err
+	}
+	if acc == nil {
+		return ctx, view.Scope{}, errNoDecisionPoint()
+	}
+	addressed := qname.Repo{}
+	var virtuals []qname.Repo
+	if rp.Class == repository.Virtual {
+		if virtuals, err = acc.Readable(ctx, []qname.Repo{rp.Name}); err != nil {
+			return ctx, view.Scope{}, err
+		}
+		addressed = rp.Name
+	}
+	rs, err := ps.Scoper.ReadScopeOn(ctx, acc.Index(), acc.Subject, addressed, members)
+	if err != nil {
+		return ctx, view.Scope{}, err
+	}
+	sc, err := ps.View.Scope(ctx, rs, topo, topo.IDs(virtuals), req)
+	return ctx, sc, err
+}
+
+// badgeGrade is the version's grade in the repository the address names, as the anonymous caller reads it (R-VULN-019, Q-VULN-280):
+// the worst of the repository's own holders (its members, for a virtual one); N/A Not checked while the installation scans nothing.
+func (s *Server) badgeGrade(r *http.Request, topo view.Topology, rp repository.Repository, name, version string) (statusbadge.Grade, error) {
+	none := statusbadge.Grade{Letter: "N/A", State: "not_checked"}
+	rep, err := s.vulnPublicReport(r)
+	if err != nil {
+		var e *errs.Error
+		if errors.As(err, &e) && e.Kind == errs.Unavailable {
+			return none, nil
+		}
+		return none, err
+	}
+	ctx, sn, caller, err := s.vulnRequest(r, rep)
+	if err != nil {
+		return none, err
+	}
+	sc, err := rep.PackageScope(ctx, sn, caller, rp.Format, name, version)
+	if err != nil {
+		return none, err
+	}
+	repos, found, err := rep.Version(ctx, sc, rp.Format, name, version)
+	if err != nil || !found {
+		return none, err
+	}
+	holders := map[string]bool{rp.Name.String(): true}
+	for _, m := range topo.Names(topo.Expand(topo.IDs([]qname.Repo{rp.Name}))) {
+		holders[m.String()] = true
+	}
+	var worst *gen.VulnerabilityGrade
+	for _, rv := range repos {
+		if !holders[rv.Repository] {
+			continue
+		}
+		g := toGrade(rv.Grade)
+		if worst == nil || gradeOrder(g) > gradeOrder(*worst) {
+			worst = &g
+		}
+	}
+	if worst == nil {
+		return none, nil
+	}
+	o := worst.Open
+	return statusbadge.Grade{
+		Letter: string(worst.Grade), EOSL: worst.Eosl, State: string(worst.State),
+		Open: statusbadge.Counts{Critical: int(o.Critical), High: int(o.High), Medium: int(o.Medium), Low: int(o.Low), None: int(o.None), Unknown: int(o.Unknown)},
+	}, nil
+}
+
+// gradeOrder orders grades as R-VULN-038 does, N/A lowest: the worst holder decides a virtual repository's badge.
+func gradeOrder(g gen.VulnerabilityGrade) int {
+	switch g.Grade {
+	case "S":
+		return 1
+	case "A":
+		return 2
+	case "B":
+		return 3
+	case "C":
+		return 4
+	case "D":
+		return 5
+	case "E":
+		return 6
+	}
+	return 0
+}
+
+// fileStates reads the states of a generic repository's file: the malware member and the signature member of GET …/items, and no
+// vulnerability scanning (format_not_scanned).
+func (s *Server) fileStates(r *http.Request, repo qname.Repo, path string) ([]statusbadge.State, error) {
+	svc, err := s.filesService()
+	if err != nil {
+		return nil, err
+	}
+	p, ok := itemPathOf(path)
+	if !ok {
+		return nil, nil
+	}
+	c, err := s.filesCaller(r, repo)
+	if err != nil {
+		return nil, err
+	}
+	it, err := svc.ItemInfo(r.Context(), c, repo, p)
+	if err != nil || it.Kind != items.KindFile {
+		return nil, err
+	}
+	mv, err := s.malwareMember(r.Context(), repo, it.Malware, it.Generated)
+	if err != nil {
+		return nil, err
+	}
+	sv, err := s.signatureMember(r.Context(), repo, it)
+	if err != nil {
+		return nil, err
+	}
+	m := statusbadge.Malware{State: "pending"}
+	if mv != nil {
+		m = statusbadge.Malware{State: string(mv.State), Files: 1, Released: mv.Released}
+		if mv.Age != nil {
+			m.Age = string(*mv.Age)
+		}
+	}
+	sig := ""
+	if sv != nil {
+		sig = sv.State
+	}
+	return []statusbadge.State{
+		statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "N/A", State: "format_not_scanned"}), statusbadge.MalwareScan(m), statusbadge.Signature(sig),
+	}, nil
+}
+
+// BadgeTarget is the address of a kept badge for a request in process (the job's live read): the repository's name now, the subject
+// and the version.
+func BadgeTarget(project, repo, subject, version string) string {
+	q := url.Values{}
+	if p, ok := strings.CutPrefix(subject, fileSubjectPrefix); ok {
+		q.Set("path", p)
+	} else {
+		q.Set("package", subject)
+		if version != "" {
+			q.Set("version", version)
+		}
+	}
+	return "/api/v1/projects/" + url.PathEscape(project) + "/repositories/" + url.PathEscape(repo) + "/badges/vulnerabilities.svg?" + q.Encode()
+}

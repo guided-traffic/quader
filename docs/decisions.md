@@ -10082,10 +10082,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-183 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+185 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 183 questions</summary>
+<summary>Q-API: 185 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10272,6 +10272,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-480](spec/api-and-ui.md#q-api-480--the-findings-are-paged-by-their-detection-and-their-id) | The findings are paged by their detection and their id | Decided by the development agent while building W-37's package P4 ([storage.md](spec/storage.md) R-STOR-111) | — | — |
 | [Q-API-481](spec/api-and-ui.md#q-api-481--the-acknowledgement-is-a-per-resource-action-with-an-optional-body) | The acknowledgement is a per-resource action with an optional body | Decided by the development agent while building W-37's package P4 ([storage.md](spec/storage.md) R-STOR-111) | — | — |
 | [Q-API-482](spec/api-and-ui.md#q-api-482--a-resolved-finding-answers-409-finding_resolved) | A resolved finding answers 409 finding_resolved | Decided by the development agent while building W-37's package P4 ([storage.md](spec/storage.md) R-STOR-111) | — | — |
+| [Q-API-483](spec/api-and-ui.md#q-api-483--a-badge-is-addressed-by-its-repository-and-answers-as-the-anonymous-caller-whatever-it-is-sent) | A badge is addressed by its repository and answers as the anonymous caller, whatever it is sent | Decided by the development agent on 2026-12-01 (the status badges' package 1, from the research of the same day) | (a) The repository a client pulls from, the package by its name, the newest version unless one is pinned; credentials ignored; every refusal the one **not found** picture with `200` | — |
+| [Q-API-484](spec/api-and-ui.md#q-api-484--a-badge-is-rendered-once-kept-in-a-row-and-in-each-replicas-memory) | A badge is rendered once, kept in a row and in each replica's memory | Decided by the development agent on 2026-12-01 | (a) Rows for the addresses asked for: the first request reads live and keeps the three pictures; a job rewrites a row whose states moved; each replica keeps the rows in memory, emptied by a change area | — |
 
 </details>
 
@@ -12276,10 +12278,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-112 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+113 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 112 questions</summary>
+<summary>Q-MAL: 113 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12395,6 +12397,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-137](spec/malware-scanning.md#q-mal-137--a-reader-of-the-controller-sees-a-path-only-with-contentmetadata-read-and-a-host-only-as-an-internal-caller) | A reader of the controller sees a path only with content:metadata-read, and a host only as an internal caller | Decided by the development agent on 2026-11-27 (W-36's package P5) | (a) Every entry names its digest; its first item (repository and path) only for the holder of `content:metadata-read`; a replica's address and pod name only for an internal caller at the main installation's door (Q-MAL-131); a change of the rescan settings enqueues the controller in its transaction, which ranks again | — |
 | [Q-MAL-138](spec/malware-scanning.md#q-mal-138--a-bastion-classes-a-check-by-the-dates-of-the-signatures-alone) | A Bastion classes a check by the dates of the signatures alone | Decided by the development agent on 2026-11-27 (W-36's B.15, package P8) | (a) The Bastion's pages compute the class from the check's set's build time, today's set's and the bounds `cycleDays` and `overdueAfterDays`: due once today's set is the cycle newer, overdue the bound after that, current when the check's set is today's (by its name) or as new as it, older otherwise; a `too_large` verdict never due by them | — |
 | [Q-MAL-139](spec/malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does) | A list at a Bastion names no class; the version's page does | Decided by the development agent on 2026-11-27 (W-36's package P8), superseded for every list on 2026-11-29 by (b) | (a) A list's mark says the word in its state's tone; a clean check stands without a class, in the look the main installation gives a check it cannot class, and its details say which page tells when it was checked and under which signatures | — |
+| [Q-MAL-140](spec/malware-scanning.md#q-mal-140--a-badge-says-unchecked-whatever-the-unit-waits-for) | A badge says Unchecked whatever the unit waits for | Decided by the development agent on 2026-12-01 (the status badges' package 1) | (a) **Unchecked** with the hourglass, neutral, for every unit that waits | — |
 
 </details>
 
@@ -13212,10 +13215,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-218 questions on [spec/signatures.md](spec/signatures.md).
+219 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 218 questions</summary>
+<summary>Q-SIG: 219 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13437,6 +13440,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-240](spec/signatures.md#q-sig-240--a-writers-head-and-get-of-one-manifest-within-a-minute-are-one-event) | A writer's HEAD and GET of one manifest within a minute are one event | Decided by the development agent when the owner's trace of Q-SIG-211 was built (2026-11-22) | (a) One event a minute per repository, path, caller and client address on each replica; the metric counts every download | [ADR-237](#adr-237--the-signature-declaration-says-whether-a-writer-reads-to-sign-and-how-the-gate-names-an-artifact) |
 | [Q-SIG-241](spec/signatures.md#q-sig-241--what-a-client-is-shown-where-it-prints-no-body-of-the-artifacts-refusal) | What a client is shown where it prints no body of the artifact's refusal | Decided by the development agent after the measurement with real clients of 2026-11-23 (defect 5 of [developer/signatures.md](developer/signatures.md#defects-found)), under the owner's rule of 2026-11-22 that open questions are decided and written down | (a) Each client where it reads text: NuGet's answers of the three download checks carry their text in `X-NuGet-Warning`; Ansible Galaxy's version document answers what the archive's download would (the three checks of the stored archive, without serving it); OCI's pending answer stays as it is, and what Docker, Podman and the kubelet show is said per client | [ADR-256](#adr-256--a-format-asks-the-checks-of-an-artifacts-download-at-the-document-its-client-reads-first) |
 | [Q-SIG-422](spec/signatures.md#q-sig-422--a-writers-head-through-the-gate-is-not-a-read-it-is-served-and-neither-counted-nor-written) | A writer's HEAD through the gate is not a read: it is served and neither counted nor written | Decided by the development agent | (a) A writer's `HEAD` is decided and served as before, and `WriterRead` records nothing for it; a `GET` (and a `Range` of it) is counted and written as before | — |
+| [Q-SIG-423](spec/signatures.md#q-sig-423--the-signature-has-a-status-badge-in-every-state) | The signature has a status badge, in every state | Decided by the development agent on 2026-12-01 (the status badges' package 1, the research's open question 3) | (a) A badge **Signature** in every state, **No signature** where the product draws none | — |
 
 </details>
 
@@ -14596,10 +14600,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-211 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+212 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 211 questions</summary>
+<summary>Q-VULN: 212 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14814,6 +14818,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-297](spec/vulnerability-scanning.md#q-vuln-297--how-current-a-scan-is-is-the-screens-comparison-in-words) | How current a scan is, is the screens' comparison in words | Decided by the development agent on 2026-11-27 | (a) The screens compare the digests and the build times and say it in words: "Under today's database", "Under a database 6 days older" | — |
 | [Q-VULN-298](spec/vulnerability-scanning.md#q-vuln-298--the-image-scanning-has-its-own-page-in-the-admin-area-and-no-database-is-said-only-while-none-is-in-use) | The image scanning has its own page in the admin area, and No database is said only while none is in use | Decided by the owner on 2026-11-27 | (a) A page **Settings › Vulnerability scanning** beside **Malware scanning**, built as it: the blocker at the top, **Scanning** with the counts, reasons, the last failure and the scanners, **Vulnerability database** with **Import now**; one new read, the rest from the reads that exist; (a) A page **Settings › Vulnerability scanning** beside **Malware scanning**, built as it: the blocker at the top, **Scanning** with the counts, reasons, the last failure and the scanners, **Vulnerability database** with **Import now**; one new read, the rest from the reads that exist | — |
 | [Q-VULN-299](spec/vulnerability-scanning.md#q-vuln-299--the-loader-says-once-why-it-detects-nothing) | The loader says once why it detects nothing | Decided by the owner on 2026-11-27 | (a), at level info: nothing is wrong with the pod. | — |
+| [Q-VULN-300](spec/vulnerability-scanning.md#q-vuln-300--the-status-badges-picture-is-the-owners-design-b-drawn-from-the-products-own-drawings) | The status badge's picture is the owner's design B, drawn from the product's own drawings | Decided by the owner on 2026-12-01 after he saw the sheets of four designs ("Die Wappen passen jetzt. kann so in die Umsetzung.") | (a) The outlines generated from the workspace's fonts into a committed table, placed in Go with the drawing script's own arithmetic; the words and symbols one table that the web's tests hold to the web | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

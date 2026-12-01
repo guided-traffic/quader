@@ -3088,6 +3088,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `signature-trust-root` | [signatures.md](signatures.md) R-SIG-017: fetches the public Sigstore root through the outbound client and stores a newer one; queue `signatures`, exclusive | `17 4 * * *` (signatures.md) |
 | `signing` | [signatures.md](signatures.md) R-SIG-049: the discovery of the job of the same name, the npm versions without a served signature and the attestation subjects without an attestation of the current identity | `*/10 * * * *` (signatures.md) |
 | `bastion-catalogue` | [bastion.md](bastion.md) R-BAS-105: the reconciliation of the Bastions' public catalogues by fingerprints; the job of the same name also runs 5 s after a change (Coalesce key `bastion-catalogue`, queue `default`) | `41 * * * *` (hourly, bastion.md) |
+| `status-badges` | [api-and-ui.md](api-and-ui.md) R-API-087: reads every kept status badge live and rewrites the ones whose state moved; the job of the same name also runs 5 s after a change, while a badge is kept (Coalesce key `status-badges`, queue `default`) | `23 * * * *` (hourly, api-and-ui.md) |
 
 Retention policies ([storage.md](storage.md)) carry their own schedules and appear in the job list,
 not in the task list.

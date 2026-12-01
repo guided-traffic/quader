@@ -508,6 +508,24 @@ func TestR_AUTH_037_AnonymousAccess(t *testing.T) {
 		_, err := on.Authenticate(req("GET", "/api/npm/npm-all/@acme%2Fui", "Authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.e30.c2ln"), defaultRules())
 		wantErr(t, err, 401, errs.CodeInvalidToken)
 	})
+	t.Run("R-API-087 an operation that ignores credentials reads none: an invalid token or cookie is anonymous, a closed endpoint refuses all", func(t *testing.T) {
+		const badge = "/api/v1/projects/it/repositories/npm-pub/badges/malware.svg"
+		ep := defaultRules()
+		ep.CredentialsIgnored = func(r *http.Request) bool { return r.URL.Path == badge }
+		for _, hdr := range [][]string{nil, {"Authorization", "Bearer qdr_pat_notatoken"}, {"Authorization", "Basic YTpi"}, {"Cookie", SessionCookie + "=forged"}} {
+			if res, err := on.Authenticate(req("GET", badge, hdr...), ep); err != nil || !res.Anonymous {
+				t.Errorf("%v: %+v %v", hdr, res, err)
+			}
+		}
+		// Another route reads its credential as before.
+		_, err := on.Authenticate(req("GET", "/api/v1/system/replicas", "Authorization", "Bearer qdr_pat_notatoken"), ep)
+		wantErr(t, err, 401, errs.CodeInvalidToken)
+		ep.Anonymous = false
+		for _, hdr := range [][]string{nil, {"Authorization", "Bearer qdr_pat_notatoken"}} {
+			_, err := on.Authenticate(req("GET", badge, hdr...), ep)
+			wantErr(t, err, 401, errs.CodeCredentialsRequired)
+		}
+	})
 }
 
 // servedBy is the family rule of httpserver.Endpoint.ServesRequest for the default endpoint of a role: api serves ui, api

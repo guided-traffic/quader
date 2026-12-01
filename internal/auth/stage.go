@@ -133,6 +133,11 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 		// of the OAuth 2.0 request (R-OCI-004).
 		return anonymousResult(), nil
 	}
+	if p != "" && ep.CredentialsIgnored != nil && ep.CredentialsIgnored(r) {
+		// An operation that answers every caller as the anonymous one (R-API-087): its credentials are not read, so they are not
+		// checked either; the endpoint's anonymous switch decides it as for a request without any.
+		return s.noCredential(r, p, raw, ep)
+	}
 	route := routeAnswer{ask: ep.APIKeyRoute, r: r}
 	if raw, ok := s.apiKey(r, &route); ok {
 		return s.byToken(r, p, ep, raw, MethodAPIKey, "")

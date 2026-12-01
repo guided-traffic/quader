@@ -81,7 +81,7 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			origin := r.Header.Get("Origin")
-			if origin == "" || !apiRequest(r) || !slices.Contains(allowed, origin) {
+			if origin == "" || !apiRequest(r) || !slices.Contains(allowed, origin) || isBadgePath(r.URL.Path) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -101,3 +101,11 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 }
 
 func isAPIPath(p string) bool { return strings.HasPrefix(p, "/api/v1/") }
+
+// isBadgePath reports whether the path is a status badge's (R-API-087): its answer carries Access-Control-Allow-Origin: * for every
+// caller and no credential is read on it, so the allowed origins' CORS, which a request with Authorization gets, leaves it alone and its
+// headers are the same for every caller.
+func isBadgePath(p string) bool {
+	s := strings.Split(p, "/")
+	return len(s) == 9 && s[1] == "api" && s[2] == "v1" && s[3] == "projects" && s[5] == "repositories" && s[7] == "badges"
+}

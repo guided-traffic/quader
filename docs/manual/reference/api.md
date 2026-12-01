@@ -671,7 +671,7 @@ The configured endpoints and the exposure rules that decide what an endpoint wit
 Packages across repositories, their versions, files and rendered READMEs; the client setup snippets of a repository are in the repositories tag.
 
 <details>
-<summary>16 operations</summary>
+<summary>17 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -689,6 +689,7 @@ Packages across repositories, their versions, files and rendered READMEs; the cl
 | Read the documentation tree of a version | `GET` `/api/v1/packages/{packageId}/versions/{version}/docs` | Anyone |
 | Read the documentation page of one module, plugin or role | `GET` `/api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name}` | Anyone |
 | Read the README, a Markdown file or the changelog of the documentation of a version | `GET` `/api/v1/packages/{packageId}/versions/{version}/docs/files/{file}` | Anyone |
+| A public package's status badge | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | Anyone |
 | Deprecate a version or a package | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | Signed in |
 | Undo the deprecation of a version or a package | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | Signed in |
 

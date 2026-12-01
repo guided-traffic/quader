@@ -1512,16 +1512,16 @@ func (e DebSettingsCompression) Valid() bool {
 
 // Defines values for DebSigningKeyAlgorithm.
 const (
-	N1  DebSigningKeyAlgorithm = 1
-	N22 DebSigningKeyAlgorithm = 22
+	DebSigningKeyAlgorithmN1  DebSigningKeyAlgorithm = 1
+	DebSigningKeyAlgorithmN22 DebSigningKeyAlgorithm = 22
 )
 
 // Valid indicates whether the value is a known member of the DebSigningKeyAlgorithm enum.
 func (e DebSigningKeyAlgorithm) Valid() bool {
 	switch e {
-	case N1:
+	case DebSigningKeyAlgorithmN1:
 		return true
-	case N22:
+	case DebSigningKeyAlgorithmN22:
 		return true
 	default:
 		return false
@@ -6067,6 +6067,42 @@ func (e SnippetMarkKind) Valid() bool {
 	}
 }
 
+// Defines values for StatusBadgeDocumentLabel.
+const (
+	StatusBadgeDocumentLabelMalwareScan     StatusBadgeDocumentLabel = "Malware scan"
+	StatusBadgeDocumentLabelSignature       StatusBadgeDocumentLabel = "Signature"
+	StatusBadgeDocumentLabelVulnerabilities StatusBadgeDocumentLabel = "Vulnerabilities"
+)
+
+// Valid indicates whether the value is a known member of the StatusBadgeDocumentLabel enum.
+func (e StatusBadgeDocumentLabel) Valid() bool {
+	switch e {
+	case StatusBadgeDocumentLabelMalwareScan:
+		return true
+	case StatusBadgeDocumentLabelSignature:
+		return true
+	case StatusBadgeDocumentLabelVulnerabilities:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatusBadgeDocumentSchemaVersion.
+const (
+	StatusBadgeDocumentSchemaVersionN1 StatusBadgeDocumentSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the StatusBadgeDocumentSchemaVersion enum.
+func (e StatusBadgeDocumentSchemaVersion) Valid() bool {
+	switch e {
+	case StatusBadgeDocumentSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StorageFindingResolution.
 const (
 	StorageFindingResolutionDeleted     StorageFindingResolution = "deleted"
@@ -8709,13 +8745,13 @@ func (e SuggestLimitSubjectsParamsKinds) Valid() bool {
 
 // Defines values for ListPackagesParamsInclude.
 const (
-	Vulnerabilities ListPackagesParamsInclude = "vulnerabilities"
+	ListPackagesParamsIncludeVulnerabilities ListPackagesParamsInclude = "vulnerabilities"
 )
 
 // Valid indicates whether the value is a known member of the ListPackagesParamsInclude enum.
 func (e ListPackagesParamsInclude) Valid() bool {
 	switch e {
-	case Vulnerabilities:
+	case ListPackagesParamsIncludeVulnerabilities:
 		return true
 	default:
 		return false
@@ -19800,6 +19836,22 @@ type Stamp struct {
 	By *string `json:"by"`
 }
 
+// StatusBadgeDocument A status badge as the badge service's endpoint document (R-API-087): the check's name, the state's words as the picture says them
+// and the state's colour as six hexadecimal digits (a grade's fill, the tone of the state's symbol, the text colour for a neutral
+// state).
+type StatusBadgeDocument struct {
+	Color         string                           `json:"color"`
+	Label         StatusBadgeDocumentLabel         `json:"label"`
+	Message       string                           `json:"message"`
+	SchemaVersion StatusBadgeDocumentSchemaVersion `json:"schemaVersion"`
+}
+
+// StatusBadgeDocumentLabel defines model for StatusBadgeDocument.Label.
+type StatusBadgeDocumentLabel string
+
+// StatusBadgeDocumentSchemaVersion defines model for StatusBadgeDocument.SchemaVersion.
+type StatusBadgeDocumentSchemaVersion int
+
 // StorageConnection One object-store connection (storage.md R-STOR-061). `position`, `endpoint`, `credentialSource`, `drain`, `scrubPeriodSeconds`
 // and `settings` describe the answering replica's element and are `null` for a connection it does not configure; everything
 // else is the installation's, from PostgreSQL. No secret, no credential file path and no key.
@@ -24419,6 +24471,16 @@ type GetAttestationParams struct {
 	Path string `form:"path" json:"path"`
 }
 
+// GetStatusBadgeParams defines parameters for GetStatusBadge.
+type GetStatusBadgeParams struct {
+	Package *string `form:"package,omitempty" json:"package,omitempty"`
+	Version *string `form:"version,omitempty" json:"version,omitempty"`
+	Path    *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // ListCacheEntriesParams defines parameters for ListCacheEntries.
 type ListCacheEntriesParams struct {
 	// PathPrefix Only entries below this path prefix; empty or absent lists all of them.
@@ -27716,6 +27778,9 @@ type ServerInterface interface {
 	// GetAttestation Quader's receipt attestation of one stored file
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/attestation)
 	GetAttestation(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params GetAttestationParams)
+	// GetStatusBadge A public package's status badge
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge})
+	GetStatusBadge(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, badge string, params GetStatusBadgeParams)
 	// ListCacheEntries List the cache entries of a remote repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries)
 	ListCacheEntries(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params ListCacheEntriesParams)
@@ -37385,6 +37450,113 @@ func (siw *ServerInterfaceWrapper) GetAttestation(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAttestation(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStatusBadge operation middleware
+func (siw *ServerInterfaceWrapper) GetStatusBadge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "badge" -------------
+	var badge string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "badge", r.PathValue("badge"), &badge, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "badge", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStatusBadgeParams
+
+	// ------------- Optional query parameter "package" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "package", r.URL.Query(), &params.Package, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "package"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "package", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStatusBadge(w, r, projectKey, repoKey, badge, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50234,6 +50406,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup", wrapper.GetClientSetup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/guide", wrapper.GetRepositoryGuide)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/formats/{format}/guide", wrapper.GetFormatGuide)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}", wrapper.GetStatusBadge)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate", wrapper.InvalidateRepositoryCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries", wrapper.ListCacheEntries)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test", wrapper.TestRepositoryUpstream)

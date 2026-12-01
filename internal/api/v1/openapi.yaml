@@ -12890,6 +12890,88 @@ paths:
           $ref: "#/components/responses/Unavailable"
   # <<< M2 guides
   #
+  # >>> status badges
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/RepoKey"
+      - name: badge
+        in: path
+        required: true
+        description: The check and the form, `<check>.svg` for the picture and `<check>.json` for the badge service's endpoint document.
+        schema:
+          type: string
+          enum: [vulnerabilities.svg, vulnerabilities.json, malware.svg, malware.json, signature.svg, signature.json]
+    get:
+      operationId: getStatusBadge
+      tags: [packages]
+      summary: A public package's status badge
+      description: |
+        The state of one check of a public package as a picture another site embeds (a project's README) or as the badge service's
+        endpoint document (`{"schemaVersion":1,"label","message","color"}`), R-API-087. `package` names the package as its format stores
+        it (`@team-a/ui`, `portal/web`, a NuGet ID in any casing, `role/<id>`), `path` a generic repository's file; `version` pins a
+        version, without it the newest visible version in the repository (R-API-029's `latestVersion`). Exactly one of `package` and
+        `path`; any other parameter is `400`. The picture names no package, version or repository: two packages in the same state have the
+        same bytes.
+
+        The address answers as the anonymous caller of the endpoint, always: a presented session cookie or token is ignored, not
+        checked. An unknown repository, package, version or file, one that is not public, one an exposure rule hides and an endpoint
+        without public content answer the same `200` with the picture **not found**, the same headers and the same `ETag`; an endpoint
+        that admits no request without a credential answers `401` to every caller. The answer may be loaded by any site
+        (`Cross-Origin-Resource-Policy: cross-origin`, `Access-Control-Allow-Origin: *`, never credentials), is cacheable
+        (`Cache-Control: public, max-age=300`; the **not found** picture `max-age=60`), and answers `304` to its `ETag`. A request
+        renders nothing: it reads the kept picture from the replica's memory, after a change one row.
+      x-quader-permission:
+        public: true
+      x-quader-credentials: ignored
+      parameters:
+        - name: package
+          in: query
+          schema:
+            type: string
+            maxLength: 1024
+        - name: version
+          in: query
+          schema:
+            type: string
+            maxLength: 256
+        - name: path
+          in: query
+          schema:
+            type: string
+            maxLength: 1024
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The badge.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusBadgeDocument"
+              example:
+                schemaVersion: 1
+                label: Vulnerabilities
+                message: "C · 120 High"
+                color: e9ac4b
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  # <<< status badges
   #
   # >>> M2 proxy
   /api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate:
@@ -30776,6 +30858,26 @@ components:
         deprecation:
           description: The deprecation of `latestVersion` (R-API-085); absent when it is not deprecated.
           $ref: "#/components/schemas/PackageDeprecation"
+    StatusBadgeDocument:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, label, message, color]
+      description: |
+        A status badge as the badge service's endpoint document (R-API-087): the check's name, the state's words as the picture says them
+        and the state's colour as six hexadecimal digits (a grade's fill, the tone of the state's symbol, the text colour for a neutral
+        state).
+      properties:
+        schemaVersion:
+          type: integer
+          enum: [1]
+        label:
+          type: string
+          enum: [Vulnerabilities, Malware scan, Signature]
+        message:
+          type: string
+        color:
+          type: string
+          pattern: "^[0-9a-f]{6}$"
     PackageDeprecation:
       type: object
       additionalProperties: false

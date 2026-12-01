@@ -2784,6 +2784,89 @@ Acceptance criteria:
   statements walk `package_dependencies_by_name` by the repositories they are given.
 - Web unit (`package-version.spec.ts`, `package-list.spec.ts`): the section, its links and its sentences; the chip and the filter.
 
+### R-API-087 · A public package's status badge, for another site's page
+Priority: **P1** · Covers: quader-only
+
+The owner (2026-12-01): "Quader und Bastion sollen Endpunkte anbieten (für public images) um die aktuellen Vulnerabilities und Malware
+findings in eine (fremde, z.B. github) Seite einzubinden", and "Die Bilder sollen pro öffentliches Image und Scanzeitpunkt so gerendert
+werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wird." The main installation's address is built here; a
+Bastion's (below `/ui/data/v1/`) and the panel that offers the snippet are the second package.
+
+| Method | Path | Purpose | Permission |
+|---|---|---|---|
+| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{check}.{svg\|json}?package=<name>[&version=<v>]` | The state of one check of a public package: the picture of R-VULN-055, R-MAL-043 or R-SIG-079, or the badge service's endpoint document `{"schemaVersion":1,"label","message","color"}` | public, credentials ignored |
+| GET | `…/badges/{check}.{svg\|json}?path=<file path>` | The same for a generic repository's file | the same |
+
+- **The address** ([Q-API-483](#q-api-483--a-badge-is-addressed-by-its-repository-and-answers-as-the-anonymous-caller-whatever-it-is-sent)):
+  `check` is `vulnerabilities`, `malware` or `signature`; the package as its format stores it, a NuGet ID in any casing; without `version`
+  the newest visible version in the repository (R-API-029's `latestVersion`, an image's highest release tag). Exactly one of `package`
+  and `path`; any other parameter, a second value or a version with a path is `400`. Every format is addressed (`package` for npm, NuGet,
+  OCI, Debian, Ansible Galaxy and ClamAV, `path` for generic files) and reads the same members:
+
+| Format | Vulnerabilities | Malware scan | Signature |
+|---|---|---|---|
+| npm, NuGet | graded from advisories | yes | yes |
+| OCI | an image graded by its scan, its OS's end of life; a chart **N/A · Not an image** | yes | yes |
+| Debian, Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | Debian always **No signature** (the index is signed, not the package) |
+
+- **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate
+  on it, so every caller is the endpoint's anonymous one, a presented credential is neither checked nor a `401`, and it falls in the
+  rate-limit class `api_anonymous`. An endpoint that admits no anonymous request answers `401` to every caller (R-EP-010 item 4). Every
+  other refusal (an unknown repository, package, version or file, one that is not public, a virtual repository with a private member, one
+  an exposure rule hides, no public content at the endpoint) answers the same `200` picture **not found**, the same headers and `ETag`.
+- **What a request costs** ([Q-API-484](#q-api-484--a-badge-is-rendered-once-kept-in-a-row-and-in-each-replicas-memory)): nothing is
+  rendered and, in the steady state, nothing is read. The decision is the request's index in memory; the kept pictures are the replica's
+  cache (`status_badge`, 4,096 addresses, safety TTL 10 minutes), which the change area `status_badge` empties; after a change the next
+  request reads its address's one row of `status_badge` (migration 00170). An address's first request reads the package as the anonymous
+  reads answer it (28 statements measured for an npm package), keeps its three pictures in the row, and every later request of it is
+  served from memory. A "not found" keeps no row and is the replica's for a minute.
+- **What keeps it current.** The job `status-badges` (queue `default`, Coalesce, hourly `23 * * * *`, and 5 s after the signals
+  `metadata_changed`, `malware_verdict`, `signature_verdict`, `vuln_findings` and the change areas `repo_config`, `authz`, `vuln_data`,
+  `malware_database`, `malware_settings` while a badge is kept) reads every kept address as its first request did, rewrites a row whose
+  states moved, deletes one that names nothing public any more and notifies `status_badge` in the same transaction; an unchanged row is
+  not written.
+- **The answer** may be loaded by any site and cached: `Cross-Origin-Resource-Policy: cross-origin`, `Access-Control-Allow-Origin: *`
+  (never credentials; the allowed origins' CORS leaves the address alone), `Cache-Control: public, max-age=300` (**not found**
+  `max-age=60`), a strong `ETag` that `If-None-Match` answers `304`, `X-Robots-Tag: noindex`, and the headers of every `/api/v1/` answer.
+  No other route's headers change.
+
+```mermaid
+flowchart LR
+  req[GET …/badges/malware.svg?package=x] --> auth{credentials ignored:<br/>anonymous of the endpoint}
+  auth -->|endpoint closed| r401[401 for every caller]
+  auth --> dec{may the anonymous caller<br/>read x? index in memory}
+  dec -->|no| nf[200 not found, kept by the server]
+  dec -->|yes| cache{replica cache}
+  cache -->|hit| ok[200 kept picture, no statement]
+  cache -->|miss| row{row of status_badge}
+  row -->|found| ok1[200, one statement]
+  row -->|none| live[live read, keep the row] --> ok2[200]
+  job[job status-badges] -->|rewrites moved rows,<br/>notifies status_badge| cache
+```
+
+Acceptance criteria:
+
+- Unit (`internal/api/v1`, [status_badges_api_test.go](../../internal/api/v1/status_badges_api_test.go), milliseconds, the fixture's pictures):
+  `TestR_API_087_EveryRefusalAnswersTheSameNotFound` (an unknown repository, a private one, a hidden package, a private file and no public
+  content answer the same status, bytes and headers for every check and form, also with a token, a cookie or an Origin),
+  `TestR_API_087_TheAnswerIsLoadableCacheableAndAnswers304` (the headers, `304`, `HEAD`, the age of **not found**, another route unchanged,
+  the `400`s), `TestR_API_087_AKeptBadgeCostsNoReadAndAfterAChangeOneRow` (five requests read one row; after `status_badge` one more),
+  `TestR_API_087_NoNameReachesThePicture`, `TestR_API_087_EveryFormatIsAddressed`.
+- Unit (`internal/auth`, `TestR_AUTH_037_AnonymousAccess/R-API-087…`): an invalid token, Basic credentials or a forged cookie on the address
+  are anonymous; with the endpoint closed every request is `401`.
+- Unit (`internal/app`, `TestR_API_087_TheJobWritesOnlyWhatMoved`, microseconds): a moved address is rewritten, a gone one deleted, an
+  unchanged one not written, a failed read left.
+- Integration (area `querybudget`, [badge_test.go](../../test/integration/querybudget/badge_test.go),
+  `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`, about 5 s with the world's set-up, one npm package of a few hundred
+  bytes): the first request answers the picture, three more cost no statement, an unknown name and a private package with a token answer
+  the same bytes and tag, and after the job rewrote the row the next request reads one statement.
+
+Built (2026-12-01, the status badges' package 1): `GetStatusBadge` ([status_badges_api.go](../../internal/api/v1/status_badges_api.go)),
+the store ([store.go](../../internal/statusbadge/store/store.go)), the job and its trigger
+([wire_status_badges.go](../../internal/app/wire_status_badges.go)), `EndpointRules.CredentialsIgnored`
+([stage.go](../../internal/auth/stage.go)), the renderer ([internal/statusbadge](../../internal/statusbadge/doc.go)). A Bastion's address
+and the panel with the snippet are not built (package 2).
+
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only
 
@@ -30791,6 +30874,35 @@ The code `finding_resolved` (409) exists for a resolved finding of a vulnerabili
 finding of a damaged copy is the same case, a finding Quader resolved and a person cannot change, so it answers the same code, and the
 catalog's text names both. An unknown id answers `404`. **Applied in the spec:** R-STOR-111; code:
 [codes.go](../../internal/errs/codes.go).
+
+### Q-API-483 · A badge is addressed by its repository and answers as the anonymous caller, whatever it is sent
+
+Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 1, from the research of the same day); it stands
+until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The repository a client pulls from, the package by its name, the newest version unless one is pinned; credentials ignored; every refusal the one **not found** picture with `200` (chosen) | `…/repositories/{repo}/badges/{check}.svg?package=` | A grade is per repository (R-VULN-038), so one badge is one grade; a README's author writes the name he pushes; a signed-in viewer's state never reaches a foreign page (the session cookie is `SameSite=Lax`, so a sibling host's page would send it); no answer tells a private package from an unknown one | A pinned version's first request reads it live |
+| (b) The package id (`pkg_…`) across repositories | One address per package | Short | Opaque to a person; a "worst of" over repositories the reader never pulls from |
+| (c) A refusal as `404` | The API's usual answer | Plain | An image proxy shows a broken picture; a `404` beside a `200` tells the private from the public |
+
+**Choice:** (a). The answer is the anonymous reads' (R-VULN-019, R-MAL-039, R-SIG-009): nothing is public that was not. An endpoint closed to
+anonymous callers answers `401` to everyone, as every route of it does (R-EP-010). **Applied in the spec:** R-API-087.
+
+### Q-API-484 · A badge is rendered once, kept in a row and in each replica's memory
+
+Status: **Decided by the development agent** on 2026-12-01; it stands until the owner objects. The owner's bound: "Die Bilder sollen pro
+öffentliches Image und Scanzeitpunkt so gerendert werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wird".
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Rows for the addresses asked for: the first request reads live and keeps the three pictures; a job rewrites a row whose states moved; each replica keeps the rows in memory, emptied by a change area (chosen) | Table `status_badge`, job `status-badges`, cache `status_badge` | A request renders nothing and reads nothing in the steady state, one row after a change; the job's work grows with the badges in use, not with the public packages | An address's first request reads live (28 statements for an npm package); a pinned version is one more row |
+| (b) A row for every public package's newest version, written by the job | No live read but for a pinned version | An unknown name costs one indexed read | The job reads every public package after every change, though few have a badge |
+| (c) Render per request from the anonymous reads | Nothing kept | Simple | The cost the owner ruled out |
+
+**Choice:** (a). `max-age=300` lets an image proxy keep a badge five minutes; a "not found" `max-age=60`, so a package published under a
+name asked for before shows within a minute. Between a change and the job's run (5 s) a badge may show the state before. **Applied in
+the spec:** R-API-087; the gaps are H-2491 to H-2496 of [status-badges.md](../security/status-badges.md).
 
 ### Q-UI-1350 · Used by stands under the dependencies, in their block
 
