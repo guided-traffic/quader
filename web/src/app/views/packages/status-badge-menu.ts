@@ -185,6 +185,10 @@ let nextId = 0;
       display: block;
       block-size: 20px;
       inline-size: auto;
+      /* The strip of the dark scheme: a shadow's spread, which takes no room, so the light scheme's layout is unchanged. */
+      background: var(--quader-status-badge-ground);
+      box-shadow: 0 0 0 var(--quader-space-1) var(--quader-status-badge-ground);
+      border-radius: 1px;
     }
   `,
 })

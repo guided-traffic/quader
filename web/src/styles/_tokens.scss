@@ -202,6 +202,10 @@
   // Badges (_controls.scss, Q-UI-128): the reference's status pills, a pale fill with deep text in the light scheme and
   // a full fill with near-black text in the dark one. A status (an icon and a word with .ok, .warn or .bad) is drawn as
   // one. The positive badge is green like --quader-status-ok and means the same.
+  // The ground of a status badge's preview (R-API-087's panel): the picture's own label field is the dark scheme's panel colour and
+  // would vanish on it, so in the dark scheme the preview stands on a light strip; in the light scheme nothing is drawn (the owner,
+  // 2026-12-01).
+  --quader-status-badge-ground: light-dark(transparent, #ffffff);
   --quader-badge-neutral-bg: light-dark(#dcdcde, #a4a3a8);
   --quader-badge-neutral-fg: light-dark(#4c4b51, #18171d);
   --quader-badge-neutral-icon: light-dark(#737278, #18171d);
