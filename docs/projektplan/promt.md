@@ -824,6 +824,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     it is purged only after he said so.
   - **Started (10:49):** the unlisted generic repository (`.dev/briefs/unlisted-1.md`, base `ba561db5e`). Four builders run:
     the status pictures 1, the path patterns, the held download's cost, the unlisted repository.
+  - **The held download's cost, read at its cause and landed (11:11, `d9b680458`):** nothing in the download path grew. The
+    test read "heap in use" once, and that reading swings by 4.5 to 6.7 MiB on an idle replica (on Linux, ten replicas per size:
+    605 to 663 KiB per held download by the old reading, 624 to 630 by the live heap); the pipeline's 705 and 707 are that
+    swing on a busier machine (derived, 705 itself was not reproduced). The replicas now show the live heap on `/metrics`
+    (`go_gc_heap_live_bytes`, the number the heap gate reads), and the test reads its lowest value over five collections on
+    each side; the bound of 704 and the charge of 640 KiB stand (Q-ARCH-1072). The 8 MiB case had been below the bound by luck.
+    Landing gates on main each exit 0; the builder ran the area `overload`. **Two findings of its profiles, a package of their
+    own (`.dev/briefs/idle-memory.md`, queued):** the Sentinel probe allocates about 3 MiB every 5 s for a reply of a few bytes,
+    and about 17 MB of the parsed OpenAPI document stay live in every replica, a third of its idle heap.
+  - **The release of the collation check is cut (11:05);** its run's other jobs and the installation are read when they end.
+  - **Started (11:08):** the case folding (`.dev/briefs/case-fold.md`, base `a42950d61`). Four builders run: the status
+    pictures 1, the path patterns, the unlisted repository, the case folding.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
