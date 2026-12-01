@@ -155,4 +155,26 @@ describe('Table groups', () => {
     expect(groupLines([a, c]).map((l) => l.scope)).toEqual(['group', 'group']);
     expect(groupLines([a, c])[1]!.widths).toEqual([104, 103, 93]);
   });
+
+  it("R-UI-277 the lines are shared in the room with the page's scrollbar whether it shows or not; a table alone lays out in the room it has", () => {
+    // Settings › Storage at 1,440 px: the damaged copies and the problems share When and Connection; with the rest of each beside them they
+    // need 1,120 px. Their regions have 1,128 px without the page's scrollbar and 1,113 with it. Shared by the room they had, the lines
+    // came at 1,128 and went at 1,113, and the page's height and its scrollbar with them, every few frames.
+    const findings = (own: number): GroupTable =>
+      member('when connection blob bytes found state actions', {
+        ...table(1113, [209, 209], [120, 120], [192, 955], [104, 104], [216, 216], [176, 176], [64, 64]),
+        own,
+      });
+    const problems = (own: number): GroupTable =>
+      member('when connection what amount state', { ...table(1113, [224, 224], [144, 144], [224, 269], [192, 192], [144, 144]), own });
+    for (const own of [1113, 1128]) {
+      expect(groupLines([findings(own), problems(own)]).map((l) => l.scope)).toEqual(['columns', 'columns']);
+    }
+    // Shared by the room without the scrollbar, they would share their lines: the room that came and went.
+    const without = (m: GroupTable): GroupTable => ({ ...m, extents: { ...m.extents, room: 1128 } });
+    expect(groupLines([without(findings(1128)), without(problems(1128))]).map((l) => l.scope)).toEqual(['group', 'group']);
+    // A table whose columns need more than the room with the scrollbar but fit the room it has lays them out there, not stacked.
+    const alone = groupLines([member('a b', { ...table(1113, [600, 600], [520, 520]), own: 1128 })]);
+    expect(alone).toEqual([{ widths: [605, 523], start: 0, scope: 'table' }]);
+  });
 });

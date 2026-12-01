@@ -739,4 +739,63 @@ describe('Data tables in a group', () => {
       client.mockRestore();
     }
   });
+
+  it("R-UI-277 a group shares its lines in the room with the page's scrollbar while the page shows none; each table's last column takes the rest", async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <main>
+          @for (t of ['api', 'worker']; track t) {
+            <quader-data-table [class]="t" [caption]="t" [columns]="columns" group="replicas">
+              <tr><th scope="row">{{ t }}-1</th><td>node</td></tr>
+            </quader-data-table>
+          }
+        </main>
+      `,
+    })
+    class InPanel {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'name', label: 'Name' },
+        { id: 'node', label: 'Node' },
+      ];
+    }
+    const sizes: [number, number][] = [
+      [120, 200],
+      [80, 120],
+    ];
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = this.parentElement;
+      const head = this.tagName === 'TH' && row?.parentElement?.tagName === 'THEAD' ? Array.from(row.children).indexOf(this) : -1;
+      const least = this.closest('table')?.style.inlineSize === '0px';
+      const width = head >= 0 ? sizes[head]![least ? 0 : 1] : this.tagName === 'TABLE' ? 200 : 1000;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    // Every box is 1,000 px wide; a box that always scrolls (the measurement's probe) loses 15 px to its scrollbar. The page is short:
+    // its panel shows no scrollbar.
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.style.overflowY === 'scroll' ? 985 : 1000;
+      });
+    const offset = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 1000);
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [InPanel] }).compileComponents();
+      const fixture = TestBed.createComponent(InPanel);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const widths = (t: string): string[] =>
+        [...root.querySelectorAll<HTMLElement>(`quader-data-table.${t} thead th`)].map((h) => h.style.inlineSize);
+      // The natural widths 200 and 120 shared in 985 px (616 and 369), the 15 px of the scrollbar to come in the last column: the same
+      // lines whether the scrollbar shows or not.
+      expect(widths('api')).toEqual(['616px', '384px']);
+      expect(widths('worker')).toEqual(['616px', '384px']);
+      expect(root.querySelector('main')!.childElementCount).toBe(2);
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
+      offset.mockRestore();
+    }
+  });
 });

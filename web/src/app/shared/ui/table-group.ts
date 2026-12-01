@@ -6,10 +6,15 @@ export interface ColumnExtent {
   readonly max: number;
 }
 
-/** What one table of a group measured: its columns, the room its region gives it, and the x where that room starts on the page. */
+/**
+ * What one table of a group measured: its columns, the room the group shares (its region's with the page's scrollbar, whether that
+ * shows or not), and the x where that room starts on the page.
+ */
 export interface TableExtents {
   readonly columns: readonly ColumnExtent[];
   readonly room: number;
+  /** The room its region gives it now, where it lays out its own columns alone (scope `table`); `room` where not given. */
+  readonly own?: number;
   readonly start?: number;
   /** The table's own columns do not fit its room at their least widths: it stacks its rows by itself (R-UI-174). */
   readonly stacks?: boolean;
@@ -177,7 +182,11 @@ function sameColumns(tables: readonly GroupTable[]): TableLines[] {
     const start = groupStart(extents);
     return tables.map(() => ({ widths, start, scope: 'group' }));
   }
-  return tables.map((t) => ({ widths: groupWidths([t.extents], t.prefer), start: t.extents.start ?? 0, scope: 'table' }));
+  return tables.map((t) => ({
+    widths: groupWidths([{ ...t.extents, room: t.extents.own ?? t.extents.room }], t.prefer),
+    start: t.extents.start ?? 0,
+    scope: 'table',
+  }));
 }
 
 /**
