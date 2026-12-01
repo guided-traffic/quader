@@ -992,6 +992,32 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **Started (14:00):** the links at a Bastion and in the screens (`.dev/briefs/links-2.md`, base `1bda0333e`), with the two
     things the first part named (a throttled address refuses live links; a leaked link revoked by its value). Three builders
     run: the case folding's leftovers, the Badge menu's blocker, the links' second part.
+  - **The shutdown's fix is shown in the owner's cluster (14:36):** an `api` pod of the release that has it logged "shutting
+    down" at 13:36:17.144 UTC and "stopped" with `took: 5.023s`, where the three pods read before took 1 min 58 s. No
+    connection was held on the client listener (the Bastion's had left during the drain delay, as the GOAWAY tells them
+    now); one on the ops listener with 24 bytes ended after 1 ms as `closed_by_peer`. The builder's reading of the cause is
+    confirmed by it. Not read: the other roles' stops of the same rollout.
+  - **Landed and pushed at 14:22: the Badge menu asks nothing that is refused** (`f7fcf98e6` at the head: a `fix` and a
+    `chore`). The refused repository of the failed render did not exist: the walk invents it in the browser; the defect
+    behind it was real (a request per listed holder on every load). A version's answer now marks per holding repository
+    whether a badge answers there, decided as the anonymous caller with what the menu could not see (the endpoint's gate, an
+    exposure rule, a virtual repository's private member); the page reads nothing on load, the chosen repository's
+    destinations once when the panel opens. Q-API-485 to 488 for package 2's four decisions, H-2500 and H-2501 for what the
+    menu still cannot see. Before the push, on the merged tree: the gates, the web's lint, tests and translations, and the
+    renders of the four touched screens as every kind of user (10 passed, no layout finding); the panel looked at (dark,
+    1,024 px). **Found at the landing:** the web's generated API types were stale (the links' operations missing) and
+    `generate-check` does not hold that file; regenerated, the check to extend is a small package to brief.
+  - **Landed and pushed at 14:41: the case folding's three leftovers** (three commits of the type `fix` and the renumbering).
+    The vulnerability lists' filters fold every letter (a stored `package_fold` with its index for the prefix; the
+    architecture rule allows no `lower(` any more); NuGet's ID words come from the ID as published, split at a capital too,
+    and rows stored before are rebuilt at the next `quader migrate`; the Bastion's documentation search in the browser folds
+    by the server's rule, held to it by one shared case table. Migrations 00175 and 00176 (renumbered at the landing).
+    **The brief's example was partly wrong** (the development agent's): a free-text term always found `NewtonsoftJson` by
+    its substring; broken were phrase and punctuated terms. **Open, the builder's:** the text filter `q` measured about twice
+    as slow once (100 to 155 ms for 100,000 findings on a loaded host, target 300 ms); a backup taken between today's two
+    releases and restored later brings back NuGet rows with the old words. Before the push, on the merged tree: the gates,
+    the web's tests and translations, and the areas `conventions`, `vulnapi`, `nuget`, `search` and `postgres`, each ok.
+  - **One builder runs:** the links at a Bastion and in the screens. Three places are free.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
