@@ -746,7 +746,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     pages with the hourly run only (not observed running; a finding to confirm when the function is built).
   - **The status pictures are shown to him (09:46):** four designs, each in every state on a white and on a dark ground, in a
     private page of his; he answers with a letter. The development agent's favourite is the field with the grade's crest.
-  - **He chose the field with the crest (10:05) and found the crest wrong:** "irgendwas hast du mit den Wappen gemacht ... S
+  - **He chose the field with the crest (09:50) and found the crest wrong:** "irgendwas hast du mit den Wappen gemacht ... S
     trägt keinen goldenen Rahmen, was hast du sonst noch an den Images geändert?" The first sheets were redrawn by the
     research instead of taken from the product, and the development agent showed them without comparing: the crest flat,
     without S's gold rim and with a letter of another face; the glyphs of the malware scan and the signature drawn anew; the
