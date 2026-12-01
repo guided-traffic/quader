@@ -2,8 +2,24 @@ apiVersion: v1
 entries:
   quader:
   - apiVersion: v2
+    appVersion: 0.183.0
+    created: "2026-12-01T05:55:16.608741093Z"
+    description: Quader, a repository manager for packages, container images and files,
+      run as api, packages and worker Deployments with scanner pods for vulnerabilities
+      and malware.
+    digest: fe3e04a0bd38e13c67eab2c8934728193a492cfe5ec5ad2803893f7b911dff9c
+    home: https://github.com/guided-traffic/quader
+    kubeVersion: '>=1.30.0-0'
+    name: quader
+    sources:
+    - https://github.com/guided-traffic/quader
+    type: application
+    urls:
+    - https://guided-traffic.github.io/quader/quader-0.183.0.tgz
+    version: 0.183.0
+  - apiVersion: v2
     appVersion: 0.182.8
-    created: "2026-11-30T23:52:05.366071998Z"
+    created: "2026-12-01T05:55:16.600088715Z"
     description: Quader, a repository manager for packages, container images and files,
       run as api, packages and worker Deployments with scanner pods for vulnerabilities
       and malware.
@@ -19,7 +35,7 @@ entries:
     version: 0.182.8
   - apiVersion: v2
     appVersion: 0.182.7
-    created: "2026-11-30T23:52:05.359022167Z"
+    created: "2026-12-01T05:55:16.592581204Z"
     description: Quader, a repository manager for packages, container images and files,
       run as api, packages and worker Deployments with scanner pods for vulnerabilities
       and malware.
@@ -35,7 +51,7 @@ entries:
     version: 0.182.7
   - apiVersion: v2
     appVersion: 0.182.6
-    created: "2026-11-30T23:52:05.351340886Z"
+    created: "2026-12-01T05:55:16.585381983Z"
     description: Quader, a repository manager for packages, container images and files,
       run as api, packages and worker Deployments with scanner pods for vulnerabilities
       and malware.
@@ -51,7 +67,7 @@ entries:
     version: 0.182.6
   - apiVersion: v2
     appVersion: 0.182.5
-    created: "2026-11-30T23:52:05.345375001Z"
+    created: "2026-12-01T05:55:16.577868701Z"
     description: Quader, a repository manager for packages, container images and files,
       run as api, packages and worker Deployments with scanner pods for vulnerabilities
       and malware.
@@ -67,7 +83,7 @@ entries:
     version: 0.182.5
   - apiVersion: v2
     appVersion: 0.182.4
-    created: "2026-11-30T23:52:05.336550193Z"
+    created: "2026-12-01T05:55:16.571387753Z"
     description: Quader, a repository manager for packages, container images and files,
       run as api, packages and worker Deployments with scanner pods for vulnerabilities
       and malware.
@@ -83,7 +99,7 @@ entries:
     version: 0.182.4
   - apiVersion: v2
     appVersion: 0.182.3
-    created: "2026-11-30T23:52:05.330025303Z"
+    created: "2026-12-01T05:55:16.562893553Z"
     description: Quader, a repository manager for packages, container images and files,
       run as api, packages and worker Deployments with scanner pods for vulnerabilities
       and malware.
@@ -99,7 +115,7 @@ entries:
     version: 0.182.3
   - apiVersion: v2
     appVersion: 0.182.2
-    created: "2026-11-30T23:52:05.321678706Z"
+    created: "2026-12-01T05:55:16.556440137Z"
     description: Quader, a repository manager for packages, container images and files,
       run as api, packages and worker Deployments with scanner pods for vulnerabilities
       and malware.
@@ -115,7 +131,7 @@ entries:
     version: 0.182.2
   - apiVersion: v2
     appVersion: 0.182.1
-    created: "2026-11-30T23:52:05.313787248Z"
+    created: "2026-12-01T05:55:16.548102392Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b8f5004025314dca968a8481f5270be166e3c821f46a3eb5d2a764f87b8977b6
@@ -130,7 +146,7 @@ entries:
     version: 0.182.1
   - apiVersion: v2
     appVersion: 0.182.0
-    created: "2026-11-30T23:52:05.306848477Z"
+    created: "2026-12-01T05:55:16.539832604Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 94b69159f7de68a5c15c20eb5421e0fc7d129ce38832407eebbfe9ac740b9fa7
@@ -145,7 +161,7 @@ entries:
     version: 0.182.0
   - apiVersion: v2
     appVersion: 0.181.0
-    created: "2026-11-30T23:52:05.298563417Z"
+    created: "2026-12-01T05:55:16.532386439Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 12a91df7d0996b088b00d27d53f49e544a21282af6e3d601b5dcfa23cc9eb2ee
@@ -160,7 +176,7 @@ entries:
     version: 0.181.0
   - apiVersion: v2
     appVersion: 0.180.3
-    created: "2026-11-30T23:52:05.291884737Z"
+    created: "2026-12-01T05:55:16.525132845Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: f947b3eadb97ed86edee27bfd25378343c8e16d210a5f2a622d08f4eb7c12a3e
@@ -175,7 +191,7 @@ entries:
     version: 0.180.3
   - apiVersion: v2
     appVersion: 0.180.2
-    created: "2026-11-30T23:52:05.282640246Z"
+    created: "2026-12-01T05:55:16.518703364Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 44b686adc136fcefc764c242b11d796d5a1982124da900c7368794edb91dc209
@@ -190,7 +206,7 @@ entries:
     version: 0.180.2
   - apiVersion: v2
     appVersion: 0.180.1
-    created: "2026-11-30T23:52:05.274173744Z"
+    created: "2026-12-01T05:55:16.509630364Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: de90390a6e77ea1d38dbdcd6ea24d0445636b530995b6a352e90e9253f855df6
@@ -205,7 +221,7 @@ entries:
     version: 0.180.1
   - apiVersion: v2
     appVersion: 0.180.0
-    created: "2026-11-30T23:52:05.267824696Z"
+    created: "2026-12-01T05:55:16.503041293Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: e1f882fb97ccce9ae60b4b8829cd5e2b0b023ee3d4a08a10bb5725852aabf663
@@ -220,7 +236,7 @@ entries:
     version: 0.180.0
   - apiVersion: v2
     appVersion: 0.179.0
-    created: "2026-11-30T23:52:05.259474192Z"
+    created: "2026-12-01T05:55:16.496276862Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 419fdab46d83340beb3649512f552d5d6887205a00eeeab491a5b7ad89777ff0
@@ -235,7 +251,7 @@ entries:
     version: 0.179.0
   - apiVersion: v2
     appVersion: 0.178.0
-    created: "2026-11-30T23:52:05.251726736Z"
+    created: "2026-12-01T05:55:16.487940469Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: ccd5c4050a1c631e5a58510ac9dfa291963ebc3cdf70c70df85be7e310f1aabc
@@ -250,7 +266,7 @@ entries:
     version: 0.178.0
   - apiVersion: v2
     appVersion: 0.177.0
-    created: "2026-11-30T23:52:05.245610667Z"
+    created: "2026-12-01T05:55:16.481255787Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: ce1b2d510ed3aa7d845119e78cd0dbea5f1638f58832a4f03ec5ad317ce2b46e
@@ -265,7 +281,7 @@ entries:
     version: 0.177.0
   - apiVersion: v2
     appVersion: 0.176.0
-    created: "2026-11-30T23:52:05.236920472Z"
+    created: "2026-12-01T05:55:16.473582563Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 9a7c22d0cc879b84c9d9fd3067ed5b1bf11b81fc72321e3909b400eed928243d
@@ -280,7 +296,7 @@ entries:
     version: 0.176.0
   - apiVersion: v2
     appVersion: 0.175.0
-    created: "2026-11-30T23:52:05.229828513Z"
+    created: "2026-12-01T05:55:16.465766732Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d5d01e6286e0cf3d321ca1216cf9fb8e6c6d5515093d40caf5820508d8673844
@@ -295,7 +311,7 @@ entries:
     version: 0.175.0
   - apiVersion: v2
     appVersion: 0.174.0
-    created: "2026-11-30T23:52:05.222722096Z"
+    created: "2026-12-01T05:55:16.458964508Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 54350434f8961c8c92940cc9971eb9c74c7659a33aeebb1cc8e6774a68e83d67
@@ -310,7 +326,7 @@ entries:
     version: 0.174.0
   - apiVersion: v2
     appVersion: 0.173.0
-    created: "2026-11-30T23:52:05.214844824Z"
+    created: "2026-12-01T05:55:16.451603352Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 633745e1fd3cb8aa2aa0ef28c90fc39c59b6a2b9d7e81735a39c4ba3c081c5b9
@@ -325,7 +341,7 @@ entries:
     version: 0.173.0
   - apiVersion: v2
     appVersion: 0.172.0
-    created: "2026-11-30T23:52:05.208840747Z"
+    created: "2026-12-01T05:55:16.445393586Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 16c960e22111eea901b80d46bd8e08297297afd9a2e5cf03fa353cae9621236d
@@ -340,7 +356,7 @@ entries:
     version: 0.172.0
   - apiVersion: v2
     appVersion: 0.171.0
-    created: "2026-11-30T23:52:05.201142564Z"
+    created: "2026-12-01T05:55:16.437457337Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 57c53b066dcc96302abba2996c6fd3a9ec389aedf35d30476394d08ddeab59e8
@@ -355,7 +371,7 @@ entries:
     version: 0.171.0
   - apiVersion: v2
     appVersion: 0.170.1
-    created: "2026-11-30T23:52:05.19377307Z"
+    created: "2026-12-01T05:55:16.429727607Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 3ee6cb692aa8ac84bdfc066ca279600d6dd3be237e8f2319e3a20b45a7e34f5c
@@ -370,7 +386,7 @@ entries:
     version: 0.170.1
   - apiVersion: v2
     appVersion: 0.170.0
-    created: "2026-11-30T23:52:05.187397262Z"
+    created: "2026-12-01T05:55:16.423337079Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b0f81a599f992fbe2180698da4e1ed0238fc940058c80b44c28c2832863506f3
@@ -385,7 +401,7 @@ entries:
     version: 0.170.0
   - apiVersion: v2
     appVersion: 0.169.3
-    created: "2026-11-30T23:52:05.179389615Z"
+    created: "2026-12-01T05:55:16.415042926Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: efe436ae95b3735da5acf52eca4542138b801763a098e19d65c7365e794016e0
@@ -400,7 +416,7 @@ entries:
     version: 0.169.3
   - apiVersion: v2
     appVersion: 0.169.2
-    created: "2026-11-30T23:52:05.172820071Z"
+    created: "2026-12-01T05:55:16.408282031Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 22bbb89c5eea11fff9e677cacc0f37376b9a284bbeb9ad2bd0e2ea859ee537df
@@ -415,7 +431,7 @@ entries:
     version: 0.169.2
   - apiVersion: v2
     appVersion: 0.169.1
-    created: "2026-11-30T23:52:05.165166722Z"
+    created: "2026-12-01T05:55:16.400537032Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 31e568da59041df3fd36013c75a5e666a39f1fdc34a1a54966f7c9ee15be8067
@@ -430,7 +446,7 @@ entries:
     version: 0.169.1
   - apiVersion: v2
     appVersion: 0.169.0
-    created: "2026-11-30T23:52:05.158313133Z"
+    created: "2026-12-01T05:55:16.392277714Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 5aba4588173d05c1458fe46888bace95322973624e7be4fb3a57237c61adb68a
@@ -445,7 +461,7 @@ entries:
     version: 0.169.0
   - apiVersion: v2
     appVersion: 0.168.3
-    created: "2026-11-30T23:52:05.150556028Z"
+    created: "2026-12-01T05:55:16.386139803Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: aaf67c0190d7b0e7328a8c496c73892ac3bd3cdedd3127ac5c7636282c9864a2
@@ -460,7 +476,7 @@ entries:
     version: 0.168.3
   - apiVersion: v2
     appVersion: 0.168.2
-    created: "2026-11-30T23:52:05.142858527Z"
+    created: "2026-12-01T05:55:16.378903212Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b6d490e776ccdf6bb56b4842657ed46059976f4357784e8d7f7bc22993ae08f8
@@ -475,7 +491,7 @@ entries:
     version: 0.168.2
   - apiVersion: v2
     appVersion: 0.168.1
-    created: "2026-11-30T23:52:05.13649489Z"
+    created: "2026-12-01T05:55:16.370684641Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 2964521c1c5e6ae4cd6fddf23a1f25b514727e854b952c4e0a0bac903b5f1d17
@@ -490,7 +506,7 @@ entries:
     version: 0.168.1
   - apiVersion: v2
     appVersion: 0.168.0
-    created: "2026-11-30T23:52:05.127253186Z"
+    created: "2026-12-01T05:55:16.364251554Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: afef8ff29335266dd680ec1ab4d0ed3fd786a51ec3de5d25ebce49e5083f63c4
@@ -505,7 +521,7 @@ entries:
     version: 0.168.0
   - apiVersion: v2
     appVersion: 0.167.0
-    created: "2026-11-30T23:52:05.121244971Z"
+    created: "2026-12-01T05:55:16.356937647Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 686e2659fdb7e3811415290e420ea09b2272618d5dae6d3a6373a45056322479
@@ -520,7 +536,7 @@ entries:
     version: 0.167.0
   - apiVersion: v2
     appVersion: 0.166.0
-    created: "2026-11-30T23:52:05.113476264Z"
+    created: "2026-12-01T05:55:16.349077641Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c75574f0767e1adfefb3083078987ebc50df18ba429b96c389b7717a16fbad38
@@ -535,7 +551,7 @@ entries:
     version: 0.166.0
   - apiVersion: v2
     appVersion: 0.165.0
-    created: "2026-11-30T23:52:05.105726784Z"
+    created: "2026-12-01T05:55:16.341996283Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 2d0a6d3dffa57d0355045734e0f3a50176c92e390ceef5a6c645bebee16b06f3
@@ -550,7 +566,7 @@ entries:
     version: 0.165.0
   - apiVersion: v2
     appVersion: 0.164.0
-    created: "2026-11-30T23:52:05.099306892Z"
+    created: "2026-12-01T05:55:16.334195439Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c29a391a3615807aa70a8a3e24d02ecd1439879ef869bca8df622e63cdb0be47
@@ -565,7 +581,7 @@ entries:
     version: 0.164.0
   - apiVersion: v2
     appVersion: 0.163.2
-    created: "2026-11-30T23:52:05.090981155Z"
+    created: "2026-12-01T05:55:16.327761038Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 3e9dcb35afeb4032545a97f97d9ec6f3d2206d0ff877ee5d942905269ae64542
@@ -580,7 +596,7 @@ entries:
     version: 0.163.2
   - apiVersion: v2
     appVersion: 0.163.1
-    created: "2026-11-30T23:52:05.084465903Z"
+    created: "2026-12-01T05:55:16.320571205Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 69347c746b6f7648411105a11d7f718850d9bfaa5719507c3ff760ddfb39f092
@@ -595,7 +611,7 @@ entries:
     version: 0.163.1
   - apiVersion: v2
     appVersion: 0.163.0
-    created: "2026-11-30T23:52:05.07642808Z"
+    created: "2026-12-01T05:55:16.313440213Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 172f307fa6d61edd933b2bbaf3d4d603a62a3ec713c4a55419dafae2b92c656b
@@ -610,7 +626,7 @@ entries:
     version: 0.163.0
   - apiVersion: v2
     appVersion: 0.162.0
-    created: "2026-11-30T23:52:05.068231606Z"
+    created: "2026-12-01T05:55:16.307313192Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 500c3c112c61fd3f64c6e24b45cb5d0edced49d5397d9898cbe6a8a66837d23b
@@ -625,7 +641,7 @@ entries:
     version: 0.162.0
   - apiVersion: v2
     appVersion: 0.161.0
-    created: "2026-11-30T23:52:05.061600406Z"
+    created: "2026-12-01T05:55:16.300456897Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 449ffe7d157e0080126c1603979b1397ec9e32ff051e3d9833b7745774b090b6
@@ -640,7 +656,7 @@ entries:
     version: 0.161.0
   - apiVersion: v2
     appVersion: 0.160.0
-    created: "2026-11-30T23:52:05.053160323Z"
+    created: "2026-12-01T05:55:16.293773659Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: ac74b83eefe511e173fbb9c50a02f8253b0f015f56fbf9455abc1dd338e0b857
@@ -655,7 +671,7 @@ entries:
     version: 0.160.0
   - apiVersion: v2
     appVersion: 0.159.0
-    created: "2026-11-30T23:52:05.045235782Z"
+    created: "2026-12-01T05:55:16.285955873Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 1c65ea32b8bf4e040248399f1cf0880bcc37fce94ada226f1cde6133879bf3c0
@@ -670,7 +686,7 @@ entries:
     version: 0.159.0
   - apiVersion: v2
     appVersion: 0.158.0
-    created: "2026-11-30T23:52:05.039164287Z"
+    created: "2026-12-01T05:55:16.278589277Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 8058fd28943ed49877312003c301f7389cf1eae1daf97c9ef63d8c1da58bf1e7
@@ -685,7 +701,7 @@ entries:
     version: 0.158.0
   - apiVersion: v2
     appVersion: 0.157.0
-    created: "2026-11-30T23:52:05.030599529Z"
+    created: "2026-12-01T05:55:16.271842077Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 09165c75b3228aa15b00293e6b1e47da716db26fcb195359fb5f040b34b884b8
@@ -700,7 +716,7 @@ entries:
     version: 0.157.0
   - apiVersion: v2
     appVersion: 0.156.0
-    created: "2026-11-30T23:52:05.024319702Z"
+    created: "2026-12-01T05:55:16.264437059Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 642a67b05775f6993ecc7249ca035552485ab5fe13234e04752bf7301dd9f85f
@@ -715,7 +731,7 @@ entries:
     version: 0.156.0
   - apiVersion: v2
     appVersion: 0.155.0
-    created: "2026-11-30T23:52:05.014036201Z"
+    created: "2026-12-01T05:55:16.258404466Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: ca609fa4b754ce9fc875d4a2819df08499a08851088991c300242684e241f412
@@ -730,7 +746,7 @@ entries:
     version: 0.155.0
   - apiVersion: v2
     appVersion: 0.154.0
-    created: "2026-11-30T23:52:05.007205545Z"
+    created: "2026-12-01T05:55:16.250993997Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 62ad9fba362a4e9537b28c327b7d675d4ada3f9e1a97f177ab050d08e802365a
@@ -745,7 +761,7 @@ entries:
     version: 0.154.0
   - apiVersion: v2
     appVersion: 0.153.0
-    created: "2026-11-30T23:52:04.999097709Z"
+    created: "2026-12-01T05:55:16.242960515Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: a4f98ff0bbdc346617709add5caf0f72ba6daf22cdd286cf62de0cfb85823e40
@@ -760,7 +776,7 @@ entries:
     version: 0.153.0
   - apiVersion: v2
     appVersion: 0.152.0
-    created: "2026-11-30T23:52:04.991912433Z"
+    created: "2026-12-01T05:55:16.236350955Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0049571b9658904e0993769da814f899b623d2d4dbf6afe9ea739c67716c00ed
@@ -775,7 +791,7 @@ entries:
     version: 0.152.0
   - apiVersion: v2
     appVersion: 0.151.0
-    created: "2026-11-30T23:52:04.98567247Z"
+    created: "2026-12-01T05:55:16.228962518Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 331136f6f8c6c79be41c20a405d5ac845c0922588055ecea4621c043f98cc9ff
@@ -790,7 +806,7 @@ entries:
     version: 0.151.0
   - apiVersion: v2
     appVersion: 0.150.0
-    created: "2026-11-30T23:52:04.976759045Z"
+    created: "2026-12-01T05:55:16.222796463Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c4f642775b2e412ab2e84d0b5a3ae1ad4eecaab496729ffcd180b4c23b487b10
@@ -805,7 +821,7 @@ entries:
     version: 0.150.0
   - apiVersion: v2
     appVersion: 0.149.0
-    created: "2026-11-30T23:52:04.969645083Z"
+    created: "2026-12-01T05:55:16.214159815Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: a52b1fd8deda131b7de6a293ffd6c5a2f1d628976c73dc7f177a93f9d412cad3
@@ -820,7 +836,7 @@ entries:
     version: 0.149.0
   - apiVersion: v2
     appVersion: 0.148.0
-    created: "2026-11-30T23:52:04.961489507Z"
+    created: "2026-12-01T05:55:16.206006838Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6d40d13f0023a8c34d8688133aec6fe1fb2353a86851dff84a12f6c2bf322e51
@@ -835,7 +851,7 @@ entries:
     version: 0.148.0
   - apiVersion: v2
     appVersion: 0.147.0
-    created: "2026-11-30T23:52:04.953930226Z"
+    created: "2026-12-01T05:55:16.199337054Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 669eb20e077b1cdd52b34aa175c9633b54cb9ebf1ebca567641e79d3a5d1c50c
@@ -850,7 +866,7 @@ entries:
     version: 0.147.0
   - apiVersion: v2
     appVersion: 0.146.0
-    created: "2026-11-30T23:52:04.947122874Z"
+    created: "2026-12-01T05:55:16.191357754Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: de250be75f4655379190b2a56919fb0c66db95fff050545d12033db87ebc1c16
@@ -865,7 +881,7 @@ entries:
     version: 0.146.0
   - apiVersion: v2
     appVersion: 0.145.0
-    created: "2026-11-30T23:52:04.939281931Z"
+    created: "2026-12-01T05:55:16.184278269Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c5a2a3057fe4fbdd247de2262e3d6e3f050841caf15be3d2a4462de342f0ab3c
@@ -880,7 +896,7 @@ entries:
     version: 0.145.0
   - apiVersion: v2
     appVersion: 0.144.0
-    created: "2026-11-30T23:52:04.933383072Z"
+    created: "2026-12-01T05:55:16.174720045Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 35072a051f7e1815d62f6bc705943b3e4491487047e9c29ee18500c70b16665c
@@ -895,7 +911,7 @@ entries:
     version: 0.144.0
   - apiVersion: v2
     appVersion: 0.143.0
-    created: "2026-11-30T23:52:04.925634153Z"
+    created: "2026-12-01T05:55:16.167047762Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: a76b699a8dfa4a278b23845713ade9dba887724924bb2f329127babdeba63560
@@ -910,7 +926,7 @@ entries:
     version: 0.143.0
   - apiVersion: v2
     appVersion: 0.142.0
-    created: "2026-11-30T23:52:04.91921336Z"
+    created: "2026-12-01T05:55:16.159785494Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b231c8efbd4bf4b90729196ac42b2e9d83f0e4845e163220bd6fd35685f19d74
@@ -925,7 +941,7 @@ entries:
     version: 0.142.0
   - apiVersion: v2
     appVersion: 0.141.0
-    created: "2026-11-30T23:52:04.910650034Z"
+    created: "2026-12-01T05:55:16.151584155Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 5d5589ab1fc4da828ccfab32929df66be3369f0ce2e97d30485ca42177a1cf32
@@ -940,7 +956,7 @@ entries:
     version: 0.141.0
   - apiVersion: v2
     appVersion: 0.140.0
-    created: "2026-11-30T23:52:04.902689435Z"
+    created: "2026-12-01T05:55:16.144007603Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: f94145d087e0654228d2e7553a6de15f4a5212e25593db4cfbd8681e3f0efaf2
@@ -955,7 +971,7 @@ entries:
     version: 0.140.0
   - apiVersion: v2
     appVersion: 0.139.0
-    created: "2026-11-30T23:52:04.896197528Z"
+    created: "2026-12-01T05:55:16.137186114Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: febf18ef7acca695ed1fd155bcb04643aaff3777beceb7f92b8cec08602afb43
@@ -970,7 +986,7 @@ entries:
     version: 0.139.0
   - apiVersion: v2
     appVersion: 0.138.0
-    created: "2026-11-30T23:52:04.888039387Z"
+    created: "2026-12-01T05:55:16.128534598Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 915554fa89239a10c3b9a57e6d2d09d52f5cd332cbd40b5c3c8cb5e1e8063c7d
@@ -985,7 +1001,7 @@ entries:
     version: 0.138.0
   - apiVersion: v2
     appVersion: 0.137.0
-    created: "2026-11-30T23:52:04.880685694Z"
+    created: "2026-12-01T05:55:16.12129413Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 7f722759832a5e3d8f21e27d480dc4e96588acd79ed029a60eb1310bbcb5041e
@@ -1000,7 +1016,7 @@ entries:
     version: 0.137.0
   - apiVersion: v2
     appVersion: 0.136.0
-    created: "2026-11-30T23:52:04.872999253Z"
+    created: "2026-12-01T05:55:16.113970114Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: a033c3cceb9b9c3422238274d4c840c563b0e1c56cc5db9de3bb4d86f5d50b29
@@ -1015,7 +1031,7 @@ entries:
     version: 0.136.0
   - apiVersion: v2
     appVersion: 0.135.0
-    created: "2026-11-30T23:52:04.866949038Z"
+    created: "2026-12-01T05:55:16.105196588Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6281649ae85f37f7a1c1549e214ace4b85bf92f3e1312b7884e75a9cc8a95441
@@ -1030,7 +1046,7 @@ entries:
     version: 0.135.0
   - apiVersion: v2
     appVersion: 0.134.2
-    created: "2026-11-30T23:52:04.858534103Z"
+    created: "2026-12-01T05:55:16.098686255Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 1ad1bf7dc6689674955d3ca12664a99faeb3378320d5316ef5a52e491d582e85
@@ -1045,7 +1061,7 @@ entries:
     version: 0.134.2
   - apiVersion: v2
     appVersion: 0.134.1
-    created: "2026-11-30T23:52:04.850920429Z"
+    created: "2026-12-01T05:55:16.090879059Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0cd37e3a6d2999160e37ef759ecd757432769b4302021d0dd9136ddd99b29429
@@ -1060,7 +1076,7 @@ entries:
     version: 0.134.1
   - apiVersion: v2
     appVersion: 0.134.0
-    created: "2026-11-30T23:52:04.842488632Z"
+    created: "2026-12-01T05:55:16.084769059Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b3cd61a8657d06afd7ed9cab6e3c08713453728add79a108dd02f5cf411f9277
@@ -1075,7 +1091,7 @@ entries:
     version: 0.134.0
   - apiVersion: v2
     appVersion: 0.133.0
-    created: "2026-11-30T23:52:04.835451916Z"
+    created: "2026-12-01T05:55:16.076675564Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 089ff209fc0ea69614596f927e3ee411454aff547996db44ad8d78cb9ceb9707
@@ -1090,7 +1106,7 @@ entries:
     version: 0.133.0
   - apiVersion: v2
     appVersion: 0.131.1
-    created: "2026-11-30T23:52:04.827572812Z"
+    created: "2026-12-01T05:55:16.06955376Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: dbd728128b803ab31968a2d31899d734231332fe2eec1e15bcc223efb9adaa84
@@ -1105,7 +1121,7 @@ entries:
     version: 0.131.1
   - apiVersion: v2
     appVersion: 0.131.0
-    created: "2026-11-30T23:52:04.819676624Z"
+    created: "2026-12-01T05:55:16.063019802Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 02cd7a98dfa8e0a4c6a092999d2d12d0915a65644f07d8784121013019cf951b
@@ -1120,7 +1136,7 @@ entries:
     version: 0.131.0
   - apiVersion: v2
     appVersion: 0.130.0
-    created: "2026-11-30T23:52:04.813464445Z"
+    created: "2026-12-01T05:55:16.054326096Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 4a98bf8fad6e73647e4d653760ad33fcc1efb4e7560976b1af3856abfb0b396d
@@ -1135,7 +1151,7 @@ entries:
     version: 0.130.0
   - apiVersion: v2
     appVersion: 0.129.1
-    created: "2026-11-30T23:52:04.805281947Z"
+    created: "2026-12-01T05:55:16.047704915Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 979cd84d8d2ed1fc30e6830b7419779194939b0094615cfddd7fe76da352ad49
@@ -1150,7 +1166,7 @@ entries:
     version: 0.129.1
   - apiVersion: v2
     appVersion: 0.129.0
-    created: "2026-11-30T23:52:04.797829588Z"
+    created: "2026-12-01T05:55:16.039752014Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6209c5a97cd8ff0c225a5b6f2212c9a73917743a730b0fb13cb29a84fc5e75e4
@@ -1165,7 +1181,7 @@ entries:
     version: 0.129.0
   - apiVersion: v2
     appVersion: 0.128.0
-    created: "2026-11-30T23:52:04.786961104Z"
+    created: "2026-12-01T05:55:16.032122272Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 2c4bf0ca560c22f9f8415c937bca6de8f962468cc4611fae1b35e9239ae1f190
@@ -1180,7 +1196,7 @@ entries:
     version: 0.128.0
   - apiVersion: v2
     appVersion: 0.127.0
-    created: "2026-11-30T23:52:04.779459171Z"
+    created: "2026-12-01T05:55:16.025228667Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 5a35d532d616a8e9a556797b186f1db18309afbeeb3df7d508b55b27c6abb8e5
@@ -1195,7 +1211,7 @@ entries:
     version: 0.127.0
   - apiVersion: v2
     appVersion: 0.126.0
-    created: "2026-11-30T23:52:04.772920234Z"
+    created: "2026-12-01T05:55:16.017477256Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 4f24b147b80e1d383d6c8b38bdacf65040ab837b64affe00c5da8f67478b4126
@@ -1210,7 +1226,7 @@ entries:
     version: 0.126.0
   - apiVersion: v2
     appVersion: 0.125.0
-    created: "2026-11-30T23:52:04.765334533Z"
+    created: "2026-12-01T05:55:16.011578375Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 9f03040bffb643ea79f0243456503f9fba3f3d4bf34f41ab664852286506d046
@@ -1225,7 +1241,7 @@ entries:
     version: 0.125.0
   - apiVersion: v2
     appVersion: 0.124.4
-    created: "2026-11-30T23:52:04.757744234Z"
+    created: "2026-12-01T05:55:16.00361815Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d981f95b859a70426d7c90189eb8e1c52f005411ed37df70855c6e1063bd056b
@@ -1240,7 +1256,7 @@ entries:
     version: 0.124.4
   - apiVersion: v2
     appVersion: 0.124.3
-    created: "2026-11-30T23:52:04.751433047Z"
+    created: "2026-12-01T05:55:15.997698791Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: e7a1c9ccf7f7f0d978e1d31592011fd57b2b2c277d372133babd90e99102e1c6
@@ -1255,7 +1271,7 @@ entries:
     version: 0.124.3
   - apiVersion: v2
     appVersion: 0.124.2
-    created: "2026-11-30T23:52:04.744042374Z"
+    created: "2026-12-01T05:55:15.989234177Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6a803bf06de2805b3d5b1329ba4148c01d32b528775490c6cba31fb6ecc0f357
@@ -1270,7 +1286,7 @@ entries:
     version: 0.124.2
   - apiVersion: v2
     appVersion: 0.124.0
-    created: "2026-11-30T23:52:04.737992711Z"
+    created: "2026-12-01T05:55:15.982932246Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 35b1e8ffd5a173e0da54e26f44e0530408d23c9713090a12922fa56bce20b917
@@ -1285,7 +1301,7 @@ entries:
     version: 0.124.0
   - apiVersion: v2
     appVersion: 0.123.0
-    created: "2026-11-30T23:52:04.730210078Z"
+    created: "2026-12-01T05:55:15.975377315Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 2195fae324b52d7ff1de2a08eb839ed5a50e21ad021f230615ea33497d5d270b
@@ -1300,7 +1316,7 @@ entries:
     version: 0.123.0
   - apiVersion: v2
     appVersion: 0.122.4
-    created: "2026-11-30T23:52:04.723932945Z"
+    created: "2026-12-01T05:55:15.967004093Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c96849855076b2cac97c92149c41463fa76f5f54a8c2e64e4540181a633a17a2
@@ -1315,7 +1331,7 @@ entries:
     version: 0.122.4
   - apiVersion: v2
     appVersion: 0.122.3
-    created: "2026-11-30T23:52:04.716078277Z"
+    created: "2026-12-01T05:55:15.960300777Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 646628fb234814a550f30a921a8e69de38df76516d40332b01947cbd8a660f1b
@@ -1330,7 +1346,7 @@ entries:
     version: 0.122.3
   - apiVersion: v2
     appVersion: 0.122.2
-    created: "2026-11-30T23:52:04.707841798Z"
+    created: "2026-12-01T05:55:15.953024501Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0d4386ae82d071dfe1ef3bb12e0ff7d1359a6129bc3b4d2ba789299810a546f0
@@ -1345,7 +1361,7 @@ entries:
     version: 0.122.2
   - apiVersion: v2
     appVersion: 0.122.1
-    created: "2026-11-30T23:52:04.701644406Z"
+    created: "2026-12-01T05:55:15.94623961Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: ae0e20f6898cf7860a3a91a64facdae99b8f88c4ddd57d42db30b01c04f75ef9
@@ -1360,7 +1376,7 @@ entries:
     version: 0.122.1
   - apiVersion: v2
     appVersion: 0.122.0
-    created: "2026-11-30T23:52:04.693729815Z"
+    created: "2026-12-01T05:55:15.938457752Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 9929b8b616dbcb05acfcb5d52fec13a7968cf83caa1a0ceb08abb447fcba9119
@@ -1375,7 +1391,7 @@ entries:
     version: 0.122.0
   - apiVersion: v2
     appVersion: 0.121.0
-    created: "2026-11-30T23:52:04.685901305Z"
+    created: "2026-12-01T05:55:15.931608541Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 97ee08786e677a894a639c01975ba0179f1dd9ad63895575ef44e13fc68bc35a
@@ -1390,7 +1406,7 @@ entries:
     version: 0.121.0
   - apiVersion: v2
     appVersion: 0.120.0
-    created: "2026-11-30T23:52:04.676670541Z"
+    created: "2026-12-01T05:55:15.924618113Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d077b373c41731fa600394d5c88c1f50f8eb2ca459fe06d6153b0542e4725129
@@ -1405,7 +1421,7 @@ entries:
     version: 0.120.0
   - apiVersion: v2
     appVersion: 0.119.0
-    created: "2026-11-30T23:52:04.670633792Z"
+    created: "2026-12-01T05:55:15.91742812Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6dd70c255fb3440c3504b765e6325aab5251847c0ada911943905e08219a8718
@@ -1420,7 +1436,7 @@ entries:
     version: 0.119.0
   - apiVersion: v2
     appVersion: 0.118.1
-    created: "2026-11-30T23:52:04.662614643Z"
+    created: "2026-12-01T05:55:15.912025133Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 157be2c04e8e70496fac4fd209e3c565a71b84b19c4c37584db6100b8b92c12f
@@ -1435,7 +1451,7 @@ entries:
     version: 0.118.1
   - apiVersion: v2
     appVersion: 0.118.0
-    created: "2026-11-30T23:52:04.654959421Z"
+    created: "2026-12-01T05:55:15.904916232Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 31d182e2900f3bedfaa64e2cb8595c1f82543d9022849718f079aead9abc30ac
@@ -1450,7 +1466,7 @@ entries:
     version: 0.118.0
   - apiVersion: v2
     appVersion: 0.117.0
-    created: "2026-11-30T23:52:04.649422335Z"
+    created: "2026-12-01T05:55:15.897388031Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 41e38872e39417278b4db264368e85839accaf5a64c4b9b3a98d9afc2762fd53
@@ -1465,7 +1481,7 @@ entries:
     version: 0.117.0
   - apiVersion: v2
     appVersion: 0.116.0
-    created: "2026-11-30T23:52:04.640808364Z"
+    created: "2026-12-01T05:55:15.890424565Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b9cd942504b56d579fc741748a48b045a96329d8eb8ccee7d73b8d57659202ec
@@ -1480,7 +1496,7 @@ entries:
     version: 0.116.0
   - apiVersion: v2
     appVersion: 0.115.0
-    created: "2026-11-30T23:52:04.634817121Z"
+    created: "2026-12-01T05:55:15.883389624Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d18838b74f39d6f8c4ee0c5b661b248b9d4c1481d45649b689454da86c986089
@@ -1495,7 +1511,7 @@ entries:
     version: 0.115.0
   - apiVersion: v2
     appVersion: 0.114.0
-    created: "2026-11-30T23:52:04.626731617Z"
+    created: "2026-12-01T05:55:15.876851458Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 04ee0ce05537b3cf867381e62a4507234e1e3109556c564e968377f0c5727d1a
@@ -1510,7 +1526,7 @@ entries:
     version: 0.114.0
   - apiVersion: v2
     appVersion: 0.113.0
-    created: "2026-11-30T23:52:04.62050552Z"
+    created: "2026-12-01T05:55:15.868422581Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: aa828fffb87b563b21165fc0abd37b1659fee7e4a450f162cce06b9f1479c0ae
@@ -1525,7 +1541,7 @@ entries:
     version: 0.113.0
   - apiVersion: v2
     appVersion: 0.112.2
-    created: "2026-11-30T23:52:04.612351407Z"
+    created: "2026-12-01T05:55:15.860965645Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 35e3bbe9653029e15db3176798050ab4cde55e25b77f5102df2386c829625418
@@ -1540,7 +1556,7 @@ entries:
     version: 0.112.2
   - apiVersion: v2
     appVersion: 0.112.1
-    created: "2026-11-30T23:52:04.60411051Z"
+    created: "2026-12-01T05:55:15.855543652Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: adc88450222e17938c6320d64c7cb3ca51623ff787fa0726160049c6b9042e68
@@ -1555,7 +1571,7 @@ entries:
     version: 0.112.1
   - apiVersion: v2
     appVersion: 0.112.0
-    created: "2026-11-30T23:52:04.597525357Z"
+    created: "2026-12-01T05:55:15.846865876Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 9e6f42838b708dde9750b38cbb202e492ed83c182ba36bf92b047776efb7ede4
@@ -1570,7 +1586,7 @@ entries:
     version: 0.112.0
   - apiVersion: v2
     appVersion: 0.111.0
-    created: "2026-11-30T23:52:04.590162836Z"
+    created: "2026-12-01T05:55:15.840754534Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 445803273f09ffc97d8fa275cdfc93d2f83f06f74ffda86134a246cd5019d625
@@ -1585,7 +1601,7 @@ entries:
     version: 0.111.0
   - apiVersion: v2
     appVersion: 0.110.1
-    created: "2026-11-30T23:52:04.583794762Z"
+    created: "2026-12-01T05:55:15.832596999Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 5503eec7acf530a748c01844d385a0406cd8bbe050d579d746bc9f5de7e04773
@@ -1600,7 +1616,7 @@ entries:
     version: 0.110.1
   - apiVersion: v2
     appVersion: 0.110.0
-    created: "2026-11-30T23:52:04.575925757Z"
+    created: "2026-12-01T05:55:15.824645271Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 040842be98c418423e9347e404714a56ab30b0907b9cae6e490dbe19d7eae2ab
@@ -1615,7 +1631,7 @@ entries:
     version: 0.110.0
   - apiVersion: v2
     appVersion: 0.109.2
-    created: "2026-11-30T23:52:04.568953924Z"
+    created: "2026-12-01T05:55:15.818164293Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 8a6f723a43fa3b1c4512604cb8a0d3b6fc9e5dda269b8f8be5f676954c18aaeb
@@ -1630,7 +1646,7 @@ entries:
     version: 0.109.2
   - apiVersion: v2
     appVersion: 0.109.1
-    created: "2026-11-30T23:52:04.561423237Z"
+    created: "2026-12-01T05:55:15.810517208Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: eef2bf159a0a1d18e193ce2947ae673186bbc3e1f37541af5c81acae1d3479a0
@@ -1645,7 +1661,7 @@ entries:
     version: 0.109.1
   - apiVersion: v2
     appVersion: 0.109.0
-    created: "2026-11-30T23:52:04.553675911Z"
+    created: "2026-12-01T05:55:15.805135461Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c680e70dce2aea4f0e0502fa4008b397b7a1b037e9dbc1fd8a8f04493b9e7d04
@@ -1660,7 +1676,7 @@ entries:
     version: 0.109.0
   - apiVersion: v2
     appVersion: 0.108.1
-    created: "2026-11-30T23:52:04.546886381Z"
+    created: "2026-12-01T05:55:15.798169941Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 5ce024d39ae597e24f47eed3509dca9dfd171d9a837503e319599965fab19be3
@@ -1675,7 +1691,7 @@ entries:
     version: 0.108.1
   - apiVersion: v2
     appVersion: 0.108.0
-    created: "2026-11-30T23:52:04.538671414Z"
+    created: "2026-12-01T05:55:15.790876383Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 23c16fcbc0914f0bfbdf7156196b7610e484b46dcba7c0fdfac23e2783235561
@@ -1690,7 +1706,7 @@ entries:
     version: 0.108.0
   - apiVersion: v2
     appVersion: 0.107.0
-    created: "2026-11-30T23:52:04.530749638Z"
+    created: "2026-12-01T05:55:15.78429196Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 09ac4ca83a2a699821c9286722b8160339cb0277effcb2bbc83bc93b591167e6
@@ -1705,7 +1721,7 @@ entries:
     version: 0.107.0
   - apiVersion: v2
     appVersion: 0.106.0
-    created: "2026-11-30T23:52:04.524816154Z"
+    created: "2026-12-01T05:55:15.776521072Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d4622af6e0b6cce13932dd300ad5c894e8f132556463c1f2674f671c70f99f8f
@@ -1720,7 +1736,7 @@ entries:
     version: 0.106.0
   - apiVersion: v2
     appVersion: 0.105.0
-    created: "2026-11-30T23:52:04.516297423Z"
+    created: "2026-12-01T05:55:15.770549554Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: ee4a978978e9d8a05540251394ae9d3aeb85f90eada4f30faea41cecfa67e802
@@ -1735,7 +1751,7 @@ entries:
     version: 0.105.0
   - apiVersion: v2
     appVersion: 0.104.0
-    created: "2026-11-30T23:52:04.510114077Z"
+    created: "2026-12-01T05:55:15.762672156Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 41012c0b4034e1244a62f1ca1fc957d5e130697c8466596b14e68903ff53eee7
@@ -1750,7 +1766,7 @@ entries:
     version: 0.104.0
   - apiVersion: v2
     appVersion: 0.103.0
-    created: "2026-11-30T23:52:04.502247056Z"
+    created: "2026-12-01T05:55:15.755473737Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 80f1b9b2f7ffeb4ecadc288f854c7fcabb2cd9687e6a7c3e9a9309f852f8c5d2
@@ -1765,7 +1781,7 @@ entries:
     version: 0.103.0
   - apiVersion: v2
     appVersion: 0.102.0
-    created: "2026-11-30T23:52:04.494015566Z"
+    created: "2026-12-01T05:55:15.750025043Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b73c4fdcc3973396a37818554cfab485059b54aa8d26c6102032e85d5f273833
@@ -1780,7 +1796,7 @@ entries:
     version: 0.102.0
   - apiVersion: v2
     appVersion: 0.101.0
-    created: "2026-11-30T23:52:04.487613818Z"
+    created: "2026-12-01T05:55:15.742349596Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: bdc961fcde5f55390c4e679ec860494f76bfdc4c3a9d6555ef3ade685851a5e6
@@ -1795,7 +1811,7 @@ entries:
     version: 0.101.0
   - apiVersion: v2
     appVersion: 0.100.0
-    created: "2026-11-30T23:52:04.479646367Z"
+    created: "2026-12-01T05:55:15.73470703Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0c0f8388ab32afeceff7329aa88c9e826c50d8372d7199d4eca4149546e5591b
@@ -1810,7 +1826,7 @@ entries:
     version: 0.100.0
   - apiVersion: v2
     appVersion: 0.99.0
-    created: "2026-11-30T23:52:05.767222885Z"
+    created: "2026-12-01T05:55:16.978956976Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d53017b540931e710524b123c6b2f3ee5cb46cdbec7eb30710a7aaf0fc1386b6
@@ -1825,7 +1841,7 @@ entries:
     version: 0.99.0
   - apiVersion: v2
     appVersion: 0.98.0
-    created: "2026-11-30T23:52:05.759281652Z"
+    created: "2026-12-01T05:55:16.971288853Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 52a36a6882edcc0639785d3b33855d3a7a6af725a9c463255b354d21beafe5e4
@@ -1840,7 +1856,7 @@ entries:
     version: 0.98.0
   - apiVersion: v2
     appVersion: 0.97.0
-    created: "2026-11-30T23:52:05.752014923Z"
+    created: "2026-12-01T05:55:16.965334907Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 341180a62ddcfb8c179bc0f040b403494e148a5970fb919c5c4551f6e8a59b29
@@ -1855,7 +1871,7 @@ entries:
     version: 0.97.0
   - apiVersion: v2
     appVersion: 0.96.0
-    created: "2026-11-30T23:52:05.743614366Z"
+    created: "2026-12-01T05:55:16.957489499Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 42ed2eba89f7b520916f6ff392efbe0afaa3203e5073a994a419c35870834128
@@ -1870,7 +1886,7 @@ entries:
     version: 0.96.0
   - apiVersion: v2
     appVersion: 0.95.0
-    created: "2026-11-30T23:52:05.737753838Z"
+    created: "2026-12-01T05:55:16.951175615Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: bdf1ec4803081cf5107851be8dfd0876c0fc5ed7c551fd2a17512fdb12a29015
@@ -1885,7 +1901,7 @@ entries:
     version: 0.95.0
   - apiVersion: v2
     appVersion: 0.94.0
-    created: "2026-11-30T23:52:05.729635362Z"
+    created: "2026-12-01T05:55:16.943236201Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 3d6a35cbdfc9466bfa731b1159bb1bad6cff23e4ec6e24102b43fbdade081767
@@ -1900,7 +1916,7 @@ entries:
     version: 0.94.0
   - apiVersion: v2
     appVersion: 0.93.2
-    created: "2026-11-30T23:52:05.722366289Z"
+    created: "2026-12-01T05:55:16.936700911Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 8f73a9489859f4f3792c2394b92dbf53ee236e5201800f6159c1aaebcf6b4520
@@ -1915,7 +1931,7 @@ entries:
     version: 0.93.2
   - apiVersion: v2
     appVersion: 0.93.1
-    created: "2026-11-30T23:52:05.715339772Z"
+    created: "2026-12-01T05:55:16.930101169Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6538484c1247ded12a65ad4bb2f59a41d3868b805c6943d202e20dff97783642
@@ -1930,7 +1946,7 @@ entries:
     version: 0.93.1
   - apiVersion: v2
     appVersion: 0.93.0
-    created: "2026-11-30T23:52:05.70913178Z"
+    created: "2026-12-01T05:55:16.924956158Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 8e01e1e86bea6ec5ca9ab7342dbd533b41d81225fe0bbd7200f3767a6376af9b
@@ -1945,7 +1961,7 @@ entries:
     version: 0.93.0
   - apiVersion: v2
     appVersion: 0.92.0
-    created: "2026-11-30T23:52:05.701992081Z"
+    created: "2026-12-01T05:55:16.917585103Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0cae0a27a13a49776639d322905a566a1cdfd4d972c7a0631809a0296de3eb85
@@ -1960,7 +1976,7 @@ entries:
     version: 0.92.0
   - apiVersion: v2
     appVersion: 0.91.0
-    created: "2026-11-30T23:52:05.695552031Z"
+    created: "2026-12-01T05:55:16.911097102Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 75a339fcd8e316809616b642ba52fc2c3f35fca88a6e8b63390fc69c26fdbdca
@@ -1975,7 +1991,7 @@ entries:
     version: 0.91.0
   - apiVersion: v2
     appVersion: 0.90.1
-    created: "2026-11-30T23:52:05.688402162Z"
+    created: "2026-12-01T05:55:16.903865421Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 4d59677d17b90a0d2a65d6765188705773300150bb2ae5943bd0f246fe2e97f7
@@ -1990,7 +2006,7 @@ entries:
     version: 0.90.1
   - apiVersion: v2
     appVersion: 0.90.0
-    created: "2026-11-30T23:52:05.681356751Z"
+    created: "2026-12-01T05:55:16.897928036Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0f00d2b5c83f2ec661c7d3c6b8905d9a66353228e059a1bc05bad32bd15187bd
@@ -2005,7 +2021,7 @@ entries:
     version: 0.90.0
   - apiVersion: v2
     appVersion: 0.89.0
-    created: "2026-11-30T23:52:05.675932117Z"
+    created: "2026-12-01T05:55:16.890932109Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0ee7d56d94ee9359706272eb93bdc8c311345b544e7c5aff21e56b6891060013
@@ -2020,7 +2036,7 @@ entries:
     version: 0.89.0
   - apiVersion: v2
     appVersion: 0.88.0
-    created: "2026-11-30T23:52:05.668760687Z"
+    created: "2026-12-01T05:55:16.885136622Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 40ec6395c3659c2559d8cb828acf82a62c936f843a3e224d7aa9f1d4ddbfed88
@@ -2035,7 +2051,7 @@ entries:
     version: 0.88.0
   - apiVersion: v2
     appVersion: 0.87.0
-    created: "2026-11-30T23:52:05.662473746Z"
+    created: "2026-12-01T05:55:16.878167846Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0fbc65d8cf31279f15f45efe1accd8ec05ac76b1f442eba4d1c14c2d17bf4709
@@ -2050,7 +2066,7 @@ entries:
     version: 0.87.0
   - apiVersion: v2
     appVersion: 0.86.0
-    created: "2026-11-30T23:52:05.655392316Z"
+    created: "2026-12-01T05:55:16.872629724Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 1c5065e3fc477077c3ad9c893848998d16b2d74562dfeda43e3b6af613400aed
@@ -2065,7 +2081,7 @@ entries:
     version: 0.86.0
   - apiVersion: v2
     appVersion: 0.85.0
-    created: "2026-11-30T23:52:05.650114078Z"
+    created: "2026-12-01T05:55:16.865475558Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: fb2ee17ce80390c4e52302efd9d62fecc4a0a9cfa0ba113574a3040c3bf0427e
@@ -2080,7 +2096,7 @@ entries:
     version: 0.85.0
   - apiVersion: v2
     appVersion: 0.84.0
-    created: "2026-11-30T23:52:05.641915851Z"
+    created: "2026-12-01T05:55:16.860089763Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 21ef5b026b26666d205e0959060f63d7388f498fd9d17867e865b64af849f17c
@@ -2095,7 +2111,7 @@ entries:
     version: 0.84.0
   - apiVersion: v2
     appVersion: 0.83.0
-    created: "2026-11-30T23:52:05.635680949Z"
+    created: "2026-12-01T05:55:16.853624986Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0e16e2f24855a35fe529881cb14b82a9364c265271d182c3188220f79db8c6b5
@@ -2110,7 +2126,7 @@ entries:
     version: 0.83.0
   - apiVersion: v2
     appVersion: 0.82.1
-    created: "2026-11-30T23:52:05.627353448Z"
+    created: "2026-12-01T05:55:16.847325139Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d98930c4f3d01ffa5ad046584d5904839b5ebe83a8f8a91a286f3fffab69603c
@@ -2125,7 +2141,7 @@ entries:
     version: 0.82.1
   - apiVersion: v2
     appVersion: 0.82.0
-    created: "2026-11-30T23:52:05.621737333Z"
+    created: "2026-12-01T05:55:16.842030305Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c21750a66db9344e227a453c3581aafb7e2c8cf4ce83cabd56e4f73fb5b05cf2
@@ -2140,7 +2156,7 @@ entries:
     version: 0.82.0
   - apiVersion: v2
     appVersion: 0.81.0
-    created: "2026-11-30T23:52:05.616476789Z"
+    created: "2026-12-01T05:55:16.83575207Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c12e410ff651cce78a1505806d7d539c3a6b2b2487ebddcbe5d6efd738cce5b8
@@ -2155,7 +2171,7 @@ entries:
     version: 0.81.0
   - apiVersion: v2
     appVersion: 0.80.1
-    created: "2026-11-30T23:52:05.609425356Z"
+    created: "2026-12-01T05:55:16.831066304Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b2b65c38534ddda5fb8acc760f2f3070464929ff4bf7ea0dcb496a10e03e3107
@@ -2170,7 +2186,7 @@ entries:
     version: 0.80.1
   - apiVersion: v2
     appVersion: 0.80.0
-    created: "2026-11-30T23:52:05.603839017Z"
+    created: "2026-12-01T05:55:16.826299866Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b85086b627fcb48c9e47688724e297ed08064c2c2732c70df4b3a7dbc5bd19c2
@@ -2185,7 +2201,7 @@ entries:
     version: 0.80.0
   - apiVersion: v2
     appVersion: 0.79.0
-    created: "2026-11-30T23:52:05.596604829Z"
+    created: "2026-12-01T05:55:16.820008054Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0530ae0961abcfd6eece5699d2b03b584d9416b941cb1f3b900206c9b44d0f46
@@ -2200,7 +2216,7 @@ entries:
     version: 0.79.0
   - apiVersion: v2
     appVersion: 0.78.0
-    created: "2026-11-30T23:52:05.590689579Z"
+    created: "2026-12-01T05:55:16.814756431Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 7429432adbface24715aeb94b8cf1a4f0c3ff952ded61241ac524de163d30831
@@ -2215,7 +2231,7 @@ entries:
     version: 0.78.0
   - apiVersion: v2
     appVersion: 0.77.0
-    created: "2026-11-30T23:52:05.583775886Z"
+    created: "2026-12-01T05:55:16.80844358Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 7a757c02d44e0a8a912d1a3e5e5d1e7128ba7767618a12d8331e67109cdeff92
@@ -2230,7 +2246,7 @@ entries:
     version: 0.77.0
   - apiVersion: v2
     appVersion: 0.76.0
-    created: "2026-11-30T23:52:05.578733012Z"
+    created: "2026-12-01T05:55:16.803738257Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 97f0741a652f115c2c914a89562f1d4ce8683e648082087331b777d16cc60248
@@ -2245,7 +2261,7 @@ entries:
     version: 0.76.0
   - apiVersion: v2
     appVersion: 0.75.0
-    created: "2026-11-30T23:52:05.573237314Z"
+    created: "2026-12-01T05:55:16.797896173Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 406f8de64ad8c20714bd43ce3aebc98674132b7dda2ad263f06070695d146de6
@@ -2260,7 +2276,7 @@ entries:
     version: 0.75.0
   - apiVersion: v2
     appVersion: 0.74.0
-    created: "2026-11-30T23:52:05.566240784Z"
+    created: "2026-12-01T05:55:16.792425528Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: c07102429021cc7dff90908a40b6d564d76eac9f86daba0b14b96348961d91e7
@@ -2275,7 +2291,7 @@ entries:
     version: 0.74.0
   - apiVersion: v2
     appVersion: 0.73.0
-    created: "2026-11-30T23:52:05.561062064Z"
+    created: "2026-12-01T05:55:16.787451599Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: aa2a335d9d68a67f30e013949dbf7122190d730a705ebaae64601afc4aa6a59e
@@ -2290,7 +2306,7 @@ entries:
     version: 0.73.0
   - apiVersion: v2
     appVersion: 0.72.1
-    created: "2026-11-30T23:52:05.554501667Z"
+    created: "2026-12-01T05:55:16.781605607Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 199dd90cdb4e75e9327fcdf31ac3ce42d2c61b867946a7c7a1deed053b052d07
@@ -2305,7 +2321,7 @@ entries:
     version: 0.72.1
   - apiVersion: v2
     appVersion: 0.72.0
-    created: "2026-11-30T23:52:05.549403259Z"
+    created: "2026-12-01T05:55:16.776433215Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d5ecf6d2d15050b5231b993f68910828e09dbb00f05483f02f07c3d45f370dc8
@@ -2320,7 +2336,7 @@ entries:
     version: 0.72.0
   - apiVersion: v2
     appVersion: 0.71.1
-    created: "2026-11-30T23:52:05.543092282Z"
+    created: "2026-12-01T05:55:16.770204672Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: a3ec3a440f8b1aa0395806022c25fda55f97885de54dcda051be0ded367bf7b8
@@ -2335,7 +2351,7 @@ entries:
     version: 0.71.1
   - apiVersion: v2
     appVersion: 0.71.0
-    created: "2026-11-30T23:52:05.538995834Z"
+    created: "2026-12-01T05:55:16.76648779Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: afaf22b11be68c89de458528b39dc3acb33d1ea38e60735d833c7ca2c0f005aa
@@ -2350,7 +2366,7 @@ entries:
     version: 0.71.0
   - apiVersion: v2
     appVersion: 0.70.0
-    created: "2026-11-30T23:52:05.534713736Z"
+    created: "2026-12-01T05:55:16.762567276Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b22e4597350e3c205f87e831a3928ae60cb46251da23f74dc2f9ddbd790d27db
@@ -2365,7 +2381,7 @@ entries:
     version: 0.70.0
   - apiVersion: v2
     appVersion: 0.69.2
-    created: "2026-11-30T23:52:05.529054429Z"
+    created: "2026-12-01T05:55:16.757506453Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 8a2e344f8708ac6db4ee68a4799ca15d1916d413a9033e9845bbc63f620f0033
@@ -2380,7 +2396,7 @@ entries:
     version: 0.69.2
   - apiVersion: v2
     appVersion: 0.69.1
-    created: "2026-11-30T23:52:05.524678804Z"
+    created: "2026-12-01T05:55:16.753545903Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: f0f28e3709c29536c9473a09a5f6a78fae4d1a70ff1be1430a178a42ed5cee56
@@ -2395,7 +2411,7 @@ entries:
     version: 0.69.1
   - apiVersion: v2
     appVersion: 0.69.0
-    created: "2026-11-30T23:52:05.520719064Z"
+    created: "2026-12-01T05:55:16.748195806Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 1fc520e7861e0aae210f479ace260b56091476204d5212481f55f66045fe9549
@@ -2410,7 +2426,7 @@ entries:
     version: 0.69.0
   - apiVersion: v2
     appVersion: 0.68.0
-    created: "2026-11-30T23:52:05.514556918Z"
+    created: "2026-12-01T05:55:16.743340119Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: ba8073f214b700e8a19f294292e4fcb1fd007e2f32608535aa70130ab2ec238f
@@ -2425,7 +2441,7 @@ entries:
     version: 0.68.0
   - apiVersion: v2
     appVersion: 0.67.0
-    created: "2026-11-30T23:52:05.509033348Z"
+    created: "2026-12-01T05:55:16.739088891Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6567290ade94194eeecfdc8bcfff5129ad1e31ccfbdf72e1755231b5032b31b1
@@ -2440,7 +2456,7 @@ entries:
     version: 0.67.0
   - apiVersion: v2
     appVersion: 0.66.2
-    created: "2026-11-30T23:52:05.504680586Z"
+    created: "2026-12-01T05:55:16.733249923Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: e93af790a2a753f6bb69194605d4f1b24898932fc4cb78fc533cac72741285f7
@@ -2455,7 +2471,7 @@ entries:
     version: 0.66.2
   - apiVersion: v2
     appVersion: 0.66.1
-    created: "2026-11-30T23:52:05.498803557Z"
+    created: "2026-12-01T05:55:16.729242033Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 0cb9c341bb9fb8f93a722cf38d9ffca038edcb385e25a7e98a2903252be1a797
@@ -2470,7 +2486,7 @@ entries:
     version: 0.66.1
   - apiVersion: v2
     appVersion: 0.66.0
-    created: "2026-11-30T23:52:05.494067483Z"
+    created: "2026-12-01T05:55:16.724825594Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 75420d234187de731ca096f6736f28cc4d6edff80f239a13a5783f852f9de24a
@@ -2485,7 +2501,7 @@ entries:
     version: 0.66.0
   - apiVersion: v2
     appVersion: 0.65.0
-    created: "2026-11-30T23:52:05.487188475Z"
+    created: "2026-12-01T05:55:16.719254811Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 185c2ee92fe39240229ab68c4a949b3ba5ef50955b24f4ab5ac983e50f480bf0
@@ -2500,7 +2516,7 @@ entries:
     version: 0.65.0
   - apiVersion: v2
     appVersion: 0.64.2
-    created: "2026-11-30T23:52:05.482824262Z"
+    created: "2026-12-01T05:55:16.715381816Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 65c36f96a7f6283ebdbe19e00eba9ae8d28be52e1251bd529163d92710ea4b7c
@@ -2515,7 +2531,7 @@ entries:
     version: 0.64.2
   - apiVersion: v2
     appVersion: 0.64.1
-    created: "2026-11-30T23:52:05.47827522Z"
+    created: "2026-12-01T05:55:16.709600015Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: cb6ae19660c2c2c4d68ec71fe820524381ab375db050644b7ee6f65762b0b00e
@@ -2530,7 +2546,7 @@ entries:
     version: 0.64.1
   - apiVersion: v2
     appVersion: 0.64.0
-    created: "2026-11-30T23:52:05.472352956Z"
+    created: "2026-12-01T05:55:16.705414662Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: cd82e72cf52666b7258cab9279635880518f439b31e87170143b9a3489e84d43
@@ -2545,7 +2561,7 @@ entries:
     version: 0.64.0
   - apiVersion: v2
     appVersion: 0.63.3
-    created: "2026-11-30T23:52:05.468197326Z"
+    created: "2026-12-01T05:55:16.70083225Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 6f9a948bfd7fdb49e08ba2e62ad554c0cbe65edbed060163b9405701b32f2c13
@@ -2560,7 +2576,7 @@ entries:
     version: 0.63.3
   - apiVersion: v2
     appVersion: 0.63.2
-    created: "2026-11-30T23:52:05.461927337Z"
+    created: "2026-12-01T05:55:16.695039378Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: f65057ec4207bf6a7b438db31549d3f50d54af51a8e84846c047f8eab3e163a9
@@ -2575,7 +2591,7 @@ entries:
     version: 0.63.2
   - apiVersion: v2
     appVersion: 0.63.1
-    created: "2026-11-30T23:52:05.457673272Z"
+    created: "2026-12-01T05:55:16.690948122Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: d3e03066d589c3f71e57fc58a4e42fc8090ac39028f688bdb1cf70228972ba52
@@ -2590,7 +2606,7 @@ entries:
     version: 0.63.1
   - apiVersion: v2
     appVersion: 0.63.0
-    created: "2026-11-30T23:52:05.453749249Z"
+    created: "2026-12-01T05:55:16.686640097Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: e94c1f92fe2c256e671e082820e57804e8ef3e303fe0561b138cb16725d43a6a
@@ -2605,7 +2621,7 @@ entries:
     version: 0.63.0
   - apiVersion: v2
     appVersion: 0.62.2
-    created: "2026-11-30T23:52:05.447688335Z"
+    created: "2026-12-01T05:55:16.680733401Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: e5c81850e7a81eb60587092bacb01595214e37c2caeb3274b2312cff20d3f70d
@@ -2620,7 +2636,7 @@ entries:
     version: 0.62.2
   - apiVersion: v2
     appVersion: 0.62.1
-    created: "2026-11-30T23:52:05.442871156Z"
+    created: "2026-12-01T05:55:16.675471048Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 300c72fa7ad9d25880a8599820dcb7b145b7dbb572a171a54e616023f4359bc7
@@ -2635,7 +2651,7 @@ entries:
     version: 0.62.1
   - apiVersion: v2
     appVersion: 0.62.0
-    created: "2026-11-30T23:52:05.43723844Z"
+    created: "2026-12-01T05:55:16.668682922Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 64cb62e3f7791eea7aa9c714f0ea10c6343ae1aaa150dc1d7858fa7353b37e68
@@ -2650,7 +2666,7 @@ entries:
     version: 0.62.0
   - apiVersion: v2
     appVersion: 0.61.0
-    created: "2026-11-30T23:52:05.432307648Z"
+    created: "2026-12-01T05:55:16.664706431Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 084f88f5ce902cd135f5b7e0d850be21a7523e4a8bbaa2e4f476bed256cd99d4
@@ -2665,7 +2681,7 @@ entries:
     version: 0.61.0
   - apiVersion: v2
     appVersion: 0.60.0
-    created: "2026-11-30T23:52:05.427952321Z"
+    created: "2026-12-01T05:55:16.660573818Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 521fe607e86fa884b609674b4d9616fb57b13bf4aa1143164a204d5f7ffa0517
@@ -2680,7 +2696,7 @@ entries:
     version: 0.60.0
   - apiVersion: v2
     appVersion: 0.59.1
-    created: "2026-11-30T23:52:05.4178914Z"
+    created: "2026-12-01T05:55:16.655156623Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b1f0679842ab5281ba6114907b6275a3a1bd07b6273b84df946c18cdc01eb9b4
@@ -2695,7 +2711,7 @@ entries:
     version: 0.59.1
   - apiVersion: v2
     appVersion: 0.59.0
-    created: "2026-11-30T23:52:05.410948442Z"
+    created: "2026-12-01T05:55:16.650285698Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 3e4ac4f60a354ae4062e40d0395c15ed884d113e7c8923f1254cee0cb6c66b44
@@ -2710,7 +2726,7 @@ entries:
     version: 0.59.0
   - apiVersion: v2
     appVersion: 0.58.0
-    created: "2026-11-30T23:52:05.404566712Z"
+    created: "2026-12-01T05:55:16.643729088Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: b3e01e9191a333444af5131d81b98873f8cea8c7ef6c812d1a0189cf9a46e425
@@ -2725,7 +2741,7 @@ entries:
     version: 0.58.0
   - apiVersion: v2
     appVersion: 0.57.0
-    created: "2026-11-30T23:52:05.400391836Z"
+    created: "2026-12-01T05:55:16.638733658Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 2fefebadc3bd1ccfd7d9c16221bda86ff5526d957350cc6d5c588ca9ad8024ac
@@ -2740,7 +2756,7 @@ entries:
     version: 0.57.0
   - apiVersion: v2
     appVersion: 0.56.4
-    created: "2026-11-30T23:52:05.39218373Z"
+    created: "2026-12-01T05:55:16.634039967Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 04dc4fe954712fcf3f71f1fe52e2473e566e8e9b168ca97712c0e3a7208ec1cd
@@ -2755,7 +2771,7 @@ entries:
     version: 0.56.4
   - apiVersion: v2
     appVersion: 0.56.3
-    created: "2026-11-30T23:52:05.387498221Z"
+    created: "2026-12-01T05:55:16.62807987Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 2e4e97d5096768b93029ffa86c84580ec3b2b8321d2bf9339c55050a0fbbe364
@@ -2770,7 +2786,7 @@ entries:
     version: 0.56.3
   - apiVersion: v2
     appVersion: 0.56.2
-    created: "2026-11-30T23:52:05.382855231Z"
+    created: "2026-12-01T05:55:16.623398543Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 50bad68a327b22fdae0082a386ba4988ab5d5472f307e862622c29b9dc1b23c0
@@ -2785,7 +2801,7 @@ entries:
     version: 0.56.2
   - apiVersion: v2
     appVersion: 0.56.1
-    created: "2026-11-30T23:52:05.376766735Z"
+    created: "2026-12-01T05:55:16.61706364Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: 5ad83acea58459b4a7c337eace452408a70bb95087c20fa2c17ffe6c9ada62b9
@@ -2800,7 +2816,7 @@ entries:
     version: 0.56.1
   - apiVersion: v2
     appVersion: 0.56.0
-    created: "2026-11-30T23:52:05.372121141Z"
+    created: "2026-12-01T05:55:16.612878587Z"
     description: quader, an artifact repository manager for package formats, as a
       web and a worker Deployment.
     digest: a6461364035e696f8c09c6618f9280c6eb1bbb5bd79840b15896804a690f460b
@@ -2815,8 +2831,23 @@ entries:
     version: 0.56.0
   quader-bastion:
   - apiVersion: v2
+    appVersion: 0.183.0
+    created: "2026-12-01T05:55:17.273387046Z"
+    description: The quader Bastion, a read-only, internet-facing cache instance in
+      front of a main quader installation (quader serve --role bastion).
+    digest: 8b51288c04aa2ba2ae24add5ed46fbe6a44550ccd20d02aa2f04b356f1f34bbc
+    home: https://github.com/guided-traffic/quader
+    kubeVersion: '>=1.30.0-0'
+    name: quader-bastion
+    sources:
+    - https://github.com/guided-traffic/quader
+    type: application
+    urls:
+    - https://guided-traffic.github.io/quader/quader-bastion-0.183.0.tgz
+    version: 0.183.0
+  - apiVersion: v2
     appVersion: 0.182.8
-    created: "2026-11-30T23:52:06.105349621Z"
+    created: "2026-12-01T05:55:17.271068609Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: c681e0415d3fbbab647bf98e9f4549e2914d46a79889b54d63ec5483987360db
@@ -2831,7 +2862,7 @@ entries:
     version: 0.182.8
   - apiVersion: v2
     appVersion: 0.182.7
-    created: "2026-11-30T23:52:06.101228286Z"
+    created: "2026-12-01T05:55:17.269040769Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 8cd0a3e8c77a57987a6c739367fb9e83392676c593cf9baf3f2d1e9a5997b230
@@ -2846,7 +2877,7 @@ entries:
     version: 0.182.7
   - apiVersion: v2
     appVersion: 0.182.6
-    created: "2026-11-30T23:52:06.09899936Z"
+    created: "2026-12-01T05:55:17.265635865Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 335ae2b69312dc18aa85adc0c4690757c2f552f7ab3022281b5684feeb0345a6
@@ -2861,7 +2892,7 @@ entries:
     version: 0.182.6
   - apiVersion: v2
     appVersion: 0.182.5
-    created: "2026-11-30T23:52:06.0969579Z"
+    created: "2026-12-01T05:55:17.263580874Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 465e900499b2f5a0f494fcb6f4d987e977db406f709bfbd768c3e7205e800a6b
@@ -2876,7 +2907,7 @@ entries:
     version: 0.182.5
   - apiVersion: v2
     appVersion: 0.182.4
-    created: "2026-11-30T23:52:06.094709838Z"
+    created: "2026-12-01T05:55:17.261600483Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 646bc2d77a1363ab812e8120cac2f385c0584a7643a758e98c2ac4ec25218a97
@@ -2891,7 +2922,7 @@ entries:
     version: 0.182.4
   - apiVersion: v2
     appVersion: 0.182.3
-    created: "2026-11-30T23:52:06.09255912Z"
+    created: "2026-12-01T05:55:17.259323835Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 4557bd38d46619bc735738cd04d8b5592887bf93cd14b68cacdf365961e5f8a9
@@ -2906,7 +2937,7 @@ entries:
     version: 0.182.3
   - apiVersion: v2
     appVersion: 0.182.2
-    created: "2026-11-30T23:52:06.088853169Z"
+    created: "2026-12-01T05:55:17.257343986Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 79275162178216991cd47dd5a6bd16e69018ea799e8a6e4887271dc577606da8
@@ -2921,7 +2952,7 @@ entries:
     version: 0.182.2
   - apiVersion: v2
     appVersion: 0.182.1
-    created: "2026-11-30T23:52:06.086917246Z"
+    created: "2026-12-01T05:55:17.253935676Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 45088fb8d2518063cec6115fa62fbe6cc8b77e915372e39c6b07e9c9872dff8d
@@ -2936,7 +2967,7 @@ entries:
     version: 0.182.1
   - apiVersion: v2
     appVersion: 0.182.0
-    created: "2026-11-30T23:52:06.084954844Z"
+    created: "2026-12-01T05:55:17.252043853Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 6f28b04ec69bd6b562305cd53bbcc813bce83a8ea6ae6eef1466f6c9445cfaae
@@ -2951,7 +2982,7 @@ entries:
     version: 0.182.0
   - apiVersion: v2
     appVersion: 0.181.0
-    created: "2026-11-30T23:52:06.0828008Z"
+    created: "2026-12-01T05:55:17.250040419Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 8571352fec2e76cee6b07be811bf0eacb30471f1df4aa8b72c7340c562b1f17f
@@ -2966,7 +2997,7 @@ entries:
     version: 0.181.0
   - apiVersion: v2
     appVersion: 0.180.3
-    created: "2026-11-30T23:52:06.080015425Z"
+    created: "2026-12-01T05:55:17.247826008Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d7b9a00e3dc3e76bb5c34bac9e1a8a6f41ea72ba68c4f6c652774fc7aa61a6b0
@@ -2981,7 +3012,7 @@ entries:
     version: 0.180.3
   - apiVersion: v2
     appVersion: 0.180.2
-    created: "2026-11-30T23:52:06.075982617Z"
+    created: "2026-12-01T05:55:17.244615821Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 02df84babf99421bedb5f2a79e56508b4a6184660238e6d309e4a4056fbbdc56
@@ -2996,7 +3027,7 @@ entries:
     version: 0.180.2
   - apiVersion: v2
     appVersion: 0.180.1
-    created: "2026-11-30T23:52:06.073839684Z"
+    created: "2026-12-01T05:55:17.241953426Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9dafd2c60a65db40383b915abe12f4abf85cf086d5a8da507a6c6c29b4f95d6d
@@ -3011,7 +3042,7 @@ entries:
     version: 0.180.1
   - apiVersion: v2
     appVersion: 0.180.0
-    created: "2026-11-30T23:52:06.071529376Z"
+    created: "2026-12-01T05:55:17.240045132Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 7142ccdcf92ac026e142328e7b02ee492cc01187adfab09fbaabe61d95aa54a0
@@ -3026,7 +3057,7 @@ entries:
     version: 0.180.0
   - apiVersion: v2
     appVersion: 0.179.0
-    created: "2026-11-30T23:52:06.069505989Z"
+    created: "2026-12-01T05:55:17.238126498Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 6219f05f2644cd9be07ab9e84fc9b229e078e635b83770c55a8d42d824ef6fc5
@@ -3041,7 +3072,7 @@ entries:
     version: 0.179.0
   - apiVersion: v2
     appVersion: 0.178.0
-    created: "2026-11-30T23:52:06.065647439Z"
+    created: "2026-12-01T05:55:17.236228443Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 2c07761d4ca667d6d76d4503e8e853108dd2ed059f129bd3957e2a45d9b61e07
@@ -3056,7 +3087,7 @@ entries:
     version: 0.178.0
   - apiVersion: v2
     appVersion: 0.177.0
-    created: "2026-11-30T23:52:06.063521098Z"
+    created: "2026-12-01T05:55:17.233526873Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 0c10a7c079efd58f03e5967e3d60de50f89d51f9fd58ec161c04ef2775b38f51
@@ -3071,7 +3102,7 @@ entries:
     version: 0.177.0
   - apiVersion: v2
     appVersion: 0.176.0
-    created: "2026-11-30T23:52:06.061391881Z"
+    created: "2026-12-01T05:55:17.231223295Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: e5bdaf79c1c004b2376d88745761a0fb5caa7d8d6a45a734860ed15249e6c6a0
@@ -3086,7 +3117,7 @@ entries:
     version: 0.176.0
   - apiVersion: v2
     appVersion: 0.175.0
-    created: "2026-11-30T23:52:06.058999347Z"
+    created: "2026-12-01T05:55:17.229245168Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5b9bc68d71373151091e822c19a936b7f9eeed98806f232cabbaa7f0f16c3301
@@ -3101,7 +3132,7 @@ entries:
     version: 0.175.0
   - apiVersion: v2
     appVersion: 0.174.0
-    created: "2026-11-30T23:52:06.056275378Z"
+    created: "2026-12-01T05:55:17.22694226Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5c5821facfab50f54c719aa18e60baae302c542c3b7b33148c3d3b045f26d603
@@ -3116,7 +3147,7 @@ entries:
     version: 0.174.0
   - apiVersion: v2
     appVersion: 0.173.0
-    created: "2026-11-30T23:52:06.052252499Z"
+    created: "2026-12-01T05:55:17.224895365Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: bb96fc3904642116d9810ae4fd3afe19cd65028e4c1bdc0efbbaa254b92f8d86
@@ -3131,7 +3162,7 @@ entries:
     version: 0.173.0
   - apiVersion: v2
     appVersion: 0.172.0
-    created: "2026-11-30T23:52:06.049550631Z"
+    created: "2026-12-01T05:55:17.221570843Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a9c655134dfaee9e5e5d8973a327e87a3daf40d41586d8c1064d6a53d80d3307
@@ -3146,7 +3177,7 @@ entries:
     version: 0.172.0
   - apiVersion: v2
     appVersion: 0.171.0
-    created: "2026-11-30T23:52:06.047495333Z"
+    created: "2026-12-01T05:55:17.219489933Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1b89710d2dc9750e2de87595ffe921fc8f7ba6c0d994d85cc5d0be28a3a899ac
@@ -3161,7 +3192,7 @@ entries:
     version: 0.171.0
   - apiVersion: v2
     appVersion: 0.170.1
-    created: "2026-11-30T23:52:06.045289372Z"
+    created: "2026-12-01T05:55:17.217257728Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 377d7e21b2e36408aa9d10f664da7b12d885e3a01a4f25001f400e265dc101fb
@@ -3176,7 +3207,7 @@ entries:
     version: 0.170.1
   - apiVersion: v2
     appVersion: 0.170.0
-    created: "2026-11-30T23:52:06.043117264Z"
+    created: "2026-12-01T05:55:17.215197818Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d83b2f2590af7271808636666b6110ed27d21a830c430eae76df2c0c18fbf8e0
@@ -3191,7 +3222,7 @@ entries:
     version: 0.170.0
   - apiVersion: v2
     appVersion: 0.169.3
-    created: "2026-11-30T23:52:06.036765941Z"
+    created: "2026-12-01T05:55:17.213140894Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d5dc7ba383ee761af1e075413be2e01f5ebc7c0b08c39e2af2360d47d847d99f
@@ -3206,7 +3237,7 @@ entries:
     version: 0.169.3
   - apiVersion: v2
     appVersion: 0.169.2
-    created: "2026-11-30T23:52:06.034290472Z"
+    created: "2026-12-01T05:55:17.209288046Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: f23ba3561bc8f26b8c659fa4dd416c56aafb647e43076814886c0202d5dc64e8
@@ -3221,7 +3252,7 @@ entries:
     version: 0.169.2
   - apiVersion: v2
     appVersion: 0.169.1
-    created: "2026-11-30T23:52:06.031949755Z"
+    created: "2026-12-01T05:55:17.207110635Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: ea17889dbca9a55c800a7a896764727fd6c269b2a18be436d36e2d46fd11fb0a
@@ -3236,7 +3267,7 @@ entries:
     version: 0.169.1
   - apiVersion: v2
     appVersion: 0.169.0
-    created: "2026-11-30T23:52:06.029829165Z"
+    created: "2026-12-01T05:55:17.20476658Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 265a75f6a5bcc675910c323941327a40d219021b8a553a45abdfb638aedab2da
@@ -3251,7 +3282,7 @@ entries:
     version: 0.169.0
   - apiVersion: v2
     appVersion: 0.168.3
-    created: "2026-11-30T23:52:06.027203081Z"
+    created: "2026-12-01T05:55:17.202633732Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 4fff79b8c9322f2a413fa5ffb787a169b980e8cb545f406ee3700e49c00ae868
@@ -3266,7 +3297,7 @@ entries:
     version: 0.168.3
   - apiVersion: v2
     appVersion: 0.168.2
-    created: "2026-11-30T23:52:06.023357105Z"
+    created: "2026-12-01T05:55:17.200490454Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d56086ccd293eda13e226a17378a66f8aaeecfb83b8db4e6a390c5fa2d052d81
@@ -3281,7 +3312,7 @@ entries:
     version: 0.168.2
   - apiVersion: v2
     appVersion: 0.168.1
-    created: "2026-11-30T23:52:06.021074418Z"
+    created: "2026-12-01T05:55:17.196937723Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 8f3b76d25ef462324a17727a628e71e5b5a5ee0b9276fa6ed3663d03b078d8e8
@@ -3296,7 +3327,7 @@ entries:
     version: 0.168.1
   - apiVersion: v2
     appVersion: 0.168.0
-    created: "2026-11-30T23:52:06.018533314Z"
+    created: "2026-12-01T05:55:17.194523315Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 4463727fd57503ba38b05baa6e89f57189a17d1e8b49031ac4970aca105d47b1
@@ -3311,7 +3342,7 @@ entries:
     version: 0.168.0
   - apiVersion: v2
     appVersion: 0.167.0
-    created: "2026-11-30T23:52:06.016327864Z"
+    created: "2026-12-01T05:55:17.192210068Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5ce847214c09953e39c5e31f2547471a6e871a5341bd7192ff278e8b90297e74
@@ -3326,7 +3357,7 @@ entries:
     version: 0.167.0
   - apiVersion: v2
     appVersion: 0.166.0
-    created: "2026-11-30T23:52:06.014119788Z"
+    created: "2026-12-01T05:55:17.190277677Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 92bc7c17b7d3c172525b7cdd7e46370f836132397c5fb6e8e111cf4135b0059f
@@ -3341,7 +3372,7 @@ entries:
     version: 0.166.0
   - apiVersion: v2
     appVersion: 0.165.0
-    created: "2026-11-30T23:52:06.008362677Z"
+    created: "2026-12-01T05:55:17.188225442Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 67f04f03f11992d2d7bf56169720d22117f8849c2d24bc3929e70156735fae0f
@@ -3356,7 +3387,7 @@ entries:
     version: 0.165.0
   - apiVersion: v2
     appVersion: 0.164.0
-    created: "2026-11-30T23:52:06.006084399Z"
+    created: "2026-12-01T05:55:17.184963608Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 0885c4b366655bd957bf438f4f01ddd031fd51db9db4bbe346a563b4c9d49d9c
@@ -3371,7 +3402,7 @@ entries:
     version: 0.164.0
   - apiVersion: v2
     appVersion: 0.163.2
-    created: "2026-11-30T23:52:06.003605912Z"
+    created: "2026-12-01T05:55:17.182852722Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 3a794fa4dbf3354dccf92650d420b1638bd276191d526de17061e81891791eb7
@@ -3386,7 +3417,7 @@ entries:
     version: 0.163.2
   - apiVersion: v2
     appVersion: 0.163.1
-    created: "2026-11-30T23:52:06.001303319Z"
+    created: "2026-12-01T05:55:17.18076574Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 3fa5d851d4ee1690ad6eba71f225a0d33dc8bf3bffd7afed958d86c785c7b7ff
@@ -3401,7 +3432,7 @@ entries:
     version: 0.163.1
   - apiVersion: v2
     appVersion: 0.163.0
-    created: "2026-11-30T23:52:05.999017766Z"
+    created: "2026-12-01T05:55:17.178555047Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 254fad8adc83325e55464b660a444c046ac93017201825ea9eadde7ebce0f52e
@@ -3416,7 +3447,7 @@ entries:
     version: 0.163.0
   - apiVersion: v2
     appVersion: 0.162.0
-    created: "2026-11-30T23:52:05.995668457Z"
+    created: "2026-12-01T05:55:17.176165695Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 991a9e572d8b1386e94b275dd572da1b7b8650d29b8037dac72837e3ee454121
@@ -3431,7 +3462,7 @@ entries:
     version: 0.162.0
   - apiVersion: v2
     appVersion: 0.161.0
-    created: "2026-11-30T23:52:05.992896818Z"
+    created: "2026-12-01T05:55:17.17270096Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d26c1674f3a1ebdb5109c49d159398e84bad5c0578a780214bf53d558c9d6b14
@@ -3446,7 +3477,7 @@ entries:
     version: 0.161.0
   - apiVersion: v2
     appVersion: 0.160.0
-    created: "2026-11-30T23:52:05.990864174Z"
+    created: "2026-12-01T05:55:17.170905978Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 17d025dc49195f201a4678211f7c8152f90014bd147bd416a413f541af0b87fa
@@ -3461,7 +3492,7 @@ entries:
     version: 0.160.0
   - apiVersion: v2
     appVersion: 0.159.0
-    created: "2026-11-30T23:52:05.988472482Z"
+    created: "2026-12-01T05:55:17.169113532Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: b62e08da8cf4eec8aadedc37d319246574ef892aa3992ea413a52ebc6b007cc4
@@ -3476,7 +3507,7 @@ entries:
     version: 0.159.0
   - apiVersion: v2
     appVersion: 0.158.0
-    created: "2026-11-30T23:52:05.98602742Z"
+    created: "2026-12-01T05:55:17.16720642Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 40a11c3cbd70e4eb645ee1d10158cc0b3c8818ff65a63a4481b314003f3f6cf6
@@ -3491,7 +3522,7 @@ entries:
     version: 0.158.0
   - apiVersion: v2
     appVersion: 0.157.0
-    created: "2026-11-30T23:52:05.981774906Z"
+    created: "2026-12-01T05:55:17.165155397Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 53d39ae24f1c44f855691ba55ba2b2ac330cddd6878595bfb6488ec51417e108
@@ -3506,7 +3537,7 @@ entries:
     version: 0.157.0
   - apiVersion: v2
     appVersion: 0.156.0
-    created: "2026-11-30T23:52:05.979215477Z"
+    created: "2026-12-01T05:55:17.161493218Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 751fa10f263e90abab4f2d4b047c9612e838a75ff0fa059b37b375619fb624b8
@@ -3521,7 +3552,7 @@ entries:
     version: 0.156.0
   - apiVersion: v2
     appVersion: 0.155.0
-    created: "2026-11-30T23:52:05.977262012Z"
+    created: "2026-12-01T05:55:17.159212693Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: b32d13661f5e9f6f3b7fe44fd6844809fa089cbce525114947ccf61824e9902e
@@ -3536,7 +3567,7 @@ entries:
     version: 0.155.0
   - apiVersion: v2
     appVersion: 0.154.0
-    created: "2026-11-30T23:52:05.974863458Z"
+    created: "2026-12-01T05:55:17.156868757Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: c0ef3c25cca74f240efac00cd421e287dda5da84c4ab2eb71f9292ce57b6259e
@@ -3551,7 +3582,7 @@ entries:
     version: 0.154.0
   - apiVersion: v2
     appVersion: 0.153.0
-    created: "2026-11-30T23:52:05.972159666Z"
+    created: "2026-12-01T05:55:17.154528258Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 6046b5a666de5348c284781aa823a5e44c683beceb0e0ae3190029da6a6467dd
@@ -3566,7 +3597,7 @@ entries:
     version: 0.153.0
   - apiVersion: v2
     appVersion: 0.152.0
-    created: "2026-11-30T23:52:05.968135885Z"
+    created: "2026-12-01T05:55:17.152374542Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9ca032456871056a510d3f2a8987eba42f0d3731e026f88ba95549f9e2f61e06
@@ -3581,7 +3612,7 @@ entries:
     version: 0.152.0
   - apiVersion: v2
     appVersion: 0.151.0
-    created: "2026-11-30T23:52:05.965489112Z"
+    created: "2026-12-01T05:55:17.148019509Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 0c9db2b6c0520b55d6d340a44509b0cfb282be475b6d5b989f09aa6d7fde384f
@@ -3596,7 +3627,7 @@ entries:
     version: 0.151.0
   - apiVersion: v2
     appVersion: 0.150.0
-    created: "2026-11-30T23:52:05.962629537Z"
+    created: "2026-12-01T05:55:17.145754191Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: b89c5b82af328a29958bf866ed9747629918fb617c38698abbbc00c956081c82
@@ -3611,7 +3642,7 @@ entries:
     version: 0.150.0
   - apiVersion: v2
     appVersion: 0.149.0
-    created: "2026-11-30T23:52:05.959936376Z"
+    created: "2026-12-01T05:55:17.143499575Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a35732f8bb45257ef5d15e3c921a442d40eb70a63c7c7ada8fef9ab4e88e7549
@@ -3626,7 +3657,7 @@ entries:
     version: 0.149.0
   - apiVersion: v2
     appVersion: 0.148.0
-    created: "2026-11-30T23:52:05.955965525Z"
+    created: "2026-12-01T05:55:17.141462107Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 903bcb3378a76b8d398b816c56eead97f6736b78d67305a69b125c7311ee0c3b
@@ -3641,7 +3672,7 @@ entries:
     version: 0.148.0
   - apiVersion: v2
     appVersion: 0.147.0
-    created: "2026-11-30T23:52:05.953096642Z"
+    created: "2026-12-01T05:55:17.139069731Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 0564ee3dc7acdf8a57590daf1bd1416345ed94e6180be816250373c51db416a3
@@ -3656,7 +3687,7 @@ entries:
     version: 0.147.0
   - apiVersion: v2
     appVersion: 0.146.0
-    created: "2026-11-30T23:52:05.950483312Z"
+    created: "2026-12-01T05:55:17.134926015Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9787d08bd04c8bbf2db093f2f8a70df7da64baf715a967a02fc80610f249fa53
@@ -3671,7 +3702,7 @@ entries:
     version: 0.146.0
   - apiVersion: v2
     appVersion: 0.145.0
-    created: "2026-11-30T23:52:05.947770224Z"
+    created: "2026-12-01T05:55:17.132788428Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 8e0e3deba19fc591e3d0fc7eda42ff61b842150c75d322f9d6f9b3744a34a517
@@ -3686,7 +3717,7 @@ entries:
     version: 0.145.0
   - apiVersion: v2
     appVersion: 0.144.0
-    created: "2026-11-30T23:52:05.945389212Z"
+    created: "2026-12-01T05:55:17.130728199Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 2424477fba4e70c1457c66fbba4b0747e3dda09a2261c9e135191bc61f14ed26
@@ -3701,7 +3732,7 @@ entries:
     version: 0.144.0
   - apiVersion: v2
     appVersion: 0.143.0
-    created: "2026-11-30T23:52:05.94129104Z"
+    created: "2026-12-01T05:55:17.128548262Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 71157c8d694aba38f894d0c2eec0140f8b1f4b730b9dbdfb4ae2ebff5fc98b3b
@@ -3716,7 +3747,7 @@ entries:
     version: 0.143.0
   - apiVersion: v2
     appVersion: 0.142.0
-    created: "2026-11-30T23:52:05.937210732Z"
+    created: "2026-12-01T05:55:17.126304265Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: bbef8057ff1d8ee696b9344cc8bddb6d1557c884c37cbb1c3b460fab7b0a1197
@@ -3731,7 +3762,7 @@ entries:
     version: 0.142.0
   - apiVersion: v2
     appVersion: 0.141.0
-    created: "2026-11-30T23:52:05.934908268Z"
+    created: "2026-12-01T05:55:17.122220182Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 204fe95043783030ab0c1faa467ce123d12c4ba8ec4251944803cecf1863fdda
@@ -3746,7 +3777,7 @@ entries:
     version: 0.141.0
   - apiVersion: v2
     appVersion: 0.140.0
-    created: "2026-11-30T23:52:05.9322911Z"
+    created: "2026-12-01T05:55:17.120135114Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1e6ac7b18d6109cbd116667ac2d65fa9c834963d9737e6747cd0758b1128804d
@@ -3761,7 +3792,7 @@ entries:
     version: 0.140.0
   - apiVersion: v2
     appVersion: 0.139.0
-    created: "2026-11-30T23:52:05.929543557Z"
+    created: "2026-12-01T05:55:17.117858426Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: b9d9d1b9719a72f7991d0a954df24a7086c02191911c3ed6f7a3b3f60b2cbaff
@@ -3776,7 +3807,7 @@ entries:
     version: 0.139.0
   - apiVersion: v2
     appVersion: 0.138.0
-    created: "2026-11-30T23:52:05.925888892Z"
+    created: "2026-12-01T05:55:17.115480457Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9c04d765a19d696562767c07da4a18b49d0773c06624e8eb487759df94e89b2b
@@ -3791,7 +3822,7 @@ entries:
     version: 0.138.0
   - apiVersion: v2
     appVersion: 0.137.0
-    created: "2026-11-30T23:52:05.92198687Z"
+    created: "2026-12-01T05:55:17.113057152Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1c33ed99d726a1b520259f0d399833b3e3192e5d0a07c33df6c985df5a6906d0
@@ -3806,7 +3837,7 @@ entries:
     version: 0.137.0
   - apiVersion: v2
     appVersion: 0.136.0
-    created: "2026-11-30T23:52:05.919822297Z"
+    created: "2026-12-01T05:55:17.109620729Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 05c1b97df6db9bdc9245919f61eb97c0b1bfaeb0427773de4e41570f2746f8ba
@@ -3821,7 +3852,7 @@ entries:
     version: 0.136.0
   - apiVersion: v2
     appVersion: 0.135.0
-    created: "2026-11-30T23:52:05.91755005Z"
+    created: "2026-12-01T05:55:17.107647232Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 613077ec2b948b83424ef96c8bccb4bd01c23e4e439f147b91015662b3e3b9b2
@@ -3836,7 +3867,7 @@ entries:
     version: 0.135.0
   - apiVersion: v2
     appVersion: 0.134.2
-    created: "2026-11-30T23:52:05.915141877Z"
+    created: "2026-12-01T05:55:17.105592933Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 034c195556f2108253af23c7d01c6c904a15823caf77fb8c120f08b97acad619
@@ -3851,7 +3882,7 @@ entries:
     version: 0.134.2
   - apiVersion: v2
     appVersion: 0.134.1
-    created: "2026-11-30T23:52:05.911389148Z"
+    created: "2026-12-01T05:55:17.103471176Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: c626dfa800eb84a888bd4875c569ebe7a19578f15f700ef2f511b0d18cb773f1
@@ -3866,7 +3897,7 @@ entries:
     version: 0.134.1
   - apiVersion: v2
     appVersion: 0.134.0
-    created: "2026-11-30T23:52:05.90720281Z"
+    created: "2026-12-01T05:55:17.10071319Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1f0f5637c26f0a0f52e81316d9733c9ec7603e8a8acb30b0774be99434ee27ae
@@ -3881,7 +3912,7 @@ entries:
     version: 0.134.0
   - apiVersion: v2
     appVersion: 0.133.0
-    created: "2026-11-30T23:52:05.905081287Z"
+    created: "2026-12-01T05:55:17.097069217Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 00ec3c25ef852e5599ef7041e07c795590409d27f763552990d516fbb3a691b0
@@ -3896,7 +3927,7 @@ entries:
     version: 0.133.0
   - apiVersion: v2
     appVersion: 0.131.1
-    created: "2026-11-30T23:52:05.902672673Z"
+    created: "2026-12-01T05:55:17.094883789Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 2886fbe55f8c1dc5d761b94a82c62bfe34c03778f08f9c6b7b8a1500b64cb50b
@@ -3911,7 +3942,7 @@ entries:
     version: 0.131.1
   - apiVersion: v2
     appVersion: 0.131.0
-    created: "2026-11-30T23:52:05.90044509Z"
+    created: "2026-12-01T05:55:17.092105607Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 2779382ae6de37a8b6e70b36e9fe43b98ff1f6125354e6a1debc8691a26de717
@@ -3926,7 +3957,7 @@ entries:
     version: 0.131.0
   - apiVersion: v2
     appVersion: 0.130.0
-    created: "2026-11-30T23:52:05.898028321Z"
+    created: "2026-12-01T05:55:17.089719473Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a2534832fddf61ba2c4640625f9fdfc6709e1b5eb9abd994969ea8bdd106a96f
@@ -3941,7 +3972,7 @@ entries:
     version: 0.130.0
   - apiVersion: v2
     appVersion: 0.129.1
-    created: "2026-11-30T23:52:05.893468999Z"
+    created: "2026-12-01T05:55:17.08603924Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: ccfe0aae2ec397f1644a285f0545280106482c64a8cb91c25250a3ca9ed7cf4a
@@ -3956,7 +3987,7 @@ entries:
     version: 0.129.1
   - apiVersion: v2
     appVersion: 0.129.0
-    created: "2026-11-30T23:52:05.891204928Z"
+    created: "2026-12-01T05:55:17.083854586Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5fd49cca6d04e565c2f6ca0e18155ad8afc277d46e0cc9ac3a8396fac48d0bbe
@@ -3971,7 +4002,7 @@ entries:
     version: 0.129.0
   - apiVersion: v2
     appVersion: 0.128.0
-    created: "2026-11-30T23:52:05.889225834Z"
+    created: "2026-12-01T05:55:17.081237936Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: e031162a22cf5d2c7558569cc5529198dcee810e81bc11ca0ad278d6521a9394
@@ -3986,7 +4017,7 @@ entries:
     version: 0.128.0
   - apiVersion: v2
     appVersion: 0.127.0
-    created: "2026-11-30T23:52:05.887211173Z"
+    created: "2026-12-01T05:55:17.078642517Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 136df8269141bacd822c8161e48614244804d3cce9930dc6109ab07288f60e4c
@@ -4001,7 +4032,7 @@ entries:
     version: 0.127.0
   - apiVersion: v2
     appVersion: 0.126.0
-    created: "2026-11-30T23:52:05.883036117Z"
+    created: "2026-12-01T05:55:17.076232137Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9a8be797e7783f41f92b7ceee2d71dbbc4b18db581c4a40a3581622153c9b4cf
@@ -4016,7 +4047,7 @@ entries:
     version: 0.126.0
   - apiVersion: v2
     appVersion: 0.125.0
-    created: "2026-11-30T23:52:05.880730888Z"
+    created: "2026-12-01T05:55:17.072599064Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 16daeb228c42dc902551a47ca3c99738a9f1047e7a0e4c03581609642d8737f1
@@ -4031,7 +4062,7 @@ entries:
     version: 0.125.0
   - apiVersion: v2
     appVersion: 0.124.4
-    created: "2026-11-30T23:52:05.878588256Z"
+    created: "2026-12-01T05:55:17.070578759Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5134f42a74aa6b4aa88d7beade402dab3b6abb94f73094fe7c98c65fdc77cc38
@@ -4046,7 +4077,7 @@ entries:
     version: 0.124.4
   - apiVersion: v2
     appVersion: 0.124.3
-    created: "2026-11-30T23:52:05.876485238Z"
+    created: "2026-12-01T05:55:17.068528025Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: b998a9344c0aa8d845c44ad98adb427f09f5368b80524ea1fe9a3f4ab3052b15
@@ -4061,7 +4092,7 @@ entries:
     version: 0.124.3
   - apiVersion: v2
     appVersion: 0.124.2
-    created: "2026-11-30T23:52:05.874188014Z"
+    created: "2026-12-01T05:55:17.066174893Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 90fde9a1c5de5fc2eefac43fbd76af1ad5e08c5ebef46712e7c4a6994a65d43e
@@ -4076,7 +4107,7 @@ entries:
     version: 0.124.2
   - apiVersion: v2
     appVersion: 0.124.0
-    created: "2026-11-30T23:52:05.870244605Z"
+    created: "2026-12-01T05:55:17.063949501Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: db5ac32d06cd47f915f1167a483950e4f5096297e4503b92645eac308fe10ccb
@@ -4091,7 +4122,7 @@ entries:
     version: 0.124.0
   - apiVersion: v2
     appVersion: 0.123.0
-    created: "2026-11-30T23:52:05.868342997Z"
+    created: "2026-12-01T05:55:17.060960782Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: eaaf3a1fb3a9465451a91aea0d3376a46305951f549721f99e0cd14d8e0dfadd
@@ -4106,7 +4137,7 @@ entries:
     version: 0.123.0
   - apiVersion: v2
     appVersion: 0.122.4
-    created: "2026-11-30T23:52:05.866387769Z"
+    created: "2026-12-01T05:55:17.059051324Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9c517bc34210b32deb7827260e7f46d3ea341641ce1368af342b633589205b46
@@ -4121,7 +4152,7 @@ entries:
     version: 0.122.4
   - apiVersion: v2
     appVersion: 0.122.3
-    created: "2026-11-30T23:52:05.864436416Z"
+    created: "2026-12-01T05:55:17.057060816Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 2bb8b38f75850aba837b05c39e6c6fecb7e6173a0b4a8682ba53f3bff68b4a08
@@ -4136,7 +4167,7 @@ entries:
     version: 0.122.3
   - apiVersion: v2
     appVersion: 0.122.2
-    created: "2026-11-30T23:52:05.862342917Z"
+    created: "2026-12-01T05:55:17.054996567Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d8cfd930bdb254187e92dcc1df723f758119effd45343118518ecc513f4d83be
@@ -4151,7 +4182,7 @@ entries:
     version: 0.122.2
   - apiVersion: v2
     appVersion: 0.122.1
-    created: "2026-11-30T23:52:05.858652485Z"
+    created: "2026-12-01T05:55:17.052887314Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1ebfd605cc33a7258a5dbb01e844a1fa124d8b13dcf7bffa00266cb970d79fc5
@@ -4166,7 +4197,7 @@ entries:
     version: 0.122.1
   - apiVersion: v2
     appVersion: 0.122.0
-    created: "2026-11-30T23:52:05.856704209Z"
+    created: "2026-12-01T05:55:17.048636828Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 7fde0b46e2e3f7fc34ada1924f0a9c582d3914a57ee9cffad0d04d0569338597
@@ -4181,7 +4212,7 @@ entries:
     version: 0.122.0
   - apiVersion: v2
     appVersion: 0.121.0
-    created: "2026-11-30T23:52:05.854650645Z"
+    created: "2026-12-01T05:55:17.046756395Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: e49010acadced55aab8cebe9a358b9a5bd411229a07ea7640ce22e8d3bacf126
@@ -4196,7 +4227,7 @@ entries:
     version: 0.121.0
   - apiVersion: v2
     appVersion: 0.120.0
-    created: "2026-11-30T23:52:05.85271879Z"
+    created: "2026-12-01T05:55:17.044836819Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: e028e6ac78db837d33e6dc9803404f0cf382a5aa60d7524ff74b6b9b84d8c415
@@ -4211,7 +4242,7 @@ entries:
     version: 0.120.0
   - apiVersion: v2
     appVersion: 0.119.0
-    created: "2026-11-30T23:52:05.850463536Z"
+    created: "2026-12-01T05:55:17.042916893Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9c1332f3769ea0a73a74a21ba3a9df239566bcf4906440a7cf7f1fe3d2c4c8d8
@@ -4226,7 +4257,7 @@ entries:
     version: 0.119.0
   - apiVersion: v2
     appVersion: 0.118.1
-    created: "2026-11-30T23:52:05.845851465Z"
+    created: "2026-12-01T05:55:17.040490132Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 8e87d71784c92f8f64f77d59eb784cfcea80043b10579bbfd639cc0e92312603
@@ -4241,7 +4272,7 @@ entries:
     version: 0.118.1
   - apiVersion: v2
     appVersion: 0.118.0
-    created: "2026-11-30T23:52:05.843808861Z"
+    created: "2026-12-01T05:55:17.037120555Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 22f8ea51af6d08f0f6ce8a03ea13c57f9972496eb8401cf00121ad3b091e9b6f
@@ -4256,7 +4287,7 @@ entries:
     version: 0.118.0
   - apiVersion: v2
     appVersion: 0.117.0
-    created: "2026-11-30T23:52:05.841648696Z"
+    created: "2026-12-01T05:55:17.03518034Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 0bcd75251e9ddecf1f7205304977157c9d631f6143002e85802e9993aaceed82
@@ -4271,7 +4302,7 @@ entries:
     version: 0.117.0
   - apiVersion: v2
     appVersion: 0.116.0
-    created: "2026-11-30T23:52:05.838782609Z"
+    created: "2026-12-01T05:55:17.032822709Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 02bf00b2c6a1ba8c5a25a22c0f23851740371a4f7a8f88ff80b5161ccd1861da
@@ -4286,7 +4317,7 @@ entries:
     version: 0.116.0
   - apiVersion: v2
     appVersion: 0.115.0
-    created: "2026-11-30T23:52:05.834566785Z"
+    created: "2026-12-01T05:55:17.030711793Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5822573eb16cc56084a55b3ff14bc84fc60338b0656cb78637616f0bba7b08ab
@@ -4301,7 +4332,7 @@ entries:
     version: 0.115.0
   - apiVersion: v2
     appVersion: 0.114.0
-    created: "2026-11-30T23:52:05.832345474Z"
+    created: "2026-12-01T05:55:17.028400009Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 82678eeb058dffa7353c57d97c88db37f3b4aa085d650d5a1ea4e93ff4360553
@@ -4316,7 +4347,7 @@ entries:
     version: 0.114.0
   - apiVersion: v2
     appVersion: 0.113.0
-    created: "2026-11-30T23:52:05.830046568Z"
+    created: "2026-12-01T05:55:17.024705479Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d032226036cf0ddacbdd977500a00ac8b42f21ac09d0d0e2bf23df717393a3e6
@@ -4331,7 +4362,7 @@ entries:
     version: 0.113.0
   - apiVersion: v2
     appVersion: 0.112.2
-    created: "2026-11-30T23:52:05.827612535Z"
+    created: "2026-12-01T05:55:17.022758492Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: ad451046338c637a0a22983fa0c22670a98ebe9407d48bc27e26b2f6f0cb87d4
@@ -4346,7 +4377,7 @@ entries:
     version: 0.112.2
   - apiVersion: v2
     appVersion: 0.112.1
-    created: "2026-11-30T23:52:05.823013058Z"
+    created: "2026-12-01T05:55:17.020702639Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 77d9d92a246cd23aa795db7fc2ed594b3d923821b8b6522bc3f6fb60971e619b
@@ -4361,7 +4392,7 @@ entries:
     version: 0.112.1
   - apiVersion: v2
     appVersion: 0.112.0
-    created: "2026-11-30T23:52:05.818942508Z"
+    created: "2026-12-01T05:55:17.01864827Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9c68bb535b6060d462b79eeab8996fe4a7ab5714c792de4d9e8a81be83078ea7
@@ -4376,7 +4407,7 @@ entries:
     version: 0.112.0
   - apiVersion: v2
     appVersion: 0.111.0
-    created: "2026-11-30T23:52:05.815771837Z"
+    created: "2026-12-01T05:55:17.016344971Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 3aa05b27f98e890ec9c28345571c6a9fea3770ed7e8b7f45272857ded83b0bc2
@@ -4391,7 +4422,7 @@ entries:
     version: 0.111.0
   - apiVersion: v2
     appVersion: 0.110.1
-    created: "2026-11-30T23:52:05.812816842Z"
+    created: "2026-12-01T05:55:17.012908228Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 2c2996343a6019d3d3d184304fea9b409d17be4b070ab88d2a5c8ef13f808eb5
@@ -4406,7 +4437,7 @@ entries:
     version: 0.110.1
   - apiVersion: v2
     appVersion: 0.110.0
-    created: "2026-11-30T23:52:05.808630323Z"
+    created: "2026-12-01T05:55:17.010752106Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 17cbc76b486aaff5c6c4802e3fff7792dca3a91f772f6c61b6e3b7e00b1b7631
@@ -4421,7 +4452,7 @@ entries:
     version: 0.110.0
   - apiVersion: v2
     appVersion: 0.109.2
-    created: "2026-11-30T23:52:05.806805571Z"
+    created: "2026-12-01T05:55:17.008585896Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 906d8e1c284a7d72273d397d8ae4a130e32cccb073228576d1e8cfe2eb814c23
@@ -4436,7 +4467,7 @@ entries:
     version: 0.109.2
   - apiVersion: v2
     appVersion: 0.109.1
-    created: "2026-11-30T23:52:05.804808863Z"
+    created: "2026-12-01T05:55:17.006158794Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: ae94f35c6e23f3f726473c0cbfe399934d31d3f9f9da2162dd2e00024f692e27
@@ -4451,7 +4482,7 @@ entries:
     version: 0.109.1
   - apiVersion: v2
     appVersion: 0.109.0
-    created: "2026-11-30T23:52:05.801881171Z"
+    created: "2026-12-01T05:55:17.003791224Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 69878cca238e7233cad034e7b26c73f321f39eae47e2a9819eb33bf38f6e98cb
@@ -4466,7 +4497,7 @@ entries:
     version: 0.109.0
   - apiVersion: v2
     appVersion: 0.108.1
-    created: "2026-11-30T23:52:05.797069203Z"
+    created: "2026-12-01T05:55:17.000197977Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 58c55906e9be328f1eaa70d35d293e6de970020afee7d62117b9d4781d5bd94f
@@ -4481,7 +4512,7 @@ entries:
     version: 0.108.1
   - apiVersion: v2
     appVersion: 0.108.0
-    created: "2026-11-30T23:52:05.794252728Z"
+    created: "2026-12-01T05:55:16.998197528Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 7bb7bdc352f1b9b9e1ef1a54dfc825e407e912f419d70fc160a6d0242a29cbaa
@@ -4496,7 +4527,7 @@ entries:
     version: 0.108.0
   - apiVersion: v2
     appVersion: 0.107.0
-    created: "2026-11-30T23:52:05.790952863Z"
+    created: "2026-12-01T05:55:16.996263966Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 946b80d01ef1c6b3d9985b358b66b043a976dfd0a5444ed5e42d0c43ebbb92dc
@@ -4511,7 +4542,7 @@ entries:
     version: 0.107.0
   - apiVersion: v2
     appVersion: 0.106.0
-    created: "2026-11-30T23:52:05.788234605Z"
+    created: "2026-12-01T05:55:16.994318741Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d4d6209bc0ad73c607b0d17ebc8899a870afba1f79535ecb30c6c5e64b5fc82c
@@ -4526,7 +4557,7 @@ entries:
     version: 0.106.0
   - apiVersion: v2
     appVersion: 0.105.0
-    created: "2026-11-30T23:52:05.783614148Z"
+    created: "2026-12-01T05:55:16.992278809Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: dd0a32f6271f200e78a79f6bde41c54fbcf723014f387808cefc1b5d633dcfb4
@@ -4541,7 +4572,7 @@ entries:
     version: 0.105.0
   - apiVersion: v2
     appVersion: 0.104.0
-    created: "2026-11-30T23:52:05.779783722Z"
+    created: "2026-12-01T05:55:16.989246938Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: f69060f00d58389f1c05c8b047cd0e2451bfc2ca2678353b854d9e994d86b6fc
@@ -4556,7 +4587,7 @@ entries:
     version: 0.104.0
   - apiVersion: v2
     appVersion: 0.103.0
-    created: "2026-11-30T23:52:05.776636273Z"
+    created: "2026-12-01T05:55:16.98644482Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: e5baaeb7642531f30309049bef349d5dde64f905205a96fb1af81ee158368f9e
@@ -4571,7 +4602,7 @@ entries:
     version: 0.103.0
   - apiVersion: v2
     appVersion: 0.102.0
-    created: "2026-11-30T23:52:05.774442535Z"
+    created: "2026-12-01T05:55:16.984584857Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 2514d84d9477c49abe00453a243f2698a57eba254ee40c53017c897a62a64ba0
@@ -4586,7 +4617,7 @@ entries:
     version: 0.102.0
   - apiVersion: v2
     appVersion: 0.101.0
-    created: "2026-11-30T23:52:05.771846597Z"
+    created: "2026-12-01T05:55:16.982739321Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 88786a9de13715a52ac298c19809575136e277aafdb123eec413497c462a9019
@@ -4601,7 +4632,7 @@ entries:
     version: 0.101.0
   - apiVersion: v2
     appVersion: 0.100.0
-    created: "2026-11-30T23:52:05.769645395Z"
+    created: "2026-12-01T05:55:16.980863918Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 03219dd5e1dd3cb30e3128b855ed81e60fc28ad13574203370829efd7ab0c3a1
@@ -4616,7 +4647,7 @@ entries:
     version: 0.100.0
   - apiVersion: v2
     appVersion: 0.99.0
-    created: "2026-11-30T23:52:06.270726809Z"
+    created: "2026-12-01T05:55:17.429616885Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: c6de520646940a92b93fc8c3facb063a95db1d63721841c20d3a80e84aec2b7e
@@ -4631,7 +4662,7 @@ entries:
     version: 0.99.0
   - apiVersion: v2
     appVersion: 0.98.0
-    created: "2026-11-30T23:52:06.268183241Z"
+    created: "2026-12-01T05:55:17.427615726Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1df453d6716c1f52a71b05aa752b38a8156d12ee8d2d503b008f06c98fbbbf07
@@ -4646,7 +4677,7 @@ entries:
     version: 0.98.0
   - apiVersion: v2
     appVersion: 0.97.0
-    created: "2026-11-30T23:52:06.265520638Z"
+    created: "2026-12-01T05:55:17.425591995Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: de2b7f4072488fba63dd90bc0560b9cf3d97bf4cf09029eacf0f32511f74f10b
@@ -4661,7 +4692,7 @@ entries:
     version: 0.97.0
   - apiVersion: v2
     appVersion: 0.96.0
-    created: "2026-11-30T23:52:06.262036905Z"
+    created: "2026-12-01T05:55:17.423396359Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a51555e0fec0663a1bc82828fe3a35415a0678e4ed3e82c03fa1abb7eedbc538
@@ -4676,7 +4707,7 @@ entries:
     version: 0.96.0
   - apiVersion: v2
     appVersion: 0.95.0
-    created: "2026-11-30T23:52:06.257472143Z"
+    created: "2026-12-01T05:55:17.421278218Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d2ef542288fa516e0e2adb4210bc395fef5d9b1b740ae7e8bf056fa5a2f6cf96
@@ -4691,7 +4722,7 @@ entries:
     version: 0.95.0
   - apiVersion: v2
     appVersion: 0.94.0
-    created: "2026-11-30T23:52:06.255425492Z"
+    created: "2026-12-01T05:55:17.417827759Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 656051ab872712ee0006fcb5ca621bad4d691c51985e9dbb25400fb7ee5bbf0c
@@ -4706,7 +4737,7 @@ entries:
     version: 0.94.0
   - apiVersion: v2
     appVersion: 0.93.2
-    created: "2026-11-30T23:52:06.253222467Z"
+    created: "2026-12-01T05:55:17.416039231Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 55d122549a6b094009e43ecfb0f987f8f9e7176e94a7474ed1236c15bc82ddaf
@@ -4721,7 +4752,7 @@ entries:
     version: 0.93.2
   - apiVersion: v2
     appVersion: 0.93.1
-    created: "2026-11-30T23:52:06.251306422Z"
+    created: "2026-12-01T05:55:17.414240022Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: fa621d9b9a1b01d831312829e172771a43752d910ac374839b311349acf05d1b
@@ -4736,7 +4767,7 @@ entries:
     version: 0.93.1
   - apiVersion: v2
     appVersion: 0.93.0
-    created: "2026-11-30T23:52:06.249267424Z"
+    created: "2026-12-01T05:55:17.412332067Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 916c5e9dd411ef3976101f714a089f0e519a68c792724d2bbaab604889c7a0ba
@@ -4751,7 +4782,7 @@ entries:
     version: 0.93.0
   - apiVersion: v2
     appVersion: 0.92.0
-    created: "2026-11-30T23:52:06.246235444Z"
+    created: "2026-12-01T05:55:17.410195844Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: f1bc648f4d26f99ff579ec3595fe4c7d89c8adec04fe5bb3add5356d044e3d09
@@ -4766,7 +4797,7 @@ entries:
     version: 0.92.0
   - apiVersion: v2
     appVersion: 0.91.0
-    created: "2026-11-30T23:52:06.240443908Z"
+    created: "2026-12-01T05:55:17.405992065Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 7e99a6c4702c43d9ef70271972459f6235335c266fe47675459f63a7679ceeba
@@ -4781,7 +4812,7 @@ entries:
     version: 0.91.0
   - apiVersion: v2
     appVersion: 0.90.1
-    created: "2026-11-30T23:52:06.238326754Z"
+    created: "2026-12-01T05:55:17.403744592Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: c237794615cbfdd7a41fb66d0a37887f84f36196fc7414fd49ed2922f0571a9d
@@ -4796,7 +4827,7 @@ entries:
     version: 0.90.1
   - apiVersion: v2
     appVersion: 0.90.0
-    created: "2026-11-30T23:52:06.236296273Z"
+    created: "2026-12-01T05:55:17.401446123Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1d9af9f58b3dc4676836bdb59f4c600cdd89696956b83ca1702604ae9445402a
@@ -4811,7 +4842,7 @@ entries:
     version: 0.90.0
   - apiVersion: v2
     appVersion: 0.89.0
-    created: "2026-11-30T23:52:06.234463736Z"
+    created: "2026-12-01T05:55:17.39911935Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a046a74bfdb95012b7d0e8c5055c1af71192bf99591d7b4a8016758c0477a5d8
@@ -4826,7 +4857,7 @@ entries:
     version: 0.89.0
   - apiVersion: v2
     appVersion: 0.88.0
-    created: "2026-11-30T23:52:06.232394062Z"
+    created: "2026-12-01T05:55:17.396620724Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 316b0ec54da0b19ef0c4204bf3df5b4cbe5a7242bb8c5232eb429963bbf3ad04
@@ -4841,7 +4872,7 @@ entries:
     version: 0.88.0
   - apiVersion: v2
     appVersion: 0.87.0
-    created: "2026-11-30T23:52:06.229225874Z"
+    created: "2026-12-01T05:55:17.393165655Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 40e2fa8dd74bd66d19cd1a52925072d22023d094cb8b22688790f5a165626f70
@@ -4856,7 +4887,7 @@ entries:
     version: 0.87.0
   - apiVersion: v2
     appVersion: 0.86.0
-    created: "2026-11-30T23:52:06.227343123Z"
+    created: "2026-12-01T05:55:17.391367919Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: b6b2780f23de713697f0223a750b0d59ff987cdb63a48f2ae44b578c7173e472
@@ -4871,7 +4902,7 @@ entries:
     version: 0.86.0
   - apiVersion: v2
     appVersion: 0.85.0
-    created: "2026-11-30T23:52:06.225346756Z"
+    created: "2026-12-01T05:55:17.389583548Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 4c1eeaf84870036af29a463c114b0396f1041d6544ccd5e51c9693c01fce99d6
@@ -4886,7 +4917,7 @@ entries:
     version: 0.85.0
   - apiVersion: v2
     appVersion: 0.84.0
-    created: "2026-11-30T23:52:06.223404081Z"
+    created: "2026-12-01T05:55:17.387840434Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: aec0a6baa6a37e663ece3de3bd5cd1ebb47b460cdcb252bc3f4d5afc49e016f9
@@ -4901,7 +4932,7 @@ entries:
     version: 0.84.0
   - apiVersion: v2
     appVersion: 0.83.0
-    created: "2026-11-30T23:52:06.221477385Z"
+    created: "2026-12-01T05:55:17.386010437Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: ca631a8832771d6062bc25f9045ef601bcf0d7f88aad733a45ddd9850d42a15f
@@ -4916,7 +4947,7 @@ entries:
     version: 0.83.0
   - apiVersion: v2
     appVersion: 0.82.1
-    created: "2026-11-30T23:52:06.217916338Z"
+    created: "2026-12-01T05:55:17.38270444Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 8fb3c244efe82c69ca37f81c35a3039b8871fd69e9c818aa834de916a18bfe4d
@@ -4931,7 +4962,7 @@ entries:
     version: 0.82.1
   - apiVersion: v2
     appVersion: 0.82.0
-    created: "2026-11-30T23:52:06.215960478Z"
+    created: "2026-12-01T05:55:17.380598002Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5cfd90776075c8ce3b0c5b84a456bd9a65ae77913d7f2b72dd115520a1d90607
@@ -4946,7 +4977,7 @@ entries:
     version: 0.82.0
   - apiVersion: v2
     appVersion: 0.81.0
-    created: "2026-11-30T23:52:06.214035196Z"
+    created: "2026-12-01T05:55:17.378769378Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 3aedaafd09264593874437b79dc88e5d167555a07890d38aaff3a6028ab2959d
@@ -4961,7 +4992,7 @@ entries:
     version: 0.81.0
   - apiVersion: v2
     appVersion: 0.80.1
-    created: "2026-11-30T23:52:06.212186498Z"
+    created: "2026-12-01T05:55:17.376745535Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 9eaa0ac8b9d22579e6565dee1f4d3040843f67fb0806dce62f17bb159f9c69ba
@@ -4976,7 +5007,7 @@ entries:
     version: 0.80.1
   - apiVersion: v2
     appVersion: 0.80.0
-    created: "2026-11-30T23:52:06.210264752Z"
+    created: "2026-12-01T05:55:17.37482622Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 68dfab682b05ebc86d9191fd1e60379c2b57ede5b0fe2598c4847611f48cf6f7
@@ -4991,7 +5022,7 @@ entries:
     version: 0.80.0
   - apiVersion: v2
     appVersion: 0.79.0
-    created: "2026-11-30T23:52:06.207923595Z"
+    created: "2026-12-01T05:55:17.371488293Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a45f02be134d3b1f355bbc06c586f3e24d644023caf1c0c85c928ad7b110a61c
@@ -5006,7 +5037,7 @@ entries:
     version: 0.79.0
   - apiVersion: v2
     appVersion: 0.78.0
-    created: "2026-11-30T23:52:06.203913841Z"
+    created: "2026-12-01T05:55:17.369154287Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 61739f46e73979558b15f80d396c3884a14d659a2e08dcc9734f4363e4cb529b
@@ -5021,7 +5052,7 @@ entries:
     version: 0.78.0
   - apiVersion: v2
     appVersion: 0.77.0
-    created: "2026-11-30T23:52:06.201304308Z"
+    created: "2026-12-01T05:55:17.366983226Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: cd22a010c93d551667ae17c86887f6bdd2668ca43bc83daeb0d81c94b4a2fd04
@@ -5036,7 +5067,7 @@ entries:
     version: 0.77.0
   - apiVersion: v2
     appVersion: 0.76.0
-    created: "2026-11-30T23:52:06.199167908Z"
+    created: "2026-12-01T05:55:17.36514794Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a086e97f8369b90cfa7ecbd9d2503f50346c03ca1bd6616067ed02aa71a64db6
@@ -5051,7 +5082,7 @@ entries:
     version: 0.76.0
   - apiVersion: v2
     appVersion: 0.75.0
-    created: "2026-11-30T23:52:06.197136805Z"
+    created: "2026-12-01T05:55:17.362922007Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 081d3d3f796ff79be84262bf2b846ae04582f4583f95957dfb8933c613893b15
@@ -5066,7 +5097,7 @@ entries:
     version: 0.75.0
   - apiVersion: v2
     appVersion: 0.74.0
-    created: "2026-11-30T23:52:06.19496073Z"
+    created: "2026-12-01T05:55:17.359472318Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 1eb49b4a4cc7ded792d20d282c47bacf557d739105e61b783c24f296a234d839
@@ -5081,7 +5112,7 @@ entries:
     version: 0.74.0
   - apiVersion: v2
     appVersion: 0.73.0
-    created: "2026-11-30T23:52:06.19139835Z"
+    created: "2026-12-01T05:55:17.357143072Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 6ef27effeabbcd8ffec5cf090c2449a8b6a50f9b2af44d8521bbc95875ef88c1
@@ -5096,7 +5127,7 @@ entries:
     version: 0.73.0
   - apiVersion: v2
     appVersion: 0.72.1
-    created: "2026-11-30T23:52:06.189321812Z"
+    created: "2026-12-01T05:55:17.354895318Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: c79e2a5413f0752a8915deb6197442ed341c894d803191833022fbbb1d98f234
@@ -5111,7 +5142,7 @@ entries:
     version: 0.72.1
   - apiVersion: v2
     appVersion: 0.72.0
-    created: "2026-11-30T23:52:06.187447195Z"
+    created: "2026-12-01T05:55:17.352732003Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: c5b5e34d0a44a7c06d266b98eb119ca22a163d4b10bb38ba22b0b1aa4172a8a1
@@ -5126,7 +5157,7 @@ entries:
     version: 0.72.0
   - apiVersion: v2
     appVersion: 0.71.1
-    created: "2026-11-30T23:52:06.185303972Z"
+    created: "2026-12-01T05:55:17.350230892Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 261f519f12e51a18680b94c28de77bc887c15cddc78febe7dda8bac1c8eae13a
@@ -5141,7 +5172,7 @@ entries:
     version: 0.71.1
   - apiVersion: v2
     appVersion: 0.71.0
-    created: "2026-11-30T23:52:06.183298088Z"
+    created: "2026-12-01T05:55:17.346862707Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 6ae912a886fd94c471f6fcd21f56c11983c2cfbdcecb2609445284acd798e791
@@ -5156,7 +5187,7 @@ entries:
     version: 0.71.0
   - apiVersion: v2
     appVersion: 0.70.0
-    created: "2026-11-30T23:52:06.180701148Z"
+    created: "2026-12-01T05:55:17.34502212Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: e835aef4ee76b7a7e04cded5a2b50c3ce8a6947c0bc1d1d16bdba50b225ee2f0
@@ -5171,7 +5202,7 @@ entries:
     version: 0.70.0
   - apiVersion: v2
     appVersion: 0.69.2
-    created: "2026-11-30T23:52:06.176218371Z"
+    created: "2026-12-01T05:55:17.343037282Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 99ad6fa0dbc71203736b5ea10e9be440dae452faacfc9eba699422dbd385c4ed
@@ -5186,7 +5217,7 @@ entries:
     version: 0.69.2
   - apiVersion: v2
     appVersion: 0.69.1
-    created: "2026-11-30T23:52:06.174047436Z"
+    created: "2026-12-01T05:55:17.341153674Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 90861ebc44685d0edff0155e7c097137f9e2e475e772349c8738f523dc9b3208
@@ -5201,7 +5232,7 @@ entries:
     version: 0.69.1
   - apiVersion: v2
     appVersion: 0.69.0
-    created: "2026-11-30T23:52:06.17200427Z"
+    created: "2026-12-01T05:55:17.339121104Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d6544dc46c49604dcfe885b6ea3319268d243fe18bec24be65f45c70a16b7906
@@ -5216,7 +5247,7 @@ entries:
     version: 0.69.0
   - apiVersion: v2
     appVersion: 0.68.0
-    created: "2026-11-30T23:52:06.170082044Z"
+    created: "2026-12-01T05:55:17.335434781Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 7e0288eead6ed5c283c8d76a55f2f94bbf82f8560dad45d3a363ffac913054b4
@@ -5231,7 +5262,7 @@ entries:
     version: 0.68.0
   - apiVersion: v2
     appVersion: 0.67.0
-    created: "2026-11-30T23:52:06.167929243Z"
+    created: "2026-12-01T05:55:17.333562454Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5f25465217d83a625b9a7284e0b131487523c77068fbefec1b7af42c81eec6c1
@@ -5246,7 +5277,7 @@ entries:
     version: 0.67.0
   - apiVersion: v2
     appVersion: 0.66.2
-    created: "2026-11-30T23:52:06.164309324Z"
+    created: "2026-12-01T05:55:17.331263002Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 3881efea3a94291452a38b3d95c74b412a6c8e6acf5f3e975d3a644148a7e518
@@ -5261,7 +5292,7 @@ entries:
     version: 0.66.2
   - apiVersion: v2
     appVersion: 0.66.1
-    created: "2026-11-30T23:52:06.162433294Z"
+    created: "2026-12-01T05:55:17.329143561Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 10a4b2d8048fee8e93bf1f801b6f503d22003b919300acfdab4660f9b63aa881
@@ -5276,7 +5307,7 @@ entries:
     version: 0.66.1
   - apiVersion: v2
     appVersion: 0.66.0
-    created: "2026-11-30T23:52:06.160635062Z"
+    created: "2026-12-01T05:55:17.327099551Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: f5baa7e4039302a281d02e5525b8cce56597261c40cb1bf8533639df161e0ece
@@ -5291,7 +5322,7 @@ entries:
     version: 0.66.0
   - apiVersion: v2
     appVersion: 0.65.0
-    created: "2026-11-30T23:52:06.15871537Z"
+    created: "2026-12-01T05:55:17.323613243Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 7cd8f24f869e0e36913e5c414a6821db64c532cb49397195cd4bc5ac5d819ca4
@@ -5306,7 +5337,7 @@ entries:
     version: 0.65.0
   - apiVersion: v2
     appVersion: 0.64.2
-    created: "2026-11-30T23:52:06.155757921Z"
+    created: "2026-12-01T05:55:17.321580044Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 0ba0bb0fcc69d59c0126bce06e4d57d3e480d039ed49bb1ce02ed1f1916db54e
@@ -5321,7 +5352,7 @@ entries:
     version: 0.64.2
   - apiVersion: v2
     appVersion: 0.64.1
-    created: "2026-11-30T23:52:06.152450541Z"
+    created: "2026-12-01T05:55:17.319338161Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 760951cb0597f6a064b140575e5c6e1948325049135c2d9210f8527a4da5fd25
@@ -5336,7 +5367,7 @@ entries:
     version: 0.64.1
   - apiVersion: v2
     appVersion: 0.64.0
-    created: "2026-11-30T23:52:06.15048401Z"
+    created: "2026-12-01T05:55:17.317291946Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 6bceab0d48b47d7b1c756278e7c0d7d498967c0b6934d0121ad39ae24d1fba25
@@ -5351,7 +5382,7 @@ entries:
     version: 0.64.0
   - apiVersion: v2
     appVersion: 0.63.3
-    created: "2026-11-30T23:52:06.148461144Z"
+    created: "2026-12-01T05:55:17.314998136Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 3da64d62367441e50f249b4db50cf270d75e586ecd5f3f1df56c9a01b63bf49c
@@ -5366,7 +5397,7 @@ entries:
     version: 0.63.3
   - apiVersion: v2
     appVersion: 0.63.2
-    created: "2026-11-30T23:52:06.146231669Z"
+    created: "2026-12-01T05:55:17.311319497Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: a40f50ec6903e4f6d3ee5428d6da7269554af346ac0ce63b1fa2ad9dbc2eadde
@@ -5381,7 +5412,7 @@ entries:
     version: 0.63.2
   - apiVersion: v2
     appVersion: 0.63.1
-    created: "2026-11-30T23:52:06.143317501Z"
+    created: "2026-12-01T05:55:17.30936768Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 37e5e98203fe37ac5df346fcd9f7f5612ed6c3447f8d82d32a361ae1cf7300ae
@@ -5396,7 +5427,7 @@ entries:
     version: 0.63.1
   - apiVersion: v2
     appVersion: 0.63.0
-    created: "2026-11-30T23:52:06.139599347Z"
+    created: "2026-12-01T05:55:17.307424439Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 527dec5c760cb9238bd9d16a58007f46ae7ec89b9592cdd7e71ca6a93c59746f
@@ -5411,7 +5442,7 @@ entries:
     version: 0.63.0
   - apiVersion: v2
     appVersion: 0.62.2
-    created: "2026-11-30T23:52:06.137662892Z"
+    created: "2026-12-01T05:55:17.305457094Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 3cb2f14b7c522406a562e125ea5d2b9379e52a347ef5117890fdd008c0cd2206
@@ -5426,7 +5457,7 @@ entries:
     version: 0.62.2
   - apiVersion: v2
     appVersion: 0.62.1
-    created: "2026-11-30T23:52:06.135819134Z"
+    created: "2026-12-01T05:55:17.303556825Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: aece0a24eeb66b5c53e33ea0130359bec8d70ed615f65ade7da5b0e5eea60f8f
@@ -5441,7 +5472,7 @@ entries:
     version: 0.62.1
   - apiVersion: v2
     appVersion: 0.62.0
-    created: "2026-11-30T23:52:06.133919179Z"
+    created: "2026-12-01T05:55:17.30022083Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 03772e0bec6146a26ae76ac8705df3fd2d7de1f81343829a1db0dd24bf7d5c6d
@@ -5456,7 +5487,7 @@ entries:
     version: 0.62.0
   - apiVersion: v2
     appVersion: 0.61.0
-    created: "2026-11-30T23:52:06.131970113Z"
+    created: "2026-12-01T05:55:17.298448623Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 7d15852faf1cd428228c0eb0d0cd578342aa5966a9e2e51a32b154bc2da874c1
@@ -5471,7 +5502,7 @@ entries:
     version: 0.61.0
   - apiVersion: v2
     appVersion: 0.60.0
-    created: "2026-11-30T23:52:06.128975874Z"
+    created: "2026-12-01T05:55:17.296671916Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: d6d69da871e5cda182942d5fbc0d8d306991fc7b8a5fe3da9a63d05450d19c3b
@@ -5486,7 +5517,7 @@ entries:
     version: 0.60.0
   - apiVersion: v2
     appVersion: 0.59.1
-    created: "2026-11-30T23:52:06.12574562Z"
+    created: "2026-12-01T05:55:17.294781014Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 84c6b95cfe65e592402ea301ed148e68d3834a60f5832fce6fd9f07454eed047
@@ -5501,7 +5532,7 @@ entries:
     version: 0.59.1
   - apiVersion: v2
     appVersion: 0.59.0
-    created: "2026-11-30T23:52:06.123778168Z"
+    created: "2026-12-01T05:55:17.292600396Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 568f31062e2d4cb548c5180949cf64b37918eede01cc9a75860f426e031b868c
@@ -5516,7 +5547,7 @@ entries:
     version: 0.59.0
   - apiVersion: v2
     appVersion: 0.58.0
-    created: "2026-11-30T23:52:06.121639243Z"
+    created: "2026-12-01T05:55:17.288906378Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 624f5c73039265b7e7f2f7e34b3ea16c83ea83f7718bc12896b1e213b8ac2817
@@ -5531,7 +5562,7 @@ entries:
     version: 0.58.0
   - apiVersion: v2
     appVersion: 0.57.0
-    created: "2026-11-30T23:52:06.119314386Z"
+    created: "2026-12-01T05:55:17.286853711Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: ee9080109964f00b87d17a01e479fc3a6d2c8678a9642eb5f27ffe4e1fefc656
@@ -5546,7 +5577,7 @@ entries:
     version: 0.57.0
   - apiVersion: v2
     appVersion: 0.56.4
-    created: "2026-11-30T23:52:06.117374637Z"
+    created: "2026-12-01T05:55:17.284868844Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 5f4d329d2f7d1b49f1d413fb6002f12a20b6bca3271a9f9fb0e4243936e9c024
@@ -5561,7 +5592,7 @@ entries:
     version: 0.56.4
   - apiVersion: v2
     appVersion: 0.56.3
-    created: "2026-11-30T23:52:06.113801857Z"
+    created: "2026-12-01T05:55:17.282417667Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: f3af08208e0f1b420ad5c8506ed233ab528f60c794029f1290e07fa92f074ddb
@@ -5576,7 +5607,7 @@ entries:
     version: 0.56.3
   - apiVersion: v2
     appVersion: 0.56.2
-    created: "2026-11-30T23:52:06.111676968Z"
+    created: "2026-12-01T05:55:17.280484554Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: fa887a53a305beee2ef4ce7e718f239a40a05bbd5ef81f75f104010a98872a60
@@ -5591,7 +5622,7 @@ entries:
     version: 0.56.2
   - apiVersion: v2
     appVersion: 0.56.1
-    created: "2026-11-30T23:52:06.109608787Z"
+    created: "2026-12-01T05:55:17.277303543Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 56386b499d71f2d8efc6977b4a9ef9f5d5dc3131f054e551dee43053fb07e193
@@ -5606,7 +5637,7 @@ entries:
     version: 0.56.1
   - apiVersion: v2
     appVersion: 0.56.0
-    created: "2026-11-30T23:52:06.107446066Z"
+    created: "2026-12-01T05:55:17.275417871Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
       front of a main quader installation (quader serve --role bastion).
     digest: 6fd7da3d644f857c88331e17b2008447328227562f1d09dabc41d9e3b093abc6
@@ -5621,8 +5652,23 @@ entries:
     version: 0.56.0
   quader-docs:
   - apiVersion: v2
+    appVersion: 0.183.0
+    created: "2026-12-01T05:55:17.451325046Z"
+    description: The public documentation site of a quader release, served on its
+      own host apart from any installation (quader-docs, R-ARCH-039).
+    digest: 5bf0e551296b9185a60b2ffbded479e98534a21aa9a5374dba242e5481d0c81b
+    home: https://github.com/guided-traffic/quader
+    kubeVersion: '>=1.30.0-0'
+    name: quader-docs
+    sources:
+    - https://github.com/guided-traffic/quader
+    type: application
+    urls:
+    - https://guided-traffic.github.io/quader/quader-docs-0.183.0.tgz
+    version: 0.183.0
+  - apiVersion: v2
     appVersion: 0.182.8
-    created: "2026-11-30T23:52:06.296089849Z"
+    created: "2026-12-01T05:55:17.45044555Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 8a3b0ff5b33aee99f11d87b3ecae149e41a2c8e0bc81665530072ceb021a64c3
@@ -5637,7 +5683,7 @@ entries:
     version: 0.182.8
   - apiVersion: v2
     appVersion: 0.182.7
-    created: "2026-11-30T23:52:06.295318393Z"
+    created: "2026-12-01T05:55:17.449568477Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 3ba48818128e99a83d2108172569e1353fe8864b7161baad9d8540b490be8ad2
@@ -5652,7 +5698,7 @@ entries:
     version: 0.182.7
   - apiVersion: v2
     appVersion: 0.182.6
-    created: "2026-11-30T23:52:06.294296536Z"
+    created: "2026-12-01T05:55:17.448705312Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 007edef9eb0b2bbb47953043847e152a9a9afee7086a354179face25e7d312c2
@@ -5667,7 +5713,7 @@ entries:
     version: 0.182.6
   - apiVersion: v2
     appVersion: 0.182.5
-    created: "2026-11-30T23:52:06.291388479Z"
+    created: "2026-12-01T05:55:17.44773813Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: b10153da51eb908fd7990aaf7f7104f5090fed3ee1f3ecb99fe7711f3c252ed6
@@ -5682,7 +5728,7 @@ entries:
     version: 0.182.5
   - apiVersion: v2
     appVersion: 0.182.4
-    created: "2026-11-30T23:52:06.290365851Z"
+    created: "2026-12-01T05:55:17.446503915Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 2b79caa15e96bd70bcd019597d85f2d48184af3e0c2aa73b69cb5ac35f81c6cf
@@ -5697,7 +5743,7 @@ entries:
     version: 0.182.4
   - apiVersion: v2
     appVersion: 0.182.3
-    created: "2026-11-30T23:52:06.289086788Z"
+    created: "2026-12-01T05:55:17.444628242Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 2552cdbd3861f47c7c6c084eb7f3b0b01940c5bf5885d61b0e6f4b3c935f14c9
@@ -5712,7 +5758,7 @@ entries:
     version: 0.182.3
   - apiVersion: v2
     appVersion: 0.182.2
-    created: "2026-11-30T23:52:06.287827732Z"
+    created: "2026-12-01T05:55:17.442598709Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 74301ebfca36480816ce146f9326510e076aeb21d21c6b910971bbc2fd4fd8ee
@@ -5727,7 +5773,7 @@ entries:
     version: 0.182.2
   - apiVersion: v2
     appVersion: 0.182.1
-    created: "2026-11-30T23:52:06.286647486Z"
+    created: "2026-12-01T05:55:17.441618463Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 1618e03f0e67e697c9c3da86f2085ddc1eb14b200056e86c30e128d85d708eee
@@ -5742,7 +5788,7 @@ entries:
     version: 0.182.1
   - apiVersion: v2
     appVersion: 0.182.0
-    created: "2026-11-30T23:52:06.285707121Z"
+    created: "2026-12-01T05:55:17.44076244Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 4137412d01e0e8f78857c32be12c88ccc261bc8190d9ff462c8ac8aaa37897ed
@@ -5757,7 +5803,7 @@ entries:
     version: 0.182.0
   - apiVersion: v2
     appVersion: 0.181.0
-    created: "2026-11-30T23:52:06.284756538Z"
+    created: "2026-12-01T05:55:17.439779769Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: b3e05e70d446f9521b94de67f7d6fbbd4e5729b18c1f47f43432d0566a212350
@@ -5772,7 +5818,7 @@ entries:
     version: 0.181.0
   - apiVersion: v2
     appVersion: 0.180.3
-    created: "2026-11-30T23:52:06.282538283Z"
+    created: "2026-12-01T05:55:17.438867511Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 0f074d824af5eb73f1685205e4980d8f0ce94e39212c1ea1453a0bac274a075f
@@ -5787,7 +5833,7 @@ entries:
     version: 0.180.3
   - apiVersion: v2
     appVersion: 0.180.2
-    created: "2026-11-30T23:52:06.28154025Z"
+    created: "2026-12-01T05:55:17.437944402Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: d4b8554e8e5609ba944bb2d1a1b05096a8b90f45413c066053649134a3242a80
@@ -5802,7 +5848,7 @@ entries:
     version: 0.180.2
   - apiVersion: v2
     appVersion: 0.180.1
-    created: "2026-11-30T23:52:06.279910987Z"
+    created: "2026-12-01T05:55:17.437069224Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 873fd6947d58b622ba119c6e7136afce9ef68e3d9a9f7ffe372c465f576134ee
@@ -5817,7 +5863,7 @@ entries:
     version: 0.180.1
   - apiVersion: v2
     appVersion: 0.180.0
-    created: "2026-11-30T23:52:06.277230569Z"
+    created: "2026-12-01T05:55:17.436215175Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: ac13983b79c19d212974248a7b3e3e4814863df101e6ab305afc3784d22016d7
@@ -5832,7 +5878,7 @@ entries:
     version: 0.180.0
   - apiVersion: v2
     appVersion: 0.179.0
-    created: "2026-11-30T23:52:06.276191229Z"
+    created: "2026-12-01T05:55:17.435354283Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 9e961124ccb6fbf920ffdf70d9aed39c7730f5b9245c928729ad72e1fef9d8c6
@@ -5847,7 +5893,7 @@ entries:
     version: 0.179.0
   - apiVersion: v2
     appVersion: 0.178.0
-    created: "2026-11-30T23:52:06.275272064Z"
+    created: "2026-12-01T05:55:17.434507799Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 08be41da2f88ee2fab0eb0734184126160ff4f78350bf692040b937fc7d1b1e7
@@ -5862,7 +5908,7 @@ entries:
     version: 0.178.0
   - apiVersion: v2
     appVersion: 0.177.0
-    created: "2026-11-30T23:52:06.274273621Z"
+    created: "2026-12-01T05:55:17.433611309Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: b0b1c7bbe553981d7b5175221aeacb30abf2b28b28ef92296b89c9edbdec7675
@@ -5877,7 +5923,7 @@ entries:
     version: 0.177.0
   - apiVersion: v2
     appVersion: 0.176.0
-    created: "2026-11-30T23:52:06.272977806Z"
+    created: "2026-12-01T05:55:17.432747162Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: 6d23c97bbc9e6994bc156ef4840cb7f5fb516e1831c4b587e4c845f198d5b611
@@ -5892,7 +5938,7 @@ entries:
     version: 0.176.0
   - apiVersion: v2
     appVersion: 0.175.0
-    created: "2026-11-30T23:52:06.271852803Z"
+    created: "2026-12-01T05:55:17.430436109Z"
     description: The public documentation site of a quader release, served on its
       own host apart from any installation (quader-docs, R-ARCH-039).
     digest: c14a2396470f6186c2a74e061d32421e596df6d9468ffbff5552d1c664db7fb6
@@ -5905,4 +5951,4 @@ entries:
     urls:
     - https://guided-traffic.github.io/quader/quader-docs-0.175.0.tgz
     version: 0.175.0
-generated: "2026-11-30T23:52:04.472804009Z"
+generated: "2026-12-01T05:55:15.728733538Z"
