@@ -738,6 +738,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     zeigen. Die Bilder sollen pro öffentliches Image und Scanzeitpunkt so gerendert werden, dass dafür beim Ausliefern nicht
     jedes mal viel Rechenzeit gebraucht wird." Passed to the research; the designs are shown to him in a page before anything
     is built.
+  - **The three researches are done** (`.dev/research/post-beta/f1-bastion-fill-bound.md`, `f2-unlisted-generic-files.md`,
+    `f3-status-badges.md`); each ends in a recommendation, at most three questions for the owner and a cut into packages. They
+    are put to him one at a time after the open questions. Read from the code by the first: a caller without a credential
+    through a Bastion already makes no remote fetch anything (Q-BAS-531 of 2026-11-28); open is the caller with a token. By the
+    third: no signal of the vulnerability results wakes the Bastion's catalogue builder, so a finished scan reaches a Bastion's
+    pages with the hourly run only (not observed running; a finding to confirm when the function is built).
+  - **The status pictures are shown to him (10:00):** four designs, each in every state on a white and on a dark ground, in a
+    private page of his; he answers with a letter. The development agent's favourite is the field with the grade's crest.
+  - **H-2459 is asked** (a start check that the database's collation is `C`, his own database has it); no answer yet.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
