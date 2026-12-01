@@ -137,6 +137,59 @@ func (q *Queries) FileLinkRevoke(ctx context.Context, arg FileLinkRevokeParams) 
 	return items, nil
 }
 
+const fileLinkRevokeBySecret = `-- name: FileLinkRevokeBySecret :many
+UPDATE file_link l
+   SET revoked_at = now(), revoked_reason = 'revoked', sealed_secret = NULL, revoked_by = NULLIF($1::text, '')::uuid
+  FROM repositories r JOIN project p ON p.id = r.project_id
+ WHERE l.secret_sha256 = $2::bytea AND l.revoked_at IS NULL AND r.id = l.repository_id
+RETURNING l.id::text AS id, l.path, p.key AS project_key, r.key AS repository_key,
+          COALESCE((SELECT cp.kind FROM principal cp WHERE cp.id = l.created_by), '')::text AS created_by_kind,
+          COALESCE((SELECT cp.name FROM principal cp WHERE cp.id = l.created_by), '')::text AS created_by_name
+`
+
+type FileLinkRevokeBySecretParams struct {
+	RevokedBy    string
+	SecretSha256 []byte
+}
+
+type FileLinkRevokeBySecretRow struct {
+	ID            string
+	Path          string
+	ProjectKey    string
+	RepositoryKey string
+	CreatedByKind string
+	CreatedByName string
+}
+
+// Revokes the live link of a value handed in at the revocation of a token by its value (R-AUTH-029): whoever found it somewhere. The
+// reason stays revoked; the event names the leak. A revoked or unknown value touches nothing.
+func (q *Queries) FileLinkRevokeBySecret(ctx context.Context, arg FileLinkRevokeBySecretParams) ([]FileLinkRevokeBySecretRow, error) {
+	rows, err := q.db.Query(ctx, fileLinkRevokeBySecret, arg.RevokedBy, arg.SecretSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FileLinkRevokeBySecretRow{}
+	for rows.Next() {
+		var i FileLinkRevokeBySecretRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.ProjectKey,
+			&i.RepositoryKey,
+			&i.CreatedByKind,
+			&i.CreatedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fileLinkSealedSecret = `-- name: FileLinkSealedSecret :many
 SELECT COALESCE(sealed_secret, '')::text AS sealed_secret FROM file_link
  WHERE repository_id = $1::bigint AND id = $2::text::uuid AND revoked_at IS NULL

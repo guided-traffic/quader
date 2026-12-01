@@ -2802,6 +2802,10 @@ already rotated value revoke the live successor; that is deliberate. Its rules:
 - The response does not reveal whether the token existed, except to administrators.
 - It is rate-limited per R-AUTH-038.
 - The reason is recorded as `leaked`, together with the caller's address.
+- A link to one stored file (`qdr_lnk_`, [storage.md](storage.md) R-STOR-112) is taken the same way: its live link is revoked for
+  good, `file.link.revoked` records the reason `leaked` with the caller and its address (journaled, so a Bastion drops it within one
+  feed poll), and an administrator receives its ID and its creator. A link has no rotation, so there is no cascade
+  ([Q-STOR-541](storage.md#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is)).
 
 **Common rules:**
 
@@ -2842,6 +2846,9 @@ already rotated value revoke the live successor; that is deliberate. Its rules:
 
 Acceptance criteria:
 
+- A link handed in is revoked with the event's reason `leaked`, journaled as a revoke; again or unknown it changes nothing (unit,
+  `internal/filelinks`, `TestR_AUTH_029_ALeakedLinkIsRevokedByItsValue`, milliseconds; against PostgreSQL in
+  `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`).
 - `curl -X POST -d '{"token":"'$PAT'"}' https://quader.test/api/v1/tokens/revoke` without
   credentials answers 202. `npm whoami` with `$PAT` gets 401 within 2 s. The audit trail shows
   `token.revoked` with reason `leaked`.

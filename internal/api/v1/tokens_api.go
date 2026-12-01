@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -16,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -715,10 +717,6 @@ func (s *Server) RevokeServiceAccountTokens(w http.ResponseWriter, r *http.Reque
 // Q-AUTH-6). It is open to unauthenticated callers; the answer reveals nothing
 // about the token except to an administrator.
 func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
-	if s.o.Auth.Tokens == nil {
-		httpserver.Problem(w, r, unavailable("The token service"))
-		return
-	}
 	if l := s.o.Auth.TokenRevocations; l != nil {
 		if ok, retry := l.Allow(r.Context(), auth.AddressBucket(httpserver.InfoFrom(r.Context()).Client.String())); !ok {
 			httpserver.Problem(w, r, errs.E(errs.RateLimited, errs.CodeRateLimited,
@@ -732,6 +730,14 @@ func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if typ, err := token.Check(in.Token); err == nil && typ == token.TypeLNK {
+		s.revokeLeakedLink(w, r, in.Token)
+		return
+	}
+	if s.o.Auth.Tokens == nil {
+		httpserver.Problem(w, r, unavailable("The token service"))
+		return
+	}
 	res, err := s.o.Auth.Tokens.RevokeByValue(ctx, s.caller(r), in.Token)
 	if errors.Is(err, token.ErrMalformed) {
 		httpserver.Problem(w, r, malformed("/token", "syntax", "the value is not a Quader token", nil))
@@ -750,6 +756,33 @@ func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			writeJSON(w, r, http.StatusOK, gen.RevokedToken{Id: uuidOf(res.ID), Owner: res.Owner})
+			return
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// revokeLeakedLink is the revocation by value of a link to one stored file (R-AUTH-029, storage.md R-STOR-112): whoever found it
+// somewhere hands it in as a leaked token, and the link is revoked for good with file.link.revoked of the reason leaked, journaled, so a
+// Bastion drops it within one feed poll. The answer is a token's: 202 to everyone, 200 with the link's ID and its creator to an
+// administrator, and the 202 of an unknown value to everyone but an administrator, who learns that nothing was revoked by a 202 too.
+func (s *Server) revokeLeakedLink(w http.ResponseWriter, r *http.Request, raw string) {
+	if s.o.FileLinks == nil {
+		httpserver.Problem(w, r, unavailable("The links of files"))
+		return
+	}
+	ctx := r.Context()
+	c := filelinks.Caller{Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: auditSource(r), Endpoint: edge.SubjectFrom(r).Endpoint}
+	l, found, err := s.o.FileLinks.RevokeLeaked(ctx, c, raw)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	if found {
+		if admin, err := s.holds(ctx, "role:admin"); err == nil && admin {
+			owner := token.Owner{Kind: l.Creator, Name: l.CreatorName}.Ref()
+			writeJSON(w, r, http.StatusOK, gen.RevokedToken{Id: uuidOf(l.ID), Owner: owner})
 			return
 		}
 	}

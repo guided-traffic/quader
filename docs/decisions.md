@@ -13502,10 +13502,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-252 questions on [spec/storage.md](spec/storage.md).
+254 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 252 questions</summary>
+<summary>Q-STOR: 254 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13761,6 +13761,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-538](spec/storage.md#q-stor-538--links-exist-for-the-stored-files-of-local-repositories-not-for-images) | Links exist for the stored files of local repositories, not for images | Decided by the development agent | — | — |
 | [Q-STOR-539](spec/storage.md#q-stor-539--not-there-expiry-folders-versions-a-budget-a-landing-page) | Not there: expiry, folders, versions, a budget, a landing page | Decided by the development agent | — | — |
 | [Q-STOR-540](spec/storage.md#q-stor-540--a-link-is-looked-up-per-request) | A link is looked up per request | Decided by the development agent | — | — |
+| [Q-STOR-541](spec/storage.md#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is) | A leaked link is handed in where a leaked token is | Decided by the development agent | — | — |
+| [Q-STOR-542](spec/storage.md#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address) | A link that opened its file recently passes a throttled address | Decided by the development agent | — | — |
 
 </details>
 

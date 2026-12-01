@@ -6182,8 +6182,10 @@ revocation of a removed file's links in [items/delete.go](../../internal/items/d
   for any base URL), list a file's or a repository's links (state `active`, `revoked`, `fileDeleted`, who created and revoked, downloads,
   last use; never the link), show one again (a live one with `url` and `address`), revoke one (`204`). A link the caller may not manage is
   the `404` of a missing one.
+- **A leaked link** is revoked by whoever finds it at the revocation of a token by its value, `POST /api/v1/tokens/revoke`, without a
+  credential ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-029, [Q-STOR-541](#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is)).
 - **Events** ([operations-and-observability.md](operations-and-observability.md) R-OPS-016): `file.link.created`, and `file.link.revoked`
-  for a publisher's revoke and for a file's delete, journaled with the links' IDs, so that a restore revokes them again (R-HA-054) and a
+  for a publisher's revoke, for a link handed in as leaked (reason `leaked`) and for a file's delete, journaled with the links' IDs, so that a restore revokes them again (R-HA-054) and a
   Bastion's feed drops them as tokens ([bastion.md](bastion.md) R-BAS-015). No event, list or log line names the link itself.
 - **Not there** ([Q-STOR-539](#q-stor-539--not-there-expiry-folders-versions-a-budget-a-landing-page)): an expiry, a link to a folder or a
   version, a budget per link, a landing page. Each can come later without changing the address.
@@ -6201,7 +6203,8 @@ Acceptance criteria:
   `TestR_BAS_015_TheMappingTableOfTheFeed`, microseconds).
 - Against PostgreSQL through the HTTP stack: a link to a file of a private repository answers anonymous `curl`, an overwrite serves the new
   bytes, the link is shown again, a revoke and the file's delete end it with the refusal of an unknown link, a new upload to the path opens
-  nothing of it, both revocations are recorded with their journal entry and the list shows both states (integration, `test/integration/files`;
+  nothing of it, a link handed in anonymously at `POST /api/v1/tokens/revoke` is refused after with the event's reason `leaked`, the
+  revocations are recorded with their journal entry and the list shows both states (integration, `test/integration/files`;
   `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`, about 3 s with the stack's start, bytes).
 
 ### R-STOR-113 · The link route answers its file, and every refusal alike
@@ -6217,7 +6220,9 @@ Priority: **P1** · Covers: quader-only
 - **The lookup.** The link's checksum is checked without a statement; a well-formed one costs one indexed statement by its SHA-256 per
   request, with no cache per replica ([Q-STOR-540](#q-stor-540--a-link-is-looked-up-per-request)), so a revocation ends it at its commit.
   A malformed link and one the lookup does not know (unknown, revoked, its file gone) count as a failed credential of the client address
-  (R-AUTH-038, `auth.credential_failures`); an address in that timeout is answered `429` without a lookup.
+  (R-AUTH-038, `auth.credential_failures`); an address in that timeout is answered `429` without a lookup, unless the link opened its
+  file on any replica within `auth.rate_limit.recent_token_window` (the tokens' marker in Valkey): then it is looked up as before, so the
+  people behind one address keep the links that work while one of them guesses ([Q-STOR-542](#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address)).
 - **The subject.** A link that opens its file is the link subject ([authorization.md](authorization.md) R-AUTHZ-044): read of that one file
   and nothing else, under the endpoint's exposure and a Bastion's distribution. The name after the link must be the file's own name. The
   file is then resolved and served as a `GET` of `/files/` would be: the repository's patterns, the format's serve-time check, the malware
@@ -6247,6 +6252,9 @@ Acceptance criteria:
   downloads are counted per link (unit, `internal/filelinks`; `TestR_STOR_113_EveryLinkThatOpensNothingIsRefusedAlikeAndCounted`,
   `TestR_STOR_113_TheDownloadsOfALinkAreCountedForItsPublisher`, milliseconds).
 - The scrubber redacts a link in a path and keeps its hint (unit, `internal/observability`; `TestR_STOR_113_ALinkInAPathIsRedacted`).
+- A link that opened its file is marked and passes a throttled address with its lookup; an unseen one is refused before it, a marked one
+  revoked since by the lookup (unit, `internal/filelinks`; `TestR_STOR_113_ALinkThatOpenedItsFileRecentlyPassesAThrottledAddress`,
+  milliseconds).
 
 ## Retention and cleanup
 
@@ -11931,6 +11939,26 @@ A token's validation answers from a replica's cache under the freshness gate (R-
 request instead: a download costs statements anyway (the item's lookup), and with no cache a revoke and a file's delete end the link on
 every replica at their commit, with no journal replay or change area to keep caches in step. **Applied in the spec:** R-STOR-113.
 
+
+### Q-STOR-541 · A leaked link is handed in where a leaked token is
+
+Status: **Decided by the development agent** (2026-12-01), on the brief of the links' second part.
+
+A link is a token of the type `lnk` (R-AUTH-022), and the pattern secret scanners know for Quader tokens finds it. Options: a revocation
+of its own for links; the revocation of a token by its value (`POST /api/v1/tokens/revoke`), which scanners and finders already call.
+Chosen: **the token's**: the same address, rate limit and answers (`202`, `200` with the ID and the creator to an administrator). The row's
+reason stays `revoked`, so the publisher's list shows the link as revoked; the event's reason is `leaked`, with the caller and its address,
+and its journal entry replays as a revoke. **Applied in the spec:** R-STOR-112, R-AUTH-029.
+
+### Q-STOR-542 · A link that opened its file recently passes a throttled address
+
+Status: **Decided by the development agent** (2026-12-01), narrowing [H-2490](../security/file-links.md#h-2490--a-link-not-used-recently-from-an-address-in-the-failed-credential-timeout-is-refused).
+
+A token a replica holds in its cache, or that the marker of R-AUTH-038 names, passes an address in the failed-credential timeout; a link
+is looked up per request (Q-STOR-540), so before this every link from a throttled address answered `429`. Options: a cache of links per
+replica (gives up the revoke at its commit); the tokens' marker in Valkey for `recent_token_window` (10 minutes by default). Chosen: **the
+marker**, written when a link opens its file and read only when the address is throttled; the link is still looked up, so a revoke ends it
+at its commit. A guesser gains nothing: a marker is set only by a link that opened a file. **Applied in the spec:** R-STOR-113.
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks

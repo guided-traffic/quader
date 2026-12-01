@@ -24,7 +24,8 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 
 | Channel | What holds it |
 |---|---|
-| Guessing | 2²³² values. A value that fails the checksum is refused without a statement; a well-formed wrong one costs one indexed statement and counts as a failed credential of the address (`auth.credential_failures`, R-AUTH-038): after the limit the address is answered `429` without a lookup |
+| Guessing | 2²³² values. A value that fails the checksum is refused without a statement; a well-formed wrong one costs one indexed statement and counts as a failed credential of the address (`auth.credential_failures`, R-AUTH-038): after the limit the address is answered `429` without a lookup, except for a link that opened its file within the marker's window (H-2490) |
+| A leak | Whoever finds a link hands it in at `POST /api/v1/tokens/revoke`, where secret scanners hand in tokens; it is revoked at the commit and the event names the reason `leaked` with the finder's address ([Q-STOR-541](../spec/storage.md#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is)) |
 | Existence oracles | One answer for every refusal: the `404 not_found` of a missing resource with the route's headers and the `instance` `/files/-/` ([Q-STOR-537](../spec/storage.md#q-stor-537--every-refusal-of-a-link-is-one-answer)). The address names no project and no repository, so the timing of an unknown repository key (H-155) does not reach it. An unknown, a revoked and a deleted file's link cost the same one statement; a refusal after a live link costs more (H-2489) |
 | `Referer` | `Referrer-Policy: no-referrer` on every answer; the file is an attachment under the sandbox policy, so no page at the address loads anything |
 | Shared caches and search engines | `Cache-Control: private, no-store` and `X-Robots-Tag: noindex` on every answer, the refusals included, at the main installation and at a Bastion |
@@ -41,7 +42,7 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
  GET /files/-/qdr_lnk_…/x.msi
    │ stage: checksum ──bad──▶ link subject without a file, failure counted
    │        endpoint accepts lnk? ──no──▶ the same
-   │        address throttled? ──yes──▶ 429, no lookup
+   │        address throttled and the link not marked recently? ──yes──▶ 429, no lookup
    │        one statement by SHA-256 ──unknown/revoked/gone──▶ the same, failure counted
    ├─ route: name is the file's? ──no──▶ 404
    ├─ decision: exposure, distribution, the link's one file ──no──▶ 404
@@ -77,12 +78,14 @@ or a gate refuse costs the file's lookup and the gates' work besides, so its hol
 link opens nothing" by the time of the answer. He learns only that his own link is live, which a successful download would tell him later.
 What makes it real: a holder who must not learn that a publisher's file is held by a gate (a malware find).
 
-### H-2490 · A live link from an address in the failed-credential timeout is refused too
+### H-2490 · A link not used recently from an address in the failed-credential timeout is refused
 
-Component: the throttle of R-AUTH-038 on the link route. Subject: every holder behind a shared address. Live. A token that a replica holds
-in its cache passes a throttled address; a link is looked up per request ([Q-STOR-540](../spec/storage.md#q-stor-540--a-link-is-looked-up-per-request)),
-so once an address passed `auth.rate_limit.failures_per_address` failed credentials in a minute (300 by default; wrong links and wrong tokens
-alike), every link from it answers `429` for the rest of the window. What makes it real: many people behind one NAT, one of whom guesses.
+Component: the throttle of R-AUTH-038 on the link route. Subject: every holder behind a shared address. Live, narrowed on 2026-12-01
+([Q-STOR-542](../spec/storage.md#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address)). Once an address passed
+`auth.rate_limit.failures_per_address` failed credentials in a minute (300 by default; wrong links and wrong tokens alike), a link from it
+is looked up only if it opened its file within `auth.rate_limit.recent_token_window` (10 minutes by default) on any replica; every other
+link answers `429` for the rest of the window, and without Valkey the marker is not kept. What makes it real: many people behind one NAT,
+one of whom guesses, and a link none of them used in the last ten minutes.
 
 ### H-2498 · The publisher sees how often a link was used, not by whom
 

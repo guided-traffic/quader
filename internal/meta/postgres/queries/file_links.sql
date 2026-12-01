@@ -47,6 +47,17 @@ UPDATE file_link
  WHERE repository_id = sqlc.arg(repository_id)::bigint AND id = sqlc.arg(id)::text::uuid AND revoked_at IS NULL
 RETURNING id::text AS id, path, hint;
 
+-- name: FileLinkRevokeBySecret :many
+-- Revokes the live link of a value handed in at the revocation of a token by its value (R-AUTH-029): whoever found it somewhere. The
+-- reason stays revoked; the event names the leak. A revoked or unknown value touches nothing.
+UPDATE file_link l
+   SET revoked_at = now(), revoked_reason = 'revoked', sealed_secret = NULL, revoked_by = NULLIF(sqlc.arg(revoked_by)::text, '')::uuid
+  FROM repositories r JOIN project p ON p.id = r.project_id
+ WHERE l.secret_sha256 = sqlc.arg(secret_sha256)::bytea AND l.revoked_at IS NULL AND r.id = l.repository_id
+RETURNING l.id::text AS id, l.path, p.key AS project_key, r.key AS repository_key,
+          COALESCE((SELECT cp.kind FROM principal cp WHERE cp.id = l.created_by), '')::text AS created_by_kind,
+          COALESCE((SELECT cp.name FROM principal cp WHERE cp.id = l.created_by), '')::text AS created_by_name;
+
 -- name: FileLinksRevokeItems :many
 -- The links of the files a removal took (R-STOR-018): revoked for good in the removing transaction, so that a later upload to the path
 -- opens none of them.

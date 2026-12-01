@@ -13,10 +13,11 @@ import (
 // stage resolves a link from the path of its route; the management API creates, lists, shows and revokes them (R-API-088), /files/
 // counts their downloads, and the item store revokes a removed file's links in the removing transaction (internal/items).
 
-// newFileLinks builds the links' service on the database, the audit recorder and the key ring that seals their secrets (R-ARCH-021).
+// newFileLinks builds the links' service on the database, the audit recorder, the key ring that seals their secrets (R-ARCH-021) and the
+// tokens' marker of recently validated credentials (R-AUTH-038).
 // A replica without a ring (an area built alone in a test) resolves links and creates none.
-func newFileLinks(in infra) *filelinks.Service {
-	o := filelinks.Options{Store: filelinks.NewPG(in.db, in.rec)}
+func newFileLinks(in infra, recent token.RecentTokens) *filelinks.Service {
+	o := filelinks.Options{Store: filelinks.NewPG(in.db, in.rec), Recent: recent}
 	if in.ring != nil {
 		o.Ring = in.ring
 	}

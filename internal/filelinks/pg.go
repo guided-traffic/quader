@@ -161,6 +161,26 @@ func (s *PG) Revoke(ctx context.Context, repoID int64, id, by string, ev func(pa
 	return revoked, err
 }
 
+// RevokeBySecret implements [Store].
+func (s *PG) RevokeBySecret(ctx context.Context, hash [32]byte, by string, ev func(Leaked) audit.Event) (Leaked, bool, error) {
+	var out Leaked
+	found := false
+	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
+		rows, err := qs.FileLinkRevokeBySecret(ctx, q.FileLinkRevokeBySecretParams{SecretSha256: hash[:], RevokedBy: by})
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		r := rows[0]
+		found = true
+		out = Leaked{
+			ID: r.ID, Repo: qname.Repo{Project: r.ProjectKey, Key: r.RepositoryKey}, Path: r.Path,
+			Creator: principal.KindFromRow(r.CreatedByKind, false), CreatorName: r.CreatedByName,
+		}
+		return s.rec.RecordTx(ctx, tx, ev(out))
+	})
+	return out, found, err
+}
+
 // NoteUses implements [Store].
 func (s *PG) NoteUses(ctx context.Context, uses []Use) error {
 	type entry struct {

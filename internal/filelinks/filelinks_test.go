@@ -56,6 +56,18 @@ func (f *fakeStore) BySecret(_ context.Context, hash [32]byte) (Found, bool, err
 	return Found{}, false, nil
 }
 
+func (f *fakeStore) RevokeBySecret(_ context.Context, hash [32]byte, _ string, ev func(Leaked) audit.Event) (Leaked, bool, error) {
+	for _, r := range f.rows {
+		if _, revoked := f.revoked[r.ID]; r.Hash == hash && !revoked {
+			f.revoked[r.ID] = ReasonRevoked
+			l := Leaked{ID: r.ID, Repo: qname.Repo{Project: "web", Key: "generic-local"}, Path: r.Path, Creator: "user", CreatorName: "alice"}
+			f.events = append(f.events, ev(l))
+			return l, true, nil
+		}
+	}
+	return Leaked{}, false, nil
+}
+
 func (f *fakeStore) List(_ context.Context, repoID int64, path, id string, _ int) ([]Link, error) {
 	var out []Link
 	for _, r := range f.rows {

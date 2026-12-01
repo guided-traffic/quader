@@ -150,16 +150,27 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	}
 	same("the deleted file's link after a new upload", a.get("", second["address"].(string)))
 
+	// R-AUTH-029: whoever finds a link hands it in at the revocation of a token by its value, without a credential.
+	leaked := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil).json(t)
+	leakedSecret := strings.TrimSuffix(strings.TrimPrefix(leaked["address"].(string), "/files/-/"), "/x.bin")
+	for i := 0; i < 2; i++ {
+		if res := a.postJSON("", "/api/v1/tokens/revoke", map[string]any{"token": leakedSecret}); res.status != http.StatusAccepted {
+			t.Fatalf("hand in the leaked link (%d): %d %s", i, res.status, res.body)
+		}
+	}
+	same("a leaked link", a.get("", leaked["address"].(string)))
+
 	revoked := a.rec.ofType(audit.EventFileLinkRevoked)
-	if len(revoked) != 2 || revoked[0].Reason != filelinks.ReasonRevoked || revoked[1].Reason != filelinks.ReasonFileDeleted || len(revoked[1].Journal) == 0 {
+	if len(revoked) != 3 || revoked[0].Reason != filelinks.ReasonRevoked || revoked[1].Reason != filelinks.ReasonFileDeleted || len(revoked[1].Journal) == 0 ||
+		revoked[2].Reason != filelinks.ReasonLeaked || revoked[2].Actor.Kind != "anonymous" || revoked[2].Source.ClientAddr == "" {
 		t.Fatalf("revocation events %+v", revoked)
 	}
 	list := a.get("maint", links+"?path=tools/x.bin").json(t)["items"].([]any)
-	states := map[string]bool{}
+	states := map[string]int{}
 	for _, it := range list {
-		states[it.(map[string]any)["state"].(string)] = true
+		states[it.(map[string]any)["state"].(string)]++
 	}
-	if len(list) != 2 || !states["revoked"] || !states["fileDeleted"] {
+	if len(list) != 3 || states["revoked"] != 2 || states["fileDeleted"] != 1 {
 		t.Fatalf("list %v", list)
 	}
 }

@@ -46,6 +46,9 @@ const Route = "/files/-/"
 const (
 	ReasonRevoked     = "revoked"
 	ReasonFileDeleted = "file_deleted"
+	// ReasonLeaked is the event's reason of a link revoked by its value (R-AUTH-029); its row's reason is revoked, and a restore
+	// replays the journal's leaked as revoked.
+	ReasonLeaked = "leaked"
 )
 
 // MaxListed bounds one list of links: a repository's links are listed newest first up to this many (R-API-088).
@@ -123,6 +126,33 @@ type Store interface {
 	Revoke(ctx context.Context, repoID int64, id, by string, ev func(path string) audit.Event) (bool, error)
 	// NoteUses adds the counted downloads to their links.
 	NoteUses(ctx context.Context, uses []Use) error
+	// RevokeBySecret revokes the live link of a secret's SHA-256 and records the event ev returns for it; false when no live link has it.
+	RevokeBySecret(ctx context.Context, hash [32]byte, by string, ev func(Leaked) audit.Event) (Leaked, bool, error)
+}
+
+// Leaked is a link revoked by its value (R-AUTH-029): its ID, its file and who created it, for the answer an administrator receives.
+type Leaked struct {
+	ID          string
+	Repo        qname.Repo
+	Path        string
+	Creator     principal.Kind
+	CreatorName string
+}
+
+// RevokeLeaked revokes a link by its value, for whoever found it somewhere (R-AUTH-029, the revocation of a token by its value): the
+// link that has the value's SHA-256 is revoked for good and file.link.revoked records the reason leaked with the caller and its address,
+// journaled, so a Bastion drops it within one feed poll. A value that names no live link changes nothing; found says which, for an
+// administrator's answer only.
+func (s *Service) RevokeLeaked(ctx context.Context, c Caller, raw string) (Leaked, bool, error) {
+	if s.o.Store == nil {
+		return Leaked{}, false, unavailable()
+	}
+	if typ, err := token.Check(raw); err != nil || typ != token.TypeLNK {
+		return Leaked{}, false, token.ErrMalformed
+	}
+	return s.o.Store.RevokeBySecret(ctx, token.Hash(raw), principal.IDOrEmpty(c.Actor.ID), func(l Leaked) audit.Event {
+		return RevokedEvent(c.Actor, c.Source, c.Endpoint, l.Repo, l.Path, ReasonLeaked, []string{l.ID})
+	})
 }
 
 // Options configure [New].
@@ -130,6 +160,10 @@ type Options struct {
 	Store Store
 	// Ring seals the secret of a new link and opens it for the publisher (R-ARCH-021).
 	Ring Sealer
+	// Recent is the marker of credentials validated recently, the tokens' (R-AUTH-038): a link that opened its file within
+	// auth.rate_limit.recent_token_window is looked up while its address is throttled, so the people behind one address keep the
+	// links that work when one of them guesses (H-2490). Nil marks nothing.
+	Recent token.RecentTokens
 	// Now is the clock of the counted downloads; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -300,8 +334,11 @@ func (s *Service) event(c Caller, repo qname.Repo, typ, id, path string, d map[s
 // ResolveLink is the lookup of the link route (R-STOR-113): the link by the SHA-256 of its secret, with the file it opens. An address
 // in the failed-credential timeout is refused before the lookup (R-AUTH-038); an unknown link, a revoked one and one whose file is gone
 // are token.ErrUnknown, token.ErrRevoked and token.ErrUnknown, each counted as a failed credential of the address.
+//
+// A link that opened its file on any replica within the marker's window passes a throttled address as a token the replica holds does
+// (R-AUTH-038): it is still looked up, so a revoke ends it at its commit; only the throttle's refusal before the lookup is lifted.
 func (s *Service) ResolveLink(ctx context.Context, hash [32]byte, req token.Request) (Found, error) {
-	if req.Throttle != nil && req.Throttle.Exceeded(ctx) {
+	if req.Throttle != nil && req.Throttle.Exceeded(ctx) && (s.o.Recent == nil || !s.o.Recent.Seen(ctx, hash[:])) {
 		return Found{}, &token.ThrottledError{RetryAfter: req.RetryAfter}
 	}
 	if s.o.Store == nil {
@@ -324,6 +361,11 @@ func (s *Service) ResolveLink(ctx context.Context, hash [32]byte, req token.Requ
 		return fail(token.ErrRevoked)
 	case f.Path == "":
 		return fail(token.ErrUnknown) // the file is gone by a removal that did not revoke (a generated file)
+	}
+	if s.o.Recent != nil {
+		if err := s.o.Recent.Mark(ctx, hash[:]); err != nil {
+			s.o.Log.Debug("link marker not written", "err", err)
+		}
 	}
 	return f, nil
 }
