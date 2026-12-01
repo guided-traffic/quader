@@ -37,6 +37,14 @@ func DataErrorCode(err error) (string, bool) {
 	return "", false
 }
 
+// IsMissingPartition reports an insert into audit_event whose row falls into no partition: a check violation (23514) that
+// names the table and no constraint, which is how PostgreSQL reports a row its partitions do not cover. A violated CHECK
+// constraint names the constraint. Creating the partition fixes it, so the audit writer tells it apart from [IsDataError].
+func IsMissingPartition(err error) bool {
+	var pe *pgconn.PgError
+	return errors.As(err, &pe) && pe.Code == "23514" && pe.ConstraintName == "" && pe.TableName == "audit_event"
+}
+
 // ForgedValueErrorCode is the SQLSTATE of a failure that a value of a journal entry can cause and a handler without a fault
 // cannot: a data exception (class 22), a program limit exceeded (class 54), not_null_violation (23502) or check_violation
 // (23514). A unique (23505) or foreign-key (23503) violation is not one: it means the handler's statements disagree with the

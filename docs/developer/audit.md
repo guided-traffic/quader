@@ -264,6 +264,7 @@ open while `live()` reads the rows shown again; `?group=<id>` lists one row's ev
 |---|---|---|
 | `quader migrate up` | writes `audit.retention_days` into `audit_policy` when it differs, then calls `audit_maintain_partitions()` | `postgres.syncAuditPolicy`, `MigrateOptions.AuditRetentionDays` |
 | start-up step 4 (`bootstrap`) | `Store.Prepare`: reconcile the retention (warn, naming `quader migrate`, when the runtime role may not write it), call the function, require the current and next month's partitions; retries with backoff while it fails, so the replica stays unready | `App.wireAudit` |
+| every audit writer, hourly and after an insert met a missing partition | `Store.KeepPartitions`: calls the function only when the current or the next month is missing, and warns naming `audit-retention`; an async batch is then written once more | `Writer.keepPartitions` ([async.go](../../internal/audit/async.go)) |
 | the `audit-retention` task | calls `Store.Maintain` daily (`a.auditStore`) | `App.registerAuditJobs` (R-OPS-019) |
 | a restore | `audit_create_partitions(from, to)` as the schema owner | the restore Job (M5) |
 

@@ -274,6 +274,27 @@ func (s *Store) PartitionsReady(ctx context.Context) (bool, error) {
 	return n == 2, err
 }
 
+// KeepPartitions calls audit_maintain_partitions() when the partitions of the current or the next month are missing, and
+// reports whether it had to. It is what every audit writer does by itself between the runs of the audit-retention task
+// (R-OPS-015), so an insert never meets a missing partition while a replica runs, whatever the scheduler does. A call that
+// leaves them missing (another caller held the policy row past the lock timeout) is an error; the writer tries again.
+func (s *Store) KeepPartitions(ctx context.Context) (created bool, err error) {
+	if ok, err := s.PartitionsReady(ctx); err != nil || ok {
+		return false, err
+	}
+	if err := s.Maintain(ctx); err != nil {
+		return false, fmt.Errorf("audit_maintain_partitions: %w", err)
+	}
+	ok, err := s.PartitionsReady(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return false, errors.New("the audit partitions of the current and the next month do not exist yet")
+	}
+	return true, nil
+}
+
 // Prepare is start-up step 4 (R-ARCH-024): it reconciles the retention (see
 // SyncRetention), calls audit_maintain_partitions() and fails unless the
 // partitions of the current and the next month exist afterwards, because an

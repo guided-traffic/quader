@@ -120,3 +120,61 @@ func TestR_OPS_015_MigrateWritesTheRetentionOnEveryRunAndAppliesIt(t *testing.T)
 		t.Fatalf("retention 30: stored %d, partitions %d (want 30 and 4)", stored(), partitions(t, e))
 	}
 }
+
+// TestR_OPS_015_AWriterCreatesTheMissingPartitionOfItsEventAndStoresIt: the partitions of this month and the next are gone, as
+// after months without the audit-retention task and without a restart. The runtime role's writer meets PostgreSQL's refusal
+// (23514, no partition for the row), creates the partitions through audit_maintain_partitions() and stores the event instead
+// of dropping it, and says so in its log. Integration tier, about 1 s (the database's migration); one event.
+func TestR_OPS_015_AWriterCreatesTheMissingPartitionOfItsEventAndStoresIt(t *testing.T) {
+	e := newEnv(t)
+	mustExec(t, e.admin, "DROP TABLE quader.audit_event_"+currentMonth(t, e))
+	mustExec(t, e.admin, `DO $$ BEGIN EXECUTE format('DROP TABLE quader.audit_event_%s',
+		to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month', 'YYYYMM')); END $$`)
+	_, err := e.admin.Exec(context.Background(), `INSERT INTO quader.audit_event (id, occurred_at, action, category, outcome, actor_type)
+		VALUES (gen_random_uuid(), now(), 'probe.thing.created', 'system', 'success', 'system')`)
+	if !postgres.IsMissingPartition(err) {
+		t.Fatalf("an insert without its partition fails with %v, which the writer does not take for a missing partition", err)
+	}
+	m, app := &metrics{}, &logBuf{}
+	w, err := audit.New(audit.Options{
+		DB: e.openWith(e.runtimeCfg()), Replica: "it-replica", Config: auditCfg(), Metrics: m, Log: quiet, AppLog: app.logger(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Start()
+	w.Record(context.Background(), hit(1))
+	fctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := w.Flush(fctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e, "audit_event", "action = 'probe.hit.logged'"); n != 1 || m.dropped.Load() != 0 {
+		t.Fatalf("rows = %d, dropped = %d; want the event stored", n, m.dropped.Load())
+	}
+	if !strings.Contains(app.String(), "audit-retention") {
+		t.Errorf("the writer did not say that it created the partitions:\n%s", app.String())
+	}
+}
+
+// TestR_OPS_015_EventsAtTheLastInstantOfAMonthAndTheFirstOfTheNextLandInTheirMonths: the partition bounds are UTC months, at
+// the turn of a year and at the end of a leap February, whatever the session's time zone. Integration tier, milliseconds; four
+// rows.
+func TestR_OPS_015_EventsAtTheLastInstantOfAMonthAndTheFirstOfTheNextLandInTheirMonths(t *testing.T) {
+	e := newEnv(t)
+	mustExec(t, e.admin, "SET TIME ZONE 'Pacific/Kiritimati'")
+	mustExec(t, e.admin, "SELECT quader.audit_create_partitions('2030-12-31T23:59:59Z', '2031-01-01T00:00:00Z')")
+	mustExec(t, e.admin, "SELECT quader.audit_create_partitions('2028-02-29T23:59:59Z', '2028-03-01T00:00:00Z')")
+	want := map[string]string{
+		"2030-12-31T23:59:59.999999Z": "audit_event_203012", "2031-01-01T00:00:00Z": "audit_event_203101",
+		"2028-02-29T23:59:59.999999Z": "audit_event_202802", "2028-03-01T00:00:00Z": "audit_event_202803",
+	}
+	for at, part := range want {
+		got := scalar[string](t, e.admin, `INSERT INTO quader.audit_event (id, occurred_at, action, category, outcome, actor_type)
+			VALUES (gen_random_uuid(), $1::text::timestamptz, 'probe.thing.created', 'system', 'success', 'system')
+			RETURNING (SELECT c.relname::text FROM pg_class c WHERE c.oid = audit_event.tableoid)`, at)
+		if got != part {
+			t.Errorf("an event at %s landed in %s, want %s", at, got, part)
+		}
+	}
+}

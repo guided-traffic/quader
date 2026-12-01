@@ -30,9 +30,12 @@ type noMetrics struct{}
 func (noMetrics) Recorded(string, Outcome) {}
 func (noMetrics) Dropped()                 {}
 
-// sink stores rows. The PostgreSQL implementation is pgSink; tests inject their own.
+// sink stores rows and keeps the table's partitions. The PostgreSQL implementation is pgSink; tests inject their own.
 type sink interface {
 	write(ctx context.Context, rows []row) error
+	// keepPartitions is [Store.KeepPartitions]: it creates the partitions when those of the current or the next month are
+	// missing and reports whether it had to.
+	keepPartitions(ctx context.Context) (created bool, err error)
 }
 
 // Options configure [New].
@@ -65,6 +68,10 @@ const (
 	// is away.
 	retryMin = 500 * time.Millisecond
 	retryMax = 10 * time.Second
+	// partitionsEvery is how often the writer makes sure that the partitions of the current and the next month exist, by
+	// itself and whatever the scheduler does (R-OPS-015); partitionsRetry is the next try after a check that failed.
+	partitionsEvery = time.Hour
+	partitionsRetry = time.Minute
 )
 
 // Writer implements [Recorder] on PostgreSQL (R-OPS-015).
@@ -76,6 +83,10 @@ const (
 // backoff; the channel fills behind it, and an event that finds it full is
 // dropped from the table, written to the log and counted. Nothing on the request
 // path ever waits for PostgreSQL.
+//
+// The same goroutine keeps the partitions of the current and the next month in
+// place every hour, and at once when an insert met a missing one, so the writer
+// never depends on the scheduler's audit-retention task to take an event.
 type Writer struct {
 	o       Options
 	sink    sink
@@ -85,6 +96,14 @@ type Writer struct {
 	now     func() time.Time
 	dedup   *deduper
 	isData  func(error) bool
+	// isNoPartition tells a row without its month's partition from the other data errors (postgres.IsMissingPartition).
+	isNoPartition func(error) bool
+
+	// partitionsDue is when the loop next checks the partitions; recheck asks it to check at once (a transactional insert
+	// met a missing partition). Only the loop goroutine reads and writes partitionsDue and partitionsFailing.
+	partitionsDue     time.Time
+	partitionsFailing bool
+	recheck           chan struct{}
 
 	ch      chan row
 	stop    chan struct{}
@@ -118,7 +137,7 @@ func newWriter(o Options, s sink) *Writer {
 	}
 	w := &Writer{
 		o: o, sink: s, log: o.Log, app: o.AppLog, metrics: o.Metrics, now: o.Now,
-		ch: make(chan row, o.Config.AsyncBuffer), stop: make(chan struct{}), done: make(chan struct{}),
+		ch: make(chan row, o.Config.AsyncBuffer), stop: make(chan struct{}), done: make(chan struct{}), recheck: make(chan struct{}, 1),
 	}
 	if w.log == nil {
 		w.log = slog.New(slog.DiscardHandler)
@@ -132,7 +151,7 @@ func newWriter(o Options, s sink) *Writer {
 	if w.now == nil {
 		w.now = time.Now
 	}
-	w.isData = postgres.IsDataError
+	w.isData, w.isNoPartition = postgres.IsDataError, postgres.IsMissingPartition
 	w.dedup = newDeduper(o.Config, w.now)
 	return w
 }
@@ -198,6 +217,9 @@ func (w *Writer) RecordAllTx(ctx context.Context, tx meta.Tx, evs []Event) error
 	for start := 0; start < len(rows); start += batchMax {
 		batch := rows[start:min(start+batchMax, len(rows))]
 		if err := insertBatch(ctx, qs, batch); err != nil {
+			if w.isNoPartition(err) {
+				w.checkPartitionsNow()
+			}
 			return err
 		}
 		for i := range batch {
@@ -275,6 +297,10 @@ func journalEntry(t EventType, ev Event) (json.RawMessage, error) {
 
 // pgSink writes a batch with one statement in one transaction.
 type pgSink struct{ db DB }
+
+func (s pgSink) keepPartitions(ctx context.Context) (bool, error) {
+	return NewStore(s.db).KeepPartitions(ctx)
+}
 
 func (s pgSink) write(ctx context.Context, rows []row) error {
 	payload, err := json.Marshal(rows)

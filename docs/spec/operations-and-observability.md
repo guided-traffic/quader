@@ -2362,11 +2362,22 @@ audit events, but it can neither change nor delete them, and it cannot shorten t
   runtime role. `quader migrate` writes `audit.retention_days` into it on every run, so a
   compromised replica cannot shorten retention. A replica whose configured value differs from the
   stored one logs a warning that names `quader migrate`.
-- **When it runs.** `quader migrate` calls the function after writing `audit_policy`. Every replica
-  calls it at startup, and the `startup` readiness check (R-OPS-001) passes only when partitions
-  for the current and the next month exist. The `audit-retention` task calls it daily
-  (R-OPS-019). An insert therefore never finds a missing partition, even when the scheduler has
-  not run for weeks.
+- **When it runs.** There is no default partition: attaching a month beside one would scan it
+  under `ACCESS EXCLUSIVE` and fail once it held a row of that month. A row whose month has no
+  partition is refused (`23514`), so the partitions are kept ahead by every party that writes.
+
+  | Caller | When | Calls the function |
+  |---|---|---|
+  | `quader migrate` | after writing `audit_policy` | always |
+  | Every replica, at startup | before the `startup` readiness check (R-OPS-001) passes | always; ready only once the current and the next month exist |
+  | Every replica's audit writer | every hour, and at once after an insert met a missing partition | when the current or the next month is missing; it logs a warning naming `audit-retention` |
+  | `audit-retention` task (R-OPS-019) | daily | always |
+
+  The writer's own check makes the table independent of the scheduler: a replica that runs for
+  months while the task is switched off or no worker runs still finds the next month's partition
+  before the month begins. An asynchronous batch that meets a missing partition is written again
+  after the writer created it; only a row that still has none (a clock months off) is dropped
+  and counted in `quader_audit_events_dropped_total`.
 - **First migration.** The migration that creates the table seeds `audit_policy` with the default of
   `audit.retention_days` (365) and calls `audit_maintain_partitions()` once, so the table accepts
   inserts from the first migration on (Q-OPS-38). The shared attach procedure is a third function,

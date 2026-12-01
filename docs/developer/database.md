@@ -398,7 +398,8 @@ on the `audit_policy` row, `lock_timeout` 2 s, skipping a partition it cannot lo
 it. `audit_create_partitions(range_from, range_to)` is the restore's companion and owner-only.
 `audit_attach_partition(instant)` is their shared helper. Partitions are named `audit_event_YYYYMM`, built
 standalone and attached (`SHARE UPDATE EXCLUSIVE` on the parent only). The migration creates the first four
-partitions; replicas and the `audit-retention` task keep them ahead (Q-OPS-38). Tests:
+partitions; replicas (at start and every hour) and the `audit-retention` task keep them ahead (Q-OPS-38). There is no
+default partition: a row outside every partition is refused. Tests:
 [m1_test.go](../../test/integration/postgres/m1_test.go) (partitions, privileges, retention, the lock timeout under a
 long reader).
 

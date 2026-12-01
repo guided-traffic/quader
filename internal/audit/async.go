@@ -156,8 +156,11 @@ func (w *Writer) loop() {
 				attempt()
 			}
 		case <-tick.C:
+			_ = w.keepPartitions(context.Background(), false)
 			pending = append(pending, w.dedup.expire(w.now())...)
 			attempt()
+		case <-w.recheck:
+			_ = w.keepPartitions(context.Background(), true)
 		case <-w.stop:
 			w.finish(pending)
 			return
@@ -185,6 +188,14 @@ func (w *Writer) writeBatch(parent context.Context, rows []row) (rest []row, err
 		w.storedAll(rows)
 		return nil, nil
 	}
+	if w.isNoPartition(err) && w.keepPartitions(ctx, true) == nil {
+		// A row met no partition of its month: the partitions exist now, so the batch is tried once more before its rows are
+		// judged one by one. A row that still has none (a clock months off) is refused and dropped below.
+		if err = w.sink.write(ctx, rows); err == nil {
+			w.storedAll(rows)
+			return nil, nil
+		}
+	}
 	if !w.isData(err) {
 		return rows, err
 	}
@@ -202,6 +213,41 @@ func (w *Writer) writeBatch(parent context.Context, rows []row) (rest []row, err
 		}
 	}
 	return nil, nil
+}
+
+// keepPartitions makes sure that the partitions of the current and the next month exist (R-OPS-015): every partitionsEvery
+// on the loop's tick, and at once when forced (an insert met a missing partition). The audit-retention task does the same
+// daily; this check keeps the writer from depending on the scheduler, so a replica that runs while the task has not run for
+// months still stores every event. Only the loop goroutine calls it.
+func (w *Writer) keepPartitions(parent context.Context, force bool) error {
+	now := w.now()
+	if !force && now.Before(w.partitionsDue) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(parent, writeTimeout)
+	defer cancel()
+	created, err := w.sink.keepPartitions(ctx)
+	if err != nil {
+		if !w.partitionsFailing {
+			w.app.Warn("audit partitions cannot be checked; retrying", "error", err, "retry_in", partitionsRetry.String())
+		}
+		w.partitionsDue, w.partitionsFailing = now.Add(partitionsRetry), true
+		return err
+	}
+	w.partitionsDue, w.partitionsFailing = now.Add(partitionsEvery), false
+	if created {
+		w.app.Warn("the audit partitions of the current or the next month were missing and this replica created them; " +
+			"check that the audit-retention task runs")
+	}
+	return nil
+}
+
+// checkPartitionsNow asks the loop to check the partitions at once, without waiting for it.
+func (w *Writer) checkPartitionsNow() {
+	select {
+	case w.recheck <- struct{}{}:
+	default:
+	}
 }
 
 func (w *Writer) storedAll(rows []row) {

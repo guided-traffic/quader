@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -59,6 +60,9 @@ func (s *fakeSink) write(ctx context.Context, rows []row) error {
 	return nil
 }
 
+// keepPartitions: the fake's partitions always exist (partitions_test.go models them month by month).
+func (s *fakeSink) keepPartitions(context.Context) (bool, error) { return false, nil }
+
 func (s *fakeSink) stored() []row {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -66,6 +70,9 @@ func (s *fakeSink) stored() []row {
 }
 
 var errData = errors.New("data exception")
+
+// errNoPartition is the fake's missing partition; like PostgreSQL's (a check violation) it is a data error too.
+var errNoPartition = fmt.Errorf("no partition of relation found for row: %w", errData)
 
 type countMetrics struct{ recorded, dropped atomic.Int64 }
 
@@ -93,6 +100,7 @@ func newTestWriter(t *testing.T, s *fakeSink, cfg config.Audit, clk *clock) (*Wr
 		Log: slog.New(slog.NewJSONHandler(&lockedWriter{w: &logs}, nil)),
 	}, s)
 	w.isData = func(err error) bool { return errors.Is(err, errData) }
+	w.isNoPartition = func(err error) bool { return errors.Is(err, errNoPartition) }
 	return w, m, &logs
 }
 
