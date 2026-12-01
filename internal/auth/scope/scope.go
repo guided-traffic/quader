@@ -287,7 +287,10 @@ func (s Scope) Within(parent Scope) bool {
 	if s.Admin && !parent.Admin {
 		return false
 	}
-	if !subset(s.System, parent.System) && !parent.Admin {
+	// System items are a subset whatever admin says: admin: true exercises
+	// every capability only for an owner who holds admin, so an admin parent
+	// of another owner would hand its child items it does not exercise.
+	if !subset(s.System, parent.System) {
 		return false
 	}
 	if !parent.Inherit {

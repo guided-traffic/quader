@@ -93,6 +93,8 @@ func TestR_AUTH_027_ScopeWithin(t *testing.T) {
 		{"admin gained", Scope{Inherit: true, Admin: true}, Scope{Inherit: true}, false},
 		{"admin dropped", Scope{Inherit: true}, Scope{Inherit: true, Admin: true}, true},
 		{"system item gained", Scope{Inherit: true, System: []string{"x"}}, Scope{Inherit: true}, false},
+		{"system item gained under an admin parent", Scope{Inherit: true, System: []string{"x"}}, Scope{Inherit: true, Admin: true}, false},
+		{"system item kept under an admin parent", Scope{Inherit: true, Admin: true, System: []string{"x"}}, Scope{Inherit: true, Admin: true, System: []string{"x"}}, true},
 		{"a bound parent needs a bound child", Scope{Inherit: true}, Scope{Inherit: true, Endpoints: []string{"a", "b"}}, false},
 		{"a bound child within a bound parent", Scope{Inherit: true, Endpoints: []string{"a"}}, Scope{Inherit: true, Endpoints: []string{"a", "b"}}, true},
 		{"a child bound elsewhere", Scope{Inherit: true, Endpoints: []string{"c"}}, Scope{Inherit: true, Endpoints: []string{"a", "b"}}, false},
