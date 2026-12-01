@@ -2152,6 +2152,11 @@ the rule's profile, `override`, `group:<name>` (several group rules) or `clamp`;
 remote. An Owner's explanation of a subject at an instance rule shows the instance rule, since that is what applies in its
 repository.
 
+The resolution of a user or a technical token reads its administrator role and its groups, which an Owner may not read of anyone. An
+Owner without `limits:read` therefore explains itself, and another such subject only where its project's usage already shows the rule
+that applies to it (R-LIM-034: usage at the project's repositories in the last 24 hours); any other name, an unknown one included,
+answers the same `404`, so the answer says nothing of who exists or what they hold.
+
 ## Formats and later work
 
 ### R-LIM-036 · The format contract, version 6

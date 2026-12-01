@@ -8687,7 +8687,9 @@ export interface paths {
         };
         /**
          * Which limit applies
-         * @description The resolution of R-LIM-013 for a subject on a repository, step by step (R-LIM-035).
+         * @description The resolution of R-LIM-013 for a subject on a repository, step by step (R-LIM-035). An Owner without `limits:read` asks for a
+         *     repository of its project and explains itself, or a user or technical token its project's usage of the last 24 hours shows;
+         *     any other name answers `404`.
          */
         get: operations["explainLimits"];
         put?: never;

@@ -101,6 +101,12 @@ An Owner cannot raise a limit for its project above both the instance's value an
 administrators (they are decided at the instance only), and cannot see or change rules of other projects. A `security-admin` and an
 `auditor` read limits and usage and change nothing.
 
+What an Owner's explanation (R-LIM-035) shows of a user or a technical token: its resolution reads the subject's administrator role
+and groups, which an Owner may not read of anyone, so an Owner explains itself and another subject only where its project's usage
+already shows the rule that applies to it (usage at the project's repositories in the last 24 hours, R-LIM-034); any other name answers
+the 404 of a name nobody holds (`ownerSeesSubject` in [usage_api.go](../../internal/api/v1/usage_api.go),
+`TestR_LIM_035_AnOwnersExplanationTellsNoRoleOfAnotherUser`).
+
 ## Personal data in the usage store
 
 | Data | Where | How long | Who reads it |

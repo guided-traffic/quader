@@ -441,11 +441,13 @@ func (s *Server) ExplainLimits(w http.ResponseWriter, r *http.Request, params ge
 	if params.Repository != nil {
 		repoParam = *params.Repository
 	}
+	var project string
 	if err == nil && !reader {
 		name, ok := parseRepoName(repoParam)
 		if !ok || !s.owns(ctx, name.Project) {
 			err = errs.E(errs.Forbidden, errs.CodeForbidden, "An Owner asks for a repository of its own project.")
 		}
+		project = name.Project
 	}
 	var subj limits.Subject
 	if err == nil {
@@ -454,6 +456,13 @@ func (s *Server) ExplainLimits(w http.ResponseWriter, r *http.Request, params ge
 			err = badParam("subject", "must be <kind>/<id>")
 		} else {
 			subj, err = s.subjectOfParam(ctx, l, kind, id)
+		}
+		if !reader {
+			if e, ok := errs.As(err); ok && e.Status() == http.StatusNotFound {
+				err = ownerUnseenSubject()
+			} else if err == nil {
+				err = s.ownerSeesSubject(ctx, l, project, subj)
+			}
 		}
 	}
 	var out map[string]any
@@ -465,6 +474,37 @@ func (s *Server) ExplainLimits(w http.ResponseWriter, r *http.Request, params ge
 		return
 	}
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// ownerSeesSubject is the Owner's bound on the explanation (R-LIM-035): the resolution of a user or a technical token reads its
+// administrator role and its groups, which an Owner may not read of anyone. So an Owner explains itself, and another such subject
+// only where the usage of its project already shows the rule that applies to it, resolved on that role and those groups (R-LIM-034,
+// the usage of the last 24 hours at its repositories); any other subject answers as an unknown one, so the answer says nothing of
+// who exists or what they hold.
+func (s *Server) ownerSeesSubject(ctx context.Context, l LimitsServices, project string, subj limits.Subject) error {
+	if subj.Kind != limits.KindUser && subj.Kind != limits.KindTechnicalToken {
+		return nil
+	}
+	if subj.Kind == limits.KindUser && subj.Ref != "" && subj.Ref == callerID(ctx) {
+		return nil
+	}
+	scope, err := s.projectScope(ctx, l, project, "")
+	if err != nil {
+		return err
+	}
+	places, err := l.Usage.Places(ctx, subj.Kind, subj.Ref, scope)
+	if err != nil {
+		return err
+	}
+	if len(places) > 0 {
+		return nil
+	}
+	return ownerUnseenSubject()
+}
+
+// ownerUnseenSubject is the Owner's answer for a subject it may not explain, the same for one that does not exist.
+func ownerUnseenSubject() error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "No subject of this name used the repositories of this project in the last 24 hours.")
 }
 
 func limitParam(p *string) string {
