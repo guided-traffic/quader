@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -81,6 +82,10 @@ type Metrics struct {
 	memSlots      *prometheus.GaugeVec
 }
 
+// liveHeapMetric adds go_gc_heap_live_bytes to the Go collector's series: the heap the last GC cycle marked live, which the memory
+// guard's heap gate reads (httpserver.MemoryGuard, R-ARCH-005), where go_memstats_heap_inuse_bytes also holds garbage and free slots.
+var liveHeapMetric = collectors.GoRuntimeMetricsRule{Matcher: regexp.MustCompile(`^/gc/heap/live:bytes$`)}
+
 // NewMetrics builds the registry with the Go runtime and process collectors and
 // quader_build_info{version,revision,goversion,role} (R-OPS-006). The role and
 // pool of every other series are target labels the scraper attaches (Q-OPS-13).
@@ -93,7 +98,8 @@ func NewMetrics(role string, opts ...MetricsOption) *Metrics {
 		f(&o)
 	}
 	m := &Metrics{role: role, cfg: o.cfg, reg: prometheus.NewRegistry(), handlers: map[string]struct{}{}}
-	m.reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	m.reg.MustRegister(collectors.NewGoCollector(collectors.WithGoCollectorRuntimeMetrics(liveHeapMetric)),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
 	bi := buildinfo.Get()
 	info := prometheus.NewGaugeVec(prometheus.GaugeOpts{

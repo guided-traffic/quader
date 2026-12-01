@@ -1065,8 +1065,8 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   (`storage.download.buffer_size`, at least twice `storage.download.hold_back` and 4 KiB, rounded up
   to a power of two), the object store's receive window `storage.object_store.http.receive_window` and 128 KiB
   for the rest (connection, TLS state, stacks, the object-store call), 640 KiB with the defaults;
-  100 downloads of 1, 2 and 5 MiB held open measured 636 to 659 KiB each, and of 5 and 8 MiB at `GOGC=1` 615 to 638 KiB of live
-  heap and stacks on 2026-11-27, so the charge stays ([Q-ARCH-1072](#q-arch-1072--the-charge-of-a-held-download-stays-640-kib-its-live-cost-is-within-it-and-the-garbage-is-the-go-limits)).
+  100 downloads of 5 and 8 MiB held open measured 623 to 642 KiB of live heap and stacks each on Linux on 2026-12-01, so the
+  charge stays ([Q-ARCH-1072](#q-arch-1072--the-charge-of-a-held-download-stays-640-kib-its-live-cost-is-within-it-and-the-garbage-is-the-go-limits)).
   - **A download settles.** The blob store knows the size of the object before it asks the object
     store (`blob.Store.Open`), and tells the request's charge what the download will hold: the
     buffer class of that size plus the bytes the store can send ahead, at most the window
@@ -1092,7 +1092,7 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   The charges bound a burst that arrives faster than a GC cycle can show it. An endpoint admits
   the smaller of its `max_in_flight` and what the replica has left.
 - **Heap gate.** Every 50 ms the guard reads the live heap of the last GC cycle plus the goroutine
-  stacks (`runtime/metrics`). At 80 % of `L` it admits no request until they fall below 70 %. The
+  stacks (`runtime/metrics`; `/metrics` shows them as `go_gc_heap_live_bytes` and `go_memstats_stack_inuse_bytes`). At 80 % of `L` it admits no request until they fall below 70 %. The
   gate bounds requests that hold more than a download, such as a document held in memory
   (R-ARCH-028). A closed gate that sees no GC cycle for 1 s runs one, so it opens once the load is
   gone ([Q-ARCH-242](#q-arch-242--a-closed-heap-gate-runs-a-gc-cycle-when-none-came-for-a-second)).
@@ -13519,8 +13519,24 @@ Raising the charge would buy room against a cost that is not there with a tenth 
 `TestMemoryAdmission` (247.0 to 253.6 MiB of 256 MiB on Linux) is not the charge's: there what the replica holds beside the held
 downloads, its own heap and the garbage, about 61 to 67 MiB [derived: the held peak less 278 × the resident per held download], is 28 to
 31 % of `L` (217.6 MiB), more than the 20 % the slots leave, in a container far below what the chart admits; at 1 GiB the same bytes are
-7 to 8 % of `L`. **Revisit** when `TestHeldDownloadCost` reads
-more than 640 KiB at `GOGC=1`. `TestMemoryAdmission`'s container is 384 MiB since [Q-ARCH-1073](#q-arch-1073--the-memory-admission-test-runs-in-a-container-of-384-mib).
+7 to 8 % of `L`. `TestMemoryAdmission`'s container is 384 MiB since [Q-ARCH-1073](#q-arch-1073--the-memory-admission-test-runs-in-a-container-of-384-mib).
+
+**Revisited** on 2026-12-01: run 46608362064 read 632 KiB of heap in use and 73 KiB of stacks (705) per held download at 5 MiB and
+620 at 8 MiB. The heap in use read once also holds what comes and goes beside the downloads: garbage and free slots, the Sentinel
+probe's connections (1 MiB of buffers each, three every 5 s), 3.3 MiB still live right after the deploy, the 1.4 MiB of a compressed
+scrape. Since then the test reads `go_gc_heap_live_bytes`, the heap gate's own number, as the lowest of five GC cycles on each side; the
+downloads are live in every cycle, so the lowest holds them whole. **Measured** [a Linux container on this machine (kernel 6.10, 20 CPUs,
+`tcp_wmem` 4 MiB) against the integration stack, under other builders' load, a replica per size and run; KiB per held download]:
+
+| Reading | 5 MiB | 8 MiB |
+|---|---|---|
+| Heap in use and stacks, read once (the test until 2026-12-01), 10 runs | 612 to 657 | 605 to 663 |
+| The same held state read again right after | 609 to 661 | 605 to 640 |
+| Live heap and stacks, lowest of five cycles, the same 10 runs | 624 to 630 | 625 to 630 |
+| The test since, 5 runs (3 on macOS) | 623 to 629 (625 to 628; 476 once, its resident set as low) | 628 to 642 (628 to 629) |
+
+The charge stays: the live cost is the charge within the readings' own spread. **Revisit** when the test reads more than 640 KiB in
+most runs.
 
 ### Q-ARCH-1073 · The memory admission test runs in a container of 384 MiB
 
