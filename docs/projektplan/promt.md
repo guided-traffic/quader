@@ -1018,6 +1018,30 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     releases and restored later brings back NuGet rows with the old words. Before the push, on the merged tree: the gates,
     the web's tests and translations, and the areas `conventions`, `vulnapi`, `nuget`, `search` and `postgres`, each ok.
   - **One builder runs:** the links at a Bastion and in the screens. Three places are free.
+  - **Landed and pushed at 15:54: a link at a Bastion and in the screens** (three commits and a test repair; R-BAS-139,
+    R-UI-278, Q-BAS-542, 543, Q-STOR-541, 542, Q-UI-1683, H-2502; H-2499 closed, H-2490 narrowed). A Bastion serves
+    `/files/-/…` as a family of its own: the form checked without a request, everything kept under the link's SHA-256, a
+    revocation acted on within one poll of the feed (0.9 s measured by the builder), every refusal the main installation's
+    bytes, a private repository's file served where the Bastion distributes the repository (the owner's case). **The
+    interface between Bastion and main installation changed: version 15 to 16.** A leaked link is revoked by its value at the
+    operation for leaked tokens; a link that opened its file a moment ago passes a throttled address. In the screens
+    **Share by link** on a file's page and row and on a version's files of npm, NuGet, Ansible and Debian, absent for who
+    may not create one. **Before the push, on the merged tree:** the gates; the web's lint, translations and tests (red at
+    first: the links' model test named a member the Badge menu's repair had removed; repaired); the areas `conventions`,
+    `files`, `bastioniface`, `identity` and `bastion`, each ok; the renders of the touched screens as every kind of user
+    (117 passed, no layout finding); the three touched docs shots unchanged; the dialog looked at (light, 1,024 px: the
+    Bastion's address first, the three states, green for the active one only). **Known limit, as for tokens:** a Bastion cut
+    off from the main installation serves a link revoked meanwhile for up to 15 minutes (H-2502).
+  - **The runs with the repairs have ended (15:46):** the four integration shards green in each of the three, the Badge
+    menu's layout part green; the tests that had failed once each (`limits`, `audit`, `overload`, the Ansible reindex) did
+    not fail again. Red in the newest: `admin-system`, two stacked tables of the scanner replicas 14 px apart, as
+    `admin-settings-storage` once before; and a runner's browser installation that timed out. **Read as a defect of the
+    screens, with a builder (`.dev/briefs/table-groups.md`):** stacks that are not grouped line up only while their contents
+    are equally wide. Both jobs run again once.
+  - **One builder runs:** the stacked tables. **Queued, to brief:** `generate-check` holds the web's generated API types.
+  - **With the owner, when the packages are through:** whether the memory guard's own share of a replica is defined anew (64
+    to 40 MiB, the idle memory's builder's proposal); whether the badges' preview in the panel stands on a light strip in the
+    dark scheme (the development agent's observation at a render).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
