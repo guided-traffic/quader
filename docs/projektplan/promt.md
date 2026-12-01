@@ -957,6 +957,20 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     stopped pods of the release before the fix once more (1 min 58 s again); the watcher now waits for a pod that has it.
   - **One builder runs:** the links at the main installation. Queued for a free place, briefs to write: the vulnerability
     lists' filters, the NuGet ID tokens, the links at the Bastion and in the screens (after the first part).
+  - **Main is red again by a landing, read at 13:34, with a builder as a blocker:** the Badge menu of the status pictures'
+    second package reads, with the page, the destinations of every repository a package is in, and for a plain user one of
+    them answers 404 (`package-npm-three-repositories as plain`, layout part 5 of run 46640720520 on `c30507cb8`); the renders
+    fail a page that made a refused request. Its builder's renders had not held that screen for that kind of user; the
+    landing ran no render. `.dev/briefs/badge-menu-404.md` (base `369434b91`): the page makes no request it knows will be
+    refused, the knowledge comes with the page's own answer; with it the `Q-API` numbers of package 2's four decisions.
+  - **Once red, cause not decided yet:** `TestR_LIM_025…/R-LIM-033 lifting the block ends it` (area `limits`, shard b of run
+    46639785291 on `0d1812f43`): the token was still refused right after its block was lifted. It passes on the local stack at
+    main. Either a window between the lift and the replica knowing it, or a consequence of the unlisted repository's refused
+    requests; the same shard of the next three runs decides.
+  - **Three builders run:** the links at the main installation, the case folding's leftovers, the Badge menu's blocker.
+  - **Rule kept from the day's red hours:** before a push the landing runs, beside the gates, the integration areas a package
+    names as touched and `conventions` when it adds a table, and for a package with screens the renders of the screens it
+    touches as every kind of user; what a builder ran on its own base does not stand for the merged tree.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
