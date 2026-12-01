@@ -11123,7 +11123,7 @@
     </unit>
     <unit id="ci.editor.exclude">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:229</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:230</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -11131,7 +11131,7 @@
     </unit>
     <unit id="ci.editor.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:231,232</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:232,233</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -11139,7 +11139,7 @@
     </unit>
     <unit id="ci.editor.ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:236</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:237</note>
       </notes>
       <segment>
         <source>Ownership of package names</source>
@@ -11147,7 +11147,7 @@
     </unit>
     <unit id="ci.editor.shared-ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:240,243</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:241,244</note>
       </notes>
       <segment>
         <source>Without a binding the mapping owns the names it claims, so every project it matches co-owns them (shared_ownership).</source>
@@ -11155,7 +11155,7 @@
     </unit>
     <unit id="ci.editor.add-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:246,248</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:247,249</note>
       </notes>
       <segment>
         <source>Add inline grant</source>
@@ -11163,7 +11163,7 @@
     </unit>
     <unit id="ci.editor.options">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:251,252</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:252,253</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:262</note>
       </notes>
       <segment>
@@ -11172,7 +11172,7 @@
     </unit>
     <unit id="ci.editor.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:256,257</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:257,258</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:167</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:259</note>
       </notes>
@@ -11182,7 +11182,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:263,265</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:264,266</note>
       </notes>
       <segment>
         <source>Empty: the limit of the issuer and of the installation.</source>
@@ -11190,7 +11190,7 @@
     </unit>
     <unit id="ci.editor.cross">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:267,268</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:268,269</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:169</note>
       </notes>
       <segment>
@@ -11199,7 +11199,7 @@
     </unit>
     <unit id="ci.editor.allow-unprotected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:276,278</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:277,279</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:172</note>
       </notes>
       <segment>
@@ -11208,7 +11208,7 @@
     </unit>
     <unit id="ci.editor.allow-unprotected-warning">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:282,284</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:283,285</note>
       </notes>
       <segment>
         <source> Anyone who can push a branch of a matching project can run a pipeline on it and publish, overwrite or delete with these grants. Protected refs are the guard; use this only where every branch is trusted. The option is recorded in the audit log. </source>
@@ -11216,7 +11216,7 @@
     </unit>
     <unit id="ci.editor.create">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:294,295</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:295,296</note>
       </notes>
       <segment>
         <source>Create mapping</source>
@@ -11224,7 +11224,7 @@
     </unit>
     <unit id="ci.editor.save">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:296,298</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:297,299</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -11232,7 +11232,7 @@
     </unit>
     <unit id="ci.editor.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:301,302</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:302,303</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -11240,7 +11240,7 @@
     </unit>
     <unit id="ci.editor.snippet">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:303,306</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:304,307</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -11248,7 +11248,7 @@
     </unit>
     <unit id="ci.editor.test-stored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:308,312</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:309,313</note>
       </notes>
       <segment>
         <source>Test with claims uses the saved mapping. Save your changes first to test them.</source>
@@ -11256,7 +11256,7 @@
     </unit>
     <unit id="ci.editor.snippet-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:315,316</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:316,317</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -11264,7 +11264,7 @@
     </unit>
     <unit id="ci.editor.snippet-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:317,319</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:318,320</note>
       </notes>
       <segment>
         <source> A .gitlab-ci.yml fragment for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret. </source>
@@ -11272,7 +11272,7 @@
     </unit>
     <unit id="ci.editor.snippet-format">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:319</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:320</note>
       </notes>
       <segment>
         <source>Package client</source>
@@ -11280,7 +11280,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:325,326</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:326,327</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -11288,7 +11288,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy-note">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:326,328</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:327,329</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -11296,7 +11296,7 @@
     </unit>
     <unit id="ci.editor.snippet-aria">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:328</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:329</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -11304,7 +11304,7 @@
     </unit>
     <unit id="ci.mapping.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:334,336</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:335,337</note>
       </notes>
       <segment>
         <source>Loading the mapping.</source>
@@ -11432,7 +11432,7 @@
     </unit>
     <unit id="ci.editor.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:289</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:298</note>
       </notes>
       <segment>
         <source>A mapping of this issuer has this name.</source>
@@ -11440,7 +11440,7 @@
     </unit>
     <unit id="ci.editor.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:335</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the mapping again.</source>
@@ -11448,7 +11448,7 @@
     </unit>
     <unit id="ci.editor.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:374</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:383</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -11456,7 +11456,7 @@
     </unit>
     <unit id="ci.editor.json-invalid">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:426</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:435</note>
       </notes>
       <segment>
         <source>This is not a JSON object. The condition keeps the last valid version until it is.</source>
@@ -11464,7 +11464,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:505</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:514</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -11472,7 +11472,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:536</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:545</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -11968,7 +11968,7 @@
     <unit id="ep.yes">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:109,110</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:600</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:607</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -11977,7 +11977,7 @@
     <unit id="ep.no">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:111,112</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:605</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:612</note>
       </notes>
       <segment>
         <source>No</source>
@@ -12183,7 +12183,7 @@
     <unit id="ep.rule.delete.title">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:184</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:466</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:480</note>
       </notes>
       <segment>
         <source>Delete rule <ph id="0" equiv="name" disp="rule.name"/>?</source>
@@ -12192,7 +12192,7 @@
     <unit id="ep.rule.delete.text">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:186</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:468</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:482</note>
       </notes>
       <segment>
         <source>Content that only this rule exposes stops being retrievable on this endpoint.</source>
@@ -12201,7 +12201,7 @@
     <unit id="ep.rule.delete.confirm">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:188</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:470</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:484</note>
       </notes>
       <segment>
         <source>Delete rule</source>
@@ -12210,7 +12210,7 @@
     <unit id="ep.rule.deleted">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:194</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:476</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:490</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> deleted.</source>
@@ -12374,7 +12374,8 @@
     <unit id="ep.dim.paths">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-model.ts:113</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:335</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:335,336</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:342</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:128</note>
       </notes>
       <segment>
@@ -12546,7 +12547,7 @@
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:174,176</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:259,261</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:302,304</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:339,341</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:346,348</note>
       </notes>
       <segment>
         <source>Include (one per line)</source>
@@ -12557,7 +12558,7 @@
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:191,193</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:273,275</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:319,321</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:356,358</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:363,365</note>
       </notes>
       <segment>
         <source>Exclude (one per line)</source>
@@ -12606,7 +12607,7 @@
     <unit id="ep.syntax.empty-include">
       <notes>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:228,230</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:398,400</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:405,407</note>
       </notes>
       <segment>
         <source> An empty include list leaves the dimension open; an exclude pattern wins. </source>
@@ -12620,9 +12621,17 @@
         <source> In the version syntax of the format, for example &quot;&gt;=2.0.0&quot;. The server checks it. </source>
       </segment>
     </unit>
+    <unit id="ep.paths.none">
+      <notes>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:337,339</note>
+      </notes>
+      <segment>
+        <source> Paths cannot narrow this repository: its packages have no path of their own. A rule exposes it whole. </source>
+      </segment>
+    </unit>
     <unit id="ep.syntax.paths.summary">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:372,374</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:379,381</note>
       </notes>
       <segment>
         <source>Path pattern syntax</source>
@@ -12630,7 +12639,7 @@
     </unit>
     <unit id="ep.syntax.path.star">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:377,379</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:384,386</note>
       </notes>
       <segment>
         <source>matches any run of characters within one segment.</source>
@@ -12638,7 +12647,7 @@
     </unit>
     <unit id="ep.syntax.path.starstar">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:383,385</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:390,392</note>
       </notes>
       <segment>
         <source>as a whole segment matches any number of segments.</source>
@@ -12646,7 +12655,7 @@
     </unit>
     <unit id="ep.syntax.path.question">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:389,391</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:396,398</note>
       </notes>
       <segment>
         <source>matches one character within a segment.</source>
@@ -12654,7 +12663,7 @@
     </unit>
     <unit id="ep.syntax.path.backslash">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:394,396</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:401,403</note>
       </notes>
       <segment>
         <source>makes the next character literal.</source>
@@ -12662,7 +12671,7 @@
     </unit>
     <unit id="ep.editor.create">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:408,409</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:415,416</note>
       </notes>
       <segment>
         <source>Create rule</source>
@@ -12670,7 +12679,7 @@
     </unit>
     <unit id="ep.editor.review">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:410,412</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:417,419</note>
       </notes>
       <segment>
         <source>Review and save</source>
@@ -12678,7 +12687,7 @@
     </unit>
     <unit id="repo.edit.reset">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:419,421</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:426,428</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:102,104</note>
         <note category="location">src/app/features/repositories/repository-detail.html:38,41</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
@@ -12694,7 +12703,7 @@
     </unit>
     <unit id="repo.edit.unsaved">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:423,425</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:430,432</note>
       </notes>
       <segment>
         <source>You have unsaved changes.</source>
@@ -12702,7 +12711,7 @@
     </unit>
     <unit id="ep.preview.heading">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:431,432</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:438,439</note>
       </notes>
       <segment>
         <source>Preview</source>
@@ -12710,7 +12719,7 @@
     </unit>
     <unit id="ep.preview.hint">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:433,435</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:440,442</note>
       </notes>
       <segment>
         <source> Shows what this endpoint would expose with the rule as you have it now, saved or not. </source>
@@ -12718,7 +12727,7 @@
     </unit>
     <unit id="ep.preview.choose">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:436,438</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:443,445</note>
       </notes>
       <segment>
         <source>Choose a repository to see the preview.</source>
@@ -12726,7 +12735,7 @@
     </unit>
     <unit id="ep.preview.package">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:441,443</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:448,450</note>
       </notes>
       <segment>
         <source>Package to test</source>
@@ -12734,7 +12743,7 @@
     </unit>
     <unit id="ep.preview.versions">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:454,456</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:461,463</note>
       </notes>
       <segment>
         <source>Versions to test (one per line, empty for the stored ones)</source>
@@ -12742,7 +12751,7 @@
     </unit>
     <unit id="ep.preview.paths">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:468,470</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:475,477</note>
       </notes>
       <segment>
         <source>Paths to test (one per line)</source>
@@ -12750,7 +12759,7 @@
     </unit>
     <unit id="ep.preview.updating">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:483,486</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:490,493</note>
       </notes>
       <segment>
         <source>Updating the preview.</source>
@@ -12758,7 +12767,7 @@
     </unit>
     <unit id="ep.preview.exposed">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:493,495</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:500,502</note>
       </notes>
       <segment>
         <source>The repository or package is exposed</source>
@@ -12766,7 +12775,7 @@
     </unit>
     <unit id="ep.preview.hidden">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:496,498</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:503,505</note>
       </notes>
       <segment>
         <source>The repository or package is hidden</source>
@@ -12774,7 +12783,7 @@
     </unit>
     <unit id="ep.preview.paths.caption">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:506,507</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:513,514</note>
       </notes>
       <segment>
         <source> Verdict per path </source>
@@ -12782,7 +12791,7 @@
     </unit>
     <unit id="ep.preview.col.path">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:510,511</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:517,518</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -12790,8 +12799,8 @@
     </unit>
     <unit id="ep.preview.col.verdict">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:511,512</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:549,550</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:518,519</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:556,557</note>
       </notes>
       <segment>
         <source>Verdict</source>
@@ -12799,8 +12808,8 @@
     </unit>
     <unit id="ep.preview.col.rule">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:512,514</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:550,552</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:519,521</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:557,559</note>
       </notes>
       <segment>
         <source>Rule</source>
@@ -12808,7 +12817,7 @@
     </unit>
     <unit id="ep.preview.versions.caption">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:544,546</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:551,553</note>
       </notes>
       <segment>
         <source> Verdict per version </source>
@@ -12816,8 +12825,8 @@
     </unit>
     <unit id="ep.preview.col.version">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:548,549</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:587,588</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:555,556</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:594,595</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -12825,7 +12834,7 @@
     </unit>
     <unit id="ep.preview.tags.caption">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:582,583</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:589,590</note>
       </notes>
       <segment>
         <source> Visibility per tag </source>
@@ -12833,7 +12842,7 @@
     </unit>
     <unit id="ep.preview.col.tag">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:587</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:594</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -12841,7 +12850,7 @@
     </unit>
     <unit id="ep.preview.col.visible">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:588,590</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:595,597</note>
       </notes>
       <segment>
         <source>Visible</source>
@@ -12849,7 +12858,7 @@
     </unit>
     <unit id="ep.rule.advanced">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:624,625</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:631,632</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -12857,7 +12866,7 @@
     </unit>
     <unit id="ep.rule.advanced-hint">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:626,628</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:633,635</note>
       </notes>
       <segment>
         <source>Delete this rule.</source>
@@ -12865,7 +12874,7 @@
     </unit>
     <unit id="ep.rule.delete-note">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:628,629</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:635,636</note>
       </notes>
       <segment>
         <source>Deleting the rule makes content that only this rule exposes unavailable on this endpoint.</source>
@@ -12873,7 +12882,7 @@
     </unit>
     <unit id="ep.editor.delete">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:629,630</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.html:636,637</note>
       </notes>
       <segment>
         <source>Delete rule</source>
@@ -13023,9 +13032,17 @@
         <source>A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.</source>
       </segment>
     </unit>
+    <unit id="ep.paths.refused">
+      <notes>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:346</note>
+      </notes>
+      <segment>
+        <source>A path pattern cannot narrow <ph id="0" equiv="repository" disp="repository"/>: its packages have no path of their own. A rule exposes it whole, so leave the paths empty.</source>
+      </segment>
+    </unit>
     <unit id="ep.save.diff.title">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:382</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:396</note>
       </notes>
       <segment>
         <source>Save changes to rule <ph id="0" equiv="name" disp="form.name"/>?</source>
@@ -13033,7 +13050,7 @@
     </unit>
     <unit id="ep.save.confirm">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:386</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:400</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -13041,7 +13058,7 @@
     </unit>
     <unit id="ep.save.created">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:396</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:410</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="created.value.name"/> created.</source>
@@ -13049,8 +13066,8 @@
     </unit>
     <unit id="ep.save.saved">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:417</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:438</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:431</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:452</note>
       </notes>
       <segment>
         <source>Rule saved.</source>
@@ -13058,7 +13075,7 @@
     </unit>
     <unit id="ep.copy-address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:483</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:497</note>
       </notes>
       <segment>
         <source>Copy client address</source>
@@ -13066,7 +13083,7 @@
     </unit>
     <unit id="ep.editor.address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:484</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:498</note>
       </notes>
       <segment>
         <source>Client address on this endpoint</source>
@@ -18303,7 +18320,7 @@
     <unit id="policy.general">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:44,45</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:426</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:428</note>
       </notes>
       <segment>
         <source>General</source>
@@ -18312,7 +18329,7 @@
     <unit id="policy.name">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:50,51</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:420</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:422</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -18321,7 +18338,7 @@
     <unit id="policy.description">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:60,62</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:421</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:423</note>
         <note category="location">src/app/features/permissions/policy-model.ts:117</note>
       </notes>
       <segment>
@@ -18396,7 +18413,7 @@
     <unit id="policy.resources">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:139,140</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:425</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:427</note>
       </notes>
       <segment>
         <source>Repositories and patterns</source>
@@ -18413,7 +18430,7 @@
     <unit id="policy.repositories">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:147,149</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:422</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:424</note>
         <note category="location">src/app/features/permissions/policy-model.ts:118</note>
       </notes>
       <segment>
@@ -18479,7 +18496,7 @@
     <unit id="policy.packages">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:190,191</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:423</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:425</note>
         <note category="location">src/app/features/permissions/policy-model.ts:114</note>
       </notes>
       <segment>
@@ -18515,8 +18532,8 @@
     <unit id="policy.paths">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:198</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:106</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:424</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:107</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:426</note>
         <note category="location">src/app/features/permissions/policy-model.ts:115</note>
       </notes>
       <segment>
@@ -18797,15 +18814,15 @@
     </unit>
     <unit id="policy.paths-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:105</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:106</note>
       </notes>
       <segment>
-        <source>A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.</source>
+        <source>A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused, and so is a pattern that narrows a repository whose packages have no path of their own, such as a Debian one.</source>
       </segment>
     </unit>
     <unit id="policy.test.packages">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:199</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:201</note>
       </notes>
       <segment>
         <source>Package name</source>
@@ -18813,7 +18830,7 @@
     </unit>
     <unit id="policy.test.paths">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:200</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:202</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -18821,7 +18838,7 @@
     </unit>
     <unit id="policy.preset">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:223</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:225</note>
       </notes>
       <segment>
         <source>Preset</source>
@@ -18829,7 +18846,7 @@
     </unit>
     <unit id="policy.draft-restored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:267</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:269</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the policy again.</source>
@@ -18837,7 +18854,7 @@
     </unit>
     <unit id="policy.name-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:292</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:294</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later.</source>
@@ -18845,7 +18862,7 @@
     </unit>
     <unit id="policy.name-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:293</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:295</note>
       </notes>
       <segment>
         <source>Cannot be changed later.</source>
@@ -18853,7 +18870,7 @@
     </unit>
     <unit id="policy.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:298</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:300</note>
       </notes>
       <segment>
         <source>One per line: a key (npm-internal), a pattern (npm-team-*) or a class (@any-local, @any-remote, @any-virtual, @any), optionally with a format (@any-local:npm).</source>
@@ -18861,7 +18878,7 @@
     </unit>
     <unit id="policy.repositories-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:299</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:301</note>
       </notes>
       <segment>
         <source>One per line: project/key (web/npm-internal), a pattern (web/npm-team-*, */npm-remote) or a class of every project (@any-local, @any), optionally with a format (@any-local:npm, */*:npm).</source>
@@ -18869,7 +18886,7 @@
     </unit>
     <unit id="policy.project-repos-label">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:301</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:303</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
@@ -18877,7 +18894,7 @@
     </unit>
     <unit id="policy.pointer-entry">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:418</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:420</note>
       </notes>
       <segment>
         <source>Entry <ph id="0" equiv="n" disp="n"/></source>
@@ -18885,7 +18902,7 @@
     </unit>
     <unit id="policy.name-invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:431</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:433</note>
       </notes>
       <segment>
         <source>Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128 characters.</source>
@@ -18893,7 +18910,7 @@
     </unit>
     <unit id="policy.test.unrestricted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:445</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:447</note>
       </notes>
       <segment>
         <source>Matches: this list has no include pattern, so it is not restricted.</source>
@@ -18901,7 +18918,7 @@
     </unit>
     <unit id="policy.test.included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:447</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:449</note>
       </notes>
       <segment>
         <source>Matches: included by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -18909,7 +18926,7 @@
     </unit>
     <unit id="policy.test.excluded">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:449</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:451</note>
       </notes>
       <segment>
         <source>Does not match: excluded by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -18917,7 +18934,7 @@
     </unit>
     <unit id="policy.test.not-included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:451</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:453</note>
       </notes>
       <segment>
         <source>Does not match: no include pattern matches.</source>
@@ -18925,7 +18942,7 @@
     </unit>
     <unit id="policy.test.invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:453</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:455</note>
       </notes>
       <segment>
         <source>The pattern <ph id="0" equiv="pattern" disp="v.pattern"/> is not valid.</source>
@@ -18933,7 +18950,7 @@
     </unit>
     <unit id="policy.created">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:531</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:533</note>
       </notes>
       <segment>
         <source>Policy created.</source>
@@ -18941,9 +18958,9 @@
     </unit>
     <unit id="policy.saved">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:537</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:595</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:600</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:539</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:597</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:602</note>
       </notes>
       <segment>
         <source>Policy saved.</source>
@@ -18951,7 +18968,7 @@
     </unit>
     <unit id="policy.epoch-stored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:574</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:576</note>
       </notes>
       <segment>
         <source>The change is stored.</source>
@@ -18959,7 +18976,7 @@
     </unit>
     <unit id="policy.epoch-maybe">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:578</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:580</note>
       </notes>
       <segment>
         <source>Your change may not have been saved. The policy is shown as it is stored now.</source>
@@ -18967,7 +18984,7 @@
     </unit>
     <unit id="policy.delete-title">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:611</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:613</note>
       </notes>
       <segment>
         <source>Delete this policy?</source>
@@ -18975,7 +18992,7 @@
     </unit>
     <unit id="policy.delete-text">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:612</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:614</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="policy" disp="l.policy.name"/> stops granting access at once on every replica.</source>
@@ -18983,7 +19000,7 @@
     </unit>
     <unit id="policy.delete-confirm">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:613</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:615</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -18991,7 +19008,7 @@
     </unit>
     <unit id="policy.deleted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:618</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:620</note>
       </notes>
       <segment>
         <source>Policy deleted.</source>
@@ -53924,9 +53941,17 @@
         <source><ph id="0" equiv="count" disp="n"/> times</source>
       </segment>
     </unit>
+    <unit id="problem.no-package-paths">
+      <notes>
+        <note category="location">src/app/shared/field-errors.ts:22</note>
+      </notes>
+      <segment>
+        <source>A path pattern cannot narrow <ph id="0" equiv="repository" disp="repository"/>: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.</source>
+      </segment>
+    </unit>
     <unit id="field-errors.title">
       <notes>
-        <note category="location">src/app/shared/field-errors.ts:48,50</note>
+        <note category="location">src/app/shared/field-errors.ts:61,63</note>
       </notes>
       <segment>
         <source>Some entries are not valid</source>

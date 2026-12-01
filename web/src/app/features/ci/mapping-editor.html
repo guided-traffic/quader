@@ -210,7 +210,7 @@
             @if (project() && projectRepositories().length > 0 && writable()) {
               <div class="quick" role="group" aria-label="Repositories of the project" i18n-aria-label="@@ci.editor.project-repos">
                 @for (r of projectRepositories(); track r) {
-                  <button class="btn btn-default" type="button" (click)="addRepository(row, r)">{{ r }}</button>
+                  <button class="btn btn-default" type="button" [title]="r" (click)="addRepository(row, r)">{{ r }}</button>
                 }
                 <button class="btn btn-default" type="button" (click)="addRepository(row, '@any')">&#64;any</button>
               </div>
@@ -225,8 +225,9 @@
               [value]="row.include"
               (valueChange)="setRow(row.id, { include: $event })"
               [hint]="includeHint"
+              [error]="listError(i, 'include')"
             />
-            <quader-text-field width="full" i18n-label="@@ci.editor.exclude" label="Exclude" [name]="'exclude-' + i" type="textarea" [value]="row.exclude" (valueChange)="setRow(row.id, { exclude: $event })" />
+            <quader-text-field width="full" i18n-label="@@ci.editor.exclude" label="Exclude" [name]="'exclude-' + i" type="textarea" [value]="row.exclude" (valueChange)="setRow(row.id, { exclude: $event })" [error]="listError(i, 'exclude')" />
             <fieldset class="actions-set">
               <legend i18n="@@ci.editor.actions">Actions</legend>
               @for (a of actions; track a) {

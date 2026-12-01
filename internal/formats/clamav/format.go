@@ -62,6 +62,8 @@ func (Format) Descriptor() formats.Descriptor {
 			SystemOnly:       true,
 			PatternSubject:   formats.SubjectPath,
 			PackageNames:     true,
+			// The container route serves the version in use (R-CLAMAV-007), so a path pattern narrows no database (Q-AUTHZ-343).
+			NoPackageDocument: "a ClamAV database has no document of its own",
 			// A rate limit answers 503 (R-CLAMAV-005, Rendered below), and so do a Bastion's own refusals of its limits on the
 			// format's family (bastion.md R-BAS-056).
 			// freshclam reads the status alone, so the body is problem details, for a person who asks with curl.
@@ -212,8 +214,8 @@ func positive(s string) bool {
 // on the paths of its files.
 func (Format) PackageDocumentPath(string) (formats.Path, bool) { return formats.Path{}, false }
 
-// Exposure is the paths-only adapter: the path patterns of an endpoint apply as to any repository, and nothing is narrowed by
-// database or version (R-CLAMAV-008).
+// Exposure is the paths-only adapter: nothing is narrowed by database or version (R-CLAMAV-008), and since a database has no path
+// a rule takes no path pattern that restricts either (Q-AUTHZ-343): a rule exposes the repository whole.
 func (Format) Exposure() formats.ExposureAdapter { return pathsOnly{} }
 
 type pathsOnly struct{}

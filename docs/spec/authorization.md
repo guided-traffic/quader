@@ -800,7 +800,8 @@ Each dimension has an `include` and an `exclude` list. Matching rules:
   package and the version its format gives it, so an npm tarball is decided on its package
   ([endpoints.md](endpoints.md) R-EP-014).
 - A coordinate that is not repository-level and carries no path does not match a `paths` dimension that holds any
-  pattern, include or exclude (Q-AUTHZ-250): nothing shows that what it stands for lies outside the excluded paths. The
+  pattern, include or exclude, except an include list that holds `**`, which admits every path (Q-AUTHZ-250, Q-AUTHZ-343): nothing
+  shows that what it stands for lies outside the excluded paths. The
   path of a protocol request is the canonical path of the document or file it serves or writes, which the format plug-in
   states with the package (R-AUTHZ-007); a question about a package as a whole that the core asks itself (a row of a
   listing or a search, the ownership of a name, a check of R-AUTHZ-023 that names a package and no path) is decided on
@@ -840,8 +841,10 @@ and folders, never a version or a file of one (Q-AUTHZ-255): a version is decide
 path, wherever it is shown, and a policy, an exposure rule, a token scope and a CI inline grant refuse a path pattern that
 covers a repository whose format places it inside a package (`<name>/-/**`, `acme.core/1.0.0/**`, `team/app/_tags/v2`, a
 single file of a package) with 422 `invalid_pattern` (400 `invalid_scope` for a token scope) at the pattern; a pattern the
-format cannot place in a package decides on the paths it matches. A write is decided on every file it writes or removes
-(Q-AUTHZ-256). When a policy with any path pattern, include or exclude, covers an
+format cannot place in a package decides on the paths it matches. A format whose packages have no document, and so no path (Debian,
+the ClamAV definitions: `catalog.Facts.NoPackageDocument`), takes no path pattern that restricts: the same writers refuse every exclude
+pattern and every include pattern of a list without `**` that covers such a repository, and the sentence says why and that package names
+narrow instead (Q-AUTHZ-343). A write is decided on every file it writes or removes (Q-AUTHZ-256). When a policy with any path pattern, include or exclude, covers an
 npm or NuGet repository, the policy API returns the warning `path_patterns_on_package_format` (R-AUTHZ-021,
 Q-AUTHZ-253). NuGet stores lower-case paths (R-NUGET-005), and the path dimension of a NuGet repository is compared in
 lower case, pattern and path alike, whenever the pattern was written and whatever selector brings it to the repository
@@ -881,6 +884,8 @@ Preconditions on coordinates:
 | paths exclude `hidden` | a listing row `hidden@2.0.0` (path `hidden`, the package document's) | no (Q-AUTHZ-255) |
 | paths exclude `hidden/-/hidden-2.0.0.tgz` | an npm repository the policy covers | refused at the save, 422 `invalid_pattern` (Q-AUTHZ-255) |
 | paths exclude `acme.secret/2.0.0/**` | a NuGet repository the policy covers | refused at the save, 422 `invalid_pattern` |
+| paths include `pool/main/**` | a Debian repository the policy covers | refused at the save, 422 `invalid_pattern` (Q-AUTHZ-343) |
+| paths include `**` | a Debian package `hello` (no path) | yes (Q-AUTHZ-343) |
 | no include lists | anything in the selected repositories | yes |
 
 Acceptance criteria:
@@ -2278,7 +2283,8 @@ Representation:
   `virtual_action_not_applicable`, `action_not_allowed`; `invalid_pattern` also for a
   bare key in a global policy and for a selector with a `/` in a project policy (R-AUTHZ-004), and for a path pattern
   with an upper-case letter in a policy that covers a repository of a format with lower-case paths (NuGet, Q-AUTHZ-253),
-  and for a path pattern the format of a covered repository places inside a package (Q-AUTHZ-255);
+  and for a path pattern the format of a covered repository places inside a package (Q-AUTHZ-255), and for every path pattern
+  that restricts a covered repository whose packages have no path, with the repository named on the problem (Q-AUTHZ-343);
   for a project policy also `principal_outside_project` (R-AUTHZ-026). Warnings do not block saving:
   `path_patterns_on_package_format` (any path pattern, include or exclude, over a repository of a format with package
   names, R-AUTHZ-005) and `selector_matches_nothing`.
@@ -6582,12 +6588,12 @@ documents; remote and virtual documents and the other files of a hidden version 
   | NuGet | `acme.secret/2.0.0/**`, `acme.core/.registration/**`, `**/*.nupkg` | `acme.core/**`, `acme.*/**` |
   | OCI | `team/app/_tags/internal-*`, `**/_manifests/**` | `team/app/**`, `team/**`, `**/_taglist` |
   | Ansible Galaxy | `collections/acme/tools/*.tar.gz`, `collections/acme/tools/docs/**` | `collections/acme/tools/**` |
-  | Debian | a version's file, `pool/main/h/hello/hello_1.0_amd64.deb` | `pool/main/h/hello/**`, `pool/**/*.deb` |
-  | ClamAV | a version folder, `daily/2/**` | `daily/**` |
+  | Debian | every pattern that restricts (Q-AUTHZ-343) | `**` |
+  | ClamAV | every pattern that restricts (Q-AUTHZ-343) | `**` |
   | Generic | nothing: a folder is a folder | every pattern |
 
-  A pattern the format cannot place in a package (`pool/**/*.deb`) is taken and decides on the paths it matches; the policy editor's
-  and the exposure rule editor's help say so.
+  A pattern the format cannot place in a package is taken and decides on the paths it matches; the policy editor's and the exposure
+  rule editor's help say so. A format whose packages have no path takes none that restricts (Q-AUTHZ-343).
 
 **Rationale:** a hidden version needs every place that shows the package to know the caller's hidden set; (a) proved that the set
 leaks wherever a document is cached, merged or held beside its file. With (d) nothing is hidden below the package, so no rendition,
@@ -7731,6 +7737,78 @@ and the public catalogue, for every subject.
 [endpoints.md](endpoints.md) R-EP-013; code: [authz.go](../../internal/authz/authz.go) (`Subject`),
 [subject.go](../../internal/api/edge/subject.go), [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go),
 [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go).
+
+### Q-AUTHZ-343 · A path pattern that restricts is refused on a repository whose packages have no path
+
+Status: **Decided by the owner on 2026-12-01** (option (c)). The part on grants the save cannot see is the development agent's,
+selected from the second table; it stands until the owner objects.
+
+Context: H-720 of [formats/debian.md](formats/debian.md), which this decision closes (removed from that page). An APT archive has no document per package, nor has a ClamAV database, so the
+decision point decides such a package and each of its versions without a path (Q-AUTHZ-250, Q-AUTHZ-255), and a grant or a token scope
+with any path pattern matched no such question: its holder saw no package of the repository in the package screens, the search and the
+version lists, while the pool route served each file the pattern admitted. Nothing was exposed; the half state confused. The owner was
+shown three options:
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Leave it | The half state stays, stated as a gap | No work | A grant that seems to work hides every package |
+| (b) Give a Debian package its pool folder as a path | `pool/<prefix>/<source>/` stands for the package | Folder patterns narrow packages | A binary package's folder is its source package's, which another package shares; ClamAV has no such folder |
+| (c) Refuse the pattern (chosen) | A path pattern that restricts is not allowed on such a repository, and the refusal says why | The writer learns at once that paths cannot narrow these packages | Narrowing goes by package names only |
+
+The owner's words: "Ich denke wir können hier nicht sinnvoll einschränken und sollten das auch so kommunizieren indem wir eine
+Einschränkung (mit Hinweis) nicht erlauben. Ich tendiere zu C."
+
+**Choice:** (c), for every format whose packages have no path. A format says so in `catalog.Facts.NoPackageDocument`, with the reason
+the refusal quotes ("an APT archive has no document per package"); kit check 10 holds its `PackageDocumentPath` to it, so a future format
+without package documents is refused the same way by the line the kit already asks of it. A pattern restricts unless it is absent or the
+include list holds `**`: every exclude pattern, and every include pattern of a list without `**`, is refused. `**` admits every path, so a
+path set whose include holds it admits a package without a path too.
+
+| Writer | Refusal | Sentence |
+|---|---|---|
+| Policy (global, project), `validate-policy` | 422 `invalid_pattern` at `/resources/paths/{include,exclude}/<i>`, each restricting pattern, `repository` on the problem | names the repository, the format's reason, and package names as the way to narrow |
+| Exposure rule (endpoint, a Bastion's endpoint) | 422 `invalid_pattern` at `/paths/…/<i>`, `repository` on the entry | the rule exposes the repository whole where the format narrows no package on an endpoint (ClamAV) |
+| Token scope (personal, technical) | 400 `invalid_scope` | as for a policy |
+| CI inline grant (system, project) | 422 `invalid_pattern` at `/grants/inline/<n>/paths/…/<i>`, `repository` on the entry; a template restricts whatever it renders to | as for a policy |
+
+The screens say the sentence in their language from the `repository` member. Declared configuration carries no path pattern
+(`authz.role_bindings` binds system roles, `bastions.declared` and `ci.issuers` hold none), and the importer copies packages, not grants,
+so neither has anything to refuse.
+
+The save cannot see a repository that a selector comes to cover after it (a policy on `@any`, a token scope on `it/*`, a CI selector
+rendered at the exchange), nor a grant stored before this decision:
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Fail closed, as before (chosen) | The patterns admit no package of such a repository and decide its files on their paths | Nothing is exposed; no change to the decision point | The half state of H-720 for exactly these grants |
+| (b) The pattern is ignored for that repository | The grant reads the repository whole | No half state | Fails open: an exclude written for other repositories would expose this one |
+| (c) The grant does not reach that repository at all | Neither packages nor files | No half state, nothing exposed | A per-format rule in the decision point's compilation for a case the save already refuses where it can |
+
+**Choice:** (a). The package screens and the search list no package of the repository for such a grant; R-AUTHZ-024's effective
+permissions are not built, and once they are, a package of the repository lists no principal through such a grant while a pool path does.
+A stored policy shows the refusal at its pattern the next time the editor opens it (the editor validates as it loads), and its next save is
+refused until the pattern goes or the selector narrows; a stored token keeps its scope until it is revoked; a stored CI mapping and an
+exposure rule are refused at their next save.
+
+**Rationale:** a path pattern on these repositories can only hide packages, never narrow them, so the writer should hear it where the
+pattern is written. Package names narrow both formats; on a Debian repository a principal with package-scoped `read` downloads the
+package files it may read but cannot use the repository as an APT source (R-DEB-004, Q-DEB-20), so an audience that runs `apt` gets a
+repository of its own. Failing closed for the grants the save cannot see keeps the decision point unchanged and exposes nothing. The
+development agent would revisit (a) of the second table if such grants turn out common, by (c).
+
+**Applied:** R-AUTHZ-005, R-AUTHZ-021, Q-AUTHZ-255 (the table's Debian and ClamAV rows), [endpoints.md](endpoints.md) R-EP-012,
+[formats/debian.md](formats/debian.md) (H-720 closed), [formats/clamav.md](formats/clamav.md) R-CLAMAV-008,
+[architecture.md](architecture.md) R-ARCH-010 check 10, ADR-174 (the catalog fact). Code:
+[path_nopackage.go](../../internal/authz/path_nopackage.go), `compileSet` in [pattern.go](../../internal/authz/pattern.go),
+[validate.go](../../internal/authz/validate.go), [exposure_service.go](../../internal/authz/exposure_service.go),
+[tokens_api.go](../../internal/api/v1/tokens_api.go), [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go),
+`Facts.NoPackageDocument` in [catalog.go](../../internal/formats/catalog/catalog.go), check 10 in
+[checks.go](../../internal/formats/formattest/checks.go); the screens
+[field-errors.ts](../../web/src/app/shared/field-errors.ts), [exposure-rule-editor.ts](../../web/src/app/features/endpoints/exposure-rule-editor.ts),
+[mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts). Tests: `TestR_AUTHZ_005_APathPatternThatRestrictsIsRefusedWhereThePackagesHaveNoPath`,
+`TestR_AUTHZ_005_AnIncludeOfEveryPathAdmitsAPackageWithoutAPath`,
+`TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackagesHaveNoPath`,
+`TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`, the defect `claims-no-document` of `TestR_ARCH_010_Defects`.
 
 ## What this does not cover
 

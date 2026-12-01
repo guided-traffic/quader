@@ -431,6 +431,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		Wiki bool `json:"wiki"`
 		// Unlistable is the catalog fact Facts.Unlistable: a repository of the format may be unlisted (R-GENERIC-018).
 		Unlistable bool `json:"unlistable"`
+		// PathPatterns is false for a format whose packages have no path (catalog.Facts.NoPackageDocument): a path pattern that
+		// restricts is refused on its repositories (Q-AUTHZ-343).
+		PathPatterns bool `json:"pathPatterns"`
 		// SystemOnly is the catalog fact Facts.SystemOnly: only the product declares a repository of the format, so no creation form
 		// offers it (R-CLAMAV-001).
 		SystemOnly bool `json:"systemOnly"`
@@ -458,7 +461,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			Name: string(d.ID), DisplayName: d.DisplayName, Classes: []string{}, Clients: []client{}, Layout: d.Layout,
 			UpstreamPresets:  presetsOf(d.UpstreamPresets),
 			ProtocolBasePath: d.ProtocolBasePath, DefaultMetadataTTLSeconds: d.DefaultMetadataTTLSeconds,
-			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, PatternSubject: string(d.PatternSubject),
+			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, PatternSubject: string(d.PatternSubject), PathPatterns: d.NoPackageDocument == "",
 			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, Caps: d.Caps, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
 			SignatureKinds: []gen.FormatSignatureKind{},
 		}

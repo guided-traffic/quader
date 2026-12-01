@@ -139,9 +139,8 @@ func conformance(t testing.TB) formattest.Fixture {
 		Host: func() formattest.HostOptions {
 			return formattest.HostOptions{Data: twinPort{twinStore: newTwin()}, Resolver: noShadow{}}
 		},
-		NoDocument: "an APT archive has no document per package: PackageDocumentPath reports ok false (R-DEB-001, Q-REPO-270)",
-		Names:      []formattest.NameCase{{Spellings: []string{"hello"}}, {Spellings: []string{"libxml2-utils"}}},
-		Inspect:    inspectDeb("pool/h/hello/hello_1.0-1_amd64.deb"),
+		Names:   []formattest.NameCase{{Spellings: []string{"hello"}}, {Spellings: []string{"libxml2-utils"}}},
+		Inspect: inspectDeb("pool/h/hello/hello_1.0-1_amd64.deb"),
 
 		// The package beside every content case's own, for check 21 (R-BAS-086): no case reads it.
 		OtherPackage: &formattest.OtherPackage{Name: "libxml2-utils", Seed: uploadOther(t)},

@@ -46,8 +46,31 @@ func testRegistry() *catalog.Registry {
 		Names:        lowerNames{},
 		DocumentPath: nugetDocumentPath,
 	})
+	// Two formats whose packages have no document and so no path (catalog.Facts.NoPackageDocument, Q-AUTHZ-343): an APT-like
+	// one that no exposure rule narrows, and a database-like one an exposure rule narrows by paths alone, as ClamAV's.
+	r.Register(catalog.Entry{
+		Facts: catalog.Facts{
+			ID: "apt", Classes: []catalog.Class{catalog.Local}, Layout: "apt", PatternSubject: catalog.SubjectName, PackageNames: true,
+			NoPackageDocument: "an APT archive has no document per package",
+		},
+		Names:        exactNames{},
+		DocumentPath: noDocumentPath,
+	})
+	r.Register(catalog.Entry{
+		Facts: catalog.Facts{
+			ID: "defs", Classes: []catalog.Class{catalog.Local}, Layout: "defs", PatternSubject: catalog.SubjectPath, PackageNames: true,
+			NoPackageDocument: "a database has no document of its own",
+		},
+		Names:        exactNames{},
+		DocumentPath: noDocumentPath,
+		Exposure:     catalog.Exposure{Exposable: true},
+	})
 	return r
 }
+
+// noDocumentPath is the package document path of a format whose packages have none: no path for any name, as
+// formats.CatalogEntry derives it from a PackageDocumentPath that reports ok false.
+func noDocumentPath(string) (string, bool) { return "", false }
 
 // npmDocumentPath is the package document path of the npm-like format: the name itself, as npm's (R-NPM-003).
 func npmDocumentPath(name string) (string, bool) { return name, name != "" }

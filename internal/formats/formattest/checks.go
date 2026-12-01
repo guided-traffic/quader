@@ -933,9 +933,12 @@ func (r *run) names() {
 				continue
 			}
 			p, ok := r.f.PackageDocumentPath(n)
-			if r.fx.NoDocument != "" {
+			// A format that says its packages have no document (catalog.Facts.NoPackageDocument, an APT archive) answers ok false
+			// for every name, and the names are held to their normalization alone; the decision point then decides a package on
+			// the paths of its files (R-REPO-003, Q-REPO-270), and the writers refuse a path pattern that restricts (Q-AUTHZ-343).
+			if r.d.NoPackageDocument != "" {
 				if ok {
-					r.failf("PackageDocumentPath(%q) answers %q and the fixture says the format has no package document (%s)", n, p.Path, r.fx.NoDocument)
+					r.failf("PackageDocumentPath(%q) answers %q and the format says its packages have no document (%s)", n, p.Path, r.d.NoPackageDocument)
 				}
 				if i > 0 && n != norm {
 					r.failf("the spellings %q and %q are given as one name and normalize to %q and %q", nc.Spellings[0], sp, norm, n)

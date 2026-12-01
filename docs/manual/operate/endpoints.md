@@ -137,7 +137,8 @@ endpoint. A name no longer configured but holding rules is marked **Not configur
 4. Select **Create rule**, or **Review and save**, which shows the difference to the stored rule first.
 
 Patterns: `*` any characters but `/`, `**` any including `/`, `?` one character. A path pattern names a package or a folder, never a
-version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. Versions are compared in their canonical
+version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. A repository whose packages have no
+path (the ClamAV definitions) takes no path pattern: the editor offers none, and a rule exposes the repository whole. Versions are compared in their canonical
 form; a range takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet).
 
 ## npm through a customer endpoint

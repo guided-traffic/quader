@@ -397,6 +397,18 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 		add("/distTags", errs.CodeDimensionNotSupported, fmt.Sprintf("%s repositories have no tags", format))
 	}
 	en, known := s.o.Ceiling.reg.Lookup(format)
+	// A format whose packages have no path takes no path pattern that restricts (Q-AUTHZ-343): the view would decide its packages
+	// without one and hide them while the ceiling serves their files.
+	pathless := false
+	if reason := noPackagePaths(s.o.Ceiling.reg, format); reason != "" {
+		for _, pp := range restrictingPaths(in.Paths.Include, in.Paths.Exclude) {
+			pathless = true
+			ps = append(ps, ProblemField{
+				Pointer: fmt.Sprintf("%s/paths/%s/%d", prefix, pp.list, pp.index), Code: errs.CodeInvalidPattern,
+				Detail: noPackagePathDetail(pp.pattern, in.Repository, reason, f.Packages), Repository: in.Repository,
+			})
+		}
+	}
 	if known && f.Versions && en.VersionCanon != nil {
 		ps = append(ps, versionSpellings(in, en.VersionCanon, format, prefix)...)
 	}
@@ -414,12 +426,16 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 			}
 		}
 	}
-	// A path pattern names packages and folders, never a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255).
+	// A path pattern names packages and folders, never a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255); on a format whose
+	// packages have no path the refusal above already names every pattern that restricts.
 	for _, l := range []struct {
 		ptr  string
 		list []string
 	}{{"/paths/include", in.Paths.Include}, {"/paths/exclude", in.Paths.Exclude}} {
 		for i, p := range l.list {
+			if pathless {
+				break
+			}
 			if d := inPackageDetailFor(s.o.Ceiling.reg, format, p, in.Repository); d != "" {
 				add(fmt.Sprintf("%s/%d", l.ptr, i), errs.CodeInvalidPattern, d)
 			}

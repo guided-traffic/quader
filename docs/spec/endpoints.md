@@ -884,7 +884,9 @@ Priority: **MVP** · Covers: quader-only
     path of the package's document (npm `<name>`, NuGet `<id>/index.json`). A version is judged on that path, as its
     package, and by the `versions` dimension; a path pattern the format places inside a package is refused at the save
     with 422 `invalid_pattern` ([authorization.md](authorization.md) Q-AUTHZ-255). An item that names a package and no
-    path fails a rule with path patterns ([authorization.md](authorization.md) Q-AUTHZ-250, Q-AUTHZ-251).
+    path fails a rule with path patterns ([authorization.md](authorization.md) Q-AUTHZ-250, Q-AUTHZ-251). On a format whose
+    packages have no path (the ClamAV definitions) a path pattern that restricts is refused the same way, with the repository named
+    on the entry; the editor offers no paths for such a repository and says why ([authorization.md](authorization.md) Q-AUTHZ-343).
   - A repository-level coordinate (a service index, a search, the registry root) is admitted when
     E has an enabled rule for the repository; listed items are filtered per item.
   - A tag is visible when a rule that admits its package admits the tag name and the version the

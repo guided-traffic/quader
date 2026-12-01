@@ -545,7 +545,7 @@ func Validate(f Format) error {
 			return fmt.Errorf("%q narrows exposure by version and has no view adapter that says which version is a pre-release", id)
 		}
 	}
-	for _, check := range []func(Format, Descriptor) error{checkSystemOnly, checkView, checkProbes, checkCatalogue, checkSignatures, checkDownloadUnit} {
+	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCatalogue, checkSignatures, checkDownloadUnit} {
 		if err := check(f, d); err != nil {
 			return err
 		}
@@ -819,4 +819,13 @@ func Descriptors() []Descriptor {
 		out[i] = f.Descriptor()
 	}
 	return out
+}
+
+// checkNoPackageDocument refuses the reason why a format's packages have no document on a format without package names
+// (catalog.Facts.NoPackageDocument, Q-AUTHZ-343): the writers of grants would refuse path patterns on a format that has no packages.
+func checkNoPackageDocument(_ Format, d Descriptor) error {
+	if d.NoPackageDocument != "" && !d.PackageNames {
+		return fmt.Errorf("%q says why its packages have no document and has no package names", d.ID)
+	}
+	return nil
 }

@@ -90,6 +90,10 @@ const (
 	// WrongDocumentPath lets PackageDocumentPath answer a path no GET route
 	// resolves: check 10.
 	WrongDocumentPath Defect = "wrong-document-path"
+	// ClaimsNoDocument lets the format say its packages have no document (catalog.Facts.NoPackageDocument) while
+	// PackageDocumentPath answers one: check 10. The writers of grants would refuse every path pattern on its repositories
+	// although its packages have a path (Q-AUTHZ-343).
+	ClaimsNoDocument Defect = "claims-no-document"
 	// AdminReadsPackages lets the tag route, which is an Admin route, answer with the
 	// bytes of a stored package: check 7. Only the kinds that serve content, and
 	// Volatile, may return package-derived bytes.
@@ -394,12 +398,16 @@ func (f Format) Descriptor() formats.Descriptor {
 	if f.has(string(DeclaresAnotherErrorShape)) {
 		bastion.ErrorShape = catalog.ShapeNPM
 	}
+	noDocument := ""
+	if f.has(string(ClaimsNoDocument)) {
+		noDocument = "the test format claims its packages have no document"
+	}
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			ID: ID, DisplayName: "Test format", Classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual},
 			Layout: "testfmt", ProtocolBasePath: "/api/testfmt/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 			DefaultMetadataTTLSeconds: &ttl, OwnershipDefault: catalog.OwnershipEnforce, Wiki: f.has(string(WithWiki)),
-			Bastion: bastion,
+			Bastion: bastion, NoPackageDocument: noDocument,
 		},
 		ContractVersion: formats.ContractVersion,
 		NoProbe:         "the kit's test format answers no request of its remote class without fetching it; the formats hold their probes in their own tests",

@@ -461,8 +461,9 @@ Priority: **P1** · Covers: quader-only
   never served.
 - **No databases but the three.** `safebrowsing` is discontinued by its publisher, `test` is the publisher's and of no use here, `valhalla`
   is published for future use; third-party signature sets are out of scope ([malware-scanning.md](../malware-scanning.md) R-MAL-012).
-- **No settings, no vulnerability adapter, no package ownership, no exposure narrowing by package** (the path patterns of an endpoint
-  apply as to any repository).
+- **No settings, no vulnerability adapter, no package ownership, no narrowing by path.** A database has no document of its own
+  (`NoPackageDocument`), so a grant, a token scope, a CI inline grant and an exposure rule refuse a path pattern that restricts on the
+  repository; an exposure rule exposes it whole, a grant narrows it by database name ([authorization.md](../authorization.md) Q-AUTHZ-343).
 
 Acceptance criteria: unit (`TestR_ARCH_010_Conformance` of the format, milliseconds): the kit passes with exactly these skips, each with
 its reason.

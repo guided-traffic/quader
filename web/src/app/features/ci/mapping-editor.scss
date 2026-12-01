@@ -89,7 +89,13 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--quader-space-2);
+
+  // The grant's name stays on one line; where it and the button do not fit side by side (German at 390 px), the button moves below.
+  strong {
+    white-space: nowrap;
+  }
 }
 
 .quick {
@@ -97,6 +103,15 @@ h3 {
   flex-wrap: wrap;
   gap: var(--quader-space-2);
   margin-block-end: var(--quader-space-3);
+
+  // A repository's key can be longer than a narrow column: its button is cut with an ellipsis at the edge, its title names it whole.
+  .btn {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .actions-set {

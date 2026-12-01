@@ -80,7 +80,7 @@ delivery rule, exposure rule) or deleting it.
 |---|---|
 | npm, NuGet | Package names (`@web/*`, `acme.core*`): a path pattern admits a file but not the package's metadata, and the editor warns |
 | OCI | Image names (`team/*`, or `team/**` with nested names), which cover every tag and layer |
-| Debian | Binary package names cover the package files only; an APT source needs `read` without patterns, for the indexes |
+| Debian, ClamAV | Package names, for the files only; APT needs `read` without patterns. Paths: only `**`, packages have none |
 
 ## Actions
 

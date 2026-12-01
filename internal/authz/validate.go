@@ -204,7 +204,7 @@ func problemError(ps []ProblemField) error {
 	}
 	fields := make([]errs.FieldError, len(ps))
 	for i, p := range ps {
-		fields[i] = errs.FieldError{Pointer: p.Pointer, Code: p.Code, Detail: p.Detail}
+		fields[i] = errs.FieldError{Pointer: p.Pointer, Code: p.Code, Detail: p.Detail, Repository: p.Repository}
 	}
 	detail := ps[0].Detail
 	if len(ps) > 1 {
@@ -458,13 +458,24 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 	}
 	var covered []repository.Repository
 	rp.warnings, rp.covers, covered = warningsFor(rp, all, s.o.Formats)
-	if ps := upperCasePathFields(rp.in.Resources.Paths, covered, s.o.Formats); len(ps) > 0 {
-		return nil, ps, nil
-	}
-	if ps := inPackagePathFields(rp.in.Resources.Paths, covered, s.o.Formats); len(ps) > 0 {
+	if ps := pathPatternFields(rp.in.Resources.Paths, covered, s.o.Formats); len(ps) > 0 {
 		return nil, ps, nil
 	}
 	return rp, nil, nil
+}
+
+// pathPatternFields refuses the path patterns of a policy that the repositories it covers cannot take, the first kind that has a
+// refusal: a pattern that restricts where the packages have no path (Q-AUTHZ-343), an upper-case pattern over lower-case paths
+// (Q-AUTHZ-253), a pattern inside a package (Q-AUTHZ-255).
+func pathPatternFields(p PatternLists, covered []repository.Repository, reg *catalog.Registry) []ProblemField {
+	for _, check := range []func(PatternLists, []repository.Repository, *catalog.Registry) []ProblemField{
+		noPackagePathFields, upperCasePathFields, inPackagePathFields,
+	} {
+		if ps := check(p, covered, reg); len(ps) > 0 {
+			return ps
+		}
+	}
+	return nil
 }
 
 // upperCasePathFields refuses each path pattern with an upper-case letter of a policy that covers a repository whose

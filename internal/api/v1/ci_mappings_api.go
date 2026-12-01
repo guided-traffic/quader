@@ -94,8 +94,10 @@ func (s *Server) decodeMapping(w http.ResponseWriter, r *http.Request) (ci.Mappi
 // template while its selectors cover a repository whose format stores lower-case paths (Q-AUTHZ-253), with 422
 // invalid_pattern at the pattern, as feedback: the decision point compares it in lower case there (Q-AUTHZ-254); and one
 // whose path pattern names only paths inside a package of a repository its selectors cover: path patterns name packages
-// and folders, never a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255). The selectors are read in the project of a
-// project mapping, else in the instance context. A template is known only at the exchange and is not judged here.
+// and folders, never a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255); and every path pattern that restricts while its
+// selectors cover a repository whose packages have no path (Q-AUTHZ-343), a template included: whatever it renders to, it
+// restricts. The selectors are read in the project of a project mapping, else in the instance context. Otherwise a template is
+// known only at the exchange and is not judged here.
 func (s *Server) refuseInlinePaths(in ci.MappingInput, project string) error {
 	if s.o.Authz.Engine == nil {
 		return nil
@@ -104,6 +106,15 @@ func (s *Server) refuseInlinePaths(in ci.MappingInput, project string) error {
 	var fields []errs.FieldError
 	for i, g := range in.Grants.Inline {
 		if g.Paths == nil {
+			continue
+		}
+		if bad := s.o.Authz.Engine.NoPackagePaths(ctx, g.Repositories, g.Paths.Include, g.Paths.Exclude); len(bad) > 0 {
+			for _, b := range bad {
+				fields = append(fields, errs.FieldError{
+					Pointer: "/grants/inline/" + strconv.Itoa(i) + "/paths/" + b.List + "/" + strconv.Itoa(b.Index),
+					Code:    errs.CodeInvalidPattern, Detail: b.Detail, Repository: b.Repo.String(),
+				})
+			}
 			continue
 		}
 		for _, l := range []struct {

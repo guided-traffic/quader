@@ -9433,6 +9433,11 @@ export interface components {
              * @description On an entry of `limit_above_maximum`: the most the figure may be, in its own unit (R-LIM-016, Q-API-352).
              */
             cap?: number;
+            /**
+             * @description On an entry of `invalid_pattern` that refuses a path pattern because the packages of a repository it covers have no path
+             *     (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
+             */
+            repository?: string;
         };
         ProblemType: {
             code: string;
@@ -12698,7 +12703,7 @@ export interface components {
             timeFormat?: string | null;
             keyboardShortcuts?: boolean | null;
         };
-        /** @description The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). */
+        /** @description The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343). */
         PatternLists: {
             include?: string[];
             exclude?: string[];
@@ -12784,6 +12789,11 @@ export interface components {
             pointer: string;
             code: string;
             detail: string;
+            /**
+             * @description On a problem `invalid_pattern` that refuses a path pattern because the packages of a repository the policy covers have no
+             *     path (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other problem.
+             */
+            repository?: string;
         };
         /** @enum {string} */
         RoleName: "admin" | "security-admin" | "auditor" | "repository-admin" | "webhook-admin";
@@ -12890,6 +12900,13 @@ export interface components {
             defaultNotFoundTtlSeconds: number | null;
             /** @enum {string} */
             patternSubject: "name" | "path";
+            /**
+             * @description Whether a path pattern can narrow a repository of the format. False for a format whose packages have no document and so no
+             *     path (Debian, the ClamAV definitions; R-AUTHZ-005, Q-AUTHZ-343): a grant, a token scope, a CI inline grant or an exposure
+             *     rule refuses a path pattern that restricts on such a repository, and a form that edits one for a single repository does
+             *     not offer the paths.
+             */
+            pathPatterns: boolean;
             priorityMembers: boolean;
             pinsAndClaims: boolean;
             caps: boolean;
@@ -27282,6 +27299,7 @@ export interface operations {
                      *           "defaultMetadataTtlSeconds": null,
                      *           "defaultNotFoundTtlSeconds": 1800,
                      *           "patternSubject": "path",
+                     *           "pathPatterns": true,
                      *           "priorityMembers": false,
                      *           "pinsAndClaims": false,
                      *           "caps": false,

@@ -931,6 +931,7 @@ catalog.Facts: field ID ID
 catalog.Facts: field Layout string
 catalog.Facts: field LowerCasePaths bool
 catalog.Facts: field Namespaces *NamespaceRule
+catalog.Facts: field NoPackageDocument string
 catalog.Facts: field OwnershipDefault string
 catalog.Facts: field PackageNames bool
 catalog.Facts: field PatternSubject PatternSubject

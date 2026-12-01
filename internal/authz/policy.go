@@ -109,6 +109,9 @@ type ProblemField struct {
 	Pointer string
 	Code    string
 	Detail  string
+	// Repository names the repository whose packages have no path on the refusal of a path pattern (Q-AUTHZ-343), "" on any
+	// other problem: the screens say the refusal in their own language with it.
+	Repository string
 }
 
 // Binding is a role bound to a principal (R-AUTHZ-022).

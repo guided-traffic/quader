@@ -250,6 +250,32 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(text(root.querySelector('.inline-grant')!)).toContain('This principal cannot hold this action');
   });
 
+  it('R-CI-013 R-AUTHZ-005 a path pattern refused for a repository whose packages have no path says why at its field', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
+    await fillMinimalNewMapping(root, fixture, false);
+    ci(get).failure = new ApiError(
+      422,
+      {
+        code: 'invalid_pattern',
+        errors: [
+          { pointer: '/grants/inline/0/paths/exclude/0', code: 'invalid_pattern', detail: 'The path pattern "pool/**" cannot narrow web/apt.', repository: 'web/apt' },
+        ],
+      },
+      'r',
+    );
+    buttonByText(root, 'Add inline grant').click();
+    await settle(fixture);
+    buttonByText(root, 'Create mapping').click();
+    await sleep(fixture, 100);
+    const grant = root.querySelector('.inline-grant')!;
+    const exclude = [...grant.querySelectorAll('quader-text-field')].find((f) => text(f).startsWith('Exclude'))!;
+    expect(text(exclude.querySelector('.field-error')!)).toBe(
+      'A path pattern cannot narrow web/apt: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.',
+    );
+    // The row repeats no problem a field already shows.
+    expect(grant.querySelectorAll('.field-error')).toHaveLength(1);
+  });
+
   it('R-CI-010 an invalid condition reports its leaf where the server points', async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, false);

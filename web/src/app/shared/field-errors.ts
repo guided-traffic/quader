@@ -11,8 +11,21 @@ export interface SummaryItem {
   readonly targetId: string;
 }
 
+/**
+ * The sentence of a path pattern refused because the packages of a repository it covers have no path of their own (R-AUTHZ-005,
+ * Q-AUTHZ-343): the server names the repository on the problem, and the screen says why and what narrows instead in its own
+ * language. Null for any other problem.
+ */
+export function noPackagePathsMessage(problem: { readonly code: string; readonly repository?: string }): string | null {
+  const repository = problem.repository;
+  if (problem.code !== 'invalid_pattern' || !repository) return null;
+  return $localize`:@@problem.no-package-paths:A path pattern cannot narrow ${repository}:repository:: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.`;
+}
+
 /** The translated message of one field problem; an unknown code shows the server's English detail. */
 export function fieldMessage(problem: FieldProblem): string {
+  const own = noPackagePathsMessage(problem);
+  if (own) return own;
   const text = describeProblem(
     new ApiError(422, { code: problem.code, detail: problem.detail }, null),
   );

@@ -60,3 +60,17 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 		t.Error("generic: a format without packages judges path patterns")
 	}
 }
+
+// TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath: a format whose packages have no document says so
+// (catalog.Facts.NoPackageDocument), and the writers of grants refuse a path pattern that restricts on its repositories
+// (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
+// definitions; every other format with package names has a document per package and takes path patterns as before.
+func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
+	without := map[string]bool{"deb": true, "clamav": true}
+	reg := catalog.Default()
+	for _, e := range reg.List() {
+		if got := e.NoPackageDocument != ""; got != without[string(e.ID)] {
+			t.Errorf("%s: says its packages have no document: %v, want %v", e.ID, got, without[string(e.ID)])
+		}
+	}
+}

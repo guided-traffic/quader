@@ -2,6 +2,7 @@ package authz
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -124,9 +125,14 @@ type globSet struct {
 // the fold of the dimension: the name rule of the format for packages, and for
 // paths the case fold of a format whose canonical paths are lower case
 // (pathFoldIn), nil for none. The fold is applied to the patterns here and to
-// every value match compares (Q-AUTHZ-254).
+// every value match compares (Q-AUTHZ-254). A path include list that holds "**" admits every path, so it is dropped: the
+// dimension is then restricted by its excludes alone, and a coordinate without a path passes it as it passes an empty include
+// list (Q-AUTHZ-343; a package of a format whose packages have no path is such a coordinate).
 func compileSet(dim dimension, include, exclude []string, names catalog.Names) (globSet, error) {
 	g := globSet{names: names}
+	if dim == dimPath && slices.ContainsFunc(include, admitsEveryPath) {
+		include = nil
+	}
 	compile := func(p string) (*repository.Pattern, error) {
 		if dim == dimPackage {
 			return compileName(p, g.names)

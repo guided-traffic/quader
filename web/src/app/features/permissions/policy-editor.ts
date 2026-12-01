@@ -19,6 +19,7 @@ import { Needs } from '../../shared/access/needs';
 import { asApiError } from '../../shared/paged-resource';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
+import { noPackagePathsMessage } from '../../shared/field-errors';
 import { ProjectNeeds, createState } from '../projects/project-access';
 import { PrincipalField } from '../../shared/ui/principal-field';
 import { SetVerdict, verdict } from './glob';
@@ -102,7 +103,7 @@ export class PolicyEditor {
   protected readonly actions = POLICY_ACTIONS;
   protected readonly actionHelp = actionHelp;
   /** The rule of path patterns (R-AUTHZ-005, Q-AUTHZ-255), the help of the Paths heading. */
-  protected readonly pathsHelp = $localize`:@@policy.paths-help:A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.`;
+  protected readonly pathsHelp = $localize`:@@policy.paths-help:A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused, and so is a pattern that narrows a repository whose packages have no path of their own, such as a Debian one.`;
   protected readonly pathsName = $localize`:@@policy.paths:Paths`;
 
   protected readonly loaded = signal<LoadedPolicy | null>(null);
@@ -187,6 +188,7 @@ export class PolicyEditor {
       pointer: f.pointer,
       code: f.code,
       detail: f.detail ?? '',
+      ...(f.repository ? { repository: f.repository } : {}),
     }));
     const seen = new Set(live.map((p) => `${p.pointer}|${p.code}`));
     return [...live, ...fromSave.filter((p) => !seen.has(`${p.pointer}|${p.code}`))];
@@ -430,7 +432,7 @@ export class PolicyEditor {
     if (p.pointer === '/name' && p.code === 'invalid_name') {
       return $localize`:@@policy.name-invalid:Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128 characters.`;
     }
-    return describeAccessProblem(p.code) ?? p.detail ?? p.code;
+    return noPackagePathsMessage(p) ?? describeAccessProblem(p.code) ?? p.detail ?? p.code;
   }
 
   protected warningText = warningText;

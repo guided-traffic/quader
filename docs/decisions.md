@@ -9781,7 +9781,11 @@ option (d)): path patterns name packages and folders, never a version. `VersionP
 `CallerVersions`, `VersionView`, `LiveVersions`, `HiddenFingerprint` and the fifth rule of kit check 13 are removed, and
 `catalog.Entry` carries `InPackage`, the test of a path pattern inside a package that `formats.CatalogEntry` derives from the
 format's `Classify` and `PackageDocumentPath`; a removal, so `ContractVersion` is 16. `Host.PathsAllowed` for the files of a
-write stays. The text below is the record of the first decision.
+write stays. **Amended on 2026-12-01** ([Q-AUTHZ-343](spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path),
+the owner's option (c)): `catalog.Facts` gains `NoPackageDocument`, the reason a format with package names has no document per package
+(Debian, ClamAV), which the writers of grants read to refuse a path pattern that restricts on its repositories; kit check 10 reads it in
+place of the fixture's `NoDocument`, which goes. An addition, so `ContractVersion` stays 16. The text below is the record of the first
+decision.
 
 **Context.** Finding F-83 (2026-11-08, the penetration test of the F-82 fix): a path pattern finer than a package's folder hid
 a version's file and left what the file holds in the package's documents, the search and the package screens, and a write was
@@ -10739,10 +10743,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-159 questions on [spec/authorization.md](spec/authorization.md).
+160 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 159 questions</summary>
+<summary>Q-AUTHZ: 160 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10905,6 +10909,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-340](spec/authorization.md#q-authz-340--the-malware-scanner-reads-one-blob-of-one-repository-that-holds-it) | The malware scanner reads one blob of one repository that holds it | Decided by the development agent | (a) The route decides: the token's repository exists, is local or remote, is not disabled, and holds an item over the token's digest; no level, grant or block counts | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
 | [Q-AUTHZ-341](spec/authorization.md#q-authz-341--a-member-a-bastion-does-not-distribute-takes-no-part-in-the-resolution-through-it) | A member a Bastion does not distribute takes no part in the resolution through it | Decided by the development agent on 2026-11-27 (W-41's plan, D14) | (a) The addressed repository and every member the resolution reads must be distributed; a member that is not takes no part, as a member the caller may not read | — |
 | [Q-AUTHZ-342](spec/authorization.md#q-authz-342--a-bastions-distribution-is-a-ceiling-in-the-decision-point-carried-by-the-subject) | A Bastion's distribution is a ceiling in the decision point, carried by the subject | Decided by the development agent on 2026-11-27 (W-41's plan, D16) | (a) `Subject.Bastion`, set by the one conversion from a recognized forward, by the check for its caller and by the catalogue's renderer; `Decide` applies the distribution beside the exposure, before `content:bypass`, on the addressed and the coordinate's repository; every action but `read` refused; the refusal the answer of a missing repository | — |
+| [Q-AUTHZ-343](spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) | A path pattern that restricts is refused on a repository whose packages have no path | Decided by the owner on 2026-12-01 | (c), for every format whose packages have no path. | [ADR-174](#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read) |
 
 </details>
 

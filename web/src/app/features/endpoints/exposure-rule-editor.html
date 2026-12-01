@@ -330,6 +330,13 @@
             </div>
           </div>
         </fieldset>
+      } @else if (!offerPaths()) {
+        <fieldset class="dimension">
+          <legend i18n="@@ep.dim.paths">Paths</legend>
+          <p class="hint" role="note" i18n="@@ep.paths.none">
+            Paths cannot narrow this repository: its packages have no path of their own. A rule exposes it whole.
+          </p>
+        </fieldset>
       } @else {
         <fieldset class="dimension">
           <legend><span class="help-anchor" i18n="@@ep.dim.paths">Paths</span><quader-help [text]="pathsHelp" [about]="pathsName" /></legend>

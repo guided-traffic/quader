@@ -3,7 +3,7 @@ import { FakePolicyApi, problem } from '../../api/testing/access-fakes';
 import { Notifier } from '../../core/notifier';
 import { SearchApi } from '../../api/search-api';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
-import { buttonByText, chipTexts, choosePrincipal, renderScreen, settle, text, typeAndLeave, typeInto, sleep } from '../../testing/screen';
+import { buttonByText, chipTexts, choosePrincipal, renderScreen, settle, text, type, typeAndLeave, typeInto, sleep } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { PREVIEW_DEBOUNCE_MS, PolicyEditor } from './policy-editor';
 import { PolicyList } from './policy-list';
@@ -102,6 +102,38 @@ describe('Policy editor (R-UI-027)', () => {
     explain.click();
     await settle(fixture);
     expect(text(root.querySelector('.preview [role="alert"]')!)).toBe('Name a principal and a repository first.');
+  });
+
+  it('R-UI-027 R-AUTHZ-005 a path pattern over a repository whose packages have no path is refused at the field, in the screen\'s words', async () => {
+    const { fixture, root } = await renderScreen(PolicyEditor, {
+      setup: (api) => {
+        (api(PolicyApi) as FakePolicyApi).validation = () => ({
+          valid: false,
+          errors: [
+            {
+              pointer: '/resources/paths/exclude/0',
+              code: 'invalid_pattern',
+              detail: 'The path pattern "pool/main/s/**" cannot narrow web/apt-internal.',
+              repository: 'web/apt-internal',
+            },
+          ],
+          warnings: [],
+          covers: [],
+        });
+      },
+    });
+    root.querySelector<HTMLButtonElement>('quader-disclosure.limits button[aria-expanded]')!.click();
+    await settle(fixture);
+    const exclude = root.querySelector<HTMLTextAreaElement>('textarea[name="pathsExclude"]')!;
+    type(exclude, 'pool/main/s/**');
+    exclude.dispatchEvent(new FocusEvent('blur'));
+    await afterDebounce();
+    await settle(fixture);
+    const field = exclude.closest('quader-text-field')!;
+    expect(text(field.querySelector('.field-error')!)).toBe(
+      'A path pattern cannot narrow web/apt-internal: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.',
+    );
+    expect(await seriousViolations(root)).toEqual([]);
   });
 
   it('R-UI-027 shows validation problems next to the field and refuses to save before the API does', async () => {

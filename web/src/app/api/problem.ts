@@ -3,6 +3,8 @@ export interface FieldProblem {
   readonly pointer: string;
   readonly code: string;
   readonly detail?: string;
+  /** On a refused path pattern of a repository whose packages have no path (Q-AUTHZ-343): that repository. */
+  readonly repository?: string;
 }
 
 /**

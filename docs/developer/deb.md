@@ -27,7 +27,8 @@ The security views are [deb-signing.md](../security/deb-signing.md), [deb-index.
 - **A remote signs nothing.** It passes its archive's release files through byte for byte (the adapter's `Rewrite` is the identity) and, with
   `deb.upstreamKeys`, verifies them before it stores them; the client verifies the archive's signature with the archive's key.
 - **The format has no package document.** `PackageDocumentPath` reports `ok` false; a remote answers the shadowing check from its parsed index
-  rows through the optional `NameServer` (ADR-172, Q-REPO-270). The conformance kit takes this with `Fixture.NoDocument`.
+  rows through the optional `NameServer` (ADR-172, Q-REPO-270). The format says so in `Facts.NoPackageDocument`, which kit check 10 holds it to and
+  which makes the writers of grants refuse a path pattern that restricts (Q-AUTHZ-343).
 - **One route per path shape, not per class** (Q-DEB-45): `Match` does not know the class of the repository, so `deb.dists.get`,
   `deb.dists.by_hash` and `deb.pool.get` serve every class and the handler decides what a class serves.
 - **Keys cross the port as plain data** (armored bytes, fingerprints, times); the contracts import no OpenPGP library. The only importer of
@@ -316,7 +317,7 @@ path that is not a file of the published generation (`Packages.bz2`, an unknown 
 
 **`pool/…`** serves the file through the core (range and conditional requests), after the read permission on the package and version is decided; the
 serve check ([servecheck.go](../../internal/formats/deb/servecheck.go)) answers 404 for a withheld file. A package and its versions have no
-path of their own, so a path pattern decides the pool files only ([H-720](../spec/formats/debian.md#h-720--a-path-pattern-on-a-debian-repository-hides-its-packages-from-the-package-screens)).
+path of their own, so the writers of grants refuse a path pattern that restricts on a Debian repository ([Q-AUTHZ-343](../spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path)).
 
 **`signing-key.asc`** ([handlers_keys.go](../../internal/formats/deb/handlers_keys.go)) is one armored block of the certificates of the repository's
 primary and next key, or of a remote's `deb.upstreamKeys` (404 `deb_no_upstream_keys` without them), with its SHA-256 as the `ETag`.

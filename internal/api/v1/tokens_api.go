@@ -262,8 +262,9 @@ func scopeBytes(sc *gen.TokenScope) ([]byte, error) {
 // upper-case letter and the element's selectors cover a repository whose format stores lower-case paths (Q-AUTHZ-253):
 // the decision point compares it in lower case there (Q-AUTHZ-254), so the refusal is feedback; and when a path pattern
 // names only paths inside a package of a repository the selectors cover: path patterns name packages and folders, never
-// a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255). A scope that does not parse is left to the token service, which
-// refuses it with its own reason.
+// a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255); and when a path pattern restricts while the selectors cover a repository
+// whose packages have no path (Q-AUTHZ-343). A scope that does not parse is left to the token service, which refuses it with its
+// own reason.
 func (s *Server) refusePathPatterns(raw []byte) error {
 	if len(raw) == 0 || s.o.Authz.Engine == nil {
 		return nil
@@ -273,6 +274,9 @@ func (s *Server) refusePathPatterns(raw []byte) error {
 		return nil //nolint:nilerr // the token service refuses a scope that does not parse
 	}
 	for _, g := range sc.Repositories {
+		if bad := s.o.Authz.Engine.NoPackagePaths(qname.Context{}, g.Repositories, g.Paths.Include, g.Paths.Exclude); len(bad) > 0 {
+			return errs.E(errs.Invalid, errs.CodeInvalidScope, bad[0].Detail)
+		}
 		patterns := append(append([]string(nil), g.Paths.Include...), g.Paths.Exclude...)
 		if p, repo, bad := s.o.Authz.Engine.UpperCasePath(qname.Context{}, g.Repositories, patterns); bad {
 			return errs.E(errs.Invalid, errs.CodeInvalidScope, authz.UpperCaseDetail(p, repo))

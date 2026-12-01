@@ -3,6 +3,7 @@ import { EndpointsApi } from '../../api/endpoints-api';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
 import {
+  CLAMAV_DEFINITIONS_FORMAT,
   FakeEndpointsApi,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
@@ -404,6 +405,46 @@ describe('Exposure rule editor', () => {
     const offered = [...r.root.querySelector<HTMLSelectElement>('#f-repository')!.options].map((o) => o.value);
     expect(offered).toContain('upstream/docker-hub');
     expect(offered).not.toContain('upstream/scanner-trivy');
+  });
+
+  it('R-EP-012 R-AUTHZ-005 a repository whose packages have no path offers no paths and says why in one line', async () => {
+    const r = await create((_, repos) => {
+      repos.formatsResult = [GENERIC_FORMAT, CLAMAV_DEFINITIONS_FORMAT];
+      repos.repositories.push({ key: 'definitions', project: 'ops', class: 'local', format: 'clamav' });
+    });
+    type(r.root.querySelector<HTMLSelectElement>('#f-repository')!, 'ops/definitions');
+    await settle(r.fixture);
+    expect(r.root.querySelector('#f-paths-include')).toBeNull();
+    expect(r.root.querySelector('#f-paths-exclude')).toBeNull();
+    expect(text(r.root)).toContain('Paths cannot narrow this repository: its packages have no path of their own. A rule exposes it whole.');
+    await expectAccessible(r.root);
+  });
+
+  it('R-EP-012 R-AUTHZ-005 a stored rule\'s path patterns on such a repository stay shown, with the refusal at the field', async () => {
+    const r = await edit((endpoints, repos) => {
+      repos.formatsResult = [GENERIC_FORMAT, CLAMAV_DEFINITIONS_FORMAT];
+      repos.repositories.push({ key: 'definitions', project: 'ops', class: 'local', format: 'clamav' });
+      endpoints.ruleStore = [sampleRule({ repository: 'ops/definitions', paths: { include: [], exclude: ['daily/**'] } })];
+      endpoints.replaceRule = async () => {
+        throw new ApiError(
+          422,
+          {
+            code: 'validation_failed',
+            errors: [{ pointer: '/paths/exclude/0', code: 'invalid_pattern', detail: 'The path pattern "daily/**" cannot narrow ops/definitions.', repository: 'ops/definitions' }],
+          },
+          null,
+        );
+      };
+    });
+    const exclude = r.root.querySelector<HTMLTextAreaElement>('#f-paths-exclude')!;
+    expect(exclude.value).toBe('daily/**');
+    type(r.root.querySelector<HTMLInputElement>('#f-description')!, 'changed');
+    await settle(r.fixture);
+    button(r.root, 'Review and save').click();
+    await settle(r.fixture);
+    button(r.root.ownerDocument.body.querySelector('[role="dialog"]')!, 'Save').click();
+    await settle(r.fixture);
+    expect(text(r.root)).toContain('A path pattern cannot narrow ops/definitions: its packages have no path of their own. A rule exposes it whole, so leave the paths empty.');
   });
 
   it('R-EP-017 name and repository of a stored rule cannot be edited', async () => {

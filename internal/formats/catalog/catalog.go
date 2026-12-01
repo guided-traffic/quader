@@ -161,6 +161,13 @@ type Facts struct {
 	// ownership, claims and name patterns act on them. It holds exactly when the
 	// entry has a [Names].
 	PackageNames bool
+	// NoPackageDocument is the reason a format with package names has no document per package ("an APT archive has no
+	// document per package"): its PackageDocumentPath reports ok false for every name, so the decision point decides a package
+	// and its versions without a path (R-AUTHZ-005, Q-AUTHZ-250), and a path pattern cannot narrow its packages. The writers
+	// of a grant, a token scope, a CI inline grant and an exposure rule refuse a path pattern that restricts on a repository
+	// of the format (Q-AUTHZ-343), and the sentence of the refusal carries this reason. Empty: every package has a document.
+	// Register refuses it on a format without package names; the kit's check 10 holds PackageDocumentPath to it.
+	NoPackageDocument string
 	// PriorityMembers, PinsAndClaims and Caps say whether the format supports
 	// priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023)
 	// and repository caps (R-REPO-007).

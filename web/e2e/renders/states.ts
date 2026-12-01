@@ -1,5 +1,5 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
-import { ciIssuer, exposureRule, instancePolicy, mainProject, projectMapping, projectPolicy, systemMapping } from './seed';
+import { cachedSources, ciIssuer, exposureRule, instancePolicy, mainProject, projectMapping, projectPolicy, systemMapping } from './seed';
 
 /**
  * The states of the pages and the shell that need the real page behind them (WP3 of the render guard's plan, R-UI-173, R-UI-175):
@@ -62,7 +62,7 @@ export function withStates(
 }
 
 /** A problem document of a refused save, with its field problems (R-API-008), as the server writes one. */
-function refused(route: Route, errors: readonly { pointer: string; code: string; detail: string }[]): Promise<void> {
+function refused(route: Route, errors: readonly { pointer: string; code: string; detail: string; repository?: string }[]): Promise<void> {
   return route.fulfill({
     status: 422,
     contentType: 'application/problem+json',
@@ -459,9 +459,10 @@ export const editorPaths = {
 } as const;
 
 /**
- * A stored policy (R-UI-027, R-AUTHZ-004): as it opens; with its closed sections opened; then a change of its description saved and
- * refused by the server with a problem at the description and at an entry, each under its field and the notice above the form. The
- * question of what changes (`PolicyDiffDialog`, `make ui-states`) is confirmed on the way. Nothing is stored.
+ * A stored policy (R-UI-027, R-AUTHZ-004): as it opens; with its closed sections opened; then a change of its description and a path
+ * pattern saved and refused by the server with a problem at the description, at an entry and at the path pattern, which a repository
+ * whose packages have no path takes none of (Q-AUTHZ-343), each under its field and the notice above the form. The question of what
+ * changes (`PolicyDiffDialog`, `make ui-states`) is confirmed on the way. Nothing is stored.
  */
 export async function* policyStates(page: Page): AsyncGenerator<string> {
   yield '';
@@ -472,10 +473,12 @@ export async function* policyStates(page: Page): AsyncGenerator<string> {
       ? refused(route, [
           { pointer: '/description', code: 'invalid_description', detail: 'The description has at most 1024 characters.' },
           { pointer: '/entries/2/principal', code: 'unknown_principal', detail: 'No principal sa:web-frontend/release-pipeline exists.' },
+          debPathRefused('/resources/paths/exclude/0'),
         ])
       : route.fallback(),
   );
   await descriptionChanged(page);
+  await page.locator('main textarea[name="pathsExclude"]').fill('pool/main/s/**');
   await page.locator('main form button.btn-confirm[type="submit"]').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -485,6 +488,17 @@ export async function* policyStates(page: Page): AsyncGenerator<string> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/** The refusal of a path pattern over the main project's Debian repository, whose packages have no path (Q-AUTHZ-343). */
+function debPathRefused(pointer: string): { pointer: string; code: string; detail: string; repository: string } {
+  const repository = `${mainProject}/${cachedSources.debCache}`;
+  return {
+    pointer,
+    code: 'invalid_pattern',
+    detail: `The path pattern "pool/main/s/**" cannot narrow ${repository}: an APT archive has no document per package, so its packages have no path to match; narrow it by package names instead, or leave the paths empty.`,
+    repository,
+  };
+}
+
 /** Changes a form's first description field, so that a save has something to send. */
 async function descriptionChanged(page: Page): Promise<void> {
   const field = page.locator('main textarea[name="description"], main input[name="description"], main #f-description').first();
@@ -492,8 +506,9 @@ async function descriptionChanged(page: Page): Promise<void> {
 }
 
 /**
- * A mapping of a project's CI (R-UI-036, R-CI-009): as it opens, with its closed sections opened, then a change saved and refused by
- * the server: the summary of the problems above the form links each to its section (R-UI-041).
+ * A mapping of a project's CI (R-UI-036, R-CI-009): as it opens, with its closed sections opened, then a change and an inline grant over
+ * the project's Debian repository with a path pattern saved and refused by the server: the summary of the problems above the form links
+ * each to its section (R-UI-041), and the path pattern's refusal stands at its field (Q-AUTHZ-343).
  */
 export async function* mappingStates(page: Page): AsyncGenerator<string> {
   yield '';
@@ -511,10 +526,16 @@ export async function* mappingStates(page: Page): AsyncGenerator<string> {
             code: 'policy_outside_project',
             detail: `The project "${mainProject}" has no policy named "${projectPolicy}"; a project's mapping names the project's own policies.`,
           },
+          debPathRefused('/grants/inline/0/paths/exclude/0'),
         ])
       : route.fallback(),
   );
   await descriptionChanged(page);
+  await page.locator('main section[aria-labelledby="ci-m-grants"] > button.btn-default').click();
+  const grant = page.locator('main .inline-grant').first();
+  await grant.locator('textarea[name="repositories-0"]').fill(cachedSources.debCache);
+  await grant.locator('select[name="kind-0"]').selectOption('paths');
+  await grant.locator('textarea[name="exclude-0"]').fill('pool/main/s/**');
   await page.locator('main form button.btn-confirm[type="submit"]').click();
   await expect(page.locator('main quader-error-summary')).toBeVisible();
   yield 'refused';

@@ -212,6 +212,15 @@ export class ExposureRuleEditor implements HasUnsavedChanges {
   );
   /** `name`: package names, versions and tags; `path`: paths only (R-EP-012). */
   protected readonly byName = computed(() => this.format()?.patternSubject === 'name');
+  /**
+   * The repository's packages have no path, so no path pattern narrows it (Q-AUTHZ-343): the paths are not offered, one line says
+   * why. A rule that holds path patterns still shows them, with the refusal at the field, so that they can be emptied.
+   */
+  protected readonly pathless = computed(() => this.format()?.pathPatterns === false);
+  protected readonly offerPaths = computed(() => {
+    const f = this.form();
+    return !this.pathless() || f.pathsInclude.trim() !== '' || f.pathsExclude.trim() !== '';
+  });
   protected readonly address = computed(() => {
     const c = this.configuration();
     const key = this.form().repository;
@@ -231,7 +240,7 @@ export class ExposureRuleEditor implements HasUnsavedChanges {
         FIELD_LABELS.find(
           ([prefix]) => pointer === prefix || pointer.startsWith(`${prefix}/`),
         )?.[1]() ?? pointer,
-      message: fieldMessage(problem),
+      message: this.message(problem),
       targetId: `f-${pointer.split('/').slice(1, 3).join('-')}`,
     })),
   );
@@ -331,6 +340,11 @@ export class ExposureRuleEditor implements HasUnsavedChanges {
   }
 
   protected message(problem: FieldProblem): string {
+    const repository = problem.repository;
+    if (problem.code === 'invalid_pattern' && repository) {
+      // A rule narrows such a repository by nothing else (R-EP-012): the shared sentence's way out is the grants'.
+      return $localize`:@@ep.paths.refused:A path pattern cannot narrow ${repository}:repository:: its packages have no path of their own. A rule exposes it whole, so leave the paths empty.`;
+    }
     return fieldMessage(problem);
   }
 

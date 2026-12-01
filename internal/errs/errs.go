@@ -102,6 +102,10 @@ type FieldError struct {
 	// Cap is the most a figure may be, in the figure's own unit, on an entry of limit_above_maximum (usage-and-limits.md
 	// R-LIM-016, Q-API-352); absent on every other entry.
 	Cap *int64 `json:"cap,omitempty"`
+	// Repository is the repository whose packages have no path, `<projectKey>/<repoKey>`, on an entry of invalid_pattern that
+	// refuses a path pattern for that reason (authorization.md Q-AUTHZ-343); absent on every other entry. The screens say the
+	// refusal in their own language with it.
+	Repository string `json:"repository,omitempty"`
 }
 
 // Error is the one error type that is rendered to clients.

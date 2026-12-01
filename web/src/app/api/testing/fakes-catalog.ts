@@ -143,6 +143,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   defaultMetadataTtlSeconds: null,
   defaultNotFoundTtlSeconds: 1800,
   patternSubject: 'path',
+  pathPatterns: true,
   priorityMembers: false,
   pinsAndClaims: false,
   caps: false,
@@ -171,6 +172,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   defaultMetadataTtlSeconds: null,
   defaultNotFoundTtlSeconds: null,
   patternSubject: 'path',
+  pathPatterns: false,
   priorityMembers: false,
   pinsAndClaims: false,
   caps: false,
@@ -282,6 +284,7 @@ export const PACKAGE_FORMAT: FormatDescriptor = {
   protocolBasePath: '/api/npm/{project}/{key}/',
   upstreamPresets: [...NPM_PRESETS],
   patternSubject: 'name',
+  pathPatterns: true,
   vulnerabilityScanning: true,
   mirror: true,
   settingsSchema: NPM_SETTINGS_SCHEMA,
@@ -370,6 +373,7 @@ export const OCI_FORMAT: FormatDescriptor = {
   defaultMetadataTtlSeconds: 300,
   defaultNotFoundTtlSeconds: 300,
   patternSubject: 'name',
+  pathPatterns: true,
   mirror: true,
 };
 
@@ -440,6 +444,7 @@ export const DEB_FORMAT: FormatDescriptor = {
   wiki: false,
   systemOnly: false,
   signatureKinds: [{ name: 'release signature', role: 'registry' }],
+  pathPatterns: false,
 };
 
 /** The settings of the Ansible Galaxy format (internal/formats/ansible/settings.schema.json): two members, both for remote repositories. */

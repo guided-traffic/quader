@@ -15,6 +15,7 @@ function format(f: Pick<FormatDescriptor, 'name' | 'displayName' | 'clients'> & 
     defaultMetadataTtlSeconds: null,
     defaultNotFoundTtlSeconds: null,
     patternSubject: 'name',
+    pathPatterns: true,
     priorityMembers: false,
     pinsAndClaims: false,
     caps: false,

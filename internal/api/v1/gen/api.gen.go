@@ -13609,6 +13609,10 @@ type FieldError struct {
 
 	// Pointer RFC 6901 JSON pointer into the request body.
 	Pointer string `json:"pointer"`
+
+	// Repository On an entry of `invalid_pattern` that refuses a path pattern because the packages of a repository it covers have no path
+	// (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
+	Repository *string `json:"repository,omitempty"`
 }
 
 // FormatClient defines model for FormatClient.
@@ -13644,7 +13648,13 @@ type FormatDescriptor struct {
 	// Namespaces How the format's package names group into namespaces, each of which has a page (R-UI-220, Q-UI-1290): Ansible Galaxy's
 	// namespace (`acme` of `acme.tools`), npm's scope (`@acme` of `@acme/ui`), every path prefix of an OCI image (`team` and
 	// `team/app` of `team/app/image`). `null` for a format whose names have no such part (NuGet, Debian, generic files).
-	Namespaces      *FormatNamespaces              `json:"namespaces"`
+	Namespaces *FormatNamespaces `json:"namespaces"`
+
+	// PathPatterns Whether a path pattern can narrow a repository of the format. False for a format whose packages have no document and so no
+	// path (Debian, the ClamAV definitions; R-AUTHZ-005, Q-AUTHZ-343): a grant, a token scope, a CI inline grant or an exposure
+	// rule refuses a path pattern that restricts on such a repository, and a form that edits one for a single repository does
+	// not offer the paths.
+	PathPatterns    bool                           `json:"pathPatterns"`
 	PatternSubject  FormatDescriptorPatternSubject `json:"patternSubject"`
 	PinsAndClaims   bool                           `json:"pinsAndClaims"`
 	PriorityMembers bool                           `json:"priorityMembers"`
@@ -16848,7 +16858,7 @@ type PackageVersionSummary struct {
 	Version  string `json:"version"`
 }
 
-// PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255).
+// PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
 type PatternLists struct {
 	Exclude *[]string `json:"exclude,omitempty"`
 	Include *[]string `json:"include,omitempty"`
@@ -16998,14 +17008,18 @@ type PolicyProblem struct {
 
 	// Pointer A JSON pointer into the policy.
 	Pointer string `json:"pointer"`
+
+	// Repository On a problem `invalid_pattern` that refuses a path pattern because the packages of a repository the policy covers have no
+	// path (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other problem.
+	Repository *string `json:"repository,omitempty"`
 }
 
 // PolicyResources The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
 type PolicyResources struct {
-	// Packages The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255).
+	// Packages The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
 	Packages *PatternLists `json:"packages,omitempty"`
 
-	// Paths The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255).
+	// Paths The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
 	Paths *PatternLists `json:"paths,omitempty"`
 
 	// Repositories Repository selectors, a key (`npm-internal`), a key pattern (`npm-team-*`) or a class (`@any-local`, `@any-remote`, `@any-virtual`, `@any`), each optionally restricted to a format (`@any-local:npm`).

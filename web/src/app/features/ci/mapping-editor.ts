@@ -282,9 +282,18 @@ export class MappingEditor implements HasUnsavedChanges {
     const e = this.saveError();
     return this.fieldError('/priority') ?? (e?.code === 'priority_taken' ? fieldMessage({ pointer: '/priority', code: 'priority_taken' }) : null);
   }
+  /** The row's problems that belong to none of its pattern fields, which show theirs at the field (R-UI-044). */
   protected rowProblems(i: number): readonly string[] {
     const e = this.saveError();
-    return e ? problemsAt(e.fieldErrors, `/grants/inline/${i}`).map(fieldMessage) : [];
+    if (!e) return [];
+    const row = `/grants/inline/${i}`;
+    return [...e.fieldErrors]
+      .filter(([p]) => (p === row || p.startsWith(`${row}/`)) && !/\/(paths|packages)\/(include|exclude)(\/|$)/.test(p.slice(row.length)))
+      .map(([, problem]) => fieldMessage(problem));
+  }
+  /** The first problem of an inline grant's include or exclude list, at its field: a refused pattern says why there (Q-AUTHZ-343). */
+  protected listError(i: number, list: 'include' | 'exclude'): string | null {
+    return this.underError(`/grants/inline/${i}/paths/${list}`) ?? this.underError(`/grants/inline/${i}/packages/${list}`);
   }
   private readonly alreadyExists = $localize`:@@ci.editor.name-taken:A mapping of this issuer has this name.`;
 

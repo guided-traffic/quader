@@ -33,7 +33,6 @@ func conformance() formattest.Fixture {
 		},
 		// The routes address the version in use, which no path names: they serve a stored item of the layout and are no stored path.
 		Canonical:   func(string) (string, bool) { return "", false },
-		NoDocument:  "a database has no document of its own: the container route serves the version in use (R-CLAMAV-007)",
 		Names:       []formattest.NameCase{{Spellings: []string{"daily"}}, {Spellings: []string{"main"}}, {Spellings: []string{"bytecode"}}},
 		OptionNames: []string{"QUADER_TOKEN"},
 
