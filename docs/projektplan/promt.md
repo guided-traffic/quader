@@ -1049,6 +1049,38 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     a token `--quader-status-badge-ground` and a shadow's spread at the preview, which takes no room, so the light scheme is
     unchanged; the web's lint and tests exit 0, the panel rendered and looked at in the dark scheme (1,024 px), the manual's
     picture of the panel retaken.
+  - **Read at 20:00: no release since the links landed, three causes.** (1) The development agent's own: after the change of
+    the badges' preview the web's lint and tests ran, the translation files' check did not; `web (Angular)` was red on
+    `f1002c309` (six units with stale location notes). Repaired with `make web-i18n`; the check is part of every landing of
+    a change under `web/` from now on. (2) The development agent's own: plan commits were pushed after `cab8dd308` before
+    its Semantic Release had run, which then published nothing ("The local branch main is behind the remote one"). Until
+    the release job of a push has ended, nothing is pushed after it. (3) `admin-settings-storage` failed `column-lines`
+    (part 4 of 5): the stacked tables' builder's finding, landed below.
+  - **Not caused by a change:** `UI layout checks (fixtures and dialog states)` was red in four runs in a row between 13:26
+    and 15:15 UTC: the job installs the system libraries of Firefox and WebKit through apt on every run, and the runner did
+    not reach `security.ubuntu.com` (as F-150 and F-154). The mirror answers again. What ends it is a runner image that
+    carries the libraries; the image is the owner's, told to him. `TestR_NPM_050` (shard a, once): a run without news asked
+    the upstream one conditional request; read as load, watched in the next runs.
+  - **Landed at 20:15: stacked tables keep their column lines while the page's scrollbar comes and goes** (R-UI-277; the
+    builder's two commits and the translation files). The cause was a loop: with shared lines the page grew and the
+    scrollbar came, with it the lines no longer fitted, each table took its own, the page shrank and the scrollbar went,
+    every 20 to 40 ms; the check sampled a frame in between. A group now shares its lines in the room its tables have with
+    the scrollbar, whether it shows or not. `column-lines` now also fails two tables of the same first columns that name no
+    group or two. On the merged tree: build, vet, the unit run, `generate-check`, the coverage check and links, the scan,
+    the web's lint, tests and translation check, the layout fixtures in three engines (110), and 22 screens rendered as
+    every kind of user (storage, system, links, badges): 0 failed, 0 layout findings; storage and system status looked at
+    (light, 1,440 px). **Left open, one package to brief:** at 1,440 px the storage page's findings and problems lists are 7 px
+    short of sharing their lines and so stand on their own; and three screens the builder found cramped at a window whose
+    scrollbar takes room (`repository-npm-remote-upstream` and `security-malware-limit` at 1,024 px, `admin-audit` at
+    1,280 px).
+  - **Ordered by the owner (20:00): "in den Changelogs von … stöbern welche Sicherheitslücken dort in der Vergangheit
+    gefixt wurden und dann überprüfen lassen ob es diese auch bei uns gibt um diese auch bei uns zu schließen".** Step one
+    runs: three researchers, one per comparable product, collect the published security fixes and write each mechanism as
+    a question that can be checked in Quader's code (brief `.dev/briefs/prior-art-research.md`). Step two: checkers cut by
+    Quader's areas take the merged questions to the code; nobody checks a question they wrote. Step three: what is found is
+    repaired, or written as a gap on the page of `docs/security/` whose mechanism has it. Rule 2 holds: the repository names
+    no product as the source of a question, only the class; the collection of the product the catalog was derived from
+    stays outside the checkout. The owner's order stands in for the rule of no checking agents, for this topic.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
