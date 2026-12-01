@@ -6375,7 +6375,7 @@ Status: **Decided by the development agent** — selected from the options below
 | The export range | Both bounds are required but declared optional in the document, so that a missing bound answers `400 invalid_audit_range` (R-OPS-017) and not the generic 400 of the generated wrapper |
 | Order of the export | `audit.exported` is committed in a transaction of its own before the first byte; if it cannot be written nothing is streamed. Then keyset batches of 1,000, oldest first, each one query on a connection that is back in the pool before the batch is written |
 | A batch that fails while streaming | The handler aborts the response (`http.ErrAbortHandler`), so the chunked answer ends without its terminating chunk and the client sees a cut export; the client resumes with an inclusive `from` as R-OPS-017 describes |
-| CSV | One header row, 21 columns, `details` as JSON text; a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, because user agents and paths are client input and an export is opened in spreadsheets |
+| CSV | One header row, 21 columns, `details` as JSON text; a cell that starts with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading apostrophe, because user agents and paths are client input and an export is opened in spreadsheets |
 | The outcome of `authz.denied` | `denied` (it was `failure`); the filter `outcome=denied` finds refusals (Q-OPS-40) |
 | Reading the trail | A query or a read of one event is not itself an event; only the export is (R-OPS-017). That is [H-144](../security/audit.md#h-144--reading-the-audit-trail-leaves-no-event-except-for-the-export) |
 

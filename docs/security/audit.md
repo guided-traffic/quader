@@ -52,7 +52,7 @@ The export is the one read that is audited: `audit.exported` is committed in its
 range, the filters and the format, so an export that cannot be recorded does not run. It reads keyset batches of 1,000 events, each
 one short query on a connection that is back in the pool before the batch is written, so a slow or hostile reader holds neither a
 connection nor a transaction and partition maintenance never waits behind it (checked against `pg_stat_activity` while a client
-reads slowly). A CSV cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe: the user agent
+reads slowly). A CSV cell that starts with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading apostrophe: the user agent
 and the path of an event are client input, and an exported file is opened in spreadsheets.
 
 Events made in a request carry its client address, trace ID and endpoint, added by the recorder wrapper of the composition root

@@ -467,14 +467,14 @@ func (*csvEncoder) event(b *bytes.Buffer, e auditEventView) error {
 }
 
 // csvSafe defuses a cell a spreadsheet would read as a formula: a value that
-// starts with =, +, - or @ (also after a tab or carriage return) gets a leading
-// apostrophe. The values come from clients (user agent, path), so an exported
+// starts with =, +, - or @ (also after a tab, a carriage return or a line feed)
+// gets a leading apostrophe. The values come from clients (user agent, path), so an exported
 // file is not a vector against whoever opens it.
 func csvSafe(v string) string {
 	if v == "" {
 		return v
 	}
-	if strings.ContainsRune("=+-@\t\r", rune(v[0])) {
+	if strings.ContainsRune("=+-@\t\r\n", rune(v[0])) {
 		return "'" + v
 	}
 	return v
