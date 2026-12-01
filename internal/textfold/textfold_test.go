@@ -1,6 +1,8 @@
 package textfold
 
 import (
+	"encoding/json"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -8,32 +10,31 @@ import (
 	"unicode/utf8"
 )
 
+// foldCase is a row of fold.cases.json: the cases of the one fold, which the web's textFold (web/src/app/shared/text-fold.ts) is held to
+// by its spec as well, so the browser and the server fold alike (R-HA-013, Q-HA-511).
+type foldCase struct {
+	In   string `json:"in"`
+	Fold string `json:"fold"`
+	Why  string `json:"why"`
+}
+
 func TestR_HA_013_FoldFoldsCaseOnceTheSameForEveryScript(t *testing.T) {
-	for _, c := range []struct{ in, want string }{
-		{"", ""},
-		{"Acme.Widgets", "acme.widgets"},
-		{"ölmann", "ölmann"},
-		{"Ölmann", "ölmann"},
-		{"ÖLMANN", "ölmann"},
-		{"ölmann", "ölmann"}, // a combining diaeresis composes (NFC)
-		{"ÖLMANN", "ölmann"},
-		{"Straße", "straße"}, // simple folding keeps ß: it is no "ss"
-		{"STRASSE", "strasse"},
-		{"ẞ", "ß"},               // capital sharp s
-		{"İstanbul", "İstanbul"}, // dotted capital I is a class of its own
-		{"ISTANBUL", "istanbul"},
-		{"ı", "ı"}, // dotless small i too
-		{"ΣΟΦΟΣ", "σοφοσ"},
-		{"σοφος", "σοφοσ"}, // final sigma
-		{"КИРИЛЛ", "кирилл"},
-		{"K", "k"}, // Kelvin sign: NFC makes it K
-		{"ſ", "s"}, // long s
-		{"ǅ", "ǆ"}, // title-case Dž
-		{"a\xffb", "a�b"},
-	} {
-		if got := Fold(c.in); got != c.want {
-			t.Errorf("Fold(%q) = %q, want %q", c.in, got, c.want)
+	raw, err := os.ReadFile("fold.cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []foldCase
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) < 20 {
+		t.Fatalf("fold.cases.json: %d cases, %v", len(cases), err)
+	}
+	for _, c := range cases {
+		if got := Fold(c.In); got != c.Fold {
+			t.Errorf("Fold(%q) = %q, want %q (%s)", c.In, got, c.Fold, c.Why)
 		}
+	}
+	// Invalid UTF-8, which no JSON text holds.
+	if got := Fold("a\xffb"); got != "a\uFFFDb" {
+		t.Errorf("Fold of invalid UTF-8 = %q", got)
 	}
 }
 

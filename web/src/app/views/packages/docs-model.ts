@@ -9,6 +9,7 @@ import {
   PackageDocTree,
   PackageDocType,
 } from '../../api/packages-api';
+import { textFold } from '../../shared/text-fold';
 
 /*
  * The pure part of the documentation screens (R-UI-060 to R-UI-062): the address of a page in the URL, the nodes of the tree, the rows of
@@ -199,9 +200,9 @@ export function docTerms(q: string): string[] {
     .map((t) => [...t].slice(0, DOC_SEARCH_MAX_TERM_LENGTH).join(''));
 }
 
-/** A term reduced as the search vector's query reduces it: its letters and digits, in lower case. */
+/** A term reduced as the search vector's query reduces it (`textfold.Words` joined): its letters, marks and digits, folded. */
 function reduced(term: string): string {
-  return term.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  return textFold(term).replace(/[^\p{L}\p{M}\p{Nd}]/gu, '');
 }
 
 /**
@@ -210,10 +211,10 @@ function reduced(term: string): string {
  * `searchWords` are those words as a Bastion's catalogue carries them (bastion.md R-BAS-124), separated by spaces.
  */
 export function docEntryMatches(name: string, searchWords: string | undefined, terms: readonly string[]): boolean {
-  const lower = name.toLowerCase();
+  const folded = textFold(name);
   const words = (searchWords ?? '').split(' ').filter((w) => w !== '');
   return terms.every((t) => {
-    if (lower.includes(t.toLowerCase())) return true;
+    if (folded.includes(textFold(t))) return true;
     const r = reduced(t);
     return r !== '' && words.some((w) => w.startsWith(r));
   });
@@ -246,7 +247,7 @@ export function narrowDocTree(tree: CatalogueDocTree, q: string): PackageDocTree
       return { ...t, entries };
     }),
   }));
-  const inTitle = (title: string): boolean => terms.every((t) => title.toLowerCase().includes(t.toLowerCase()));
+  const inTitle = (title: string): boolean => terms.every((t) => textFold(title).includes(textFold(t)));
   const { changelog, ...rest } = tree;
   return {
     ...rest,

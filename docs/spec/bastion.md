@@ -7553,10 +7553,12 @@ Priority: **P1** · Covers: quader-only
   The Bastion has no search route per version: the application reads the version's whole tree once and narrows it in the browser by the
   rule of the main installation's statement `AnsibleDocsTree`, the function `narrowDocTree` of
   [docs-model.ts](../../web/src/app/views/packages/docs-model.ts): the text without control characters, split on white space into at
-  most 8 terms of at most 64 characters; an entry matches when every term is a part of its name, whatever the case, or its letters and
-  digits in lower case begin a word of the entry's `searchWords`; a file matches when every term is a part of its title, the changelog
+  most 8 terms of at most 64 characters; an entry matches when every term is a part of its name, whatever the case, or its letters,
+  marks and digits, folded, begin a word of the entry's `searchWords`; a file matches when every term is a part of its title, the changelog
   when every term is a part of "changelog"; the groups, types and counts stay those before the search and `matchCount` is the entries
-  left; a text of fewer than 2 characters is refused (`422`), as the main installation refuses it.
+  left; a text of fewer than 2 characters is refused (`422`), as the main installation refuses it. Case is folded by `textFold` of
+  [text-fold.ts](../../web/src/app/shared/text-fold.ts), the server's fold ([ha-and-helm.md](ha-and-helm.md) Q-HA-511), not by
+  `toLowerCase`, which differs for a final sigma, a decomposed umlaut and the dotless i.
 - **Across packages** (R-ANS-058 at the Bastion, [Q-BAS-421](#q-bas-421--the-search-across-packages-is-a-data-address-over-the-newest-versions-trees)).
   `GET /ui/data/v1/search/documentation?q&project&cursor&limit` answers the entries of the documentation tree of every public package's
   newest version (the index's `latestVersion`, the version the package's page opens on, R-UI-218) in the main installation's shape of
@@ -7597,7 +7599,10 @@ Acceptance criteria:
   (the shape, the project, the parameters and limits refused, docs off empty).
 - Unit (web, [docs-model.spec.ts](../../web/src/app/views/packages/docs-model.spec.ts), milliseconds): `R-BAS-124 the browser narrows the
   tree as the main installation searches it, on the fixture of a real installation` (fourteen texts of R-BAS-124's fixture: the same
-  entries, files, changelog and count, the counts before the search kept); ([bastion.docs.spec.ts](../../web/src/bastion/bastion.docs.spec.ts))
+  entries, files, changelog and count, the counts before the search kept), `R-BAS-124 the browser folds case as the main installation
+  does …`; ([text-fold.spec.ts](../../web/src/app/shared/text-fold.spec.ts)) `R-HA-013 textFold`, the cases of
+  [fold.cases.json](../../internal/textfold/fold.cases.json) that `TestR_HA_013_FoldFoldsCaseOnceTheSameForEveryScript` holds the Go
+  function to; ([bastion.docs.spec.ts](../../web/src/bastion/bastion.docs.spec.ts))
   `R-UI-232 a version's search reads the whole tree once and narrows it in the browser …`.
 
 ### R-BAS-126 · The pages show the documentation while docs is on, and lead with it

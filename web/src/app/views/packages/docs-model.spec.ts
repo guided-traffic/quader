@@ -240,6 +240,16 @@ describe('The search of a version at a Bastion (bastion.md R-BAS-124)', () => {
     expect(docEntryMatches('host_check', undefined, ['CHECK'])).toBe(true);
     expect(docEntryMatches('host_check', undefined, ['answers'])).toBe(false);
   });
+
+  it('R-BAS-124 the browser folds case as the main installation does: a letter outside ASCII in either case', () => {
+    expect(docEntryMatches('ölmann_check', 'ölmann prüft straße', ['ÖLMANN'])).toBe(true);
+    expect(docEntryMatches('ölmann_check', 'ölmann prüft straße', ['ÖLM'])).toBe(true);
+    expect(docEntryMatches('other', 'ölmann prüft straße', ['PRÜF'])).toBe(true);
+    expect(docEntryMatches('other', 'ölmann prüft straße', ['STRASSE'])).toBe(false);
+    // toLowerCase writes a final sigma where the server folds to σ.
+    expect(docEntryMatches('ΣΟΦΟΣ_lint', undefined, ['σοφοσ'])).toBe(true);
+    expect(docEntryMatches('σοφοσ_lint', undefined, ['ΣΟΦΟΣ_'])).toBe(true);
+  });
 });
 
 function allLeaves(n: ReturnType<typeof docNodes>[number]): ReturnType<typeof docNodes> {

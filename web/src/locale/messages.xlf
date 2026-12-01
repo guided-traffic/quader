@@ -58280,7 +58280,7 @@
     <unit id="docs.synopsis">
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:66,67</note>
-        <note category="location">src/app/views/packages/docs-model.ts:366</note>
+        <note category="location">src/app/views/packages/docs-model.ts:367</note>
       </notes>
       <segment>
         <source>Synopsis</source>
@@ -58297,7 +58297,7 @@
     <unit id="docs.parameters">
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:93,96</note>
-        <note category="location">src/app/views/packages/docs-model.ts:324</note>
+        <note category="location">src/app/views/packages/docs-model.ts:325</note>
       </notes>
       <segment>
         <source>Parameters</source>
@@ -58348,7 +58348,7 @@
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:188,189</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:221,222</note>
-        <note category="location">src/app/views/packages/docs-model.ts:368</note>
+        <note category="location">src/app/views/packages/docs-model.ts:369</note>
       </notes>
       <segment>
         <source>Notes</source>
@@ -58358,7 +58358,7 @@
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:192,193</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:228,229</note>
-        <note category="location">src/app/views/packages/docs-model.ts:369</note>
+        <note category="location">src/app/views/packages/docs-model.ts:370</note>
       </notes>
       <segment>
         <source>Requirements</source>
@@ -58368,7 +58368,7 @@
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:200,201</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:239,240</note>
-        <note category="location">src/app/views/packages/docs-model.ts:370</note>
+        <note category="location">src/app/views/packages/docs-model.ts:371</note>
       </notes>
       <segment>
         <source>Attributes</source>
@@ -58378,7 +58378,7 @@
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:204,205</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:246,247</note>
-        <note category="location">src/app/views/packages/docs-model.ts:371</note>
+        <note category="location">src/app/views/packages/docs-model.ts:372</note>
       </notes>
       <segment>
         <source>See also</source>
@@ -58388,7 +58388,7 @@
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:208,209</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:333,334</note>
-        <note category="location">src/app/views/packages/docs-model.ts:374</note>
+        <note category="location">src/app/views/packages/docs-model.ts:375</note>
       </notes>
       <segment>
         <source>Authors</source>
@@ -58397,7 +58397,7 @@
     <unit id="docs.examples">
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:253,254</note>
-        <note category="location">src/app/views/packages/docs-model.ts:372</note>
+        <note category="location">src/app/views/packages/docs-model.ts:373</note>
       </notes>
       <segment>
         <source>Examples</source>
@@ -58406,7 +58406,7 @@
     <unit id="docs.returns">
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:263,264</note>
-        <note category="location">src/app/views/packages/docs-model.ts:373</note>
+        <note category="location">src/app/views/packages/docs-model.ts:374</note>
       </notes>
       <segment>
         <source>Return values</source>
@@ -58415,7 +58415,7 @@
     <unit id="docs.readme">
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:344,345</note>
-        <note category="location">src/app/views/packages/docs-model.ts:360</note>
+        <note category="location">src/app/views/packages/docs-model.ts:361</note>
       </notes>
       <segment>
         <source>README</source>
@@ -59546,7 +59546,7 @@
     </unit>
     <unit id="docs.tree.changelog">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:110</note>
+        <note category="location">src/app/views/packages/docs-model.ts:111</note>
       </notes>
       <segment>
         <source>Changelog</source>
@@ -59554,7 +59554,7 @@
     </unit>
     <unit id="docs.tree.documentation">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:121</note>
+        <note category="location">src/app/views/packages/docs-model.ts:122</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -59562,7 +59562,7 @@
     </unit>
     <unit id="docs.tree.modules">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:174</note>
+        <note category="location">src/app/views/packages/docs-model.ts:175</note>
       </notes>
       <segment>
         <source>Modules</source>
@@ -59570,7 +59570,7 @@
     </unit>
     <unit id="docs.tree.plugins">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:176</note>
+        <note category="location">src/app/views/packages/docs-model.ts:177</note>
       </notes>
       <segment>
         <source>Plugins</source>
@@ -59578,7 +59578,7 @@
     </unit>
     <unit id="docs.tree.roles">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:178</note>
+        <note category="location">src/app/views/packages/docs-model.ts:179</note>
       </notes>
       <segment>
         <source>Roles</source>
@@ -59586,7 +59586,7 @@
     </unit>
     <unit id="docs.entry-point">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:316</note>
+        <note category="location">src/app/views/packages/docs-model.ts:317</note>
       </notes>
       <segment>
         <source>Entry point <ph id="0" equiv="name" disp="ep.name"/></source>
@@ -59594,7 +59594,7 @@
     </unit>
     <unit id="docs.terms">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:330</note>
+        <note category="location">src/app/views/packages/docs-model.ts:331</note>
       </notes>
       <segment>
         <source>Terms</source>
@@ -59602,7 +59602,7 @@
     </unit>
     <unit id="docs.input">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:331</note>
+        <note category="location">src/app/views/packages/docs-model.ts:332</note>
       </notes>
       <segment>
         <source>Input</source>
@@ -59610,7 +59610,7 @@
     </unit>
     <unit id="docs.positional">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:334</note>
+        <note category="location">src/app/views/packages/docs-model.ts:335</note>
       </notes>
       <segment>
         <source>Positional parameters</source>
@@ -59618,7 +59618,7 @@
     </unit>
     <unit id="docs.keyword-parameters">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:340</note>
+        <note category="location">src/app/views/packages/docs-model.ts:341</note>
       </notes>
       <segment>
         <source>Keyword parameters</source>
@@ -59626,7 +59626,7 @@
     </unit>
     <unit id="docs.unavailable.upstream">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:549</note>
+        <note category="location">src/app/views/packages/docs-model.ts:550</note>
       </notes>
       <segment>
         <source>The upstream did not deliver the documentation of this version.</source>
@@ -59634,7 +59634,7 @@
     </unit>
     <unit id="docs.unavailable.too-large">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:551</note>
+        <note category="location">src/app/views/packages/docs-model.ts:552</note>
       </notes>
       <segment>
         <source>The documentation of this version is larger than Quader keeps.</source>
@@ -59642,7 +59642,7 @@
     </unit>
     <unit id="docs.unavailable.invalid">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:553</note>
+        <note category="location">src/app/views/packages/docs-model.ts:554</note>
       </notes>
       <segment>
         <source>The upstream sent a documentation document that Quader cannot read.</source>
@@ -59650,7 +59650,7 @@
     </unit>
     <unit id="docs.unavailable.unknown">
       <notes>
-        <note category="location">src/app/views/packages/docs-model.ts:555</note>
+        <note category="location">src/app/views/packages/docs-model.ts:556</note>
       </notes>
       <segment>
         <source>The documentation of this version is not available.</source>

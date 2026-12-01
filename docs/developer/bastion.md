@@ -2113,6 +2113,7 @@ package's changelog reach a Bastion's pages while its switch `docs` is on and th
 | [bastion/gui/crawl_docs.go](../../internal/bastion/gui/crawl_docs.go) | the sitemap's documentation entries: `docsByPackage` from `DocEntries`, `docRoutes` each entry's canonical address in the project its tree was read from |
 | [bastion/gui/data.go](../../internal/bastion/gui/data.go) | `search/documentation`; a Debian package's contents without its changelog and copyright while `docs` is off (`withoutDocumentation`); `malware/signatures` and `vulnerabilities/database` from the catalogue's state (`iface.CatalogueStateDocument`, W-36's P8, R-MAL-042, R-VULN-052) |
 | [web/src/app/views/packages/docs-model.ts](../../web/src/app/views/packages/docs-model.ts) | `narrowDocTree`, `docEntryMatches`, `docTerms`: the main installation's search of a version, in the browser |
+| [web/src/app/shared/text-fold.ts](../../web/src/app/shared/text-fold.ts) | `textFold`: the server's case fold (`textfold.Fold`, Q-HA-511) in the browser, held to it by the cases of [fold.cases.json](../../internal/textfold/fold.cases.json) that the Go test and `text-fold.spec.ts` both read |
 | [web/src/bastion/](../../web/src/bastion) | `docs` of `data/reads.ts` (narrows with `q`), `pages/documentation-hits.ts` (the section below a project's packages), the version page's `documentation` from the state |
 
 **The fixture.** [docs-search-fixture.ts](../../web/src/app/api/testing/docs-search-fixture.ts) holds a collection's tree with its
