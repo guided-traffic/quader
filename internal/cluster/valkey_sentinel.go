@@ -56,19 +56,7 @@ func (v *Valkey) probeSentinel(ctx context.Context, addr string) sentinelProbe {
 	}
 	done := make(chan result, 1)
 	go func() {
-		c, err := valkey.NewClient(valkey.ClientOption{
-			InitAddress:       []string{addr},
-			ForceSingleClient: true,
-			ClientName:        "quader:" + v.instance + ":probe",
-			TLSConfig:         v.sentinelTLS,
-			AuthCredentialsFn: v.creds.fn,
-			DialCtxFn:         dialFn(v.sentinelResolver, v.tls.prepare),
-			DisableCache:      true,
-			DisableRetry:      true,
-			PipelineMultiplex: -1,
-			Dialer:            outbound.NewDialer(q, v.sentinelResolver),
-			ConnWriteTimeout:  q,
-		})
+		c, err := valkey.NewClient(v.probeOption(addr))
 		if err != nil {
 			done <- result{err: err}
 			return
@@ -94,6 +82,39 @@ func (v *Valkey) probeSentinel(ctx context.Context, addr string) sentinelProbe {
 		res.Err = fmt.Errorf("no answer within %s: %w", 2*q, context.DeadlineExceeded)
 	}
 	return res
+}
+
+// The probe's connection carries one command of a few bytes each way. valkey-go
+// sizes a connection for throughput (a ring of 1024 slots, 512 KiB read and
+// write buffers), which made each probe allocate about 1.4 MB, three of them
+// every refresh_interval. The probe connects afresh instead of keeping a
+// connection: a fresh dial, handshake and login is what shows a Sentinel
+// reachable now, and kept connections to every Sentinel would break the one
+// connection R-ARCH-031 allows.
+const (
+	probeBufferBytes = 1024 // replies longer than this are still read whole
+	probeRingScale   = 1    // a ring of two slots: one command in flight
+)
+
+// probeOption is the client of one probe of one Sentinel.
+func (v *Valkey) probeOption(addr string) valkey.ClientOption {
+	q := v.cfg.SentinelQueryTimeout
+	return valkey.ClientOption{
+		InitAddress:         []string{addr},
+		ForceSingleClient:   true,
+		ClientName:          "quader:" + v.instance + ":probe",
+		TLSConfig:           v.sentinelTLS,
+		AuthCredentialsFn:   v.creds.fn,
+		DialCtxFn:           dialFn(v.sentinelResolver, v.tls.prepare),
+		DisableCache:        true,
+		DisableRetry:        true,
+		PipelineMultiplex:   -1,
+		Dialer:              outbound.NewDialer(q, v.sentinelResolver),
+		ConnWriteTimeout:    q,
+		ReadBufferEachConn:  probeBufferBytes,
+		WriteBufferEachConn: probeBufferBytes,
+		RingScaleEachConn:   probeRingScale,
+	}
 }
 
 // sentinelLoop reconciles the Sentinel count every refresh_interval

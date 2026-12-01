@@ -24,8 +24,8 @@ import (
 // the guard's heap gate reads; each side is the lowest of the first cycles that
 // complete after it is reached. The held downloads are live in every cycle, so
 // the lowest holds them whole; what it leaves out came and went beside them: a
-// background job's buffers (the Sentinel probe opens three connections with
-// 1 MiB of buffers every 5 s) and the scrape's own. The heap in use read once,
+// background job's buffers (the Sentinel probe's three connections every 5 s
+// held 1.4 MB each until 2026-12-01) and the scrape's own. The heap in use read once,
 // which this test read before 2026-12-01, also holds the garbage and the free
 // slots of the moment: on Linux the same held state read 605 to 663 KiB per
 // download, where the lowest live reading was 624 to 630, and run 46608362064

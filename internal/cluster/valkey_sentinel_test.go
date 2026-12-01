@@ -2,6 +2,8 @@ package cluster
 
 import (
 	"errors"
+	"net"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -65,4 +67,40 @@ func TestClassifyStartup(t *testing.T) {
 			t.Fatalf("reason = %q", got)
 		}
 	})
+}
+
+// TestR_ARCH_031_SentinelProbeIsSizedToItsReply holds the probe's allocation: a connection sized for throughput made each
+// probe allocate about 1.4 MB for a reply of a few bytes (measured 2026-12-01; about 19 KB since).
+func TestR_ARCH_031_SentinelProbeIsSizedToItsReply(t *testing.T) {
+	srv := newFakeServer(t, func(args []string) string {
+		switch strings.ToUpper(args[0]) {
+		case "HELLO":
+			return helloReplyFor("valkey", "8.1.0")
+		case "CLIENT":
+			return "+OK\r\n"
+		case "SENTINEL":
+			return "*2\r\n" + bulk("10.0.0.1") + bulk("6379")
+		}
+		return "-ERR unknown command\r\n"
+	})
+	cfg := sentinelCfg(srv.addr())
+	vt, err := newValkeyTLS(cfg.TLS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := &Valkey{cfg: cfg, instance: "pod", creds: newCredentials(cfg), tls: vt, sentinelResolver: &net.Resolver{}}
+	if p := v.probeSentinel(t.Context(), srv.addr()); p.Primary != "10.0.0.1:6379" {
+		t.Fatalf("probe = %+v", p)
+	}
+	const probes, bound = 5, 256 << 10
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	for range probes {
+		v.probeSentinel(t.Context(), srv.addr())
+	}
+	runtime.ReadMemStats(&after)
+	if per := (after.TotalAlloc - before.TotalAlloc) / probes; per > bound {
+		t.Fatalf("a probe allocates %d bytes, more than %d", per, bound)
+	}
 }
