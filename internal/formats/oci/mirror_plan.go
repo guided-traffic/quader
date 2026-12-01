@@ -89,7 +89,7 @@ func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name s
 			return nil, "", err
 		}
 	}
-	b := &itemBuilder{name: name, version: ct.Tag, prerelease: tagorder.Prerelease(ct.Tag), pinned: ct.Pinned, seen: map[string]bool{}}
+	b := &itemBuilder{name: name, version: ct.Tag, prerelease: tagorder.Prerelease(ct.Tag), pinned: ct.Pinned, seen: map[string]bool{}, read: map[string]bool{}}
 	m := fm.m
 	if m.Type == manifest.TypeImage {
 		b.image(m)
@@ -114,7 +114,8 @@ func skipReason(err error) string {
 const maxIndexDepth = 2
 
 // indexItems adds the selected children of an index: each child manifest, the config and layers of an image child, and the children
-// of an index child while depth allows.
+// of an index child while depth allows. A child is read and walked once per tag however many entries name it, so an upstream that
+// repeats one child in every entry of every level costs one read per distinct child, not the product of the entries per level.
 func (a remoteAdapter) indexItems(ctx context.Context, u discover.Upstream, b *itemBuilder, name string, doc []byte, m *manifest.Manifest, platforms []string, depth int) error {
 	children, err := selectChildren(doc, m, platforms)
 	if err != nil {
@@ -122,6 +123,10 @@ func (a remoteAdapter) indexItems(ctx context.Context, u discover.Upstream, b *i
 	}
 	for _, d := range children {
 		b.manifest(d)
+		if b.read[d.Digest] {
+			continue
+		}
+		b.read[d.Digest] = true
 		body, found, err := u.Artifact(ctx, ManifestPath(name, d.Digest), MaxDocumentBytes)
 		if err != nil {
 			return err
@@ -151,13 +156,15 @@ func invalidManifest(err error) bool {
 	return ok && strings.Contains(ee.Detail, "MANIFEST_INVALID")
 }
 
-// itemBuilder collects the items of one tag; a path is listed once per tag.
+// itemBuilder collects the items of one tag; a path is listed once per tag, and a child manifest is read once per tag (read, by
+// digest).
 type itemBuilder struct {
 	name       string
 	version    string
 	prerelease bool
 	pinned     bool
 	seen       map[string]bool
+	read       map[string]bool
 	items      []discover.Item
 }
 

@@ -1497,7 +1497,8 @@ named (Q-OCI-16).
      verified like any artifact, then read back within 4 MiB; a stored one costs no request). `os/arch` matches every variant of
      the architecture, `os/arch/variant` that variant, and an entry without a variant is the architecture's default (arm64 is
      v8, arm is v7) (Q-OCI-181). A child that is an index is read the same way, one level deep; an index nested deeper is
-     planned as a manifest only. An index names at most 1,000 manifests; one with more fails its plan (`too_many_children`);
+     planned as a manifest only. A child that several entries name, in the tag's index or in a nested one, is read and walked
+     once per tag. An index names at most 1,000 manifests; one with more fails its plan (`too_many_children`);
   3. the items: the selected child manifests and, of every selected image manifest, its config and its layers, each with the
      `Size` its descriptor announces, so that `maxBytes` (R-REPO-052) is checked before a fetch. Layers with `urls` are skipped.
 
