@@ -746,6 +746,17 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     pages with the hourly run only (not observed running; a finding to confirm when the function is built).
   - **The status pictures are shown to him (09:46):** four designs, each in every state on a white and on a dark ground, in a
     private page of his; he answers with a letter. The development agent's favourite is the field with the grade's crest.
+  - **He chose the field with the crest (10:05) and found the crest wrong:** "irgendwas hast du mit den Wappen gemacht ... S
+    trägt keinen goldenen Rahmen, was hast du sonst noch an den Images geändert?" The first sheets were redrawn by the
+    research instead of taken from the product, and the development agent showed them without comparing: the crest flat,
+    without S's gold rim and with a letter of another face; the glyphs of the malware scan and the signature drawn anew; the
+    words invented ("no malware found" for **Checked**), three signature states and **Released** missing, the grade missing
+    from the text. The page now shows the design from the product's own sources (the crest of `grade-shield.ts` with its
+    gradient and rim, the letter as an outline of Inter 700, the icon font's glyphs that `malware-mark.ts` and
+    `signature-words.ts` name, the words of `grade-words.ts`), a before and after, the list of what differed, and what has no
+    source in the product (the text's face, "not found", "No signature", the size). **Open with him:** the crest of N/A, whose
+    light grey vanishes on the badge's ground. **Rule kept from it:** a picture of the product shown to the owner is compared
+    with the product's source first, drawing by drawing and word by word.
   - **H-2459 is asked** (a start check that the database's collation is `C`, his own database has it); no answer yet.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
