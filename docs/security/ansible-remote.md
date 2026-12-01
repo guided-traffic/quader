@@ -112,7 +112,9 @@ so the rule is stricter than for a header:
 | 4 | The access token is kept in the replica's memory only, under a key that holds the digest of the credential, so a rotated offline token needs a new exchange; neither token is logged, audited or returned by an API | `proxy_upstream_tokens` cache | |
 
 The request to the realm carries no `Authorization` header: the engine marks it as one without the repository's credential
-(`outbound.WithoutCredentials`), so the realm receives the refresh token once, in the body. A mirror's request for the collection index takes
+(`outbound.WithoutCredentials`), so the realm receives the refresh token once, in the body. It follows no redirect
+(`outbound.WithCredentialInBody`): a `307` or `308` would send the body again to any host, so a redirect fails the exchange with
+`502 upstream_auth_failed` and the host it names is never asked ([egress.md](egress.md#which-hosts-receive-credentials)). A mirror's request for the collection index takes
 the same exchange as a fetch (`Engine.Get`), so a mirror of a hub lists with the access token.
 
 ## What this does not cover

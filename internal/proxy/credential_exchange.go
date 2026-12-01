@@ -111,7 +111,9 @@ func (e *Engine) sendExchangedVia(ctx context.Context, c exchangeCall, req *http
 	rejected := ""
 	for attempt := range 2 {
 		ent, _, terr := e.tokenOnce(ctx, name, tk, rejected, func(ctx context.Context) (tokenEntry, error) {
-			return e.requestToken(ctx, *h, treq)
+			// The credential is in the body, which no hop policy can strip and net/http sends again on a 307 or 308: the realm request
+			// follows no redirect, and a redirect is the realm's failed answer.
+			return e.requestToken(outbound.WithCredentialInBody(ctx), *h, treq)
 		})
 		if terr != nil {
 			return nil, nil, nil, true, exchangeFailure(rem, terr)

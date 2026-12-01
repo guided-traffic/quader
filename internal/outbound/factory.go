@@ -323,6 +323,9 @@ func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 	c := &http.Client{Transport: rt, Timeout: s.overall}
 	maxHops, extra := s.maxRedirects, s.redirectCheck
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if credentialInBody(req) {
+			return http.ErrUseLastResponse
+		}
 		if len(via) > maxHops {
 			return fmt.Errorf("%w: more than %d hops", ErrTooManyRedirects, maxHops)
 		}

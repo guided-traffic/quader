@@ -205,6 +205,22 @@ func WithAuthorization(ctx context.Context, value string) context.Context {
 	return context.WithValue(ctx, authorizationKey{}, value)
 }
 
+type credentialInBodyKey struct{}
+
+// WithCredentialInBody marks the requests made with the returned context as ones that carry a credential in their body: the form of a
+// token exchange with a refresh token, an authorization code or a client secret. No hop policy can take a body off a request, and
+// net/http sends it again on a 307 or 308 to whatever host the Location names, so a marked request follows no redirect: the redirect is
+// its answer. It is the body's form of [WithCredentialsOnTheFirstHopOnly]: the credential reaches the host the request names and no
+// redirect target, whichever host that is.
+func WithCredentialInBody(ctx context.Context) context.Context {
+	return context.WithValue(ctx, credentialInBodyKey{}, true)
+}
+
+func credentialInBody(req *http.Request) bool {
+	v, _ := req.Context().Value(credentialInBodyKey{}).(bool)
+	return v
+}
+
 type noCredentialsKey struct{}
 
 // WithoutCredentials marks the requests made with the returned context as ones that carry no credential, no custom header and no

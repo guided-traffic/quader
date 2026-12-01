@@ -3565,7 +3565,9 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   - sends the request through the repository's client, so the credential goes to the token service by the rule below and by no
     other: to the upstream origin and to `extraHosts` entries with `sendCredentials: true`; an `extraHosts` entry without it is
     asked anonymously, and a repository with `authMode: none` sends none anywhere. The credential goes to the token service's host
-    and to no redirect target of it, whatever `forwardAuthOnRedirect` says;
+    and to no redirect target of it, whatever `forwardAuthOnRedirect` says. A request with the credential in its body (an exchange,
+    [formats/ansible.md](formats/ansible.md) R-ANS-019) follows no redirect at all, because no hop can strip a body and a `307` or
+    `308` sends it again: the redirect is the service's failed answer (`outbound.WithCredentialInBody`);
   - reads at most 64 KiB of the answer (`502 upstream_error` beyond) and hands a `2xx` answer to the format, which returns an
     `Authorization` value that is a valid header field value of at most 8 KiB; the original request is sent with it. That value goes
     to the upstream origin only: it replaces the repository's credential there, and it follows no redirect and goes to no

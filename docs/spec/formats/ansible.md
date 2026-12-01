@@ -760,7 +760,8 @@ obtains from a single-sign-on realm with a long-lived **offline token** (a refre
   `expires_in` from the JSON answer, keeps the access token in the replica's cache until 30 seconds before it expires, and sends
   `Authorization: Bearer <access token>` to the upstream; on a 401 of the upstream it exchanges once more and retries the request once.
   The token request goes only to the host of `authUrl` (egress rules, R-REPO-038, the host rule of R-REPO-033: the credential goes to
-  the realm and the token to the upstream origin and nowhere else); neither token is logged, audited or returned by any API.
+  the realm and the token to the upstream origin and nowhere else). It follows no redirect: a `307` or `308` would send the refresh token
+  in the body again to the host it names, so a redirect is a failed exchange. Neither token is logged, audited or returned by any API.
 - The existing contract hands an authenticating adapter the challenge, not the credential (`Authenticator.TokenRequest`), and the
   form needs the offline token in its body. This requirement therefore needs an **additive optional interface** of the remote adapter
   that receives the credential in effect for one exchange only: `formats.CredentialExchanger`, recorded in architecture.md R-ARCH-008 and
@@ -782,6 +783,8 @@ Acceptance criteria (with the stub's realm; the service itself is not reachable 
 - A wrong refresh token: the install fails with the 502 `upstream_auth_failed` and the stub's upstream saw no request at all (nothing is
   sent without a token, and the credential is not sent in its place).
 - A realm host that may not receive the credential: the request fails and the realm saw none.
+- A realm that answers `307` to another host: the exchange fails and that host is asked nothing
+  (`TestR_REPO_033_ARealmRequestWithTheCredentialInItsBodyFollowsNoRedirect`, unit).
 
 ### R-ANS-020 · Remote repository: roles by translation
 Priority: **P1** · Covers: PKG-ANSIBLE-007

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 // Purposes of a login flow (oidc_login_flow.purpose).
@@ -374,6 +375,9 @@ func (p *Provider) exchange(ctx context.Context, code, verifier string) (idToken
 	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
+	// The body carries the code, the verifier and, with client_secret_post, the client secret: net/http would send it again on a 307 or
+	// 308 to any host, so the token request follows no redirect, and a redirect is the token endpoint's failed answer.
+	ctx = outbound.WithCredentialInBody(ctx)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, doc.TokenEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", "", &loginError{reason: ReasonTokenExchange, idp: true, cause: err}

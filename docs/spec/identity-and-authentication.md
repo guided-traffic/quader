@@ -492,6 +492,10 @@ login with an error page (HTTP 400, or 502 for IdP errors) and the audit event
    - `code_verifier` ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636) §4.5);
    - the configured client authentication.
 
+   The request follows no redirect: its body carries the code, the verifier and, with `client_secret_post`, the client secret, which
+   a `307` or `308` would send again to the host it names. A redirect fails the login with `token_exchange_failed`
+   (`outbound.WithCredentialInBody`).
+
 **Validating the ID token (step 7).** This follows
 [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §3.1.3.7:
 
@@ -540,6 +544,8 @@ Acceptance criteria:
 - With the test IdP's token endpoint delayed by 5 s, `pg_stat_activity` shows no Quader connection
   in state `idle in transaction` during the callback.
 - A callback opened in a second browser without the binding cookie gives 400 `browser_mismatch`.
+- A token endpoint that answers `307` to another host fails the login with `token_exchange_failed`, and that host receives nothing
+  (`TestR_AUTH_006_TheTokenRequestFollowsNoRedirect`, unit).
 - The test IdP is switched to issue tokens:
   - with a wrong `nonce`, the login gives `nonce_mismatch`;
   - signed with an unpublished key, it gives `id_token_invalid`;

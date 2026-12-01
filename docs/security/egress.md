@@ -121,6 +121,20 @@ table allows, so a header that is not one of the standard sensitive ones does no
 handshake from the decision stored in the request context ([factory.go](../../internal/outbound/factory.go), `certGetter`).
 Pre-signed object-storage redirects therefore receive nothing by default.
 
+A credential in a request's body is out of the policy's reach: no hop can strip a body, and `net/http` sends it again on a `307` or
+`308` to whatever host the `Location` names. Such a request follows no redirect, and the redirect is its failed answer; for a header the
+same requests already send the credential on the first hop only. Every outbound request with a credential in its body:
+
+| Request | Credential in the body | Why it follows no redirect |
+|---|---|---|
+| A remote's exchange at a sign-on realm (Ansible's `authUrl`, [credential_exchange.go](../../internal/proxy/credential_exchange.go)) | the stored refresh token | marked [`outbound.WithCredentialInBody`](../../internal/outbound/hop.go), refused in the factory's `CheckRedirect` |
+| The login's code exchange ([flow.go](../../internal/auth/oidc/flow.go) `exchange`) | the code, the PKCE verifier, the client secret with `client_secret_post` | the same mark |
+| The image scanner's and the malware scanner's call | a scan token for one call | `outbound.LinkClient` follows no redirect |
+| A Bastion's check call to the main installation | the token its caller presented | the interface client follows no redirect |
+
+The token services of the other formats (a container registry's realm) are asked with a `GET`, the credential in a header, and their
+redirects stay as above. The importer sends its credentials in headers only.
+
 The write of an Owner of a project without `repositories:write-config` cannot move a stored credential to another host: a change of `url`, a new `sendCredentials` host or
 `forwardAuthOnRedirect` turned on needs a new value in the same write
 ([Q-REPO-127](../spec/repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts)).

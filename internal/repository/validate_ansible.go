@@ -15,7 +15,7 @@ import (
 // is called with. The refresh token goes into the body of the request to that endpoint, where the hop policy cannot withhold it, so the
 // document is held to what the engine enforces again at every exchange: the endpoint is an https URL (http only for a loopback address,
 // the test stub's), the repository's authMode is bearer (the stored secret is the refresh token), and the endpoint's host is the
-// upstream's or an extraHosts entry with sendCredentials. The policies `ignore` and `pass-through` are refused by the format's fact
+// upstream's or an extraHosts entry with sendCredentials. The request follows no redirect (outbound.WithCredentialInBody). The policies `ignore` and `pass-through` are refused by the format's fact
 // ChecksumAlwaysVerified, as for every format that announces digests.
 
 const (
