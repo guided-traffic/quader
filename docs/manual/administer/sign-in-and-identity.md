@@ -176,14 +176,13 @@ opens without a sign-in and offers **Continue without signing in**.
 
 **Internal** admits every signed-in person and every token, but external users with their tokens. An external user reads what it
 is a member of, what a policy grants it and what is **Public**. A user is external when its own **External user** is ticked or it
-is in a group with **Members are external** (`identities:write`, a recent sign-in). Tick it on the identity provider's group of
-partners: they are external from their first sign-in.
+is in a group with **Members are external**. Tick it on the provider's partners group: they are external from their first sign-in.
 
 ![A group's page with Members are external ticked](../shots/admin-group-external.light.png)
 
 ## Users, groups and service accounts
 
-**Who:** holders of `identities:write` change; `identities:read` reads
+**Who:** holders of `identities:write` change, what grants after a recent sign-in; `identities:read` reads
 
 | Screen | What you do |
 |---|---|

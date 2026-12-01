@@ -50,8 +50,8 @@ On a virtual repository a role gives `read` and `manage`; a publish through it i
 - A project keeps one Owner at least (`409 last_owner`); only an administrator may remove the last one.
 
 To add a member, an Owner selects **Add member**, types part of a name, chooses the person or group from the matches and its role.
-A person who never signed in cannot be found yet. A role changes in the member's row; **Remove** ends a membership. Each change needs
-a recent sign-in.
+A person who never signed in cannot be found yet. A role changes in the member's row; **Remove** ends a membership. Each change, like
+creating a project, needs a recent sign-in.
 
 ## What an Owner may do
 

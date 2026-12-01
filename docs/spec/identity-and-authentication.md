@@ -1047,11 +1047,13 @@ Priority: **MVP** · Covers: AUTHN-038
 at the same time. Break-glass sessions use their own shorter values (R-AUTH-014). Startup
 MUST reject configured timeouts above the upper bounds of R-AUTH-010.
 
-**Recent authentication.** Some actions mint long-lived credentials:
+**Recent authentication.** Some actions mint long-lived credentials or widen what a principal may do:
 
 - creating a PAT or SAT through a session;
 - approving a command-line login (R-AUTH-034, R-AUTH-036);
-- changing authentication settings (R-AUTH-040).
+- changing authentication settings (R-AUTH-040);
+- a write that hands a principal a role, a group, an identity link, an enabled account or a project
+  ([api-and-ui.md](api-and-ui.md) R-API-007 lists every operation).
 
 These actions MUST require `now − authenticated_at ≤ recentAuthWindow`. Otherwise the API
 answers 401 `reauthentication_required`.
@@ -1493,11 +1495,11 @@ API (administrator unless stated; read operations also accept the system scope
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
 | `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; `subject: null` is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 422 `reserved_name` (reserved username, R-AUTH-007) |
-| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities`, `external` (R-AUTH-044: `identities:write`, recent authentication) | User | 200, 400, 404, 409 (`external` of the break-glass account), 412, 428 |
+| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities`, `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the break-glass account), 412, 428 |
 | `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (break-glass) |
-| `POST /api/v1/users/{username}/enable` | — | — | 204, 404 |
+| `POST /api/v1/users/{username}/enable` | — (recent authentication, R-API-007) | — | 204, 401, 404 |
 | `DELETE /api/v1/users/{username}` | — | — | 204, 404, 409 (break-glass) |
-| `PATCH /api/v1/users/{username}/groups` | `{"add": ["team-web"], "remove": ["old"]}`, which affects `manual` memberships only | `{"groups": [{"name", "source"}]}` | 200, 404 (unknown user or group; nothing applied) |
+| `PATCH /api/v1/users/{username}/groups` | `{"add": ["team-web"], "remove": ["old"]}`, which affects `manual` memberships only; recent authentication (R-API-007) | `{"groups": [{"name", "source"}]}` | 200, 404 (unknown user or group; nothing applied) |
 
 ```json
 {
@@ -1557,8 +1559,8 @@ flowchart LR
 
 | Input | Written by | Recent authentication | Audit event (journaled) |
 |---|---|---|---|
-| The user's `external` | `PATCH /api/v1/users/{username}`, `POST /api/v1/users` (`identities:write`) | yes, on a change | `user.external_changed` |
-| The group's `membersExternal` | `PATCH /api/v1/groups/{name}` (`identities:write`), on a group of any origin (`admin`, `oidc`, `scim`) | yes, on a change | `group.external_changed`; the members are not each logged |
+| The user's `external` | `PATCH /api/v1/users/{username}`, `POST /api/v1/users` (`identities:write`) | yes, for every `PATCH` (R-API-007) | `user.external_changed` |
+| The group's `membersExternal` | `PATCH /api/v1/groups/{name}` (`identities:write`), on a group of any origin (`admin`, `oidc`, `scim`) | yes, for every `PATCH` (R-API-007) | `group.external_changed`; the members are not each logged |
 | Membership of a marked group | every membership source (manual, auto-join, group synchronization, SCIM) | as the membership | the membership's event, with `membersExternal: true` or `externalAdded: true` |
 
 - **Nothing else sets it.** A new user's flag is `false` unless an administrator names it in `POST /api/v1/users`; no
@@ -1713,10 +1715,10 @@ API (administrator; read operations also accept `identities:read`):
 | `POST /api/v1/groups` | `{"name": "team-web", "description": "…", "autoJoin": false, "members": ["alice", "sa:ci-bot"]}` | Group | 201, 400, 404 (unknown member; nothing created), 409 |
 | `GET /api/v1/groups?q=&origin=&limit=&cursor=` | — | Page of groups with member counts | 200 |
 | `GET /api/v1/groups/{name}` | — | Group, including `roles` (read-only) | 200, 404 |
-| `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `membersExternal` (R-AUTH-044: recent authentication on a change), `syncDetached` (only `false`) | Group | 200, 400, 401, 404, 409, 412, 422, 428 |
+| `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `membersExternal` (R-AUTH-044); recent authentication (R-API-007), `syncDetached` (only `false`) | Group | 200, 400, 401, 404, 409, 412, 422, 428 |
 | `DELETE /api/v1/groups/{name}` | — | — | 204, 404, 409 (`managed_by_scim`) |
 | `GET /api/v1/groups/{name}/members?source=&limit=&cursor=` | — | `{"items": [{"principal": "alice", "kind": "user", "sources": ["manual", "oidc:corp"]}]}` | 200, 404 |
-| `PATCH /api/v1/groups/{name}/members` | `{"add": ["bob"], "remove": ["sa:old-bot"]}` | Resulting member page | 200, 404 (unknown member; nothing applied), 409 |
+| `PATCH /api/v1/groups/{name}/members` | `{"add": ["bob"], "remove": ["sa:old-bot"]}`; recent authentication (R-API-007) | Resulting member page | 200, 404 (unknown member; nothing applied), 409 |
 
 Acceptance criteria:
 
@@ -1843,13 +1845,13 @@ also by owners from P1.
 | `GET /api/v1/service-accounts?q=&project=&limit=&cursor=` | — : every service account, instance-wide and of every project, each with its `project` (`null` for none); `project=<key>` keeps the accounts of that project | 200 |
 | `GET /api/v1/service-accounts/{name}` | — | 200, 404 |
 | `PATCH /api/v1/service-accounts/{name}` | `description`, `owners` | 200, 404, 412, 428 |
-| `POST /api/v1/service-accounts/{name}/disable`, `…/enable` | — | 204, 404 |
+| `POST /api/v1/service-accounts/{name}/disable`, `…/enable` | — (the enable with recent authentication, R-API-007) | 204, 401, 404 |
 | `DELETE /api/v1/service-accounts/{name}` | — | 204, 404 |
 | `/api/v1/service-accounts/{name}/technical-tokens[/{tokenName}[/secrets]]` | See R-AUTH-045 | 200, 201, 204 |
 | `POST /api/v1/projects/{projectKey}/service-accounts` | `{"name": "partner", "description": "…"}` | 201, 400, 404, 409, 422 |
 | `GET /api/v1/projects/{projectKey}/service-accounts?q=&limit=&cursor=`, `GET /api/v1/projects/{projectKey}/service-accounts/{name}` | — | 200, 404 |
 | `PATCH /api/v1/projects/{projectKey}/service-accounts/{name}` | `description`, `owners` | 200, 404, 412, 428 |
-| `POST /api/v1/projects/{projectKey}/service-accounts/{name}/disable`, `…/enable` | — | 204, 404 |
+| `POST /api/v1/projects/{projectKey}/service-accounts/{name}/disable`, `…/enable` | — (the enable with recent authentication, R-API-007) | 204, 401, 404 |
 | `DELETE /api/v1/projects/{projectKey}/service-accounts/{name}` | — | 204, 404 |
 | `/api/v1/projects/{projectKey}/service-accounts/{name}/technical-tokens[/{tokenName}[/secrets]]` | See R-AUTH-045 | 200, 201, 204 |
 
@@ -1919,8 +1921,8 @@ API (each operation declares `identities:read` or `identities:write`, `project: 
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts?q=&limit=&cursor=` | — | 200, 404 |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts` | `{"name": "ci", "description": "release pipeline", "actions": ["read", "deploy"]}` | 201, 400, 404, 409, 422 |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | — | 200, 404 |
-| `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `description`, `actions` | 200, 404, 412, 422, 428 |
-| `POST …/{name}/disable`, `…/enable` | — | 204, 404 |
+| `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `description`, `actions`; recent authentication (R-API-007) | 200, 401, 404, 412, 422, 428 |
+| `POST …/{name}/disable`, `…/enable` | — (the enable with recent authentication, R-API-007) | 204, 401, 404 |
 | `DELETE …/{name}` | — | 204, 404 |
 | `…/{name}/technical-tokens[/{tokenName}[/secrets]]` | R-AUTH-045 | |
 

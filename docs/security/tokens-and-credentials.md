@@ -170,10 +170,16 @@ the declarations are in `api/openapi.yaml` (Q-AUTH-43).
 - **No impersonation.** A PAT is created for the caller (an `owner` naming anyone else is `403 forbidden`, administrators included), and
   another user's PAT is never rotated, only revoked. A service-account token is created by an administrator, or by a token of that account
   under the derivation rule; the answer for anyone else is the same `403` whether the account exists or not.
-- **A session that mints a credential proves a recent sign-in.** Creating a PAT or SAT, rotating through a session and changing the
-  authentication settings declare `x-quader-recent-auth: true`; the shared authorization step answers `401 reauthentication_required` when
-  `authenticated_at` is older than `auth.sessions.recent_auth_window`, after the permission was decided (R-AUTH-011, R-API-007,
-  Q-API-40). A token caller is not asked: its limits are the derivation rule's.
+- **A session that mints a credential or widens rights proves a recent sign-in.** Creating a PAT or SAT, rotating through a session,
+  changing the authentication settings, and every write that hands a principal more declare `x-quader-recent-auth: true`: a role
+  binding, a group's members or a user's groups (a group may carry a role or a project membership), a change of a user (pending links,
+  `external`) or of a group (rename, return to synchronization), enabling a user or a service account, a repository service account's
+  actions, a project's create and members. The shared authorization step answers `401 reauthentication_required` when `authenticated_at`
+  is older than `auth.sessions.recent_auth_window`, after the permission was decided (R-AUTH-011, R-API-007, Q-API-40), so a stolen or
+  unattended session older than the window cannot add itself to an administrators' group. A token caller is not asked: its limits are
+  the derivation rule's. Every write guarded by `identities:write`, `roles:write`, `policies:write`, `projects:write` or `ci:write` is
+  classified as widening or not by `TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn`, so a new one cannot
+  skip the question.
 - **A narrowed token does not act on its owner's account.** A scope is a ceiling on the owner's rights (R-AUTH-024) and names no right
   over the owner's profile. The operations on the caller's own account declare `x-quader-owner-rights: required` (`setAvatar`,
   `removeAvatar`, `updatePreferences`, `listOwnSessions`, `endOwnSession`, `endOwnSessions`, `revokeOwnTokens`); the shared authorization

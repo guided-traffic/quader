@@ -55,6 +55,10 @@ var recentAuthOperations = []string{
 	"createSigningKey", "uploadSigningCertificate", "importSigningIdentity", "discardSigningKey", "removeSigningIdentity", "retireSigningIdentity",
 	// R-REPO-073: the address and the account of a well-known repository; raising its level asks inside the write.
 	"setUpstreamRepositoryAddress", "resetUpstreamRepositoryAddress", "setUpstreamRepositoryAccount", "removeUpstreamRepositoryAccount",
+	// The writes that widen what a principal may do through a group, an identity link, an enabled account or a new project's
+	// owners (rightsWidening of recent_auth_membership_test.go).
+	"patchGroupMembers", "patchUserGroups", "updateGroup", "updateUser", "enableUser", "enableServiceAccount",
+	"enableProjectServiceAccount", "enableRepositoryServiceAccount", "updateRepositoryServiceAccount", "createProject",
 }
 
 func TestR_API_007_DocumentDeclaresRecentAuth(t *testing.T) {

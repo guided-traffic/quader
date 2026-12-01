@@ -359,8 +359,9 @@ operations that require it when called with a session; the OpenAPI document mark
 | Tokens | Creating and rotating personal and service-account tokens (R-API-032); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`) |
 | Command-line login | Approving or denying an `npm login` or a device-code login (P1; R-AUTH-034, R-AUTH-036) |
 | Permissions | Creating, replacing and deleting permission policies; binding and unbinding system roles (R-API-033) |
-| Projects | Replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |
-| Visibility | Setting a project's level, a repository write that raises a level, changing the installation's visibility settings ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037, R-API-056, R-API-057, R-API-075); changing a user's `external` flag or a group's `membersExternal` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044) |
+| Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |
+| Projects | Creating, replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |
+| Visibility | Setting a project's level, a repository write that raises a level, changing the installation's visibility settings ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037, R-API-056, R-API-057, R-API-075) |
 | Package ownership | Adding and removing package owners, releasing a name ([authorization.md](authorization.md) R-AUTHZ-019, Q-AUTHZ-157) |
 | CI identity | Creating, replacing and deleting CI issuers, identity mappings and delegations (R-API-035) |
 | Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) |
@@ -370,6 +371,12 @@ operations that require it when called with a session; the OpenAPI document mark
 
 Token-authenticated callers are not affected; their token scope bounds them. The shared
 authorization step enforces the extension after the permission check ([Q-API-40](#q-api-40--recent-authentication-is-enforced-by-the-shared-authorization-step)).
+The mark is on the whole operation: a write that can widen asks also when this request does not, as a removal beside an addition.
+
+Every write guarded by `identities:write`, `roles:write`, `policies:write`, `projects:write` or `ci:write` is classified as widening
+what a principal may do or not, with its reason; a widening one declares the mark, and a new operation of these capabilities fails the
+test until it is classified (`TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn`, unit,
+[recent_auth_membership_test.go](../../internal/api/v1/recent_auth_membership_test.go)).
 
 Acceptance criteria:
 
@@ -2352,7 +2359,7 @@ Owned by [authorization.md](authorization.md) R-AUTHZ-033 and R-AUTHZ-035:
 | Method | Path | operationId | Purpose | Permission |
 |---|---|---|---|---|
 | PUT | `/api/v1/projects/{projectKey}/visibility` | `setProjectVisibility` | Set the project's level: `{"level": "internal"}`; `If-Match` with the project's `ETag` | `projects:write`; recent authentication |
-| POST | `/api/v1/projects` | `createProject` | `visibility` in the body, default the installation's `defaultLevel` | `projects:write`; recent authentication for a level above `private` |
+| POST | `/api/v1/projects` | `createProject` | `visibility` in the body, default the installation's `defaultLevel` | `projects:write`; recent authentication |
 | PATCH, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `updateRepository`, `replaceRepository` | the member `visibility` of the document ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004) | as for the document; the project's Owner or `repositories:write-config`; recent authentication when a level rises |
 
 - **The project's answer.** `setProjectVisibility` answers 200 with the project and a member `lowered`: the qualified names of
@@ -2555,8 +2562,8 @@ says so, and a project the caller is no member of answers 404.
 | POST | `/api/v1/service-accounts/{name}/technical-tokens/{tokenName}/secrets` | as the POST of a technical token | R-AUTH-045 |
 | GET, POST, … | `/api/v1/projects/{projectKey}/service-accounts/{name}/technical-tokens[/{tokenName}[/secrets]]` | the same, or an Owner | R-AUTH-045 |
 | GET, POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts` | `identities:read`, `identities:write`, or an Owner | R-AUTH-046 |
-| GET, PATCH, DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | as above | R-AUTH-046 |
-| POST | `…/repositories/{repoKey}/service-accounts/{name}/disable`, `…/enable` | as above | R-AUTH-046 |
+| GET, PATCH, DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | as above; recent authentication for the change | R-AUTH-046 |
+| POST | `…/repositories/{repoKey}/service-accounts/{name}/disable`, `…/enable` | as above; recent authentication for the enable | R-AUTH-046 |
 | GET, POST, … | `…/repositories/{repoKey}/service-accounts/{name}/technical-tokens[/{tokenName}[/secrets]]` | as above, the token rules of R-AUTH-027 for an Owner | R-AUTH-045 |
 
 - The operations `POST /api/v1/service-accounts/{name}/tokens` and `POST /api/v1/projects/{projectKey}/service-accounts/{name}/tokens`
@@ -3197,22 +3204,22 @@ username:
 | POST | `/api/v1/users` | Pre-provision a user linked to an identity-provider identity, with its `external` flag | `admin` |
 | GET | `/api/v1/users/{username}` | Read, with `external` | `admin`, `identities:read` |
 | PATCH | `/api/v1/users/{username}` | Change display name, email, identities, and the `external` flag (`identities:write`, recent authentication, R-AUTH-044) | `admin` |
-| POST | `/api/v1/users/{username}/disable`, `/enable` | Disable (optionally revoking tokens) or enable | `admin` |
+| POST | `/api/v1/users/{username}/disable`, `/enable` | Disable (optionally revoking tokens) or enable | `admin`; recent authentication for the enable |
 | DELETE | `/api/v1/users/{username}` | Delete | `admin` |
-| PATCH | `/api/v1/users/{username}/groups` | `{"add": [...], "remove": [...]}` on manual memberships | `admin` |
+| PATCH | `/api/v1/users/{username}/groups` | `{"add": [...], "remove": [...]}` on manual memberships | `admin`; recent authentication |
 | GET, DELETE | `/api/v1/users/{username}/sessions` | List or end a user's sessions | `admin` |
 | DELETE | `/api/v1/users/{username}/tokens` | Revoke all tokens of a user | `admin` |
 | POST | `/api/v1/users/{breakGlassName}/unlock` | Unlock the locked break-glass account | `admin` |
 | GET, POST | `/api/v1/groups` | List and create | `admin`; reads also `identities:read` |
-| GET, PATCH, DELETE | `/api/v1/groups/{name}` | Read, change (including rename), delete | as list |
-| GET, PATCH | `/api/v1/groups/{name}/members` | Members with their sources; add and remove manual members | as list |
+| GET, PATCH, DELETE | `/api/v1/groups/{name}` | Read, change (including rename), delete | as list; recent authentication for the change |
+| GET, PATCH | `/api/v1/groups/{name}/members` | Members with their sources; add and remove manual members | as list; recent authentication for the change |
 | GET | `/api/v1/service-accounts` | Instance-wide list of every service account, each with `project` (`null` for an account of no project); filters `q`, `project` | `admin`, `identities:read` |
 | POST | `/api/v1/service-accounts` | Create a service account of no project | `admin` (`identities:write`); owners from P1 |
 | GET, PATCH, DELETE | `/api/v1/service-accounts/{name}` | Read, change, delete an account of no project | as list; changes `admin` |
-| POST | `/api/v1/service-accounts/{name}/disable`, `/enable` | Disable or enable an account of no project | `admin` |
-| GET, POST | `/api/v1/projects/{projectKey}/service-accounts` | List and create the project's service accounts; a name is unique within the project | `identities:read` (list) or `identities:write`, or Owner of the project; recent authentication for the create |
+| POST | `/api/v1/service-accounts/{name}/disable`, `/enable` | Disable or enable an account of no project | `admin`; recent authentication for the enable |
+| GET, POST | `/api/v1/projects/{projectKey}/service-accounts` | List and create the project's service accounts; a name is unique within the project | `identities:read` (list) or `identities:write`, or Owner of the project |
 | GET, PATCH, DELETE | `/api/v1/projects/{projectKey}/service-accounts/{name}` | Read, change the description, delete | as the project list (`identities:write` or Owner for writes) |
-| POST | `/api/v1/projects/{projectKey}/service-accounts/{name}/disable`, `/enable` | Disable or enable | `identities:write`, or Owner of the project |
+| POST | `/api/v1/projects/{projectKey}/service-accounts/{name}/disable`, `/enable` | Disable or enable | `identities:write`, or Owner of the project; recent authentication for the enable |
 
 A service account of a project is referenced as `sa:<projectKey>/<name>`, one of no project as `sa:<name>`
 ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020,
@@ -3662,7 +3669,7 @@ and groups are members with a role, [Q-AUTHZ-206](authorization.md#q-authz-206--
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
 | GET | `/api/v1/projects?membership=` | Every project for `projects:read`; otherwise the caller's memberships, each with the caller's role, and the projects whose level admits the caller, without a role; `membership=true` lists the memberships only ([Q-AUTHZ-277](authorization.md#q-authz-277--a-project-is-seen-by-whom-its-level-admits-and-its-members-stay-with-its-members)); each item carries `visibility` | any caller; anonymous while `publicContent` is true |
-| POST | `/api/v1/projects` | Create a project; `visibility` defaults to the installation's `defaultLevel` (R-API-056) | `projects:write` (`admin`); recent authentication for a level above `private` |
+| POST | `/api/v1/projects` | Create a project; `visibility` defaults to the installation's `defaultLevel` (R-API-056) | `projects:write` (`admin`); recent authentication |
 | GET | `/api/v1/projects/{projectKey}` | Read, with `visibility` | `projects:read`, a member, or a caller the project's level admits |
 | PUT | `/api/v1/projects/{projectKey}/visibility` | Set the project's level, `{"level": "internal"}`; lowering lowers the repositories above it (R-API-057) | `projects:write`; recent authentication |
 | PUT | `/api/v1/projects/{projectKey}` | Replace display name and description; `If-Match` required | `projects:write`, or Owner; recent authentication |

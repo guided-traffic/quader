@@ -298,14 +298,6 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 	}
 	if in.Visibility != nil {
 		input.Visibility = string(*in.Visibility)
-		// A level named above private asks for a recent authentication (R-API-057); an absent one takes the default, which an
-		// administrator set under one.
-		if input.Visibility != "private" {
-			if err := s.requireRecentAuth(r); err != nil {
-				httpserver.Problem(w, r, err)
-				return
-			}
-		}
 	}
 	if in.Owners != nil {
 		input.Owners = *in.Owners

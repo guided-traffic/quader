@@ -230,9 +230,6 @@ type GroupPatch struct {
 	// MembersExternal turns the switch that marks the group's members external on or off (R-AUTH-044). It is accepted on every
 	// group, whatever its origin.
 	MembersExternal *bool
-	// MembersExternalGate is called, in the transaction, when the switch would change; it returns the refusal that asks for a
-	// recent authentication (R-API-007), or nil.
-	MembersExternalGate func(context.Context) error
 	// Expected is the revision the caller loaded (If-Match) or errs.AnyRevision
 	// for the deliberate blind write; the zero value matches no revision
 	// (R-API-012).
@@ -265,9 +262,6 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 		}
 		if g.Origin == "scim" && (p.Name != nil || p.Description != nil) {
 			return managedBySCIM()
-		}
-		if err := m.checkMembersExternal(ctx, p, g.MembersExternal); err != nil {
-			return err
 		}
 		// The lock that binding a role to the group takes too: the auto-join check
 		// below and the binding's check of the flag cannot both pass (R-AUTH-019).
@@ -390,15 +384,6 @@ func updateGroupFields(ctx context.Context, qs *q.Queries, id string, p GroupPat
 		arg.SetMembersExternal, arg.MembersExternal = true, *p.MembersExternal
 	}
 	return fields, qs.IdentityUpdateGroup(ctx, arg)
-}
-
-// checkMembersExternal asks for the recent authentication when the patch would turn the switch of R-AUTH-044 (current is the
-// value read before the lock; recordMembersExternal compares again with the locked one).
-func (m *Manager) checkMembersExternal(ctx context.Context, p GroupPatch, current bool) error {
-	if p.MembersExternal == nil || *p.MembersExternal == current || p.MembersExternalGate == nil {
-		return nil
-	}
-	return p.MembersExternalGate(ctx)
 }
 
 // recordMembersExternal writes group.external_changed when the patch turned the switch of R-AUTH-044, journaled with the group by

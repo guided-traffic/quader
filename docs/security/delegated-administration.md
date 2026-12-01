@@ -91,6 +91,8 @@ project's objects inside it. It does not repeat the model of permissions ([permi
   same row `FOR UPDATE` and then looks for the group's project memberships; a group that is a member of a project answers 409
   `auto_join_member_conflict` and names the projects ([groups.go](../../internal/auth/principal/groups.go), `UpdateGroup`, query
   `IdentityGroupProjects`). The two checks run one after the other, so neither can pass on a state the other is changing.
+- A session proves a recent sign-in for every write that hands a project's role: creating a project (its first Owners), a member write,
+  and a change of the members of a group, which may be a member ([tokens-and-credentials.md](tokens-and-credentials.md), R-API-007).
 
 ## What an Owner reads of the installation's people
 

@@ -590,9 +590,6 @@ type UserPatch struct {
 	// External, when non-nil, sets the external flag (R-AUTH-044). A value the user has changes nothing; the break-glass account is
 	// never external (409 break_glass_immutable).
 	External *bool
-	// ExternalGate is called, in the transaction, when the flag would change; it returns the refusal that asks for a recent
-	// authentication (R-API-007). Nil asks nothing.
-	ExternalGate func(context.Context) error
 	// Expected is the revision the caller loaded (If-Match) or errs.AnyRevision
 	// for the deliberate blind write; the zero value matches no revision
 	// (R-API-012).
@@ -690,11 +687,6 @@ func (m *Manager) setExternal(ctx context.Context, tx meta.Tx, qs *q.Queries, c 
 	before := cur[0].External
 	if before == *p.External {
 		return false, nil
-	}
-	if p.ExternalGate != nil {
-		if err := p.ExternalGate(ctx); err != nil {
-			return false, err
-		}
 	}
 	if _, err := qs.IdentitySetUserExternal(ctx, q.IdentitySetUserExternalParams{ID: id, External: *p.External}); err != nil {
 		return false, err

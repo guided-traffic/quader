@@ -75,21 +75,6 @@ func TestR_AUTH_044_TheExternalFlagReachesTheStageOfEveryReplica(t *testing.T) {
 				}
 				waitFor(t, "internal again on replica B", revocationBound, func() bool { return !external(b) })
 			})
-			t.Run("the gate of a recent authentication refuses a change and is not asked for a repeat", func(t *testing.T) {
-				asked := 0
-				refuse := func(context.Context) error {
-					asked++
-					return errs.E(errs.Unauthenticated, errs.CodeReauthenticationRequired, "Sign in again.")
-				}
-				_, err := a.manager.UpdateUser(ctx, admin, "alice", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(true), ExternalGate: refuse})
-				wantCode(t, err, 401, errs.CodeReauthenticationRequired)
-				if _, err := a.manager.UpdateUser(ctx, admin, "alice", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(false), ExternalGate: refuse}); err != nil {
-					t.Fatalf("a repeat was asked for a recent authentication: %v", err)
-				}
-				if asked != 1 || external(a) {
-					t.Errorf("asked %d times, external %v", asked, external(a))
-				}
-			})
 			t.Run("the list keeps the users of the flag", func(t *testing.T) {
 				if _, err := a.manager.UpdateUser(ctx, admin, "alice", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(true)}); err != nil {
 					t.Fatal(err)
@@ -277,21 +262,6 @@ func TestR_AUTH_044_AGroupMarksItsMembersExternal(t *testing.T) {
 		}
 		if !slices.Equal(names, []string{"alice", "bob", "carol", "dave"}) {
 			t.Errorf("external=true: %v", names)
-		}
-	})
-	t.Run("the gate of a recent authentication refuses a change of the switch and is not asked for a repeat", func(t *testing.T) {
-		asked := 0
-		refuse := func(context.Context) error {
-			asked++
-			return errs.E(errs.Unauthenticated, errs.CodeReauthenticationRequired, "Sign in again.")
-		}
-		_, err := a.manager.UpdateGroup(ctx, admin, "partners", principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: ptr(false), MembersExternalGate: refuse})
-		wantCode(t, err, 401, errs.CodeReauthenticationRequired)
-		if _, err := a.manager.UpdateGroup(ctx, admin, "partners", principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: ptr(true), MembersExternalGate: refuse}); err != nil {
-			t.Fatalf("a repeat was asked for a recent authentication: %v", err)
-		}
-		if asked != 1 {
-			t.Errorf("asked %d times", asked)
 		}
 	})
 	t.Run("a group synchronized from the identity provider takes the switch, and its members follow at sign-in", func(t *testing.T) {

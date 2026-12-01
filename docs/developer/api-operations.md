@@ -100,10 +100,10 @@ operation in this one table.
 | `GET /api/v1/avatars/{digest}` | `getAvatar` | authenticated; `image/png`, immutable private cache |
 | `GET /api/v1/users/{username}` | `getUser` | `identities:read` |
 | `DELETE /api/v1/users/{username}` | `deleteUser` | `identities:write` |
-| `PATCH /api/v1/users/{username}` | `updateUser` | `identities:write` |
+| `PATCH /api/v1/users/{username}` | `updateUser` | `identities:write` · recent sign-in |
 | `POST /api/v1/users/{username}/disable` | `disableUser` | `identities:write` |
-| `POST /api/v1/users/{username}/enable` | `enableUser` | `identities:write` |
-| `PATCH /api/v1/users/{username}/groups` | `patchUserGroups` | `identities:write` |
+| `POST /api/v1/users/{username}/enable` | `enableUser` | `identities:write` · recent sign-in |
+| `PATCH /api/v1/users/{username}/groups` | `patchUserGroups` | `identities:write` · recent sign-in |
 | `POST /api/v1/users/{username}/unlock` | `unlockBreakGlass` | role `admin` |
 
 **groups**
@@ -114,9 +114,9 @@ operation in this one table.
 | `POST /api/v1/groups` | `createGroup` | `identities:write` |
 | `GET /api/v1/groups/{name}` | `getGroup` | `identities:read` |
 | `DELETE /api/v1/groups/{name}` | `deleteGroup` | `identities:write` |
-| `PATCH /api/v1/groups/{name}` | `updateGroup` | `identities:write` |
+| `PATCH /api/v1/groups/{name}` | `updateGroup` | `identities:write` · recent sign-in |
 | `GET /api/v1/groups/{name}/members` | `listGroupMembers` | `identities:read` |
-| `PATCH /api/v1/groups/{name}/members` | `patchGroupMembers` | `identities:write` |
+| `PATCH /api/v1/groups/{name}/members` | `patchGroupMembers` | `identities:write` · recent sign-in |
 
 **service-accounts**
 
@@ -134,15 +134,15 @@ operation in this one table.
 | `PATCH /api/v1/projects/{projectKey}/service-accounts/{name}` | `updateProjectServiceAccount` | `identities:write` or Owner of the project |
 | `POST /api/v1/service-accounts/{name}/disable` | `disableServiceAccount` | `identities:write` |
 | `POST /api/v1/projects/{projectKey}/service-accounts/{name}/disable` | `disableProjectServiceAccount` | `identities:write` or Owner of the project |
-| `POST /api/v1/service-accounts/{name}/enable` | `enableServiceAccount` | `identities:write` |
-| `POST /api/v1/projects/{projectKey}/service-accounts/{name}/enable` | `enableProjectServiceAccount` | `identities:write` or Owner of the project |
+| `POST /api/v1/service-accounts/{name}/enable` | `enableServiceAccount` | `identities:write` · recent sign-in |
+| `POST /api/v1/projects/{projectKey}/service-accounts/{name}/enable` | `enableProjectServiceAccount` | `identities:write` or Owner of the project · recent sign-in |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts` | `listRepositoryServiceAccounts` | `identities:read` or Owner of the project; list the service accounts of a repository |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts` | `createRepositoryServiceAccount` | `identities:write` or Owner of the project; create a service account of a repository |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `getRepositoryServiceAccount` | `identities:read` or Owner of the project; read a service account of a repository |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `deleteRepositoryServiceAccount` | `identities:write` or Owner of the project; delete a service account of a repository |
-| `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `updateRepositoryServiceAccount` | `identities:write` or Owner of the project; change a service account of a repository |
+| `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `updateRepositoryServiceAccount` | `identities:write` or Owner of the project; change a service account of a repository · recent sign-in |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}/disable` | `disableRepositoryServiceAccount` | `identities:write` or Owner of the project; disable a service account of a repository |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}/enable` | `enableRepositoryServiceAccount` | `identities:write` or Owner of the project; enable a service account of a repository |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}/enable` | `enableRepositoryServiceAccount` | `identities:write` or Owner of the project; enable a service account of a repository · recent sign-in |
 | `GET /api/v1/service-accounts/{name}/technical-tokens` | `listServiceAccountTechnicalTokens` | `identities:read`; list the technical tokens of an instance-wide service account |
 | `POST /api/v1/service-accounts/{name}/technical-tokens` | `createServiceAccountTechnicalToken` | authenticated: an administrator, or a token of the account itself, decided in the handler; create a technical token of an instance-wide service account · recent sign-in |
 | `GET /api/v1/service-accounts/{name}/technical-tokens/{tokenName}` | `getServiceAccountTechnicalToken` | `identities:read`; read a technical token of an instance-wide service account |
@@ -300,7 +300,7 @@ operation in this one table.
 | Method and path | Operation | Permission |
 |---|---|---|
 | `GET /api/v1/projects` | `listProjects` | public; the handler narrows the list: a holder of `projects:read` sees every project, any other caller its own projects and those its level admits (`internal` for an internal subject, `public` for everyone, R-AUTHZ-033) |
-| `POST /api/v1/projects` | `createProject` | `projects:write`; `owners` names the first Owners (users and groups) |
+| `POST /api/v1/projects` | `createProject` | `projects:write`; `owners` names the first Owners (users and groups) · recent sign-in |
 | `GET /api/v1/projects/{projectKey}` | `getProject` | public; readable with `projects:read`, by a member of the project and by any caller the project's level admits (R-AUTHZ-035 rule 8), `404` for anyone else |
 | `PUT /api/v1/projects/{projectKey}` | `replaceProject` | `projects:write` or Owner of the project · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}` | `deleteProject` | `projects:write` · recent sign-in |

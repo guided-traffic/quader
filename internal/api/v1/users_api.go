@@ -260,8 +260,6 @@ func (s *Server) UpdateUser(w http.ResponseWriter, r *http.Request, username str
 		httpserver.Problem(w, r, err)
 		return
 	}
-	// A change of the flag asks for a recent authentication (R-AUTH-044); the manager calls this when the value would change.
-	p.ExternalGate = func(context.Context) error { return s.requireRecentAuth(r) }
 	u, err := s.o.Auth.Manager.UpdateUser(r.Context(), s.caller(r), username, p)
 	if err != nil {
 		failIdentity(w, r, err)

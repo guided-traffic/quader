@@ -1056,9 +1056,10 @@ export interface paths {
         /**
          * Correct a user's profile data
          * @description An administrator can correct `displayName`, `email` and the pending `identities` until the user's next login
-         *     overwrites the first two (R-AUTH-016), and sets the user's own `external` flag (R-AUTH-044): a change of it needs recent
-         *     authentication (`401 reauthentication_required`), writes `user.external_changed` and answers `409` for the break-glass
-         *     account. The body is a JSON merge patch; the read-only members of the user
+         *     overwrites the first two (R-AUTH-016), and sets the user's own `external` flag (R-AUTH-044): a change of it writes
+         *     `user.external_changed` and answers `409` for the break-glass account. A pending link hands the account to the next login
+         *     that claims it and clearing the flag widens what the user reads, so a session needs recent authentication
+         *     (`401 reauthentication_required`, R-API-007). The body is a JSON merge patch; the read-only members of the user
          *     record are accepted and ignored, so a body obtained by `GET` can be sent back.
          */
         patch: operations["updateUser"];
@@ -1097,7 +1098,8 @@ export interface paths {
         put?: never;
         /**
          * Enable a user
-         * @description Enables a disabled user. Tokens revoked by the disable stay revoked (R-AUTH-016).
+         * @description Enables a disabled user. Tokens revoked by the disable stay revoked (R-AUTH-016). The user's kept tokens and roles act
+         *     again, so a session needs recent authentication (`401 reauthentication_required`, R-API-007).
          */
         post: operations["enableUser"];
         delete?: never;
@@ -1123,7 +1125,8 @@ export interface paths {
          * Add and remove manual group memberships of a user
          * @description Changes the `manual` memberships only; a membership with another source (`oidc:<provider>`, `auto`, `scim`)
          *     is not touched (R-AUTH-016, R-AUTH-018). An unknown user or group answers `404` and nothing is applied. The
-         *     answer lists the user's memberships afterwards.
+         *     answer lists the user's memberships afterwards. A group can carry a role or a project membership, so a session needs
+         *     recent authentication (`401 reauthentication_required`, R-API-007).
          */
         patch: operations["patchUserGroups"];
         trace?: never;
@@ -1201,8 +1204,9 @@ export interface paths {
          * @description `description`, `autoJoin`, `name` (a rename), `membersExternal` and `syncDetached`, which accepts only `false` and
          *     attaches a detached group to group synchronization again; `true` answers `422 validation_failed` with the pointer
          *     `/syncDetached` (R-AUTH-018, Q-AUTH-206). `membersExternal` marks every member of the group external (R-AUTH-044); a
-         *     change of it needs recent authentication (`401 reauthentication_required`), writes `group.updated` and is accepted on
-         *     every group, also one owned by the identity provider. A change of `name` or `description` of a group owned by the
+         *     change of it writes `group.updated` and is accepted on every group, also one owned by the identity provider. A rename or
+         *     a return to synchronization lets the identity provider fill a group that may carry a role, so a session needs recent
+         *     authentication (`401 reauthentication_required`, R-API-007). A change of `name` or `description` of a group owned by the
          *     identity provider's SCIM client answers `409 managed_by_scim`; auto-join on a group with an administration role binding answers
          *     `409 auto_join_admin_conflict` (R-AUTH-018, R-AUTH-019); auto-join on a group that is a member of a project answers
          *     `409 auto_join_member_conflict` and names the projects (R-AUTHZ-026); a rename of a group that `authz.role_bindings` binds to a
@@ -1236,7 +1240,8 @@ export interface paths {
          *     A removed member that is still a member through another source stays in the group, and the answer shows the
          *     remaining sources (R-AUTH-018). An unknown member answers
          *     `404` and nothing is applied. A SCIM-owned group answers `409 managed_by_scim`. The answer lists the members
-         *     the request named.
+         *     the request named. The group can carry a role or a project membership, so a session needs recent authentication
+         *     (`401 reauthentication_required`, R-API-007).
          */
         patch: operations["patchGroupMembers"];
         trace?: never;
@@ -1423,7 +1428,8 @@ export interface paths {
         put?: never;
         /**
          * Enable a service account
-         * @description Enables the account (R-AUTH-020).
+         * @description Enables the account (R-AUTH-020). Its kept tokens act again, so a session needs recent authentication
+         *     (`401 reauthentication_required`, R-API-007).
          */
         post: operations["enableServiceAccount"];
         delete?: never;
@@ -1446,7 +1452,8 @@ export interface paths {
         put?: never;
         /**
          * Enable a service account of a project
-         * @description Enables the account (R-AUTH-020).
+         * @description Enables the account (R-AUTH-020). Its kept tokens act again, so a session needs recent authentication
+         *     (`401 reauthentication_required`, R-API-007).
          */
         post: operations["enableProjectServiceAccount"];
         delete?: never;
@@ -1769,7 +1776,8 @@ export interface paths {
          * Change a service account of a repository
          * @description Changes the description and the actions on the repository (R-AUTH-046, R-AUTHZ-039); at least one action. A change of the
          *     actions is in force on every replica within the bound of R-AUTHZ-028 and is journaled, so a restore replays a narrowing.
-         *     JSON merge patch; read-only members are ignored.
+         *     An added action widens what the account's tokens may do, so a session needs recent authentication
+         *     (`401 reauthentication_required`, R-API-007). JSON merge patch; read-only members are ignored.
          */
         patch: operations["updateRepositoryServiceAccount"];
         trace?: never;
@@ -1816,7 +1824,8 @@ export interface paths {
         put?: never;
         /**
          * Enable a service account of a repository
-         * @description Enables the account (R-AUTH-046).
+         * @description Enables the account (R-AUTH-046). Its kept tokens act again, so a session needs recent authentication
+         *     (`401 reauthentication_required`, R-API-007).
          */
         post: operations["enableRepositoryServiceAccount"];
         delete?: never;
@@ -2759,10 +2768,10 @@ export interface paths {
          *     member; members are added by `PUT /api/v1/projects/{projectKey}/members/{principalRef}`. A repository is created in it
          *     by `POST /api/v1/projects/{projectKey}/repositories`. Only a holder of
          *     `projects:write` creates a project. `visibility` takes the installation's default level when the body omits it
-         *     (R-AUTHZ-033); a level above `private` needs recent authentication and, for `public`, an anonymous door
-         *     (`409 public_not_allowed`). A level the installation restricts answers `403 visibility_level_restricted` to a caller
-         *     without `security-settings:write` (R-AUTHZ-037). The write notifies the `authz` change area and records `authz.project.created`.
-         *     Optional `Idempotency-Key`.
+         *     (R-AUTHZ-033); `public` needs an anonymous door (`409 public_not_allowed`). A level the installation restricts answers
+         *     `403 visibility_level_restricted` to a caller without `security-settings:write` (R-AUTHZ-037). The owners and a level
+         *     above `private` widen what others may do, so a session needs recent authentication (`401 reauthentication_required`,
+         *     R-API-007). The write notifies the `authz` change area and records `authz.project.created`. Optional `Idempotency-Key`.
          */
         post: operations["createProject"];
         delete?: never;

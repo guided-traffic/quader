@@ -697,8 +697,8 @@ that cannot be chosen in the same order, so that the UI never names a rule the A
 - The rules that bind everyone (2, 3) come before the rule about the caller (4): an Owner is not told that an administrator could
   choose a level nobody can choose. A repository write asks for the recent authentication last, inside the write, only when every
   other rule passed (Q-AUTHZ-281).
-- The operations of a project's level declare the recent authentication (`x-quader-recent-auth`, R-API-007), and the create of a
-  project asks for it before the write when it names a level above `private`; for a project, rule 5 is therefore asked first.
+- The operations of a project's level, its create included, declare the recent authentication (`x-quader-recent-auth`, R-API-007);
+  for a project, rule 5 is therefore asked first.
   Only an administrator reaches those operations today (R-AUTHZ-037 rule 5).
 - For a repository create whose absent part has no level left to take (R-AUTHZ-037 rule 3) the refusal of rule 4 comes before the
   container rules: the level it would take is never above the container.
@@ -2736,8 +2736,9 @@ Operations of other pages below a project, each declared with `project: path.pro
   `authz.project.created`, `.updated`, `.deleted`, `.member_added`, `.member_changed` and `.member_removed`; a move is
   `repository.moved` in the source project and `repository.moved_in` in the target project (R-REPO-060). Every event of a project's object carries the member `project`. A removed member, a
   lowered role and a move narrow rights and are journaled as narrowings (R-AUTHZ-031).
-- Recent authentication (R-API-007) is required for the project writes that change who may act: replace, delete, add,
-  change and remove a member, and a move.
+- Recent authentication (R-API-007) is required for the project writes that change who may act: create (it names the first
+  Owners), replace, delete, add, change and remove a member, and a move; and for a change of the members of a group, which may be
+  a member.
 
 Acceptance criteria:
 

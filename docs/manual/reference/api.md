@@ -135,11 +135,11 @@ Users, their groups, disabling, deletion and the break-glass unlock.
 | Remove a user's avatar | `DELETE` `/api/v1/users/{username}/avatar` | `identities:write` |
 | Read an avatar image | `GET` `/api/v1/avatars/{digest}` | Signed in |
 | Read a user | `GET` `/api/v1/users/{username}` | `identities:read` |
-| Correct a user's profile data | `PATCH` `/api/v1/users/{username}` | `identities:write` |
+| Correct a user's profile data | `PATCH` `/api/v1/users/{username}` | `identities:write`; a recent sign-in |
 | Delete a user | `DELETE` `/api/v1/users/{username}` | `identities:write` |
 | Disable a user | `POST` `/api/v1/users/{username}/disable` | `identities:write` |
-| Enable a user | `POST` `/api/v1/users/{username}/enable` | `identities:write` |
-| Add and remove manual group memberships of a user | `PATCH` `/api/v1/users/{username}/groups` | `identities:write` |
+| Enable a user | `POST` `/api/v1/users/{username}/enable` | `identities:write`; a recent sign-in |
+| Add and remove manual group memberships of a user | `PATCH` `/api/v1/users/{username}/groups` | `identities:write`; a recent sign-in |
 | Clear the lockout of the break-glass account | `POST` `/api/v1/users/{username}/unlock` | Administrator |
 
 </details>
@@ -156,10 +156,10 @@ Groups and their memberships.
 | List groups | `GET` `/api/v1/groups` | `identities:read` |
 | Create a group | `POST` `/api/v1/groups` | `identities:write` |
 | Read a group | `GET` `/api/v1/groups/{name}` | `identities:read` |
-| Change a group | `PATCH` `/api/v1/groups/{name}` | `identities:write` |
+| Change a group | `PATCH` `/api/v1/groups/{name}` | `identities:write`; a recent sign-in |
 | Delete a group | `DELETE` `/api/v1/groups/{name}` | `identities:write` |
 | List the members of a group | `GET` `/api/v1/groups/{name}/members` | `identities:read` |
-| Add and remove members of a group | `PATCH` `/api/v1/groups/{name}/members` | `identities:write` |
+| Add and remove members of a group | `PATCH` `/api/v1/groups/{name}/members` | `identities:write`; a recent sign-in |
 
 </details>
 
@@ -184,15 +184,15 @@ Service accounts for automation.
 | Delete a service account of a project | `DELETE` `/api/v1/projects/{projectKey}/service-accounts/{name}` | `identities:write`, or Owner of the project |
 | Disable a service account | `POST` `/api/v1/service-accounts/{name}/disable` | `identities:write` |
 | Disable a service account of a project | `POST` `/api/v1/projects/{projectKey}/service-accounts/{name}/disable` | `identities:write`, or Owner of the project |
-| Enable a service account | `POST` `/api/v1/service-accounts/{name}/enable` | `identities:write` |
-| Enable a service account of a project | `POST` `/api/v1/projects/{projectKey}/service-accounts/{name}/enable` | `identities:write`, or Owner of the project |
+| Enable a service account | `POST` `/api/v1/service-accounts/{name}/enable` | `identities:write`; a recent sign-in |
+| Enable a service account of a project | `POST` `/api/v1/projects/{projectKey}/service-accounts/{name}/enable` | `identities:write`, or Owner of the project; a recent sign-in |
 | List the service accounts of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts` | `identities:read`, or Owner of the project |
 | Create a service account of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts` | `identities:write`, or Owner of the project |
 | Read a service account of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `identities:read`, or Owner of the project |
-| Change a service account of a repository | `PATCH` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `identities:write`, or Owner of the project |
+| Change a service account of a repository | `PATCH` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `identities:write`, or Owner of the project; a recent sign-in |
 | Delete a service account of a repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}` | `identities:write`, or Owner of the project |
 | Disable a service account of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}/disable` | `identities:write`, or Owner of the project |
-| Enable a service account of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}/enable` | `identities:write`, or Owner of the project |
+| Enable a service account of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}/enable` | `identities:write`, or Owner of the project; a recent sign-in |
 | List the technical tokens of an instance-wide service account | `GET` `/api/v1/service-accounts/{name}/technical-tokens` | `identities:read` |
 | Create a technical token of an instance-wide service account | `POST` `/api/v1/service-accounts/{name}/technical-tokens` | Signed in; a recent sign-in |
 | Read a technical token of an instance-wide service account | `GET` `/api/v1/service-accounts/{name}/technical-tokens/{tokenName}` | `identities:read` |
@@ -413,7 +413,7 @@ Projects, the container of repositories and the unit of delegated administration
 | Summary | Operation | Permission |
 |---|---|---|
 | List projects | `GET` `/api/v1/projects` | Anyone |
-| Create a project | `POST` `/api/v1/projects` | `projects:write` |
+| Create a project | `POST` `/api/v1/projects` | `projects:write`; a recent sign-in |
 | Read a project | `GET` `/api/v1/projects/{projectKey}` | Anyone |
 | Replace a project's display name and description | `PUT` `/api/v1/projects/{projectKey}` | `projects:write`, or Owner of the project; a recent sign-in |
 | Delete an empty project | `DELETE` `/api/v1/projects/{projectKey}` | `projects:write`; a recent sign-in |
