@@ -764,6 +764,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     glyph, of 16 for the crest) and compared drawings and words with the product, not the pictures with each other. Kept from
     it: symbols in the same place of sibling pictures are measured against each other before a sheet is shown. The generator
     of the chosen design is kept in `.dev/research/post-beta/badge-b-gen.mjs`.
+  - **The status pictures go into the build (10:01):** "Die Wappen passen jetzt. kann so in die Umsetzung." Package 1 is with
+    a builder (`.dev/briefs/badges-1.md`, base `0fa22aed4`): the signal that wakes the Bastion's catalogue after a change of
+    the vulnerability results, the renderer from the product's own drawings and words, and the main installation's address,
+    where a request renders nothing and asks the database nothing in the steady state. Package 2, after it: the Bastion's
+    address and the panel with the snippet to copy. **Decided by the development agent, until he objects:** a signature badge
+    is offered; a Bastion serves badges only while its web interface is on; the snippet names the Bastion's host where a
+    Bastion distributes the repository. Before it lands the builder's pictures are measured against each other and shown to
+    him.
   - **H-2459 is asked** (a start check that the database's collation is `C`, his own database has it); no answer yet.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
