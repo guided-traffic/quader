@@ -940,6 +940,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     written in double quotes.
   - **Two builders run:** the case folding, the links at the main installation. Two places are free; nothing else is queued
     that does not wait for one of them.
+  - **Landed and pushed at 13:15: searches ignore the case of every letter** (`369434b91`, `feat`; Q-HA-511). Quader folds case
+    itself, in one leaf package `internal/textfold` (NFC and simple case folding: each character keeps one class, so a stored
+    folded column and a pattern over an unfolded one follow the same rule; `strasse` does not find `Straße` and `istanbul` not
+    `İstanbul`, by that choice), into stored columns its writers fill; the schema folds nothing any more, and an architecture
+    rule fails a new `lower(`, `ILIKE` or its like in a query or a later migration. Rows stored before are filled by
+    `quader migrate` after its steps (6,003 packages in 0.5 s, the builder's measurement; a deviation from the rule that a
+    backfill is a background migration, because until a row is filled every search misses it). The landing gave its
+    migration the number 00172 (the status pictures hold 00170 and 00171) at 37 places and ran, beside the gates, the areas
+    `search`, `conventions`, `querybudget`, `postgres` and `nuget` on the local stack: each ok. **Left open by its builder:**
+    the filters of the vulnerability lists still fold ASCII only (26 calls the rule counts and allows; that package was
+    another builder's then); the NuGet search never splits an ID at its capitals in production although R-NUGET-010 says so
+    (the test passes by its fixture); the Bastion's documentation search in the browser folds with JavaScript. **Not verified:**
+    PostgreSQL 16 and 17; the fill at a large scale; a restore of a backup taken before the migration.
+  - **The shutdown's fix is not yet shown in the owner's cluster:** the rollout the development agent watched at 12:56
+    stopped pods of the release before the fix once more (1 min 58 s again); the watcher now waits for a pod that has it.
+  - **One builder runs:** the links at the main installation. Queued for a free place, briefs to write: the vulnerability
+    lists' filters, the NuGet ID tokens, the links at the Bastion and in the screens (after the first part).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
