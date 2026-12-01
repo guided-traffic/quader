@@ -971,6 +971,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **Rule kept from the day's red hours:** before a push the landing runs, beside the gates, the integration areas a package
     names as touched and `conventions` when it adds a table, and for a package with screens the renders of the screens it
     touches as every kind of user; what a builder ran on its own base does not stand for the merged tree.
+  - **Landed and pushed at 13:58: a stored file shared by a link, at the main installation** (`1bda0333e` at the head: a
+    `feat` and a `fix`; R-STOR-112, R-STOR-113, R-AUTHZ-044, R-API-088, Q-STOR-533 to 540, H-2487 to H-2490, H-2498, H-2499,
+    `docs/security/file-links.md`). `/files/-/qdr_lnk_<43+6>/<name>`, a credential of the new type `lnk` in the path; every
+    refusal one `404` that does not echo the link; the link stored sealed by the key ring so that it can be shown again, the
+    lookup by its hash; a file's delete revokes its links in the same transaction, a later upload does not revive them; a
+    revocation reaches a Bastion as the feed's existing `token` entry. **Differs from the brief:** the usage store does not
+    name the link (a link's downloads count as its address's, the publisher sees a count and the last use per link, the
+    audit names the link as the actor). **The landing rule held:** on the merged tree the area `conventions` was red before
+    the push (the links' table follows a repository and no decision named it); migration 00174 names it in the purge, the
+    links' own migration became 00173. Run before the push: the gates, the web's tests and translations, and the areas
+    `files`, `conventions`, `repository` and `querybudget`, each ok at the end.
+  - **Shard b is red by a different test in each of three runs, and the cause is most likely the runners' load, not a
+    change (read at 14:00):** `limits` (a block lifted and still refused, run of `0d1812f43`), then `audit` (the export's order
+    over several batches) and `overload` in the run of `c30507cb8`, where the admitted downloads failed with
+    `503 database_unavailable` ("on a dependency, not on the memory guard"): the job's own database did not answer. The
+    development agent pushed a dozen times since the morning and four runs of fifty jobs each stood in the queue together.
+    **Derived, not shown:** that the three are one cause. Kept from it: landings are pushed together, not one push per
+    package, and a shard that failed is run again once the queue is empty; a test that fails again then is read at its cause.
+  - **Started (14:00):** the links at a Bastion and in the screens (`.dev/briefs/links-2.md`, base `1bda0333e`), with the two
+    things the first part named (a throttled address refuses live links; a leaked link revoked by its value). Three builders
+    run: the case folding's leftovers, the Badge menu's blocker, the links' second part.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
