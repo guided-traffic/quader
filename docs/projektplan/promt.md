@@ -695,6 +695,22 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   reason what an operator does. Promtool cases, the chart's Go tests, the alert counts 63 and 43 on their pages; `chart-test` and
   the area `audit` green. Not verified: the scenario "Maintenance stays quiet" with this alert on a cluster (the nightly after its
   landing shows it).
+- **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
+  Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
+  `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
+  46585507872 published it. **The owner's installation, read at 07:12 without changing it:** both charts deployed on that
+  release, the seven Deployments ready on its image, eleven certificates ready, the migration Job done in 14 s, no restart,
+  `302` to `/ui/` through the ingress, no error line of `api`, `packages`, `worker` or the Bastion in 25 minutes.
+  **Not live there:** the alert on dropped audit events, because that installation has neither a ServiceMonitor nor a
+  PrometheusRule (the chart's monitoring is off in its values); the metric is served all the same. [BETA.md](BETA.md):
+  "Beta candidate published" and "Beta release published" are done, phases 7 and 8 are done; the one cell left partly done is
+  NuGet's end-to-end column, for the Windows clients and the Visual Studio checklist nobody ran. **What stays open after the
+  beta, none of it a gate:** R-HA-049 (H-805); the items listed as not verified at "Beta release"; the hardening points of the
+  security pass (H-2462 to H-2481, H-298, H-2461) and its unread half; `TestHeldDownloadCost` measured 707 KiB against 704 once
+  (not chased); the next scheduled nightly is the first run of every leg on the closing commit and is read when it ends.
+  **With the owner:** the scope of the Docker Hub token of his remote (H-1025), a Valkey of the Bastion's own (H-2449),
+  `DOCKERHUB_READ_TOKEN` (H-80), the decisions H-2459, H-720 and Q-LIM-27, the paused series of design decisions, and whether
+  the chart's monitoring is switched on in his installation.
 - **06:30 on 2026-12-01, the nightly on the closing state has ended: 45 of 45 legs green** (`HA and Performance (nightly)`
   46548719933 on `d62a30a69`, dispatched 01:52, 4 h 38 min; no leg re-run). With it the three runs of the closing stand:
   `Test and Release` with `closing=true` 46532639225 and `upgrade-release` 46532645410, both on `ab1b0b5ae`, and this one.

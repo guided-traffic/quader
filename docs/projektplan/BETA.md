@@ -1,7 +1,7 @@
 # Quader · Project plan to the beta release
 
 **Status:** ⚪ not started · 🟡 in progress or partly done · 🟢 done
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 
 The way from zero to the beta release. The beta is Quader with two package registries, **npm** and
 **NuGet (.NET)**, each with local, remote (pull-through) and virtual repositories, running on the
@@ -33,8 +33,8 @@ numbers (owner, 2026-11-02).
 | [6 · Vulnerability scanning](#phase-6--vulnerability-scanning-m4b) | Own advisory mirror, findings and vulnerability report, malicious versions blocked, npm and NuGet audits from Quader's data | 🟢 |
 | [6a · Task areas](#phase-6a--task-areas) | Quader cut into task areas: `api`, `packages` and `worker` as roles of one binary with Deployments of their own, ingress rules between the chart's pods | 🟢 |
 | [6b · Remote full mirror](#phase-6b--remote-full-mirror) | A remote repository can mirror every discoverable package of its upstream in the background, besides the default pull-through | 🟢 |
-| [7 · HA, backup, Helm](#phase-7--ha-hardening-backup-and-helm-m5) | Drains and failovers without errors, backup and restore; beta candidate | 🟡 |
-| [8 · Walkthrough and beta](#phase-8--walkthrough-and-beta-release) | No guided walkthrough (owner, 2026-11-30): shown by tests, the rest written down as not verified; objections fixed; **beta release** | 🟡 |
+| [7 · HA, backup, Helm](#phase-7--ha-hardening-backup-and-helm-m5) | Drains and failovers without errors, backup and restore; beta candidate | 🟢 |
+| [8 · Walkthrough and beta](#phase-8--walkthrough-and-beta-release) | No guided walkthrough (owner, 2026-11-30): shown by tests, the rest written down as not verified; objections fixed; **beta release** | 🟢 |
 
 ## Testing rule for every registry
 
@@ -1110,9 +1110,11 @@ Details: [roadmap M5](../coverage/roadmap.md#m5--ha-hardening-and-helm-ga) · sp
   Reopened on 2026-11-09: E5.5 asks for more than the renders. Built on 2026-11-09: production example values (`deploy/helm/quader/examples/production.yaml`, four chart tests), the profile `edge` with an Envoy Gateway and `TestEdge_R_HA_039_TransfersThroughTheIngressAndTheGateway` (a 6 GiB upload, a 2 GiB slow download, a 1 GiB NuGet push through the Ingress and the HTTPRoute), the profile `alerts` with a Prometheus: eight scenarios, `MaintenanceStaysQuiet` among them, green in run 42647438388 on a GitHub-hosted runner; `QuaderValkeyFailoverFlapping` no longer fires on two changes (Q-OPS-198). `e2e (edge)` is green on the large class in every full nightly since 2026-11-19, at full size in 46340142915 (6,144 MiB up through the Ingress in 1m16s and through the gateway in 1m31s, both slow downloads 17m9s; H-799 closed); the eight alert scenarios green in the same run
 - 🟢 Security documentation in [docs/security](../security/README.md) and security review. Pages for the backup lane and the avatar upload, each audited on 2026-11-07 with every finding fixed or recorded as a gap. The review of the whole beta (E5.7) on 2026-11-08: a security audit found 68 beta gaps not linked on their mechanism's page, stale statuses and pages describing M0 to M2; all fixed, the npm and remote-engine pages written (gaps H-581 to H-583 new; H-581 closed by F-75 on 2026-11-08), and a second audit read every page against the code and found E5.7 met
 - 🟢 Release pipeline: `Release Docker & Helm` publishes the image `guidedtraffic/quader` (Docker Hub) with provenance and SBOM attestations and the chart (GitHub Pages) with each release ([releasing.md](../developer/releasing.md#the-release-pipeline)); it publishes every release since the switch to the organisation's CI standard. Tests run before a release; no job runs against the published artifacts (owner, 2026-11-10, Q-HA-281).
-- 🟡 Beta candidate published. Nothing is left to build for it. The evidence above is of the nightly run 46340142915, whose commit `dc26e416a` is older than
-  the product changes of 2026-11-30 (among them what the Helm values declare after a restore). The candidate is the release cut from the commit that closes
-  this plan, once `Test and Release` is green on it and `HA and Performance (nightly)`, dispatched with every leg on that commit, has run; the run is noted here
+- 🟢 Beta candidate published. The evidence above is of the nightly run 46340142915, whose commit `dc26e416a` is older than the product changes
+  of 2026-11-30 (among them what the Helm values declare after a restore). Every leg ran again on the closing state in the night of 2026-11-30:
+  `HA and Performance (nightly)` 46548719933 on `d62a30a69`, 45 of 45 legs green. The candidate is the release cut from `62e0f8342`, three
+  commits after that run (see "The closing run" in phase 8 for what they are): `Test and Release` 46583554103 green in every job on it,
+  `Release Docker & Helm` 46585507872 published the image and both charts
 
 ## Phase 8 · Walkthrough and beta release
 
@@ -1210,8 +1212,13 @@ no test shows is written down as not verified. The owner's walk of the screens g
   palette test holds every token pair at WCAG AA in the job `web`, which gates a release, and the browser journeys run the contrast rule at
   122 places on every push (`e2e (access-long)`). Not covered: the render set has no contrast check, most journey screens are checked in the
   light scheme only. The owner reviews the screens in his walk, not at a walkthrough
-- ⚪ **Beta release** published: the release cut from the commit that closes this plan (see "Beta candidate published" in phase 7). The beta
-  is a state of this plan, not a version and not a promise of compatibility: until the first stable release there is none
+- 🟢 **Beta release** published on 2026-12-01: the release cut from `62e0f8342`, the commit that closes this plan (see "Beta candidate
+  published" in phase 7). The owner's installation runs it since that morning, read without changing it: both charts deployed, the seven
+  Deployments ready on its image, eleven certificates ready, the migration Job done in 14 s, `302` through the ingress, no error line of a
+  role in the first 25 minutes. The beta is a state of this plan, not a version and not a promise of compatibility: until the first stable
+  release there is none. **What the beta does not show** stands where it belongs: R-HA-049 not met (H-805); not verified: Windows clients
+  and Visual Studio, the backup CronJob firing by its own schedule, a real GitLab, a real advisory feed, a cluster of several nodes, a
+  restore across releases, the fifteen minutes of E0.3; the security pass read a third to a half of each package
 
 ---
 
