@@ -744,7 +744,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     through a Bastion already makes no remote fetch anything (Q-BAS-531 of 2026-11-28); open is the caller with a token. By the
     third: no signal of the vulnerability results wakes the Bastion's catalogue builder, so a finished scan reaches a Bastion's
     pages with the hourly run only (not observed running; a finding to confirm when the function is built).
-  - **The status pictures are shown to him (10:00):** four designs, each in every state on a white and on a dark ground, in a
+  - **The status pictures are shown to him (09:46):** four designs, each in every state on a white and on a dark ground, in a
     private page of his; he answers with a letter. The development agent's favourite is the field with the grade's crest.
   - **H-2459 is asked** (a start check that the database's collation is `C`, his own database has it); no answer yet.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
