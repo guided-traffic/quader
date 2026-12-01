@@ -69,7 +69,7 @@ func toRepository(r q.Repository, project string, cat *catalog.Registry) (Reposi
 		return out, err
 	}
 	s.normalize()
-	out.Disabled, out.HideExistence = s.Disabled, s.HideExistence
+	out.Disabled, out.HideExistence, out.Unlisted = s.Disabled, s.HideExistence, s.Unlisted
 	subject := SubjectPath
 	info, known := cat.Lookup(r.Format)
 	if known {

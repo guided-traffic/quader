@@ -181,6 +181,10 @@ type Coordinate struct {
 	// coordinate keeps its meaning; a coordinate with PartWiki asks only Read, any other action is a programming error and
 	// is refused.
 	Part Part
+	// Listing marks a read of what lies in a repository rather than of one file the caller addressed: the listing of a folder or of
+	// the root (the directory index of /files/, children), the description of an item and its statistics. It is a metadata read in
+	// every other respect; only on an unlisted repository does it matter, where a level never reads it (R-GENERIC-018).
+	Listing bool
 }
 
 // Outcome is the class of a decision, one per row of R-AUTHZ-016's table.

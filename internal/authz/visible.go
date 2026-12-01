@@ -241,6 +241,9 @@ func (e *Engine) readShapeOf(st *evalState, sub Subject, r *repoInfo, allEndpoin
 	case level == LevelInternal && sub.Internal():
 		levelAll, levelAny = !scoped, true
 	}
+	// On an unlisted repository a level reads files by their paths and no listing or package row (unlistedReads, R-GENERIC-018): it
+	// reads something, never every row.
+	levelAll = levelAll && !r.unlisted
 	if levelAll && allEndpoint {
 		return ReadAll
 	}

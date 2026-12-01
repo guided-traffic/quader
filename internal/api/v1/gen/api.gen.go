@@ -13671,6 +13671,11 @@ type FormatDescriptor struct {
 	// not offer it.
 	SystemOnly bool `json:"systemOnly"`
 
+	// Unlistable Whether the format's clients fetch every file by its exact address and read no listing (the generic format): a repository of
+	// it may be `unlisted` (R-GENERIC-018). `false` for a format whose clients read a listing (a packument, a tag list, a
+	// `Packages` index), where hiding it would break them.
+	Unlistable bool `json:"unlistable"`
+
 	// UpstreamPresets The well-known public registries of the format's ecosystem, in the format's order (R-REPO-062): the one-click choices of a
 	// remote repository's upstream. Exactly one is the `default`, the upstream an omitted `remote.url` takes; a create whose
 	// `url` equals a preset's and that omits `extraHosts` stores that preset's hosts. Empty for a format without a well-known
@@ -18036,8 +18041,16 @@ type Repository struct {
 	// object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients
 	// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records
 	// `repository.narrowed`. An absent member is the default.
-	Storage   *RepositoryStorageSettings `json:"storage,omitempty"`
-	UpdatedAt *time.Time                 `json:"updatedAt,omitempty"`
+	Storage *RepositoryStorageSettings `json:"storage,omitempty"`
+
+	// Unlisted A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format)
+	// lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path,
+	// and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and
+	// holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by
+	// deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on
+	// another format answers `422 not_applicable`.
+	Unlisted  *bool      `json:"unlisted,omitempty"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 
 	// Virtual The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
 	// the pin rules are stored as rows, so that a repository which is a member or a target cannot be
@@ -18161,6 +18174,9 @@ type RepositoryConsumerView struct {
 
 	// SignatureGate The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074).
 	SignatureGate bool `json:"signatureGate"`
+
+	// Unlisted The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing.
+	Unlisted bool `json:"unlisted"`
 
 	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts

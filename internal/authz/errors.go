@@ -25,11 +25,14 @@ const (
 	ReasonScope                   = "deny.scope"
 	ReasonVirtualGate             = "deny.virtual-gate"
 	ReasonAnonymousPartialVirtual = "deny.anonymous-partial-virtual"
-	ReasonCapability              = "deny.capability"
-	ReasonStale                   = "deny.stale"
-	ReasonExposure                = "deny.exposure"
-	ReasonEndpointReadOnly        = "deny.endpoint_read_only"
-	ReasonEpochUnknown            = "deny.epoch-unknown"
+	// ReasonUnlisted: the caller reads an unlisted repository only by its level, which reads no listing (formats/generic.md
+	// R-GENERIC-018); the refusal is a 404.
+	ReasonUnlisted         = "deny.unlisted"
+	ReasonCapability       = "deny.capability"
+	ReasonStale            = "deny.stale"
+	ReasonExposure         = "deny.exposure"
+	ReasonEndpointReadOnly = "deny.endpoint_read_only"
+	ReasonEpochUnknown     = "deny.epoch-unknown"
 	// ReasonRepositoryDisabled: a system subject's rule refused only because the repository is disabled in the replica's index
 	// (system.go, Q-VULN-226); the 404 names the code repository_disabled.
 	ReasonRepositoryDisabled = "deny.repository-disabled"

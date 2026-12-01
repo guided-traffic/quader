@@ -3534,6 +3534,41 @@ the first bytes (the control data stands at the front of a package file, but the
 **Spec:** [spec/formats/debian.md](spec/formats/debian.md) R-DEB-022, R-DEB-036; [spec/architecture.md](spec/architecture.md)
 R-ARCH-008, Q-ARCH-267; [security/deb-remote.md](security/deb-remote.md).
 
+### ADR-323 · An unlisted generic repository lists nothing to whoever reads it only by its level
+
+**Status:** Decided by the owner on 2026-12-01 ("Beide bauen, U zuerst."), with the development agent's decisions inside it. It adds to
+the frozen format contract and keeps `ContractVersion`: `catalog.Facts.Unlistable`.
+
+**Context.** The owner (2026-12-01): "Ich möchte über einen Generic-Endpunkt auch Dateien veröffentlichen (Bastion) die nur mit dem
+richtigen Link gefunden werden können. Also private Dateien die nicht gelistet werden, wahlweise über den Dateinamen und pfad oder
+alternativ, über eine UUID oder eine andere Form nicht erratbarer eigentschaften." A public generic repository was listed to every
+anonymous caller: the directory index, the items API, the files view, a Bastion's catalogue and its sitemap. This entry is the path
+variant; the link variant follows on its own.
+
+**Decision.**
+
+- A repository of a format that declares `catalog.Facts.Unlistable` (the generic format: its clients fetch a file by its address and
+  read no listing) has the member `unlisted`. Whoever reads it only by its level reads a file by its exact path and the repository
+  itself, and no listing, item description, statistic, metadata of a path or search: one rule in the decision point (`unlistedReads`
+  beside `leveledBy`), with `authz.Coordinate.Listing` marking the reads of the generic layer that list. The refusal is the 404 of a
+  missing path (`deny.unlisted`), decided before the lookup.
+- A folder addressed without its slash, and a path that holds no file, ask the decision point the listing question after the one
+  lookup a file's read makes: a caller who may not list gets the 404 of a missing path, and the request counts as refused toward
+  `refusedPerHour` (R-LIM-008).
+- The shape of a level reader is partial, so a Bastion asks for every read; the catalogue leaves out a repository whose root the
+  anonymous caller may not list. No new wire, nothing new at a Bastion.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** The path is the secret: a guessable path is found, and a file is withdrawn only by deleting or moving it, which a Bastion
+may still serve for up to ten minutes (H-385). Members and holders of a grant see everything as before.
+
+**Alternatives considered.** A list of unlisted path patterns beside include and exclude, and a mark per file (the research's (a′) and
+(a″): another list for an expert, and a folder that still names the file). Deciding "may be unlisted" by the format's name (a later format
+whose clients need no listing could not take it).
+
+**Spec:** [spec/formats/generic.md](spec/formats/generic.md) R-GENERIC-018, Q-GENERIC-15 to Q-GENERIC-17;
+[spec/authorization.md](spec/authorization.md) R-AUTHZ-035; [security/visibility.md](security/visibility.md).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -11859,7 +11894,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-14 questions on [spec/formats/generic.md](spec/formats/generic.md).
+18 questions on [spec/formats/generic.md](spec/formats/generic.md).
+
+<details>
+<summary>Q-GENERIC: 18 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11877,6 +11915,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-12](spec/formats/generic.md#q-generic-12--the-type-of-a-forms-body-is-no-files-type) | The type of a form's body is no file's type | Decided by the development agent on 2026-11-26 | (a) A deploy that carries the form's type records none, and the guess of Q-GENERIC-11 applies | — |
 | [Q-GENERIC-13](spec/formats/generic.md#q-generic-13--wget-reads-its-configuration-from-a-file-of-its-own-that-the-function-removes) | wget reads its configuration from a file of its own that the function removes | Decided by the development agent on 2026-11-27 | (a) The function writes the header with a here-document into a file of `mktemp` (mode `0600`), passes `--config="$config"` and removes the file by a trap on `EXIT` of its subshell | — |
 | [Q-GENERIC-14](spec/formats/generic.md#q-generic-14--an-anonymous-readers-wget-runs-without-a-configuration-file) | An anonymous reader's wget runs without a configuration file | Decided by the development agent on 2026-11-27 | (a) The templates see the credential mode, `SetupData.Anonymous`, set for `credentials=none` alone; wget's template writes `quader_wget() { wget --no-verbose --no-config "$@"; }` then | — |
+| [Q-GENERIC-15](spec/formats/generic.md#q-generic-15--the-path-variant-is-a-setting-of-the-repository-decided-in-the-decision-point) | The path variant is a setting of the repository, decided in the decision point | Decided by the owner on 2026-12-01 ("Beide bauen, U zuerst."), the form by the development agent | (a) A setting of the repository | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
+| [Q-GENERIC-16](spec/formats/generic.md#q-generic-16--may-be-unlisted-is-a-fact-of-the-format-contract) | "May be unlisted" is a fact of the format contract | Decided by the development agent on 2026-12-01 | (a) A declared fact, `catalog.Facts.Unlistable` | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
+| [Q-GENERIC-17](spec/formats/generic.md#q-generic-17--a-level-readers-path-that-is-no-file-is-a-refused-request) | A level reader's path that is no file is a refused request | Decided by the development agent on 2026-12-01 | (a) A level reader's `404` of a path that is no file counts as refused | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
+| [Q-GENERIC-18](spec/formats/generic.md#q-generic-18--the-repository-stays-visible-at-the-main-installation-and-a-bastions-catalogue-leaves-it-out) | The repository stays visible at the main installation, and a Bastion's catalogue leaves it out | Decided by the development agent on 2026-12-01 | (a) Its name and description stay readable by the level; the catalogue leaves it out | — |
+
+</details>
 
 ### Q-HA
 

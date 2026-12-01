@@ -240,8 +240,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1431 since a write of findings is announced to what renders public state (R-VULN-054, one P1 requirement of the status badges).
 		// 1435 since a public package's state is a status badge another site embeds (R-API-087, R-VULN-055, R-MAL-043, R-SIG-079, four P1
 		// requirements of the status badges' package 1).
-		if len(m.Reqs) != 1435 || count[prioMVP] != 746 || count[prioP1] != 650 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1435 (746, 650, 39)",
+		// 1436 since an unlisted generic repository lists nothing to whoever reads it only by its level (R-GENERIC-018, one P1
+		// requirement of U1).
+		if len(m.Reqs) != 1436 || count[prioMVP] != 746 || count[prioP1] != 651 || count[prioP2] != 39 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1436 (746, 651, 39)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

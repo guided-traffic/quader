@@ -24,7 +24,7 @@ func testCatalog() *catalog.Registry {
 	r := catalog.NewRegistry()
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "generic", Classes: []Class{Local}, Layout: "generic", ProtocolBasePath: "/files/{project}/{key}/",
-		PatternSubject: SubjectPath,
+		PatternSubject: SubjectPath, Unlistable: true,
 	}})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "pkgfmt", Classes: []Class{Local, Remote, Virtual}, Layout: "pkgfmt", ProtocolBasePath: "/api/pkgfmt/{project}/{key}/",
@@ -279,6 +279,33 @@ func TestGenericSettings(t *testing.T) {
 	})
 }
 
+// TestR_GENERIC_018_OnlyAnUnlistableFormatIsUnlisted: a format that declares its clients read no listing (catalog.Facts.Unlistable)
+// takes unlisted, which reads back and reaches the consumer view; any other format refuses it with 422 not_applicable and a sentence
+// that says why, and false is no member on any format.
+func TestR_GENERIC_018_OnlyAnUnlistableFormatIsUnlisted(t *testing.T) {
+	d, _, err := decodeValidate(t, `{"key":"files","class":"local","format":"generic","unlisted":true}`, true)
+	if err != nil || !d.Unlisted {
+		t.Fatalf("generic: %v, unlisted %v", err, d.Unlisted)
+	}
+	if v := d.ConsumerView("/files/{project}/{key}/", qname.Repo{Project: "it", Key: "files"}); !v.Unlisted {
+		t.Fatal("the consumer view does not say that the repository is unlisted")
+	}
+	raw, _ := json.Marshal(d)
+	if !strings.Contains(string(raw), `"unlisted":true`) {
+		t.Fatalf("the document reads back without it: %s", raw)
+	}
+	_, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"pkgfmt","unlisted":true}`, true)
+	e, _ := errs.As(err)
+	if fieldsOf(err)["/unlisted"] != errs.CodeNotApplicable || e == nil || !strings.Contains(e.Fields[0].Detail, "read the repository's listings") {
+		t.Fatalf("pkgfmt: %v", err)
+	}
+	d, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"pkgfmt","unlisted":false}`, true)
+	raw, _ = json.Marshal(d)
+	if err != nil || strings.Contains(string(raw), "unlisted") {
+		t.Fatalf("false on pkgfmt: %v, %s", err, raw)
+	}
+}
+
 func TestConsumerView(t *testing.T) {
 	t.Run("R-REPO-010 the consumer view has identity, description, layout, visibility, the Bastions, addresses and the disabled flag only", func(t *testing.T) {
 		d, _, err := decodeValidate(t, `{"key":"files","class":"local","format":"generic","description":"d","adminNotes":"secret note","includePatterns":["a/**"]}`, true)
@@ -287,7 +314,7 @@ func TestConsumerView(t *testing.T) {
 		}
 		d.Visibility = Visibility{Artifacts: LevelInternal, Wiki: LevelPrivate} // a column of the row, set by the reader
 		raw, _ := json.Marshal(d.ConsumerView("/files/{project}/{key}/", qname.Repo{Project: "it", Key: "files"}))
-		want := `{"key":"files","project":"it","class":"local","format":"generic","description":"d","layout":"generic","visibility":{"artifacts":"internal","wiki":"private"},"bastions":[],"addresses":["/files/it/files/"],"disabled":false,"signatureGate":false}`
+		want := `{"key":"files","project":"it","class":"local","format":"generic","description":"d","layout":"generic","visibility":{"artifacts":"internal","wiki":"private"},"bastions":[],"addresses":["/files/it/files/"],"disabled":false,"signatureGate":false,"unlisted":false}`
 		if string(raw) != want {
 			t.Fatalf("view = %s", raw)
 		}

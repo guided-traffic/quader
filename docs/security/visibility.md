@@ -167,7 +167,57 @@ whose wiki the caller may not read (R-ANS-037). The shape of a repository for a 
 Lowering a project, a repository's level, setting the external flag and turning a group's switch on are journaled narrowings: a restore to a point before them
 applies them again, and never applies a raise (R-AUTHZ-036, R-AUTH-041).
 
+## Unlisted repositories
+
+A generic repository with `unlisted: true` ([formats/generic.md](../spec/formats/generic.md) R-GENERIC-018) narrows what its level reads:
+a caller who reads it only by `internal` or `public` fetches a file by its exact path and learns nothing else. One rule of the decision
+point decides every case (`unlistedReads` beside `leveledBy`, [R-AUTHZ-035](../spec/authorization.md) rule 10); members, grants and
+capabilities read as on any repository.
+
+| What the level reader asks | At the main installation | At a Bastion |
+|---|---|---|
+| A file by its exact path: `GET`, `HEAD`, a range, a conditional request | the file, as today | the file; the shape is partial, so every read is asked of the main installation (an answer kept for the answer period, R-BAS-020) |
+| The root, a folder with or without its slash, a missing file, as JSON or HTML | `404`, the bytes a repository that holds nothing answers; the same statements | forwarded, the same `404`; a negative entry is never replayed to a partial reader (Q-BAS-42) |
+| `children`, `items`, `stats`, a file's signatures report | `404` before any lookup | the same |
+| A search, a metadata read of a path or a package, the malware verdict of a blob of the repository (`/api/v1/malware/blobs/{sha256}`), a malware find's items | refused, as in a repository it may not read | the same |
+| The repository's name, description and addresses | readable, with `unlisted: true`; the files view says it lists no files | not in the public set, the pages or the sitemap |
+| The repository at a Bastion it is distributed through | — | the catalogue leaves it out (R-BAS-101) |
+
+A level reader's `404` of a path that is no file counts toward `refusedPerHour` (R-LIM-008, Q-GENERIC-17), so the block of R-LIM-025
+holds a guesser; a forward is charged to the client's own subject at the main installation (R-BAS-017).
+
 ## What this does not cover
+
+### H-2483 · The path of an unlisted file is its only secret
+
+Component: unlisted repositories (R-GENERIC-018). Subject: a file whose path someone can guess. Live wherever a publisher picks a path a
+person or a dictionary finds (`release.zip`, `acme/2026-12/report.pdf`, a checksum file beside a known file). What bounds a guesser: at the
+main installation `refusedPerHour` and its block per address prefix for an anonymous caller (R-LIM-025); at a Bastion the misses per
+address (`limits.flood.anonymous.missesPerMinute`, 1,000 a minute by default, R-BAS-035), the anonymous ceiling, and the main
+installation's block, which a forward meets as the client's; 10⁶ guesses take about 17 hours from one address at the Bastion's figure and
+far less from many. There is no expiry, and a file is withdrawn only by deleting or moving it. A path carries no more secrecy than its
+publisher gives it; an unguessable path is a random segment the publisher chooses.
+
+### H-2484 · A deleted unlisted file is served by a Bastion until it revalidates
+
+Component: unlisted repositories through a Bastion. Subject: a file its publisher deleted to withdraw it. A Bastion that cached it may serve
+it for up to ten minutes to a caller whose answer is still kept: [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period),
+which holds for every deleted generic file. Live while a Bastion distributes the repository.
+
+### H-2485 · The path of an unlisted file is in logs, audit events and webhook deliveries
+
+Component: the request logs of the main installation and a Bastion, the audit events `artifact.deployed`, `artifact.deleted` and
+`artifact.downloaded`, webhook deliveries of the first two, the download events a Bastion reports. Subject: the path, which is the secret
+(H-2483). Live on every installation: the request log scrubber redacts tokens and listed query parameters, not paths; operators, auditors
+and webhook targets read the paths, and so does whatever ships those logs. An ingress's access log was not checked and may hold the path
+as well.
+
+### H-2486 · A path outside the include patterns answers before the lookup
+
+Component: `/files/` (R-GENERIC-007, R-GENERIC-018). Subject: the time of an answer. A path the repository's include and exclude patterns
+do not admit is a `404` without the item lookup a path inside them takes, so a timing difference tells the patterns, not a file; the time
+of a lookup that finds a row against one that finds none is not promised equal either
+([Q-AUTHZ-152](../spec/authorization.md)). Live for an unlisted repository with patterns.
 
 ### H-880 · The wiki level does not hide documentation shipped inside an artifact
 

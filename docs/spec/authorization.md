@@ -545,6 +545,12 @@ func leveled(sub Subject, idx *Index, a Action, c Coordinate) bool {
    the holders of `projects:read` and by whoever reads one of its repositories (R-AUTHZ-041).
 9. **Explanation and audit.** A read allowed by a level has the reason `allow.visibility` and the source `visibility:<level>`
    (R-AUTHZ-024, R-AUTHZ-029); a wiki read refused where the artifacts read is allowed has the reason `deny.wiki`.
+10. **Unlisted repositories** (*added on 2026-12-01*, [formats/generic.md](formats/generic.md) R-GENERIC-018). On a repository with
+    `unlisted: true` a level reads an artifact and the repository itself (a coordinate without a path and a package that is no
+    listing), never a listing (`Coordinate.Listing`: a folder's entries, an item's description, its statistics), a metadata read of a
+    path or a package, or a search. Its read shape is `ReadRows`, never `ReadAll`. A read the level would give but for this, which no
+    grant, role or capability gives, is refused with `deny.unlisted` as `404`, before rule 3 of R-AUTHZ-016's table and whatever
+    `hideExistence` says.
 
 Worked rows, in project `web` (`public`): `npm-public` (artifacts `public`, wiki `internal`), `npm-internal` (both `internal`),
 `npm-private` (both `private`), the virtual `npm-all` (`internal`) over all three; Erin is a user flagged external with
@@ -3212,6 +3218,7 @@ Fields of `authz.decision`:
 | `deny.triggering-user` | P1: the triggering user lacks the action (R-CI-024) |
 | `deny.virtual-gate` | No `read` on the virtual repository |
 | `deny.anonymous-partial-virtual` | Anonymous caller; a member's artifacts are not `public` |
+| `deny.unlisted` | A level reads the repository, which is unlisted, and not this listing; answered `404` (R-AUTHZ-035 rule 10) |
 | `deny.wiki` | The artifacts may be read, the wiki may not (R-AUTHZ-034) |
 | `deny.populate` | May read the remote repository but not populate it |
 | `deny.ownership` | Action allowed, ownership refused |

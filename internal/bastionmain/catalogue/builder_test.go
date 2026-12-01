@@ -51,6 +51,8 @@ type fakeAPI struct {
 	second bool
 	// described counts the reads of a generic file's description by its path.
 	described map[string]int
+	// unlisted makes the generic repository unlisted: the anonymous caller lists nothing of it (R-GENERIC-018).
+	unlisted bool
 }
 
 func newFake() *fakeAPI {
@@ -160,6 +162,8 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		return `{"snippets":[{"content":"npm config set registry ` + base + `/api/npm/acme/npm-local/ # ` + u.Query().Get("client") + `"}]}`, true
 	case "/api/v1/projects/acme/repositories/files/children":
 		switch {
+		case f.unlisted:
+			return "", false
 		case u.Query().Get("path") == "lib" && f.second:
 			return `{"items":[{"path":"lib/old.bin","kind":"file","malware":{` + old + `}}]}`, true
 		case f.second:
@@ -236,6 +240,30 @@ func TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase(t *testing.T)
 	pub, err := store.Public(context.Background(), regID)
 	if err != nil || len(pub.Repositories) != 2 || !pub.Repositories[1].Wiki || pub.Repositories[0].Wiki {
 		t.Fatalf("the public set: %+v %v", pub, err)
+	}
+}
+
+// TestR_GENERIC_018_TheCatalogueLeavesAnUnlistedRepositoryOut: a generic repository whose root the anonymous caller may not list is
+// unlisted, and the public set, the pages and the sitemap built from it name nothing of it: no repository entry, no folder, no file
+// and no set-up. The listed package repository beside it is built as before.
+func TestR_GENERIC_018_TheCatalogueLeavesAnUnlistedRepositoryOut(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	api.unlisted = true
+	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = catalogue.Facts{Content: "f1"}
+	if rep := run(t, builder(store, api), reg(true, true)); len(rep.Built) != 1 || rep.Failed != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	pub, err := store.Public(context.Background(), regID)
+	if err != nil || len(pub.Repositories) != 1 || pub.Repositories[0].Name != "acme/npm-local" {
+		t.Fatalf("the public set: %+v %v", pub, err)
+	}
+	for p := range store.Raw(regID) {
+		if strings.HasPrefix(p, "files/acme/files") || strings.HasPrefix(p, "setup/acme/files") {
+			t.Errorf("the catalogue holds %s of the unlisted repository", p)
+		}
+	}
+	if api.reads["/api/v1/projects/acme/repositories/files/items"] != 0 {
+		t.Error("the builder read an item of the unlisted repository")
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 //	npm-v2            virtual over npm-v and npm-frozen (nested)
 //	npm-vb            virtual over npm-b
 //	npm-empty         virtual without members
+//	generic-hidden    local generic, public and unlisted (R-GENERIC-018): a level reads its files by path and lists nothing
 //
 // Subjects: bot reads everything and deploys into the frozen mirror; devs (alice) read npm-a, npmjs and
 // npm-v, and npm-b for @a/* only; bob holds a path-only grant on npm-a; carol holds nothing; anonymous reads
@@ -76,13 +77,14 @@ func reachFixture() *fixture {
 	f.bind(RoleAuditor, "group-auditors")
 	f.repo("npm-v3", "virtual", "npm", `{"virtual":{"members":["npm-v","npm-b"]}}`)
 	f.policy(policyDef{name: "v3-readers", selectors: []string{"npm-v3", "npm-a", "npmjs", "npm-b"}, entries: map[string][]string{"group-v3": {"read"}}})
+	f.repo("generic-hidden", "local", "generic", `{"unlisted":true}`).levels("generic-hidden", "public", "public")
 	return f
 }
 
 // reachKeys are the repository keys of the reach fixture, and one it does not hold.
 var reachKeys = []string{
 	"npm-a", "npm-b", "npm-strict", "npmjs", "npm-frozen", "npm-v", "npm-v2", "npm-v3", "npm-vb", "npm-empty", "npm-pub", "npm-open", "npm-int",
-	"npm-vpub", "npm-vmix", "ghost",
+	"npm-vpub", "npm-vmix", "generic-hidden", "ghost",
 }
 
 // reachEndpoints are the endpoints the subjects of the reach fixture call through: none, one that exposes everything and one with
@@ -265,7 +267,7 @@ func allowedRead(t *testing.T, e *Engine, idx *Index, sub Subject, key string, p
 // TestR_BAS_012_Shapes pins the cases of the acceptance criteria and of the rules by name.
 func TestR_BAS_012_Shapes(t *testing.T) {
 	on := func(o *Options) { o.Ceiling = reachCeiling() }
-	keys := []string{"npm-a", "npm-strict", "npmjs", "npm-frozen", "npm-v", "npm-v2", "npm-empty", "npm-pub", "npm-open", "npm-int", "npm-vpub", "npm-vmix", "ghost"}
+	keys := []string{"npm-a", "npm-strict", "npmjs", "npm-frozen", "npm-v", "npm-v2", "npm-empty", "npm-pub", "npm-open", "npm-int", "npm-vpub", "npm-vmix", "generic-hidden", "ghost"}
 	reach := func(t *testing.T, mod func(*Options), sub Subject) map[qname.Repo]ReachResult {
 		t.Helper()
 		e := newTestEngine(t, reachFixture(), mod)
@@ -323,6 +325,8 @@ func TestR_BAS_012_Shapes(t *testing.T) {
 		// shared document lacks the wiki members (R-BAS-012, Q-BAS-149).
 		want(t, got, "npm-pub", ReachPartial, Allow)
 		want(t, got, "npm-vpub", ReachPartial, Allow)
+		// Public and unlisted: the files are read by their paths and no listing, so the Bastion asks for every read (R-GENERIC-018).
+		want(t, got, "generic-hidden", ReachPartial, Allow)
 		for _, k := range []string{"npm-a", "npm-int", "npm-vmix", "npm-strict", "npm-frozen", "npm-v2", "npm-empty"} {
 			want(t, got, k, ReachNone, DenyUnauthenticated)
 		}

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,435 spec requirements:
-813 cover catalog features, 622 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,436 spec requirements:
+813 cover catalog features, 623 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>622 requirements</summary>
+<summary>623 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3338,6 +3338,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-DEB-034 | Limits for untrusted content | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-035 | Test suites | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-036 | The upstream catalogue and the delivery rules of a Debian remote | P1 | [formats/debian.md](../spec/formats/debian.md) |
+| R-GENERIC-018 | An unlisted repository: a file opens by its address and nothing lists it | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-NPM-026 | Versions removed upstream | MVP | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-050 | A version a remote cached is described as a published one | P1 | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-051 | The README of a version is read from its tarball when it is not stored | P1 | [formats/npm.md](../spec/formats/npm.md) |

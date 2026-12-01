@@ -17,7 +17,7 @@ const EventSettingsChanged = "authz.settings.changed"
 // SettingsHook implements [repository.Hooks]: it records authz.settings.changed,
 // flagged for the revocation journal, in the transaction of the repository update
 // next to the repository's own event. The settings are the ones a restore must
-// not widen (R-AUTHZ-031): hideExistence,
+// not widen (R-AUTHZ-031): hideExistence, unlisted (R-GENERIC-018),
 // cacheFillAction and packageOwnership. The hook changes no state, so it does not
 // notify the authz area; the update notifies repo_config, which the grant index
 // follows.
@@ -36,7 +36,9 @@ func NewSettingsHook(rec audit.Recorder) *SettingsHook {
 // accessSettings are the authorization settings of one repository as the journal
 // carries them: only the members that apply to the repository appear.
 type accessSettings struct {
-	HideExistence    string  `json:"hideExistence"`
+	HideExistence string `json:"hideExistence"`
+	// Unlisted narrows what a level reads (R-GENERIC-018); false on every repository that is not unlisted.
+	Unlisted         bool    `json:"unlisted"`
 	CacheFillAction  *string `json:"cacheFillAction,omitempty"`
 	PackageOwnership *string `json:"packageOwnership,omitempty"`
 	// The two levels are members of their own, named as the document names them (R-AUTHZ-036).
@@ -55,7 +57,7 @@ func settingsOf(r repository.Repository) accessSettings {
 		} `json:"remote"`
 	}
 	_ = json.Unmarshal(r.Config, &doc) // an unreadable document has none of the optional members
-	s := accessSettings{HideExistence: r.HideExistence, VisibilityArtifacts: r.Visibility.Artifacts, VisibilityWiki: r.Visibility.Wiki}
+	s := accessSettings{HideExistence: r.HideExistence, Unlisted: r.Unlisted, VisibilityArtifacts: r.Visibility.Artifacts, VisibilityWiki: r.Visibility.Wiki}
 	if s.HideExistence == "" {
 		s.HideExistence = "inherit"
 	}

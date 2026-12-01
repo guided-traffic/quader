@@ -429,6 +429,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// Wiki is the catalog fact Facts.Wiki: the format has wiki content, so the wiki level of its repositories is worth setting
 		// (R-AUTHZ-034).
 		Wiki bool `json:"wiki"`
+		// Unlistable is the catalog fact Facts.Unlistable: a repository of the format may be unlisted (R-GENERIC-018).
+		Unlistable bool `json:"unlistable"`
 		// SystemOnly is the catalog fact Facts.SystemOnly: only the product declares a repository of the format, so no creation form
 		// offers it (R-CLAMAV-001).
 		SystemOnly bool `json:"systemOnly"`
@@ -457,7 +459,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			UpstreamPresets:  presetsOf(d.UpstreamPresets),
 			ProtocolBasePath: d.ProtocolBasePath, DefaultMetadataTTLSeconds: d.DefaultMetadataTTLSeconds,
 			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, PatternSubject: string(d.PatternSubject),
-			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, Caps: d.Caps, Wiki: d.Wiki, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
+			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, Caps: d.Caps, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
 			SignatureKinds: []gen.FormatSignatureKind{},
 		}
 		if len(d.SettingsSchema) > 0 {

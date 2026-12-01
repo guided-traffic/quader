@@ -44,8 +44,13 @@ type Settings struct {
 	// priority members (R-REPO-022); absent otherwise.
 	PriorityMember bool `json:"priorityMember,omitempty"`
 	// HideExistence is "inherit", "true" or "false".
-	HideExistence string         `json:"hideExistence"`
-	Local         *LocalSettings `json:"local,omitempty"`
+	HideExistence string `json:"hideExistence"`
+	// Unlisted keeps the files of a repository of an unlistable format (catalog.Facts.Unlistable, the generic format) from whoever
+	// reads it only by its visibility level: such a reader fetches a file by its exact path and lists nothing (formats/generic.md
+	// R-GENERIC-018). It applies to the levels internal and public; on a private repository nobody reads by a level, so it changes
+	// nothing until the level opens again. Absent is false; true on any other format answers 422 not_applicable.
+	Unlisted bool           `json:"unlisted,omitempty"`
+	Local    *LocalSettings `json:"local,omitempty"`
 	// Remote and Virtual are the class sections of R-REPO-024 and R-REPO-017. The
 	// remote section is validated and rewritten in its canonical form by
 	// validateRemote (remote.go). The members, deploy target and pin rules of the
@@ -219,6 +224,9 @@ type ConsumerView struct {
 	// SignatureGate is shown in the reduced view as well: every reader's client setup says that the repository serves only artifacts
 	// with a verified signature, without the anchors it accepts (signatures.md R-SIG-074, Q-SIG-228).
 	SignatureGate bool `json:"signatureGate"`
+	// Unlisted is shown in the reduced view as well: a reader whose listing is refused learns why the repository lists nothing to
+	// it, and that a file opens by its address (formats/generic.md R-GENERIC-018). It names no file.
+	Unlisted bool `json:"unlisted"`
 }
 
 // WithoutAdminNotes returns the document as a caller without
@@ -235,7 +243,7 @@ func (d Document) WithoutAdminNotes() Document {
 func (d Document) ConsumerView(protocolBase string, name qname.Repo) ConsumerView {
 	v := ConsumerView{
 		Project: name.Project, Key: d.Key, Class: d.Class, Format: d.Format, Description: d.Description, Layout: d.Layout, Visibility: d.Visibility,
-		Bastions: orNone(d.Bastions), SignatureGate: signatureGateOf(d.Signatures).OnlyVerified,
+		Bastions: orNone(d.Bastions), SignatureGate: signatureGateOf(d.Signatures).OnlyVerified, Unlisted: d.Unlisted,
 	}
 	seen := map[string]bool{}
 	for _, tmpl := range []string{protocolBase, "/files/{project}/{key}/"} {

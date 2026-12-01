@@ -281,6 +281,7 @@ read (R-REPO-010) and the object body of configuration as code
 | `bastions` | The Bastions that distribute the repository beyond the main installation's network, by name, among those that allow its project; the project's Owner or a holder of `repositories:write-config` chooses ([Q-REPO-491](#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it)). A read gives `{name, addresses, disabled}` in every view of the document, the consumer view and the list of R-REPO-012 included; a write a name or that object. Rows of `repository_bastion`, not in `config`; a move deletes them (R-REPO-060) | `[]` | [bastion.md](bastion.md) R-BAS-134 |
 | `priorityMember` | R-REPO-022; local and remote only | `false` | this page |
 | `hideExistence` | `inherit`, `true`, `false` | `inherit` | [R-AUTHZ-017](authorization.md) |
+| `unlisted` | A caller who reads the repository only by its level fetches a file by its path and lists nothing; a format whose clients read no listing only (`unlistable` of the format list), `not_applicable` on any other; journaled with the authorization settings | `false` (absent) | [formats/generic.md](formats/generic.md) R-GENERIC-018 |
 | `layout` | R-REPO-006, read-only | the format's layout | this page |
 | `project` | The key of the repository's project, taken from the address of the create request (R-REPO-009); read-only, changed only by a move (R-REPO-060) | — (every repository is in one project) | [R-AUTHZ-026](authorization.md) |
 | `local` | `packageOwnership`, `ownershipDomain` ([R-AUTHZ-018](authorization.md), [R-AUTHZ-020](authorization.md)); `autoClaim` (R-REPO-023); `caps` (R-REPO-007). An omitted `packageOwnership` is the format's default, stored with the document; `ownershipDomain` answers `not_applicable` until R-AUTHZ-020 (P1) is built (Q-AUTHZ-155) | see owners | mixed |
@@ -468,7 +469,7 @@ own transaction, wherever they run:
   job transaction that removes the row (R-REPO-013);
 - every change of the virtual membership (R-REPO-017, R-REPO-018), the deploy target (R-REPO-021),
   the project (a move, R-REPO-060) or one of the authorization
-  settings `cacheFillAction`, `packageOwnership`, `hideExistence` and `visibility`
+  settings `cacheFillAction`, `packageOwnership`, `hideExistence`, `unlisted` and `visibility`
   ([R-AUTHZ-031](authorization.md)).
 
 The payload names the repository id and the `config_version` the write left, never a grant:

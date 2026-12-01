@@ -1866,7 +1866,8 @@ Bastion's side (P7) mirrors it through the routes of [bastion_catalogue_api.go](
 | [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql), [00146_bastion_catalogue.sql](../../internal/meta/postgres/migrations/00146_bastion_catalogue.sql) | the tables and their statements ([database.md](database.md#the-bastions-public-catalogue-00146)) |
 
 **A run** (the job `bastion-catalogue`, one at a time in the installation): list the registrations; for one whose `gui` is on and whose
-reported base URL `server.additional_base_urls` lists, read `GET /api/v1/formats`, the projects and their repositories (the public set),
+reported base URL `server.additional_base_urls` lists, read `GET /api/v1/formats`, the projects and their repositories (the public set,
+without a repository of a path format whose root `children` the anonymous caller is refused: an unlisted one, `listed`, R-GENERIC-018),
 `GET /api/v1/packages?include=vulnerabilities` in pages of 100 (the index), and the fingerprints (`BastionCataloguePackageFacts`,
 `BastionCatalogueRepositoryFacts`); render every package and generic repository whose fingerprint differs from the one it was rendered
 at; write what changed; delete the units no longer listed; render and write the registration's own documents; record the state. A

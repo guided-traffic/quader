@@ -175,6 +175,30 @@ type Caller struct {
 	// began with (R-AUTHZ-015, Q-ARCH-208). Nil decides again on Access, which is
 	// right for a caller whose request is short.
 	Recheck func(ctx context.Context, key qname.Repo) (Access, error)
+	// Refused counts a refused request of the caller (usage-and-limits.md R-LIM-008) where the decision point allowed the read and
+	// the answer is still a refusal: a path of a repository the caller may read a file of and may not list, which is no file
+	// (R-GENERIC-018). Nil counts nothing.
+	Refused func()
+}
+
+// refused counts the refused request, when the caller counts any.
+func (c Caller) refused() {
+	if c.Refused != nil {
+		c.Refused()
+	}
+}
+
+// mayList asks the decision point whether the caller may list at the path, the question a folder's listing is decided on, without an
+// audit event or a count: a path the caller reached by a file's read and that holds no file answers as a missing path unless the
+// caller may list there (R-GENERIC-018). One decision in memory and no statement, whatever the path holds.
+func (c Caller) mayList(ctx context.Context, repo qname.Repo, path string, pc PathClass) (bool, error) {
+	ok, err := c.Access.PathsAllowed(ctx, coordinate(repo, "", pc, authz.KindMetadata), authz.Read, []string{path}, func(string) (string, string) {
+		return pc.Package, pc.Version
+	})
+	if err != nil {
+		return false, err
+	}
+	return len(ok) == 1 && ok[0], nil
 }
 
 // afterBody returns the caller whose decisions are made on the index of this
@@ -206,9 +230,12 @@ func (c Caller) decide(ctx context.Context, repo qname.Repo, path string, pc Pat
 }
 
 // coordinate is the coordinate of a path of a repository with the package and
-// the version its format gives it (R-EP-014).
+// the version its format gives it (R-EP-014). Every metadata read of this layer is a listing (a folder's entries, the description of
+// an item, its statistics), which a level does not read on an unlisted repository (authz.Coordinate.Listing, R-GENERIC-018).
 func coordinate(repo qname.Repo, path string, pc PathClass, kind authz.RequestKind, actions ...authz.Action) authz.Coordinate {
-	return authz.Coordinate{Repository: repo, Path: path, Package: pc.Package, Version: pc.Version, Kind: kind, Actions: actions}
+	return authz.Coordinate{
+		Repository: repo, Path: path, Package: pc.Package, Version: pc.Version, Kind: kind, Actions: actions, Listing: kind == authz.KindMetadata,
+	}
 }
 
 // recorder returns the callback that records an allowed write in the item

@@ -102,6 +102,11 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 			FeedEvent{Action: "authz.settings.changed", Details: []byte(`{"before":{"visibility.wiki":"private","cacheFillAction":"deploy"},"after":{"visibility.wiki":"internal","cacheFillAction":"read"}}`)},
 			[]rawEntry{{kind: iface.FeedGrants}},
 		},
+		{
+			"authz.settings.changed that unlisted a repository drops every answer (R-GENERIC-018)",
+			FeedEvent{Action: "authz.settings.changed", Details: []byte(`{"before":{"unlisted":false},"after":{"unlisted":true}}`)},
+			[]rawEntry{{kind: iface.FeedGrants}},
+		},
 		{"ci.issuer.updated", FeedEvent{Action: audit.EventCIIssuerUpdated}, []rawEntry{{kind: iface.FeedGrants}}},
 		{"ci.issuer.disabled", FeedEvent{Action: audit.EventCIIssuerDisabled}, []rawEntry{{kind: iface.FeedGrants}}},
 		{"ci.issuer.deleted", FeedEvent{Action: audit.EventCIIssuerDeleted}, []rawEntry{{kind: iface.FeedGrants}}},

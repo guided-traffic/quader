@@ -124,6 +124,11 @@ func validateSections(v *validation, info catalog.Entry, d *Document) {
 			na("/priorityMember", fmt.Sprintf("the %s format has no priority members", info.ID))
 		}
 	}
+	if d.Unlisted && !info.Unlistable {
+		// The format's clients read the repository's listings (a packument, a tag list, a Packages index): hiding them would break
+		// the clients, so only a format that declares none may be unlisted (R-GENERIC-018).
+		na("/unlisted", fmt.Sprintf("the clients of the %s format read the repository's listings, so its files cannot be unlisted", info.ID))
+	}
 	if d.Class == Remote {
 		// A remote has no include and exclude patterns: what they said is said by its delivery rules (remote-curation.md R-CUR-002,
 		// Q-CUR-4), which are no second mechanism beside them.

@@ -1,6 +1,6 @@
 # Generic format
 
-Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 and R-GENERIC-017; the format registers the class
+Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018; the format registers the class
 `local` alone, [generic.go](../../../internal/formats/generic/generic.go)). Not built: the remote class (R-GENERIC-009) and the virtual
 class (R-GENERIC-010); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
 first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
@@ -277,6 +277,7 @@ Of the configuration document of R-REPO-004 a generic local repository uses:
 | Member | Applies | Note |
 |---|---|---|
 | `key`, `class`, `format`, `description`, `adminNotes`, `disabled`, `visibility` (the artifacts level; the format has no wiki content, [authorization.md](../authorization.md) R-AUTHZ-034), `hideExistence`, `includePatterns`, `excludePatterns` | yes | as on any repository |
+| `unlisted` | yes | R-GENERIC-018; absent is `false` |
 | `layout` | read-only | `generic` (R-GENERIC-003) |
 | `priorityMember` | no | answers 422 `not_applicable` when `true` (no priority members for a format without package names) |
 | `local.packageOwnership`, `local.ownershipDomain`, `local.autoClaim` | no | 422 `not_applicable`: ownership and claims act on package names, and a generic item has none (R-AUTHZ-018) |
@@ -421,6 +422,59 @@ Acceptance criteria:
 - `README.md` deployed without a type is served as `text/markdown`, `values.YAML` with the form's type as `application/yaml`, a
   deployed `text/plain` wins over the name, and `index.html` without a type is served as `application/octet-stream`, every one as an
   attachment with the sandboxing policy (`TestE1_4_RawTransfer`, R-GENERIC-017; the list: `TestR_GENERIC_017_TheGuessIsAClosedListOfText`).
+
+### R-GENERIC-018 · An unlisted repository: a file opens by its address and nothing lists it
+Priority: **P1** · Covers: quader-only
+
+*Built on 2026-12-01 (package U1, [ADR-323](../../decisions.md#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level)):*
+`unlistedReads` beside `leveledBy` of [decide.go](../../../internal/authz/decide.go), the listing question of `Stat` in
+[download.go](../../../internal/files/download.go), the public set of the
+[catalogue builder](../../../internal/bastionmain/catalogue/builder.go), the box **Unlisted** of the section Visibility.
+
+The owner (2026-12-01): "Ich möchte über einen Generic-Endpunkt auch Dateien veröffentlichen (Bastion) die nur mit dem richtigen Link
+gefunden werden können." This is the path variant
+([Q-GENERIC-15](#q-generic-15--the-path-variant-is-a-setting-of-the-repository-decided-in-the-decision-point)); a link with an unguessable
+value per file is a requirement of its own.
+
+The member `unlisted: true` of a repository whose format declares `Unlistable`
+([Q-GENERIC-16](#q-generic-16--may-be-unlisted-is-a-fact-of-the-format-contract)) narrows what its level reads. Whoever reads it only
+by the level `public` (anyone) or `internal` (any internal subject) reads:
+
+| Request | Answer |
+|---|---|
+| `GET` and `HEAD` of a file by its exact path, a range of it | as today: `200`, `206`, `304` with the file's headers |
+| the repository itself: its consumer view, its row in a list of repositories | as today; the view carries `unlisted: true` |
+| `GET /files/<p>/<r>/` and any folder with its slash, as JSON or HTML | `404`, the bytes of a missing path, decided before any lookup |
+| a folder addressed without its slash, a path that holds no file | `404`, the bytes of a missing path, after the one lookup a file's read makes |
+| `children`, `items`, `stats` of any path, the root included | `404`, decided before any lookup |
+| a search, a metadata read of a path or a package, the malware verdict of a blob it holds | refused as for a repository it may not read |
+
+- **One rule** in the decision point: on an unlisted repository a level reads an artifact and the repository itself, never a listing
+  (`authz.Coordinate.Listing`), a metadata read of a path or a package, or a search. The refusal is `deny.unlisted`, a `404` whatever
+  `hideExistence` says, never a challenge. Grants, project roles and capabilities read everything as on any repository. The shape of a
+  level reader is partial, so a Bastion asks for every read (R-BAS-012), and the catalogue leaves the repository out
+  ([Q-GENERIC-18](#q-generic-18--the-repository-stays-visible-at-the-main-installation-and-a-bastions-catalogue-leaves-it-out)).
+- **The same cost.** A folder without its slash and a missing path both take the file's decision, one lookup and one question to the
+  decision point in memory (`mayList`), so a missing path and a refused one cost the same statements. A level reader's such `404`
+  counts toward `refusedPerHour` ([Q-GENERIC-17](#q-generic-17--a-level-readers-path-that-is-no-file-is-a-refused-request)).
+- **Where it applies.** The levels `internal` and `public`; on a `private` repository it changes nothing until the level opens again,
+  and the setting stays. `true` on a format that does not declare `Unlistable` answers `422 not_applicable` at `/unlisted`.
+- **What it does not hide.** The path is the secret: a guessable path is found, and a file is withdrawn only by deleting or moving it,
+  which a Bastion may still serve for up to ten minutes
+  ([visibility.md H-2483, H-2484](../../security/visibility.md#what-this-does-not-cover)).
+
+Acceptance criteria:
+
+- The decision point admits a level reader's file and refuses its listing, item description, metadata of a path and search with
+  `deny.unlisted` and `404`, also where `hideExistence` is `false`; a grant lists (`TestR_GENERIC_018_ALevelReadsFilesOfAnUnlistedRepositoryAndNoListing`);
+  the shape is partial (`TestR_GENERIC_018_AnUnlistedRepositoryIsPartialForALevelReader`, and the repository `generic-hidden` of
+  `TestR_BAS_012_ShapeAgreesWithTheDecisionPoint`).
+- Through `/files/`, every path of a walk but the file answers what it answers in a repository that holds nothing, byte for byte, GET and
+  HEAD, JSON and HTML, and counts as a refused request; a member is redirected to a folder's listing
+  (`TestR_GENERIC_018_AnUnlistedRepositoryAnswersALevelReaderOnlyAFile`; through the stack on two replicas,
+  `TestR_AUTHZ_016_HiddenExistence`).
+- The catalogue's public set leaves the repository out (`TestR_GENERIC_018_TheCatalogueLeavesAnUnlistedRepositoryOut`); only a format
+  that declares `Unlistable` takes the member (`TestR_GENERIC_018_OnlyAnUnlistableFormatIsUnlisted`).
 
 ## Non-conformant content and other formats
 
@@ -866,6 +920,86 @@ when a second format needs a shape of its own without a credential.
 
 **Applied in the spec:** R-GENERIC-017; R-API-030 ([api-and-ui.md](../api-and-ui.md)); the guide of wget's Configure step;
 [client-setup.md](../../manual/formats/client-setup.md).
+
+### Q-GENERIC-15 · The path variant is a setting of the repository, decided in the decision point
+
+Status: **Decided by the owner** on 2026-12-01 ("Beide bauen, U zuerst."), the form by the development agent.
+
+The owner: "Ich möchte über einen Generic-Endpunkt auch Dateien veröffentlichen (Bastion) die nur mit dem richtigen Link gefunden werden
+können. Also private Dateien die nicht gelistet werden, wahlweise über den Dateinamen und pfad oder alternativ, über eine UUID oder eine
+andere Form nicht erratbarer eigentschaften." He was shown the two variants and chose both, this one first.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A setting of the repository (chosen) | `unlisted`: a level reader reads files by path and no listing | One rule in the decision point; nothing new on the wire or at a Bastion; no state per file | The publisher's path is the secret |
+| (a′) Unlisted path patterns beside include and exclude | `unlistedPaths: ["shared/**"]` | Mixes listed and unlisted content | Another list for an expert, easy to get wrong in a public repository |
+| (a″) A mark per file | An item property | Finest grain | Every listing filters per row, and the parent folder still names the file |
+
+**Choice:** (a).
+
+**Rationale:** the plain path (CLAUDE.md "simple by default"): one box, one rule, every route, the search, the shape and the catalogue
+follow from it. A publisher who needs listed and unlisted files uses two repositories.
+
+**Applied in the spec:** R-GENERIC-018; [authorization.md](../authorization.md) R-AUTHZ-035.
+
+### Q-GENERIC-16 · "May be unlisted" is a fact of the format contract
+
+Status: **Decided by the development agent** on 2026-12-01 — selected from the options below; it stands until the owner objects.
+
+A package format's clients read its listings: npm's packument, NuGet's flat container, OCI's tags, Debian's `Packages`, Galaxy's
+collection index. Hiding them breaks the client, and package names are public in lockfiles anyway.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A declared fact, `catalog.Facts.Unlistable` (chosen) | A format says its clients read no listing; generic declares it | A later format whose protocol needs no listing takes it by one line; the API shows it (`unlistable`) | A fact more in the frozen contract (an addition, ADR-323) |
+| (b) Derived from the contract: no package names and no routes | The format's protocol is `/files/` | No new fact | A format with routes of its own that need no listing could never take it |
+| (c) The format's name | `format == "generic"` | Shortest | The owner's rule: no decision by a format's name |
+
+**Choice:** (a).
+
+**Rationale:** what decides is whether the clients read a listing, and only the format knows; a declaration says so where the next
+format's author reads it. The development agent would revisit this if a format needed some of its listings and not others.
+
+**Applied in the spec:** R-GENERIC-018; [architecture.md](../architecture.md) R-ARCH-008 (the facts of the catalog).
+
+### Q-GENERIC-17 · A level reader's path that is no file is a refused request
+
+Status: **Decided by the development agent** on 2026-12-01 — selected from the options below; it stands until the owner objects.
+It amends [Q-LIM-7](../usage-and-limits.md#q-lim-7--a-refused-request-is-a-refusal-not-a-missing-package) for unlisted repositories.
+
+In an unlisted repository the path is the secret, so a walk of paths is a guess. A missing file of a readable repository is no refused
+request (Q-LIM-7), so `refusedPerHour` and its block (R-LIM-025) would not hold a guesser.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A level reader's `404` of a path that is no file counts as refused (chosen) | The answer asks the decision point whether the caller may list there; if not, the request is refused | The brake of R-LIM-025 holds a guesser, at the main installation and through a Bastion, which forwards every such read (partial shape) to the main installation that charges the real client's address | A level reader who mistypes a path collects a refusal |
+| (b) Count nothing, as Q-LIM-7 | Misses stay misses | No change | A guesser is held only by the per-address figures |
+| (c) Count every miss of every reader | Simple | — | Members' and CI's misses would block them (Q-LIM-7's reason) |
+
+**Choice:** (a).
+
+**Rationale:** the miss of a caller who may not list is the answer to a guess, the same as a refused listing; members and grant holders
+are unaffected. The development agent would revisit this if a client of unlisted files probes paths as part of its protocol.
+
+**Applied in the spec:** R-GENERIC-018; [usage-and-limits.md](../usage-and-limits.md) R-LIM-008.
+
+### Q-GENERIC-18 · The repository stays visible at the main installation, and a Bastion's catalogue leaves it out
+
+Status: **Decided by the development agent** on 2026-12-01 — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Its name and description stay readable by the level; the catalogue leaves it out (chosen) | The repository is in a level reader's list and its page says why it lists nothing; no Bastion page or sitemap entry names it | The files view explains itself; a crawler is not led to it | The repository's existence is known to its level readers |
+| (b) A level reads the files alone | The repository answers `404` to them | Nothing about it shows | The UI cannot say why a list is empty; the setup page and the addresses go too |
+| (c) The catalogue shows the repository without files | A page per repository | Uniform | A public page that tells every crawler where to guess |
+
+**Choice:** (a).
+
+**Rationale:** at the main installation a level reader is a colleague or a visitor who was given an address and should learn what the
+place is; a Bastion's catalogue exists to lead crawlers to files (Q-BAS-498), so it names nothing it cannot lead to. The catalogue asks
+the decision point (the anonymous listing of the root) and keeps no rule of its own.
+
+**Applied in the spec:** R-GENERIC-018; [bastion.md](../bastion.md) R-BAS-101.
 
 ## What this does not cover
 

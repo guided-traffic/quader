@@ -410,7 +410,7 @@ func accessOrder(key string) []string {
 		return []string{"deploy", "read"}
 	case "packageOwnership":
 		return []string{"enforce", "off"}
-	case "hideExistence":
+	case "hideExistence", "unlisted":
 		return []string{"true", "false"}
 	case settingArtifactsLevel, settingWikiLevel:
 		return []string{"private", "internal", "public"}
@@ -486,6 +486,12 @@ func readSettings(class string, doc map[string]json.RawMessage) repoSettings {
 			out["hideExistence"] = s
 		}
 	}
+	out["unlisted"] = "false" // an absent member is false (R-GENERIC-018)
+	if v, ok := doc["unlisted"]; ok {
+		if s, ok := settingString(v); ok && s != "" {
+			out["unlisted"] = s
+		}
+	}
 	if sub := objectOf(doc["local"]); sub != nil {
 		if v, ok := sub["packageOwnership"]; ok {
 			out["packageOwnership"], _ = settingString(v)
@@ -532,6 +538,12 @@ func writeSetting(class string, doc map[string]json.RawMessage, key, value strin
 	switch key {
 	case "hideExistence":
 		set(doc, key, value)
+	case "unlisted":
+		if value == "true" {
+			set(doc, key, true)
+		} else {
+			delete(doc, key) // the document stores no false (R-GENERIC-018)
+		}
 	case "packageOwnership":
 		if class != "local" {
 			return false

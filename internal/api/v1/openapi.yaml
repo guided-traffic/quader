@@ -7458,6 +7458,7 @@ paths:
                     vulnerabilityScanning: false
                     mirror: false
                     wiki: false
+                    unlistable: true
                     systemOnly: false
                     namespaces: null
                     signatureKinds:
@@ -29091,7 +29092,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, patternSubject, priorityMembers, pinsAndClaims, caps, vulnerabilityScanning, mirror, wiki, systemOnly, namespaces, signatureKinds, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, patternSubject, priorityMembers, pinsAndClaims, caps, vulnerabilityScanning, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
       properties:
         name:
           type: string
@@ -29159,6 +29160,12 @@ components:
             Whether the format has wiki content, the documentation Quader serves or shows apart from the files (R-AUTHZ-034):
             a repository of such a format has a wiki level of its own that is worth setting. `false` for a format whose
             repository serves no documentation; its wiki level then changes nothing.
+        unlistable:
+          type: boolean
+          description: |
+            Whether the format's clients fetch every file by its exact address and read no listing (the generic format): a repository of
+            it may be `unlisted` (R-GENERIC-018). `false` for a format whose clients read a listing (a packument, a tag list, a
+            `Packages` index), where hiding it would break them.
         systemOnly:
           type: boolean
           description: |
@@ -29987,6 +29994,15 @@ components:
         hideExistence:
           type: string
           enum: [inherit, "true", "false"]
+        unlisted:
+          type: boolean
+          description: |
+            A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format)
+            lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path,
+            and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and
+            holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by
+            deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on
+            another format answers `422 not_applicable`.
         local:
           type: object
           additionalProperties: true
@@ -30180,7 +30196,7 @@ components:
     RepositoryConsumerView:
       type: object
       description: What a caller sees who may read a repository but not its configuration (R-REPO-010).
-      required: [key, class, format, description, layout, addresses, visibility, bastions, disabled, signatureGate]
+      required: [key, class, format, description, layout, addresses, visibility, bastions, disabled, signatureGate, unlisted]
       properties:
         key:
           type: string
@@ -30208,6 +30224,9 @@ components:
         signatureGate:
           type: boolean
           description: The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074).
+        unlisted:
+          type: boolean
+          description: The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing.
     RepositoryRead:
       description: The answer of a read, by the caller's view.
       anyOf:

@@ -140,6 +140,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 		}
 		if charge := limits.FromContext(r.Context()); charge != nil {
 			caller.Access = &refusedAccess{Access: caller.Access, charge: charge}
+			caller.Refused = charge.MarkRefused // a path of an unlisted repository that is no file (R-GENERIC-018)
 		}
 		switch r.Method {
 		case http.MethodGet, http.MethodHead:

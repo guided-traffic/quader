@@ -349,8 +349,13 @@ func (e *Engine) allowedAction(st *evalState, a Action, r *repoInfo, c Coordinat
 		return true, ReasonAllowRole, []string{"role:admin"}
 	}
 	repoLevel := c.Package == "" && c.Path == ""
+	unlisted := false
 	if lv, ok := leveledBy(st, a, r, c); ok && e.levelAdmits(st, lv, r, repoLevel, c) {
-		return true, ReasonAllowVisibility, []string{"visibility:" + lv.String()}
+		if !r.unlisted || unlistedReads(c) {
+			return true, ReasonAllowVisibility, []string{"visibility:" + lv.String()}
+		}
+		// The level reads the repository but not this listing (R-GENERIC-018): a grant, a role or a capability may still.
+		unlisted = true
 	}
 	if st.metadata && a == Read && metadataKind(c.Kind) &&
 		(e.scopeAdmits(st.sub.Scope, a, r, repoLevel, c.Package, c.Path) || e.scopeAdmitsThrough(st, a, r, repoLevel, c)) {
@@ -366,13 +371,30 @@ func (e *Engine) allowedAction(st *evalState, a Action, r *repoInfo, c Coordinat
 	} else {
 		by = st.grantedBy(a, r, repoLevel, c.Package, c.Path)
 	}
-	if len(by) == 0 {
+	switch {
+	case len(by) == 0 && unlisted:
+		return false, ReasonUnlisted, nil
+	case len(by) == 0:
 		return false, ReasonNoGrant, nil
 	}
 	if !e.scopeAdmits(st.sub.Scope, a, r, repoLevel, c.Package, c.Path) && !e.scopeAdmitsThrough(st, a, r, repoLevel, c) {
+		if unlisted {
+			return false, ReasonUnlisted, nil
+		}
 		return false, ReasonScope, nil
 	}
 	return true, ReasonAllowGrant, by
+}
+
+// unlistedReads reports whether a level reads the coordinate on an unlisted repository (formats/generic.md R-GENERIC-018): a file by
+// the exact path the caller sent (an artifact read), and the repository itself (its description, its place in a list of
+// repositories), which names no path. A listing, the description of an item, a metadata read of a path or a package and a search are
+// not read by a level there, so a level reader learns nothing of the repository's content that it did not address.
+func unlistedReads(c Coordinate) bool {
+	if c.Kind == KindArtifact {
+		return true
+	}
+	return c.Kind != KindSearch && !c.Listing && c.Path == "" && c.Package == ""
 }
 
 // leveledBy reports the level that reads the part of the coordinate for the subject (R-AUTHZ-035): public for every subject,
@@ -654,6 +676,11 @@ func (e *Engine) refusal(sub Subject, c Coordinate, r *repoInfo, reason string, 
 	case reason == ReasonExposure:
 		// Exposure binds every subject and answers 404; R-AUTHZ-017 does not
 		// change it.
+		d.Outcome = DenyHidden
+	case reason == ReasonUnlisted:
+		// The caller reads the repository by its level and may not list it (R-GENERIC-018): the refusal is decided before any
+		// lookup and is the 404 of a missing path, never a challenge or a 403, so no answer tells an existing folder from a
+		// missing one.
 		d.Outcome = DenyHidden
 	case sub.Anonymous:
 		d.Outcome = DenyUnauthenticated

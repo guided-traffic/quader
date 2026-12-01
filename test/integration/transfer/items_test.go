@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // smallDeletes makes a subtree of more than five items a job, in batches of four.
@@ -102,6 +103,47 @@ func TestR_AUTHZ_016_HiddenExistence(t *testing.T) {
 		problemOf(t, a.put("", "/files/it/private/y.txt", "y"), 401, "unauthenticated")
 		if res := a.get("", secret); res.status != 401 {
 			t.Errorf("anonymous on generic-local, which is not public: %d", res.status)
+		}
+	})
+	t.Run("R-GENERIC-018 an anonymous caller of a public unlisted repository fetches a file by its path, and every other path answers as in a repository that holds nothing", func(t *testing.T) {
+		// Two unlisted repositories with keys of one length, so that the answers differ only in the path they echo.
+		a.createRepository("hidden", map[string]any{"unlisted": true})
+		a.createRepository("hollow", map[string]any{"unlisted": true})
+		if res := a.put("admin", "/files/it/hidden/tools/x.bin", "abc"); res.status != 201 {
+			t.Fatalf("deploy: %d %s", res.status, res.body)
+		}
+		defer te.makePublic("hidden")()
+		te.makePublic("hollow")
+		for _, r := range []*webReplica{a, b} {
+			testenv.WaitFor(t, r.name+" to read both levels", 10*time.Second, func() bool {
+				return r.get("", "/files/it/hidden/tools/x.bin").status == 200 && r.get("", "/files/it/hollow/").status == 404
+			})
+			if res := r.do("", "HEAD", "/files/it/hidden/tools/x.bin", nil); res.status != 200 || res.hdr("ETag") == "" {
+				t.Fatalf("%s HEAD of the file: %d %v", r.name, res.status, res.header)
+			}
+			for _, p := range []string{
+				"/files/it/%s/", "/files/it/%s/tools", "/files/it/%s/tools/", "/files/it/%s/nothing.bin", "/files/it/%s/tools/nothing.bin",
+				"/api/v1/projects/it/repositories/%s/children?path=", "/api/v1/projects/it/repositories/%s/children?path=tools",
+				"/api/v1/projects/it/repositories/%s/items?path=tools/x.bin", "/api/v1/projects/it/repositories/%s/stats?path=tools/x.bin",
+			} {
+				for _, accept := range []string{"application/json", "text/html"} {
+					got, want := r.get("", fmt.Sprintf(p, "hidden"), "Accept", accept), r.get("", fmt.Sprintf(p, "hollow"), "Accept", accept)
+					if got.status != 404 || want.status != 404 || normalize(got.text()) != normalize(want.text()) {
+						t.Fatalf("%s %s (%s): %d %s\nin a repository that holds nothing: %d %s", r.name, p, accept, got.status, got.body, want.status, want.body)
+					}
+					for _, k := range []string{"Content-Type", "Content-Length", "Cache-Control", "Www-Authenticate", "Location", "Etag"} {
+						if got.hdr(k) != want.hdr(k) {
+							t.Errorf("%s %s header %s: %q vs %q", r.name, p, k, got.hdr(k), want.hdr(k))
+						}
+					}
+				}
+			}
+			if res := r.get("", "/api/v1/projects/it/repositories/hidden"); res.status != 200 || !strings.Contains(res.text(), `"unlisted":true`) {
+				t.Errorf("%s the repository itself: %d %s", r.name, res.status, res.body)
+			}
+			if res := r.get("admin", "/files/it/hidden/tools"); res.status != 301 {
+				t.Errorf("%s an administrator's folder without its slash: %d", r.name, res.status)
+			}
 		}
 	})
 }

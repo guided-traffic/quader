@@ -139,6 +139,11 @@ Q-STOR-62; `TestR_STOR_017_AListingOfAMostlyHiddenFolder`, `TestR_STOR_017_AHidd
 One deliberate exception to "authorization before lookup": the request path looks up a key that the replica's snapshot does not hold
 before it decides, so that a repository created through another replica is usable at once (Q-ARCH-40, H-155).
 
+In an unlisted repository a caller who reads only by its level may read a file and no listing (R-GENERIC-018): a folder with its slash,
+`children`, `items` and `stats` are refused before any lookup; a folder without its slash and a missing file are found or not by the
+one lookup of a file's read and then asked of the decision point (`mayList`, in memory), so both answer the bytes of a missing path
+after the same statements, and both count as a refused request ([visibility.md](visibility.md#unlisted-repositories)).
+
 ## Integrity of a download
 
 A whole body is verified against the blob's SHA-256 while it is streamed; the last `storage.download.hold_back` bytes are not

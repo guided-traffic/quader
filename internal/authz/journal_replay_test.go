@@ -109,6 +109,8 @@ func TestR_AUTHZ_031_SettingsComparator(t *testing.T) {
 		{"a value outside the order", repoSettings{"cacheFillAction": "read"}, repoSettings{"cacheFillAction": "write"}, false},
 		{"an unknown setting", repoSettings{"x": "a"}, repoSettings{"x": "a"}, false},
 		{"nothing named", repoSettings{"cacheFillAction": "read"}, repoSettings{}, false},
+		{"unlisted (R-GENERIC-018)", repoSettings{"unlisted": "false"}, repoSettings{"unlisted": "true"}, true},
+		{"listed again", repoSettings{"unlisted": "true"}, repoSettings{"unlisted": "false"}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -130,6 +132,24 @@ func TestR_AUTHZ_031_WriteSettingOnlyWhereItApplies(t *testing.T) {
 	raw, _ := json.Marshal(doc)
 	if string(raw) != `{"description":"x","remote":{"cacheFillAction":"deploy","n":12345678901234567890,"url":"https://u"}}` {
 		t.Errorf("the other members must survive untouched: %s", raw)
+	}
+}
+
+// TestR_GENERIC_018_TheReplayReadsAndWritesUnlisted: a restore reads an absent member as false and writes true as the member and false
+// as its absence, the form the repository model stores (R-AUTHZ-031).
+func TestR_GENERIC_018_TheReplayReadsAndWritesUnlisted(t *testing.T) {
+	doc := map[string]json.RawMessage{"description": json.RawMessage(`"x"`)}
+	if got := readSettings("local", doc)["unlisted"]; got != "false" {
+		t.Fatalf("an absent member reads %q", got)
+	}
+	if !writeSetting("local", doc, "unlisted", "true") || readSettings("local", doc)["unlisted"] != "true" {
+		t.Fatalf("true is not written: %s", doc["unlisted"])
+	}
+	if !writeSetting("local", doc, "unlisted", "false") {
+		t.Fatal("false is not written")
+	}
+	if _, ok := doc["unlisted"]; ok {
+		t.Fatalf("false is stored as a member: %s", doc["unlisted"])
 	}
 }
 

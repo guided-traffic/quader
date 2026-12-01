@@ -107,12 +107,13 @@ Subject (who, groups, credential scope, MinEpoch)  +  Coordinate (repository, pa
 - **Outcomes** map one to one to the rows of R-AUTHZ-016: `Allow`, `DenyUnauthenticated` (401), `DenyHidden` (404),
   `DenyVisible` (403), `DenyStale` (503 `authz_stale`), `DenyEpochUnknown` (412 `authz_epoch_unknown`). `Decision.Err()`
   returns the `*errs.Error`; `Decision.Reason` carries the code of R-AUTHZ-029 (`deny.no-grant`, `deny.scope`,
-  `deny.virtual-gate`, `deny.anonymous-partial-virtual`, `deny.exposure`, `deny.endpoint_read_only`, `deny.stale`,
+  `deny.virtual-gate`, `deny.anonymous-partial-virtual`, `deny.unlisted`, `deny.exposure`, `deny.endpoint_read_only`, `deny.stale`,
   `deny.capability`, `deny.unauthenticated`, `deny.populate`, `deny.ownership`, `allow.grant`, `allow.role`).
   `Decision.Err()` answers `deny.populate` with 403 `populate_not_permitted` and `deny.ownership` with 403
   `package_owned_by_other_owner`, which names only the coordinate the caller sent.
-- **Which refusal is which** (`Engine.refusal`): endpoint-read-only is 403; exposure is 404 for every subject; an anonymous
-  subject is always 401 (reads and writes alike); a read-type request (kinds `artifact`, `metadata`, `search`, or a request
+- **Which refusal is which** (`Engine.refusal`): endpoint-read-only is 403; exposure is 404 for every subject; `deny.unlisted`
+  (a level reader's listing of an unlisted repository, `unlistedReads`) is 404 for every subject; an anonymous
+  subject is otherwise always 401 (reads and writes alike); a read-type request (kinds `artifact`, `metadata`, `search`, or a request
   that asks for nothing but `read`) refused on `read` is 404 unless hiding is off for the repository; everything else is 403
   naming the first refused action. A refused write is 403 whether or not the target exists.
 - **Hidden equals missing.** `authz.NotFound()` is the one error for both. Code that answers a missing resource on the same

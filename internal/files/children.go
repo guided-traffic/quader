@@ -131,5 +131,5 @@ func (c Caller) allowedPaths(ctx context.Context, repoKey qname.Repo, a authz.Ac
 	if a != authz.Read {
 		kind = authz.KindWrite
 	}
-	return c.Access.PathsAllowed(ctx, authz.Coordinate{Repository: repoKey, Kind: kind}, a, paths, classify)
+	return c.Access.PathsAllowed(ctx, authz.Coordinate{Repository: repoKey, Kind: kind, Listing: kind == authz.KindMetadata}, a, paths, classify)
 }

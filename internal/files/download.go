@@ -71,9 +71,21 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 			// A local repository that holds nothing at the path holds nothing for any subject (R-BAS-013).
 			bastionmain.NoteMissing(ctx)
 		}
-		return Resolved{}, notFound()
+		return Resolved{}, s.noFile(ctx, c, repoKey, p, t.class)
 	}
 	if it.Kind == items.KindFolder {
+		if !p.Folder {
+			// A folder addressed without its slash is redirected to its listing only for a caller who may list it; for any other it
+			// is the 404 of a missing path, after the same lookup and the same question (R-GENERIC-018, Q-GENERIC-6).
+			if ok, err := c.mayList(ctx, repoKey, p.Path, t.class); err != nil || !ok {
+				bastionmain.NoteUnknown(ctx)
+				if err != nil {
+					return Resolved{}, err
+				}
+				c.refused()
+				return Resolved{}, notFound()
+			}
+		}
 		return Resolved{Repo: repo, Item: it, IsFolder: true}, nil
 	}
 	// A blob marked missing is looked for again once per interval, and served when its object is back (Q-STOR-153).
@@ -99,6 +111,24 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 		return Resolved{}, err
 	}
 	return Resolved{Repo: repo, Item: it, Decided: decided}, nil
+}
+
+// noFile is the answer of a read that found no file at the path: the 404 of a missing path. A file's read that the caller may not list
+// at counts as a refused request, as a refused listing does (R-LIM-008): a walk of guessed paths through an unlisted repository is
+// refused requests, not misses of a readable repository (R-GENERIC-018, Q-LIM-7). The question is asked for every repository, so
+// the work of a miss does not depend on the setting.
+func (s *Service) noFile(ctx context.Context, c Caller, repoKey qname.Repo, p repository.Cleaned, class PathClass) error {
+	if p.Folder {
+		return notFound() // a listing was decided as one already
+	}
+	ok, err := c.mayList(ctx, repoKey, p.Path, class)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		c.refused()
+	}
+	return notFound()
 }
 
 // serveOf is the decision of the checks of a stored file of /files/ for the caller (sgate.Serve), built once for Stat, which runs it,

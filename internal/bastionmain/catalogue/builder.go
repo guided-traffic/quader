@@ -384,6 +384,13 @@ func (r *run) publicSet(ctx context.Context) (iface.CataloguePublic, []repo, err
 				continue
 			}
 			x := repo{project: p.Key, key: rr.Key, format: rr.Format, class: rr.Class}
+			if listed, err := r.listed(ctx, x); err != nil {
+				return pub, nil, err
+			} else if !listed {
+				// The anonymous caller reads files of the repository by their paths and lists none (unlisted, formats/generic.md
+				// R-GENERIC-018): no page, no sitemap entry and no listing names it.
+				continue
+			}
 			x.wiki = rr.Visibility != nil && rr.Visibility.Wiki == "public"
 			repos = append(repos, x)
 			pub.Repositories = append(pub.Repositories, iface.CatalogueRepository{
@@ -395,6 +402,19 @@ func (r *run) publicSet(ctx context.Context) (iface.CataloguePublic, []repo, err
 	sort.Slice(pub.Repositories, func(i, j int) bool { return pub.Repositories[i].Name < pub.Repositories[j].Name })
 	sort.Slice(repos, func(i, j int) bool { return repos[i].name() < repos[j].name() })
 	return pub, repos, nil
+}
+
+// listed reports whether the anonymous caller may list the files of a repository whose format the catalogue shows as files (a pattern
+// subject of paths): the decision point's answer to the listing of its root, one page of one entry. A repository it may not list is
+// unlisted (R-GENERIC-018), and the public set leaves it out; a repository of a format with packages is listed by its packages.
+func (r *run) listed(ctx context.Context, x repo) (bool, error) {
+	if f, ok := r.formats[x.format]; !ok || f.PatternSubject != "path" {
+		return true, nil
+	}
+	at := "/api/v1/projects/" + esc(x.project) + "/repositories/" + esc(x.key) + "/children"
+	var p page
+	_, ok, err := r.rd.json(ctx, withQuery(withQuery(at, "path", ""), "limit", "1"), &p)
+	return ok, err
 }
 
 // entry is a package of the index.

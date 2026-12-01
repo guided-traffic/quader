@@ -942,6 +942,7 @@ catalog.Facts: field ProtocolBasePath string
 catalog.Facts: field RegistryRoot bool
 catalog.Facts: field SettingsSchema []byte
 catalog.Facts: field SystemOnly bool
+catalog.Facts: field Unlistable bool
 catalog.Facts: field UpstreamPresets []UpstreamPreset
 catalog.Facts: field Wiki bool
 catalog.Facts: method BoundPrefixes() []string

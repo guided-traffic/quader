@@ -85,6 +85,9 @@ type repoInfo struct {
 	artifacts, wiki Level
 	// hide is the per-repository hideExistence: "inherit", "true" or "false".
 	hide string
+	// unlisted: a level reads only the repository itself and its files by their exact paths, never a listing (unlisted, formats/generic.md
+	// R-GENERIC-018).
+	unlisted bool
 	// members and deployTarget are the keys of a virtual repository's members and
 	// of its deploy target (R-AUTHZ-009).
 	members      []qname.Repo
@@ -225,6 +228,8 @@ func (x *Index) Epoch() int64 { return x.label.AuthzEpoch }
 
 func parseRepoConfig(raw []byte) (c struct {
 	HideExistence string `json:"hideExistence"`
+	// Unlisted narrows what a level reads (leveledBy, R-GENERIC-018).
+	Unlisted bool `json:"unlisted"`
 	// Disabled is read for the fixed rule of the system subjects only (system.go): a client's request on a disabled
 	// repository is answered by the repository layer.
 	Disabled bool `json:"disabled"`
@@ -409,7 +414,7 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 		info := &repoInfo{
 			repoView:  repoView{ID: r.ID, Name: qname.Repo{Project: r.ProjectKey, Key: r.Key}, Class: repository.Class(r.Class), Format: r.Format},
 			artifacts: artifacts, wiki: wiki,
-			hide: cfg.HideExistence, members: members, deployTarget: target,
+			hide: cfg.HideExistence, unlisted: cfg.Unlisted, members: members, deployTarget: target,
 			cacheFill: cfg.Remote.CacheFillAction, ownership: cfg.Local.PackageOwnership, disabled: cfg.Disabled,
 			certificateReaders: r.ClientsEnabled && project == wellknown.ProjectKey && clients[r.Key],
 		}
@@ -424,6 +429,7 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 		}
 		if !ok {
 			info.ownership = OwnershipEnforce // an unreadable document fails closed
+			info.unlisted = true              // and lets a level read no listing
 		}
 		b.x.repos[info.Name] = info
 		b.byID[r.ID] = info

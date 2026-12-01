@@ -36,6 +36,8 @@ what the browser keeps.
   ([docs_search_api.go](../../internal/api/v1/docs_search_api.go) `readableDocs`, `TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections`).
 - `hideExistence: false` changes the status of a refused read, never a listing: a repository the caller cannot read is not
   suggested, whatever its setting.
+- An unlisted repository (R-GENERIC-018) is suggested by its name to whoever reads it by its level, as a repository it may read; its
+  files never are, and a search inside it is refused for such a reader.
 - A repository's or a package's project is named by its key, which is part of the qualified name the caller reads; the display
   name appears only in a project entry the project rule admits (Q-API-277).
 - The parameters are checked first (400), then the anonymous gate (401 while nothing is `public`), then `identities:read` for

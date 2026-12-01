@@ -45,6 +45,8 @@ func (Format) Descriptor() formats.Descriptor {
 			ProtocolBasePath:          "/files/{project}/{key}/",
 			DefaultNotFoundTTLSeconds: &notFound,
 			PatternSubject:            formats.SubjectPath,
+			// curl, wget and PowerShell fetch a file by its address and read no listing, so a repository may be unlisted (R-GENERIC-018).
+			Unlistable: true,
 		},
 		Clients: []formats.Client{
 			{ID: ClientCurl, DisplayName: "curl"},

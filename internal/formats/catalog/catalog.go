@@ -140,6 +140,12 @@ type Facts struct {
 	// files (R-AUTHZ-034): npm and NuGet serve a README. A repository of such a format has a wiki level worth setting; the kit
 	// holds the format to the wiki rules with check 15 (R-ARCH-010), and a format without wiki content declares no Wiki route.
 	Wiki bool
+	// Unlistable is true for a format whose clients fetch every file by its exact address and read no listing of the repository: the
+	// generic format, whose protocol is the raw view /files/ (formats/generic.md R-GENERIC-018). A repository of such a format may be
+	// unlisted, so that whoever reads it only by its visibility level fetches a file by its path and learns nothing else; the repository
+	// model refuses `unlisted` on any other format with 422 not_applicable. A format whose clients read a listing (a packument, a tag
+	// list, a Packages index, a collection index) declares false, because hiding it would break them.
+	Unlistable bool
 	// SystemOnly is true for a format whose only repository is one the product declares in the project upstream (ClamAV's
 	// definitions, formats/clamav.md R-CLAMAV-001, ADR-225): no caller creates a repository of it (422 format_system_only at
 	// /format), GET /api/v1/formats lists it with systemOnly true so that no creation form offers it, and the per-class enums of

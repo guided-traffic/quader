@@ -824,6 +824,9 @@ The read shape of a subject on an addressed repository is computed by the decisi
   [Q-AUTHZ-341](authorization.md#q-authz-341--a-member-a-bastion-does-not-distribute-takes-no-part-in-the-resolution-through-it)):*
   through a Bastion a member of a virtual repository that the Bastion does not distribute takes no part, as a member the resolver skips:
   it neither shows nor narrows the shape, and the virtual repository is `full` when every member the Bastion distributes is.
+- *Amended on 2026-12-01 ([formats/generic.md](formats/generic.md) R-GENERIC-018):* a subject that reads an unlisted repository only by
+  its level is `partial`: it reads files by path and no listing, so the Bastion asks the main installation for every read of it, and a
+  negative entry is not replayed to it (Q-BAS-42). The repository `generic-hidden` of the fixture holds it.
 
 The shape is the answer to the owner's "the main installation confirmed a full read of the repository" (Q-BAS-18): a `full`
 answer lets the Bastion share a marked document with that caller and serve it every cached artifact of the repository without
@@ -6475,7 +6478,10 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
 - **The public set** is, since W-41's B2 (2026-11-27, [Q-BAS-523](#q-bas-523--the-catalogue-shows-the-public-repositories-its-bastion-distributes)),
   the public repositories the registration distributes, in the projects it allows (R-BAS-134), with the projects that hold one of
   them: what an anonymous visitor reads through that Bastion ([authorization.md](authorization.md) R-AUTHZ-043). **Hide repositories**
-  (R-BAS-131) narrows what the pages show of it as before.
+  (R-BAS-131) narrows what the pages show of it as before. A repository whose files the catalogue shows by path (a format whose
+  pattern subject is the path) and whose root the anonymous caller may not list is unlisted and left out: no page, sitemap entry,
+  folder or file names it ([formats/generic.md](formats/generic.md) R-GENERIC-018, Q-GENERIC-18; the builder asks the root's listing,
+  one entry, and keeps no rule of its own).
 - **The change list.** Every entry names a document path (R-BAS-103), its `sha256` and `size`, or `deleted`, and a `seq` above the cursor and
   above the entry before it; `cursor` is the last `seq` answered, `more` says the limit cut the answer, and `reset` that the cursor is no
   longer valid (the catalogue was rebuilt, a restore reset it): the Bastion reads the list again from 0 and keeps serving what it holds

@@ -405,14 +405,17 @@ A request is a **refused request** of its subject when its answer is one of thes
   for a caller with or without a credential; not the challenge (below);
 - `401` because a presented credential failed (R-LIM-003);
 - `404` `repository_not_found` or a project that does not exist, for a caller with a credential (the `401` R-AUTH-037 gives an
-  anonymous caller for an unknown key is the challenge and not refused, below).
+  anonymous caller for an unknown key is the challenge and not refused, below);
+- a `404` of a path that is no file in an unlisted repository the caller reads only by its level: a folder without its slash or a
+  missing file ([formats/generic.md](formats/generic.md) R-GENERIC-018, Q-GENERIC-17), where the path is the secret and a miss is a
+  guess.
 
 Not a refused request ([Q-LIM-7](#q-lim-7--a-refused-request-is-a-refusal-not-a-missing-package)):
 
 - the challenge of a request without a credential (Q-API-290: a NuGet client's first attempt), also for a repository or project
   key that does not exist;
-- a `404` of a package, a version or a file that does not exist in a repository the caller may read (a normal miss: NuGet asks
-  every feed of a restore for every package, a client probes a tag);
+- a `404` of a package, a version or a file that does not exist in a repository the caller may read and list (a normal miss: NuGet
+  asks every feed of a restore for every package, a client probes a tag);
 - a `429` of the limits, of any figure, of a block or of the class `package_write`; in `audit`, a request a figure would have
   refused. A `429` `rate_limited` of a request figure is none either (the owner's decision,
   [Q-LIM-58](#q-lim-58--a-429-of-a-request-figure-is-not-a-refused-request)): it counts in no request window (R-LIM-017), so a
@@ -2454,6 +2457,8 @@ Standard profile allows 500 refused requests per hour.
 
 **Rationale:** the purpose the owner gave is "probing for names"; a name can only be probed where its existence is hidden. The
 development agent would revisit this if probing inside readable repositories causes load, which the request figures bound anyway.
+An unlisted repository hides the existence of its files from a level reader, so its misses are probing and count
+([Q-GENERIC-17](formats/generic.md#q-generic-17--a-level-readers-path-that-is-no-file-is-a-refused-request), 2026-12-01).
 
 **Applied in the spec:** R-LIM-008.
 

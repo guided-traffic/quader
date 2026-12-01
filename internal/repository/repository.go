@@ -61,7 +61,9 @@ type Repository struct {
 	Visibility Visibility
 	// HideExistence is "inherit", "true" or "false" (R-AUTHZ-017).
 	HideExistence string
-	Lifecycle     Lifecycle
+	// Unlisted is the document's member unlisted (formats/generic.md R-GENERIC-018).
+	Unlisted  bool
+	Lifecycle Lifecycle
 	// ProjectID is the ID (uuid text) of the project the repository belongs to
 	// (R-AUTHZ-026); Name.Project is its key. Every reader fills both.
 	ProjectID string
