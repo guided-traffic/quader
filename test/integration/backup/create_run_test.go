@@ -73,8 +73,14 @@ func scalarText(in *install, sql string, args ...any) string {
 func TestR_BAK_005_ConnectionsAndPartitionedAudit(t *testing.T) {
 	in := newInstall(t)
 	in.mustUpload(in.repo, "a.bin", "alpha")
+	// The events fill three partitions: this month's and the two before it, which the owner creates as a restore does (the
+	// migration creates this month and the next three), so the test holds on every day of a month.
+	in.exec(`SELECT quader.audit_create_partitions(now() - interval '2 months', now())`)
 	for i := 0; i < 50; i++ {
-		in.exec(`INSERT INTO quader.audit_event (id, occurred_at, action, category, outcome, actor_type) VALUES (gen_random_uuid(), now() - make_interval(days => $1), 'x.y', 'system', 'success', 'system')`, i%3)
+		in.exec(`INSERT INTO quader.audit_event (id, occurred_at, action, category, outcome, actor_type) VALUES (gen_random_uuid(), now() - make_interval(months => $1), 'x.y', 'system', 'success', 'system')`, i%3)
+	}
+	if n := in.number(`SELECT count(DISTINCT tableoid) FROM quader.audit_event WHERE action = 'x.y'`); n != 3 {
+		t.Fatalf("the events fill %d partitions, want 3", n)
 	}
 	want := in.number(`SELECT count(*) FROM quader.audit_event`)
 	r := in.newRig(t)

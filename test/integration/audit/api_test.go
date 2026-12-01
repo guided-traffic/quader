@@ -387,6 +387,9 @@ func TestR_OPS_017_Export(t *testing.T) {
 	f := newAPIFx(t, itstack.Options{})
 	me := f.admin.Name
 	const bulk = 2300 // more than two batches of 1000
+	// The events lie a minute and a few seconds back: in a month's first minute that is the month before, which a database
+	// migrated today has no partition for.
+	f.e.Exec(`SELECT audit_create_partitions(now() - interval '1 hour', now())`)
 	f.e.Exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, actor_name, user_agent, details)
 		SELECT gen_random_uuid(), now() - (g * interval '1 millisecond') - interval '1 minute', 'bulk.generated', 'system', 'success',
 		       'system', 'generator', CASE WHEN g = 7 THEN '=cmd|calc' ELSE 'it' END, jsonb_build_object('n', g, 'pad', repeat('x', 2000))

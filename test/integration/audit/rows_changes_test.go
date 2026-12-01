@@ -30,6 +30,8 @@ func TestR_OPS_056_AChangeIsOneRowAndTheFiltersChooseItsEvents(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	t0 := time.Now().Add(-30 * time.Minute).Truncate(time.Millisecond)
+	// In the first half hour of a month t0 lies in the month before, which a database migrated today has no partition for.
+	mustExec(t, e.admin, "SELECT quader.audit_create_partitions($1, $2)", t0, t0.Add(time.Hour))
 	const alice, token = "5f0e1111-2222-4333-8444-555566667711", "c41d1111-2222-4333-8444-555566667711"
 	file := func(path string, size int) map[string]any {
 		return map[string]any{"path": path, "sha256": sha(size), "size": size, "overwritten": false, "package": "acme/app", "unit": "acme/app"}

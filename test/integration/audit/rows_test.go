@@ -61,8 +61,9 @@ func downloadsCfg() config.Audit {
 func newRowsWorld(t *testing.T, e *env) *rowsWorld {
 	t.Helper()
 	db := e.open()
+	m := &metrics{}
 	mk := func(replica string) *audit.Writer {
-		w, err := audit.New(audit.Options{DB: db, Replica: replica, Config: downloadsCfg(), Metrics: &metrics{}, Log: quiet, AppLog: quiet})
+		w, err := audit.New(audit.Options{DB: db, Replica: replica, Config: downloadsCfg(), Metrics: m, Log: quiet, AppLog: quiet})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,6 +73,9 @@ func newRowsWorld(t *testing.T, e *env) *rowsWorld {
 	a, b := mk("quader-packages-a"), mk("quader-packages-b")
 	ctx := context.Background()
 	w := &rowsWorld{store: audit.NewStore(db), t0: time.Now().Add(-time.Hour).Truncate(time.Millisecond)}
+	// The events lie up to an hour back: in the first hour of a month that is the month before, which a database migrated
+	// today has no partition for (the migration creates this month and the next three).
+	mustExec(t, e.admin, "SELECT quader.audit_create_partitions($1, $2)", w.t0, w.t0.Add(time.Hour))
 	alice := audit.Actor{Kind: "user", ID: "5f0e1111-2222-4333-8444-555566667701", Name: "alice", TokenID: "c41d1111-2222-4333-8444-555566667701", AuthMethod: "bearer"}
 	bob := audit.Actor{Kind: "user", ID: "5f0e1111-2222-4333-8444-555566667702", Name: "bob", AuthMethod: "session"}
 	anon := audit.Actor{Kind: "anonymous"}
@@ -117,6 +121,9 @@ func newRowsWorld(t *testing.T, e *env) *rowsWorld {
 			t.Fatal(err)
 		}
 		cancel()
+	}
+	if n := m.dropped.Load(); n != 0 {
+		t.Fatalf("the writers dropped %d of the %d events", n, w.all)
 	}
 	// The read below finds the events by their trace; the IDs come from the table.
 	byTrace := map[string]string{}
