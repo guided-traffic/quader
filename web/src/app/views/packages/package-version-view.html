@@ -79,10 +79,10 @@
       } @else if (c.kind === 'clamav') {
         <a class="btn btn-default" [routerLink]="c.setup" [queryParams]="{ client: 'freshclam' }" i18n="@@repo.content.tab.setup">Set up client</a>
       }
-      <!-- The status badges of what the page shows, to embed in another site's page (R-API-087), where a client takes the version from a
-           public repository: the version the address names, else the newest. -->
+      <!-- The status badges of what the page shows, to embed in another site's page (R-API-087), where a repository a client takes the
+           version from answers its state: the version the address names, else the newest. -->
       @if (c.kind === 'menu') {
-        <quader-status-badge-menu [format]="format()" [name]="name()" [version]="version() ?? null" [repositories]="c.repositories" />
+        <quader-status-badge-menu [format]="format()" [name]="name()" [version]="version() ?? null" [repositories]="badgeHolders()" />
       }
     }
     <!-- The page's acts of the version at the end of the head (R-API-085, Q-UI-1301: the deprecation's menu); none in a view without acts. -->

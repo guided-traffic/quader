@@ -17,8 +17,6 @@ export interface RepositoryDestinations {
   /** This installation's public base URL without a trailing slash; null where none is configured. */
   readonly main: string | null;
   readonly bastions: readonly Destination[];
-  /** Whether the repository's artifacts are public: its status badges answer a state (api-and-ui.md R-API-087). */
-  readonly public: boolean;
 }
 
 /**

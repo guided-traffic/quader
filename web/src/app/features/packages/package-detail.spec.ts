@@ -197,7 +197,7 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(headers(same)).not.toContain('Repositories');
     const differ = await open({}, (fake) => {
       const v = fake.versionList.find((x) => x.version === '1.3.0')!;
-      v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true }];
+      v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false }];
     });
     expect(headers(differ)).toContain('Repositories');
     const cell = rows(differ).find((tr) => text(tr.querySelector('th a')!) === '1.3.0')!.querySelector('td.wrap')!;

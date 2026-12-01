@@ -11,7 +11,7 @@ const MAIN: BadgeHost = { base: 'https://quader.example.com', door: 'main' };
 const BASTION: BadgeHost = { base: 'https://packages.example.com', door: 'bastion' };
 
 function destinations(over: Partial<RepositoryDestinations>): RepositoryDestinations {
-  return { main: 'https://quader.internal.example', bastions: [], public: true, ...over };
+  return { main: 'https://quader.internal.example', bastions: [], ...over };
 }
 
 describe('the status badges of a public package (R-API-087)', () => {
@@ -44,7 +44,7 @@ describe('the status badges of a public package (R-API-087)', () => {
     expect(badgeSnippet(MAIN, { ...UI, name: 'a]b' }, 'signature', 'markdown')).toMatch(/^\[!\[Signature of a\\]b\]/);
   });
 
-  it("names a distributing Bastion's hosts, else this installation's, and none for a repository that is not public", () => {
+  it("names a distributing Bastion's hosts, else this installation's", () => {
     const partners = [
       { bastion: 'partners', address: 'https://packages.example.com/' },
       { bastion: 'partners', address: 'https://PACKAGES.example.com' },
@@ -56,7 +56,6 @@ describe('the status badges of a public package (R-API-087)', () => {
     ]);
     expect(badgeHosts(destinations({}), 'https://ignored.example')).toEqual([{ base: 'https://quader.internal.example', door: 'main' }]);
     expect(badgeHosts(destinations({ main: null }), 'https://ui.example.com/')).toEqual([{ base: 'https://ui.example.com', door: 'main' }]);
-    expect(badgeHosts(destinations({ public: false, bastions: partners }), 'https://ui.example.com')).toBeNull();
     // The Bastion's application binds no destinations: the Bastion is the door, on the origin it is served from.
     expect(badgeHosts(null, 'https://packages.example.com')).toEqual([{ base: 'https://packages.example.com', door: 'bastion' }]);
   });

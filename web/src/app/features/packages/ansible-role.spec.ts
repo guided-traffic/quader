@@ -149,7 +149,7 @@ describe('The page of a role a remote read (R-ANS-056)', () => {
 
   it('R-CUR-014 R-ANS-056 a role the remote\'s rules do not deliver says so at the top, with the reason, and offers no install command', async () => {
     const r = await openRole('available', {
-      repositories: [{ key: 'web/galaxy', class: 'remote', publishedAt: '2026-11-24T00:00:00.000Z', available: false, unavailableReason: 'blocked' }],
+      repositories: [{ key: 'web/galaxy', class: 'remote', publishedAt: '2026-11-24T00:00:00.000Z', available: false, unavailableReason: 'blocked', badge: false }],
     });
     const note = r.root.querySelector('[data-testid="delivery-note"]')!;
     expect(text(note)).toContain('Not delivered by web/galaxy: a rule of the repository blocks it.');

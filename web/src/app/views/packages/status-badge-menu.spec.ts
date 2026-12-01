@@ -1,32 +1,41 @@
 import { Component } from '@angular/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Repository, RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { NPM_REPOSITORIES } from '../../api/testing/fakes-packages';
 import { renderScreen, settle } from '../../testing/screen';
 import { StatusBadgeMenu } from './status-badge-menu';
 
-// The panel Badge (api-and-ui.md R-API-087's snippet) at the main installation: offered only for a public repository, naming the
-// Bastion that distributes it. Rendered in the test DOM, about a second.
+// The panel Badge (api-and-ui.md R-API-087's snippet) at the main installation: offered only for a repository the version's answer
+// marks `badge`, naming the Bastion that distributes it, and reading nothing with the page. Rendered in the test DOM, about a second.
 
 const PUBLIC = { artifacts: 'public', wiki: 'public' } as const;
 
 @Component({
   imports: [StatusBadgeMenu],
-  template: `<quader-status-badge-menu format="npm" name="@team-a/ui" [repositories]="['web/npm-remote', 'web/npm-local']" />`,
+  template: `<quader-status-badge-menu format="npm" name="@team-a/ui" [repositories]="holders" />`,
 })
-class OnePublic {}
+class OnePublic {
+  readonly holders = [
+    { key: 'web/npm-remote', badge: false },
+    { key: 'web/npm-local', badge: true },
+  ];
+}
 
 @Component({
   imports: [StatusBadgeMenu],
-  template: `<quader-status-badge-menu format="npm" name="@team-a/ui" version="1.4.0" [repositories]="['web/npm-remote']" />`,
+  template: `<quader-status-badge-menu format="npm" name="@team-a/ui" version="1.4.0" [repositories]="holders" />`,
 })
-class NonePublic {}
+class NonePublic {
+  readonly holders = [{ key: 'web/npm-remote', badge: false }];
+}
 
 async function render<T>(host: new () => T) {
+  let reads: { readonly mock: { readonly calls: unknown[][] } } | null = null;
   const r = await renderScreen(host, {
     setup: (get) => {
       const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+      reads = vi.spyOn(repos, 'get');
       repos.repositories = NPM_REPOSITORIES.map(
         (x): Repository =>
           x.key === 'npm-local'
@@ -38,16 +47,20 @@ async function render<T>(host: new () => T) {
   document.body.appendChild(r.root);
   await settle(r.fixture);
   await settle(r.fixture);
-  return r;
+  return { ...r, reads: reads! };
 }
 
 describe('the panel Badge (R-API-087)', () => {
-  it("offers the public repository's badges with the Bastion's host in the snippet", async () => {
+  it("offers the marked repository's badges with the Bastion's host in the snippet, read when the panel opens", async () => {
     const r = await render(OnePublic);
     const trigger = r.root.querySelector<HTMLButtonElement>('quader-status-badge-menu button')!;
     expect(trigger.textContent).toContain('Badge');
+    expect(r.reads.mock.calls).toEqual([]);
     trigger.click();
     await settle(r.fixture);
+    await settle(r.fixture);
+    // The one read of the chosen repository; the unmarked one is never asked.
+    expect(r.reads.mock.calls.map((c) => c[0])).toEqual(['web/npm-local']);
     const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
     const previews = [...panel.querySelectorAll<HTMLImageElement>('img.badge-preview')].map((i) => i.getAttribute('src'));
     expect(previews.slice(0, 3)).toEqual([
@@ -66,8 +79,9 @@ describe('the panel Badge (R-API-087)', () => {
     panel.remove();
   });
 
-  it('is absent where no repository that holds the package is public', async () => {
+  it('is absent, and asks nothing, where the answer marks no repository', async () => {
     const r = await render(NonePublic);
     expect(r.root.querySelector('quader-status-badge-menu button')).toBeNull();
+    expect(r.reads.mock.calls).toEqual([]);
   });
 });

@@ -10121,10 +10121,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-185 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+189 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 185 questions</summary>
+<summary>Q-API: 189 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10313,6 +10313,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-482](spec/api-and-ui.md#q-api-482--a-resolved-finding-answers-409-finding_resolved) | A resolved finding answers 409 finding_resolved | Decided by the development agent while building W-37's package P4 ([storage.md](spec/storage.md) R-STOR-111) | — | — |
 | [Q-API-483](spec/api-and-ui.md#q-api-483--a-badge-is-addressed-by-its-repository-and-answers-as-the-anonymous-caller-whatever-it-is-sent) | A badge is addressed by its repository and answers as the anonymous caller, whatever it is sent | Decided by the development agent on 2026-12-01 (the status badges' package 1, from the research of the same day) | (a) The repository a client pulls from, the package by its name, the newest version unless one is pinned; credentials ignored; every refusal the one **not found** picture with `200` | — |
 | [Q-API-484](spec/api-and-ui.md#q-api-484--a-badge-is-rendered-once-kept-in-a-row-and-in-each-replicas-memory) | A badge is rendered once, kept in a row and in each replica's memory | Decided by the development agent on 2026-12-01 | (a) Rows for the addresses asked for: the first request reads live and keeps the three pictures; a job rewrites a row whose states moved; each replica keeps the rows in memory, emptied by a change area | — |
+| [Q-API-485](spec/api-and-ui.md#q-api-485--a-bastion-serves-badges-only-while-its-web-interface-is-on) | A Bastion serves badges only while its web interface is on | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a), following the owner's request for both doors. | — |
+| [Q-API-486](spec/api-and-ui.md#q-api-486--one-picture-per-state-the-wall-on-both-doors) | One picture per state, the wall on both doors | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) The same picture for a state at the main installation and at a Bastion, with the wall's mark | — |
+| [Q-API-487](spec/api-and-ui.md#q-api-487--a-stale-bastion-withholds-the-green-it-cannot-vouch-for) | A stale Bastion withholds the green it cannot vouch for | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) While the replica's state is stale (R-BAS-111) a clean check of a green class reads **Checked** with the plain shield and a grade S, A or B **N/A · Not checked**; a grade C to E, an overdue check, malware and a verified signature stay | — |
+| [Q-API-488](spec/api-and-ui.md#q-api-488--a-snippet-names-the-distributing-bastions-host-else-this-installations) | A snippet names the distributing Bastion's host, else this installation's | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) The host of a Bastion that distributes the repository, the first chosen with a select **Host** where several do; else this installation's base URL; a Bastion's pages name the Bastion | — |
 
 </details>
 

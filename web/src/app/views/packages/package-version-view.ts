@@ -30,6 +30,7 @@ import { formatSize } from '../../features/packages/format-size';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { ClientCommandMenu } from './client-command-menu';
 import { StatusBadgeMenu } from './status-badge-menu';
+import { BadgeHolder } from './status-badges';
 import { VersionSwitch } from './version-switch';
 import { clamavInstallNote, versionCommandFacts } from './version-command';
 import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
@@ -665,6 +666,12 @@ export class PackageVersionView {
     return d ? versionCommandFacts(d, this.clamavClosed()) : null;
   });
   protected readonly command = computed(() => this.commandFacts()?.command ?? null);
+  /** The repositories of the head's commands with the answer's mark of each whose status badges answer a state (R-API-087). */
+  protected readonly badgeHolders = computed<readonly BadgeHolder[]>(() => {
+    const c = this.command();
+    const held = this.detail()?.repositories ?? [];
+    return c?.kind === 'menu' ? c.repositories.map((key) => ({ key, badge: held.find((r) => r.key === key)?.badge ?? false })) : [];
+  });
   protected readonly clamavNote = clamavInstallNote();
   /**
    * The newest versions the switch offers (Q-UI-1243): one page of ten by the format's order, read with the page and again while it is

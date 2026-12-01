@@ -11,8 +11,8 @@ Put a public package's vulnerabilities, malware scan and signature on another pa
 3. Choose **Markdown** for a README or **HTML** for a web page, and copy the line of each badge you want.
 4. Paste it into the page. Each picture links to the package's page.
 
-**Badge** is offered only for a package in a public repository, since a badge answers anyone without signing in. The panel is not shown
-for anything else.
+**Badge** is offered only where a badge answers someone who is not signed in: a package in a public repository that this installation
+shows to anyone. The panel is not shown for anything else.
 
 ## Which address the snippet names
 
@@ -22,7 +22,7 @@ for anything else.
 | On this installation only | This installation's address |
 | Read on a Bastion's own pages | That Bastion |
 
-Where several public repositories hold the package, choose one under **Repository**: a badge says the state in that repository.
+Where several such repositories hold the package, choose one under **Repository**: a badge says the state in that repository.
 
 ## What a badge says
 

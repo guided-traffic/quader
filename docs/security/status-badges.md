@@ -109,3 +109,18 @@ overwrites a row the job wrote. What makes it real: a first request that overlap
 Component: the answer's headers. Subject: an embedding README on GitHub. Not verified: whether the proxy fetches anonymously, honours
 `max-age` and the `ETag`, keeps a `200` **not found**, and shows the SVG as served. The address was built from the general behaviour of image
 proxies; no request through GitHub was made. What makes it real: a proxy that caches longer, or refuses SVG.
+
+### H-2500 · A snippet may name a Bastion whose web interface is off
+
+Component: the panel **Badge** ([status-badge-menu.ts](../../web/src/app/views/packages/status-badge-menu.ts), `badgeHosts`). Subject: an
+author who copies a snippet at the main installation. Live where a Bastion distributes a public repository with its web interface off. The
+version's member `badge` decides the main installation's answer (gate, level, members, exposure); the hosts come from the repository's
+member `bastions`, which says nothing of a Bastion's web interface, so the snippet may name a Bastion whose badge reads **not found**
+(Q-API-485). It tells nothing that is not public. What makes it real: a Bastion run for clients only.
+
+### H-2501 · The mark is the door the page is read from, the snippet names the base URL
+
+Component: `addBadges` and the snippet's main host (`RepositoryDestinations.main`). Subject: an installation with several endpoints.
+Dormant: live only where endpoints' anonymous gates or exposure rules differ. The member is decided for the anonymous caller of the
+endpoint the page is read through; a snippet without a Bastion names the public base URL, which may be another endpoint, where the badge
+may read **not found**. What makes it real: a page read on an internal endpoint that admits anonymous reads the default one refuses.

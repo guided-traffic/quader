@@ -317,7 +317,7 @@ describe('The page of a version (R-UI-111)', () => {
           ? v
           : {
               ...v,
-              repositories: [{ key: 'upstream/scanner-trivy', class: 'remote', publishedAt: v.publishedAt, available: true }],
+              repositories: [{ key: 'upstream/scanner-trivy', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false }],
               files: v.files.map((f) => ({ ...f, contentUrl: f.contentUrl.replace('/projects/web/repositories/npm-local/', '/projects/upstream/repositories/scanner-trivy/') })),
             },
       );
@@ -354,8 +354,8 @@ describe('The page of a version (R-UI-111)', () => {
           : {
               ...v,
               repositories: [
-                { key: 'web/npm-local', class: 'local', publishedAt: v.publishedAt, available: false },
-                { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true },
+                { key: 'web/npm-local', class: 'local', publishedAt: v.publishedAt, available: false, badge: false },
+                { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false },
               ],
             },
       );

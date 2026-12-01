@@ -1663,7 +1663,8 @@ remain as their owners define them.)
   gets the version through it. `available` is false for a disabled repository and for a virtual one whose members that hold the version
   are all disabled, since resolution leaves a disabled member out ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-019); the
   UI offers no install command and no download through such a repository
-  ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)).
+  ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). `badge` says whether the
+  repository's status badges answer the version's state (R-API-087).
 - The `versions` list entries hold `version`, `prerelease`, `publishedAt`, `sizeBytes`, `sizePartial` (R-API-080), `repositories`
   (the qualified names `<projectKey>/<repoKey>` of the repositories the caller may read), `downloadCount` and `lastDownloadedAt`
   (R-API-065); with `include=digest` also
@@ -2860,15 +2861,13 @@ main installation:
 | a generic file | its description, which keeps its check's set |
 | a clean check's class | `statusbadge.AgeBySignatures` against today's set of the catalogue's state, the rule of the Bastion's pages (R-MAL-043) |
 
-- **Decided by the development agent until the owner objects** (each follows from the owner's request for both doors):
-  - A Bastion serves badges only while its web interface is on, with no switch of its own: the badge reads the web interface's catalogue.
-    Off, not ready, a repository outside the public set, a package, version or file the catalogue does not hold: the **not found** picture
-    with the main installation's status and headers.
-  - One picture per state: the wall on both doors, so a state's bytes are the same at the main installation and at a Bastion.
-  - A replica whose state is stale (R-BAS-111) shows no green it cannot vouch for: a clean check of a green class reads **Checked** with the
-    plain shield (the row of a check without a class), a grade S, A or B **N/A · Not checked**. A grade C to E, an overdue check, malware
-    and a verified signature stay: green withheld is the green that holds only while the main installation keeps checking, new advisories
-    and new signature sets; a signature's verification is a fact of the bytes the Bastion serves.
+- A Bastion serves badges only while its web interface is on ([Q-API-485](#q-api-485--a-bastion-serves-badges-only-while-its-web-interface-is-on)):
+  off, not ready, a repository outside the public set, or anything the catalogue does not hold answers the **not found** picture with the
+  main installation's status and headers.
+- One picture per state, the wall on both doors ([Q-API-486](#q-api-486--one-picture-per-state-the-wall-on-both-doors)).
+- A replica whose state is stale (R-BAS-111) shows no green it cannot vouch for
+  ([Q-API-487](#q-api-487--a-stale-bastion-withholds-the-green-it-cannot-vouch-for)): a clean check of a green class reads **Checked** with
+  the plain shield, a grade S, A or B **N/A · Not checked**; a grade C to E, an overdue check, malware and a verified signature stay.
 - **Cost.** A replica keeps each address's states until the catalogue's next round (`confirmedAt`, every poll interval), at most 4,096
   addresses, and each state's picture, at most 1,024; a full map is emptied. A request reads nothing; an address's first request in a
   round reads one document of the store for a newest version, three for a pinned one, and the round's first badge the catalogue's state.
@@ -2885,14 +2884,17 @@ picture wrapped in a link to the package's page (the version's where the page's 
 [![Vulnerabilities of portal/web](https://packages.example.com/ui/data/v1/projects/web/repositories/docker/badges/vulnerabilities.svg?package=portal/web)](https://packages.example.com/ui/projects/web/packages/oci/portal/web)
 ```
 
-- **Decided by the development agent until the owner objects:** the snippet names the host of a Bastion that distributes the repository,
-  the internet-facing door another site reaches, else this installation's base URL; with several hosts a select **Host**, the first
-  chosen, and with several public repositories a select **Repository**. A Bastion's pages name the Bastion.
-- **Only where a badge answers a state:** at the main installation a repository whose artifacts are public (`visibility.artifacts`, read
-  with the page, the read the commands' **From** shares); at a Bastion every package it shows. For anything else there is no button. The
-  panel does not see an endpoint's anonymous gate or exposure rules, a virtual repository's private member or whether a Bastion's web
-  interface is on: a badge there reads **not found**. The alternative text is English (`Vulnerabilities of <name>`), as the picture's
-  words are.
+- The snippet names the host of a Bastion that distributes the repository, else this installation's base URL
+  ([Q-API-488](#q-api-488--a-snippet-names-the-distributing-bastions-host-else-this-installations)); with several hosts a select
+  **Host**, the first chosen, and with several repositories that offer the badges a select **Repository**. A Bastion's pages name the
+  Bastion.
+- **Only where a badge answers a state:** at the main installation a repository the version's answer marks `badge` (R-API-029's
+  `repositories`, decided as the badge's address decides, for the anonymous caller of the door the page is read from); at a Bastion every
+  package it shows. For anything else there is no button, and the page asks nothing of such a repository. The chosen repository's
+  destinations (the read the commands' **From** shares) are read once, when the panel opens. The panel does not see whether a Bastion's
+  web interface is on ([H-2500](../security/status-badges.md#h-2500--a-snippet-may-name-a-bastion-whose-web-interface-is-off)) nor
+  another endpoint's gate ([H-2501](../security/status-badges.md#h-2501--the-mark-is-the-door-the-page-is-read-from-the-snippet-names-the-base-url)).
+  The alternative text is English (`Vulnerabilities of <name>`), as the picture's words are.
 - **One size of symbol:** each picture stands at its drawn height of 20 px; the panel shows no crest, mark or badge of the screens beside
   them, and no component of the screens changes.
 
@@ -2905,7 +2907,9 @@ Acceptance criteria:
   the `400`s), `TestR_API_087_AKeptBadgeCostsNoReadAndAfterAChangeOneRow` (five requests read one row; after `status_badge` one more),
   `TestR_API_087_NoNameReachesThePicture`, `TestR_API_087_EveryFormatIsAddressed`,
   `TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime` (no read within the refusal's minute, read again after it and after
-  `status_badge`), `TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut`, `TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt`.
+  `status_badge`), `TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut`, `TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt`,
+  `TestR_API_087_TheVersionMarksTheRepositoriesWhoseBadgeAnswers` (the member `badge` is the anonymous caller's decision although a
+  signed-in reader asks; none while the endpoint admits no anonymous request or without the store).
 - Unit (`internal/bastion/gui`, [badges_test.go](../../internal/bastion/gui/badges_test.go), microseconds, the reader in memory):
   `TestR_API_087_ABastionAnswersABadgeFromItsCatalogueAlone` (the three pictures of the newest version, both forms, the headers, `304`,
   `HEAD`, no read for a kept address, a read again at the next round, another address's headers unchanged),
@@ -2927,8 +2931,11 @@ Acceptance criteria:
   0.1 s): the Bastion's malware badge of the world's npm package is the picture of **Checked** under today's set, `cross-origin`.
 - Vitest ([status-badges.spec.ts](../../web/src/app/views/packages/status-badges.spec.ts), milliseconds): the addresses at both doors,
   the page linked, the Markdown and the HTML, the hosts named; ([status-badge-menu.spec.ts](../../web/src/app/views/packages/status-badge-menu.spec.ts),
-  about 0.1 s) the panel of a public repository names the Bastion, none for a private one.
-- Renders: `package-nuget-badge` and `bastion-version-nuget-badge`, the tabs **Markdown** and **HTML**; the manual's shot `package-badge`.
+  about 0.1 s) the panel of a marked repository names the Bastion, read when the panel opens; none, and no read, where nothing is
+  marked.
+- Renders: `package-nuget-badge` and `bastion-version-nuget-badge`, the tabs **Markdown** and **HTML**; `package-npm-three-repositories`
+  as every kind of user asks nothing of a holder that is not marked (the walk adds one the seed does not hold); the manual's shot
+  `package-badge`.
 
 Built (2026-12-01, the status badges' package 1): `GetStatusBadge` ([status_badges_api.go](../../internal/api/v1/status_badges_api.go)),
 the store ([store.go](../../internal/statusbadge/store/store.go)), the job and its trigger
@@ -31004,6 +31011,51 @@ name asked for before shows within a minute. A replica keeps the refusal of a na
 apart from the pictures (the status badges' package 2), so neither a repeated nor a walked unknown name costs more than once a minute.
 Between a change and the job's run (5 s) a badge may show the state before. **Applied in the spec:** R-API-087; the gaps are H-2491 to
 H-2496 of [status-badges.md](../security/status-badges.md).
+
+### Q-API-485 · A Bastion serves badges only while its web interface is on
+
+Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 2); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The badge reads the web interface's catalogue and has no switch of its own (chosen) | Off or not ready: the **not found** picture | One switch; the badge tells nothing the Bastion's pages do not; no read reaches the main installation | A Bastion without a web interface serves no badge |
+| (b) A switch of its own | Badges with the web interface off | A badge on a Bastion that shows no pages | A second public surface to operate; its own catalogue reads |
+
+**Choice:** (a), following the owner's request for both doors. **Applied in the spec:** R-API-087.
+
+### Q-API-486 · One picture per state, the wall on both doors
+
+Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 2); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The same picture for a state at the main installation and at a Bastion, with the wall's mark (chosen) | A state's bytes and `ETag` are the same at either door | One renderer and one approved sheet; an image proxy keeps one picture per state | A Bastion's own mark is not shown |
+| (b) A Bastion's picture with a mark of its own | Two sheets | Tells the doors apart | Twice the pictures to approve and keep |
+
+**Choice:** (a). **Applied in the spec:** R-API-087.
+
+### Q-API-487 · A stale Bastion withholds the green it cannot vouch for
+
+Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 2); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) While the replica's state is stale (R-BAS-111) a clean check of a green class reads **Checked** with the plain shield and a grade S, A or B **N/A · Not checked**; a grade C to E, an overdue check, malware and a verified signature stay (chosen) | Green withheld | A green holds only while the main installation keeps checking against new advisories and signature sets; a signature's verification is a fact of the bytes served | A page shows less while the link is cut |
+| (b) The last state as it was | Nothing withheld | Plain | A green no one vouches for |
+| (c) **not found** while stale | Nothing shown | Says nothing wrong | Also hides findings the reader should see |
+
+**Choice:** (a). **Applied in the spec:** R-API-087.
+
+### Q-API-488 · A snippet names the distributing Bastion's host, else this installation's
+
+Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 2); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The host of a Bastion that distributes the repository, the first chosen with a select **Host** where several do; else this installation's base URL; a Bastion's pages name the Bastion (chosen) | The internet-facing door | Another site reaches it; the load stays on the Bastion (R-BAS-001) | A Bastion whose web interface is off answers **not found** (H-2500) |
+| (b) Always this installation | One host | Plain | The main installation is often not reachable from another site |
+
+**Choice:** (a). **Applied in the spec:** R-API-087.
 
 ### Q-UI-1350 · Used by stands under the dependencies, in their block
 

@@ -11,8 +11,7 @@ function pathOf(url: string): string {
 
 /**
  * The main installation's destinations of a command (R-UI-271, Q-UI-1657): the repository's member `bastions` as every reader reads it
- * (`GET …/repositories/{key}`), each Bastion's listed addresses, and this installation's base URL; and whether the repository is public,
- * where a status badge answers a state (R-API-087). A repository is read once per page and
+ * (`GET …/repositories/{key}`), each Bastion's listed addresses, and this installation's base URL. A repository is read once per page and
  * the page's choice kept while it stands: both are forgotten at the first read on another path, before any panel there offers a choice,
  * so the next page reads a Bastion's new address or its disable again. The read sends no `If-None-Match` and the API answers it
  * `no-store`, so a Bastion's change that leaves the repository's `ETag` alone is still read. A read that failed is not kept: the next
@@ -48,6 +47,6 @@ export class RepositoryDestinationReads extends DestinationReads {
 
   private async load(repository: string): Promise<RepositoryDestinations> {
     const [main, read] = await Promise.all([this.address.baseUrl().catch(() => null), this.repositories.get(repository)]);
-    return { main, bastions: bastionDestinations(read.value.bastions), public: read.value.visibility?.artifacts === 'public' };
+    return { main, bastions: bastionDestinations(read.value.bastions) };
   }
 }

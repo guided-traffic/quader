@@ -608,6 +608,10 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 		httpserver.Problem(w, r, err)
 		return
 	}
+	if err := s.addBadges(ctx, d, &out); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	if format == "ansible" && !strings.HasPrefix(name, "role/") {
 		// The announcement of the documentation is wiki content: absent for a caller who may not read it (R-ANS-036, R-ANS-037). A role a
 		// remote read has no documentation of a collection: its README is its own (formats/ansible.md R-ANS-056).

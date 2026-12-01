@@ -26,6 +26,15 @@ export interface BadgeHost {
   readonly door: 'main' | 'bastion';
 }
 
+/**
+ * A repository that holds what the page shows (`<project>/<key>`), and whether its badges answer a state there: the version's member
+ * `badge`, which the server decides as the badge's address does, for a caller without credentials.
+ */
+export interface BadgeHolder {
+  readonly key: string;
+  readonly badge: boolean;
+}
+
 /** What a badge shows: a package of a format in a repository (`<project>/<key>`), its newest version (`version` null) or a pinned one. */
 export interface BadgeTarget {
   readonly repository: string;
@@ -112,13 +121,11 @@ export function badgeSnippet(host: BadgeHost, target: BadgeTarget, check: BadgeC
 
 /**
  * The hosts a snippet may name for a repository (R-API-087's snippet): the deployments of the Bastions that distribute it, the
- * internet-facing doors another site reaches, in the member's order with one entry per host; where none does, this installation. Null
- * where the main installation's repository is not public, so the panel is absent: a badge there would answer "not found". In the
+ * internet-facing doors another site reaches, in the member's order with one entry per host; where none does, this installation. In the
  * Bastion's application (no destinations) the Bastion itself, on the origin it is served from.
  */
-export function badgeHosts(destinations: RepositoryDestinations | null, origin: string): readonly BadgeHost[] | null {
+export function badgeHosts(destinations: RepositoryDestinations | null, origin: string): readonly BadgeHost[] {
   if (destinations === null) return [{ base: origin.replace(/\/+$/, ''), door: 'bastion' }];
-  if (!destinations.public) return null;
   const seen = new Set<string>();
   const bastions: BadgeHost[] = [];
   for (const d of destinations.bastions) {

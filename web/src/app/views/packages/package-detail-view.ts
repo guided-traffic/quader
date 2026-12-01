@@ -49,6 +49,7 @@ import { clientsOf } from '../../features/setup/clients';
 import { contentShapeOf } from '../repositories/content-shape';
 import { ClientCommandMenu } from './client-command-menu';
 import { StatusBadgeMenu } from './status-badge-menu';
+import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
 
 /**
@@ -125,6 +126,14 @@ export class PackageDetailView {
     loader: ({ params }) => this.api.lookup(params.format, params.name),
   });
   protected readonly pkg = computed(() => valueOf(this.summary));
+  /**
+   * The repositories that hold the package with the newest version's mark of each whose status badges answer a state (R-API-087): the
+   * badge without a version shows the newest.
+   */
+  protected readonly badgeHolders = computed<readonly BadgeHolder[]>(() => {
+    const held = valueOf(this.latest)?.repositories ?? [];
+    return (this.pkg()?.repositories ?? []).map((key) => ({ key, badge: held.find((r) => r.key === key)?.badge ?? false }));
+  });
   /**
    * Every version in the format's order, the highest first, every page while a cursor is set (a page of a list by content may be
    * short or empty, R-API-010): the table sorts, searches and pages it in the browser (Q-UI-452).

@@ -132,8 +132,8 @@ function version(
       publisher: 'ada',
     },
     repositories: [
-      { key: 'web/npm-local', class: 'local', publishedAt: '2026-10-20T09:12:44.512Z', available: true },
-      { key: 'web/npm-all', class: 'virtual', publishedAt: '2026-10-20T09:12:44.512Z', available: true },
+      { key: 'web/npm-local', class: 'local', publishedAt: '2026-10-20T09:12:44.512Z', available: true, badge: false },
+      { key: 'web/npm-all', class: 'virtual', publishedAt: '2026-10-20T09:12:44.512Z', available: true, badge: false },
     ],
     files: [
       {
@@ -199,7 +199,7 @@ function nugetVersion(v: string, over: Partial<FakeVersion> = {}): FakeVersion {
         { targetFramework: 'net462', dependencies: [] },
       ],
     },
-    repositories: [{ key: 'web/nuget-local', class: 'local', publishedAt: '2026-10-25T00:00:00.000Z', available: true }],
+    repositories: [{ key: 'web/nuget-local', class: 'local', publishedAt: '2026-10-25T00:00:00.000Z', available: true, badge: false }],
     files: [
       {
         path: file,
@@ -268,7 +268,7 @@ function ociVersion(tag: string, metadata: Record<string, unknown>, manifestSize
     lastDownloadedAt: null,
     hasReadme: false,
     metadata,
-    repositories: [{ key: 'web/oci-local', class: 'local', publishedAt: '2026-11-05T00:00:00.000Z', available: true }],
+    repositories: [{ key: 'web/oci-local', class: 'local', publishedAt: '2026-11-05T00:00:00.000Z', available: true, badge: false }],
     files: [file(`team/app/_tags/${tag}`)],
     readme: null,
     ...over,
@@ -385,7 +385,7 @@ function debVersion(v: string, metadata: Record<string, unknown>, over: Partial<
     lastDownloadedAt: null,
     hasReadme: false,
     metadata,
-    repositories: [{ key: 'web/deb-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', available: true }],
+    repositories: [{ key: 'web/deb-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', available: true, badge: false }],
     files: [file('amd64'), file('arm64')],
     readme: null,
     ...over,
@@ -482,7 +482,7 @@ function ansibleVersion(v: string, metadata: Record<string, unknown>, over: Part
     lastDownloadedAt: null,
     hasReadme: false,
     metadata,
-    repositories: [{ key: 'web/ansible-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', available: true }],
+    repositories: [{ key: 'web/ansible-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', available: true, badge: false }],
     files: [
       {
         path,
@@ -558,7 +558,7 @@ export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued
       },
       repositoryUrl: 'https://github.com/geerlingguy/ansible-role-pip',
     },
-    repositories: [{ key: 'web/galaxy', class: 'remote', publishedAt: '2026-11-24T00:00:00.000Z', available: true }],
+    repositories: [{ key: 'web/galaxy', class: 'remote', publishedAt: '2026-11-24T00:00:00.000Z', available: true, badge: false }],
     files: [
       {
         path,

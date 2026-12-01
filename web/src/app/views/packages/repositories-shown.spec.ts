@@ -45,7 +45,7 @@ describe('The views of a Bastion that hides its repositories', () => {
     // The package's page: no column Repositories where the versions differ in their holders, no fact, a hint without them.
     const pkg = await packagePage((fake) => {
       const v = fake.versionList.find((x) => x.packageId === 'pkg_01JBQ6V7S3K9' && x.version === '1.3.0')!;
-      v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true }];
+      v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false }];
     });
     const heads = [...pkg.root.querySelectorAll('.pkg-versions thead th')].map((th) => text(th));
     expect(heads).not.toContain('Repositories');
@@ -59,7 +59,7 @@ describe('The views of a Bastion that hides its repositories', () => {
       const v = fake.versionList.find((x) => x.packageId === 'pkg_01JBQ6V7S3K9' && x.version === '1.4.0')!;
       v.repositories = [
         ...v.repositories,
-        { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: false, unavailableReason: 'blocked' },
+        { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: false, unavailableReason: 'blocked', badge: false },
       ];
     });
     expect([...details.root.querySelectorAll('.version-tabs h2')].map((h) => text(h))).not.toContain('Repositories');
@@ -87,7 +87,7 @@ describe('The views of a Bastion that hides its repositories', () => {
     const docs = await versionPage({ format: 'ansible', name: 'acme.tools', version: '1.2.0' }, (fake) => {
       ansibleFixture(fake);
       for (const v of fake.versionList) {
-        if (v.format === 'ansible') v.repositories.push({ key: 'web/ansible-all', class: 'virtual', publishedAt: v.publishedAt, available: true });
+        if (v.format === 'ansible') v.repositories.push({ key: 'web/ansible-all', class: 'virtual', publishedAt: v.publishedAt, available: true, badge: false });
       }
       ansibleDocsFixture(fake, commonFixture({ source: 'upstream' }));
     });

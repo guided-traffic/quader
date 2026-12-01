@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cache"
@@ -192,7 +193,7 @@ func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badge
 	if bs.Store == nil {
 		return nil, unavailable("The status badges")
 	}
-	key, visible, err := s.badgeVisible(r, repo, a)
+	key, visible, err := s.badgeVisible(r.Context(), repo, a)
 	if err != nil || !visible {
 		return nil, err
 	}
@@ -286,12 +287,11 @@ func (s *Server) anonymousAdmitted(ctx context.Context) bool { return s.anonymou
 // badgeVisible decides whether the endpoint's anonymous caller may read what the address names (R-API-087), on the request's index in
 // memory and without a statement: the anonymous gate, the repository's level, a virtual repository and its members, the endpoint's
 // exposure rules over the package's or the file's path. It answers the address's key.
-func (s *Server) badgeVisible(r *http.Request, repo qname.Repo, a badgeAddr) (badgestore.Key, bool, error) {
+func (s *Server) badgeVisible(ctx context.Context, repo qname.Repo, a badgeAddr) (badgestore.Key, bool, error) {
 	ps, err := s.packageServices()
 	if err != nil {
 		return badgestore.Key{}, false, err
 	}
-	ctx := r.Context()
 	if !s.anonymousAdmitted(ctx) {
 		return badgestore.Key{}, false, nil
 	}
@@ -337,6 +337,25 @@ func (s *Server) badgeVisible(r *http.Request, repo qname.Repo, a badgeAddr) (ba
 		}
 	}
 	return key, false, nil
+}
+
+// addBadges marks each repository that holds a version whose status badge answers the version's state (R-API-087, the member `badge`):
+// the badge address's own decision, for the anonymous caller of the door the answer is read from and in memory, so the page offers the
+// panel Badge only where a badge answers and asks nothing of the others. The caller's holder of the request is left aside: the decision
+// is the anonymous caller's, never the reader's. Without the badges' store every member is false, as the address answers 503 then.
+func (s *Server) addBadges(ctx context.Context, d view.VersionDetail, out *gen.PackageVersion) error {
+	if s.o.StatusBadges.Store == nil {
+		return nil
+	}
+	anon := edge.WithAccess(httpserver.WithPrincipal(ctx, httpserver.AnonymousPrincipal()), nil)
+	for i, r := range d.Repositories {
+		_, ok, err := s.badgeVisible(anon, r.Repo, badgeAddr{pkg: d.Name, version: d.Version})
+		if err != nil {
+			return err
+		}
+		out.Repositories[i].Badge = ok
+	}
+	return nil
 }
 
 // liveBadge reads an address's states as the anonymous caller's reads answer them now: none for an address that names nothing it may

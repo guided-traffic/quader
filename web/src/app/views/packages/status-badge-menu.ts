@@ -4,18 +4,13 @@ import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, resource, signal, viewChild } from '@angular/core';
 import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { AddressField } from '../../shared/address-field';
+import { Loading } from '../../shared/ui/loading';
 import { TabGroup, TabPage } from '../../shared/ui/tabs';
 import { MARGIN, POSITIONS, placePanel } from './client-command-menu';
 import { DESTINATIONS } from './destinations';
-import { BADGE_CHECKS, BadgeCheck, BadgeHost, BadgeTarget, SnippetForm, badgeHosts, badgeSnippet, previewAddress } from './status-badges';
+import { BADGE_CHECKS, BadgeCheck, BadgeHolder, BadgeHost, BadgeTarget, SnippetForm, badgeHosts, badgeSnippet, previewAddress } from './status-badges';
 
 let nextId = 0;
-
-/** A repository the badge may name, with the hosts its snippet may name. */
-interface Offered {
-  readonly repository: string;
-  readonly hosts: readonly BadgeHost[];
-}
 
 /**
  * The panel **Badge** of a public package's page and of a version's (api-and-ui.md R-API-087's snippet): a button beside the commands'
@@ -23,15 +18,17 @@ interface Offered {
  * are now and, a tab each for Markdown and HTML, the snippet of each to copy in the product's copyable field (`<quader-address-field>`),
  * the picture wrapped in a link to the package's page. Its version is the page's where the page's address names one, else the newest.
  *
- * Offered only where a badge answers a state: a repository whose artifacts are public at the main installation, and at a Bastion what it
- * distributes; for anything else there is no button. The snippet names the Bastion's host where a Bastion distributes the repository (the
- * internet-facing door another site reaches), else this installation's; a select **Host** stands where several do, the first chosen, and
- * a select **Repository** where several public repositories hold the package. The preview loads each picture from the door that serves
- * the page, which draws a state as every door does.
+ * Offered only where a badge answers a state: at the main installation a repository the version's answer marks `badge` (the server's
+ * decision of the badge's address, so the page asks nothing of a repository whose badge reads "not found"), at a Bastion every one it
+ * shows; for anything else there is no button. The snippet names the Bastion's host where a Bastion distributes the repository (the
+ * internet-facing door another site reaches), else this installation's, from the chosen repository's one read of its destinations, made
+ * when the panel opens; a select **Host** stands where several do, the first chosen, and a select **Repository** where several
+ * repositories offer the badges. The preview loads each picture from the door that serves the page, which draws a state as every door
+ * does.
  */
 @Component({
   selector: 'quader-status-badge-menu',
-  imports: [AddressField, CdkOverlayOrigin, CdkConnectedOverlay, CdkTrapFocus, TabGroup, TabPage],
+  imports: [AddressField, CdkOverlayOrigin, CdkConnectedOverlay, CdkTrapFocus, Loading, TabGroup, TabPage],
   template: `
     @if (chosen(); as c) {
       <span cdkOverlayOrigin #origin="cdkOverlayOrigin">
@@ -63,27 +60,29 @@ interface Offered {
         (overlayKeydown)="keydown($event)"
       >
         <div #panel class="menu badge-panel" role="dialog" tabindex="-1" [id]="panelId" [attr.aria-label]="panelLabel()" cdkTrapFocus>
-          @if ((repositoriesShown() && offered().length > 1) || c.hosts.length > 1) {
+          @if ((repositoriesShown() && offered().length > 1) || (hosts()?.length ?? 0) > 1) {
             <div class="badge-selects">
               @if (repositoriesShown() && offered().length > 1) {
                 <label class="badge-select">
                   <span i18n="@@pkg.install.repository">Repository</span>
                   <select class="select-input" (change)="pickRepository($event)">
-                    @for (o of offered(); track o.repository) {
-                      <option [value]="o.repository" [selected]="o.repository === c.repository" translate="no">{{ o.repository }}</option>
+                    @for (o of offered(); track o) {
+                      <option [value]="o" [selected]="o === c" translate="no">{{ o }}</option>
                     }
                   </select>
                 </label>
               }
-              @if (c.hosts.length > 1) {
-                <label class="badge-select">
-                  <span i18n="@@pkg.status-badges.host">Host</span>
-                  <select class="select-input" (change)="pickHost($event)">
-                    @for (h of c.hosts; track h.base; let i = $index) {
-                      <option [value]="i" [selected]="i === hostIndex()" translate="no">{{ hostName(h) }}</option>
-                    }
-                  </select>
-                </label>
+              @if (hosts(); as hs) {
+                @if (hs.length > 1) {
+                  <label class="badge-select">
+                    <span i18n="@@pkg.status-badges.host">Host</span>
+                    <select class="select-input" (change)="pickHost($event)">
+                      @for (h of hs; track h.base; let i = $index) {
+                        <option [value]="i" [selected]="i === hostIndex()" translate="no">{{ hostName(h) }}</option>
+                      }
+                    </select>
+                  </label>
+                }
               }
             </div>
           }
@@ -93,15 +92,20 @@ interface Offered {
                 <ul class="badge-list">
                   @for (check of checks; track check) {
                     <li class="badge-row">
-                      <img class="badge-preview" [src]="preview(c.repository, check)" [alt]="checkLabel(check)" height="20" />
-                      <quader-address-field
-                        [value]="snippet(c, check, f.form)"
-                        [label]="fieldLabel(check, f.label)"
-                        [copyLabel]="copyLabel(check, f.label)"
-                      />
+                      <img class="badge-preview" [src]="preview(c, check)" [alt]="checkLabel(check)" height="20" />
+                      @if (hosts(); as hs) {
+                        <quader-address-field
+                          [value]="snippet(c, hs, check, f.form)"
+                          [label]="fieldLabel(check, f.label)"
+                          [copyLabel]="copyLabel(check, f.label)"
+                        />
+                      }
                     </li>
                   }
                 </ul>
+                @if (!hosts()) {
+                  <quader-loading i18n="@@pkg.status-badges.loading">Loading the snippets.</quader-loading>
+                }
               </quader-tab>
             }
           </quader-tab-group>
@@ -189,8 +193,8 @@ export class StatusBadgeMenu {
   readonly name = input.required<string>();
   /** The version the page's address names; null for the newest, which the badge follows as new versions arrive. */
   readonly version = input<string | null>(null);
-  /** The repositories that hold the package or version, the one a client takes first first (`<project>/<key>`). */
-  readonly repositories = input.required<readonly string[]>();
+  /** The repositories that hold the package or version, the one a client takes first first, each with the answer's mark `badge`. */
+  readonly repositories = input.required<readonly BadgeHolder[]>();
 
   protected readonly positions = POSITIONS;
   protected readonly margin = MARGIN;
@@ -208,26 +212,41 @@ export class StatusBadgeMenu {
   private readonly destinationReads = inject(DESTINATIONS);
   private readonly pageOrigin = inject(DOCUMENT).location.origin;
 
-  /** The repositories a badge answers a state for, each with its hosts: read with the page, so the button stands only where it works. */
-  private readonly read = resource({
-    params: () => ({ repositories: this.repositories() }),
-    loader: async ({ params }): Promise<Offered[]> => {
-      const reads = this.destinationReads;
-      const hosts = await Promise.all(
-        params.repositories.map((r) => (reads ? reads.of(r).then((d) => badgeHosts(d, this.pageOrigin)).catch(() => null) : badgeHosts(null, this.pageOrigin))),
-      );
-      return params.repositories.flatMap((repository, i) => {
-        const h = hosts[i];
-        return h ? [{ repository, hosts: h }] : [];
-      });
-    },
-  });
-  protected readonly offered = computed<readonly Offered[]>(() => (this.read.hasValue() ? this.read.value() : []));
+  /**
+   * The repositories a badge answers a state for (`<project>/<key>`): at the main installation the ones the answer marks, at a Bastion
+   * every one it shows. Known with the page, without a read: the button stands only where it works.
+   */
+  protected readonly offered = computed<readonly string[]>(
+    () => this.repositories().flatMap((r) => (r.badge || !this.destinationReads ? [r.key] : [])),
+    { equal: (a, b) => a.length === b.length && a.every((k, i) => k === b[i]) },
+  );
   /** The picked repository; null: the first offered. */
   private readonly pickedRepository = signal<string | null>(null);
-  protected readonly chosen = computed<Offered | null>(() => {
+  protected readonly chosen = computed<string | null>(() => {
     const all = this.offered();
-    return all.find((o) => o.repository === this.pickedRepository()) ?? all[0] ?? null;
+    return all.find((r) => r === this.pickedRepository()) ?? all[0] ?? null;
+  });
+  /** Whether the panel has opened once: the chosen repository's destinations are read from then on, never with the page. */
+  private readonly wasOpened = signal(false);
+  /**
+   * The hosts of the chosen repository at the main installation: its one read of the destinations (the read **From** shares), made once
+   * the panel opened. A read that failed names this installation, where the badge answers.
+   */
+  private readonly hostsRead = resource({
+    params: () => {
+      const repository = this.chosen();
+      return this.destinationReads && this.wasOpened() && repository ? { repository } : undefined;
+    },
+    loader: ({ params }) =>
+      this.destinationReads!.of(params.repository).then(
+        (d) => badgeHosts(d, this.pageOrigin),
+        (): readonly BadgeHost[] => [{ base: this.pageOrigin, door: 'main' }],
+      ),
+  });
+  /** The hosts a snippet may name; null while they are read. In the Bastion's application the Bastion itself. */
+  protected readonly hosts = computed<readonly BadgeHost[] | null>(() => {
+    if (!this.destinationReads) return badgeHosts(null, this.pageOrigin);
+    return this.hostsRead.hasValue() ? this.hostsRead.value() : null;
   });
   /** The picked host of the chosen repository, the first by default and again when the repository changes. */
   protected readonly hostIndex = linkedSignal(() => {
@@ -257,9 +276,9 @@ export class StatusBadgeMenu {
     return previewAddress(this.door(), this.target(repository), check);
   }
 
-  protected snippet(c: Offered, check: BadgeCheck, form: SnippetForm): string {
-    const host = c.hosts[this.hostIndex()] ?? c.hosts[0]!;
-    return badgeSnippet(host, this.target(c.repository), check, form);
+  protected snippet(repository: string, hosts: readonly BadgeHost[], check: BadgeCheck, form: SnippetForm): string {
+    const host = hosts[this.hostIndex()] ?? hosts[0]!;
+    return badgeSnippet(host, this.target(repository), check, form);
   }
 
   protected hostName(h: BadgeHost): string {
@@ -302,6 +321,7 @@ export class StatusBadgeMenu {
       this.close(true);
       return;
     }
+    this.wasOpened.set(true);
     this.open.set(true);
   }
 

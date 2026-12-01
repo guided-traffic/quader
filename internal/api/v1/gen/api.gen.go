@@ -16829,7 +16829,10 @@ type PackageVersionList struct {
 // PackageVersionRepository defines model for PackageVersionRepository.
 type PackageVersionRepository struct {
 	// Available A client gets the version through this repository. False where the repository is disabled, where it is a remote repository whose delivery rules do not deliver the version (remote-curation.md R-CUR-014, Q-CUR-26: stored, listed and not delivered), and where it is a virtual repository whose members that hold and deliver the version are all disabled, since a virtual repository leaves a disabled member out (R-REPO-019): the version page offers no install command and no download through it (Q-UI-965).
-	Available   bool                          `json:"available"`
+	Available bool `json:"available"`
+
+	// Badge This repository's status badges of the version answer its state (R-API-087): a caller without credentials at the door the answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate, the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these; false while the badges are unavailable.
+	Badge       bool                          `json:"badge"`
 	Class       PackageVersionRepositoryClass `json:"class"`
 	Key         string                        `json:"key"`
 	PublishedAt time.Time                     `json:"publishedAt"`

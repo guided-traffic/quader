@@ -99,6 +99,7 @@ func (w *heldWrites) RefuseWrite(context.Context) error {
 // live read that finds only the package "fresh" (the real one sends 28 statements; here each read counts once).
 type badgeFixture struct {
 	h        http.Handler
+	srv      *Server
 	store    *countingStore
 	caches   *cache.Registry
 	refusals *cache.Cache[badgestore.Key, struct{}]
@@ -161,6 +162,7 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 		}, nil
 	}
 	srv.Register(router)
+	f.srv = srv
 	res, err := httpserver.NewResolver(nil, "https://quader.example.com", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -431,5 +433,66 @@ func TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt(t *testing.T)
 	f.get(fresh)
 	if ins, live := f.store.inserts.Load(), f.live.Load(); ins != 1 || live != 3 {
 		t.Fatalf("after maintenance: %d rows written, %d live reads, want 1 and 3", ins, live)
+	}
+}
+
+// readerScoper lets a signed-in reader read the private repository too, and records whether each scope was asked for the anonymous caller.
+type readerScoper struct {
+	badgeScoper
+	asked *[]bool
+}
+
+func (b readerScoper) ReadScopeOn(ctx context.Context, idx *authz.Index, sub authz.Subject, addressed qname.Repo, members []qname.Repo) (authz.ReadScope, error) {
+	*b.asked = append(*b.asked, sub.Anonymous)
+	if !sub.Anonymous {
+		return badgeScope{public: append(slices.Clone(b.scope.public), "it/npm-local"), hidden: b.scope.hidden}, nil
+	}
+	return b.badgeScoper.ReadScopeOn(ctx, idx, sub, addressed, members)
+}
+
+// TestR_API_087_TheVersionMarksTheRepositoriesWhoseBadgeAnswers: the version's answer marks a holder `badge` exactly where the badge's
+// address answers a state, decided for the anonymous caller although a signed-in reader asks (the private repository she reads is not
+// marked), so the page asks nothing of a repository whose badge reads "not found"; no holder is marked while the endpoint admits no
+// anonymous request or the badges have no store. Microseconds, no read.
+func TestR_API_087_TheVersionMarksTheRepositoriesWhoseBadgeAnswers(t *testing.T) {
+	f := newBadgeFixture(t)
+	var asked []bool
+	ps := f.srv.o.Packages
+	ps.Scoper = readerScoper{badgeScoper{badgeScope{public: []string{"it/npm-pub", "it/files"}, hidden: "secret"}}, &asked}
+	f.srv.o.Packages = ps
+	reader := httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "alice"}
+	ctx := httpserver.WithPrincipal(context.Background(), reader)
+	marks := func(name string) []bool {
+		t.Helper()
+		d := view.VersionDetail{Name: name, Version: "1.0.0", Repositories: []view.RepositoryEntry{
+			{Repo: qr("npm-pub"), Class: "local"}, {Repo: qr("npm-local"), Class: "local"}, {Repo: qr("nope"), Class: "local"},
+		}}
+		out := versionOf("https://quader.example.com", d)
+		if err := f.srv.addBadges(ctx, d, &out); err != nil {
+			t.Fatal(err)
+		}
+		got := make([]bool, len(out.Repositories))
+		for i, r := range out.Repositories {
+			got[i] = r.Badge
+		}
+		return got
+	}
+	if got := marks("left-pad"); !slices.Equal(got, []bool{true, false, false}) {
+		t.Errorf("left-pad: badge %v, want only the public repository", got)
+	}
+	if slices.Contains(asked, false) {
+		t.Errorf("a scope was asked for the signed-in reader: %v", asked)
+	}
+	if got := marks("secret"); slices.Contains(got, true) {
+		t.Errorf("a hidden package is marked: %v", got)
+	}
+	f.gateOff.Store(true)
+	if got := marks("left-pad"); slices.Contains(got, true) {
+		t.Errorf("an endpoint without public content marks %v", got)
+	}
+	f.gateOff.Store(false)
+	f.srv.o.StatusBadges.Store = nil
+	if got := marks("left-pad"); slices.Contains(got, true) {
+		t.Errorf("without the badges' store: %v", got)
 	}
 }

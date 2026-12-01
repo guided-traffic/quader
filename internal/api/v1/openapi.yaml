@@ -12297,8 +12297,8 @@ paths:
                   unpackedSize: 204800
                   publisher: ada
                 repositories:
-                  - {key: npm-local, class: local, publishedAt: "2026-10-20T09:12:44.512Z", available: true}
-                  - {key: npm-all, class: virtual, publishedAt: "2026-10-20T09:12:44.512Z", available: true}
+                  - {key: npm-local, class: local, publishedAt: "2026-10-20T09:12:44.512Z", available: true, badge: true}
+                  - {key: npm-all, class: virtual, publishedAt: "2026-10-20T09:12:44.512Z", available: true, badge: true}
                 files:
                   - path: "@team-a/ui/-/ui-1.4.0.tgz"
                     sizeBytes: 48213
@@ -31367,7 +31367,7 @@ components:
           type: [string, "null"]
     PackageVersionRepository:
       type: object
-      required: [key, class, publishedAt, available]
+      required: [key, class, publishedAt, available, badge]
       properties:
         key:
           type: string
@@ -31393,6 +31393,13 @@ components:
             only what is allowed and no rule allows it (R-CUR-014), or the version lies outside the range of versions of the package's
             allow (R-CUR-026). Absent where the repository delivers it or `available` is false
             for another reason.
+        badge:
+          type: boolean
+          description: >-
+            This repository's status badges of the version answer its state (R-API-087): a caller without credentials at the door the
+            answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate,
+            the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these;
+            false while the badges are unavailable.
     PackageFile:
       type: object
       required: [path, sizeBytes, sha256, downloadUrl, contentUrl]

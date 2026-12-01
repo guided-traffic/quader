@@ -4631,6 +4631,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+                /** @description The check and the form, `<check>.svg` for the picture and `<check>.json` for the badge service's endpoint document. */
+                badge: "vulnerabilities.svg" | "vulnerabilities.json" | "malware.svg" | "malware.json" | "signature.svg" | "signature.json";
+            };
+            cookie?: never;
+        };
+        /**
+         * A public package's status badge
+         * @description The state of one check of a public package as a picture another site embeds (a project's README) or as the badge service's
+         *     endpoint document (`{"schemaVersion":1,"label","message","color"}`), R-API-087. `package` names the package as its format stores
+         *     it (`@team-a/ui`, `portal/web`, a NuGet ID in any casing, `role/<id>`), `path` a generic repository's file; `version` pins a
+         *     version, without it the newest visible version in the repository (R-API-029's `latestVersion`). Exactly one of `package` and
+         *     `path`; any other parameter is `400`. The picture names no package, version or repository: two packages in the same state have the
+         *     same bytes.
+         *
+         *     The address answers as the anonymous caller of the endpoint, always: a presented session cookie or token is ignored, not
+         *     checked. An unknown repository, package, version or file, one that is not public, one an exposure rule hides and an endpoint
+         *     without public content answer the same `200` with the picture **not found**, the same headers and the same `ETag`; an endpoint
+         *     that admits no request without a credential answers `401` to every caller. The answer may be loaded by any site
+         *     (`Cross-Origin-Resource-Policy: cross-origin`, `Access-Control-Allow-Origin: *`, never credentials), is cacheable
+         *     (`Cache-Control: public, max-age=300`; the **not found** picture `max-age=60`), and answers `304` to its `ETag`. A request
+         *     renders nothing: it reads the kept picture from the replica's memory, after a change one row.
+         */
+        get: operations["getStatusBadge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate": {
         parameters: {
             query?: never;
@@ -14055,6 +14095,19 @@ export interface components {
             deprecation?: components["schemas"]["PackageDeprecation"];
         };
         /**
+         * @description A status badge as the badge service's endpoint document (R-API-087): the check's name, the state's words as the picture says them
+         *     and the state's colour as six hexadecimal digits (a grade's fill, the tone of the state's symbol, the text colour for a neutral
+         *     state).
+         */
+        StatusBadgeDocument: {
+            /** @enum {integer} */
+            schemaVersion: 1;
+            /** @enum {string} */
+            label: "Vulnerabilities" | "Malware scan" | "Signature";
+            message: string;
+            color: string;
+        };
+        /**
          * @description A deprecation as the package's format records it (R-API-085): what the publisher, or the upstream of a remote repository, said
          *     is no longer to be used. A member the format does not carry is absent.
          */
@@ -14201,6 +14254,8 @@ export interface components {
              * @enum {string}
              */
             unavailableReason?: "blocked" | "notAllowed" | "outsideRange";
+            /** @description This repository's status badges of the version answer its state (R-API-087): a caller without credentials at the door the answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate, the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these; false while the badges are unavailable. */
+            badge: boolean;
         };
         PackageFile: {
             /** @description The path of the file item in the repository that holds it. */
@@ -30965,13 +31020,15 @@ export interface operations {
                      *           "key": "npm-local",
                      *           "class": "local",
                      *           "publishedAt": "2026-10-20T09:12:44.512Z",
-                     *           "available": true
+                     *           "available": true,
+                     *           "badge": true
                      *         },
                      *         {
                      *           "key": "npm-all",
                      *           "class": "virtual",
                      *           "publishedAt": "2026-10-20T09:12:44.512Z",
-                     *           "available": true
+                     *           "available": true,
+                     *           "badge": true
                      *         }
                      *       ],
                      *       "files": [
@@ -31612,6 +31669,56 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getStatusBadge: {
+        parameters: {
+            query?: {
+                package?: string;
+                version?: string;
+                path?: string;
+            };
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+                /** @description The check and the form, `<check>.svg` for the picture and `<check>.json` for the badge service's endpoint document. */
+                badge: "vulnerabilities.svg" | "vulnerabilities.json" | "malware.svg" | "malware.json" | "signature.svg" | "signature.json";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The badge. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                    /**
+                     * @example {
+                     *       "schemaVersion": 1,
+                     *       "label": "Vulnerabilities",
+                     *       "message": "C · 120 High",
+                     *       "color": "e9ac4b"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["StatusBadgeDocument"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
