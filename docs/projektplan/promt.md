@@ -1131,6 +1131,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       hand a principal more (group members, a user's groups, a user's or group's change, enabling an account, a repository
       account's change, a project's creation with its Owners) carry the recent-sign-in mark; a test walks the API's document
       and fails for a widening write without it. Integration areas `identity` and `conventions` run on the merged tree.
+    - 7, the Ansible documentation's prose converter scanned an unclosed macro to the end for every macro (about 15 s of CPU
+      per crafted entry and read): one pass pairs the parentheses, output byte-identical (6 million random inputs compared),
+      and the sanitized prose is kept in the renderings' cache. The builder found the changelog's converter quadratic as
+      well (71 s of a publish request at 48,000 categories, now 71 ms). Integration areas `ansiblelocal`, `ansibleremote`,
+      `ansiblevirtual` run on the merged tree.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
