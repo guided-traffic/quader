@@ -329,7 +329,7 @@ Actions ([authorization.md](../authorization.md) R-AUTHZ-007 gains the Ansible t
 |---|---|---|
 | Discovery, collection, version list, version, download, import task read | `read` | the package and the version path (R-AUTHZ-005); on a virtual repository the member reads (R-AUTHZ-009) |
 | `POST v3/artifacts/collections/` | `deploy` | the package `<ns>.<name>` and the archive path (R-AUTHZ-005), ownership of the name (R-AUTHZ-018), the shadowing check of a first publish (R-REPO-048) |
-| Role lookup, role versions, role archive | `read` | the repository; role documents carry no package name that a grant can name (R-ANS-020) |
+| Role lookup, role versions, role archive | `read` | the repository; the versions and the archive the role's package `role/<id>`; each role of a lookup as a search hit, by that package (R-ANS-020, Q-ANS-36) |
 | Publish of the archive as a raw body (`curl --data-binary`) | `deploy` | as the publish |
 | Removal of a version (management API and package screens) | `delete` | R-ANS-012 |
 
@@ -812,7 +812,8 @@ serves the three role operations of the client, in the `v1` shape:
 - **Names** ([Q-ANS-36](#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)). A role document has no `<ns>.<name>` package. The version pages and the archives of a role are classified as
   metadata and artifacts of the package `role/<id>`, which no collection can have, and the format's name rule takes that name: the URL map of
   the archive, the include and exclude patterns of the repository, the delivery rules, the grants and the shadowing check treat a role
-  like any package. The lookup document and a role search name no role's package; the content document of a role is metadata of its
+  like any package. The lookup document and a role search have no package; each role of their answer is kept only where the delivery rules
+  and the caller's read of its package admit it, and the count names the roles kept; the content document of a role is metadata of its
   package. The screens show the package by its display name `<owner>.<name>` and say which name the rules see (R-ANS-056).
 - **What a remote keeps of a role** (R-ANS-056). The fill of a lookup records the facts of its roles (owner, name, description, tags,
   repository, download count, commit), the fill of a role archive records the package `role/<id>` and the version, as a cached
@@ -3059,8 +3060,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) A classification without a package for roles | A role is decided by paths alone | Nothing to name | The URL map records only paths of the document's own package, so no role archive could be fetched (`OwnPath`) |
 
 **Choice:** (a). **Rationale:** (b) cannot work: the engine records a URL-map row only when the document and the archive classify under the
-same non-empty package. The name has no slash-free form, so it cannot collide with a collection (`<ns>.<name>`). The lookup document names no
-role and has no package. Include and exclude patterns of a remote match `role/<id>` (the format's pattern subject is the name), so an
+same non-empty package. The name has no slash-free form, so it cannot collide with a collection (`<ns>.<name>`). The lookup document has no
+package; each role of its answer is decided by its package, as a search hit is. Include and exclude patterns of a remote match `role/<id>` (the format's pattern subject is the name), so an
 operator who limits a remote to `acme.*` also hides every role ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)). Revisit when
 an operator needs to select roles by owner and name: the lookup then has to be stored per role.
 

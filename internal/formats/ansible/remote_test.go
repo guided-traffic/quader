@@ -259,7 +259,7 @@ func TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheReposit
 func TestR_ANS_020_ALookupKeepsTheRolesFieldsAndNamesTheRepositoryAsTheirAddress(t *testing.T) {
 	doc := []byte(`{"count":1,"next":null,"previous":null,"results":[{"id":16,"url":"/api/v1/roles/16/","related":{"versions":"/api/v1/roles/16/versions/"},` +
 		`"github_user":"geerlingguy","summary_fields":{"tags":["x"]}},{"id":"bad","url":"/api/v1/roles/x/"}]}`)
-	out, err := renderRoleLookup(doc, "https://quader.example/api/ansible/p/r/", "geerlingguy", "pip")
+	out, err := renderRoleLookup(doc, "https://quader.example/api/ansible/p/r/", "geerlingguy", "pip", keepEveryRole)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func TestR_ANS_020_ALookupKeepsTheRolesFieldsAndNamesTheRepositoryAsTheirAddress
 		string(r["github_user"]) != `"geerlingguy"` || !strings.Contains(string(r["summary_fields"]), "tags") {
 		t.Errorf("role %v", r)
 	}
-	if _, err := renderRoleLookup([]byte(`[1]`), "https://t/", "a", "b"); err == nil {
+	if _, err := renderRoleLookup([]byte(`[1]`), "https://t/", "a", "b", keepEveryRole); err == nil {
 		t.Error("a lookup that is no object was accepted")
 	}
 }

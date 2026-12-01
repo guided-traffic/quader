@@ -275,8 +275,11 @@ func docsAddress(rc formats.RemoteContext, hosts []string, doc []byte, t target)
 	return u.String(), true
 }
 
+// keepEveryRole keeps every role of a lookup whose reading has no caller: the check of a fetched document and the rewrite of the kit.
+func keepEveryRole(string) bool { return true }
+
 func checkRoleLookup(doc []byte) error {
-	_, err := renderRoleLookup(doc, "https://quader.invalid/", "o", "n")
+	_, err := renderRoleLookup(doc, "https://quader.invalid/", "o", "n", keepEveryRole)
 	return err
 }
 
@@ -431,7 +434,8 @@ func (a remoteAdapter) Rewrite(_ context.Context, rc formats.RemoteContext, p fo
 		// screens render it (remoteDocs, R-ANS-056), never this document as it came.
 		return nil, missing()
 	case kindRoleLookup:
-		return renderRoleLookup(doc, repo, "", "")
+		// No caller here: the request path decides each role for its caller (remoteRoleFind).
+		return renderRoleLookup(doc, repo, "", "", keepEveryRole)
 	case kindRoleVersions:
 		return renderRoleVersions(doc, t.roleID, repo, func(u string) bool { return roleHostAllowed(hosts, u) }, repo)
 	}

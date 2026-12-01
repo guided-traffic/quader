@@ -137,8 +137,8 @@ func (f *Format) remoteRoleSearch(ctx context.Context, rq *formats.Request, w ht
 	return err
 }
 
-// roleSearchKeep decides a hit by its role's package (Q-ANS-36): the repository's include and exclude patterns, its delivery rules (a
-// role they refuse whole is not listed, as a role install of it is refused), and the caller's read of the package.
+// roleSearchKeep decides a role of a search or a lookup by its role's package (Q-ANS-36): the repository's include and exclude patterns,
+// its delivery rules (a role they refuse whole is not listed, as a role install of it is refused), and the caller's read of the package.
 func (f *Format) roleSearchKeep(ctx context.Context, rq *formats.Request) (func(pkg string) bool, error) {
 	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
 	if err != nil {
@@ -197,15 +197,7 @@ func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg 
 		}
 		kept = append(kept, r)
 	}
-	var count int
-	if json.Unmarshal(page["count"], &count) == nil {
-		count = max(count-(len(results)-len(kept)), len(kept))
-		if len(kept) == 0 {
-			// ansible-galaxy lists the hits of a count above zero and fails on an empty page (max of no names): a page left empty says none.
-			count = 0
-		}
-		page["count"] = json.RawMessage(strconv.Itoa(count))
-	}
+	keptCount(page, len(results), len(kept))
 	extra := url.Values{}
 	for k, v := range params {
 		if k != "page" && k != "page_size" {
@@ -217,6 +209,20 @@ func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg 
 		size = n
 	}
 	return renderRolePage(page, kept, repo, "v1/search/roles/", extra, size)
+}
+
+// keptCount lowers a page's count by the roles left out of it, to 0 when none is kept.
+func keptCount(page map[string]json.RawMessage, results, kept int) {
+	var count int
+	if json.Unmarshal(page["count"], &count) != nil {
+		return
+	}
+	count = max(count-(results-kept), kept)
+	if kept == 0 {
+		// ansible-galaxy lists the hits of a count above zero and fails on an empty page (max of no names): a page left empty says none.
+		count = 0
+	}
+	page["count"] = json.RawMessage(strconv.Itoa(count))
 }
 
 // roleSearchDefaultSize is the page size a link names when the client asked for none (the public Galaxy's default).

@@ -129,8 +129,9 @@ only. A role that is excluded answers 404 like any package that is not admitted.
 Revised on 2026-11-25 ([R-ANS-056](../spec/formats/ansible.md#r-ans-056--a-role-read-through-a-remote-reads-like-a-role-and-role-search-passes-through)):
 the id is no longer hidden. The page of a role says that the rules, the patterns and the grants see it as `role/<id>`, the refusal of a rule
 names it, and the tab Upstream looks the role up by it and offers its switch ([Q-ANS-115](../spec/formats/ansible.md#q-ans-115--a-role-is-looked-up-in-the-tab-upstream-by-the-name-the-rules-see)).
-What stays: a pattern or a rule by owner (`geerlingguy.*`) cannot be written, and a role search or a lookup is answered whole by a virtual
-repository's first answering member, whose own patterns decide the hits; the virtual repository's own patterns do not see a role.
+What stays: a pattern or a rule by owner (`geerlingguy.*`) cannot be written, and a role search or a lookup of a virtual repository is the
+answer of its first member with a role left, whose own rules and the caller's read of it decide each role; the virtual repository's own
+patterns do not see a role.
 
 ### H-857 · A republished version whose archive was evicted is trusted at its new digest
 

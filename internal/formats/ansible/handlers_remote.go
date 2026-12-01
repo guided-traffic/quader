@@ -456,12 +456,21 @@ func (f *Format) remoteRoleFind(ctx context.Context, rq *formats.Request, w http
 	if err != nil {
 		return err
 	}
-	return remoteReply(rq, w, etag(rq, "role-lookup", hexSum(doc.Digest), owner, name), doc.Status.Header, func() ([]byte, error) {
-		raw, err := doc.Bytes(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return renderRoleLookup(raw, rq.Host.Links(rq).Registry(servingName(rq)), owner, name)
+	raw, err := doc.Bytes(ctx)
+	if err != nil {
+		return err
+	}
+	// Each role is decided as a search hit is (Q-ANS-36), so the answer depends on the caller and the rules: its tag is its rendering's.
+	keep, err := f.roleSearchKeep(ctx, rq)
+	if err != nil {
+		return err
+	}
+	body, err := renderRoleLookup(raw, rq.Host.Links(rq).Registry(servingName(rq)), owner, name, keep)
+	if err != nil {
+		return err
+	}
+	return remoteReply(rq, w, etag(rq, "role-lookup", hexSum(sha256.Sum256(body)), owner, name), doc.Status.Header, func() ([]byte, error) {
+		return body, nil
 	})
 }
 

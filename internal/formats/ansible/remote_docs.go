@@ -236,10 +236,10 @@ func renderRolePage(doc map[string]json.RawMessage, results []map[string]json.Ra
 	return json.Marshal(out)
 }
 
-// renderRoleLookup renders a role lookup for the repository whose URL is repo: the roles as the upstream sent them, their own
-// addresses (url, related) on the repository's routes, the links of the page on the repository's routes. Every other member passes
-// unchanged (R-ANS-020).
-func renderRoleLookup(doc []byte, repo string, owner, name string) ([]byte, error) {
+// renderRoleLookup renders a role lookup for the repository whose URL is repo: the roles keep decides on, as the upstream sent them,
+// with their own addresses (url, related) on the repository's routes, the count less the roles left out, the links of the page on the
+// repository's routes. Every other member passes unchanged (R-ANS-020, Q-ANS-36).
+func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg string) bool) ([]byte, error) {
 	var page map[string]json.RawMessage
 	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil || page == nil {
 		return nil, invalidDocument("a role lookup", "it is not a JSON object")
@@ -257,6 +257,9 @@ func renderRoleLookup(doc []byte, repo string, owner, name string) ([]byte, erro
 			continue // a role without a usable id cannot be addressed
 		}
 		sid := strconv.FormatInt(id, 10)
+		if !keep(RolePackage(sid)) {
+			continue
+		}
 		r["url"] = rawString(repo + "v1/roles/" + sid + "/")
 		if raw, ok := r["related"]; ok {
 			var rel map[string]string
@@ -269,6 +272,7 @@ func renderRoleLookup(doc []byte, repo string, owner, name string) ([]byte, erro
 		}
 		kept = append(kept, r)
 	}
+	keptCount(page, len(results), len(kept))
 	q := url.Values{}
 	if owner != "" {
 		q.Set("owner__username", owner)
