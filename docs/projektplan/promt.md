@@ -836,6 +836,44 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **The release of the collation check is cut (11:05);** its run's other jobs and the installation are read when they end.
   - **Started (11:08):** the case folding (`.dev/briefs/case-fold.md`, base `a42950d61`). Four builders run: the status
     pictures 1, the path patterns, the unlisted repository, the case folding.
+  - **Landed and pushed at 11:31: the status pictures, package 1** (three commits, `85fd00249` at the head; two of the type
+    `feat`). The signal `vuln_findings`: the research was right, the builder's first test failed on the base, and a changed
+    finding now reaches a Bastion's pages within seconds (R-VULN-054). The renderer `internal/statusbadge` and the address of
+    the main installation (R-API-087, migration 00170, the security page `status-badges.md` with H-2491 to H-2497).
+    **Compared before the landing, by the development agent:** the 21 pictures of the committed sheet with the sheet the owner
+    approved, picture by picture: identical bytes; a test holds the renderer to them, and two guards hold the words and
+    glyphs to the web's own. Landing gates on main each exit 0; the builder ran the web's tests and the area `querybudget`.
+    **Where it differs from what the owner saw:** N/A says the public words of Q-VULN-280 ("N/A · Not checked yet"), not
+    "Queued", which only a signed-in user sees; a waiting malware check always says **Unchecked** with the hourglass, so a
+    foreign page learns nothing about the installation's scanners. **Measured:** a kept picture is answered in 21 µs with no
+    statement; after a change one statement; **an address's first request reads the package live (28 statements)** and an
+    unknown name does so every time (H-2491, H-2492): package 2 keeps the refusal too.
+  - **The owner's instance 1 of the UI profile is recreated** (his go at 11:20; up again at 11:43): its database is `C` and `C`,
+    the render seed is in (44 repositories, 133 packages, 16 principals), the backend answers on 19080, the dev server on 4200,
+    the scanners run. **A mistake of the development agent on the way:** it landed the status pictures into the checkout while
+    the instance's backend was building from it, and that build failed; the seed's own backend carried the seeding, and the
+    backend was started again from the settled checkout. Kept from it: nothing is landed into the main checkout while a build
+    of the UI profile runs from it. Not recreated yet: the instances 2 to 8 of builders (each recreates its own when it next
+    starts it) and the integration stacks 1 to 3, on which every test passes as it is.
+  - **Asked by him at 11:17, with a picture of both old API pods terminating at once: "Wie soll das HA sein?"** Read from the
+    events of the rollout: a new pod was available before each old one was told to stop (`maxSurge` 1, `maxUnavailable` 0,
+    10 s of `minReadySeconds`), the two stops lay 16 s apart, and Prometheus holds no answer of the 5xx class of the role in
+    that half hour. **A finding in it:** each old pod took almost its whole grace of 120 s to stop, without load, although
+    the shutdown is built to end as soon as no request runs. What holds it is read from an old pod's log at the next rollout.
+  - **Started (11:31):** the status pictures, package 2 (`.dev/briefs/badges-2.md`, base `85fd00249`). Four builders run: the
+    path patterns, the unlisted repository, the case folding, the status pictures 2. Queued: the idle replica's memory.
+  - **Why an idle `api` pod takes two minutes to stop, read at 11:41 from an old pod's log at the rollout to the next
+    release:** "connections held open until the peer acknowledged their last bytes", two connections, 48 bytes, waited 1 min
+    53 s, both reset. The peers were the two Bastion pods, each on a kept connection to the Service; their last requests ended
+    5 s after the stop, and what stayed in the queue is the size of the close's own bytes (24 each; an interpretation, nothing
+    was captured). The hold that protects a response's last bytes waited for a peer that took nothing, to the commit deadline.
+    **Not known:** why a living peer acknowledged nothing (a guess: the reply path of a connection through the Service to a
+    backend that left it; the cluster's CNI is not the kind profile's, so no long set showed it). No request was lost by it;
+    every rollout and drain there takes two minutes per pod. A package of its own (`.dev/briefs/shutdown-linger.md`, queued):
+    the hold ends when its queue does not move, in every role and the Bastion.
+  - **The collation check's run is green whole** (46620225461: 41 jobs, the four shards with the ten areas its builder had not
+    run); the owner's installation ran its migration with the check and is on that release, every Deployment ready. The shard
+    of the held download passed at its second attempt.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
