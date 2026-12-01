@@ -13622,7 +13622,7 @@ or 64 send buffers, which lets a limit as small as 137 MiB through with the cach
 **Revisited** on 2026-12-01, after a replica stopped holding the parsed API document (R-API-002) and the Sentinel probe's connection was
 sized to its reply (R-ARCH-031). **Measured** [this machine, macOS arm64, load average 16 to 40 from other builders, the integration
 stack, caches off, `GOGC=1`, a replica per role and binary, two rounds; `go_gc_heap_live_bytes` as the lowest of five GC cycles after
-15 s idle, MiB]:
+15 s idle, MiB]: **Decided by the owner on 2026-12-01:** the figure stays 64 MiB (his choice of three: keep it, 40 MiB as the live bytes alone, 48 MiB with a quarter of room). A lower figure would only admit pods below 377 MiB, which nobody runs, and at 40 MiB a pod at that bound would have no room beside its live heap; what the day's repair gained stays as room in every replica.
 
 | Role | Live heap before | Live heap after | Stacks |
 |---|---|---|---|

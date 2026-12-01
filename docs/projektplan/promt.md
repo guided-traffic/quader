@@ -1042,6 +1042,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **With the owner, when the packages are through:** whether the memory guard's own share of a replica is defined anew (64
     to 40 MiB, the idle memory's builder's proposal); whether the badges' preview in the panel stands on a light strip in the
     dark scheme (the development agent's observation at a render).
+  - **Decided by the owner (16:05): the memory guard's own share of a replica stays 64 MiB** ("A ist okay", of three: keep it,
+    40 MiB, 48 MiB). Written at Q-ARCH-1074.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
