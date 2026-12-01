@@ -793,6 +793,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     b: 705 KiB of heap and stacks per held download of 5 MiB against a bound of 704; in the night 707; the 8 MiB case read 620
     in the same run). Twice in half a day is no noise. The bound is not widened and the job not simply run again:
     `.dev/briefs/held-download-cost.md` asks what holds about 8 MiB more between the two readings in the 5 MiB case.
+  - **The first function, the bound on fills through a Bastion: nothing to build (10:18).** The research read that his wish
+    was built on 2026-11-28 (Q-BAS-531, decided by the development agent then, without asking him: a caller without a
+    credential through a Bastion never makes a remote fetch); he confirmed it. For callers with a credential he was shown a
+    switch per repository and Bastion, off by default (the development agent's favourite), a budget and a list, and decided
+    against all three: "Wenn ein User einen Account hat, der auf der Hauptinstallation und Repo einen Fill auslösen kann, dann
+    gilt das in gleicher Form auch für den Bastion solange sich der user dort authentifizieren kann." His Docker Hub account
+    has no pull limit by its plan (his statement). Written down: Q-BAS-531 confirmed with his words, the consequence as gap
+    H-2482 on the Bastion's security page.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`

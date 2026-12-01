@@ -16879,7 +16879,13 @@ R-BAS-036; test: `TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymo
 ### Q-BAS-531 · An anonymous caller through a Bastion reads what a remote holds and never fills it
 
 Status: **Decided by the development agent** on 2026-11-28 (H-2450 of the security page, batch B-1128a after the authorized attack of
-2026-11-27) — selected from the options below; it stands until the owner objects.
+2026-11-27) — selected from the options below. **Confirmed by the owner on 2026-12-01**, who had asked for a bound on what an outsider
+makes a Bastion's remote fetch: "Also mein Wunsch, dass unknown User keine Fills auslösen, ist bereits umgesetzt? Toll." He was shown a
+switch per repository and Bastion that would also keep callers with a credential from filling, off by default, a budget of new fills
+and a list per Bastion, and decided against a second rule for them: "Wenn ein User einen Account hat, der auf der Hauptinstallation und
+Repo einen Fill auslösen kann, dann gilt das in gleicher Form auch für den Bastion solange sich der user dort authentifizieren kann."
+So a caller with a credential fills through a Bastion exactly as at the main installation
+([H-2482](../security/bastion.md#h-2482--a-caller-with-a-credential-fills-a-remote-through-a-bastion-as-at-the-main-installation)).
 
 Context: R-BAS-094, R-BAS-134, [authorization.md](authorization.md) R-AUTHZ-008, R-AUTHZ-035, Q-AUTHZ-278. A read of a remote repository
 that it has not cached is a fill: the main installation fetches from the upstream, and the request counts against the installation's

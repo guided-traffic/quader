@@ -1645,6 +1645,17 @@ W-41's D1 every screen that shows the repository's level shows it in the tooltip
 R-UI-271), and since W-41's D2 **Set up client** and every command panel offer each address as a place to install from; a well-known
 repository's item of the admin area carries the same member, for the readers of `repositories:read-config` only.
 
+### H-2482 · A caller with a credential fills a remote through a Bastion as at the main installation
+
+Stage: the populate check of a forward ([bastion.md](../spec/bastion.md) Q-BAS-531, R-AUTHZ-008). Subject: the upstream's allowance of a
+remote repository a Bastion distributes (Docker Hub's pull limit, a vendor's rate limit), the stored bytes and the scanner's work of
+each fill. Live by the owner's decision of 2026-12-01: whoever may fill a remote at the main installation may fill it through a Bastion
+that accepts his credential, at the same figures (the signed-in limits of the Bastion and of the remote); only the anonymous caller is
+kept from it. What makes it real: a token that leaves its holder's hands, or a holder who asks for many names that are not stored,
+against an upstream with a small allowance; every caller of that remote, the internal ones too, then gets what the remote already holds
+and an error for the rest until the allowance is back. The owner's own Docker Hub account has no pull limit by its plan (his statement,
+not verified here). Revoking the token ends it at the Bastion within one poll of the revocation feed.
+
 ### H-2449 · Without Valkey every limit and block counts per replica
 
 Stage: R-BAS-035 to R-BAS-037 with the state of `local` (the chart without `valkey`). Subject: the per-address limits, the failed-authentication
