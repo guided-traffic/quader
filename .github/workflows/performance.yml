@@ -158,8 +158,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: make image
         if: steps.leg.outputs.run == 'true'
@@ -259,8 +259,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       # The bound and its reason: the job client-images of release.yml.
       - name: Look up, or build and save, the ${{ matrix.images }} clients images
@@ -348,8 +348,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The tools of this leg
         if: steps.leg.outputs.run == 'true'
@@ -494,8 +494,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: make integration-up
         if: steps.leg.outputs.run == 'true'
@@ -605,8 +605,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: make integration-up
         if: steps.leg.outputs.run == 'true'
@@ -788,8 +788,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -1013,8 +1013,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Tools on the runner
         if: steps.leg.outputs.run == 'true'
@@ -1249,8 +1249,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -1463,8 +1463,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
@@ -1667,8 +1667,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
@@ -1874,8 +1874,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the OCI clients images
         if: steps.leg.outputs.run == 'true'
@@ -2074,8 +2074,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the OCI clients images
         if: steps.leg.outputs.run == 'true'
@@ -2264,8 +2264,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the APT clients images
         if: steps.leg.outputs.run == 'true'
@@ -2454,8 +2454,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       # The set runs the browser journey of the documentation of collections (TestAnsibleDocsJourney, web/e2e/ansible-docs).
       - name: Set up Node.js for the browser journeys
@@ -2665,8 +2665,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -2863,8 +2863,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
@@ -3053,8 +3053,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -3273,8 +3273,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -3514,8 +3514,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -3720,8 +3720,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -3923,8 +3923,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -4134,8 +4134,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
         if: steps.leg.outputs.run == 'true'
@@ -4354,8 +4354,8 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_PAT }}
+          username: hansfischer
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'

@@ -1133,8 +1133,13 @@ attestations: a provenance and an SBOM attestation in its image index.
 ## Secrets and settings
 
 The pipeline uses three secrets of the organisation, which reach this repository without a setting here:
-`DOCKERHUB_PAT` (the Docker Hub access token of the user `guidedtraffic`) for the image, and
+`DOCKERHUB_PAT` (the Docker Hub access token of the user `guidedtraffic` that may publish) for the image, and
 `APP_CLIENT_ID` and `APP_PRIVATE_KEY` for the GitHub App that Semantic Release and Renovate act as.
+
+One secret is this repository's own: `DOCKERHUB_READ_TOKEN`, a Docker Hub access token with the scope "Public Repo
+Read-only" of the user `hansfischer`, the owner's own account (the token that publishes belongs to `guidedtraffic`). Every job that only pulls images logs in with it, so that the pulls count against the account and
+not against the runner's address: all of `release.yml` and `performance.yml`. `DOCKERHUB_PAT` is named in `build.yml` alone;
+a test holds that ([H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request)).
 
 One setting is the owner's to make: the `gh-pages` branch that holds the chart repository, which GitHub
 Pages serves at `https://guided-traffic.github.io/quader/`.
