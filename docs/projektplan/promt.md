@@ -895,6 +895,21 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **Releases of the morning:** the collation check, the measurement fix, the status pictures 1; the two above cut the next.
     **Four builders run:** the case folding, the status pictures 2, the shutdown's hold (started 11:49), the idle replica's
     memory (11:51). **Queued, its brief written:** the generated links at the main installation (`.dev/briefs/links-1.md`).
+  - **Landed and pushed at 12:25: an idle replica stops seconds after its drain** (`6dada7cec`, `fix`; R-ARCH-024,
+    Q-ARCH-187 refined). **The cause is the product's, not the network's; the development agent's guess about the cluster's
+    CNI was wrong.** Reproduced on Linux loopback: after the GOAWAY of a shutdown an HTTP/2 client closes first, the server's
+    TLS close alert (24 bytes) meets the closed socket and is answered by a reset, and on a reset socket the kernel's count of
+    the send queue never falls, so the hold waited to its bound for bytes nothing would acknowledge. HTTP/1.1 did not show it
+    (there the server closes first), which is why the ingress never did and the Bastion always did. Now a connection the peer
+    reset ends at once, a queue that does not move for 5 s is reset, and a tail that still drains is held as before; a
+    draining replica tells its HTTP/2 peers too (a GOAWAY from the first answer in the drain delay, where before only HTTP/1.1
+    got `Connection: close`), so a Bastion leaves a draining pod at once. Per role, an idle kept connection held: `api` and
+    `packages` about 118 s (measured in the owner's log), the scanners about 58 s, the Bastion's listener about 119 s
+    (derived); after it seconds. Landing gates each exit 0; the builder ran the areas `server` and `bastion` and the touched
+    packages with the race detector in the Linux image. **Only the owner's cluster shows it:** the rollout after the next,
+    when a pod that has the fix is stopped, should log "stopped" 5 to 10 s after "shutting down"; read then.
+  - **Started (12:25):** the generated links at the main installation (`.dev/briefs/links-1.md`, base `6dada7cec`). Four
+    builders run: the case folding, the status pictures 2, the idle replica's memory, the links.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
