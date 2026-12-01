@@ -613,7 +613,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     upstream delivered one blob four times, want at most three (one per replica). As far as the run history shows this is the
     leg's first run in the pipeline (the only closing dispatch before it was on 2026-10-31, before the format existed). Its
     builder may use the kind cluster for the set.
-- **Both red jobs of the closing run are read at their cause and repaired, landed on 2026-12-01 at 00:10 (two commits, and the
+- **Both red jobs of the closing run are read at their cause and repaired, landed at midnight to 2026-12-01 (two commits, and the
   decision record of the landing).**
   - **`oci-closing`: the product is right, the test's bound was not.** The pods' logs of the run show each `packages` replica
     asking the upstream for the layer exactly once, the second pull on each joining that fill; the fourth delivery went to a
@@ -631,8 +631,34 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     the landing. `TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares` (unit, with the epoch case); the areas
     `debvirtual`, `debremote`, `files` green. **Not verified:** a mismatch cutting a streamed download with a client; the kind leg
     `deb`; an archive whose control data the reader refuses (it falls back to the index row).
-- **00:15, pushed; dispatched on the new closing commit: `Test and Release` with `closing=true` and `upgrade-release`.** The nightly
-  with every leg follows when the closing run's load leg has ended.
+- **00:01, pushed (`ab1b0b5ae`, the closing commit now); dispatched on it: `Test and Release` with `closing=true`, run 46532639225,
+  and `upgrade-release`, run 46532645410.** The first closing run's `npm-ha-closing` still runs on the commit before (the npm code
+  is the same). The nightly with every leg follows when the closing run's load leg has ended.
+- **00:30 to 01:00, the runs on `ab1b0b5ae` read.** `upgrade-release` green (run 46532645410, the leg ran 18 minutes): E5.4's
+  evidence. The first closing run (46518356931, on `6d3425e68`) ended with `npm-ha-closing` green; its two red jobs are the two
+  repaired above. The release of the push is cut. **Three jobs red once each, each green in the other run of the same commit:**
+  - `UI layout checks (part 1)` of the closing run: `failure-system-jobs`, NG0955, the list of jobs held one job twice (index 0
+    and 53);
+  - `UI layout checks (part 2)` of the push's run: `setup-npm-virtual`, the walk chose the radio "paste" and it did not stay
+    chosen;
+  - `integration (shard b)` of the push's run: `TestHeldDownloadCost` at 5,120 KiB, "a held download costs 707 KiB of heap and
+    stacks, more than 10 % above the 640 KiB the guard charges": three KiB over its bound of 704, with three pipelines side by side
+    on the runners; the same subtest at 8,192 KiB measured 618. A measurement with a bound, seen over it once; not chased.
+  A builder reads the two render cases at their cause since 01:05 (the screen or the walk); its repair lands after the nightly, so
+  that no push stands beside the nightly's load legs. The red jobs of the push's run are started again once it has ended (rule 7).
+- **01:26, the closing run on `ab1b0b5ae` (46532639225) but for its last load leg:** green are `oci-closing` (the repaired bound
+  holds on the runners), `deb-closing`, `nuget-closing`, `npm-closing`, `ansible-closing`, the eleven fuzz legs of 30 minutes and
+  the four integration shards (`debvirtual` among them, and `TestHeldDownloadCost`, green here on the same commit); red only the
+  layout part of the job list; `npm-ha-closing` and `npm` still run. The push's run ended with its two one-off red jobs, started
+  again once (rule 7).
+- **01:30, the two render cases were the walks, not the screens (one commit of the builder, one of the landing).** The job list's
+  fixture added its three failed jobs to every page of the answer, so the screen's own refresh after five seconds read them a
+  second time at index 53: shown by making the old walk wait twelve seconds (the same warning, the same indexes). The screen
+  cannot list a job twice: a refresh replaces all rows by one fresh read, the API pages by a keyset on `(created_at, id)`. The
+  setup walk chose a radio while its fold was still opening and the radio moved under the pointer; it waits for the fold now, as
+  the walks' other fold steps do; nothing in the screen resets a person's choice. Not reproduced: the radio's miss itself. Found by
+  the way and repaired by the landing: the walk of the issued CI tokens did not pass the type check of `web/e2e` (no gate runs
+  that check). **Not checked:** the sort keys of the other sixteen lists that page and refresh themselves.
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
