@@ -174,6 +174,7 @@ Principal kinds and their reference syntax in this page's API:
 | Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal (R-AUTHZ-030); never a project role. |
 | CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. For a cross-project subject token, a matched mapping without the `read_only` opt-in contributes nothing and is not recorded ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-012), so policies naming it never reach that token. Internal (R-AUTHZ-030). |
 | Client certificate on an endpoint with `auth.client_certificates` ([endpoints.md](endpoints.md) R-EP-010) | none: the certificate subject below, which reads by its fixed rule only |
+| A link (`qdr_lnk_`) in the path of `/files/-/<link>/<name>` ([storage.md](storage.md) R-STOR-113) | none: the link subject, which reads its one file by its fixed rule only (R-AUTHZ-044) |
 | No credential | none: the subject `anonymous`, which reads only what a `public` level admits, on an endpoint that admits requests without a credential (R-AUTHZ-003) |
 
 - "Every group of `u`" means the local groups `u` belongs to plus the groups synchronized from
@@ -299,6 +300,7 @@ set or who is a member of a group that marks its members external. The level `in
 | The anonymous subject | no |
 | A Bastion registration (`bastion:<name>`) | no: it reads nothing on its own credential ([Q-AUTHZ-320](#q-authz-320--a-bastion-registration-is-not-internal-a-bastion-reads-for-the-caller-it-forwards-for)) |
 | The certificate subject (R-AUTHZ-002) | no: its fixed rule reads `internal` content only of the repositories that admit certificate readers ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010) |
+| The link subject (R-AUTHZ-044) | no: its fixed rule reads its one file, whatever the level |
 
 - **The channel plays no part in who reads.** A request a Bastion forwards, and the caller a Bastion check decides, is decided on
   the caller's own subject, as the same request at the main installation's own door ([bastion.md](bastion.md) R-BAS-008,
@@ -3642,6 +3644,34 @@ Acceptance criteria:
   `404` to the token and `401` without one through the in-process Bastion within the revocation bound, `200` at the main installation's
   own door; chosen again, served again). Every other case of the areas `bastion`, `bastioniface`, `bastionsetup` and of the e2e set
   `bastion` runs with its repositories distributed.
+
+### R-AUTHZ-044 · The link subject reads one file
+Priority: **P1** · Covers: quader-only
+
+A request on the link route whose link opens a file ([storage.md](storage.md) R-STOR-112, R-STOR-113) is the **link subject** (kind
+`link`): like the certificate subject never a principal row, a grant, a role, a membership or an owner record, never internal or
+external (R-AUTHZ-030), named by the link's public hint, decided by a fixed rule that no binding, policy or level widens.
+
+- **The rule.** `read` of the artifact (`KindArtifact`, no listing, the artifacts' part) at the link's path of the link's repository,
+  while that repository is local; nothing through a virtual repository, nothing else: no other path, no description of an item, no
+  listing, no wiki, no write, no capability, never `populate`. The repository's level plays no part: a link to a file of a `private`
+  repository is what a link is for. A link that opens nothing reads nothing.
+- **The ceilings** bind it as every subject: a Bastion's distribution first (R-AUTHZ-043), the endpoint's exposure before the rule
+  (R-EP-013). The checks of a stored file and the limits follow the decision, as for every download (R-STOR-113).
+- **The refusal** is the `404` of a repository the caller cannot see (reason `deny.no-grant`); the route answers every refusal of a link
+  alike. The allowed reason is `allow.link`, the source `link` (R-AUTHZ-029).
+- **Shape**: rows on the link's repository, none elsewhere (R-BAS-012), so a Bastion keeps nothing of a link's answer for another
+  caller of the repository.
+
+*Built on 2026-12-01 (package L2):* [link.go](../../internal/authz/link.go), [decide.go](../../internal/authz/decide.go),
+[visible.go](../../internal/authz/visible.go); the subject's file in [subject.go](../../internal/api/edge/subject.go).
+
+Acceptance criteria:
+
+- Unit ([link_test.go](../../internal/authz/link_test.go), milliseconds, the exposure fixture with a remote repository and a
+  distribution): `TestR_AUTHZ_044_TheLinkSubjectReadsExactlyOneFile` (the file of a private repository; another path, a listing, a
+  description, the wiki, a deploy, another repository, through a virtual repository, a remote repository and a link that opens nothing
+  refused; a further endpoint's exposure and a Bastion's distribution bind it; no role, no capability, not internal; the shape).
 
 ## Worked examples
 

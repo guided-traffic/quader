@@ -6128,6 +6128,125 @@ Acceptance criteria:
   the person and never resolves, a resolved finding and an unknown one are refused (integration, `test/integration/blob`;
   `TestR_STOR_111_AScrubFindingAndAnOutageReachThePage`, about 1.4 s, two objects of 1 KiB).
 
+## Links to one stored file
+
+The owner (2026-12-01): "Ich möchte über einen Generic-Endpunkt auch Dateien veröffentlichen (Bastion) die nur mit dem richtigen Link
+gefunden werden können. Also private Dateien die nicht gelistet werden, wahlweise über den Dateinamen und pfad oder alternativ, über
+eine UUID oder eine andere Form nicht erratbarer eigentschaften." He decided "Beide bauen, U zuerst". The path variant is the unlisted
+generic repository ([formats/generic.md](formats/generic.md) R-GENERIC-018); the unguessable variant is a link, below. The security
+cases are on [file-links.md](../security/file-links.md).
+
+```mermaid
+sequenceDiagram
+  participant P as Publisher
+  participant M as Main installation
+  participant H as Holder of the link
+  P->>M: POST …/links?path=tools/x.msi (deploy on the path)
+  M-->>P: 201 url /files/-/qdr_lnk_…/x.msi
+  P-->>H: the link, by any channel
+  H->>M: GET /files/-/qdr_lnk_…/x.msi (no other credential)
+  M->>M: stage: link by SHA-256 → link subject of one file
+  M->>M: decision, name, Stat (patterns, gates), limits
+  M-->>H: 200 the file, or 404 for every refusal
+  P->>M: DELETE …/links/{id}, or DELETE the file
+  M->>M: revoked in the transaction, file.link.revoked journaled
+```
+
+### R-STOR-112 · A link opens one stored file to whoever holds it
+Priority: **P1** · Covers: quader-only
+
+**Built** on 2026-12-01 (package L1: [filelinks](../../internal/filelinks/filelinks.go) over the table of
+[00173_file_links.sql](../../internal/meta/postgres/migrations/00173_file_links.sql), the decisions in
+[files/links.go](../../internal/files/links.go), the operations in [file_links_api.go](../../internal/api/v1/file_links_api.go), the
+revocation of a removed file's links in [items/delete.go](../../internal/items/delete.go), the events in
+[events_file_links.go](../../internal/audit/events_file_links.go)).
+
+- **The link** is a token of the type `lnk` in the format of R-AUTH-022 ([identity-and-authentication.md](identity-and-authentication.md)):
+  `qdr_lnk_`, 43 base62 digits of 32 random bytes, a 6-digit CRC-32; 232 secret bits after the 4-character hint. The address is
+  `/files/-/<link>/<name>` below a base URL, `<name>` the file's own name, escaped as one segment; it names neither project nor repository.
+- **What the database keeps** ([Q-STOR-535](#q-stor-535--a-link-is-stored-sealed-and-shown-again)): the SHA-256 of the link, which the
+  lookup uses, the hint, and the link sealed by the key ring (R-ARCH-021, a registered column), so that it can be shown again. A rotation of
+  the ring reseals it with every sealed column (`secrets-reencrypt`); the lookup never needs the ring, so a link keeps working through any rotation. A revoke drops the sealed copy.
+- **What a link opens** ([Q-STOR-536](#q-stor-536--a-link-follows-its-item-and-a-delete-ends-it)): the item it was created for. An overwrite
+  in place keeps the item, so the link serves the new bytes; the delete of the file revokes its links for good in the removing transaction
+  (reason `file_deleted`), and a later upload to the path is a new item that opens none of them.
+- **Where links exist** ([Q-STOR-538](#q-stor-538--links-exist-for-the-stored-files-of-local-repositories-not-for-images)): for a stored file
+  of a local repository of every format but OCI, which `/files/` serves. An image is a unit of a manifest and its layers, not a file; a
+  remote repository's cache and a virtual repository's view change without their publisher. Both are refused with `400 not_applicable`
+  and the reason.
+- **Who manages them** ([Q-STOR-534](#q-stor-534--whoever-may-deploy-to-the-files-path-manages-its-links)): whoever may `deploy` to the
+  file's path, decided on the coordinate the format gives the path (R-EP-014); where an administrator restricted the level `public`
+  (R-AUTHZ-037), creating one needs `security-settings:write` as well (`403 visibility_level_restricted`), because a link opens its file
+  wider than any level.
+- **The operations** ([api-and-ui.md](api-and-ui.md) R-API-088): create (`201` with `url` at the request's base URL and `address`, the path
+  for any base URL), list a file's or a repository's links (state `active`, `revoked`, `fileDeleted`, who created and revoked, downloads,
+  last use; never the link), show one again (a live one with `url` and `address`), revoke one (`204`). A link the caller may not manage is
+  the `404` of a missing one.
+- **Events** ([operations-and-observability.md](operations-and-observability.md) R-OPS-016): `file.link.created`, and `file.link.revoked`
+  for a publisher's revoke and for a file's delete, journaled with the links' IDs, so that a restore revokes them again (R-HA-054) and a
+  Bastion's feed drops them as tokens ([bastion.md](bastion.md) R-BAS-015). No event, list or log line names the link itself.
+- **Not there** ([Q-STOR-539](#q-stor-539--not-there-expiry-folders-versions-a-budget-a-landing-page)): an expiry, a link to a folder or a
+  version, a budget per link, a landing page. Each can come later without changing the address.
+
+Acceptance criteria:
+
+- The link's test vector and form; a link in `Authorization` is an unknown token without a lookup (unit, `internal/auth/token`;
+  `TestR_STOR_112_TheLinkTokenTestVector`, `TestR_STOR_112_ALinkInAHeaderIsAnUnknownToken`, milliseconds).
+- With a fake store: the row holds the hash, the hint and the sealed link, the creation's event no secret; the link is shown again after
+  a rotation of the ring and after the old key left it, never through another repository and never once revoked; a restricted `public`
+  refuses a caller who is no administrator (unit, `internal/filelinks`; `TestR_STOR_112_ALinkIsAStoredTokenThatOpensOneFile`,
+  `TestR_STOR_112_ALinkIsShownAgainAcrossARotationOfTheKeyRing`, `TestR_STOR_112_APublicLevelRestrictedToAdministratorsRestrictsLinks`,
+  milliseconds).
+- The feed maps `file.link.revoked` to a `token` entry of every link (unit, `internal/bastionmain`;
+  `TestR_BAS_015_TheMappingTableOfTheFeed`, microseconds).
+- Against PostgreSQL through the HTTP stack: a link to a file of a private repository answers anonymous `curl`, an overwrite serves the new
+  bytes, the link is shown again, a revoke and the file's delete end it with the refusal of an unknown link, a new upload to the path opens
+  nothing of it, both revocations are recorded with their journal entry and the list shows both states (integration, `test/integration/files`;
+  `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`, about 3 s with the stack's start, bytes).
+
+### R-STOR-113 · The link route answers its file, and every refusal alike
+Priority: **P1** · Covers: quader-only
+
+**Built** on 2026-12-01 (package L2: the stage's [link.go](../../internal/auth/link.go), the route's
+[rawfiles/link.go](../../internal/api/rawfiles/link.go), the link subject of [authz/link.go](../../internal/authz/link.go)).
+
+- **The credential.** On `GET` and `HEAD` of `/files/-/<link>/<name>` the authentication stage reads the link from the path and nothing
+  else: `Authorization`, the session cookie, the API-key header and a client certificate are ignored, valid or not, so a link answers
+  every holder alike (R-AUTH-001). The endpoint's `auth.token_types` must hold `lnk` (the default endpoint's default, R-EP-010); the
+  anonymous switch does not apply, the link is the credential. Another method answers `405`.
+- **The lookup.** The link's checksum is checked without a statement; a well-formed one costs one indexed statement by its SHA-256 per
+  request, with no cache per replica ([Q-STOR-540](#q-stor-540--a-link-is-looked-up-per-request)), so a revocation ends it at its commit.
+  A malformed link and one the lookup does not know (unknown, revoked, its file gone) count as a failed credential of the client address
+  (R-AUTH-038, `auth.credential_failures`); an address in that timeout is answered `429` without a lookup.
+- **The subject.** A link that opens its file is the link subject ([authorization.md](authorization.md) R-AUTHZ-044): read of that one file
+  and nothing else, under the endpoint's exposure and a Bastion's distribution. The name after the link must be the file's own name. The
+  file is then resolved and served as a `GET` of `/files/` would be: the repository's patterns, the format's serve-time check, the malware
+  gate, the vulnerability block, the signature gate, the download limits (charged to the client address, R-LIM-001), and a handover per
+  blob to a Bastion, which never carries the link.
+- **One refusal** ([Q-STOR-537](#q-stor-537--every-refusal-of-a-link-is-one-answer)): an unknown, revoked, malformed link, one the endpoint
+  does not accept, a name that is not the file's, a file that is gone, a refused decision and every answer of the checks of a stored file,
+  the waits of the gates included, are the `404 not_found` of a missing resource: one status, one body, the same headers. Its `instance` is
+  `/files/-/`, so no answer of the route echoes the link. A throttled address (`429`) and an outage (`503`) are answered as what they are.
+- **The headers** of every answer of the route: `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`;
+  a file keeps the content headers of `/files/` (`Content-Disposition: attachment`, `nosniff`, the sandbox policy).
+- **Who used it.** A download's audit actor is the link: `actor_type` `link`, `token_id` the link's ID, the name its hint
+  (R-OPS-016); the replicas count the downloads per link and write them every 30 seconds, which the publisher's list shows. The request log,
+  the spans and the audit details redact the link in a path as every token (R-OPS-013).
+
+Acceptance criteria:
+
+- The stage reads the link and ignores Authorization, a cookie and the API-key header; an unknown and a revoked link cost one lookup, a
+  malformed one none, each counted on the address; an endpoint without `lnk` looks nothing up; an outage is no refusal; a `PUT` reads no
+  credential; an escaped route is no link route (unit, `internal/auth`; `TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse`,
+  milliseconds).
+- The route answers its file with the headers and counts a `GET`; the walk of refusals is byte for byte one answer with the same headers
+  for `GET` and `HEAD`, naming neither link, repository nor path, with no item lookup unless the link opened a file; `429`, `503` and
+  `405` (unit, `internal/api/rawfiles`; `TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike`, milliseconds, bytes).
+- The lookup refuses an unknown, a revoked and a deleted file's link with one lookup each, counted, and a throttled address with none; the
+  downloads are counted per link (unit, `internal/filelinks`; `TestR_STOR_113_EveryLinkThatOpensNothingIsRefusedAlikeAndCounted`,
+  `TestR_STOR_113_TheDownloadsOfALinkAreCountedForItsPublisher`, milliseconds).
+- The scrubber redacts a link in a path and keeps its hint (unit, `internal/observability`; `TestR_STOR_113_ALinkInAPathIsRedacted`).
+
 ## Retention and cleanup
 
 Retention policies run inside Quader's job framework and delete through the normal delete path,
@@ -11725,6 +11844,91 @@ Status: **Decided by the development agent** (W-37 package P4, 2026-11-27).
 The history has no foreign key to `storage_connections` (migration 00151), so a connection given up with `forget-connection` keeps its
 intervals, counts and findings. The cells list it by its id after the connections the registry knows; a connection retired before the
 period's start is left out, since nothing of the period can be its. **Applied in the spec:** R-STOR-111; code: `DeriveCells`.
+
+### Q-STOR-533 · A link is a token in the path of a route of its own, not a signed address
+
+Status: **Decided by the development agent** (package L1 and L2, 2026-12-01), on the research's options (b\*) and (c).
+
+The owner asked for "eine UUID oder eine andere Form nicht erratbarer Eigenschaften". Options: (b\*) a stored token of a new type in the
+path of `/files/-/<link>/<name>`; (b) the same under `/files/<project>/<repository>/…`; (c) a signed address (an HMAC over the path and an
+expiry) without state, or (c′) signed with Ed25519. Chosen: **(b\*)**. A Bastion checks its form without a request and treats it with what
+it has for tokens: answers keyed by its SHA-256, a `token` entry of the feed. (c) loses because a Bastion that verifies it would hold a key
+that mints access to every file of every repository it distributes, private ones included, and a revoke and the publisher's list need a row
+per link anyway; (c′) keeps every drawback but the key. (b) loses because an anonymous caller's shape on a private repository is `none`,
+which a Bastion refuses locally, and a shape that let links through would tell a private repository's existence by timing. `-` is no
+project key (`qname`), so the route shares no address with a repository. The token keeps the format's 256 random bits (232 after the hint):
+a size of its own would be a second format for scanners and Bastions. **Applied in the spec:** R-STOR-112, R-STOR-113, R-AUTH-022.
+
+### Q-STOR-534 · Whoever may deploy to the file's path manages its links
+
+Status: **Decided by the development agent** (package L1, 2026-12-01), the research's proposal; the owner did not name it.
+
+Options: whoever may read the file; whoever may deploy to its path; an Owner of the project or an administrator only. Chosen: **deploy**,
+decided on the coordinate the format gives the path, for create, list, show again and revoke alike. Read is too wide (a link opens the file
+to anyone, so a reader would widen what the publisher decided), an Owner too narrow (the publisher is whoever uploads). Where an
+administrator restricted `public` (R-AUTHZ-037), only a holder of `security-settings:write` creates one, because a link opens the file wider
+than any level; the restriction is read in the transaction that writes the link, as for every choice of a level. **Applied in the spec:**
+R-STOR-112, R-API-088.
+
+### Q-STOR-535 · A link is stored sealed and shown again
+
+Status: **Decided by the development agent** (package L1, 2026-12-01). The owner's plain path: he loses the link and wants it back without
+breaking what he sent out.
+
+Options: shown once, like every token (a lost link is a new one and a revoke); derived from the key ring (HMAC of the link's ID under a key
+the ring derives, nothing secret stored); stored sealed by the key ring (R-ARCH-021). Chosen: **stored sealed**, in a column registered with
+`internal/secrets`. A derivation would end "shown again" silently when an old key leaves the ring after a rotation, since the status of the
+ring counts sealed values and no derived ones; a sealed column is counted, resealed by `secrets-reencrypt` and kept apart by its row's
+authenticated data like every stored secret. The lookup is by the SHA-256 and never opens the seal, so a rotation of the ring does nothing to
+a link that works. A revoke and the delete of the file drop the sealed copy, so whoever holds the key ring and the database reads the live links only, as he can every stored secret. **Applied in the
+spec:** R-STOR-112, R-ARCH-021.
+
+### Q-STOR-536 · A link follows its item, and a delete ends it
+
+Status: **Decided by the development agent** (package L1, 2026-12-01), the research's proposal.
+
+Options: follow the path (an overwrite serves the new bytes); pin the content (a stored digest, a second kind of link). Chosen: **the item**:
+an overwrite in place keeps the item's row (R-STOR-005), so the link serves the new bytes as the file's own address does; the delete of the
+file revokes the link in the removing transaction, journaled, and a later upload to the path is a new row, which no old link names. A
+removal that does not tell the items' hooks (a generated file, a deleted repository's rows) leaves a link whose item is gone, which opens
+nothing either. **Applied in the spec:** R-STOR-112.
+
+### Q-STOR-537 · Every refusal of a link is one answer
+
+Status: **Decided by the development agent** (package L2, 2026-12-01).
+
+Every refusal of the link route, the checks of a stored file included, is the `404` of a missing resource, with the route's headers and the
+`instance` `/files/-/`. A gate's answer names the repository and the path, and a wait of a gate (`503` with `Retry-After`) would tell a link
+that opens a file from one that opens none: both are the one refusal, so a file behind a strict gate is not available through a link until
+its check passed. A throttled address and an outage stay `429` and `503`: they say nothing of the link. The lookups behind the refusals of a
+link that opens nothing are the same (one statement by the hash; none for a malformed one); a refusal after a valid link (its file held by a
+gate) costs the file's lookup ([file-links.md](../security/file-links.md) H-2489). **Applied in the spec:** R-STOR-113.
+
+### Q-STOR-538 · Links exist for the stored files of local repositories, not for images
+
+Status: **Decided by the development agent** (package L1, 2026-12-01), the research's section 5.
+
+A link is general: `/files/` serves the stored files of every format, so a link to an npm tarball, a `.nupkg`, a collection or a `.deb` is
+served with the format's own serve-time check. An OCI image is a unit of a manifest and its layers (the owner, 2026-11-26: downloads are
+logical units): a link to one blob would be no image, and a link to an image would need the registry's protocol. A remote repository's
+cache and a virtual repository's view change without their publisher. All three are refused at the creation with the reason. **Applied in
+the spec:** R-STOR-112, R-AUTHZ-044.
+
+### Q-STOR-539 · Not there: expiry, folders, versions, a budget, a landing page
+
+Status: **Decided by the development agent** (package L1, 2026-12-01).
+
+The owner named none of them, and each can come later without changing the address: an expiry (a Bastion honours a credential's expiry
+already), a link to a folder or a version (it would open what is added later), a budget per link, a landing page instead of the download.
+**Applied in the spec:** R-STOR-112.
+
+### Q-STOR-540 · A link is looked up per request
+
+Status: **Decided by the development agent** (package L2, 2026-12-01).
+
+A token's validation answers from a replica's cache under the freshness gate (R-AUTH-023). A link is looked up by one indexed statement per
+request instead: a download costs statements anyway (the item's lookup), and with no cache a revoke and a file's delete end the link on
+every replica at their commit, with no journal replay or change area to keep caches in step. **Applied in the spec:** R-STOR-113.
 
 ## What this does not cover
 

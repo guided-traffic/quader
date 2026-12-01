@@ -27,7 +27,7 @@ const (
 // Prefix returns the prefix of a token type, or "" for an unknown type.
 func Prefix(t Type) string {
 	switch t {
-	case TypePAT, TypeSAT, TypeCIT, TypeBST:
+	case TypePAT, TypeSAT, TypeCIT, TypeBST, TypeLNK:
 		return "qdr_" + string(t) + "_"
 	}
 	return ""

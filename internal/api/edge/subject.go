@@ -65,6 +65,10 @@ func SubjectOf(ctx context.Context) authz.Subject {
 		// The one repository a scan token names, which the fixed rule of system:vuln-scanner-trivy reads (R-OCI-037, Q-OCI-228).
 		s.SystemRepo = p.Credential.Registry.Entries[0].Repo
 	}
+	if l := p.Credential.Link; p.Kind == httpserver.KindLink && l.Opens() {
+		// The one file the link subject reads (R-AUTHZ-044); a link that opens nothing leaves it nil and reads nothing.
+		s.Link = &authz.LinkTarget{Repo: l.Repo, Path: l.Path}
+	}
 	if c := p.Credential.ClientCert; p.Kind == httpserver.KindCertificate && c != nil {
 		s.CertSerial = c.Serial // the certificate subject's serial, which its audit events name (Q-CLAMAV-12)
 	}

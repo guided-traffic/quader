@@ -434,7 +434,7 @@ Priority: **P1** · Covers: quader-only
 The owner (2026-12-01): "Ich möchte über einen Generic-Endpunkt auch Dateien veröffentlichen (Bastion) die nur mit dem richtigen Link
 gefunden werden können." This is the path variant
 ([Q-GENERIC-15](#q-generic-15--the-path-variant-is-a-setting-of-the-repository-decided-in-the-decision-point)); a link with an unguessable
-value per file is a requirement of its own.
+value per file is [storage.md](../storage.md#r-stor-112--a-link-opens-one-stored-file-to-whoever-holds-it) R-STOR-112.
 
 The member `unlisted: true` of a repository whose format declares `Unlistable`
 ([Q-GENERIC-16](#q-generic-16--may-be-unlisted-is-a-fact-of-the-format-contract)) narrows what its level reads. Whoever reads it only

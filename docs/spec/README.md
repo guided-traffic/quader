@@ -210,6 +210,7 @@ its root to one repository, for clients that cannot use a path (R-EP-006, Q-EP-6
 | `/api/v1/…` | Management REST API (JSON). The OpenAPI 3.1 document at `/api/v1/openapi.json` is the source of truth. |
 | `/api/<format>/<projectKey>/<repoKey>/…` | Package-manager protocols, e.g. `/api/npm/web/npm-all/`, `/api/nuget/web/nuget-all/v3/index.json` |
 | `/files/<projectKey>/<repoKey>/<path>` | Raw file access to any repository |
+| `/files/-/<link>/<name>` | One stored file to whoever holds its link, a token of the type `lnk` in the path; `-` is no project key ([storage.md](storage.md) R-STOR-113) |
 | `/auth/…` | Browser login flow (OIDC redirect and callback, logout) |
 | `/ui/…` | Angular UI |
 | `/api/ansible/<projectKey>/<repoKey>/…` | The Galaxy API of `ansible-galaxy`: the repository URL answers the discovery document and serves `v3/…` and `v1/…` below it ([formats/ansible.md](formats/ansible.md) R-ANS-003, P1) |
@@ -235,6 +236,7 @@ prefix, stored only as a SHA-256 hash, revocable immediately, with an expiry and
 | `qdr_sat_` | Service-account token |
 | `qdr_cit_` | CI token from an OIDC exchange (short-lived) |
 | `qdr_bst_` | Bastion token of a Bastion registration; accepted only by the Bastion interface ([bastion.md](bastion.md) R-BAS-004, Q-BAS-23) |
+| `qdr_lnk_` | Link to one stored file; read only from the path of its route, stored hashed and sealed so its publisher is shown it again, without expiry ([storage.md](storage.md) R-STOR-112) |
 
 Format: `<prefix><32 random bytes, base62><6-character base62 CRC32 of the preceding part>`, so
 secret scanners can recognise and pre-validate a leaked token offline. UI sessions are separate:

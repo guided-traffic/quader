@@ -13496,10 +13496,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-244 questions on [spec/storage.md](spec/storage.md).
+252 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 244 questions</summary>
+<summary>Q-STOR: 252 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13747,6 +13747,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-530](spec/storage.md#q-stor-530--an-acknowledgement-never-resolves) | An acknowledgement never resolves | Decided by the development agent | — | — |
 | [Q-STOR-531](spec/storage.md#q-stor-531--the-items-of-a-finding-are-read-per-page-by-digest) | The items of a finding are read per page by digest | Decided by the development agent | — | — |
 | [Q-STOR-532](spec/storage.md#q-stor-532--a-forgotten-connection-stays-in-the-history-by-id) | A forgotten connection stays in the history by id | Decided by the development agent | — | — |
+| [Q-STOR-533](spec/storage.md#q-stor-533--a-link-is-a-token-in-the-path-of-a-route-of-its-own-not-a-signed-address) | A link is a token in the path of a route of its own, not a signed address | Decided by the development agent | — | — |
+| [Q-STOR-534](spec/storage.md#q-stor-534--whoever-may-deploy-to-the-files-path-manages-its-links) | Whoever may deploy to the file's path manages its links | Decided by the development agent | — | — |
+| [Q-STOR-535](spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again) | A link is stored sealed and shown again | Decided by the development agent | — | — |
+| [Q-STOR-536](spec/storage.md#q-stor-536--a-link-follows-its-item-and-a-delete-ends-it) | A link follows its item, and a delete ends it | Decided by the development agent | — | — |
+| [Q-STOR-537](spec/storage.md#q-stor-537--every-refusal-of-a-link-is-one-answer) | Every refusal of a link is one answer | Decided by the development agent | — | — |
+| [Q-STOR-538](spec/storage.md#q-stor-538--links-exist-for-the-stored-files-of-local-repositories-not-for-images) | Links exist for the stored files of local repositories, not for images | Decided by the development agent | — | — |
+| [Q-STOR-539](spec/storage.md#q-stor-539--not-there-expiry-folders-versions-a-budget-a-landing-page) | Not there: expiry, folders, versions, a budget, a landing page | Decided by the development agent | — | — |
+| [Q-STOR-540](spec/storage.md#q-stor-540--a-link-is-looked-up-per-request) | A link is looked up per request | Decided by the development agent | — | — |
 
 </details>
 

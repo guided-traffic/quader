@@ -34,6 +34,12 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 			[]rawEntry{{kind: iface.FeedToken, tokens: []string{tok1, tok2}}},
 		},
 		{"a revoked token whose ID is missing drops every answer", FeedEvent{Action: audit.EventTokenRevoked}, []rawEntry{{kind: iface.FeedGrants}}},
+		{
+			"R-STOR-112 file.link.revoked names every link, a publisher's revoke and a file's delete alike",
+			FeedEvent{Action: audit.EventFileLinkRevoked, Details: []byte(`{"linkIds":["` + tok1 + `","` + tok2 + `"],"reason":"file_deleted"}`)},
+			[]rawEntry{{kind: iface.FeedToken, tokens: []string{tok1, tok2}}},
+		},
+		{"a revoked link whose IDs are missing drops every answer", FeedEvent{Action: audit.EventFileLinkRevoked}, []rawEntry{{kind: iface.FeedGrants}}},
 		{"user.disabled", FeedEvent{Action: audit.EventUserDisabled, ResourceID: u1}, []rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1}}}},
 		{"user.deleted", FeedEvent{Action: audit.EventUserDeleted, ResourceID: u1}, []rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1}}}},
 		{"serviceaccount.disabled", FeedEvent{Action: audit.EventSADisabled, ResourceID: sa1}, []rawEntry{{kind: iface.FeedPrincipal, principals: []string{sa1}}}},

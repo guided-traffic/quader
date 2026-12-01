@@ -53,6 +53,13 @@ type Options struct {
 	// Links is the replica's side of the signed links of the object store, which decides a handover per blob to a Bastion
 	// (storage.md R-STOR-095); nil hands nothing over. A file of /files/ never gets a client's link (R-STOR-070).
 	Links *downloadlinks.Links
+	// LinkUses counts a download through a link of a file for its publisher (storage.md R-STOR-113); nil counts none.
+	LinkUses LinkUses
+}
+
+// LinkUses counts the downloads of links; *filelinks.Service implements it.
+type LinkUses interface {
+	NoteUse(id string)
 }
 
 // Handler serves /files/.
@@ -62,13 +69,14 @@ type Handler struct {
 	buf     int
 	api     config.API
 	dlinks  *downloadlinks.Links
+	uses    LinkUses
 }
 
 // New creates the handler.
 func New(o Options) *Handler {
 	api := o.API
 	api.PageSizeDefault, api.PageSizeMax = 1000, 10_000
-	return &Handler{svc: o.Service, decider: o.Decider, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links}
+	return &Handler{svc: o.Service, decider: o.Decider, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses}
 }
 
 // Register mounts the routes of the files family on the router: the four methods
@@ -84,6 +92,11 @@ func (h *Handler) Register(r *httpserver.Router) {
 // ServeHTTP parses the request path once, from the escaped form (R-ARCH-005: the
 // path is decoded exactly once, after it was split), and dispatches on the method.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.EscapedPath(), LinkPrefix) {
+		// "-" is no project key, so no repository address starts so: the link route (R-STOR-113).
+		h.serveLink(w, r)
+		return
+	}
 	key, rest, ok := splitPath(r.URL.EscapedPath())
 	if !ok {
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
@@ -284,6 +297,15 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request, caller files.Calle
 		h.index(w, r, caller, key, p)
 		return
 	}
+	if err := h.serveFile(w, r, caller, res, nil); err != nil {
+		httpserver.Problem(w, r, err)
+	}
+}
+
+// serveFile answers a GET or HEAD of the stored file Stat resolved, for /files/ and for the link route: the download limits, the
+// handover per blob to a Bastion and the content response. served runs besides the recording of a download, nil for none. An error is
+// what nothing was written for; the caller answers it.
+func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, caller files.Caller, res files.Resolved, served func()) error {
 	// A file of /files/ is a download of the generic format's protocol (R-LIM-007): admitted before its status line. Through
 	// a Bastion the status line of an answer Served counts carries Quader-Bastion-Counted (R-BAS-059, Q-BAS-186).
 	charge := limits.FromContext(r.Context())
@@ -292,7 +314,12 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request, caller files.Calle
 	o := edge.ServeOptions{
 		Admit:  func() error { return charge.Admit(r.Context()) },
 		Buffer: h.buf,
-		Served: func() { h.svc.Served(r.Context(), caller, res, stats) },
+		Served: func() {
+			h.svc.Served(r.Context(), caller, res, stats)
+			if served != nil {
+				served()
+			}
+		},
 	}
 	if h.dlinks != nil && r.Method == http.MethodGet {
 		// A Bastion's forward that offered to take a handover per blob may get one (storage.md R-STOR-095): every file of /files/
@@ -302,13 +329,11 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request, caller files.Calle
 			Record: func(e items.ServedEvent) { h.svc.HandedOver(r.Context(), caller, e, stats) },
 		})
 	}
-	if err := edge.ServeItem(bastionmain.CountingWriter(r, w), r, res.Item,
-		func(rng *items.Range) (io.ReadCloser, error) { return h.svc.Open(r.Context(), res.Item, rng) }, o); err != nil {
-		// The object cannot be opened: 503 content_unavailable when it is missing, 500 when it failed verification,
-		// 503 object_store_unavailable during an outage (R-STOR-012, R-STOR-036). /files/ never contacts an upstream, so
-		// an item of a remote repository answers the same here; its own route fills it again (R-STOR-027).
-		httpserver.Problem(w, r, err)
-	}
+	// An object that cannot be opened is the error: 503 content_unavailable when it is missing, 500 when it failed verification,
+	// 503 object_store_unavailable during an outage (R-STOR-012, R-STOR-036). /files/ never contacts an upstream, so an item of a
+	// remote repository answers the same here; its own route fills it again (R-STOR-027).
+	return edge.ServeItem(bastionmain.CountingWriter(r, w), r, res.Item,
+		func(rng *items.Range) (io.ReadCloser, error) { return h.svc.Open(r.Context(), res.Item, rng) }, o)
 }
 
 func queryOf(r *http.Request) string {

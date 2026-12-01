@@ -812,6 +812,23 @@ type EndpointExposureRule struct {
 	UpdatedBy   pgtype.UUID
 }
 
+type FileLink struct {
+	ID            pgtype.UUID
+	RepositoryID  int64
+	ItemID        int64
+	Path          string
+	SecretSha256  []byte
+	Hint          string
+	SealedSecret  pgtype.Text
+	CreatedAt     time.Time
+	CreatedBy     pgtype.UUID
+	RevokedAt     *time.Time
+	RevokedBy     pgtype.UUID
+	RevokedReason pgtype.Text
+	Downloads     int64
+	LastUsedAt    *time.Time
+}
+
 type GroupMembership struct {
 	GroupID  pgtype.UUID
 	MemberID pgtype.UUID

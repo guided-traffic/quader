@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -271,6 +272,15 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 		}
 		if len(removed) > 0 {
 			if err := s.hooks.OnItemsRemoved(ctx, tx, ev); err != nil {
+				return err
+			}
+			// A removed file's links end for good, in the removing transaction and journaled, so that a later upload to the path
+			// opens none of them and a Bastion drops them at once (storage.md R-STOR-112).
+			ids := make([]int64, len(removed))
+			for j, r := range removed {
+				ids[j] = r.ID
+			}
+			if err := filelinks.RevokeRemoved(ctx, tx, s.rec, w.actor, w.source, w.endpoint, repo.ID, repo.Name, ids); err != nil {
 				return err
 			}
 		}

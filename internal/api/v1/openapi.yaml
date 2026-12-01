@@ -10259,6 +10259,210 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/links:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listFileLinks
+      tags: [items]
+      summary: List the links of a file or a repository
+      description: |
+        The links to stored files of the repository (R-API-088, storage.md R-STOR-112), newest first, at most 1,000: with `path`
+        the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked
+        and those whose file was deleted are listed alike, each with its state, who created and revoked it, and how often it was
+        downloaded. No entry carries the link itself: `GET …/links/{linkId}` shows it again. Needs `deploy` on the path, or on the
+        repository without one; the entries are decided per path on the coordinate the format gives it.
+      x-quader-permission:
+        action: deploy
+        repository: path.repoKey
+        project: path.projectKey
+        path: query.path
+      parameters:
+        - name: path
+          in: query
+          required: false
+          description: The canonical path of a stored file; absent lists the repository's links.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The links.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileLinkList"
+              example:
+                items:
+                  - id: 0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12
+                    path: tools/installer/2.4.1/installer-2.4.1.msi
+                    name: installer-2.4.1.msi
+                    hint: qdr_lnk_7Hq2
+                    state: active
+                    createdAt: "2026-12-01T10:14:03Z"
+                    createdBy: user:alice
+                    revokedAt: null
+                    revokedBy: null
+                    downloads: 12
+                    lastUsedAt: "2026-12-01T16:40:00Z"
+                    url: null
+                    address: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createFileLink
+      tags: [items]
+      summary: Create a link to a stored file
+      description: |
+        Creates a link to the stored file at `path` (R-API-088, storage.md R-STOR-112): `url` opens the file to whoever holds it,
+        with no other credential, at `/files/-/<link>/<name>` below the main installation's base URL; `address` is the same path
+        for another base URL, such as a Bastion's that distributes the repository. The link is a token of the type `lnk`
+        (R-AUTH-022); the file's own name follows it for the downloader and is no part of the secret. A link follows its file: an
+        overwrite serves the new bytes, a delete ends it for good. It has no expiry; revoke it with `DELETE …/links/{linkId}`.
+        Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator restricted the level
+        `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the file wider than its
+        repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an OCI repository
+        have no links (`400 not_applicable` with the reason); a path that holds no stored file answers `404`.
+      x-quader-permission:
+        action: deploy
+        repository: path.repoKey
+        project: path.projectKey
+        path: query.path
+      parameters:
+        - name: path
+          in: query
+          required: true
+          description: The canonical path of a stored file, without a leading or trailing slash.
+          schema:
+            type: string
+      responses:
+        "201":
+          description: The link, with the link itself in `url` and `address`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileLink"
+              example:
+                id: 0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12
+                path: tools/installer/2.4.1/installer-2.4.1.msi
+                name: installer-2.4.1.msi
+                hint: qdr_lnk_7Hq2
+                state: active
+                createdAt: "2026-12-01T10:14:03Z"
+                createdBy: user:alice
+                revokedAt: null
+                revokedBy: null
+                downloads: 0
+                lastUsedAt: null
+                url: https://quader.example.com/files/-/qdr_lnk_7Hq2000000000000000000000000000000000000002Xb9Qa/installer-2.4.1.msi
+                address: /files/-/qdr_lnk_7Hq2000000000000000000000000000000000000002Xb9Qa/installer-2.4.1.msi
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: linkId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getFileLink
+      tags: [items]
+      summary: Show a link again
+      description: |
+        One link of the repository (R-API-088): a live one with `url` and `address`, so that a publisher who lost the link gets it
+        back without breaking what he sent out (storage.md Q-STOR-535); a revoked one, or one whose file was deleted, without them.
+        Needs `deploy` on the link's file, decided on the coordinate the format gives its path; a link the caller may not manage
+        answers `404` like a missing one.
+      x-quader-permission:
+        action: deploy
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileLink"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: revokeFileLink
+      tags: [items]
+      summary: Revoke a link
+      description: |
+        Revokes a live link of the repository for good (R-API-088): from the commit on it opens nothing at the main installation,
+        and a Bastion drops it with its next poll of the feed (`file.link.revoked`, journaled). Needs `deploy` on the link's file; a
+        link the caller may not manage, one revoked already and one whose file was deleted answer `404`.
+      x-quader-permission:
+        action: deploy
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "204":
+          description: The link is revoked.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/children:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -11001,7 +11205,7 @@ paths:
                       hostRoots: {}
                       pool: null
                       surface: [ui, api, ci_exchange, packages, files]
-                      auth: {tokenTypes: [pat, sat, cit], boundTokensOnly: false, anonymous: true}
+                      auth: {tokenTypes: [pat, sat, cit, lnk], boundTokensOnly: false, anonymous: true}
                       exposure: all
                       cacheFill: true
                       rateLimit: null
@@ -25144,7 +25348,7 @@ components:
       properties:
         type:
           type: string
-          description: "`user`, `service_account`, `ci`, `breakglass`, `anonymous`, `admin-cli` or `system`."
+          description: "`user`, `service_account`, `ci`, `breakglass`, `anonymous`, `admin-cli`, `system`, or `link` for a download through a link to a file (its `tokenId` is the link's ID, its `name` the hint)."
         id:
           type: [string, "null"]
         name:
@@ -25153,7 +25357,7 @@ components:
           type: [string, "null"]
         authMethod:
           type: [string, "null"]
-          description: "`bearer`, `basic`, `session`, `api_key`, or null."
+          description: "`bearer`, `basic`, `session`, `api_key`, `link`, or null."
     AuditSource:
       type: object
       additionalProperties: false
@@ -30408,6 +30612,65 @@ components:
         malware:
           $ref: "#/components/schemas/MalwareStatus"
           description: The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off.
+    FileLink:
+      type: object
+      additionalProperties: false
+      description: |
+        A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
+        its creation and of `GET …/links/{linkId}` while it is live, `null` everywhere else.
+      required: [id, path, name, hint, state, createdAt, createdBy, revokedAt, revokedBy, downloads, lastUsedAt, url, address]
+      properties:
+        id:
+          type: string
+          format: uuid
+        path:
+          type: string
+          description: The path of the file the link opens, as it was when the link was created.
+        name:
+          type: string
+          description: The file's own name, the last segment of the link's address.
+        hint:
+          type: string
+          description: The prefix and the first four characters of the link's random part, which tell links apart; no secret.
+        state:
+          type: string
+          enum: [active, revoked, fileDeleted]
+          description: "`active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file."
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: "`<kind>:<name>` of the principal who created the link, empty when it is gone."
+        revokedAt:
+          type: [string, "null"]
+          format: date-time
+        revokedBy:
+          type: [string, "null"]
+          description: "`<kind>:<name>` of who revoked the link or deleted its file; null while it is live."
+        downloads:
+          type: integer
+          format: int64
+          description: The downloads through the link the replicas counted, written every 30 seconds.
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+        url:
+          type: [string, "null"]
+          description: The link at the main installation's base URL of the request.
+        address:
+          type: [string, "null"]
+          description: "The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well."
+    FileLinkList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/FileLink"
     ChildrenPage:
       type: object
       required: [items, nextCursor]
@@ -30505,7 +30768,7 @@ components:
               type: array
               items:
                 type: string
-                enum: [pat, sat, cit]
+                enum: [pat, sat, cit, lnk]
             boundTokensOnly:
               type: boolean
             anonymous:

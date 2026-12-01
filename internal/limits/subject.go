@@ -91,12 +91,15 @@ const (
 	CallerSystem CallerKind = "system"
 	// CallerCertificate is the certificate subject (formats/clamav.md R-CLAMAV-010): no principal, charged to the certificate's subject.
 	CallerCertificate CallerKind = "certificate"
+	// CallerLink is the link subject (storage.md R-STOR-113): a link names a file, not a person, so its downloads are charged to the
+	// client address like an anonymous caller's.
+	CallerLink CallerKind = "link"
 )
 
 // KnownCallerKinds lists the kinds the table of R-LIM-001 names: a test compares it with the principal kinds of
 // internal/httpserver, so a new kind fails until it is named here.
 func KnownCallerKinds() []CallerKind {
-	return []CallerKind{CallerAnonymous, CallerUser, CallerServiceAccount, CallerCI, CallerBreakGlass, CallerBastion, CallerSystem, CallerCertificate}
+	return []CallerKind{CallerAnonymous, CallerUser, CallerServiceAccount, CallerCI, CallerBreakGlass, CallerBastion, CallerSystem, CallerCertificate, CallerLink}
 }
 
 // ScanCredential is the credential column of the requests of the image scanning's pull, charged to the subject system
@@ -164,7 +167,7 @@ func SubjectOf(c Caller) (Subject, bool) {
 			return anon, false
 		}
 		return Subject{Kind: KindCI, Ref: c.CIIssuerID + ":" + c.CIProjectID}, true
-	case CallerAnonymous:
+	case CallerAnonymous, CallerLink:
 		return anon, true
 	case CallerCertificate:
 		// The certificate's subject is the budget, its serial the credential: a renewed certificate of the same subject keeps the

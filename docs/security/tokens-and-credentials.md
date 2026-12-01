@@ -340,6 +340,13 @@ what it carries ([R-CI-017](../spec/gitlab-ci-oidc.md#r-ci-017--ci-token-identit
 
 What a CI token may do with its grants, and how it owns package names, is [ci-federation.md](ci-federation.md#what-a-ci-token-can-do).
 
+## Links to a stored file
+
+A link (`qdr_lnk_`) has the format of every token, a row of its own (`file_link`, by its SHA-256, sealed so its publisher is shown it again)
+and one place it is read: the path of `/files/-/<link>/<name>`, where the stage reads nothing else. In a header it is an unknown token,
+refused like a Bastion token before the cache and the table are asked. What it opens, its one refusal and its gaps are on
+[file-links.md](file-links.md).
+
 ## Bastion tokens
 
 A Bastion token (`qdr_bst_`) has the format, the hashing and the cache of every token and belongs to a Bastion registration, a principal that

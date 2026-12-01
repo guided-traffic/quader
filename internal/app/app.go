@@ -723,7 +723,9 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The status badges of public packages (wire_status_badges.go).
 		StatusBadges: part[statusBadgesArea](a.parts).services,
 		Files:        part[filesArea](a.parts).service, FilesDecider: part[filesArea](a.parts).decider,
-		Cache: a.cacheAPI(),
+		// The links to one stored file (wire_file_links.go).
+		FileLinks: part[identityArea](a.parts).links,
+		Cache:     a.cacheAPI(),
 		// The delivery rules of a remote repository (wire_delivery_rules.go).
 		DeliveryRules: a.deliveryRulesAPI(),
 		Deb:           a.debAPI(),

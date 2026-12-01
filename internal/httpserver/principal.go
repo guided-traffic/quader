@@ -46,6 +46,10 @@ const (
 	// with auth.client_certificates. It has no ID; its Name is the certificate's subject, Credential.ClientCert the leaf's names and
 	// serial, and the decision point decides it by a fixed rule.
 	KindCertificate PrincipalKind = "certificate"
+	// KindLink is the link subject (storage.md R-STOR-113, authorization.md R-AUTHZ-044): a request on /files/-/<link>/<name>, whose
+	// credential is the link in its path. It has no ID; its Name is the link's public hint, Credential.Link the one file it opens, and
+	// the decision point decides it by a fixed rule.
+	KindLink PrincipalKind = "link"
 )
 
 // AuthMethod is the credential source that proved the principal (R-AUTH-001).
@@ -72,6 +76,8 @@ const (
 	// database routes, which admit the malware scanner by its name (malware-scanning.md Q-MAL-27); and of the certificate subject on an
 	// endpoint with auth.client_certificates (R-EP-010 item 5).
 	MethodClientCertificate AuthMethod = "client_certificate"
+	// MethodLink is the link in the path of /files/-/<link>/<name> (R-STOR-113): on that route the stage reads no other credential.
+	MethodLink AuthMethod = "link"
 )
 
 // TokenType is the type of a quader token, from its prefix (R-AUTH-022).
@@ -82,6 +88,7 @@ const (
 	TokenPAT TokenType = "pat" // qdr_pat_, personal access token
 	TokenSAT TokenType = "sat" // qdr_sat_, service-account token
 	TokenCIT TokenType = "cit" // qdr_cit_, CI token
+	TokenLNK TokenType = "lnk" // qdr_lnk_, a link to one stored file (R-STOR-112)
 )
 
 // GroupRef names a group the caller belongs to.
@@ -132,7 +139,32 @@ type Credential struct {
 	// ClientCert is the leaf of the certificate subject's client certificate (formats/clamav.md R-CLAMAV-010, Q-CLAMAV-12): what the
 	// request log, the usage store and an audit event name. Nil for every other credential.
 	ClientCert *ClientCert
+	// Link is the one file a link opens (MethodLink, R-STOR-113): nil for every other credential. A link the stage could not
+	// accept carries a Link with Refusal set and no file.
+	Link *LinkReach
 }
+
+// LinkReach is what the link of a request on /files/-/<link>/<name> opens, as the stage resolved it (R-STOR-113): the repository and
+// the stored file, by the item's row and its path. Refusal is why the stage accepted no file ("" when it did): every refusal is answered
+// alike by the route, so the reason only reaches the request's metrics. Throttled and Unavailable are the two that are answered as what
+// they are, as for every credential (R-AUTH-038).
+type LinkReach struct {
+	Repo   qname.Repo
+	ItemID int64
+	Path   string
+	// Refusal is "" for a link that opens its file, otherwise the reason of the stage.
+	Refusal string
+}
+
+// The refusals of a link the route answers as what they are (the values of auth.LinkThrottled and auth.LinkUnavailable); every
+// other refusal is the route's one answer of a link that opens nothing.
+const (
+	LinkThrottled   = "throttled"
+	LinkUnavailable = "unavailable"
+)
+
+// Opens reports whether the reach names a file.
+func (l *LinkReach) Opens() bool { return l != nil && l.Refusal == "" && l.ItemID != 0 }
 
 // ClientCert is the leaf of a certificate subject's client certificate as the edge carries it: the subject and the issuer as RFC 4514
 // strings of at most 255 bytes (a longer one cut, with its marker), and the serial in lower-case hexadecimal.

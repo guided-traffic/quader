@@ -209,6 +209,26 @@ func (e *Engine) readShape(st *evalState, sub Subject, r *repoInfo, allEndpoint 
 	return e.readShapeOf(st, sub, r, allEndpoint, PartArtifacts)
 }
 
+// fixedShape is the shape of a subject that a fixed rule decides, false for every other: the link subject reads one file of one
+// repository (link.go), some rows of that repository and nothing elsewhere; the certificate subject every package of a repository it
+// may read, or none (certificate.go).
+func fixedShape(sub Subject, r *repoInfo, allEndpoint bool, part Part) (ReadShape, bool) {
+	switch {
+	case isLink(sub):
+		if part == PartArtifacts && sub.Link != nil && sub.Link.Repo == r.Name && r.Class == repository.Local {
+			return ReadRows, true
+		}
+		return ReadNone, true
+	case !isCertificate(sub):
+		return ReadNone, false
+	case !certificateReads(r, Read, part):
+		return ReadNone, true
+	case allEndpoint:
+		return ReadAll, true
+	}
+	return ReadRows, true
+}
+
 // readShapeOf is readShape for a part of the repository (R-AUTHZ-034): the artifacts, or the wiki, whose level may differ from
 // theirs. A grant, a role, the repository's account and content:bypass read both parts alike; only the level that reads is the
 // part's own (leveledBy), so the wiki's shape is ReadAll exactly where every package's wiki read is allowed.
@@ -217,15 +237,8 @@ func (e *Engine) readShapeOf(st *evalState, sub Subject, r *repoInfo, allEndpoin
 		// A repository the subject's Bastion does not distribute reads nothing through it (R-AUTHZ-043).
 		return ReadNone
 	}
-	if isCertificate(sub) {
-		// The certificate subject reads by its fixed rule only (certificate.go): every package of a repository it may read, or none.
-		switch {
-		case !certificateReads(r, Read, part):
-			return ReadNone
-		case allEndpoint:
-			return ReadAll
-		}
-		return ReadRows
+	if shape, fixed := fixedShape(sub, r, allEndpoint, part); fixed {
+		return shape
 	}
 	scoped := sub.Scope != nil && !sub.Scope.Inherit
 	level := r.artifacts

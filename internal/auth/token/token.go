@@ -23,6 +23,10 @@ const (
 	// interface only. Check accepts its syntax, so a scanner and the interface see one format; Service.Check
 	// refuses it as unknown, before any database lookup, on every other route (R-BAS-005).
 	TypeBST Type = "bst" // qdr_bst_
+	// TypeLNK is the secret of a link to one stored file (storage.md R-STOR-112): it travels in the path of
+	// /files/-/<link>/<name>, from which the authentication stage reads it, and nowhere else. Check accepts its syntax, so a
+	// scanner and a Bastion see one format; Service.Check refuses it as unknown, before any database lookup, in a header.
+	TypeLNK Type = "lnk" // qdr_lnk_
 )
 
 // Info is what a successful validation yields: the token row's facts and the

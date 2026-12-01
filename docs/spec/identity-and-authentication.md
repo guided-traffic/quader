@@ -127,6 +127,11 @@ The stage MUST select the credential in this order and MUST evaluate only the fi
 5. **No credential.** The request becomes anonymous if R-AUTH-037 allows it; otherwise it is
    unauthenticated.
 
+**The link route** (`GET` and `HEAD` of `/files/-/<link>/<name>`, [storage.md](storage.md) R-STOR-113) has one source of its own: the
+link in its path, a token of the type `lnk`. The sources above are not read there, valid or not, and a link that opens nothing is no 401:
+it is the link subject without a file, which the route answers with its one refusal. Its failures count on the address like any credential's
+(R-AUTH-038).
+
 Normative rules:
 
 - If the selected credential is invalid (malformed, unknown, expired, revoked, or belonging to a
@@ -2010,6 +2015,7 @@ Priority: **MVP** · Covers: TOK-002, TOK-004, TOK-006
 | Service-account token (SAT) | `qdr_sat_` | service account; each SAT is a secret of one technical token (R-AUTH-045), which the UI and the API name a technical token | administrators, Owners of the account's project, owners (P1), `quader admin` |
 | CI token (CIT) | `qdr_cit_` | CI identity mapping | the CI exchange only ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)) |
 | Bastion token (BST) | `qdr_bst_` | Bastion registration (principal kind `bastion`) | holders of `endpoints:write`, `quader admin bastion token create`; accepted only by the Bastion interface ([bastion.md](bastion.md) R-BAS-004, R-BAS-005; phase 5b) |
+| Link to a stored file (LNK) | `qdr_lnk_` | none: the link subject of one file | whoever may deploy to the file's path; read only from the path of `/files/-/<link>/<name>`, an unknown token in a header ([storage.md](storage.md) R-STOR-112, R-STOR-113); shown again from its sealed copy ([Q-STOR-535](storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)), the one exception to "exactly once" below |
 
 **Format.** The format is exact, so independent implementations and secret scanners agree:
 
@@ -2023,8 +2029,10 @@ token    = body + checksum                                         // always 57 
 - The alphabet is `0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz`, most
   significant digit first, left-padded with `0`. 43 base62 digits hold 256 bits; 6 digits hold
   32 bits.
-- The scanner pattern is `\bqdr_(?:pat|sat|cit|bst)_[0-9A-Za-z]{49}\b`; `bst` joins with the Bastion token (phase 5b),
-  whose row widens the `type` check of `api_token` in the same change.
+- The scanner pattern is `\bqdr_(?:pat|sat|cit|bst|lnk)_[0-9A-Za-z]{49}\b`; `bst` joins with the Bastion token (phase 5b),
+  whose row widens the `type` check of `api_token` in the same change; `lnk` with the links to a stored file, kept in `file_link`.
+- The test vector of a link, 32 zero bytes as `random`: `qdr_lnk_000000000000000000000000000000000000000000005aUGf`, CRC-32
+  `04ec09b1`, SHA-256 `4a6d5eed980749a1ed6cc8df2079e6095f1d40b081bcd5b16387d3640516c0bf`.
 - The checksum lets a scanner reject random look-alikes offline. It is not a security mechanism.
 - Test vector, with 32 zero bytes as `random`:
   - `qdr_pat_00000000000000000000000000000000000000000003INAaE`;

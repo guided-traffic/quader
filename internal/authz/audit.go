@@ -41,6 +41,8 @@ func credentialKind(sub Subject) string {
 	switch {
 	case isCertificate(sub):
 		return "client_certificate"
+	case isLink(sub):
+		return "link"
 	case sub.SessionID != "":
 		return "session"
 	case sub.TokenID != "":

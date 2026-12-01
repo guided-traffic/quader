@@ -615,12 +615,16 @@ The curation of a remote repository: its delivery rules, the upstream catalogue,
 Files and folders of a repository, their listing, statistics and deletion.
 
 <details>
-<summary>4 operations</summary>
+<summary>8 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | Describe a file or folder | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `read` on the repository |
 | Delete a file or folder | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `delete` on the repository |
+| List the links of a file or a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `deploy` on the repository |
+| Create a link to a stored file | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `deploy` on the repository |
+| Show a link again | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}` | `deploy` on the repository |
+| Revoke a link | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}` | `deploy` on the repository |
 | List the children of a folder | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/children` | `read` on the repository |
 | Read the download statistics of a file | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/stats` | `read` on the repository |
 

@@ -17,6 +17,7 @@ import (
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/items"
@@ -138,6 +139,8 @@ type identityArea struct {
 	provisioner principal.Provisioner
 	tokens      *token.Service
 	settings    *token.SettingsStore
+	// links are the links to one stored file (storage.md R-STOR-112): the stage resolves a link from its route's path.
+	links *filelinks.Service
 }
 
 // authzArea is the decision point and the policy service. The engine is the

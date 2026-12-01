@@ -133,9 +133,13 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 func (a *App) registerFiles(r *httpserver.Router) {
 	fa := part[filesArea](a.parts)
 	// The replica's side of the signed links decides a handover per blob to a Bastion's forward of a file (storage.md R-STOR-095).
-	h := rawfiles.New(rawfiles.Options{
+	o := rawfiles.Options{
 		Service: fa.service, Decider: fa.decider, Download: a.cfg.Storage.Download, API: a.cfg.API, Links: part[downloadLinksArea](a.parts).links,
-	})
+	}
+	if links := part[identityArea](a.parts).links; links != nil {
+		o.LinkUses = links // the downloads of a link, for its publisher (R-STOR-113)
+	}
+	h := rawfiles.New(o)
 	h.Register(r)
 	// The UI's content routes below /api/v1/ (R-API-025, Q-UI-106) are of the family api: the router drops them on a
 	// role or endpoint that does not serve it. They share the service of /files/, so they sit beside it for now.

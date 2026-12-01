@@ -44,13 +44,22 @@ type ServeOptions struct {
 }
 
 // CacheControl is `private, no-cache` for an authenticated request and `no-cache`
-// for an anonymous one; clients revalidate with the ETag (R-STOR-012).
+// for an anonymous one; clients revalidate with the ETag (R-STOR-012). A file
+// served through a link is `private, no-store`: no cache keeps it under the link's
+// address (storage.md R-STOR-113).
 func CacheControl(r *http.Request) string {
-	if httpserver.PrincipalFrom(r.Context()).Anonymous {
+	p := httpserver.PrincipalFrom(r.Context())
+	switch {
+	case p.Kind == httpserver.KindLink:
+		return LinkCacheControl
+	case p.Anonymous:
 		return "no-cache"
 	}
 	return "private, no-cache"
 }
+
+// LinkCacheControl is the Cache-Control of every answer of the link route (R-STOR-113).
+const LinkCacheControl = "private, no-store"
 
 // ServeItem answers a GET or HEAD of a stored file (R-STOR-012, R-ARCH-007): the
 // conditional headers and the range are evaluated from the item row alone, the

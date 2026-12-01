@@ -51,6 +51,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -103,6 +104,10 @@ type env struct {
 
 	peopleMu sync.Mutex
 	people   map[string]person // bearer name -> principal
+
+	// links is the authentication stage of the link route, set by a test of the links to one stored file (filelinks_test.go): the
+	// production stage, which reads the link from the path and nothing else (storage.md R-STOR-113).
+	links func(*http.Request) (httpserver.Principal, bool)
 }
 
 func newEnv(t *testing.T) *env {
@@ -238,6 +243,11 @@ func (e *env) breakGlass() {
 const sessionMarker = "X-Test-Session"
 
 func (e *env) authenticate(r *http.Request) (httpserver.Principal, error) {
+	if e.links != nil {
+		if p, ok := e.links(r); ok {
+			return p, nil
+		}
+	}
 	h := r.Header.Get("Authorization")
 	if h == "" {
 		return httpserver.AnonymousPrincipal(), nil
@@ -457,6 +467,8 @@ type replicaOpts struct {
 	requestLog io.Writer
 	// commitGrace is the client listener's commit grace (httpserver.ServerConfig.CommitGrace); zero is the product's 4 s.
 	commitGrace time.Duration
+	// links builds the links to one stored file on the replica's database (filelinks_test.go); nil serves none.
+	links func(r *replica) *filelinks.Service
 }
 
 // replica is one in-process web replica with a listener of its own.
@@ -487,6 +499,8 @@ type replica struct {
 	drain   atomic.Bool
 	// spoolDir is the replica's spool directory.
 	spoolDir string
+	// links are the links to one stored file the replica's API and /files/ serve, nil for none.
+	links *filelinks.Service
 }
 
 func apiConfig() config.API {
@@ -640,6 +654,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 		}
 	}
 
+	if o.links != nil {
+		r.links = o.links(r)
+	}
 	r.serve(o)
 	return r
 }
@@ -704,10 +721,15 @@ func (r *replica) serve(o replicaOpts) {
 		Repositories: v1.RepositoryServices{Service: r.repos, Authz: r.engine, Reader: r.reader, PublicContent: func(context.Context) bool { idx := r.engine.Index(); return idx != nil && idx.PublicContent() }},
 		Files:        r.files,
 		FilesDecider: r.engine,
+		FileLinks:    r.links,
 		Cache:        v1.CacheServices{Invalidations: inv, Repositories: r.repos, Authz: r.engine},
 	})
 	api.Register(router)
-	raw := rawfiles.New(rawfiles.Options{Service: r.files, Decider: r.engine, Download: r.e.s3.cfg.Download, API: apiConfig()})
+	ro := rawfiles.Options{Service: r.files, Decider: r.engine, Download: r.e.s3.cfg.Download, API: apiConfig()}
+	if r.links != nil {
+		ro.LinkUses = r.links
+	}
+	raw := rawfiles.New(ro)
 	raw.Register(router)
 	raw.Content(contentLimit).Register(router)
 	if o.routes != nil {

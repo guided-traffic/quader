@@ -99,10 +99,15 @@ func (a *App) wireIdentity(ctx context.Context, in infra) (identityArea, error) 
 	if err := a.startComponent(ctx, &lastUsedComponent{tokens: tokens}); err != nil {
 		return identityArea{}, err
 	}
+	links := newFileLinks(in)
+	if err := a.startComponent(ctx, &linkUsesComponent{links: links}); err != nil {
+		return identityArea{}, err
+	}
 	a.tokenSvc.set(tokens)
 	a.principals.set(manager)
 	return identityArea{
 		metrics: metrics, principals: principals, manager: manager, provisioner: provisioner, tokens: tokens, settings: settings,
+		links: links,
 	}, nil
 }
 
@@ -262,6 +267,8 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 		Metrics: id.metrics, Log: a.log.With("component", "auth"),
 		// The scope of a route's challenge below /v2/ is the endpoint's enforcement point's (wire_registry.go).
 		Registry: signer, RegistryRealm: registryRealm, RegistryScope: a.registryScope,
+		// A link to one stored file is the credential of its route's path (storage.md R-STOR-113).
+		Links: linkResolver{links: id.links},
 	})
 	return authArea{stage: stage, publicOps: publicOps, ignoredOps: ignoredOps, registry: signer}, nil
 }

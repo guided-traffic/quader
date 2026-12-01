@@ -203,7 +203,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>41 events</summary>
+<summary>43 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -221,6 +221,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `deb.coordinates.removed` | with the change | `path`, `removed`, `sha256` |
 | `deb.package.deleted` | with the change | `architecture`, `package`, `path`, `sha256`, `unit`, `version` |
 | `deb.reinstate` | with the change | `path`, `sha256` |
+| `file.link.created` | with the change | `hint`, `linkId`, `path` |
+| `file.link.revoked` | with the change | `linkIds`, `path`, `reason` |
 | `malware.cleared` | with the change | `database`, `sha256`, `signature` |
 | `malware.download_blocked` | after the request | `path`, `reason`, `sha256` |
 | `malware.found` | with the change | `database`, `part`, `repositories`, `repositoryCount`, `sha256`, `signature` |

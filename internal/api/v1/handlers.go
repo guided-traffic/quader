@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/legaltext"
@@ -236,6 +237,8 @@ type Options struct {
 	// FilesDecider is the decision point the items operations begin their index on
 	// when the shared step stored no holder in the request (edge.Resolve, R-AUTHZ-015).
 	FilesDecider authz.Decider
+	// FileLinks keeps the links to one stored file (file_links_api.go, storage.md R-STOR-112); nil disables their operations with 503.
+	FileLinks *filelinks.Service
 	// <<< M1 files
 
 	// >>> M2 proxy

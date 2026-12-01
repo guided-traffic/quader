@@ -20,6 +20,19 @@ sql:
             go_type: "time.Time"
           - column: "blobs.created_at"
             go_type: "time.Time"
+          # The links to one stored file read their times as plain times (internal/filelinks, R-ARCH-002).
+          - column: "file_link.created_at"
+            go_type: "time.Time"
+          - column: "file_link.revoked_at"
+            nullable: true
+            go_type:
+              type: "time.Time"
+              pointer: true
+          - column: "file_link.last_used_at"
+            nullable: true
+            go_type:
+              type: "time.Time"
+              pointer: true
           # The audit package reads event times as plain times (R-ARCH-002).
           - column: "audit_event.occurred_at"
             go_type: "time.Time"

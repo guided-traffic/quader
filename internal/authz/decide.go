@@ -231,7 +231,7 @@ func (x *Index) rolesOf(sub Subject) roleSet {
 	if isBreakGlass(sub) {
 		rs |= RoleAdmin.bit()
 	}
-	if k := kindOf(sub); k == kindCI || k == kindBastion || isSystem(sub) || isCertificate(sub) {
+	if k := kindOf(sub); k == kindCI || k == kindBastion || isSystem(sub) || isCertificate(sub) || isLink(sub) {
 		return rs
 	}
 	if sub.ID != "" {
@@ -519,13 +519,8 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 		// A Bastion's distribution binds every subject that came through it, before any rule of the subject (R-AUTHZ-043).
 		return d
 	}
-	if isSystem(sub) {
-		// A system subject is decided by its fixed rule and nothing else: no exposure, level, scope or grant (system.go).
-		return e.decideSystem(idx, sub, c, actions, epoch)
-	}
-	if isCertificate(sub) {
-		// The certificate subject is decided by its fixed rule within the endpoint's exposure: no grant, role or scope (certificate.go).
-		return e.decideCertificate(idx, sub, c, actions, epoch)
+	if d, fixed := e.decideFixed(idx, sub, c, actions, epoch); fixed {
+		return d
 	}
 	if d, refused := e.ceilingRefuses(idx, sub, c, actions, epoch); refused {
 		return d
@@ -602,6 +597,21 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 		reason = ReasonAllowGrant
 	}
 	return Decision{Outcome: Allow, Reason: reason, Epoch: epoch, Target: targetOf(c), Sources: dedupStrings(sources)}
+}
+
+// decideFixed decides a subject that a fixed rule decides alone, and reports false for every other subject: a system subject by its
+// rule and nothing else, no exposure, level, scope or grant (system.go); the certificate subject (certificate.go) and the link subject
+// (link.go) by theirs within the endpoint's exposure, no grant, role or scope.
+func (e *Engine) decideFixed(idx *Index, sub Subject, c Coordinate, actions []Action, epoch int64) (Decision, bool) {
+	switch {
+	case isSystem(sub):
+		return e.decideSystem(idx, sub, c, actions, epoch), true
+	case isCertificate(sub):
+		return e.decideCertificate(idx, sub, c, actions, epoch), true
+	case isLink(sub):
+		return e.decideLink(idx, sub, c, actions, epoch), true
+	}
+	return Decision{}, false
 }
 
 // strongerReason combines the reasons of the actions and of the gate of one allowed decision: a role first, then a grant, and a

@@ -191,7 +191,7 @@ server:
   #     wildcard_host: ""                 # default (proposed)
   #     host_roots: {}                    # default (proposed)
   #     surface: [ui, api, ci_exchange, packages, files]   # default (proposed)
-  #     auth: {token_types: [pat, sat, cit], bound_tokens_only: false, anonymous: true}   # default (proposed); anonymous: true lets the visibility levels decide (R-AUTH-037) and makes `public` available (R-AUTHZ-033)
+  #     auth: {token_types: [pat, sat, cit, lnk], bound_tokens_only: false, anonymous: true}   # default (proposed); anonymous: true lets the visibility levels decide (R-AUTH-037) and makes `public` available (R-AUTHZ-033)
   #     exposure: all                     # default (proposed)
   #     cache_fill: true                  # default (proposed)
   #     rate_limit_class: ""              # default (proposed): no endpoint class
@@ -745,7 +745,9 @@ lookup that a rule makes unnecessary:
    session-only content routes of [api-and-ui.md](api-and-ui.md) R-API-025 (Q-UI-106), never to `/files/` or a package
    URL.
 2. **Token type.** The prefix gives the type (R-AUTH-022). A type outside `auth.token_types` is
-   rejected with `401` `invalid_token`, without a database lookup. This covers the NuGet API key.
+   rejected with `401` `invalid_token`, without a database lookup. This covers the NuGet API key. `lnk`, a link to a stored file, is
+   read from the path of the link route only and answered there with the route's one refusal, not `401` ([storage.md](storage.md)
+   R-STOR-113); the default endpoint's default list holds it, a further endpoint's (`[sat]`) does not.
 3. **Binding.** A token whose scope binds it to endpoints (R-EP-011) is rejected with `401`
    `invalid_token` on every endpoint it does not name. With `auth.bound_tokens_only: true`, an
    unbound token is rejected the same way.

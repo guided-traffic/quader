@@ -89,8 +89,10 @@ type Options struct {
 	// request's route needs on its image name, "" for a route that names none. The registry root learns it from the
 	// dispatcher's match of the request, as APIKeyRoute does; nil adds no scope.
 	RegistryScope func(*http.Request) string
-	Metrics       *principal.Metrics
-	Log           *slog.Logger
+	// Links resolves the link of a request on the link route (storage.md R-STOR-113); nil opens no link.
+	Links   LinkResolver
+	Metrics *principal.Metrics
+	Log     *slog.Logger
 	// Now is the clock a registry token's expiry is checked against; nil is time.Now.
 	Now func() time.Time
 }
@@ -132,6 +134,10 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 		// [Stage.AuthenticateTokenRequest] itself, from the header or from the form
 		// of the OAuth 2.0 request (R-OCI-004).
 		return anonymousResult(), nil
+	}
+	if p != "" && isLinkRoute(raw) {
+		// The link route's credential is the link in its path and nothing else (R-STOR-113).
+		return s.byLink(r, ep, raw)
 	}
 	if p != "" && ep.CredentialsIgnored != nil && ep.CredentialsIgnored(r) {
 		// An operation that answers every caller as the anonymous one (R-API-087): its credentials are not read, so they are not

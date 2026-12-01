@@ -38,6 +38,10 @@ const (
 	// a role, a membership or an owner record; its name is the certificate's subject, and the decision point decides it by a fixed
 	// rule (internal/authz certificate.go).
 	KindCertificate Kind = "certificate"
+	// KindLink is the link subject (storage.md R-STOR-113, R-AUTHZ-044): a request on /files/-/<link>/<name>. Never a row of the
+	// principal table, a grant, a role, a membership or an owner record; its name is the link's public hint, and the decision point
+	// decides it by a fixed rule: read of the one file the link opens (internal/authz link.go).
+	KindLink Kind = "link"
 )
 
 // Status is the lifecycle state of a principal. Authentication refuses the

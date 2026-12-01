@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,436 spec requirements:
-813 cover catalog features, 623 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,440 spec requirements:
+813 cover catalog features, 627 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>623 requirements</summary>
+<summary>627 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3001,6 +3001,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-API-084 | The operations of the installation's registry presets | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-086 | A version's page lists the packages that depend on its package | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-087 | A public package's status badge, for another site's page | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-API-088 | The links to one stored file | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-058 | Operations that serve wiki content | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-060 | One operation answers the suggestions of the search field | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-061 | A suggestion names only what the caller may read | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
@@ -3166,6 +3167,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-AUTHZ-031 | Revocation journal entries and the narrowing comparator | MVP | [authorization.md](../spec/authorization.md) |
 | R-AUTHZ-041 | The built-in project `upstream` in the permission model | MVP | [authorization.md](../spec/authorization.md) |
 | R-AUTHZ-043 | A Bastion's distribution is a ceiling of every decision through it | P1 | [authorization.md](../spec/authorization.md) |
+| R-AUTHZ-044 | The link subject reads one file | P1 | [authorization.md](../spec/authorization.md) |
 | R-BAK-004 | Table registry and export classes | MVP | [backup-and-restore.md](../spec/backup-and-restore.md) |
 | R-BAK-007 | Garbage-collection hold | MVP | [backup-and-restore.md](../spec/backup-and-restore.md) |
 | R-BAK-022 | State a restore rebuilds or invalidates | MVP | [backup-and-restore.md](../spec/backup-and-restore.md) |
@@ -3572,6 +3574,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-STOR-109 | A connection a replica cannot reach, and a start check that fails, are intervals | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-110 | What the reads and writes absorbed is counted per hour, and the history is kept bounded | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-111 | The history in the API: the cells, the problems and the findings of a period, and the acknowledgement | P1 | [storage.md](../spec/storage.md) |
+| R-STOR-112 | A link opens one stored file to whoever holds it | P1 | [storage.md](../spec/storage.md) |
+| R-STOR-113 | The link route answers its file, and every refusal alike | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-046 | Storage work per role and across replicas | MVP | [storage.md](../spec/storage.md) |
 | R-STOR-047 | Storage state in backups and restores | MVP | [storage.md](../spec/storage.md) |
 | R-VULN-014 | History and retention | MVP | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |

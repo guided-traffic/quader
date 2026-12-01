@@ -47,7 +47,7 @@ const (
 // array. An action in the journal that is not here is in noFeedEntry with the reason it yields no entry.
 func feedActions() []string {
 	return []string{
-		audit.EventTokenRevoked, audit.EventCITokenRevoked, audit.EventTokenRotated,
+		audit.EventTokenRevoked, audit.EventCITokenRevoked, audit.EventTokenRotated, audit.EventFileLinkRevoked,
 		audit.EventUserDisabled, audit.EventUserDeleted, audit.EventSADisabled, audit.EventSADeleted, audit.EventSAUpdated,
 		audit.EventGroupMembersChanged, audit.EventUserGroupsSynced, "authz.role.unbound",
 		audit.EventGroupDeleted, "authz.policy.deleted", "authz.policy.updated", "authz.settings.changed",
@@ -167,8 +167,10 @@ type rawEntry struct {
 // detailsDoc is the part of an event's details the mapping reads; a document that does not read leaves the
 // members empty, and the fallbacks of [mapEvent] apply.
 type detailsDoc struct {
-	Predecessor string          `json:"predecessor"`
-	TokenIDs    []string        `json:"tokenIds"`
+	Predecessor string   `json:"predecessor"`
+	TokenIDs    []string `json:"tokenIds"`
+	// LinkIDs are the links of a file.link.revoked (storage.md R-STOR-112).
+	LinkIDs     []string        `json:"linkIds"`
 	Principal   string          `json:"principal"`
 	PrincipalID string          `json:"principalId"`
 	Endpoint    string          `json:"endpoint"`
@@ -195,9 +197,12 @@ type mapper func(ev FeedEvent, d *detailsDoc, defaultEndpoint string) []rawEntry
 // mappers is the table of R-BAS-015: the mapper of each audit action the feed reads. It is built once.
 var mappers = sync.OnceValue(func() map[string]mapper {
 	t := map[string]mapper{
-		audit.EventTokenRevoked:        func(ev FeedEvent, _ *detailsDoc, _ string) []rawEntry { return tokenEntry(ev.ResourceID) },
-		audit.EventTokenRotated:        func(_ FeedEvent, d *detailsDoc, _ string) []rawEntry { return tokenEntry(d.Predecessor) },
-		audit.EventCITokenRevoked:      func(_ FeedEvent, d *detailsDoc, _ string) []rawEntry { return tokenEntry(d.TokenIDs...) },
+		audit.EventTokenRevoked:   func(ev FeedEvent, _ *detailsDoc, _ string) []rawEntry { return tokenEntry(ev.ResourceID) },
+		audit.EventTokenRotated:   func(_ FeedEvent, d *detailsDoc, _ string) []rawEntry { return tokenEntry(d.Predecessor) },
+		audit.EventCITokenRevoked: func(_ FeedEvent, d *detailsDoc, _ string) []rawEntry { return tokenEntry(d.TokenIDs...) },
+		// A link to a stored file is a token of the link route: its revocation, and the delete of its file, end it at a Bastion as a
+		// token's revocation does (storage.md R-STOR-112).
+		audit.EventFileLinkRevoked:     func(_ FeedEvent, d *detailsDoc, _ string) []rawEntry { return tokenEntry(d.LinkIDs...) },
 		audit.EventUserGroupsSynced:    mapGroupsSynced,
 		audit.EventGroupMembersChanged: mapMembersChanged,
 		"authz.role.unbound":           mapRoleUnbound,

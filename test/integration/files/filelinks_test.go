@@ -1,0 +1,165 @@
+//go:build integration
+
+package files
+
+import (
+	"context"
+	"encoding/base64"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/api/v1/apitest"
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth"
+	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/filelinks"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/secrets"
+)
+
+// linkResolver is the links' service as the stage asks it, as the composition root adapts it (internal/app wire_file_links.go).
+type linkResolver struct{ s *filelinks.Service }
+
+func (l linkResolver) ResolveLink(ctx context.Context, hash [32]byte, req token.Request) (auth.Link, error) {
+	f, err := l.s.ResolveLink(ctx, hash, req)
+	if err != nil {
+		return auth.Link{}, err
+	}
+	return auth.Link{ID: f.ID, Hint: f.Hint, Repo: f.Repo, ItemID: f.ItemID, Path: f.Path}, nil
+}
+
+// linkRing is a key ring of one key in a file of the test's own.
+func linkRing(t *testing.T) *secrets.KeyRing {
+	t.Helper()
+	f := filepath.Join(t.TempDir(), "k1.key")
+	if err := os.WriteFile(f, []byte(base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{f}, ActiveKeyID: "k1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+var requestID = regexp.MustCompile(`"requestId":"[^"]*"`)
+
+// TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted: in a private repository the publisher creates a
+// link; anonymous curl fetches the file through it whatever else it sends, an overwrite serves the new bytes, the publisher is shown the
+// link again; a revoke ends it and so does the delete of the file, journaled, and a later upload to the path opens nothing of it. Every
+// refusal is one answer, byte for byte but for the request ID, and names nothing.
+func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted(t *testing.T) {
+	e := newEnv(t)
+	e.breakGlass()
+	ring := linkRing(t)
+	a := e.newReplica("a", replicaOpts{validate: apitest.New(t, v1.EmbeddedYAML()), links: func(r *replica) *filelinks.Service {
+		return filelinks.New(filelinks.Options{Store: filelinks.NewPG(r.db, r.rec), Ring: ring})
+	}})
+	stage := auth.New(auth.Options{Links: linkResolver{a.links}})
+	rules := auth.EndpointRules{Name: "default", TokenTypes: []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK}, Anonymous: true}
+	e.links = func(r *http.Request) (httpserver.Principal, bool) {
+		if !strings.HasPrefix(r.URL.EscapedPath(), auth.LinkPrefix) {
+			return httpserver.Principal{}, false
+		}
+		res, err := stage.Authenticate(r, rules)
+		if err != nil || res.Credential.Link == nil {
+			return httpserver.AnonymousPrincipal(), true
+		}
+		l := res.Credential.Link
+		return httpserver.Principal{Kind: httpserver.KindLink, Name: res.Principal.Name, Credential: httpserver.Credential{
+			Method: httpserver.MethodLink, TokenID: l.ID, TokenType: httpserver.TokenLNK,
+			Link: &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Refusal: l.Refusal},
+		}}, true
+	}
+	a.createRepository("generic-local", map[string]any{"visibility": map[string]any{"artifacts": "private", "wiki": "private"}})
+	e.user("maint")
+	e.grant(a, "maint-all", []string{"generic-local"}, authz.PatternLists{}, map[string][]string{"user:maint": {"read", "deploy", "overwrite", "delete"}})
+	const file = "/files/it/generic-local/tools/x.bin"
+	waitFor(t, "the policy", 10*time.Second, func() bool { return a.put("maint", file, "one").status/100 == 2 })
+	if res := a.get("", file); res.status == http.StatusOK {
+		t.Fatalf("the private file answers an anonymous caller: %d", res.status)
+	}
+
+	links := "/api/v1/projects/it/repositories/generic-local/links"
+	created := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil)
+	if created.status != http.StatusCreated {
+		t.Fatalf("create: %d %s", created.status, created.body)
+	}
+	link := created.json(t)
+	address, id := link["address"].(string), link["id"].(string)
+	if !strings.HasPrefix(address, "/files/-/qdr_lnk_") || !strings.HasSuffix(address, "/x.bin") || link["state"] != "active" {
+		t.Fatalf("link %v", link)
+	}
+	secret := strings.TrimSuffix(strings.TrimPrefix(address, "/files/-/"), "/x.bin")
+
+	got := a.get("", address, "Cookie", "__Host-qdr_session=forged")
+	if got.status != http.StatusOK || got.text() != "one" || got.hdr("Cache-Control") != "private, no-store" || got.hdr("Referrer-Policy") != "no-referrer" ||
+		got.hdr("X-Robots-Tag") != "noindex" {
+		t.Fatalf("fetch: %d %v %q", got.status, got.header, got.body)
+	}
+	if got := a.do("nobody-at-all", http.MethodGet, address, nil); got.status != http.StatusOK {
+		t.Fatalf("an invalid Authorization beside the link: %d %s", got.status, got.body)
+	}
+	if res := a.put("maint", file, "two"); res.status/100 != 2 {
+		t.Fatalf("overwrite: %d %s", res.status, res.body)
+	}
+	if got := a.get("", address); got.text() != "two" {
+		t.Fatalf("after the overwrite: %d %q", got.status, got.body)
+	}
+	if shown := a.get("maint", links+"/"+id).json(t); shown["address"] != address {
+		t.Fatalf("shown again: %v", shown)
+	}
+
+	unknown, _ := token.Generate(token.TypeLNK)
+	refusal := a.get("", "/files/-/"+unknown+"/x.bin")
+	if refusal.status != http.StatusNotFound || strings.Contains(refusal.text(), secret[8:]) || strings.Contains(refusal.text(), "generic-local") {
+		t.Fatalf("an unknown link: %d %s", refusal.status, refusal.body)
+	}
+	same := func(what string, res response) {
+		t.Helper()
+		if res.status != refusal.status || requestID.ReplaceAllString(res.text(), "") != requestID.ReplaceAllString(refusal.text(), "") ||
+			res.hdr("Content-Type") != refusal.hdr("Content-Type") || res.hdr("Cache-Control") != refusal.hdr("Cache-Control") {
+			t.Fatalf("%s: %d %v %s, want the refusal of an unknown link", what, res.status, res.header, res.body)
+		}
+	}
+	same("another name", a.get("", "/files/-/"+secret+"/y.bin"))
+
+	if res := a.do("maint", http.MethodDelete, links+"/"+id, nil); res.status != http.StatusNoContent {
+		t.Fatalf("revoke: %d %s", res.status, res.body)
+	}
+	same("a revoked link", a.get("", address))
+
+	second := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil).json(t)
+	if got := a.get("", second["address"].(string)); got.status != http.StatusOK {
+		t.Fatalf("the second link: %d", got.status)
+	}
+	if res := a.do("maint", http.MethodDelete, file, nil); res.status != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", res.status, res.body)
+	}
+	same("a deleted file's link", a.get("", second["address"].(string)))
+	if res := a.put("maint", file, "three"); res.status/100 != 2 {
+		t.Fatalf("upload again: %d", res.status)
+	}
+	same("the deleted file's link after a new upload", a.get("", second["address"].(string)))
+
+	revoked := a.rec.ofType(audit.EventFileLinkRevoked)
+	if len(revoked) != 2 || revoked[0].Reason != filelinks.ReasonRevoked || revoked[1].Reason != filelinks.ReasonFileDeleted || len(revoked[1].Journal) == 0 {
+		t.Fatalf("revocation events %+v", revoked)
+	}
+	list := a.get("maint", links+"?path=tools/x.bin").json(t)["items"].([]any)
+	states := map[string]bool{}
+	for _, it := range list {
+		states[it.(map[string]any)["state"].(string)] = true
+	}
+	if len(list) != 2 || !states["revoked"] || !states["fileDeleted"] {
+		t.Fatalf("list %v", list)
+	}
+}

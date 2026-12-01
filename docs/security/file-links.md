@@ -1,0 +1,97 @@
+# Links to one stored file: a credential in a path
+
+Status: built on 2026-12-01 at the main installation ([storage.md](../spec/storage.md) R-STOR-112, R-STOR-113,
+[authorization.md](../spec/authorization.md) R-AUTHZ-044, [api-and-ui.md](../spec/api-and-ui.md) R-API-088). A Bastion's side (its path
+family for `/files/-/`) and the screens are not built.
+
+The perspective of this page is what changes when a file is opened by whoever holds an address: what the address is, what it opens and
+under which ceilings, what keeps it out of other hands, and what a holder, a guesser and a taken-over component can do.
+
+## What a link is and opens
+
+| Fact | Where it holds |
+|---|---|
+| A token of the type `lnk` in the format of every token: 256 random bits, 232 after the public hint, a CRC-32 that a scanner and a Bastion check offline ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-022) | [format.go](../../internal/auth/token/format.go) |
+| The database knows it by its SHA-256 and keeps it sealed by the key ring, so the publisher is shown it again ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) | [filelinks.go](../../internal/filelinks/filelinks.go), column `file_link.sealed_secret` registered with `internal/secrets` |
+| It is a credential of its route's path only: in `Authorization` it is an unknown token, refused without a lookup | [validate.go](../../internal/auth/token/validate.go) |
+| On the route, the stage reads the link and nothing else: `Authorization`, the session cookie, the API-key header and a client certificate are ignored, valid or not | [link.go](../../internal/auth/link.go) `byLink` |
+| The link subject reads the artifact at one path of one local repository; no listing, no description, no other path, no write, no fill | [authz/link.go](../../internal/authz/link.go) |
+| Every ceiling that binds a caller binds it: the endpoint's `auth.token_types` and exposure, a Bastion's distribution, the patterns, the format's serve-time check, the malware gate, the vulnerability block, the signature gate, the limits | [rawfiles/link.go](../../internal/api/rawfiles/link.go) `serveLink`, which calls the `Stat` of every download |
+| A revoke and the delete of the file end it at their commit on every replica (no cache), and both are journaled for a restore and a Bastion's feed | [pg.go](../../internal/filelinks/pg.go), [items/delete.go](../../internal/items/delete.go), [feed.go](../../internal/bastionmain/feed.go) |
+
+## The cases
+
+| Channel | What holds it |
+|---|---|
+| Guessing | 2²³² values. A value that fails the checksum is refused without a statement; a well-formed wrong one costs one indexed statement and counts as a failed credential of the address (`auth.credential_failures`, R-AUTH-038): after the limit the address is answered `429` without a lookup |
+| Existence oracles | One answer for every refusal: the `404 not_found` of a missing resource with the route's headers and the `instance` `/files/-/` ([Q-STOR-537](../spec/storage.md#q-stor-537--every-refusal-of-a-link-is-one-answer)). The address names no project and no repository, so the timing of an unknown repository key (H-155) does not reach it. An unknown, a revoked and a deleted file's link cost the same one statement; a refusal after a live link costs more (H-2489) |
+| `Referer` | `Referrer-Policy: no-referrer` on every answer; the file is an attachment under the sandbox policy, so no page at the address loads anything |
+| Shared caches and search engines | `Cache-Control: private, no-store` and `X-Robots-Tag: noindex` on every answer, the refusals included |
+| Request logs, spans, audit details | The scrubber redacts `qdr_lnk_…` in a path as every token and keeps the hint ([redact.go](../../internal/observability/redact.go)); a download's audit actor is the link by its ID and hint ([R-OPS-016](../spec/operations-and-observability.md)) |
+| Ingress access logs | Quader does not control them (H-2488) |
+| Browser history, shell history, chat | The link is a bearer for its life (H-2487) |
+| Redirect to the object store | `/files/` hands a client no signed link; a handover per blob goes to a Bastion only and carries the object's link, never the file's |
+| The malware and signature gates | A file a gate refuses or waits for is the one refusal: through a link a file behind a strict gate is not available until its check passed |
+| A taken-over Bastion | It sees the links that pass through it and can mint none: no key that makes links leaves the main installation ([Q-STOR-533](../spec/storage.md#q-stor-533--a-link-is-a-token-in-the-path-of-a-route-of-its-own-not-a-signed-address)) |
+| A holder of the database and the key ring | Reads every live link, as every stored secret ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) |
+
+```
+ GET /files/-/qdr_lnk_…/x.msi
+   │ stage: checksum ──bad──▶ link subject without a file, failure counted
+   │        endpoint accepts lnk? ──no──▶ the same
+   │        address throttled? ──yes──▶ 429, no lookup
+   │        one statement by SHA-256 ──unknown/revoked/gone──▶ the same, failure counted
+   ├─ route: name is the file's? ──no──▶ 404
+   ├─ decision: exposure, distribution, the link's one file ──no──▶ 404
+   ├─ Stat: patterns, the item, the format, the gates ──no──▶ 404
+   └─ limits, then 200 with the link's headers
+```
+
+## What this does not cover
+
+- [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period): a
+  link's revoke and its file's delete are in the feed; what else changes a file (an overwrite) reaches a Bastion's kept copy within its
+  revalidation.
+
+### H-2487 · A link is a bearer credential for as long as it lives
+
+Component: the link route (R-STOR-113). Subject: every holder of a link. Live for every link. Whoever obtains the link downloads the file,
+from any address, until it is revoked or the file is deleted: a browser's history, a shell's history, a chat, a ticket or a forwarded mail
+keep it, and nothing binds it to a person or a client. There is no expiry ([Q-STOR-539](../spec/storage.md#q-stor-539--not-there-expiry-folders-versions-a-budget-a-landing-page)).
+What makes it real: a link sent where others read. The publisher's lever is the revoke, which ends it at its commit.
+
+### H-2488 · An ingress access log keeps the link in the clear
+
+Component: the ingress in front of the main installation (and of a Bastion once it serves links). Subject: every link that passes it. Live
+unless the operator configured the ingress not to log paths. Quader redacts the link in its own logs, spans and audit details; an access log
+of an HAProxy or nginx ingress records the request line as received. Whoever reads those logs downloads the files. What makes it real: logs
+shipped to a system with readers who may not read the files.
+
+### H-2489 · A holder of a live link learns from the timing of a refusal that its file is held
+
+Component: `serveLink` (R-STOR-113). Subject: a holder of a live link. Live. Every refusal is the same answer, and a link that opens nothing
+(unknown, revoked, its file gone, or a wrong name after it) costs the one lookup by its hash. A live link whose file the patterns, the format
+or a gate refuse costs the file's lookup and the gates' work besides, so its holder can tell "my link is live and its file is held" from "my
+link opens nothing" by the time of the answer. He learns only that his own link is live, which a successful download would tell him later.
+What makes it real: a holder who must not learn that a publisher's file is held by a gate (a malware find).
+
+### H-2490 · A live link from an address in the failed-credential timeout is refused too
+
+Component: the throttle of R-AUTH-038 on the link route. Subject: every holder behind a shared address. Live. A token that a replica holds
+in its cache passes a throttled address; a link is looked up per request ([Q-STOR-540](../spec/storage.md#q-stor-540--a-link-is-looked-up-per-request)),
+so once an address passed `auth.rate_limit.failures_per_address` failed credentials in a minute (300 by default; wrong links and wrong tokens
+alike), every link from it answers `429` for the rest of the window. What makes it real: many people behind one NAT, one of whom guesses.
+
+### H-2498 · The publisher sees how often a link was used, not by whom
+
+Component: the downloads' count of the links (R-STOR-113). Subject: the publisher. Live. The list shows a link's downloads and its last use,
+counted per replica and written every 30 seconds; a replica that ends without its flush loses its last count. Who downloaded is in the audit's
+downloads (with `audit.record_downloads`) and the request log, by client address, which only an auditor and an operator read. What makes it
+real: a publisher who must know whether a link leaked; he revokes and creates a new one.
+
+### H-2499 · A Bastion does not serve links yet
+
+Component: the Bastion's path families. Subject: a file published through a Bastion by link. Live until the Bastion's side is built. The
+main installation decides a link that a Bastion forwards (the distribution's ceiling applies), but a Bastion classifies `/files/-/` as a path
+it does not serve, since `-` names no project, and its form check of a credential does not know the type `lnk`. What makes it real: a publisher who sends a
+Bastion's address of a link.

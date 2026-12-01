@@ -1942,6 +1942,7 @@ func (e EncryptionReplicaRole) Valid() bool {
 // Defines values for EndpointConfigurationAuthTokenTypes.
 const (
 	EndpointConfigurationAuthTokenTypesCit EndpointConfigurationAuthTokenTypes = "cit"
+	EndpointConfigurationAuthTokenTypesLnk EndpointConfigurationAuthTokenTypes = "lnk"
 	EndpointConfigurationAuthTokenTypesPat EndpointConfigurationAuthTokenTypes = "pat"
 	EndpointConfigurationAuthTokenTypesSat EndpointConfigurationAuthTokenTypes = "sat"
 )
@@ -1950,6 +1951,8 @@ const (
 func (e EndpointConfigurationAuthTokenTypes) Valid() bool {
 	switch e {
 	case EndpointConfigurationAuthTokenTypesCit:
+		return true
+	case EndpointConfigurationAuthTokenTypesLnk:
 		return true
 	case EndpointConfigurationAuthTokenTypesPat:
 		return true
@@ -2056,6 +2059,27 @@ func (e ExposureCheckMode) Valid() bool {
 	case ExposureCheckModeAll:
 		return true
 	case ExposureCheckModeRules:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileLinkState.
+const (
+	FileLinkStateActive      FileLinkState = "active"
+	FileLinkStateFileDeleted FileLinkState = "fileDeleted"
+	FileLinkStateRevoked     FileLinkState = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the FileLinkState enum.
+func (e FileLinkState) Valid() bool {
+	switch e {
+	case FileLinkStateActive:
+		return true
+	case FileLinkStateFileDeleted:
+		return true
+	case FileLinkStateRevoked:
 		return true
 	default:
 		return false
@@ -10476,13 +10500,13 @@ type AppliedMigrationStepClass string
 
 // AuditActor defines model for AuditActor.
 type AuditActor struct {
-	// AuthMethod `bearer`, `basic`, `session`, `api_key`, or null.
+	// AuthMethod `bearer`, `basic`, `session`, `api_key`, `link`, or null.
 	AuthMethod *string `json:"authMethod"`
 	Id         *string `json:"id"`
 	Name       *string `json:"name"`
 	TokenId    *string `json:"tokenId"`
 
-	// Type `user`, `service_account`, `ci`, `breakglass`, `anonymous`, `admin-cli` or `system`.
+	// Type `user`, `service_account`, `ci`, `breakglass`, `anonymous`, `admin-cli`, `system`, or `link` for a download through a link to a file (its `tokenId` is the link's ID, its `name` the hint).
 	Type string `json:"type"`
 }
 
@@ -13613,6 +13637,49 @@ type FieldError struct {
 	// Repository On an entry of `invalid_pattern` that refuses a path pattern because the packages of a repository it covers have no path
 	// (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
 	Repository *string `json:"repository,omitempty"`
+}
+
+// FileLink A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
+// its creation and of `GET …/links/{linkId}` while it is live, `null` everywhere else.
+type FileLink struct {
+	// Address The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well.
+	Address   *string   `json:"address"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy `<kind>:<name>` of the principal who created the link, empty when it is gone.
+	CreatedBy string `json:"createdBy"`
+
+	// Downloads The downloads through the link the replicas counted, written every 30 seconds.
+	Downloads int64 `json:"downloads"`
+
+	// Hint The prefix and the first four characters of the link's random part, which tell links apart; no secret.
+	Hint       string             `json:"hint"`
+	Id         openapi_types.UUID `json:"id"`
+	LastUsedAt *time.Time         `json:"lastUsedAt"`
+
+	// Name The file's own name, the last segment of the link's address.
+	Name string `json:"name"`
+
+	// Path The path of the file the link opens, as it was when the link was created.
+	Path      string     `json:"path"`
+	RevokedAt *time.Time `json:"revokedAt"`
+
+	// RevokedBy `<kind>:<name>` of who revoked the link or deleted its file; null while it is live.
+	RevokedBy *string `json:"revokedBy"`
+
+	// State `active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file.
+	State FileLinkState `json:"state"`
+
+	// Url The link at the main installation's base URL of the request.
+	Url *string `json:"url"`
+}
+
+// FileLinkState `active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file.
+type FileLinkState string
+
+// FileLinkList defines model for FileLinkList.
+type FileLinkList struct {
+	Items []FileLink `json:"items"`
 }
 
 // FormatClient defines model for FormatClient.
@@ -24854,6 +24921,18 @@ type ReplaceLimitCeilingsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListFileLinksParams defines parameters for ListFileLinks.
+type ListFileLinksParams struct {
+	// Path The canonical path of a stored file; absent lists the repository's links.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// CreateFileLinkParams defines parameters for CreateFileLink.
+type CreateFileLinkParams struct {
+	// Path The canonical path of a stored file, without a leading or trailing slash.
+	Path string `form:"path" json:"path"`
+}
+
 // RunRepositoryMirrorParams defines parameters for RunRepositoryMirror.
 type RunRepositoryMirrorParams struct {
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
@@ -27967,6 +28046,18 @@ type ServerInterface interface {
 	// ReplaceLimitCeilings Replace the ceilings of a remote repository
 	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/ceilings)
 	ReplaceLimitCeilings(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params ReplaceLimitCeilingsParams)
+	// ListFileLinks List the links of a file or a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links)
+	ListFileLinks(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params ListFileLinksParams)
+	// CreateFileLink Create a link to a stored file
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links)
+	CreateFileLink(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params CreateFileLinkParams)
+	// RevokeFileLink Revoke a link
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId})
+	RevokeFileLink(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, linkId openapi_types.UUID)
+	// GetFileLink Show a link again
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId})
+	GetFileLink(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, linkId openapi_types.UUID)
 	// GetRepositoryMirror Read the status of a remote repository's mirror
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror)
 	GetRepositoryMirror(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
@@ -40792,6 +40883,196 @@ func (siw *ServerInterfaceWrapper) ReplaceLimitCeilings(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListFileLinks operation middleware
+func (siw *ServerInterfaceWrapper) ListFileLinks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFileLinksParams
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFileLinks(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFileLink operation middleware
+func (siw *ServerInterfaceWrapper) CreateFileLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateFileLinkParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFileLink(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeFileLink operation middleware
+func (siw *ServerInterfaceWrapper) RevokeFileLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "linkId" -------------
+	var linkId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "linkId", r.PathValue("linkId"), &linkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeFileLink(w, r, projectKey, repoKey, linkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileLink operation middleware
+func (siw *ServerInterfaceWrapper) GetFileLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "linkId" -------------
+	var linkId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "linkId", r.PathValue("linkId"), &linkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileLink(w, r, projectKey, repoKey, linkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRepositoryMirror operation middleware
 func (siw *ServerInterfaceWrapper) GetRepositoryMirror(w http.ResponseWriter, r *http.Request) {
 
@@ -50407,6 +50688,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuances", wrapper.ListProjectCiIssuances)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/items", wrapper.DeleteItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/items", wrapper.GetItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links", wrapper.ListFileLinks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links", wrapper.CreateFileLink)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}", wrapper.RevokeFileLink)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}", wrapper.GetFileLink)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/children", wrapper.ListChildren)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/stats", wrapper.GetItemStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints", wrapper.ListEndpoints)

@@ -74,6 +74,10 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 		// The leaf of the certificate subject (R-CLAMAV-010): its subject stands where a user stands, its serial where a token stands.
 		p.Credential.ClientCert = &httpserver.ClientCert{Subject: c.Subject, Issuer: c.Issuer, Serial: c.Serial}
 	}
+	if l := r.Credential.Link; l != nil {
+		// The one file of a link, or the reason it opens none (R-STOR-113).
+		p.Credential.Link = &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Refusal: l.Refusal}
+	}
 	if b := r.Credential.Blob; b != nil {
 		// The reach of a blob token, the malware scanner's read (R-MAL-006).
 		p.Credential.ScanBlob = &httpserver.ScanBlob{Repo: b.Repo, Digest: b.Digest}

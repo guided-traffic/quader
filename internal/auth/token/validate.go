@@ -90,10 +90,10 @@ func (s *Service) Check(ctx context.Context, raw string, req Request) (Info, err
 		s.count(ctx, req)
 		return Info{}, ErrMalformed
 	}
-	if typ == TypeBST {
-		// A Bastion token is a credential of the Bastion interface only (R-BAS-005): here it is a token
-		// that does not exist, answered like one, before the cache and the token table are asked. It counts
-		// as a failed credential of its address (R-AUTH-038).
+	if typ == TypeBST || typ == TypeLNK {
+		// A Bastion token is a credential of the Bastion interface only (R-BAS-005), a link's secret one of its link's path
+		// (R-STOR-112): here either is a token that does not exist, answered like one, before the cache and the token table
+		// are asked. It counts as a failed credential of its address (R-AUTH-038).
 		s.count(ctx, req)
 		return Info{}, ErrUnknown
 	}
@@ -106,7 +106,7 @@ func (s *Service) Check(ctx context.Context, raw string, req Request) (Info, err
 // same freshness gate, with the same throttle and the same rejection events, so a revocation of the quader token stops
 // the registry token within the bound of R-AUTH-023. A Bastion token or an unknown type is unknown without a lookup.
 func (s *Service) CheckSecretHash(ctx context.Context, hash [32]byte, typ Type, req Request) (Info, error) {
-	if Prefix(typ) == "" || typ == TypeBST {
+	if Prefix(typ) == "" || typ == TypeBST || typ == TypeLNK {
 		s.count(ctx, req)
 		return Info{}, ErrUnknown
 	}

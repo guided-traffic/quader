@@ -435,6 +435,7 @@ flowchart LR
 | journal | `internal/journal` | The revocation journal: object, ports, replay handlers and the update rule | R-HA-054 in [ha-and-helm.md](ha-and-helm.md) |
 | limits | `internal/limits` (domain), `internal/limits/store`, `internal/limits/usage`, `internal/limits/httplimit` (edge) | The download limits: figures, rules, resolution, counters, decisions, pacing, the charge buffer; the store of the settings; the usage store; the stage's caller, writer and log fields | [usage-and-limits.md](usage-and-limits.md), [Q-ARCH-513](#q-arch-513--the-download-limits-are-an-area-of-every-role-and-a-domain-package-with-an-edge-part) |
 | downloadlinks | `internal/downloadlinks` (domain) | The delivery by signed links of the object store: the store and the replica's snapshot of the switch, the host rule, each connection's state and link check, the signing of one link; the format host asks it at the serve point | [storage.md](storage.md) R-STOR-014, R-STOR-070 to R-STOR-074 |
+| filelinks | `internal/filelinks` (domain) | The links to one stored file: the table `file_link` with the hash and the sealed link, the lookup the authentication stage asks on the link route, the downloads' count, the replay of `file.link.revoked`; the item store revokes a removed file's links through it | [storage.md](storage.md) R-STOR-112, R-STOR-113 |
 | observability | `internal/observability` | Logs, metrics, traces, health checks | [operations-and-observability.md](operations-and-observability.md) |
 | outbound | `internal/outbound` | Every outbound HTTP client | R-ARCH-022; settings in [repositories-and-proxy.md](repositories-and-proxy.md) |
 | secrets | `internal/secrets` | Stored-secret encryption, sealed-column registry, key-ring status | R-ARCH-021 |
@@ -742,6 +743,7 @@ quader/
 │   ├── statusbadge/             # the status badges' pictures, a pure function of a state, and the class of a check by dates (leaf layer, R-API-087)
 │   ├── items/                   # the item store: spool, the one commit, stat, open, listing rows, subtree delete, statistics; no authz (Q-ARCH-207)
 │   ├── files/                   # the generic layer: decides on the request's index, resolves and admits, over items (R-STOR-007 to R-STOR-018, Q-ARCH-206)
+│   ├── filelinks/               # the links to one stored file: the table, the lookup of the link route, the revocation's replay (R-STOR-112, R-STOR-113)
 │   ├── formats/                 # contract (Format, Host), registry
 │   │   ├── all/                 # imports and registers every format
 │   │   ├── catalog/             # the format catalog: facts, name rule, exposure (leaf layer, Q-ARCH-188)
@@ -5028,7 +5030,9 @@ before they are written. Examples are remote upstream credentials and webhook se
 ring is also the root of the encryption of stored content: it seals the storage keys and name keys of
 the encrypted connections (`storage_keys.sealed_key`) and the data key of an open upload session on one
 (`upload_sessions.sealed_data_key`), registered like every other sealed column, so that the steps below
-rotate them and no object of a bucket is touched ([storage.md](storage.md) R-STOR-083, R-STOR-084).
+rotate them and no object of a bucket is touched ([storage.md](storage.md) R-STOR-083, R-STOR-084). It seals the links to stored
+files too (`file_link.sealed_secret`), so that their publisher is shown them again; a link is looked up by its hash, never by the seal
+([storage.md](storage.md) R-STOR-112).
 [identity-and-authentication.md](identity-and-authentication.md) and
 [repositories-and-proxy.md](repositories-and-proxy.md) hand this key to this page.
 

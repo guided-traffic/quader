@@ -86,6 +86,9 @@ func layerTable() []layerRule {
 		{"internal/statusbadge", layerLeaf},
 		// The main installation's kept badges (00172): the table's one door, below the renderer it stores the pictures of.
 		{"internal/statusbadge/store", layerDomain},
+		// The links to one stored file (storage.md R-STOR-112, 00173): the table's one door, the lookup of the link route and the replay
+		// of a revocation. A domain package beside the item store, which revokes a removed file's links through it.
+		{"internal/filelinks", layerDomain},
 		// The rows a serve-time check decides on, read by the item lookup (R-ARCH-027): plain types, no imports. A leaf so that
 		// the item store, the format contract and the remote engine spell one type.
 		{"internal/servefacts", layerLeaf},

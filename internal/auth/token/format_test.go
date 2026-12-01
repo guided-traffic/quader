@@ -6,7 +6,23 @@ import (
 	"testing"
 )
 
-var scannerPattern = regexp.MustCompile(`\bqdr_(?:pat|sat|cit)_[0-9A-Za-z]{49}\b`)
+var scannerPattern = regexp.MustCompile(`\bqdr_(?:pat|sat|cit|bst|lnk)_[0-9A-Za-z]{49}\b`)
+
+// TestR_STOR_112_TheLinkTokenTestVector: a link's secret is a token of the type lnk in the format of R-AUTH-022, with the vector
+// the spec names, so a Bastion and a secret scanner check its form without a request.
+func TestR_STOR_112_TheLinkTokenTestVector(t *testing.T) {
+	var zero [32]byte
+	got := FromRandom(TypeLNK, zero)
+	if want := "qdr_lnk_000000000000000000000000000000000000000000005aUGf"; got != want {
+		t.Fatalf("test vector: got %s, want %s", got, want)
+	}
+	if h := Hash(got); hex.EncodeToString(h[:]) != "4a6d5eed980749a1ed6cc8df2079e6095f1d40b081bcd5b16387d3640516c0bf" {
+		t.Fatalf("SHA-256 of the test vector: %x", h)
+	}
+	if typ, err := Check(got); err != nil || typ != TypeLNK || !scannerPattern.MatchString(got) || Hint(got) != "qdr_lnk_0000" {
+		t.Fatalf("Check(test vector) = %q, %v; scanner %v; hint %q", typ, err, scannerPattern.MatchString(got), Hint(got))
+	}
+}
 
 func TestR_AUTH_022_TestVector(t *testing.T) {
 	var zero [32]byte

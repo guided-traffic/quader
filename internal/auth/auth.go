@@ -35,6 +35,9 @@ const (
 	// database routes, which admit the malware scanner by its name (malware-scanning.md R-MAL-006, Q-MAL-27); and of a request on an
 	// endpoint with auth.client_certificates, the certificate subject (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010).
 	MethodClientCertificate Method = "client_certificate"
+	// MethodLink is the link in the path of /files/-/<link>/<name> (storage.md R-STOR-113): on that route the stage reads it and no
+	// other credential (R-AUTH-001).
+	MethodLink Method = "link"
 )
 
 // HeaderAPIKey is the NuGet API-key header (R-AUTH-001 item 1, R-AUTH-033). The
@@ -67,6 +70,9 @@ type Credential struct {
 	// Certificate is the leaf of the client certificate of the certificate subject (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010);
 	// nil for every other credential.
 	Certificate *ClientCertificate
+	// Link is the link of a request on the link route (MethodLink, storage.md R-STOR-113): the file it opens, or the reason it opens
+	// none. Nil for every other credential.
+	Link *LinkCredential
 }
 
 // ClientCertificate is what the record of a certificate subject names of the leaf its listener verified (Q-CLAMAV-12): the subject and

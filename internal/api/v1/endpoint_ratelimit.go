@@ -89,7 +89,8 @@ func giveBackEndpointClass(ctx context.Context) {
 // endpointBucket is the bucket of a request under the class's key.
 func endpointBucket(r *http.Request, key string) string {
 	p := httpserver.PrincipalFrom(r.Context())
-	if key == "address" || p.Anonymous {
+	if key == "address" || p.Anonymous || p.Kind == httpserver.KindLink {
+		// A link names a file, not a person: its downloads count at the client address, as an anonymous caller's (R-STOR-113).
 		return "addr:" + httpserver.InfoFrom(r.Context()).Client.String()
 	}
 	switch {

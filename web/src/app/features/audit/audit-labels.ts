@@ -179,6 +179,10 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.endpoint.exposure.deleted:Exposure rule deleted`;
     case 'endpoint.exposure.updated':
       return $localize`:@@audit.action.endpoint.exposure.updated:Exposure rule changed`;
+    case 'file.link.created':
+      return $localize`:@@audit.action.file.link.created:Link to a file created`;
+    case 'file.link.revoked':
+      return $localize`:@@audit.action.file.link.revoked:Link to a file revoked`;
     case 'group.created':
       return $localize`:@@audit.action.group.created:Group created`;
     case 'group.deleted':

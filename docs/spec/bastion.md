@@ -949,6 +949,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | Audit event | Feed entry |
 |---|---|
 | `token.revoked`, `ci.token.revoked`, `token.rotated` | `{"kind": "token", "tokens": [<token ID>]}` (for `token.rotated`, the predecessor) |
+| `file.link.revoked` (a publisher's revoke and the delete of a file, [storage.md](storage.md) R-STOR-112) | `{"kind": "token", "tokens": [<link ID>, …]}`: every link it names; the interface is unchanged (a link is a credential of its own route, which a Bastion does not serve yet) |
 | `user.disabled`, `user.deleted`, `serviceaccount.disabled`, `serviceaccount.deleted` | `{"kind": "principal", "principals": [<ID>]}` |
 | `group.members.changed`, `user.groups.synced` | `principal` with every removed member |
 | `authz.role.unbound` of a user or service account | `principal` with that principal |

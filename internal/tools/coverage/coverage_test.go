@@ -242,8 +242,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// requirements of the status badges' package 1).
 		// 1436 since an unlisted generic repository lists nothing to whoever reads it only by its level (R-GENERIC-018, one P1
 		// requirement of U1).
-		if len(m.Reqs) != 1436 || count[prioMVP] != 746 || count[prioP1] != 651 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1436 (746, 651, 39)",
+		// 1440 since a link opens one stored file to whoever holds it (R-STOR-112, R-STOR-113, R-AUTHZ-044, R-API-088, four P1
+		// requirements of L1 and L2).
+		if len(m.Reqs) != 1440 || count[prioMVP] != 746 || count[prioP1] != 655 || count[prioP2] != 39 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1440 (746, 655, 39)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

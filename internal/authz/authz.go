@@ -154,6 +154,15 @@ type Subject struct {
 	// CertSerial is the serial of the certificate subject's client certificate (Kind certificate, formats/clamav.md R-CLAMAV-010), which
 	// its audit events name (Q-CLAMAV-12). Set by edge.SubjectOf only; empty for every other subject.
 	CertSerial string
+	// Link is the one file the link subject reads (Kind link, R-AUTHZ-044): nil for a link that opens nothing, which reads nothing. Set
+	// by edge.SubjectOf only; nil for every other subject.
+	Link *LinkTarget
+}
+
+// LinkTarget is the file a link opens (storage.md R-STOR-112): the repository and the item's path.
+type LinkTarget struct {
+	Repo qname.Repo
+	Path string
 }
 
 // Coordinate is the authorization view of the request descriptor (R-REPO-003).

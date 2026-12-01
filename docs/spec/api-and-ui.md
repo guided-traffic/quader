@@ -2937,6 +2937,28 @@ the store ([store.go](../../internal/statusbadge/store/store.go)), the job and i
 the status badges' package 2): the kept refusals and the maintenance mode's hold, a Bastion's address
 ([badges.go](../../internal/bastion/gui/badges.go)), the panel **Badge** ([status-badge-menu.ts](../../web/src/app/views/packages/status-badge-menu.ts)).
 
+### R-API-088 · The links to one stored file
+Priority: **P1** · Covers: quader-only
+
+The publisher's operations of the links of [storage.md](storage.md) R-STOR-112, below `/api/v1/projects/{projectKey}/repositories/{repoKey}`:
+
+| Operation | Answer | Decided on |
+|---|---|---|
+| `POST …/links?path=` (`createFileLink`) | `201` with the link: `url` at the request's base URL, `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | `deploy` on the path's coordinate; `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
+| `GET …/links?path=` (`listFileLinks`) | the file's links, or without `path` the repository's of the paths the caller may deploy to, newest first, at most 1,000; never the link | `deploy` on the path, or on the repository and then per path |
+| `GET …/links/{linkId}` (`getFileLink`) | one link; a live one with `url` and `address` again | `deploy` on the link's file |
+| `DELETE …/links/{linkId}` (`revokeFileLink`) | `204`; a revoked one, one whose file is gone, or one the caller may not manage: `404` | `deploy` on the link's file |
+
+A link entry (`FileLink`) carries its ID, the file's path and name, the hint, the state `active`, `revoked` or `fileDeleted`, who created it
+and when, who revoked it and when, the downloads and the last use. A remote, a virtual and an OCI repository answer the creation
+`400 not_applicable` with the reason, a path without a stored file `404`. The screens are not built.
+
+Acceptance criteria: the operations against PostgreSQL through the HTTP stack, every answer validated against the document (integration,
+`test/integration/files`; `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`).
+
+Built (2026-12-01, package L1): [file_links_api.go](../../internal/api/v1/file_links_api.go), the decisions of
+[files/links.go](../../internal/files/links.go).
+
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only
 
