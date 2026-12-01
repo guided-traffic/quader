@@ -772,7 +772,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     is offered; a Bastion serves badges only while its web interface is on; the snippet names the Bastion's host where a
     Bastion distributes the repository. Before it lands the builder's pictures are measured against each other and shown to
     him.
-  - **H-2459 is asked** (a start check that the database's collation is `C`, his own database has it); no answer yet.
+  - **H-2459, decided (10:06): Quader does not start on a database whose text order can change** (his choice of three: refuse
+    at start, declare all 167 columns `COLLATE "C"`, leave it documented). With a builder (`.dev/briefs/collation-check.md`,
+    base `31e1aa96f`): the check beside the encoding's, every database the repository creates made to pass explicitly, the
+    pages, the gap closed. His own database is created with `localeCollate: C` and `localeCType: C` (read from the cluster).
+    **After its landing, the development agent's to do:** the shared integration stacks and the UI profile's instances were
+    created before the check and are recreated then; his instance 1 only after telling him.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
