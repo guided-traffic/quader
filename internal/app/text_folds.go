@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages"
+	vulnstore "github.com/guided-traffic/quader/internal/vuln/store"
 )
 
 // textFoldBatch is how many rows one transaction of a fill folds.
@@ -28,6 +29,7 @@ func textFolds() []textFold {
 		{"Ansible collection search vectors", ansibledata.FillCollectionSearch},
 		{"Ansible role search vectors", ansibledata.FillRoleSearch},
 		{"NuGet search fields", nugetdata.FillSearchFields},
+		{"package names of vulnerability findings", vulnstore.FillFolds},
 	}
 }
 

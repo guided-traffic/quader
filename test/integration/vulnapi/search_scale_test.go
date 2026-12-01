@@ -29,6 +29,7 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 		       (ARRAY['critical','high','medium','low'])[1 + g % 4], 5 - (g % 4), (g % 100) / 10.0, true,
 		       (ARRAY['needs_triage','confirmed','blocked','dismissed'])[1 + g % 4], now(), now() - (g || ' seconds')::interval
 		  FROM generate_series(1, 100000) g, repositories r WHERE r.key = CASE WHEN g % 2 = 0 THEN 'npm-local' ELSE 'shop-npm' END`)
+	e.st.FoldText() // package_fold, as the fill of `quader migrate` writes it for rows stored by SQL (Q-HA-511)
 	e.st.Exec(`ANALYZE vuln_finding`)
 	e.st.Exec(`ANALYZE vuln_advisory`)
 	list := "/api/v1/vulnerabilities/findings"

@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
@@ -61,8 +63,9 @@ type Filter struct {
 	Repos    []int64
 	HasRepos bool
 	Formats  []string
+	// Packages are exact names; a NuGet finding is found by its ID in any case of its ASCII letters (NuGet's rule, R-NUGET-003).
 	Packages []string
-	// PackagePrefix is matched case-insensitively against the normalized name.
+	// PackagePrefix begins the package name in any case (textfold, ha-and-helm.md Q-HA-511).
 	PackagePrefix string
 	Versions      []string
 	// Ecosystem is exact; Advisory is a canonical identifier or an alias.
@@ -80,8 +83,26 @@ type Filter struct {
 	EnabledRepos, MaliciousRepos []int64
 	DetectedFrom, DetectedTo     *time.Time
 	IDs                          []string
-	// Q is a text that occurs in the package name, the advisory identifier or the summary.
+	// Q is a text that occurs in the package name, the advisory identifier, one of its aliases or the summary, in any case.
 	Q string
+}
+
+// folded are the case-folded forms of a filter's names and texts the statements compare (vuln_api.sql, Q-HA-511): the database folds
+// no letter.
+type folded struct {
+	nugetPackages       []string
+	prefix, q, qPattern string
+}
+
+func (f Filter) folded() folded {
+	out := folded{
+		nugetPackages: make([]string, len(f.Packages)), prefix: textfold.Fold(f.PackagePrefix), q: textfold.Fold(f.Q),
+		qPattern: textfold.Pattern(f.Q),
+	}
+	for i, p := range f.Packages {
+		out.nugetPackages[i] = id.Lower(p)
+	}
+	return out
 }
 
 // Order is the sort of a list: severity, detectedAt, package, advisory or status.
@@ -187,9 +208,10 @@ type Candidate struct {
 // one more than it accepts.
 func (a *API) Candidates(ctx context.Context, repoIDs []int64, f Filter, max int) ([]Candidate, error) {
 	var rows []q.VulnScopeCandidatesRow
+	fo := f.folded()
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
 		rows, err = q.New(db).VulnScopeCandidates(ctx, q.VulnScopeCandidatesParams{
-			Keys: nid(repoIDs), Formats: nn(f.Formats), Packages: nn(f.Packages), PackagePrefix: f.PackagePrefix,
+			Keys: nid(repoIDs), Formats: nn(f.Formats), Packages: nn(f.Packages), NugetPackages: fo.nugetPackages, PackagePrefix: fo.prefix,
 			Versions: nn(f.Versions), Ids: nn(f.IDs), Statuses: nn(f.Statuses), MaxRows: rows32(max),
 		})
 		return err
@@ -213,9 +235,10 @@ type Pair struct {
 // here.
 func (a *API) CandidatePackages(ctx context.Context, repoIDs []int64, f Filter, max int) (pairs []Pair, findings int, err error) {
 	var rows []q.VulnScopePackagesRow
+	fo := f.folded()
 	err = a.db.Read(ctx, func(db q.DBTX) (err error) {
 		rows, err = q.New(db).VulnScopePackages(ctx, q.VulnScopePackagesParams{
-			Keys: nid(repoIDs), Formats: nn(f.Formats), Packages: nn(f.Packages), PackagePrefix: f.PackagePrefix,
+			Keys: nid(repoIDs), Formats: nn(f.Formats), Packages: nn(f.Packages), NugetPackages: fo.nugetPackages, PackagePrefix: fo.prefix,
 			Versions: nn(f.Versions), Ids: nn(f.IDs), Statuses: nn(f.Statuses), MaxRows: rows32(max),
 		})
 		return err
@@ -252,14 +275,15 @@ func (f Filter) listParams(sc Scope) q.VulnFindingsListParams {
 	hasKE, ke := tri(f.KnownExploited)
 	hasFix, fix := tri(f.FixAvailable)
 	hasBl, bl := tri(f.Blocked)
+	fo := f.folded()
 	return q.VulnFindingsListParams{
 		Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats),
-		Packages: nn(f.Packages), PackagePrefix: f.PackagePrefix, Versions: nn(f.Versions), Ecosystem: f.Ecosystem,
+		Packages: nn(f.Packages), NugetPackages: fo.nugetPackages, PackagePrefix: fo.prefix, Versions: nn(f.Versions), Ecosystem: f.Ecosystem,
 		Advisory: f.Advisory, Severities: nn(f.Severities), Statuses: nn(f.Statuses), Kind: f.Kind,
 		HasKnownExploited: hasKE, KnownExploited: ke, HasFixAvailable: hasFix, FixAvailable: fix, HasBlocked: hasBl, Blocked: bl,
 		EnabledRepos: nid(f.EnabledRepos), MaliciousRepos: nid(f.MaliciousRepos), BlockReason: f.BlockReason,
 		HasFrom: f.DetectedFrom != nil, DetectedFrom: stamp(f.DetectedFrom), HasTo: f.DetectedTo != nil, DetectedTo: stamp(f.DetectedTo),
-		Ids: nn(f.IDs), Q: f.Q,
+		Ids: nn(f.IDs), Q: fo.q, QPattern: fo.qPattern,
 	}
 }
 
@@ -327,12 +351,12 @@ func (a *API) Count(ctx context.Context, sc Scope, f Filter, limit int) (int64, 
 	lp := f.listParams(sc)
 	p := q.VulnFindingsCountParams{
 		Whole: lp.Whole, Rows: lp.Rows, PackageRows: lp.PackageRows, HasRepos: lp.HasRepos, Repos: lp.Repos, Formats: lp.Formats, Packages: lp.Packages,
-		PackagePrefix: lp.PackagePrefix, Versions: lp.Versions, Ecosystem: lp.Ecosystem, Advisory: lp.Advisory,
+		NugetPackages: lp.NugetPackages, PackagePrefix: lp.PackagePrefix, Versions: lp.Versions, Ecosystem: lp.Ecosystem, Advisory: lp.Advisory,
 		Severities: lp.Severities, Statuses: lp.Statuses, Kind: lp.Kind, HasKnownExploited: lp.HasKnownExploited,
 		KnownExploited: lp.KnownExploited, HasFixAvailable: lp.HasFixAvailable, FixAvailable: lp.FixAvailable,
 		HasBlocked: lp.HasBlocked, Blocked: lp.Blocked, EnabledRepos: lp.EnabledRepos, MaliciousRepos: lp.MaliciousRepos,
 		BlockReason: lp.BlockReason, HasFrom: lp.HasFrom, DetectedFrom: lp.DetectedFrom, HasTo: lp.HasTo, DetectedTo: lp.DetectedTo,
-		Ids: lp.Ids, Q: lp.Q, Cap: rows32(limit),
+		Ids: lp.Ids, Q: lp.Q, QPattern: lp.QPattern, Cap: rows32(limit),
 	}
 	var n int64
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {

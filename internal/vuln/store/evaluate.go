@@ -258,8 +258,8 @@ type NewFinding struct {
 // left as it is and false is returned: the caller reads it with [Eval.FindingByIdentity].
 func (e *Eval) InsertFinding(ctx context.Context, f NewFinding) (bool, error) {
 	ids, err := e.qs.VulnInsertFinding(ctx, q.VulnInsertFindingParams{
-		ID: f.ID, RepoID: f.RepoID, Ecosystem: f.Ecosystem, PackageName: f.Name, Version: f.Version, AdvisoryID: f.AdvisoryID,
-		PackageID: f.PackageID, VersionID: f.VersionID, Kind: string(f.Kind), Severity: string(f.Severity),
+		ID: f.ID, RepoID: f.RepoID, Ecosystem: f.Ecosystem, PackageName: f.Name, PackageFold: PackageFold(f.Name), Version: f.Version,
+		AdvisoryID: f.AdvisoryID, PackageID: f.PackageID, VersionID: f.VersionID, Kind: string(f.Kind), Severity: string(f.Severity),
 		SeverityRank: int16(f.Severity.Rank()), //nolint:gosec // a rank is 0 to 5
 		CvssScore:    f.CVSS, KnownExploited: f.KnownExploited, FixAvailable: f.FixAvailable,
 		FixedVersions: nonNil(f.FixedVersions), AdvisoryModifiedUs: f.AdvisoryModifiedU, Components: componentsOf(f.Components),

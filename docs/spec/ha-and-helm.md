@@ -13734,10 +13734,10 @@ umlaut the composed one. Cost: `strasse` does not find `Straße`, and `istanbul`
 
 | Kind of place | How it folds |
 |---|---|
-| Indexed, ranked or full-text text: package names and display names, the words of the search vectors (Ansible collections and roles, NuGet `search_doc` and `search_fields`, the documentation's `search_text`) | Stored folded by its writer; the question folded; the vectors are built of `textfold.Words` (letters, marks and digits, one space apart), so the parser, which reads every code point above ASCII as a letter under C, never splits a folded word, and the dictionary's lower case changes nothing. `simple` has no stemming and no stop words |
-| A filter over a page of a column that is not stored folded (the lists of the admin area, descriptions, paths, signers) | `textfold.Pattern` and `~`; a column stored decomposed (`o` + `◌̈`) is not found by `ö` |
+| Indexed, ranked or full-text text: package names and display names, the package names of vulnerability findings (`package_fold`), the words of the search vectors (Ansible collections and roles, NuGet `search_doc` and `search_fields`, the documentation's `search_text`) | Stored folded by its writer; the question folded; the vectors are built of `textfold.Words` (letters, marks and digits, one space apart), so the parser, which reads every code point above ASCII as a letter under C, never splits a folded word, and the dictionary's lower case changes nothing. `simple` has no stemming and no stop words |
+| A filter over a page of a column that is not stored folded (the lists of the admin area, descriptions, paths, signers, an advisory's identifier, aliases and summary) | `textfold.Pattern` and `~`; a column stored decomposed (`o` + `◌̈`) is not found by `ö` |
 | A name whose rule allows no capital letter (usernames, groups, service accounts, project and repository keys) | Compared as stored with the folded question |
-| A protocol's own rule | Stands: NuGet IDs are folded in ASCII only (`id.Lower`, R-NUGET-003); npm, OCI and Debian names are lower case by rule |
+| A protocol's own rule | Stands: NuGet IDs are folded in ASCII only (`id.Lower`, R-NUGET-003), the `package` filter of the vulnerability lists too; npm, OCI and Debian names are lower case by rule |
 
 - **Rows stored before.** Migration 00172 adds the folded columns empty: `quader migrate` fills every row without them after the steps
   (`MigrateOptions.Folds`, [text_folds.go](../../internal/app/text_folds.go)), in batches of 500, and does so on every run, so a row a
@@ -13750,20 +13750,23 @@ umlaut the composed one. Cost: `strasse` does not find `Straße`, and `istanbul`
   e-mail address carries no unique constraint. The migration has nothing to report.
 - **Unicode's next version** adds classes only for characters it adds (its case-folding stability); a text a binary with older tables
   stored keeps such a character as it was.
-- **Not yet:** the filters of the vulnerability lists (`vuln_api.sql`, read by `internal/vuln/store`) fold ASCII letters only; the
-  architecture test allows their 26 database folds by count.
 
 **Applied in the spec:** R-HA-013 (the paragraph below its table), R-API-062 and R-API-064 ([api-and-ui.md](api-and-ui.md), Q-API-274),
 R-ANS-036 and R-ANS-057 ([ansible.md](formats/ansible.md)), R-NUGET-010 ([nuget.md](formats/nuget.md), Q-NUGET-18), R-AUTH-007
-([identity-and-authentication.md](identity-and-authentication.md)). Code: [textfold.go](../../internal/textfold/textfold.go), migration
-[00172_case_fold.sql](../../internal/meta/postgres/migrations/00172_case_fold.sql). Tests: `TestR_HA_013_FoldFoldsCaseOnceTheSameForEveryScript`,
+([identity-and-authentication.md](identity-and-authentication.md)), R-VULN-020 ([vulnerability-scanning.md](vulnerability-scanning.md)). Code: [textfold.go](../../internal/textfold/textfold.go), migrations
+[00172_case_fold.sql](../../internal/meta/postgres/migrations/00172_case_fold.sql) and
+[00173_vuln_finding_package_fold.sql](../../internal/meta/postgres/migrations/00173_vuln_finding_package_fold.sql) (the vulnerability
+lists' filters, R-VULN-020). Tests: `TestR_HA_013_FoldFoldsCaseOnceTheSameForEveryScript`,
 `TestR_HA_013_FoldIsTheEquivalenceOfSimpleCaseFolding`, `TestR_HA_013_WordsAreTheRunsOfLettersAndDigitsOfTheFoldedText`,
 `TestR_HA_013_PatternMatchesEveryCaseOfTheQuestion` ([textfold_test.go](../../internal/textfold/textfold_test.go), unit, 0.03 s);
 `TestR_HA_013_ANewDatabaseFoldFailsWithTheRule` and the subtest `R-HA-013 case is folded by Quader, not by the database` of `TestRealTree`
 ([casefold.go](../../internal/archtest/casefold.go): no fold function, `ILIKE`, `~*`, letter class or vector of unfolded text in a
 query or a migration after 00169); `TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase` and
 `TestR_HA_013_NoIndexOrStoredColumnFoldsCase` ([casefold_test.go](../../test/integration/search/casefold_test.go), integration,
-`search`, about 4 s).
+`search`, about 4 s); `TestR_VULN_020_TheFiltersFoldCaseInGo` ([api_test.go](../../internal/vuln/store/api_test.go), unit),
+`TestR_VULN_020_ThePackageFilterFollowsTheNameRuleOfTheFormat` and `TestR_VULN_028_ThePackagePrefixReadsItsIndex`
+([package_filter_test.go](../../test/integration/vulnapi/package_filter_test.go),
+[prefix_plan_test.go](../../test/integration/vulnapi/prefix_plan_test.go), integration, `vulnapi`).
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 

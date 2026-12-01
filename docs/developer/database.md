@@ -1002,6 +1002,7 @@ the expression, whose dictionary lowered ASCII letters only, with the stored col
 | `ansible_collection_versions` | `search` (weighted vector), `ansible_collection_versions_search` on it | `CollectionSearch` in the upsert and the reindex | `AnsibleViewFind` |
 | `ansible_roles` | `search` | `RoleSearch` in `AnsibleRolesPut` | `AnsibleRoleViewFind` |
 | `nuget_version` | `search_fields` (the folded words of title, tags, authors, description and summary) | `foldSearch` in `InsertVersion`, which also folds the parts of `search_doc` | the field terms of the NuGet search |
+| `vuln_finding` (00173) | `package_fold`, `vuln_finding_package_fold` on it and `id` | `store.PackageFold` in `InsertFinding` and the journal's replay | the vulnerability lists' `packagePrefix` (through the index) and `q` |
 
 `oci_tag_sort_key` and `oci_tag_prerelease` match a pre-release suffix letter by letter in both cases (`[aA][lL]…`) instead of through
 `lower()`; the suffix is ASCII, so no stored key changes. The columns start empty: `quader migrate` fills every row without them after

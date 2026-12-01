@@ -46,9 +46,10 @@ SELECT pv.id::bigint AS version_id, pv.package_id::bigint AS package_id
 -- A finding the restored database lacks, in the shape both download gates read (Q-VULN-131 steps 3 and 4): version_id 0 is a
 -- version the repository does not store, whose finding is resolved while blocked. The other advisory members stay empty until the
 -- first evaluation with complete data refreshes them.
-INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, version, advisory_id, package_id, version_id, kind, severity, severity_rank,
-                          fix_available, status, status_before_resolution, resolved_reason, resolved_at, advisory_modified)
-VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(ecosystem)::text, sqlc.arg(package_name)::text, sqlc.arg(version)::text,
+INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, package_fold, version, advisory_id, package_id, version_id, kind, severity,
+                          severity_rank, fix_available, status, status_before_resolution, resolved_reason, resolved_at, advisory_modified)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(ecosystem)::text, sqlc.arg(package_name)::text,
+        sqlc.arg(package_fold)::text, sqlc.arg(version)::text,
         sqlc.arg(advisory_id)::text, NULLIF(sqlc.arg(package_id)::bigint, 0), NULLIF(sqlc.arg(version_id)::bigint, 0), sqlc.arg(kind)::text,
         sqlc.arg(severity)::text, sqlc.arg(severity_rank)::smallint, false,
         CASE WHEN sqlc.arg(version_id)::bigint <> 0 THEN 'blocked' ELSE 'resolved' END,

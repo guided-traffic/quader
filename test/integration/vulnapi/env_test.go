@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/vuln/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -153,12 +154,14 @@ func (e *env) addFinding(f finding) string {
 	if f.CVSS > 0 {
 		cvss = fmt.Sprintf("%.1f", f.CVSS)
 	}
+	// package_fold is what every writer of a finding stores (store.PackageFold, Q-HA-511).
 	return e.st.Text(fmt.Sprintf(`INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, version, advisory_id, kind, severity, severity_rank,
-			cvss_score, known_exploited, fix_available, fixed_versions, status, dismissal_reason, resolved_reason, advisory_modified, detected_at, resolved_at)
+			cvss_score, known_exploited, fix_available, fixed_versions, status, dismissal_reason, resolved_reason, advisory_modified, detected_at, resolved_at,
+			package_fold)
 		SELECT gen_random_uuid(), r.id, $2, $3, $4, $5, $6, $7, $8, %s, $9, $10, CASE WHEN $10 THEN ARRAY['9.9.9'] ELSE ARRAY[]::text[] END,
-		       $11, %s, %s, now(), (%s)::timestamptz, (%s)::timestamptz
+		       $11, %s, %s, now(), (%s)::timestamptz, (%s)::timestamptz, $12
 		  FROM repositories r WHERE r.key = $1 RETURNING id::text`, cvss, reason, resolvedReason, f.Detected, resolved),
-		f.Repo, f.Ecosystem, f.Package, f.Version, f.Advisory, f.Kind, f.Severity, rank[f.Severity], f.KEV, f.Fix, f.Status)
+		f.Repo, f.Ecosystem, f.Package, f.Version, f.Advisory, f.Kind, f.Severity, rank[f.Severity], f.KEV, f.Fix, f.Status, store.PackageFold(f.Package))
 }
 
 // addAdvisory inserts the advisory a finding names, with aliases.

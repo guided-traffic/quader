@@ -210,8 +210,8 @@ func createBlocked(ctx context.Context, qs *q.Queries, o journal.Object, e vuln.
 		id = store.NewFindingID()
 	}
 	if err := qs.JournalVulnFindingInsert(ctx, q.JournalVulnFindingInsertParams{
-		ID: id, RepoID: repoID, Ecosystem: e.Ecosystem, PackageName: e.Package, Version: e.Version, AdvisoryID: e.Advisory,
-		PackageID: version.PackageID, VersionID: version.VersionID, Kind: e.Kind, Severity: e.Severity,
+		ID: id, RepoID: repoID, Ecosystem: e.Ecosystem, PackageName: e.Package, PackageFold: store.PackageFold(e.Package), Version: e.Version,
+		AdvisoryID: e.Advisory, PackageID: version.PackageID, VersionID: version.VersionID, Kind: e.Kind, Severity: e.Severity,
 		SeverityRank: int16(advisory.Severity(e.Severity).Rank()), //nolint:gosec // a rank is 0 to 5
 	}); err != nil {
 		return journal.Result{}, err

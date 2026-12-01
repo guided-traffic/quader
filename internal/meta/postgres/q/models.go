@@ -2378,6 +2378,7 @@ type VulnFinding struct {
 	StatusChangedAt        pgtype.Timestamptz
 	StatusChangedBy        pgtype.UUID
 	Components             json.RawMessage
+	PackageFold            pgtype.Text
 }
 
 type VulnFindingEvent struct {

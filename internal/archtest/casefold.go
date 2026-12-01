@@ -27,23 +27,6 @@ const caseFoldWhy = "case is folded by Quader, not by the database (R-HA-013, Q-
 // caseFoldBaseline is the last migration written before the rule: the steps up to it are history and are not read.
 const caseFoldBaseline = 169
 
-// caseFoldAllowed are the files that keep a database fold for now, each with the number of its occurrences and the reason. A new
-// occurrence in such a file fails as in any other, and so does an allowance that has more room than the file uses.
-func caseFoldAllowed() map[string]struct {
-	n   int
-	why string
-} {
-	return map[string]struct {
-		n   int
-		why string
-	}{
-		// The filters of the vulnerability lists fold the NuGet names and the prefix with lower(), whose ASCII rule is NuGet's own
-		// (R-NUGET-003), and their text filter (q) folds ASCII letters only: the statements belong to internal/vuln/store, which another
-		// change was rewriting when the rule came (Q-HA-511, "Not yet"; the limitation of docs/manual/operate/limitations.md).
-		"internal/meta/postgres/queries/vuln_api.sql": {n: 26, why: "the vulnerability lists' filters, Q-HA-511 not yet"},
-	}
-}
-
 var (
 	caseFoldRules = []struct {
 		re   *regexp.Regexp
@@ -65,13 +48,9 @@ var (
 
 // CheckCaseFold applies the rule to the tree at root. Each violation names the file, the line where there is one, and the text.
 func CheckCaseFold(root string) ([]Violation, error) {
-	counts := map[string]int{}
-	var found []Violation
+	var out []Violation
 	add := func(rel string, line int, text string) {
-		for _, v := range caseFoldScan(rel, line, text) {
-			counts[rel]++
-			found = append(found, v)
-		}
+		out = append(out, caseFoldScan(rel, line, text)...)
 	}
 	for _, tree := range sqlTrees() {
 		base := filepath.Join(root, tree)
@@ -109,24 +88,6 @@ func CheckCaseFold(root string) ([]Violation, error) {
 		})
 		if err != nil {
 			return nil, err
-		}
-	}
-	var out []Violation
-	allowed := caseFoldAllowed()
-	for _, v := range found {
-		file, _, _ := strings.Cut(v.From, ":")
-		if a, ok := allowed[file]; ok && counts[file] <= a.n {
-			continue
-		}
-		out = append(out, v)
-	}
-	for file, a := range allowed {
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(file))); err != nil {
-			continue // a tree without the file (a fixture)
-		}
-		if counts[file] < a.n {
-			out = append(out, Violation{Rule: "R-HA-013", From: file, Detail: fmt.Sprintf(
-				"the allowance of %d database folds (%s) has room for more than the %d the file holds: lower it", a.n, a.why, counts[file])})
 		}
 	}
 	sortViolations(out)

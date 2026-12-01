@@ -40,15 +40,16 @@ func (q *Queries) JournalVulnFindingBlock(ctx context.Context, arg JournalVulnFi
 }
 
 const journalVulnFindingInsert = `-- name: JournalVulnFindingInsert :exec
-INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, version, advisory_id, package_id, version_id, kind, severity, severity_rank,
-                          fix_available, status, status_before_resolution, resolved_reason, resolved_at, advisory_modified)
-VALUES ($1::text::uuid, $2::bigint, $3::text, $4::text, $5::text,
-        $6::text, NULLIF($7::bigint, 0), NULLIF($8::bigint, 0), $9::text,
-        $10::text, $11::smallint, false,
-        CASE WHEN $8::bigint <> 0 THEN 'blocked' ELSE 'resolved' END,
-        CASE WHEN $8::bigint <> 0 THEN NULL ELSE 'blocked' END,
-        CASE WHEN $8::bigint <> 0 THEN NULL ELSE 'version_removed' END,
-        CASE WHEN $8::bigint <> 0 THEN NULL ELSE now() END,
+INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, package_fold, version, advisory_id, package_id, version_id, kind, severity,
+                          severity_rank, fix_available, status, status_before_resolution, resolved_reason, resolved_at, advisory_modified)
+VALUES ($1::text::uuid, $2::bigint, $3::text, $4::text,
+        $5::text, $6::text,
+        $7::text, NULLIF($8::bigint, 0), NULLIF($9::bigint, 0), $10::text,
+        $11::text, $12::smallint, false,
+        CASE WHEN $9::bigint <> 0 THEN 'blocked' ELSE 'resolved' END,
+        CASE WHEN $9::bigint <> 0 THEN NULL ELSE 'blocked' END,
+        CASE WHEN $9::bigint <> 0 THEN NULL ELSE 'version_removed' END,
+        CASE WHEN $9::bigint <> 0 THEN NULL ELSE now() END,
         now())
 `
 
@@ -57,6 +58,7 @@ type JournalVulnFindingInsertParams struct {
 	RepoID       int64
 	Ecosystem    string
 	PackageName  string
+	PackageFold  string
 	Version      string
 	AdvisoryID   string
 	PackageID    int64
@@ -75,6 +77,7 @@ func (q *Queries) JournalVulnFindingInsert(ctx context.Context, arg JournalVulnF
 		arg.RepoID,
 		arg.Ecosystem,
 		arg.PackageName,
+		arg.PackageFold,
 		arg.Version,
 		arg.AdvisoryID,
 		arg.PackageID,

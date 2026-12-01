@@ -233,6 +233,80 @@ func (q *Queries) VulnFindingEvents(ctx context.Context, findingID string) ([]Vu
 	return items, nil
 }
 
+const vulnFindingFoldsPending = `-- name: VulnFindingFoldsPending :many
+
+SELECT id::text AS id, package_name FROM vuln_finding WHERE package_fold IS NULL ORDER BY id LIMIT $1::int
+`
+
+type VulnFindingFoldsPendingRow struct {
+	ID          string
+	PackageName string
+}
+
+// Statements of the vulnerability scanning, work package api (docs/developer/vulnerabilities.md). One file per work package;
+// every statement of this file is the package's. Plain Go types only (no pgtype): COALESCE nullable columns.
+//
+// The caller's right is passed in as data, as in package_view.sql (R-VULN-019):
+//
+//	whole   IDs of the repositories whose every finding the caller may read (authz.ReadAll);
+//	rows    one entry "<repository id>\x1f<package name>\x1f<version>" per version the caller may read in the other
+//	        repositories, decided by the decision point row by row (authz.ReadRows);
+//	package_rows
+//	        one entry "<repository id>\x1f<package name>" per package the caller may read in the other repositories whose
+//	        decision does not depend on the version (authz.VersionIndependent, Q-VULN-81): every version of it is readable.
+//
+// A repository in neither list contributes no row. The filters narrow what a request asks about and never widen it.
+// Repositories travel as their numeric IDs (f.repo_id = ANY(...)), never as the qualified name the statements return: a
+// predicate on (project key || '/' || repository key) cannot use the index of vuln_finding.repo_id and is evaluated for every
+// finding of the join (measured at 100,000 findings in docs/developer/vulnerabilities.md).
+// The policy of the repositories (R-VULN-015) is passed in as data too: enabled_repos are the IDs whose scanning is on, and
+// malicious_repos those that also block the malicious findings; the block of a finding is computed by the one rule of
+// vuln.Policy.BlockReasonOf, which the Go side applies to every row it returns (vuln.Verdict) and these statements mirror
+// only to filter and count.
+// Case is folded by the caller, never here (ha-and-helm.md Q-HA-511): packages are exact names and nuget_packages the same names
+// folded by NuGet's rule (ASCII letters only, R-NUGET-003), compared with a NuGet finding's stored ID; package_prefix is the folded
+// prefix, compared with package_fold through its index; q is the folded text, a part of package_fold, and q_pattern its
+// textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case.
+// The findings stored without package_fold (before migration 00173, or by a replica of an older release), at most max_rows in id
+// order: the migration Job's fill (TextFolds, Q-HA-511) folds their package names in Go and writes them with VulnFindingFoldsSet.
+func (q *Queries) VulnFindingFoldsPending(ctx context.Context, maxRows int32) ([]VulnFindingFoldsPendingRow, error) {
+	rows, err := q.db.Query(ctx, vulnFindingFoldsPending, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnFindingFoldsPendingRow{}
+	for rows.Next() {
+		var i VulnFindingFoldsPendingRow
+		if err := rows.Scan(&i.ID, &i.PackageName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vulnFindingFoldsSet = `-- name: VulnFindingFoldsSet :exec
+UPDATE vuln_finding f
+   SET package_fold = x.package_fold
+  FROM (SELECT unnest($1::text[])::uuid AS id, unnest($2::text[]) AS package_fold) x
+ WHERE f.id = x.id
+`
+
+type VulnFindingFoldsSetParams struct {
+	Ids          []string
+	PackageFolds []string
+}
+
+// package_fold of the findings by id, the arrays side by side.
+func (q *Queries) VulnFindingFoldsSet(ctx context.Context, arg VulnFindingFoldsSetParams) error {
+	_, err := q.db.Exec(ctx, vulnFindingFoldsSet, arg.Ids, arg.PackageFolds)
+	return err
+}
+
 const vulnFindingSetStatus = `-- name: VulnFindingSetStatus :one
 UPDATE vuln_finding
    SET status = $1::text,
@@ -284,134 +358,8 @@ SELECT count(*)::bigint AS n
            AND (NOT $4::boolean OR f.repo_id = ANY($5::bigint[]))
      AND (cardinality($6::text[]) = 0 OR r.format = ANY($6::text[]))
      AND (cardinality($7::text[]) = 0 OR f.package_name = ANY($7::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest($7::text[]) AS x)))
-     AND ($8::text = '' OR starts_with(f.package_name, lower($8::text)))
-     AND (cardinality($9::text[]) = 0 OR f.version = ANY($9::text[]))
-     AND ($10::text = '' OR f.ecosystem = $10::text)
-     AND ($11::text = '' OR (f.ecosystem, f.advisory_id) IN (
-          SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
-           WHERE a.id = $11::text OR a.aliases @> ARRAY[$11::text]
-          UNION
-          SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
-           WHERE v.advisory_id = $11::text
-             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = $11::text OR n.aliases @> ARRAY[$11::text])))
-     AND (cardinality($12::text[]) = 0 OR f.severity = ANY($12::text[]))
-     AND ((cardinality($13::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($13::text[]))
-     AND ($14::text = '' OR f.kind = $14::text)
-     AND (NOT $15::boolean OR f.known_exploited = $16::boolean)
-     AND (NOT $17::boolean OR f.fix_available = $18::boolean)
-     AND (NOT $19::boolean OR ((CASE WHEN f.status IN ('needs_triage', 'confirmed', 'blocked') AND f.repo_id = ANY($20::bigint[])
-          THEN CASE WHEN f.kind = 'malicious' AND f.repo_id = ANY($21::bigint[]) THEN 'malicious'
-                    WHEN f.status = 'blocked' THEN 'triage' END
-     END) IS NOT NULL) = $22::boolean)
-     AND ($23::text = '' OR (CASE WHEN f.status IN ('needs_triage', 'confirmed', 'blocked') AND f.repo_id = ANY($20::bigint[])
-          THEN CASE WHEN f.kind = 'malicious' AND f.repo_id = ANY($21::bigint[]) THEN 'malicious'
-                    WHEN f.status = 'blocked' THEN 'triage' END
-     END) = $23::text)
-     AND (NOT $24::boolean OR f.detected_at >= NULLIF($25::text, '')::timestamptz)
-     AND (NOT $26::boolean OR f.detected_at < NULLIF($27::text, '')::timestamptz)
-     AND (cardinality($28::text[]) = 0 OR f.id::text = ANY($28::text[]))
-     AND ($29::text = ''
-          OR position(lower($29::text) in f.package_name) > 0
-          OR position(lower($29::text) in lower(f.advisory_id)) > 0
-          OR EXISTS (SELECT 1 FROM vuln_advisory a
-                      WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
-                        AND (position(lower($29::text) in lower(a.summary)) > 0
-                             OR position(lower($29::text) in lower(a.id)) > 0
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE position(lower($29::text) in lower(al)) > 0))))
-         LIMIT $30::int) c
-`
-
-type VulnFindingsCountParams struct {
-	Whole             []int64
-	Rows              []string
-	PackageRows       []string
-	HasRepos          bool
-	Repos             []int64
-	Formats           []string
-	Packages          []string
-	PackagePrefix     string
-	Versions          []string
-	Ecosystem         string
-	Advisory          string
-	Severities        []string
-	Statuses          []string
-	Kind              string
-	HasKnownExploited bool
-	KnownExploited    bool
-	HasFixAvailable   bool
-	FixAvailable      bool
-	HasBlocked        bool
-	EnabledRepos      []int64
-	MaliciousRepos    []int64
-	Blocked           bool
-	BlockReason       string
-	HasFrom           bool
-	DetectedFrom      string
-	HasTo             bool
-	DetectedTo        string
-	Ids               []string
-	Q                 string
-	Cap               int32
-}
-
-// The number of findings a filter selects, at most cap: the export refuses a result above its limit before it streams.
-func (q *Queries) VulnFindingsCount(ctx context.Context, arg VulnFindingsCountParams) (int64, error) {
-	row := q.db.QueryRow(ctx, vulnFindingsCount,
-		arg.Whole,
-		arg.Rows,
-		arg.PackageRows,
-		arg.HasRepos,
-		arg.Repos,
-		arg.Formats,
-		arg.Packages,
-		arg.PackagePrefix,
-		arg.Versions,
-		arg.Ecosystem,
-		arg.Advisory,
-		arg.Severities,
-		arg.Statuses,
-		arg.Kind,
-		arg.HasKnownExploited,
-		arg.KnownExploited,
-		arg.HasFixAvailable,
-		arg.FixAvailable,
-		arg.HasBlocked,
-		arg.EnabledRepos,
-		arg.MaliciousRepos,
-		arg.Blocked,
-		arg.BlockReason,
-		arg.HasFrom,
-		arg.DetectedFrom,
-		arg.HasTo,
-		arg.DetectedTo,
-		arg.Ids,
-		arg.Q,
-		arg.Cap,
-	)
-	var n int64
-	err := row.Scan(&n)
-	return n, err
-}
-
-const vulnFindingsList = `-- name: VulnFindingsList :many
-WITH base AS NOT MATERIALIZED (
-  SELECT f.id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, r.format, f.ecosystem, f.package_name, f.version, f.advisory_id, f.kind, f.severity,
-         f.severity_rank, f.cvss_score AS cvss_raw, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited, f.fix_available,
-         f.fixed_versions, f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason,
-         COALESCE(f.resolved_reason, '')::text AS resolved_reason, COALESCE(f.comment, '')::text AS comment,
-         f.revision, f.detected_at, f.resolved_at, f.status_changed_at, f.status_changed_by
-    FROM vuln_finding f
-    JOIN repositories r ON r.id = f.repo_id
-    JOIN project rp ON rp.id = r.project_id
-   WHERE (f.repo_id = ANY($2::bigint[])
-          OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY($3::text[])
-          OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY($4::text[]))
-     AND (NOT $5::boolean OR f.repo_id = ANY($6::bigint[]))
-     AND (cardinality($7::text[]) = 0 OR r.format = ANY($7::text[]))
-     AND (cardinality($8::text[]) = 0 OR f.package_name = ANY($8::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest($8::text[]) AS x)))
-     AND ($9::text = '' OR starts_with(f.package_name, lower($9::text)))
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY($8::text[])))
+     AND ($9::text = '' OR starts_with(f.package_fold, $9::text))
      AND (cardinality($10::text[]) = 0 OR f.version = ANY($10::text[]))
      AND ($11::text = '' OR f.ecosystem = $11::text)
      AND ($12::text = '' OR (f.ecosystem, f.advisory_id) IN (
@@ -438,68 +386,196 @@ WITH base AS NOT MATERIALIZED (
      AND (NOT $27::boolean OR f.detected_at < NULLIF($28::text, '')::timestamptz)
      AND (cardinality($29::text[]) = 0 OR f.id::text = ANY($29::text[]))
      AND ($30::text = ''
-          OR position(lower($30::text) in f.package_name) > 0
-          OR position(lower($30::text) in lower(f.advisory_id)) > 0
+          OR position($30::text in f.package_fold) > 0
+          OR f.advisory_id ~ $31::text
           OR EXISTS (SELECT 1 FROM vuln_advisory a
                       WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
-                        AND (position(lower($30::text) in lower(a.summary)) > 0
-                             OR position(lower($30::text) in lower(a.id)) > 0
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE position(lower($30::text) in lower(al)) > 0))))
+                        AND (a.summary ~ $31::text OR a.id ~ $31::text
+                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ $31::text))))
+         LIMIT $32::int) c
+`
+
+type VulnFindingsCountParams struct {
+	Whole             []int64
+	Rows              []string
+	PackageRows       []string
+	HasRepos          bool
+	Repos             []int64
+	Formats           []string
+	Packages          []string
+	NugetPackages     []string
+	PackagePrefix     string
+	Versions          []string
+	Ecosystem         string
+	Advisory          string
+	Severities        []string
+	Statuses          []string
+	Kind              string
+	HasKnownExploited bool
+	KnownExploited    bool
+	HasFixAvailable   bool
+	FixAvailable      bool
+	HasBlocked        bool
+	EnabledRepos      []int64
+	MaliciousRepos    []int64
+	Blocked           bool
+	BlockReason       string
+	HasFrom           bool
+	DetectedFrom      string
+	HasTo             bool
+	DetectedTo        string
+	Ids               []string
+	Q                 string
+	QPattern          string
+	Cap               int32
+}
+
+// The number of findings a filter selects, at most cap: the export refuses a result above its limit before it streams.
+func (q *Queries) VulnFindingsCount(ctx context.Context, arg VulnFindingsCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, vulnFindingsCount,
+		arg.Whole,
+		arg.Rows,
+		arg.PackageRows,
+		arg.HasRepos,
+		arg.Repos,
+		arg.Formats,
+		arg.Packages,
+		arg.NugetPackages,
+		arg.PackagePrefix,
+		arg.Versions,
+		arg.Ecosystem,
+		arg.Advisory,
+		arg.Severities,
+		arg.Statuses,
+		arg.Kind,
+		arg.HasKnownExploited,
+		arg.KnownExploited,
+		arg.HasFixAvailable,
+		arg.FixAvailable,
+		arg.HasBlocked,
+		arg.EnabledRepos,
+		arg.MaliciousRepos,
+		arg.Blocked,
+		arg.BlockReason,
+		arg.HasFrom,
+		arg.DetectedFrom,
+		arg.HasTo,
+		arg.DetectedTo,
+		arg.Ids,
+		arg.Q,
+		arg.QPattern,
+		arg.Cap,
+	)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
+const vulnFindingsList = `-- name: VulnFindingsList :many
+WITH base AS NOT MATERIALIZED (
+  SELECT f.id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, r.format, f.ecosystem, f.package_name, f.version, f.advisory_id, f.kind, f.severity,
+         f.severity_rank, f.cvss_score AS cvss_raw, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited, f.fix_available,
+         f.fixed_versions, f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason,
+         COALESCE(f.resolved_reason, '')::text AS resolved_reason, COALESCE(f.comment, '')::text AS comment,
+         f.revision, f.detected_at, f.resolved_at, f.status_changed_at, f.status_changed_by
+    FROM vuln_finding f
+    JOIN repositories r ON r.id = f.repo_id
+    JOIN project rp ON rp.id = r.project_id
+   WHERE (f.repo_id = ANY($2::bigint[])
+          OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY($3::text[])
+          OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY($4::text[]))
+     AND (NOT $5::boolean OR f.repo_id = ANY($6::bigint[]))
+     AND (cardinality($7::text[]) = 0 OR r.format = ANY($7::text[]))
+     AND (cardinality($8::text[]) = 0 OR f.package_name = ANY($8::text[])
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY($9::text[])))
+     AND ($10::text = '' OR starts_with(f.package_fold, $10::text))
+     AND (cardinality($11::text[]) = 0 OR f.version = ANY($11::text[]))
+     AND ($12::text = '' OR f.ecosystem = $12::text)
+     AND ($13::text = '' OR (f.ecosystem, f.advisory_id) IN (
+          SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
+           WHERE a.id = $13::text OR a.aliases @> ARRAY[$13::text]
+          UNION
+          SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
+           WHERE v.advisory_id = $13::text
+             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = $13::text OR n.aliases @> ARRAY[$13::text])))
+     AND (cardinality($14::text[]) = 0 OR f.severity = ANY($14::text[]))
+     AND ((cardinality($15::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($15::text[]))
+     AND ($16::text = '' OR f.kind = $16::text)
+     AND (NOT $17::boolean OR f.known_exploited = $18::boolean)
+     AND (NOT $19::boolean OR f.fix_available = $20::boolean)
+     AND (NOT $21::boolean OR ((CASE WHEN f.status IN ('needs_triage', 'confirmed', 'blocked') AND f.repo_id = ANY($22::bigint[])
+          THEN CASE WHEN f.kind = 'malicious' AND f.repo_id = ANY($23::bigint[]) THEN 'malicious'
+                    WHEN f.status = 'blocked' THEN 'triage' END
+     END) IS NOT NULL) = $24::boolean)
+     AND ($25::text = '' OR (CASE WHEN f.status IN ('needs_triage', 'confirmed', 'blocked') AND f.repo_id = ANY($22::bigint[])
+          THEN CASE WHEN f.kind = 'malicious' AND f.repo_id = ANY($23::bigint[]) THEN 'malicious'
+                    WHEN f.status = 'blocked' THEN 'triage' END
+     END) = $25::text)
+     AND (NOT $26::boolean OR f.detected_at >= NULLIF($27::text, '')::timestamptz)
+     AND (NOT $28::boolean OR f.detected_at < NULLIF($29::text, '')::timestamptz)
+     AND (cardinality($30::text[]) = 0 OR f.id::text = ANY($30::text[]))
+     AND ($31::text = ''
+          OR position($31::text in f.package_fold) > 0
+          OR f.advisory_id ~ $32::text
+          OR EXISTS (SELECT 1 FROM vuln_advisory a
+                      WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
+                        AND (a.summary ~ $32::text OR a.id ~ $32::text
+                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ $32::text))))
 ), p AS (
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint)::bigint AS k_num, ''::text AS k_txt FROM base b
-    WHERE $31::text = 'severity' AND NOT $1::boolean
-      AND (NOT $32::boolean OR ((b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint), b.id) > ($33::bigint, $34::text::uuid))
-    ORDER BY (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint) ASC, b.id ASC LIMIT $35::int)
+    WHERE $33::text = 'severity' AND NOT $1::boolean
+      AND (NOT $34::boolean OR ((b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint), b.id) > ($35::bigint, $36::text::uuid))
+    ORDER BY (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint) ASC, b.id ASC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, (extract(epoch FROM b.detected_at) * 1000000)::bigint AS k_num, ''::text AS k_txt FROM base b
-    WHERE $31::text = 'detectedAt' AND NOT $1::boolean
-      AND (NOT $32::boolean OR (b.detected_at, b.id) > (('epoch'::timestamptz + $33::bigint * interval '1 microsecond'), $34::text::uuid))
-    ORDER BY b.detected_at ASC, b.id ASC LIMIT $35::int)
+    WHERE $33::text = 'detectedAt' AND NOT $1::boolean
+      AND (NOT $34::boolean OR (b.detected_at, b.id) > (('epoch'::timestamptz + $35::bigint * interval '1 microsecond'), $36::text::uuid))
+    ORDER BY b.detected_at ASC, b.id ASC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, ((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint) AS k_num, ''::text AS k_txt FROM base b
-    WHERE $31::text = 'status' AND NOT $1::boolean
-      AND (NOT $32::boolean OR (((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint), b.id) > ($33::bigint, $34::text::uuid))
-    ORDER BY ((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint) ASC, b.id ASC LIMIT $35::int)
+    WHERE $33::text = 'status' AND NOT $1::boolean
+      AND (NOT $34::boolean OR (((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint), b.id) > ($35::bigint, $36::text::uuid))
+    ORDER BY ((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint) ASC, b.id ASC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, 0::bigint AS k_num, ((b.package_name || chr(31) || b.version) COLLATE "C")::text AS k_txt FROM base b
-    WHERE $31::text = 'package' AND NOT $1::boolean
-      AND (NOT $32::boolean OR (((b.package_name || chr(31) || b.version) COLLATE "C"), b.id) > ($36::text COLLATE "C", $34::text::uuid))
-    ORDER BY ((b.package_name || chr(31) || b.version) COLLATE "C") ASC, b.id ASC LIMIT $35::int)
+    WHERE $33::text = 'package' AND NOT $1::boolean
+      AND (NOT $34::boolean OR (((b.package_name || chr(31) || b.version) COLLATE "C"), b.id) > ($38::text COLLATE "C", $36::text::uuid))
+    ORDER BY ((b.package_name || chr(31) || b.version) COLLATE "C") ASC, b.id ASC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, 0::bigint AS k_num, (b.advisory_id COLLATE "C")::text AS k_txt FROM base b
-    WHERE $31::text = 'advisory' AND NOT $1::boolean
-      AND (NOT $32::boolean OR ((b.advisory_id COLLATE "C"), b.id) > ($36::text COLLATE "C", $34::text::uuid))
-    ORDER BY (b.advisory_id COLLATE "C") ASC, b.id ASC LIMIT $35::int)
+    WHERE $33::text = 'advisory' AND NOT $1::boolean
+      AND (NOT $34::boolean OR ((b.advisory_id COLLATE "C"), b.id) > ($38::text COLLATE "C", $36::text::uuid))
+    ORDER BY (b.advisory_id COLLATE "C") ASC, b.id ASC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint)::bigint AS k_num, ''::text AS k_txt FROM base b
-    WHERE $31::text = 'severity' AND $1::boolean
-      AND (NOT $32::boolean OR ((b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint), b.id) < ($33::bigint, $34::text::uuid))
-    ORDER BY (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint) DESC, b.id DESC LIMIT $35::int)
+    WHERE $33::text = 'severity' AND $1::boolean
+      AND (NOT $34::boolean OR ((b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint), b.id) < ($35::bigint, $36::text::uuid))
+    ORDER BY (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint) DESC, b.id DESC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, (extract(epoch FROM b.detected_at) * 1000000)::bigint AS k_num, ''::text AS k_txt FROM base b
-    WHERE $31::text = 'detectedAt' AND $1::boolean
-      AND (NOT $32::boolean OR (b.detected_at, b.id) < (('epoch'::timestamptz + $33::bigint * interval '1 microsecond'), $34::text::uuid))
-    ORDER BY b.detected_at DESC, b.id DESC LIMIT $35::int)
+    WHERE $33::text = 'detectedAt' AND $1::boolean
+      AND (NOT $34::boolean OR (b.detected_at, b.id) < (('epoch'::timestamptz + $35::bigint * interval '1 microsecond'), $36::text::uuid))
+    ORDER BY b.detected_at DESC, b.id DESC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, ((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint) AS k_num, ''::text AS k_txt FROM base b
-    WHERE $31::text = 'status' AND $1::boolean
-      AND (NOT $32::boolean OR (((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint), b.id) < ($33::bigint, $34::text::uuid))
-    ORDER BY ((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint) DESC, b.id DESC LIMIT $35::int)
+    WHERE $33::text = 'status' AND $1::boolean
+      AND (NOT $34::boolean OR (((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint), b.id) < ($35::bigint, $36::text::uuid))
+    ORDER BY ((CASE b.status WHEN 'needs_triage' THEN 0 WHEN 'confirmed' THEN 1 WHEN 'blocked' THEN 2 WHEN 'dismissed' THEN 3 ELSE 4 END)::bigint) DESC, b.id DESC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, 0::bigint AS k_num, ((b.package_name || chr(31) || b.version) COLLATE "C")::text AS k_txt FROM base b
-    WHERE $31::text = 'package' AND $1::boolean
-      AND (NOT $32::boolean OR (((b.package_name || chr(31) || b.version) COLLATE "C"), b.id) < ($36::text COLLATE "C", $34::text::uuid))
-    ORDER BY ((b.package_name || chr(31) || b.version) COLLATE "C") DESC, b.id DESC LIMIT $35::int)
+    WHERE $33::text = 'package' AND $1::boolean
+      AND (NOT $34::boolean OR (((b.package_name || chr(31) || b.version) COLLATE "C"), b.id) < ($38::text COLLATE "C", $36::text::uuid))
+    ORDER BY ((b.package_name || chr(31) || b.version) COLLATE "C") DESC, b.id DESC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, 0::bigint AS k_num, (b.advisory_id COLLATE "C")::text AS k_txt FROM base b
-    WHERE $31::text = 'advisory' AND $1::boolean
-      AND (NOT $32::boolean OR ((b.advisory_id COLLATE "C"), b.id) < ($36::text COLLATE "C", $34::text::uuid))
-    ORDER BY (b.advisory_id COLLATE "C") DESC, b.id DESC LIMIT $35::int)
+    WHERE $33::text = 'advisory' AND $1::boolean
+      AND (NOT $34::boolean OR ((b.advisory_id COLLATE "C"), b.id) < ($38::text COLLATE "C", $36::text::uuid))
+    ORDER BY (b.advisory_id COLLATE "C") DESC, b.id DESC LIMIT $37::int)
   UNION ALL
   (SELECT b.id, b.repo_id, b.repo_key, b.format, b.ecosystem, b.package_name, b.version, b.advisory_id, b.kind, b.severity, b.severity_rank, b.cvss_raw, b.cvss_score, b.known_exploited, b.fix_available, b.fixed_versions, b.status, b.dismissal_reason, b.resolved_reason, b.comment, b.revision, b.detected_at, b.resolved_at, b.status_changed_at, b.status_changed_by, 0::bigint AS k_num, ''::text AS k_txt FROM base b
-    WHERE $31::text NOT IN ('severity', 'detectedAt', 'status', 'package', 'advisory')
-      AND (NOT $32::boolean OR b.id > $34::text::uuid)
-    ORDER BY b.id ASC LIMIT $35::int)
+    WHERE $33::text NOT IN ('severity', 'detectedAt', 'status', 'package', 'advisory')
+      AND (NOT $34::boolean OR b.id > $36::text::uuid)
+    ORDER BY b.id ASC LIMIT $37::int)
 )
 SELECT p.id::text AS id, p.repo_id, p.repo_key, p.format, p.ecosystem, p.package_name, p.version, p.advisory_id, p.kind, p.severity,
        p.cvss_score, p.known_exploited, p.fix_available, p.fixed_versions, p.status, p.dismissal_reason, p.resolved_reason,
@@ -541,6 +617,7 @@ type VulnFindingsListParams struct {
 	Repos             []int64
 	Formats           []string
 	Packages          []string
+	NugetPackages     []string
 	PackagePrefix     string
 	Versions          []string
 	Ecosystem         string
@@ -563,6 +640,7 @@ type VulnFindingsListParams struct {
 	DetectedTo        string
 	Ids               []string
 	Q                 string
+	QPattern          string
 	Sort              string
 	HasAfter          bool
 	AfterNum          int64
@@ -620,6 +698,7 @@ func (q *Queries) VulnFindingsList(ctx context.Context, arg VulnFindingsListPara
 		arg.Repos,
 		arg.Formats,
 		arg.Packages,
+		arg.NugetPackages,
 		arg.PackagePrefix,
 		arg.Versions,
 		arg.Ecosystem,
@@ -642,6 +721,7 @@ func (q *Queries) VulnFindingsList(ctx context.Context, arg VulnFindingsListPara
 		arg.DetectedTo,
 		arg.Ids,
 		arg.Q,
+		arg.QPattern,
 		arg.Sort,
 		arg.HasAfter,
 		arg.AfterNum,
@@ -976,25 +1056,25 @@ func (q *Queries) VulnPackageCandidates(ctx context.Context, arg VulnPackageCand
 }
 
 const vulnScopeCandidates = `-- name: VulnScopeCandidates :many
-
 SELECT f.repo_id, f.package_name AS name, f.version AS version
   FROM vuln_finding f
   JOIN repositories r ON r.id = f.repo_id
  WHERE f.repo_id = ANY($1::bigint[])
    AND (cardinality($2::text[]) = 0 OR r.format = ANY($2::text[]))
    AND (cardinality($3::text[]) = 0 OR f.package_name = ANY($3::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest($3::text[]) AS x)))
-   AND ($4::text = '' OR starts_with(f.package_name, lower($4::text)))
-   AND (cardinality($5::text[]) = 0 OR f.version = ANY($5::text[]))
-   AND (cardinality($6::text[]) = 0 OR f.id::text = ANY($6::text[]))
-   AND ((cardinality($7::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($7::text[]))
- LIMIT $8::int
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY($4::text[])))
+   AND ($5::text = '' OR starts_with(f.package_fold, $5::text))
+   AND (cardinality($6::text[]) = 0 OR f.version = ANY($6::text[]))
+   AND (cardinality($7::text[]) = 0 OR f.id::text = ANY($7::text[]))
+   AND ((cardinality($8::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($8::text[]))
+ LIMIT $9::int
 `
 
 type VulnScopeCandidatesParams struct {
 	Keys          []int64
 	Formats       []string
 	Packages      []string
+	NugetPackages []string
 	PackagePrefix string
 	Versions      []string
 	Ids           []string
@@ -1008,26 +1088,6 @@ type VulnScopeCandidatesRow struct {
 	Version string
 }
 
-// Statements of the vulnerability scanning, work package api (docs/developer/vulnerabilities.md). One file per work package;
-// every statement of this file is the package's. Plain Go types only (no pgtype): COALESCE nullable columns.
-//
-// The caller's right is passed in as data, as in package_view.sql (R-VULN-019):
-//
-//	whole   IDs of the repositories whose every finding the caller may read (authz.ReadAll);
-//	rows    one entry "<repository id>\x1f<package name>\x1f<version>" per version the caller may read in the other
-//	        repositories, decided by the decision point row by row (authz.ReadRows);
-//	package_rows
-//	        one entry "<repository id>\x1f<package name>" per package the caller may read in the other repositories whose
-//	        decision does not depend on the version (authz.VersionIndependent, Q-VULN-81): every version of it is readable.
-//
-// A repository in neither list contributes no row. The filters narrow what a request asks about and never widen it.
-// Repositories travel as their numeric IDs (f.repo_id = ANY(...)), never as the qualified name the statements return: a
-// predicate on (project key || '/' || repository key) cannot use the index of vuln_finding.repo_id and is evaluated for every
-// finding of the join (measured at 100,000 findings in docs/developer/vulnerabilities.md).
-// The policy of the repositories (R-VULN-015) is passed in as data too: enabled_repos are the IDs whose scanning is on, and
-// malicious_repos those that also block the malicious findings; the block of a finding is computed by the one rule of
-// vuln.Policy.BlockReasonOf, which the Go side applies to every row it returns (vuln.Verdict) and these statements mirror
-// only to filter and count.
 // The (repository, package, version) triple of every finding of the given repositories, for the repositories whose rows the
 // decision point decides one by one; the request's filters narrow them. A triple repeats for each finding of the version, and
 // the caller decides it once: sorting the triples apart in SQL would cost more than the repeat. At most max_rows findings; the
@@ -1037,6 +1097,7 @@ func (q *Queries) VulnScopeCandidates(ctx context.Context, arg VulnScopeCandidat
 		arg.Keys,
 		arg.Formats,
 		arg.Packages,
+		arg.NugetPackages,
 		arg.PackagePrefix,
 		arg.Versions,
 		arg.Ids,
@@ -1068,18 +1129,19 @@ SELECT f.repo_id, f.package_name AS name
  WHERE f.repo_id = ANY($1::bigint[])
    AND (cardinality($2::text[]) = 0 OR r.format = ANY($2::text[]))
    AND (cardinality($3::text[]) = 0 OR f.package_name = ANY($3::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest($3::text[]) AS x)))
-   AND ($4::text = '' OR starts_with(f.package_name, lower($4::text)))
-   AND (cardinality($5::text[]) = 0 OR f.version = ANY($5::text[]))
-   AND (cardinality($6::text[]) = 0 OR f.id::text = ANY($6::text[]))
-   AND ((cardinality($7::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($7::text[]))
- LIMIT $8::int
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY($4::text[])))
+   AND ($5::text = '' OR starts_with(f.package_fold, $5::text))
+   AND (cardinality($6::text[]) = 0 OR f.version = ANY($6::text[]))
+   AND (cardinality($7::text[]) = 0 OR f.id::text = ANY($7::text[]))
+   AND ((cardinality($8::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($8::text[]))
+ LIMIT $9::int
 `
 
 type VulnScopePackagesParams struct {
 	Keys          []int64
 	Formats       []string
 	Packages      []string
+	NugetPackages []string
 	PackagePrefix string
 	Versions      []string
 	Ids           []string
@@ -1103,6 +1165,7 @@ func (q *Queries) VulnScopePackages(ctx context.Context, arg VulnScopePackagesPa
 		arg.Keys,
 		arg.Formats,
 		arg.Packages,
+		arg.NugetPackages,
 		arg.PackagePrefix,
 		arg.Versions,
 		arg.Ids,

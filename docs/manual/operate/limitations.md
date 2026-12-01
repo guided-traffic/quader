@@ -28,7 +28,6 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Telling ClamAV's false alarm on Go programs from content made to pass a scan limit: both are **Not checkable** | Release it with a reason ([Malware scanning](../security/malware-scanning.md#could-not-be-checked)) |
 | Advisories for internal names: an audit reports names a namespace claim covers as clean | Watch `quader_npm_audit_names_withheld_total` |
 | A search over files from the top bar, a warning before a session ends, a trash can | A repository's file pages; deleted files cannot be restored |
-| The filters of the vulnerability lists ignore the case of ASCII letters only: `ölmann` does not find `Ölmann` | Type such a letter as it is written |
 | A search takes no `ss` for `ß`: `strasse` does not find `Straße` | Type `ß` |
 | Binding a token to an endpoint on the token screens | `quader admin token` or the API ([Endpoints](endpoints.md#bind-a-token-to-an-endpoint)) |
 | Package lists whose time does not grow with a package's versions: with 100,000 versions or image tags of one package a page took 0.2 to 0.4 s | — |

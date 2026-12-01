@@ -16,6 +16,22 @@
 -- malicious_repos those that also block the malicious findings; the block of a finding is computed by the one rule of
 -- vuln.Policy.BlockReasonOf, which the Go side applies to every row it returns (vuln.Verdict) and these statements mirror
 -- only to filter and count.
+-- Case is folded by the caller, never here (ha-and-helm.md Q-HA-511): packages are exact names and nuget_packages the same names
+-- folded by NuGet's rule (ASCII letters only, R-NUGET-003), compared with a NuGet finding's stored ID; package_prefix is the folded
+-- prefix, compared with package_fold through its index; q is the folded text, a part of package_fold, and q_pattern its
+-- textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case.
+
+-- name: VulnFindingFoldsPending :many
+-- The findings stored without package_fold (before migration 00173, or by a replica of an older release), at most max_rows in id
+-- order: the migration Job's fill (TextFolds, Q-HA-511) folds their package names in Go and writes them with VulnFindingFoldsSet.
+SELECT id::text AS id, package_name FROM vuln_finding WHERE package_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
+
+-- name: VulnFindingFoldsSet :exec
+-- package_fold of the findings by id, the arrays side by side.
+UPDATE vuln_finding f
+   SET package_fold = x.package_fold
+  FROM (SELECT unnest(sqlc.arg(ids)::text[])::uuid AS id, unnest(sqlc.arg(package_folds)::text[]) AS package_fold) x
+ WHERE f.id = x.id;
 
 -- name: VulnScopeCandidates :many
 -- The (repository, package, version) triple of every finding of the given repositories, for the repositories whose rows the
@@ -28,8 +44,8 @@ SELECT f.repo_id, f.package_name AS name, f.version AS version
  WHERE f.repo_id = ANY(sqlc.arg(keys)::bigint[])
    AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
    AND (cardinality(sqlc.arg(packages)::text[]) = 0 OR f.package_name = ANY(sqlc.arg(packages)::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest(sqlc.arg(packages)::text[]) AS x)))
-   AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_name, lower(sqlc.arg(package_prefix)::text)))
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(sqlc.arg(nuget_packages)::text[])))
+   AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_fold, sqlc.arg(package_prefix)::text))
    AND (cardinality(sqlc.arg(versions)::text[]) = 0 OR f.version = ANY(sqlc.arg(versions)::text[]))
    AND (cardinality(sqlc.arg(ids)::text[]) = 0 OR f.id::text = ANY(sqlc.arg(ids)::text[]))
    AND ((cardinality(sqlc.arg(statuses)::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY(sqlc.arg(statuses)::text[]))
@@ -48,8 +64,8 @@ SELECT f.repo_id, f.package_name AS name
  WHERE f.repo_id = ANY(sqlc.arg(keys)::bigint[])
    AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
    AND (cardinality(sqlc.arg(packages)::text[]) = 0 OR f.package_name = ANY(sqlc.arg(packages)::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest(sqlc.arg(packages)::text[]) AS x)))
-   AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_name, lower(sqlc.arg(package_prefix)::text)))
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(sqlc.arg(nuget_packages)::text[])))
+   AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_fold, sqlc.arg(package_prefix)::text))
    AND (cardinality(sqlc.arg(versions)::text[]) = 0 OR f.version = ANY(sqlc.arg(versions)::text[]))
    AND (cardinality(sqlc.arg(ids)::text[]) = 0 OR f.id::text = ANY(sqlc.arg(ids)::text[]))
    AND ((cardinality(sqlc.arg(statuses)::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY(sqlc.arg(statuses)::text[]))
@@ -91,8 +107,8 @@ WITH base AS NOT MATERIALIZED (
      AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
      AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
      AND (cardinality(sqlc.arg(packages)::text[]) = 0 OR f.package_name = ANY(sqlc.arg(packages)::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest(sqlc.arg(packages)::text[]) AS x)))
-     AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_name, lower(sqlc.arg(package_prefix)::text)))
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(sqlc.arg(nuget_packages)::text[])))
+     AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_fold, sqlc.arg(package_prefix)::text))
      AND (cardinality(sqlc.arg(versions)::text[]) = 0 OR f.version = ANY(sqlc.arg(versions)::text[]))
      AND (sqlc.arg(ecosystem)::text = '' OR f.ecosystem = sqlc.arg(ecosystem)::text)
      AND (sqlc.arg(advisory)::text = '' OR (f.ecosystem, f.advisory_id) IN (
@@ -119,13 +135,12 @@ WITH base AS NOT MATERIALIZED (
      AND (NOT sqlc.arg(has_to)::boolean OR f.detected_at < NULLIF(sqlc.arg(detected_to)::text, '')::timestamptz)
      AND (cardinality(sqlc.arg(ids)::text[]) = 0 OR f.id::text = ANY(sqlc.arg(ids)::text[]))
      AND (sqlc.arg(q)::text = ''
-          OR position(lower(sqlc.arg(q)::text) in f.package_name) > 0
-          OR position(lower(sqlc.arg(q)::text) in lower(f.advisory_id)) > 0
+          OR position(sqlc.arg(q)::text in f.package_fold) > 0
+          OR f.advisory_id ~ sqlc.arg(q_pattern)::text
           OR EXISTS (SELECT 1 FROM vuln_advisory a
                       WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
-                        AND (position(lower(sqlc.arg(q)::text) in lower(a.summary)) > 0
-                             OR position(lower(sqlc.arg(q)::text) in lower(a.id)) > 0
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE position(lower(sqlc.arg(q)::text) in lower(al)) > 0))))
+                        AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
+                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text))))
 ), p AS (
   (SELECT b.*, (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint)::bigint AS k_num, ''::text AS k_txt FROM base b
     WHERE sqlc.arg(sort)::text = 'severity' AND NOT sqlc.arg(descending)::boolean
@@ -224,8 +239,8 @@ SELECT count(*)::bigint AS n
            AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
      AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
      AND (cardinality(sqlc.arg(packages)::text[]) = 0 OR f.package_name = ANY(sqlc.arg(packages)::text[])
-          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(SELECT lower(x) FROM unnest(sqlc.arg(packages)::text[]) AS x)))
-     AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_name, lower(sqlc.arg(package_prefix)::text)))
+          OR (f.ecosystem = 'NuGet' AND f.package_name = ANY(sqlc.arg(nuget_packages)::text[])))
+     AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_fold, sqlc.arg(package_prefix)::text))
      AND (cardinality(sqlc.arg(versions)::text[]) = 0 OR f.version = ANY(sqlc.arg(versions)::text[]))
      AND (sqlc.arg(ecosystem)::text = '' OR f.ecosystem = sqlc.arg(ecosystem)::text)
      AND (sqlc.arg(advisory)::text = '' OR (f.ecosystem, f.advisory_id) IN (
@@ -252,13 +267,12 @@ SELECT count(*)::bigint AS n
      AND (NOT sqlc.arg(has_to)::boolean OR f.detected_at < NULLIF(sqlc.arg(detected_to)::text, '')::timestamptz)
      AND (cardinality(sqlc.arg(ids)::text[]) = 0 OR f.id::text = ANY(sqlc.arg(ids)::text[]))
      AND (sqlc.arg(q)::text = ''
-          OR position(lower(sqlc.arg(q)::text) in f.package_name) > 0
-          OR position(lower(sqlc.arg(q)::text) in lower(f.advisory_id)) > 0
+          OR position(sqlc.arg(q)::text in f.package_fold) > 0
+          OR f.advisory_id ~ sqlc.arg(q_pattern)::text
           OR EXISTS (SELECT 1 FROM vuln_advisory a
                       WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
-                        AND (position(lower(sqlc.arg(q)::text) in lower(a.summary)) > 0
-                             OR position(lower(sqlc.arg(q)::text) in lower(a.id)) > 0
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE position(lower(sqlc.arg(q)::text) in lower(al)) > 0))))
+                        AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
+                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text))))
          LIMIT sqlc.arg(cap)::int) c;
 
 -- name: VulnFindingsLock :many
