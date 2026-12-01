@@ -1173,8 +1173,8 @@ no test shows is written down as not verified. The owner's walk of the screens g
   - 🟢 The auditor's instance-wide vulnerability dashboard in the admin area, `/admin/security`
     ([Q-UI-130](../spec/api-and-ui.md#q-ui-130--the-auditor-has-an-instance-wide-vulnerability-dashboard-under-your-work),
     [Q-UI-165](../spec/api-and-ui.md#q-ui-165--the-security-dashboard-is-a-projects-report-mounted-a-second-time-with-its-own-links-and-the-project-as-a-filter))
-- 🟡 All exit checks green again. The audit of every exit criterion of the [roadmap](../coverage/roadmap.md) on 2026-11-30: M0, M1, M4, M4b,
-  M13, 6a and 6b shown by green legs; M5's E5.1, E5.2, E5.5, E5.9 to E5.11 and E5.13 green in the nightly run 46340142915; the roadmap says
+- 🟢 All exit checks green again, with one requirement named as not met (R-HA-049, below). The audit of every exit criterion of the [roadmap](../coverage/roadmap.md) on 2026-11-30: M0, M1, M4, M4b,
+  M13, 6a and 6b shown by green legs; M5's E5.1, E5.2, E5.5, E5.9 to E5.11 and E5.13 green in the nightly runs 46340142915 and 46548719933; the roadmap says
   per criterion where it runs and what replaced it.
   - 🟢 E5.6, every MVP requirement named by a passing test: 19 of the 20 that were missing have their test since 2026-11-30. **Not met:
     R-HA-049** (the platform matrix installs the chart and runs no smoke subset, H-805); its status line says "Partly built"
@@ -1184,9 +1184,16 @@ no test shows is written down as not verified. The owner's walk of the screens g
     its upstream thousands of times; a crafted README kept a replica's processors busy for minutes; one publish of a collection held
     gigabytes. The seventeen hardening points stand as open gaps on their security pages. Each reader read a third to a half of its
     package's lines and named what it did not read; a second pass over the rest is not part of the beta
-  - 🟡 The closing run on the commit that closes this plan: `Test and Release` with `closing=true` (the runs against the public registries,
-    with Valkey stopped, and the fuzz legs of E2.1, E2.2, E2.6, E3.1, E3.2, E3.6, which last ran on 2026-10-31), `HA and Performance
-    (nightly)` with every leg, and `upgrade-release` for E5.4. Dispatched in the night of 2026-11-30; the runs are noted here
+  - 🟢 The closing run: `Test and Release` with `closing=true` (the runs against the public registries, with Valkey stopped, and the
+    fuzz legs of E2.1, E2.2, E2.6, E3.1, E3.2, E3.6, which had last run on 2026-10-31), `HA and Performance (nightly)` with every leg, and
+    `upgrade-release` for E5.4, in the night of 2026-11-30. `Test and Release` 46532639225 on `ab1b0b5ae`: every job green, the five closing
+    legs, `npm-ha-closing`, the eleven fuzz legs and the four integration shards among them (one layout job at its second attempt). The run
+    before it, 46518356931, was red in two legs: a stored Debian file whose version was unknown for a moment (a defect of the product,
+    repaired, ADR-322) and a bound of the OCI closing test that ignored the worker's own download (the test, repaired).
+    `upgrade-release` 46532645410 on `ab1b0b5ae`: green. `HA and Performance (nightly)` 46548719933 on `d62a30a69`: 45 of 45 legs green,
+    every drain, failover, soak, backup, alert, edge and platform leg among them. **Not on these runs:** three commits landed after them
+    (every replica keeps the audit log's monthly partitions ahead, the audit and backup tests no longer depend on the day of the month, the
+    alert on dropped audit events); the push run of that commit shows them, the next scheduled nightly runs every leg on it
   - Without a test, written down as such: the fifteen minutes of E0.3 and the backup CronJob firing by its own schedule. A drain during a
     cold install (E2.9) and the two open cases of R-LIM-006 got their tests on 2026-11-30
 - 🟢 Beta documentation: installation guide, configuration reference, known limitations. The [manual](../manual/README.md) was rewritten

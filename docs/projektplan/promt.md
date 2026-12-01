@@ -659,6 +659,53 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the walks' other fold steps do; nothing in the screen resets a person's choice. Not reproduced: the radio's miss itself. Found by
   the way and repaired by the landing: the walk of the issued CI tokens did not pass the type check of `web/e2e` (no gate runs
   that check). **Not checked:** the sort keys of the other sixteen lists that page and refresh themselves.
+- **01:52, the closing run on `ab1b0b5ae` (46532639225) has ended: every job green but the one layout part** (the job list's
+  fixture, repaired in `af64b512f`), `npm-ha-closing` among the green; that one job is started again (rule 7). **Dispatched at
+  01:52: `HA and Performance (nightly)` with every leg, run 46548719933, on `d62a30a69`** (the closing commit's product code, with
+  the two walks' repairs on top). About 4 h 40 min. No push until it has ended; the plan's commit waits in the checkout.
+- **02:21, read: the closing run on `ab1b0b5ae` is green whole after its one job ran again (46532639225). And two areas are red
+  since the month changed, on commits that were green two hours before.** `audit` (`integration (shard b)`, runs 46545545178
+  and the second attempt of 46532611736): `rows_test.go:194: the events list holds 0 events, 25 were written`, and every subtest of
+  `TestR_OPS_055_…` with it. `backup` (`integration (shard c)`, run 46545545178): `TestR_BAK_005_ConnectionsAndPartitionedAudit`,
+  an event written some days in the past finds `no partition of relation "audit_event"`. First seen at about 00:30 UTC on
+  2026-12-01. **The question that matters is the product's:** whether an installation can lose an audit event for a missing
+  partition, or hide the events of the month before, at a month's boundary; or whether only the tests depend on the day. A builder
+  answers the three in that order since 02:25. The owner's installation, read at 02:23: no error line of `api`, `packages` or
+  `worker` in three hours. (`TestHeldDownloadCost` did not fail again; the shard's red in the second attempt is the audit area.)
+- **02:57, the month's boundary read at its cause (two commits, landed in the checkout; pushed when the nightly has ended).**
+  **The product neither loses nor hides an audit event at a month's boundary; the two areas were red by their tests' dates.** One
+  partition per UTC month, the current and three ahead, made by `quader migrate`, by every replica at its start and by the daily
+  task `audit-retention`; the list reads the parent table over a rolling 24 hours. The tests wrote events up to an hour (or one
+  and two days) into the past on a database migrated minutes before, which on the first of a month is the month before, without a
+  partition: the asynchronous writer dropped all 25 events, and the list was empty. Each test creates the partitions its events
+  need now, and the rows' fixture fails when the writer drops an event.
+  **A gap of the product found on the way and repaired:** an installation whose maintenance task was switched off, or whose
+  scheduler did not run, and whose replicas did not restart for more than three months, ran out of partitions; an asynchronous
+  event (a sign-in, a refusal, a download) was then dropped from the table for good, a transactional one failed its change, and
+  the specification said "never". Every replica's audit writer now checks hourly that the current and the next month have their
+  partitions, and a batch that meets a missing partition creates it and is written once more
+  (`TestR_OPS_015_AWriterWhoseMaintenanceDidNotRunForMonthsStillStoresEveryEvent`, with the turn of a year and a leap February;
+  the areas `audit` and `backup` green). **Not verified:** a replica that really runs for months. **Started at 03:00:** the main
+  chart's alert on `quader_audit_events_dropped_total`, which the Bastion's chart has and the main chart lacked.
+- **03:19, the alert on dropped audit events is built (one commit, in the checkout until the nightly has ended):**
+  `QuaderAuditEventsDropped`, critical, without a `for` (one dropped event is a loss), over one hour, per reason. **The metric could
+  not carry a good alert as it was:** `quader_audit_events_dropped_total` had no label while four paths count into it; it carries
+  `reason` now (`buffer_full`, `refused`, `shutdown`), every series made at start so that the first drop is seen, and a shutdown
+  that drops events logs one warning with their number (before, at most one line a minute named the first). The runbook says per
+  reason what an operator does. Promtool cases, the chart's Go tests, the alert counts 63 and 43 on their pages; `chart-test` and
+  the area `audit` green. Not verified: the scenario "Maintenance stays quiet" with this alert on a cluster (the nightly after its
+  landing shows it).
+- **06:30 on 2026-12-01, the nightly on the closing state has ended: 45 of 45 legs green** (`HA and Performance (nightly)`
+  46548719933 on `d62a30a69`, dispatched 01:52, 4 h 38 min; no leg re-run). With it the three runs of the closing stand:
+  `Test and Release` with `closing=true` 46532639225 and `upgrade-release` 46532645410, both on `ab1b0b5ae`, and this one.
+  [BETA.md](BETA.md) carries them at "The closing run"; "All exit checks green again" is done, with R-HA-049 named as not met.
+  **Held in the checkout during the nightly and pushed after it, in this order:** this plan commit, the repair of the audit
+  log's monthly partitions, the audit and backup tests that no longer depend on the day of the month, the alert on dropped
+  audit events (a commit of the type `feat`, so the push cuts a release). Before the push: the full unit run exit 0, the
+  white-label scan over the diff and the commit messages empty. **Not on the closing runs:** these three commits; their push
+  run shows the areas `audit` and `backup` green again and the alert's promtool test in the job `chart`, the next scheduled
+  nightly runs every leg on them. **Then:** watch that run and its release, read the owner's installation, and only then set
+  "Beta candidate published" and "Beta release published".
 - **The scanner's false alarm at its publisher, read at 17:35:** ClamAV's issue 725 is open, nothing after the owner's comment of
   2026-11-25.
 
