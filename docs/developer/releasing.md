@@ -1137,7 +1137,7 @@ The pipeline uses three secrets of the organisation, which reach this repository
 `APP_CLIENT_ID` and `APP_PRIVATE_KEY` for the GitHub App that Semantic Release and Renovate act as.
 
 One secret is this repository's own: `DOCKERHUB_READ_TOKEN`, a Docker Hub access token with the scope "Public Repo
-Read-only" of the user `hansfischer`, the owner's own account (the token that publishes belongs to `guidedtraffic`). Every job that only pulls images logs in with it, so that the pulls count against the account and
+Read-only" of the same user, so the pulls of the pipeline count against that account and not against a person's. Every job that only pulls images logs in with it, so that the pulls count against the account and
 not against the runner's address: all of `release.yml` and `performance.yml`. `DOCKERHUB_PAT` is named in `build.yml` alone;
 a test holds that ([H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request)).
 

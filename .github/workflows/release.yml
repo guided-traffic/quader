@@ -752,7 +752,7 @@ jobs:
       - name: Log in to Docker Hub (service image pulls)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Install the web workspace and the browser
@@ -855,7 +855,7 @@ jobs:
       - name: Log in to Docker Hub (the ClamAV image)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       # The product's ClamAV (CLAMAV_IMAGE) runs freshclam and clamscan (R-MAL-031). Its database lives in a cache whose key changes
@@ -1021,7 +1021,7 @@ jobs:
       - name: Log in to Docker Hub (base image pulls)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       # Built as the kind legs deploy it (guidedtraffic/quader:dev, VERSION=dev): they load this image from the artifact quader-image
@@ -1089,7 +1089,7 @@ jobs:
       - name: Log in to Docker Hub (the registry and the test image's base)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Set up Docker Buildx
@@ -1145,7 +1145,7 @@ jobs:
       - name: Log in to Docker Hub (base and analyser image pulls)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: make image (for the scan)
@@ -1246,7 +1246,7 @@ jobs:
       - name: Log in to Docker Hub (the scanned images and the analyser)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Install the pinned Trivy
@@ -1351,7 +1351,7 @@ jobs:
       - name: Log in to Docker Hub (stack image pulls)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: make integration-up
@@ -1448,7 +1448,7 @@ jobs:
       - name: Log in to Docker Hub (the openssl and Silo images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: make silo-up (serve Silo over TLS and seed the buckets)
@@ -1606,7 +1606,7 @@ jobs:
       - name: Log in to Docker Hub (the base images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       # A healthy build took 21 to 250 s in the logs of 2026-11-19 to 2026-11-23 (NuGet on GitHub-hosted runners, three at
@@ -1734,7 +1734,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Tools on the runner
@@ -1918,7 +1918,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: The dev profile's dependency pins and the runner architecture
@@ -2084,7 +2084,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the NuGet clients image
@@ -2244,7 +2244,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the OCI clients images
@@ -2406,7 +2406,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the APT clients images
@@ -2568,7 +2568,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       # The set runs the browser journey of the documentation of collections (TestAnsibleDocsJourney, web/e2e/ansible-docs).
@@ -2752,7 +2752,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
@@ -2944,7 +2944,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
@@ -3144,7 +3144,7 @@ jobs:
       - name: Log in to Docker Hub (the dev profile's images)
         uses: docker/login-action@v4
         with:
-          username: hansfischer
+          username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
