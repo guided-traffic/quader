@@ -105,6 +105,7 @@ export interface DocPages {
     | 'browse'
     | 'publish-a-file-only-its-address-opens'
     | 'settings'
+    | 'share-a-file-by-link'
     | 'upload-create-and-delete-in-the-browser'
     | 'with-curl-wget-or-powershell';
   'security/vulnerabilities':

@@ -52,6 +52,19 @@ export interface GateActInputs extends Readonly<Record<string, unknown>> {
 }
 
 /**
+ * **Share by link** of a stored file (R-UI-278, storage.md R-STOR-112): at the end of a file's row in a folder and of a version's file.
+ * The component receives {@link FileLinkActInputs} and draws nothing for a reader who may not create a link there. The place is offered
+ * only where a link can exist: a local repository's stored file, never an image's (Q-STOR-538).
+ */
+export const FILE_LINK_ACT = new InjectionToken<ActSlot>('FILE_LINK_ACT');
+
+/** The inputs of the component at {@link FILE_LINK_ACT}: the repository that holds the file, and its path there. */
+export interface FileLinkActInputs extends Readonly<Record<string, unknown>> {
+  readonly repository: string;
+  readonly path: string;
+}
+
+/**
  * **Upload collection** under a role's README note (R-ANS-061, Q-UI-1323): the component receives `project`, the project of the page, and
  * draws nothing for a reader who may publish into none of its Ansible Galaxy repositories.
  */

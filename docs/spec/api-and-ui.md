@@ -2958,7 +2958,7 @@ The publisher's operations of the links of [storage.md](storage.md) R-STOR-112, 
 
 A link entry (`FileLink`) carries its ID, the file's path and name, the hint, the state `active`, `revoked` or `fileDeleted`, who created it
 and when, who revoked it and when, the downloads and the last use. A remote, a virtual and an OCI repository answer the creation
-`400 not_applicable` with the reason, a path without a stored file `404`. The screens are not built.
+`400 not_applicable` with the reason, a path without a stored file `404`. The screens are R-UI-278.
 
 Acceptance criteria: the operations against PostgreSQL through the HTTP stack, every answer validated against the document (integration,
 `test/integration/files`; `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`).
@@ -12794,6 +12794,45 @@ Acceptance criteria:
   those but the first, or the column after them, more than a pixel apart, whether they forgot their group or their group failed (it
   found the system roles' tables of holders, one per role, which had no group). `cramped` counts the room a shared column leaves in one
   table of a group as used where a row of another uses it.
+
+### R-UI-278 · Share by link
+Priority: **P1** · Covers: quader-only
+
+The owner on 2026-12-01: "Ich möchte über einen Generic-Endpunkt auch Dateien veröffentlichen (Bastion) die nur mit dem richtigen Link
+gefunden werden können." A publisher makes and ends a link ([storage.md](storage.md) R-STOR-112) in the screens, without the API
+([Q-UI-1683](#q-ui-1683--share-by-link-is-a-dialog-of-the-files-acts-not-a-section-of-its-page)).
+
+| Where | Share by link |
+|---|---|
+| A stored file's page (a generic file, a package format's raw file) | a button with its word among the file's acts, after **Download** |
+| A file's row in a folder | the link's icon at the row's end |
+| A version's file of npm, NuGet, Ansible Galaxy and Debian | the link's icon after the file's path |
+
+- **Who.** A reader who may `deploy` in the repository that holds the file (R-API-088), the repository local, not disabled and no
+  system repository, the file no image's (Q-STOR-538); absent, never disabled, for anyone else. A visitor without a session asks nothing
+  (R-UI-224). The server decides `deploy` on the file's path when the link is made and answers its words where patterns refuse it.
+- **The dialog.** One sentence of what a link does; **Create link**; the new link at once, for each address it works at with the copy
+  button of the product: every deployment of a Bastion that distributes the repository first, the internet-facing ones, then this
+  installation (the repository's member `bastions`, R-UI-271). Below, the file's links, the live ones first: the hint, the state
+  (**Active**, **Revoked**, **File deleted**), who created it when, the downloads ("Not used yet") and the last use, who ended it when.
+  **Show** shows a live link again with its addresses; **Revoke** behind the row's menu asks the product's confirmation. The list reads
+  itself again every 30 seconds while the dialog is open (R-UI-213).
+- **Not there.** An expiry, a link to a folder or a version, a budget per link, a landing page (Q-STOR-539).
+
+*Built on 2026-12-01 (package L4):* [file-links-api.ts](../../web/src/app/api/file-links-api.ts),
+[file-link-dialog.ts](../../web/src/app/features/file-links/file-link-dialog.ts), [file-link-act.ts](../../web/src/app/features/file-links/file-link-act.ts),
+[file-link-reach.ts](../../web/src/app/features/file-links/file-link-reach.ts), [file-link-model.ts](../../web/src/app/features/file-links/file-link-model.ts),
+the place `FILE_LINK_ACT` of [acts.ts](../../web/src/app/views/acts.ts) in the folder view and a version's files, and the page's act in
+[repository-content.html](../../web/src/app/features/repositories/content/repository-content.html).
+
+Acceptance criteria:
+
+- Unit ([file-link-model.spec.ts](../../web/src/app/features/file-links/file-link-model.spec.ts), microseconds): `Share by link (R-UI-278)`
+  (the Bastions' deployments first and once per host, this installation's address alone without destinations, none for a link not
+  shown; the three states' words; the live links first).
+- Rendered (rule 11, [file-links.ts](../../web/e2e/renders/file-links.ts)): `files-share-link` (the file's page, the dialog with a link in
+  each state, one shown again, one created; power and admin, German as power), `files-share-link-plain` (no act), `files-share-link-row`,
+  and a version's files of npm, NuGet, Ansible and Debian (`package-version-*-share-link`); the manual's shot `file-share-link`.
 
 ## Deferred
 
@@ -34747,6 +34786,16 @@ R-UI-050.
 registry, `audit.Types()`), not the ones registered only for other uses. The duration and size bounds, which no JSON Schema keyword
 holds, are written into the schema as `x-quader-minimum`/`x-quader-maximum`.
 
+
+### Q-UI-1683 · Share by link is a dialog of the file's acts, not a section of its page
+
+Status: **Decided by the development agent** (package L4, 2026-12-01).
+
+Options: a section **Links** on the file's page (the research's proposal); a dialog from the file's acts and rows. Chosen: **the
+dialog**. A file's page shows what every reader of the file needs; links are a publisher's detail (simple by default, details on demand),
+and the same dialog serves a folder's row and a version's file of the package formats, which have no page per file. The new link is
+shown at once in it, with every address; a link is shown again from its row, since the publisher may need it again (Q-STOR-535).
+**Applied in the spec:** R-UI-278.
 
 ## What this does not cover
 

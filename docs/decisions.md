@@ -13768,10 +13768,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-886 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+887 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 886 questions</summary>
+<summary>Q-UI: 887 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14661,6 +14661,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1680](spec/api-and-ui.md#q-ui-1680--the-site-is-english-its-frame-too) | The site is English, its frame too | Decided by the development agent on 2026-11-28 | (a). | — |
 | [Q-UI-1681](spec/api-and-ui.md#q-ui-1681--the-reference-is-generated-from-the-codes-sources) | The reference is generated from the code's sources | Decided by the development agent on 2026-11-29 | (a). | — |
 | [Q-UI-1682](spec/api-and-ui.md#q-ui-1682--a-page-is-github-compatible-markdown-with-four-conventions) | A page is GitHub-compatible Markdown with four conventions | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
+| [Q-UI-1683](spec/api-and-ui.md#q-ui-1683--share-by-link-is-a-dialog-of-the-files-acts-not-a-section-of-its-page) | Share by link is a dialog of the file's acts, not a section of its page | Decided by the development agent | — | — |
 
 </details>
 

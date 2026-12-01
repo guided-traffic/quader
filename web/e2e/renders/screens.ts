@@ -36,6 +36,7 @@ import {
   unlistedFiles,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
+import { linkedFile, linkedFilePage, shareByLink, shareFromRow } from './file-links';
 import { descriptionOpened, repositoryItems } from './descriptions';
 import { gradedPackage, manyVersionsPackage, publicGradedPackage } from './advisories';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
@@ -3774,6 +3775,20 @@ export const screens: readonly Screen[] = [
     walk: fileCommands,
   },
   { id: 'files-file-deployed-type', path: `${P}/repositories/assets/files/${genericNotes.folder}/${genericNotes.deployed}`, kinds: ['plain'] },
+  // Share by link (R-UI-278, file-links.ts): a file's page with its links in the three states, one shown again and one created; the act
+  // at the end of a file's row and of a version's file in npm, NuGet, Ansible and Debian; a plain user's page, which has none.
+  { id: 'files-share-link', path: linkedFilePage, kinds: owners, walk: shareByLink, de: ['power'] },
+  { id: 'files-share-link-plain', path: linkedFilePage, kinds: ['plain'] },
+  { id: 'files-share-link-row', path: `${P}/repositories/assets/files/${linkedFile.folder}`, kinds: owners, walk: shareFromRow },
+  { id: 'package-version-npm-share-link', path: `${ver(P, npmPackage, '1.1.0')}?tab=files`, kinds: owners, walk: shareFromRow, de: ['power'] },
+  { id: 'package-version-nuget-share-link', path: `${ver(O, nugetPackage, nugetPackage.versions[1])}?tab=files`, kinds: admins, walk: shareFromRow },
+  {
+    id: 'package-version-ansible-share-link',
+    path: `${ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1])}?tab=files`,
+    kinds: admins,
+    walk: shareFromRow,
+  },
+  { id: 'package-version-deb-share-link', path: `${ver(O, debPackage, debPackage.versions[1])}?tab=files`, kinds: admins, walk: shareFromRow, expected: debRelationLookups },
   { id: 'files-row-commands', path: `${P}/repositories/assets/files/${genericNotes.folder}`, kinds: ['plain'], walk: rowFileCommands, de: true },
   { id: 'files-folder-upload', path: `${P}/repositories/assets/files/${genericNotes.folder}`, kinds: ['power'], walk: folderUpload, de: true },
   { id: 'files-file-long', path: `${P}/repositories/assets/files/${deepFolder}/sprite-with-every-icon-of-the-design-system-for-the-customer-portal.svg`, kinds: ['plain'] },

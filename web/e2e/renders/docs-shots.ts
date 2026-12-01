@@ -77,6 +77,18 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main', maskNumbers: true },
   // A public package's panel Badge (docs/manual/use/status-badges.md): the pictures and their Markdown on the profile's Bastion.
   { id: 'package-badge', screen: 'package-nuget-badge', kind: 'plain', state: 'badge', region: '.badge-panel' },
+  // Sharing a file by link (docs/manual/formats/files.md): the dialog of a generic file's links after Create link, the new link at each
+  // address and the file's links in their three states. The downloads of the live link reach the list within a run or not: numbers masked.
+  {
+    id: 'file-share-link',
+    screen: 'files-share-link',
+    kind: 'power',
+    state: 'created',
+    region: 'quader-file-link-dialog',
+    maskNumbers: true,
+    // The link the seed made is random in every run.
+    masks: [[/qdr_lnk_[0-9A-Za-z<>]+/g, 'qdr_lnk_<link>']],
+  },
   { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
   { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main section[aria-labelledby="own-limits"]', maskNumbers: true },
   // The format pages (docs/manual/formats/): each shows Set up client of one of its repositories as it opens, the client, the token

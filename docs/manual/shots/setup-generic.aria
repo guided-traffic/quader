@@ -2,6 +2,7 @@
 - img "Internal": shield
 - link "web-frontend/assets":
   - /url: /ui/projects/web-frontend/repositories/assets
+- img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
 - text: Generic Local
 - textbox "Client address": https://localhost:<port>/files/web-frontend/assets/
 - button "Copy client address"
@@ -10,6 +11,11 @@
   - option "curl" [selected]
   - option "wget"
   - option "PowerShell (Invoke-WebRequest)"
+- text: Install from
+- button "About Install from"
+- combobox "Install from":
+  - option "This installation (localhost:<port>)" [selected]
+  - option "Bastion dmz-berlin · packages.dmz-berlin.example.com"
 - paragraph:
   - strong: Token
   - text: The snippets read it from

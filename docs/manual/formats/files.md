@@ -94,6 +94,28 @@ by its level then opens a file by its exact address and sees no list of its file
 curl -fsSLO "https://quader.example.com/files/web/partner-drops/acme/2026-12/7f3c9e2a/export.zip"   # example
 ```
 
+## Share a file by link
+
+**Who:** whoever may upload to the repository
+
+**Share by link** stands on a file's page, at the end of its row, and at a version's file of an npm, NuGet, Ansible or Debian
+repository. It makes a link that opens the file to anyone who holds it, without signing in:
+`https://quader.example.com/files/-/qdr_lnk_…/<name>` (example).
+The link's random part is the secret, so it also works for a private repository, and at each Bastion that distributes the repository.
+
+![The dialog Share by link of a file: a new link at the Bastion's and the installation's address, and the file's links](../shots/file-share-link.light.png)
+
+| What | How |
+|---|---|
+| Share it | Copy the link at the address the recipient reaches: a Bastion's for someone outside your network |
+| See its use | The list shows each link's downloads and last use, and who made it |
+| Lost it | **Show** shows a live link again |
+| End it | **Revoke** in the row's menu; deleting the file ends its links too. A Bastion stops serving it within seconds |
+| Found one somewhere | Hand it in at `POST /api/v1/tokens/revoke`, as a leaked token: it is revoked, no sign-in needed |
+
+- A link has no expiry; whoever holds it can pass it on. Revoke it when it should end.
+- Replacing the file keeps its links: they serve the new bytes.
+
 ## Settings
 
 **Who:** the project's Owner, and holders of `repositories:write-config`

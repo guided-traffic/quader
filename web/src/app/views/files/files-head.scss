@@ -94,7 +94,10 @@
   --quader-line: calc(var(--quader-heading-3) * 1.4);
 
   display: flex;
-  flex: none;
+  // The acts wrap onto lines of their own where they do not fit the head's width (a file's Download, Share by link and Delete at
+  // 390 px), never past its edge.
+  flex: 0 1 auto;
+  max-inline-size: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--quader-space-2);

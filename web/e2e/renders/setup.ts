@@ -31,6 +31,7 @@ import { seedDeprecations } from './deprecations';
 import { seedFacts } from './facts';
 import { seedUsedBy } from './used-by';
 import { seedRoles } from './roles';
+import { seedFileLinks } from './file-links';
 
 /**
  * The global setup of `make ui-renders`: waits for the edge (the dev server of the UI development profile), seeds the data
@@ -199,6 +200,7 @@ async function publishAsPowerUser(browser: Browser): Promise<void> {
       await seedDeprecations(context.request, value);
       await seedFacts(context.request, edge, value);
       await seedUsedBy(context.request, edge, value);
+      await seedFileLinks(context.request, value);
     } finally {
       await expectStatus(await api.delete(`/api/v1/tokens/${token.id}`), [204, 404], 'revoke the seed token');
     }

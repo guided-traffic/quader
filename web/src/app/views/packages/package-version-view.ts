@@ -79,7 +79,7 @@ import { malwareReasonText } from '../../shared/malware/malware-words';
 import { MalwareStatus, MalwareSummary } from '../../api/malware-api';
 import { SignatureGateRefusedReason, SignatureGateReason, SignatureStatus } from '../../api/signatures-api';
 import { contentPath, repositoryOfContent } from '../../api/refs';
-import { GATE_ACT, GateActInputs, VERSION_IMPORT_LOG } from '../acts';
+import { FILE_LINK_ACT, FileLinkActInputs, GATE_ACT, GateActInputs, VERSION_IMPORT_LOG } from '../acts';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
@@ -990,6 +990,18 @@ export class PackageVersionView {
   protected inSystemRepository(f: { readonly contentUrl: string }): boolean {
     if (f.contentUrl.startsWith(CLAMAV_CONTENT)) return this.clamavClosed();
     return SYSTEM_CONTENT.some((prefix) => f.contentUrl.startsWith(prefix));
+  }
+  /** Share by link of a version's file, where the page provides it (R-UI-278): the Bastion's page provides none. */
+  protected readonly linkAct = inject(FILE_LINK_ACT, { optional: true });
+  /** The local repositories that hold the version: a link opens a stored file of one (storage.md R-STOR-112, Q-STOR-538). */
+  private readonly localHolders = computed(
+    () => new Set((this.detail()?.repositories ?? []).filter((r) => r.available && r.class === 'local').map((r) => r.key)),
+  );
+  /** The inputs of Share by link for a file a local repository holds, null where the place is not offered or a link cannot exist. */
+  protected linkInputs(f: PackageVersion['files'][number]): FileLinkActInputs | null {
+    const repository = repositoryOfContent(f.contentUrl);
+    if (!this.linkAct?.offered() || repository === null || !this.localHolders().has(repository) || this.inSystemRepository(f)) return null;
+    return { repository, path: f.path };
   }
   /** The repositories that hold the version and are disabled: they answer every download 404 (R-REPO-005, Q-UI-965). */
   private readonly disabledHolders = computed(

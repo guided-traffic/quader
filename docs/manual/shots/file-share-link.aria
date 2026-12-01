@@ -1,0 +1,36 @@
+- heading "Share portal-setup-<n>msi by link" [level=<n>]
+- paragraph: A link opens this file to whoever holds it, without signing in, until you revoke it or the file is deleted. Anyone you send it to can pass it on.
+- region "New link":
+  - heading "New link" [level=<n>]
+  - text: Bastion dmz-berlin · packages.dmz-berlin.example.com
+  - textbox "Bastion dmz-berlin · packages.dmz-berlin.example.com": https://packages.dmz-berlin.example.com/files/-/qdr_lnk_<link>/portal-setup-<n>msi
+  - button "Copy the link at Bastion dmz-berlin · packages.dmz-berlin.example.com"
+  - text: This installation (localhost:<port>)
+  - textbox "This installation (localhost:<port>)": https://localhost:<port>/files/-/qdr_lnk_<link>/portal-setup-<n>msi
+  - button "Copy the link at This installation (localhost:<port>)"
+- heading "Links to this file" [level=<n>]
+- button "Create link"
+- list:
+  - listitem:
+    - code: qdr_lnk_<link>…
+    - text: Active Created <time> ·
+    - time: <time>
+    - text: by priya <n> downloads last <time> ·
+    - time: <time>
+    - button "Show"
+    - button "More actions for the link qdr_lnk_<link>…"
+  - listitem:
+    - code: qdr_lnk_<link>…
+    - text: Revoked Created <time> ·
+    - time: <time>
+    - text: by priya Not used yet Revoked <time> ·
+    - time: <time>
+    - text: by priya
+  - listitem:
+    - code: qdr_lnk_<link>…
+    - text: File deleted Created <time> ·
+    - time: <time>
+    - text: by priya Not used yet File deleted <time> ·
+    - time: <time>
+    - text: by priya
+- button "Close"

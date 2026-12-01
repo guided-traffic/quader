@@ -1274,7 +1274,7 @@ main installation composes a view and adds what only the main installation has. 
 | `views/files/` | A repository's folder (`folder-view.ts`: the filter, the entries, a file's Download; the page's acts projected as `[folderActs]`), a file (`file-view.ts`: address, facts, Signatures where `signatures`, Details with the checksums and the page's `[fileDetails]`), the path of either with a file's Download (`files-head.ts`, the page's `[fileActs]`); read through `FileReads` (Q-UI-1454, Q-UI-1457) |
 | `views/repositories/` | A repository's lists (Q-UI-1630): its images or packages (`repository-items.ts`: filter, sort, grades, a row's command, the page's act projected as `[listActs]`, the column Downloads while `downloads`), an opened item's newest versions with their grades for every reader (`repository-item-versions.ts`, Q-UI-1631), the ClamAV databases (`clamav-databases.ts`), the words and columns per format (`content-shape.ts`) and their sheet (`repository-lists.scss`, which the main installation's `repository-files.ts` and `views/files/folder-view.ts` share) |
 | `views/setup/` | The steps of Set up client on their rail (`setup-steps.ts`: Configure, Install, Publish where the page offers it, Verify; the main installation projects its Publish's `[publishWhy]`), composed by both applications' page Set up client (Q-UI-1469) |
-| `views/acts.ts` | The places where a view draws an act of the page: `GATE_ACT`, `ROLE_UPLOAD_ACT`, `VERSION_IMPORT_LOG` |
+| `views/acts.ts` | The places where a view draws an act of the page: `GATE_ACT`, `ROLE_UPLOAD_ACT`, `VERSION_IMPORT_LOG`, `FILE_LINK_ACT` |
 
 **Reads.** A view injects an abstract read class of `api/`: [PackageReads and ClientSetupReads](../../web/src/app/api/package-reads.ts),
 [VulnerabilityReads](../../web/src/app/api/vulnerability-reads.ts), [SignatureReads](../../web/src/app/api/signature-reads.ts). The main
@@ -1299,7 +1299,9 @@ switch and its package again. An act two or three components deep is a place: th
 ([package-acts.ts](../../web/src/app/features/packages/package-acts.ts)) in its `providers`, each an `ActSlot` with the act's component
 and an `offered` signal, and the view draws it with `NgComponentOutlet`: the gate's release and withdrawal
 ([gate-act.ts](../../web/src/app/shared/signatures/gate-act.ts), offered to the holder of `vulnerabilities:triage`; the file's page of a
-repository provides it too), a role's Upload collection, the tab Import log. A repository's page
+repository provides it too), a role's Upload collection, the tab Import log, and Share by link of a version's file
+([file-link-act.ts](../../web/src/app/features/file-links/file-link-act.ts), which draws itself only for a reader who may `deploy` in the
+file's repository; a repository's page provides it for the rows of its folder view, offered where a link can exist). A repository's page
 ([repository-content.html](../../web/src/app/features/repositories/content/repository-content.html)) projects its Upload collection or
 Upload package into the items list's toolbar (`<div listActs>`) and styles it itself, since projected content carries the page's styles. A view tells its page what it opened (`packageOpened`,
 `versionShown`); the page keeps "recently opened" and the breadcrumb.

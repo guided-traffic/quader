@@ -1,7 +1,7 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { VisibilityIcon, levelName } from '../../../shared/ui/visibility-level';
 import { DistributionMark } from '../../../shared/ui/distribution-mark';
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../../api/client';
 import { FilesApi, Item, isFilesAddress } from '../../../api/files-api';
@@ -40,6 +40,8 @@ import { FilePermissions, NO_FILE_PERMISSIONS, nameOf, parentOf } from './file-p
 import { RepositoryFile } from './repository-file';
 import { RepositoryFiles } from './repository-files';
 import { FilesHead } from '../../../views/files/files-head';
+import { FILE_LINK_ACT } from '../../../views/acts';
+import { FileLinkAct } from '../../file-links/file-link-act';
 import { ItemSort, RepositoryItems } from '../../../views/repositories/repository-items';
 import { FormatIconView } from '../../../shared/format-icon';
 import { RemoteDownloadCounts } from '../../../api/remote-downloads-api';
@@ -92,7 +94,11 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
     RemoteDownloads,
     RemoteUpstream,
     Tooltip,
+    FileLinkAct,
   ],
+  // Share by link at the end of a file's row of the folder view (R-UI-278, views/acts.ts): offered where a link can exist and the reader
+  // may create one, which the constructor keeps in step with the page.
+  providers: [{ provide: FILE_LINK_ACT, useFactory: () => ({ component: FileLinkAct, offered: signal(false) }) }],
   templateUrl: './repository-content.html',
   styleUrl: './repository-content.scss',
 })
@@ -450,7 +456,20 @@ export class RepositoryContent {
   protected readonly revision = signal(0);
   protected readonly deleteProgress = $localize`:@@files.delete.progress:Deleting items`;
 
+  /**
+   * Whether the reader may share a stored file of this repository by link (R-UI-278, storage.md R-STOR-112): a local repository's file
+   * that is no image's (Q-STOR-538), not of a system repository or a disabled one, for a holder of `deploy` here.
+   */
+  protected readonly linkable = computed(() => {
+    const r = this.repository();
+    return (
+      !!r && r.class === 'local' && r.format !== 'oci' && !this.systemRepo() && !this.disabled() && (valueOf(this.allowed)?.deploy ?? false)
+    );
+  });
+  private readonly linkSlot = inject(FILE_LINK_ACT);
+
   constructor() {
+    effect(() => (this.linkSlot.offered as WritableSignal<boolean>).set(this.linkable()));
     // The visit counts once the server answered with the repository; one in deletion, and one this page does not find, is no
     // place to go back to (R-UI-096, R-UI-167).
     effect(() => {

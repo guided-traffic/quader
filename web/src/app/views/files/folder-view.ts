@@ -1,4 +1,6 @@
+import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FILE_LINK_ACT, FileLinkActInputs } from '../acts';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
@@ -33,7 +35,7 @@ export const FILES_PAGE = 200;
  */
 @Component({
   selector: 'quader-folder-view',
-  imports: [ClientCommandMenu, TimeAgo, RouterLink, CopyButton, DataTable, MalwareMark, NoValue],
+  imports: [ClientCommandMenu, NgComponentOutlet, TimeAgo, RouterLink, CopyButton, DataTable, MalwareMark, NoValue],
   template: `
     <div class="toolbar files-toolbar" [hidden]="refused()">
       <div class="filter">
@@ -122,6 +124,10 @@ export const FILES_PAGE = 200;
                 } @else {
                   <quader-copy-button [value]="url" [label]="copyUrlLabel(c)" [quiet]="true" />
                 }
+                <!-- Share by link, where the page offers it (R-UI-278, views/acts.ts): the Bastion's page offers none. -->
+                @if (linkAct?.offered()) {
+                  <ng-container *ngComponentOutlet="linkAct!.component; inputs: linkInputs(c)" />
+                }
               }
             </td>
           }
@@ -133,6 +139,11 @@ export const FILES_PAGE = 200;
 })
 export class FolderView {
   private readonly files = inject(FileReads);
+  /** Share by link at the end of a file's row, where the page provides it (R-UI-278). */
+  protected readonly linkAct = inject(FILE_LINK_ACT, { optional: true });
+  protected linkInputs(c: Child): FileLinkActInputs {
+    return { repository: this.repository(), path: this.fullPath(c) };
+  }
 
   /** The qualified name of the repository. */
   readonly repository = input.required<string>();

@@ -1553,7 +1553,9 @@ export interface paths {
          *     follows `derived_from` and `rotated_from`. The answer does not tell whether the token existed, except to an
          *     administrator, who receives `200` with the token's `id` and `owner`. A value that fails the syntax check
          *     answers `400`. Rate-limited per R-AUTH-038. The declared token of a Bastion registration (R-BAS-127) is not revoked:
-         *     the values file rules it (Q-BAS-517); an administrator receives `409 managed_by_config`, every other caller `202`.
+         *     the values file rules it (Q-BAS-517); an administrator receives `409 managed_by_config`, every other caller `202`. A link to
+         *     one stored file (`qdr_lnk_`, R-STOR-112) is revoked the same way, recorded as `file.link.revoked` with the reason `leaked`;
+         *     an administrator receives its `id` and its creator as `owner`.
          */
         post: operations["revokeTokenByValue"];
         delete?: never;
@@ -16362,6 +16364,13 @@ export interface components {
             sha256: string;
             userAgent?: string;
             replica: string;
+            /**
+             * Format: uuid
+             * @description The link's ID of a file served through a link (R-BAS-139, storage.md R-STOR-113); `path` is then `/files/-/<name>`, the
+             *     route without the link. A Bastion sends such an event whether or not downloads are recorded: the main installation counts
+             *     it for the link's publisher.
+             */
+            linkId?: string;
         };
         /** @description The changes of a registration's public catalogue after a cursor (R-BAS-101). */
         BastionCatalogueChanges: {

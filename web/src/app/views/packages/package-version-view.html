@@ -406,6 +406,10 @@
                         <span class="file-path" i18n="@@pkg.file.manifest">Manifest</span>
                       } @else if (offersDownload(f)) {
                         <a class="file-path" [href]="f.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ f.path }}</a>
+                        <!-- Share by link, where the page offers it and a local repository holds the file (R-UI-278, views/acts.ts). -->
+                        @if (linkInputs(f); as li) {
+                          <ng-container *ngComponentOutlet="linkAct!.component; inputs: li" />
+                        }
                       } @else {
                         <span class="file-path" translate="no">{{ f.path }}</span>
                       }

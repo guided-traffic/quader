@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Provider, input, signal } from '@angular/core';
 import { gateActSlot } from '../../shared/signatures/gate-act';
-import { GATE_ACT, ROLE_UPLOAD_ACT, VERSION_IMPORT_LOG } from '../../views/acts';
+import { FILE_LINK_ACT, GATE_ACT, ROLE_UPLOAD_ACT, VERSION_IMPORT_LOG } from '../../views/acts';
+import { FileLinkAct } from '../file-links/file-link-act';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
 import { AnsibleImportLog } from './ansible-import-log';
 
@@ -42,12 +43,14 @@ export class RoleUploadAct {
 
 /**
  * The acts the package pages of the main installation offer in their views (R-UI-223, views/acts.ts): the signature gate's release and
- * withdrawal, a role's Upload collection, and an Ansible collection's Import log. A page lists them in its `providers`.
+ * withdrawal, a role's Upload collection, an Ansible collection's Import log, and Share by link of a version's file. A page lists them in its `providers`.
  */
 export function providePackageActs(): Provider[] {
   return [
     { provide: GATE_ACT, useFactory: gateActSlot },
     { provide: ROLE_UPLOAD_ACT, useValue: { component: RoleUploadAct, offered: signal(true) } },
     { provide: VERSION_IMPORT_LOG, useValue: { component: AnsibleImportLog, offered: signal(true) } },
+    // Share by link of a version's file a local repository holds (R-UI-278); the act draws itself only for a reader who may deploy there.
+    { provide: FILE_LINK_ACT, useValue: { component: FileLinkAct, offered: signal(true) } },
   ];
 }
