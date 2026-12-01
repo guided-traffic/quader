@@ -20,7 +20,7 @@ const (
 const (
 	CodeDigestMismatch   = "digest_mismatch"   // the bytes are not the ones the source announced
 	CodeNoDigest         = "no_digest"         // the source announced no digest to verify against
-	CodeForeignHost      = "foreign_host"      // the download address is not the source's origin or an allowed extra host
+	CodeForeignHost      = "foreign_host"      // the download address is not the source's origin or an allowed extra host, or is http for an https source
 	CodeIdentityMismatch = "identity_mismatch" // the package says it is another name or version than the source listed
 	CodeTooLarge         = "too_large"         // over the limit of the importer
 	CodeSourceError      = "source_error"      // the source did not answer as a registry does

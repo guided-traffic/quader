@@ -248,10 +248,14 @@ type SourceClient struct {
 	Retry   Retry
 }
 
-// Allowed reports whether an address may be fetched: the source's origin, or a host of the extra list.
+// Allowed reports whether an address may be fetched: the source's origin, or a host of the extra list. An https source is never left
+// for http, on any host: a remote's Client.Allowed holds the same rule.
 func (c *SourceClient) Allowed(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	if strings.EqualFold(c.Origin.Scheme, "https") && !strings.EqualFold(u.Scheme, "https") {
 		return false
 	}
 	if sameOrigin(c.Origin, u) {
@@ -281,7 +285,7 @@ func port(u *url.URL) string {
 }
 
 // ErrForeignHost is returned for an address outside the source's origin and extra hosts.
-var ErrForeignHost = errors.New("the address is not on the source's origin or an allowed extra host")
+var ErrForeignHost = errors.New("the address is not on the source's origin or an allowed extra host, or leaves an https source for http")
 
 // GetStatus fetches an address and returns its status and its body, read up to limit bytes; a longer body is an error.
 func (c *SourceClient) GetStatus(ctx context.Context, raw, accept string, limit int64) (int, []byte, error) {

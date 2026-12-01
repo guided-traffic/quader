@@ -103,8 +103,9 @@ Priority: **P1** · Covers: quader-only
   timeouts, the redirect policy (at most five hops, never from `https` to `http`) and the `User-Agent`. A source on a private
   address needs an `allow_cidrs` entry as a remote repository's upstream does.
 - **Origin rule.** The source's documents name the addresses of the files. A file is fetched only from the source's origin (scheme,
-  host and port of `--from`) or from a host that matches a `--source-extra-host` pattern (`path.Match` on the lower-case host name).
-  Any other address makes that version fail with `foreign_host` and nothing is requested. The extra hosts are asked **without** the
+  host and port of `--from`) or from a host that matches a `--source-extra-host` pattern (`path.Match` on the lower-case host name),
+  and never over `http` when `--from` is `https`, on any host, as a remote's `Client.Allowed` refuses it. Any other address makes that
+  version fail with `foreign_host` and nothing is requested. The extra hosts are asked **without** the
   credential.
 - **Source credential.** `--source-auth basic` sends `Authorization: Basic` with `--source-username` and the password;
   `bearer` sends `Authorization: Bearer <password>`, as `authMode` of a remote repository does (R-REPO-033); `token` sends
@@ -125,6 +126,8 @@ Acceptance criteria:
 - `--from ftp://x`, `--from https://user:pw@x/` and `--from https://x/#f` are refused with the reason of the upstream URL rule.
 - With the default egress policy, a source on `127.0.0.1` makes the first request fail with an egress denial after one attempt.
 - A file on an extra host is requested without `Authorization`; a file on an unlisted host is not requested.
+- An `https` source's file named on an extra host over `http` is not requested
+  (`TestR_IMP_002_AnHTTPSSourceIsNeverLeftForHTTPOnAnExtraHost`, unit).
 
 ### R-IMP-003 · Which packages
 Priority: **P1** · Covers: quader-only

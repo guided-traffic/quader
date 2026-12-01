@@ -51,8 +51,8 @@ The source's documents are untrusted input. The importer bounds and checks them:
   DNS resolution; a denied address is refused and not retried. A source cannot make the importer reach `127.0.0.1` or a metadata
   address unless the operator admitted it in `allow_cidrs`.
 - **File addresses.** A package document names the address of each file. The importer fetches it only if it is on the source's origin
-  (scheme, host, port) or on a host the operator named with `--source-extra-host`; any other address fails that version with
-  `foreign_host` before a request is made. The extra hosts are asked without the credential, so a document cannot route the source's
+  (scheme, host, port) or on a host the operator named with `--source-extra-host`, and never over `http` when the source is `https`;
+  any other address fails that version with `foreign_host` before a request is made. The extra hosts are asked without the credential, so a document cannot route the source's
   credential to a host of its choosing, whatever it names.
 - **Names.** A package name from a document or a search is checked against the name grammar of the format before it is put into an
   address. A name that carries `..`, a second slash, a query or a space is `invalid_name`; scoped npm names are written with the slash

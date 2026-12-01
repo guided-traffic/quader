@@ -370,7 +370,7 @@ func (r *run) version(ctx context.Context, p *Plan, v Version, held Held, stored
 		return fail(CodeNoDigest, "the source announced no digest to verify the file against")
 	}
 	if !r.o.Source.Allowed(v.URL) {
-		return fail(CodeForeignHost, "the file is not on the source's origin or an allowed extra host")
+		return fail(CodeForeignHost, "the file is not on the source's origin or an allowed extra host, or leaves an https source for http")
 	}
 	if stored {
 		// The target holds the version. When it holds the digest in the source's algorithm the two are compared without
@@ -399,7 +399,7 @@ func (r *run) version(ctx context.Context, p *Plan, v Version, held Held, stored
 	case errors.Is(err, ErrTooLarge):
 		return fail(CodeTooLarge, fmt.Sprintf("the file is larger than %d bytes", r.o.MaxBytes))
 	case errors.Is(err, ErrForeignHost):
-		return fail(CodeForeignHost, "the file is not on the source's origin or an allowed extra host")
+		return fail(CodeForeignHost, "the file is not on the source's origin or an allowed extra host, or leaves an https source for http")
 	case err != nil:
 		if ctx.Err() != nil {
 			return fail(CodeSourceError, "stopped")

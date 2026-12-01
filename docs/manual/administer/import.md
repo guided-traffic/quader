@@ -90,7 +90,7 @@ One line per package while it runs; at the end every conflict and failure, what 
 |---|---|---|
 | `digest_mismatch` | Not the file the registry announced | Check the registry and the network, run again |
 | `no_digest` | The registry announced none | Publish that version by hand |
-| `foreign_host` | The file is on an unlisted host | Add `--source-extra-host` if you trust it |
+| `foreign_host` | The file is on an unlisted host, or over `http` while the source is `https` | Add `--source-extra-host` if you trust the host; a cleartext address of an `https` source is never fetched |
 | `identity_mismatch` | The package names another name or version | Check the old registry |
 | `too_large` | Over `--max-package-bytes` | Raise it |
 | `source_error` | The old registry did not answer as a registry, or lacks the package | Check `--from` with `--dry-run` |
