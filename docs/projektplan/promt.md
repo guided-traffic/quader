@@ -1127,6 +1127,10 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     - Beside them, the red layout job of the storage page: one list kept the widths it had taken while the page still showed
       its scrollbar; a group table's last column now takes the rest of its room in the browser, and both lists take their
       shared columns from one definition.
+    - 21, a session older than the recent-sign-in window could add anyone to a group that carries a role: the operations that
+      hand a principal more (group members, a user's groups, a user's or group's change, enabling an account, a repository
+      account's change, a project's creation with its Owners) carry the recent-sign-in mark; a test walks the API's document
+      and fails for a widening write without it. Integration areas `identity` and `conventions` run on the merged tree.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
