@@ -4562,7 +4562,10 @@ inside the process.
   `READONLY` error. In addition, it reconciles with the Sentinels every
   `valkey.sentinel.refresh_interval` (valkey-go's `TopologyRefreshInterval`). Quader's own Sentinel
   loop probes every configured Sentinel once per interval on a short connection that it closes
-  again, so the replica holds one connection to the current Sentinel and no more. A demoted primary can
+  again, so the replica holds one connection to the current Sentinel and no more; a fresh connection
+  is also what shows a Sentinel reachable now. The probe's connection is sized to its one command:
+  1 KiB buffers and a queue of two, about 19 KB per probe instead of the client's default 1.4 MB
+  [measured 2026-12-01, `TestR_ARCH_031_SentinelProbeIsSizedToItsReply`]. A demoted primary can
   keep its connections open, and valkey-go's documentation states that a client which missed
   `+switch-master` then stays bound to it; the reconciliation bounds that case.
 - **Subscriptions follow the primary.** After every primary change, whether learned from
@@ -13610,6 +13613,25 @@ or 64 send buffers, which lets a limit as small as 137 MiB through with the cach
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl). **Revisit** when a measurement of the idle replica exceeds
 64 MiB by more than its spread, or when the admission's arithmetic changes. **Applied in the spec:** R-HA-036, R-HA-029's table
 ([ha-and-helm.md](ha-and-helm.md)).
+
+**Revisited** on 2026-12-01, after a replica stopped holding the parsed API document (R-API-002) and the Sentinel probe's connection was
+sized to its reply (R-ARCH-031). **Measured** [this machine, macOS arm64, load average 16 to 40 from other builders, the integration
+stack, caches off, `GOGC=1`, a replica per role and binary, two rounds; `go_gc_heap_live_bytes` as the lowest of five GC cycles after
+15 s idle, MiB]:
+
+| Role | Live heap before | Live heap after | Stacks |
+|---|---|---|---|
+| `api` | 51.4 to 51.6 | 34.3 to 35.7 | 1.1 to 1.4 |
+| `packages` | 40.4 | 23.5 to 24.9 | 1.2 to 1.4 |
+| `web` | 51.5 | 35.7 to 35.9 | 1.2 to 1.4 |
+| `all` | 52.3 to 53.3 | 36.2 to 36.6 | 1.3 to 1.5 |
+| `worker` | 42.3 (23.5 when no job had read the document) | 24.6 to 24.8 | 1.4 |
+
+`scanner` was not measured (it needs the scan listener's configuration); it builds no listener of the management API and reads no
+document. `TestMemoryAdmission` (384 MiB, 417 slots), the reading 64 MiB was derived from, held at most 316.3 and 318.4 MiB before and
+313.9 and 316.1 MiB after: the runtime fills the room `GOMEMLIMIT` gives it with garbage, so the 16 to 18 MiB of live heap that went
+show as 2 MiB there, within the spread. The figure stays 64 MiB: what moved is the live part of it, and the reading it rests on did not
+move beyond its spread.
 
 ### Q-ARCH-1075 · The memory admission test tells a shed from a dependency's 503
 

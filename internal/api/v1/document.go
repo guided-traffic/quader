@@ -3,7 +3,6 @@ package v1
 import (
 	"bytes"
 	_ "embed" // the OpenAPI document is embedded
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -77,9 +76,13 @@ type Operation struct {
 const PartWiki = "wiki"
 
 // Document is the parsed OpenAPI document.
+//
+// The parsed tree is dropped once the table is built: it held about 17 MB of every replica's live heap, and no reader at run time
+// needs it (R-ARCH-005). The served documents are cut from the loaded bytes (document_served.go).
 type Document struct {
-	root yaml.Node
-	ops  map[string]Operation
+	served
+
+	ops map[string]Operation
 	// files are the operations of the raw file path below /files/ (R-API-002):
 	// they are in the document, but the generated interface leaves them out and
 	// the files handler decides them (R-ARCH-011), so the authorization step of
@@ -96,18 +99,25 @@ func httpMethods() []string {
 	return []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 }
 
+// LoadEmbedded loads the embedded document without copying it: its bytes stay where the binary holds them, off the heap.
+func LoadEmbedded() (*Document, error) { return LoadDocument(specYAML) }
+
 // LoadDocument parses a document and builds the table of operations keyed by
 // route pattern. Every operation must carry an operationId and an
 // x-quader-permission declaration in a form the authorization step enforces: no
 // operation can run without a declared and enforced permission (R-API-002,
-// R-API-008).
+// R-API-008). The document keeps raw to serve it; the caller does not change it afterwards.
 func LoadDocument(raw []byte) (*Document, error) {
-	d := &Document{ops: map[string]Operation{}, files: map[string]Operation{}, content: map[string]Operation{}}
-	if err := yaml.Unmarshal(raw, &d.root); err != nil {
+	d := &Document{served: served{raw: raw}, ops: map[string]Operation{}, files: map[string]Operation{}, content: map[string]Operation{}}
+	var root yaml.Node
+	if err := yaml.Unmarshal(raw, &root); err != nil {
 		return nil, fmt.Errorf("openapi document: %w", err)
 	}
 	var tree map[string]any
-	if err := d.root.Decode(&tree); err != nil {
+	if err := root.Decode(&tree); err != nil {
+		return nil, fmt.Errorf("openapi document: %w", err)
+	}
+	if err := d.findServerURL(&root); err != nil {
 		return nil, fmt.Errorf("openapi document: %w", err)
 	}
 	if v, _ := tree["openapi"].(string); !strings.HasPrefix(v, "3.1.") {
@@ -419,65 +429,4 @@ func isContentPattern(p string) bool {
 // of the document: the multi-segment wildcard {path...} is the parameter {path}.
 func documentedFilesPattern(p string) string {
 	return strings.Replace(p, "{path...}", "{path}", 1)
-}
-
-// withServer returns a copy of the document tree whose servers[0].url is baseURL.
-func (d *Document) withServer(baseURL string) (*yaml.Node, error) {
-	var n yaml.Node
-	b, err := yaml.Marshal(&d.root)
-	if err != nil {
-		return nil, err
-	}
-	if err := yaml.Unmarshal(b, &n); err != nil {
-		return nil, err
-	}
-	if baseURL == "" {
-		return &n, nil
-	}
-	root := &n
-	if root.Kind == yaml.DocumentNode && len(root.Content) == 1 {
-		root = root.Content[0]
-	}
-	servers := mapValue(root, "servers")
-	if servers == nil || servers.Kind != yaml.SequenceNode || len(servers.Content) == 0 {
-		return &n, nil
-	}
-	if url := mapValue(servers.Content[0], "url"); url != nil {
-		url.Value = baseURL
-	}
-	return &n, nil
-}
-
-func mapValue(n *yaml.Node, key string) *yaml.Node {
-	if n == nil || n.Kind != yaml.MappingNode {
-		return nil
-	}
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == key {
-			return n.Content[i+1]
-		}
-	}
-	return nil
-}
-
-// YAML renders the document with servers[0].url set to baseURL (R-API-002).
-func (d *Document) YAML(baseURL string) ([]byte, error) {
-	n, err := d.withServer(baseURL)
-	if err != nil {
-		return nil, err
-	}
-	return yaml.Marshal(n)
-}
-
-// JSON renders the document as JSON with servers[0].url set to baseURL.
-func (d *Document) JSON(baseURL string) ([]byte, error) {
-	n, err := d.withServer(baseURL)
-	if err != nil {
-		return nil, err
-	}
-	var tree any
-	if err := n.Decode(&tree); err != nil {
-		return nil, err
-	}
-	return json.Marshal(tree)
 }

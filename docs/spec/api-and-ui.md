@@ -122,7 +122,9 @@ One [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.1.html) document, `api/open
 file path `/files/…` (R-API-025). Package-manager protocol endpoints are not in it; they follow
 their ecosystem's specification. The document is served at `/api/v1/openapi.json` (INV-6) and
 `/api/v1/openapi.yaml` without authentication; it holds no instance data except
-`servers[0].url`, which is the public base URL. The "public, documented endpoints" of INV-17 are
+`servers[0].url`, which is the public base URL. The YAML is the document as the binary embeds it with that value replaced, the
+JSON is rendered by the first request and kept; a replica holds the table of operations it reads at run time, never the parsed
+document (17 MB of live heap until 2026-12-01, R-ARCH-005). The "public, documented endpoints" of INV-17 are
 exactly the operations in this document plus the browser sign-in flow under `/auth/` (Q-API-4).
 
 Every operation MUST declare:

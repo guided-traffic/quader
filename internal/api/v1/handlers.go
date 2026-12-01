@@ -548,19 +548,15 @@ func (s *Server) GetOpenApiJson(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(b)
+	_, _ = b.WriteTo(w)
 }
 
 // GetOpenApiYaml implements GET /api/v1/openapi.yaml (R-API-002).
 func (s *Server) GetOpenApiYaml(w http.ResponseWriter, r *http.Request) {
-	b, err := s.o.Document.YAML(httpserver.InfoFrom(r.Context()).BaseURL)
-	if err != nil {
-		httpserver.Problem(w, r, errs.Wrap(err, "api.openapi"))
-		return
-	}
+	b := s.o.Document.YAML(httpserver.InfoFrom(r.Context()).BaseURL)
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(b)
+	_, _ = b.WriteTo(w)
 }
 
 // GetProblemType implements GET /api/v1/problems/{code} (R-API-009).

@@ -112,7 +112,7 @@ an endpoint whose host check fails answers `421` `misdirected_request` before ro
 | `getStorageSummary` | `GET /api/v1/storage/summary` | `settings:read`; the latest snapshot of the task `storage-summary`, `404` before the first run; a read never computes (R-STOR-028, R-OPS-023) |
 | `listDamagedBlobs`, `recheckDamagedBlob` | `GET /api/v1/storage/damaged-blobs`, `POST …/{sha256}/recheck` | `settings:read`, `settings:write` ([blob-store.md](blob-store.md#the-scrub-r-stor-027), R-STOR-027) |
 | `getSystemOverview` | `GET /api/v1/system/overview` | `settings:read` ([System overview](#system-overview-r-ops-004-q-ops-175)) |
-| `getOpenApiJson` / `getOpenApiYaml` | `GET /api/v1/openapi.json`, `.yaml` | public; `servers[0].url` is the public base URL |
+| `getOpenApiJson` / `getOpenApiYaml` | `GET /api/v1/openapi.json`, `.yaml` | public; `servers[0].url` is the public base URL, spliced into the embedded bytes (YAML) or into the JSON rendered by the first request ([document_served.go](../../internal/api/v1/document_served.go)); the parsed document is dropped once `LoadDocument` has built the table |
 | `getProblemType` | `GET /api/v1/problems/{code}` | public; resolves the `type` URI of a problem |
 | `listJobs` | `GET /api/v1/system/jobs` | authenticated; `settings:read` sees every job, any other caller the jobs it started (R-API-015) |
 | `getJob` | `GET /api/v1/system/jobs/{id}` | authenticated; as above, a job the caller may not see answers `404`; `Retry-After: 2` while it has not ended |

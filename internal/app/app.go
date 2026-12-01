@@ -578,7 +578,7 @@ func (a *App) apiDocument() (*v1.Document, error) { return processDocument() }
 // is never changed after it is loaded, so every App of the process shares it: a
 // replica runs one App, the tests of this package and the integration harness run
 // many in one process.
-var processDocument = sync.OnceValues(func() (*v1.Document, error) { return v1.LoadDocument(v1.EmbeddedYAML()) })
+var processDocument = sync.OnceValues(v1.LoadEmbedded)
 
 // startClient builds, for every endpoint this process serves, the router of its
 // surface and its chain, checks the route table and opens the listener (step 9,

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -373,11 +374,38 @@ func TestDocument(t *testing.T) {
 
 	t.Run("R-API-002 openapi.yaml serves the embedded document with the base URL", func(t *testing.T) {
 		w := s.get("/api/v1/openapi.yaml")
-		if w.Code != 200 || !strings.Contains(w.Body.String(), "url: https://quader.example.com") {
-			t.Fatalf("%d %s", w.Code, w.Body.String()[:200])
+		want := strings.Replace(string(EmbeddedYAML()), "  - url: https://quader.example.com\n", "  - url: \"https://quader.example.com\"\n", 1)
+		if w.Code != 200 || w.Body.String() != want {
+			t.Fatalf("%d, the served document is not the embedded one with the base URL: %.200s", w.Code, w.Body.String())
 		}
-		if !strings.Contains(w.Body.String(), "operationId: getPing") {
-			t.Fatal("not the embedded document")
+	})
+
+	t.Run("R-API-002 both documents carry any base URL as servers[0].url", func(t *testing.T) {
+		d, err := LoadEmbedded()
+		if err != nil {
+			t.Fatal(err)
+		}
+		const base = `https://other.example:8443/q?a="b"&c#d`
+		var y, j struct {
+			Servers []struct{ URL string } `json:"servers" yaml:"servers"`
+		}
+		var yb, jb bytes.Buffer
+		ybuf := d.YAML(base)
+		if _, err := ybuf.WriteTo(&yb); err != nil {
+			t.Fatal(err)
+		}
+		jbuf, err := d.JSON(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := jbuf.WriteTo(&jb); err != nil {
+			t.Fatal(err)
+		}
+		if err := yaml.Unmarshal(yb.Bytes(), &y); err != nil || len(y.Servers) == 0 || y.Servers[0].URL != base {
+			t.Fatalf("YAML servers = %+v, %v", y.Servers, err)
+		}
+		if err := json.Unmarshal(jb.Bytes(), &j); err != nil || len(j.Servers) == 0 || j.Servers[0].URL != base {
+			t.Fatalf("JSON servers = %+v, %v", j.Servers, err)
 		}
 	})
 
