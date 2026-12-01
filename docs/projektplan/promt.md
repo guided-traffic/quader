@@ -1115,6 +1115,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **Night, repairs landed** (the gap's number is the collection's):
     - 8, a token with `admin: true` whose owner is no administrator derived a token with system items it did not itself
       exercise: `Scope.Within` keeps the subset rule for system items whatever `admin` says (R-AUTH-027).
+    - 19, the CSV exports left a cell that opens with a line feed undefused: the guard now knows it (audit, findings, usage).
+    - 17, the version page trimmed a NuGet repository address with a pattern quadratic in a run of slashes (40 s at 160,000):
+      every trailing run of one kind of character in the web is anchored at its start (23 files), and a lint rule refuses the
+      quadratic form.
+    - 5, a Debian remote sent the client's path upstream unescaped (`..;`): one builder of an upstream address,
+      `internal/upstreamurl`, now encodes every segment for every format; five hand-built places moved onto it.
+    - 1, the malware scan handed only regular tar entries to the scanner and read the rest as clean: every entry that carries
+      bytes is a part now, and what follows the archive's end, a broken-off member and a BSD long name of an `ar` member are
+      read too. What stays open is H-2503 (zstd or `ar` inside a container the scanner unpacks itself): the owner's decision.
+    - Beside them, the red layout job of the storage page: one list kept the widths it had taken while the page still showed
+      its scrollbar; a group table's last column now takes the rest of its room in the browser, and both lists take their
+      shared columns from one definition.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
