@@ -21,7 +21,7 @@ import (
 const actor = "5b2a0c0e-0000-4000-8000-000000000001"
 
 // replay applies one entry to the restored database the way the replayer does: in a transaction of its own, through the handler the
-// domain registered.
+// domain registered, with the replica's change log as the notifier (a post-restore's replay beside a running installation).
 func (e *env) replay(entry any) journal.Result {
 	e.t.Helper()
 	h, ok := journal.HandlerFor(audit.EventOCIManifestDeleted)
@@ -42,7 +42,7 @@ func (e *env) replay(entry any) journal.Result {
 	var res journal.Result
 	err = e.db.InTx(context.Background(), func(tx meta.Tx) error {
 		var err error
-		res, err = h.Apply(context.Background(), tx, journal.Env{Now: time.Now(), RestoredTo: at.Add(-time.Hour)}, o)
+		res, err = h.Apply(context.Background(), tx, journal.Env{Now: time.Now(), RestoredTo: at.Add(-time.Hour), Notifier: e.r.App.Changes()}, o)
 		return err
 	})
 	if err != nil {
@@ -118,8 +118,8 @@ func TestR_OCI_033_ReplayWithholdsADeletedManifestAndDeletesNothing(t *testing.T
 		if s := e.files("app/_tags/2"); s != 200 {
 			t.Errorf("another tag answers %d", s)
 		}
-		if s := e.files("app/_blobs/" + dg(sha256Of("layer"))); s != 200 {
-			t.Errorf("a blob answers %d: the mark is on manifests", s)
+		if s := e.files("app/_blobs/" + dg(sha256Of("layer"))); s != 404 {
+			t.Errorf("a blob no kept manifest of the name names answers %d", s)
 		}
 	})
 	t.Run("the tags list omits the tag", func(t *testing.T) {
@@ -312,4 +312,68 @@ func TestR_OCI_033_ADeletionReplaysAfterARestore(t *testing.T) {
 	if e.files(im.path()) != 404 || e.files("app/_tags/latest") != 404 || e.itemCount(repoLocal, im.path()) != 1 {
 		t.Error("the replayed deletion does not withhold the image")
 	}
+}
+
+// blob answers a pull of a blob of the image name by its digest from the repository through /v2/, with the error code of a refusal.
+func (e *env) blob(repo, name string, d [32]byte) (int, string) {
+	a := e.st.Do(e.r, "GET", "/v2/"+project+"/"+repo+"/"+name+"/blobs/"+dg(d), e.tokAdmin, nil)
+	code := ""
+	if a.Status != 200 {
+		var body struct {
+			Errors []struct{ Code string } `json:"errors"`
+		}
+		if json.Unmarshal(a.Body, &body) == nil && len(body.Errors) > 0 {
+			code = body.Errors[0].Code
+		}
+	}
+	return a.Status, code
+}
+
+// TestR_OCI_033_TheLayersOfAWithheldImageAreWithheldWithIt: after the replay withholds an image, a layer only it names answers the 404 of a
+// missing blob on every route (/v2/, /files/, a virtual repository over the local one) and is not mounted into another name; a layer a
+// kept image shares stays served; the reinstate serves the layer again at once (R-OCI-033, Q-OCI-278).
+func TestR_OCI_033_TheLayersOfAWithheldImageAreWithheldWithIt(t *testing.T) {
+	e := newEnv(t)
+	const octets = "application/octet-stream"
+	layer := e.put(repoLocal, "app/_blobs/"+dg(sha256Of("a layer only the withheld image names")), "a layer only the withheld image names", octets)
+	shared := e.put(repoLocal, "app/_blobs/"+dg(sha256Of("a layer both images name")), "a layer both images name", octets)
+	im := e.manifestOf(repoLocal, "app", `{"image":"withheld"}`, manifest, nil, "", ref{layer, "blob"}, ref{shared, "blob"})
+	e.manifestOf(repoLocal, "app", `{"image":"kept"}`, manifest, nil, "", ref{shared, "blob"})
+	served := func(what string, d [32]byte, want int, wantCode string) {
+		t.Helper()
+		if s, code := e.blob(repoLocal, "app", d); s != want || code != wantCode {
+			t.Errorf("%s through /v2/: %d %q, want %d %q", what, s, code, want, wantCode)
+		}
+		if s := e.files("app/_blobs/" + dg(d)); s != want {
+			t.Errorf("%s through /files/: %d, want %d", what, s, want)
+		}
+		if s, _ := e.blob(repoVirtual, "app", d); s != want {
+			t.Errorf("%s through the virtual repository: %d, want %d", what, s, want)
+		}
+	}
+	served("the layer before the replay", layer, 200, "")
+
+	if res := e.replay(e.deletedEntry(repoLocal, im)); res.Outcome != journal.Applied {
+		t.Fatalf("outcome %q: %s", res.Outcome, res.Detail)
+	}
+	served("the layer of the withheld image", layer, 404, "BLOB_UNKNOWN")
+	served("the layer a kept image shares", shared, 200, "")
+	t.Run("a mount into another name of the repository uploads instead", func(t *testing.T) {
+		mount := func(d [32]byte) int {
+			return e.st.Do(e.r, "POST", "/v2/"+project+"/"+repoLocal+"/copy/blobs/uploads/?mount="+dg(d)+"&from="+project+"/"+repoLocal+"/app", e.tokAdmin, nil).Status
+		}
+		if s := mount(shared); s != 201 {
+			t.Fatalf("the mount of the shared layer: %d", s)
+		}
+		if s := mount(layer); s != 202 || e.itemCount(repoLocal, "copy/_blobs/"+dg(layer)) != 0 {
+			t.Errorf("the mount of the withheld layer: %d, linked %d", s, e.itemCount(repoLocal, "copy/_blobs/"+dg(layer)))
+		}
+	})
+
+	if _, err := e.store.Reinstate(context.Background(), ocidata.ReinstateInput{
+		Project: project, Repository: repoLocal, Name: im.name, Digest: im.digest, Actor: audit.Actor{Kind: "system", Name: "admin-command"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	served("the layer of the reinstated image", layer, 200, "")
 }

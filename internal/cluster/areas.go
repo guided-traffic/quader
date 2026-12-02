@@ -178,6 +178,16 @@ func init() {
 	// <<< status badges
 }
 
+// AreaOCITombstones carries a write or a removal of a withheld mark of an OCI manifest (formats/oci.md R-OCI-033, Q-OCI-278): the
+// journal replay that withholds a manifest and the reinstate command. Every replica reads its set of image names with a mark again,
+// which decides whether a blob read names its references to the item lookup. The payload is {"repository": <id>, "name": "<image name>"}.
+// Its cluster_epoch row is seeded by 00177_oci_tombstones_area.
+const AreaOCITombstones = "oci_tombstones"
+
+func init() {
+	RegisterArea(Area{Name: AreaOCITombstones, Owner: "R-OCI-033", Class: ChangeArea, PayloadVersion: 1})
+}
+
 // AreaStatusBadge carries a write of the job status-badges (R-API-087): it changed or deleted kept badges, and every api replica forgets
 // what its cache holds of them, so the next request of each address reads its row once. The payload is {}.
 const AreaStatusBadge = "status_badge"

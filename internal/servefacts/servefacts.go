@@ -26,6 +26,10 @@ const (
 	// names the image name (Package); the digest is the item's own blob, so a tag item and a manifest item of one digest read the
 	// same rows.
 	OCILocal Kind = "oci_local"
+	// OCILocalBlob is whether a blob of the key's image name in a local OCI repository is served: the name carries no withheld mark, or
+	// a manifest of it that the journal replay did not withhold references the blob (R-OCI-033, Q-OCI-278). The format names it only
+	// for a name its replica knows to carry a mark, or before the replica read which do, so every other blob read reads nothing here.
+	OCILocalBlob Kind = "oci_local_blob"
 	// DebLocal is the withheld mark of a package file in a local Debian repository (deb_tombstones, R-DEB-032, Q-ARCH-381). The mark
 	// is read for the item's own path, so the key's Package is the name of the file's package and decides nothing in the lookup.
 	DebLocal Kind = "deb_local"
@@ -76,6 +80,9 @@ type Facts struct {
 	Tombstoned bool
 	// OCIManifest: the repository holds the row of the manifest the item's blob is, under the key's image name (OCILocal).
 	OCIManifest bool
+	// OCIBlobServed: the key's image name carries no withheld mark, or a manifest of it that is not withheld references the item's blob
+	// (OCILocalBlob).
+	OCIBlobServed bool
 	// Stored and Listed: the repository holds a live NuGet row for the version, and it is listed (NuGetLocal).
 	Stored, Listed bool
 	NPMRemote      NPMRemoteFacts

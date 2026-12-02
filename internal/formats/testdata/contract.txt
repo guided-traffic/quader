@@ -1,4 +1,4 @@
-contract version 17
+contract version 18
 formats.Action: alias authz.Action
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
@@ -526,7 +526,7 @@ formats.RouteKind: type uint8
 formats.ScreenPublisher: method ScreenPublish() (string, string)
 formats.ServeDebRemoteFacts: alias servefacts.DebRemoteFacts
 formats.ServeFacts: alias servefacts.Facts
-formats.ServeFactsKeyer: method ServeFactsKey(RepoRef, Path) ServeKey
+formats.ServeFactsKeyer: method ServeFactsKey(DataPorts, RepoRef, Path) ServeKey
 formats.ServeKey: alias servefacts.Key
 formats.ServeKind: alias servefacts.Kind
 formats.ServeMode: type uint8
@@ -767,7 +767,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 17
+formats.ContractVersion: value = 18
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -839,6 +839,7 @@ formats.ServeNPMLocal: value = servefacts.NPMLocal
 formats.ServeNPMRemote: value = servefacts.NPMRemote
 formats.ServeNuGetLocal: value = servefacts.NuGetLocal
 formats.ServeOCILocal: value = servefacts.OCILocal
+formats.ServeOCILocalBlob: value = servefacts.OCILocalBlob
 formats.ServeStored: value ServeMode = iota + 1 (place 0 of its group)
 formats.SetupFileNameRef: value = "<name>"
 formats.SetupFileRef: value = "<file>"

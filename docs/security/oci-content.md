@@ -66,6 +66,14 @@ perspective.
 - The format's serve check refuses a withheld manifest item and a tag item that points at it with the 404 of a missing manifest, on
   `/v2/` and on `/files/`, from facts read with the item (no query of its own); the tags list and the referrers answer omit it; a
   push of the same digest is refused until the mark is gone.
+- The image's config and layers go with it (Q-OCI-278): in an image name with a mark, a blob is served only while a manifest of the name
+  that is not withheld references it, on every route that serves a stored blob (`/v2/`, `/files/`, a virtual repository over
+  the local one; a signed link and a Bastion's handover are decided after the check), and is otherwise the 404 `BLOB_UNKNOWN` of a
+  blob that was never there. A layer a kept image shares stays served. A mount does not link such a blob into another name, the same repository's
+  included. After the confirming delete the blobs stay refused until the sweep removes them. Each replica keeps the names with a mark
+  in memory, emptied through the change area `oci_tombstones` by the replay and the reinstate (R-ARCH-018); a replica that has not read
+  the set asks the rows. A replay runs while no replica serves, so every replica starts with the marks it wrote; a reinstate a replica
+  has not heard of yet costs a lookup, never a refusal.
 - `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>` is the way back. It removes the mark only while the manifest
   row and its item are stored with that digest, so it brings back the same bytes and never admits new ones; it writes `oci.reinstate`
   (not journaled, because it restores access rather than removing it). An administrator who confirms the withdrawal deletes the
@@ -87,14 +95,6 @@ that the restored database holds, and the replay then withholds it. This costs a
 nothing and a reinstate brings back the same bytes. **Dormant until a restore runs with a journal that somebody else wrote to.** What
 makes it real is a credential for the journal bucket that is not Quader's own; the replay output lists every withheld manifest so
 the effect is visible.
-
-### H-607 · The layers of a withheld image stay downloadable by digest
-
-The mark is on the manifest. A blob is let through by the serve check because a blob is shared by every image of the name, so the layers
-of a withheld image can still be pulled by anyone who knows their digests and may read the name, until the sweep removes them after the
-confirming delete. **Live after every replay that withholds.** What makes it real: a manifest withheld because it carried a malicious
-layer, a reader who recorded the layer's digest before the restore. The layer's digest is not listed by any route once the manifest
-is withheld.
 
 ### H-643 · A blob reused after the grace can be swept before its manifest arrives
 

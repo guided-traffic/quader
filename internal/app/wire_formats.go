@@ -13,6 +13,8 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/cache"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/files"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
@@ -65,7 +67,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.signaturePorts(), a.log)
+	ports, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.signaturePorts(), a.log, in.caches, in.changes)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -241,13 +243,18 @@ var _ nugetformat.EmbeddedReader = (*nugetdata.Store)(nil)
 // either package, because neither imports the other.
 var _ debformat.Store = (*debdata.Store)(nil)
 
+// The same for the OCI data port.
+var _ ociformat.Store = (*ocidata.Store)(nil)
+
 // The same for the Ansible Galaxy data port.
 var _ ansibleformat.Store = (*ansibledata.Store)(nil)
 
 // The same for the data port of ClamAV's definitions.
 var _ clamavformat.Store = (*clamavdata.Store)(nil)
 
-func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, sig signaturePorts, log *slog.Logger) (map[formats.ID]any, error) {
+// caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
+// reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
+func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
 	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI and the npm data ports.
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
 	npmOpts := npm.Options{
@@ -277,7 +284,11 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	ociOpts := ocidata.Options{
 		DB: db, Recorder: rec, Source: httpserver.SourceFrom,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
+		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
+		Caches: caches, Log: log.With("component", "oci-withheld-names"),
+	}
+	if changes != nil {
+		ociOpts.Notifier = changes
 	}
 	if fetches != nil {
 		ociOpts.Signatures = fetches

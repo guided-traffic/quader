@@ -355,8 +355,8 @@ func (m memTombstones) Tombstone(_ context.Context, _ int64, _ string, d [32]byt
 }
 
 // The serve check of a manifest and a tag item decides on the facts the item lookup read, or on the data port when it did not: a
-// withheld manifest and a manifest without its row are a missing manifest; a blob and a remote repository are not checked
-// (R-OCI-033, Q-OCI-33).
+// withheld manifest and a manifest without its row are a missing manifest; a remote repository is not checked (R-OCI-033, Q-OCI-33).
+// The blobs are TestR_OCI_033_TheBlobsOfAWithheldImageAreWithheldWithIt.
 func TestServeCheckWithholdsAManifestTheJournalReplayWithheld(t *testing.T) {
 	f := New()
 	const dgst = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -366,7 +366,7 @@ func TestServeCheckWithholdsAManifestTheJournalReplayWithheld(t *testing.T) {
 	}
 	h := formattest.NewHost(f, formattest.HostOptions{Data: unbuiltStore{}})
 	for _, path := range []string{ManifestPath("app", dgst), TagPath("team/app", "1")} {
-		key := f.ServeFactsKey(local, formats.Path{Path: path})
+		key := f.ServeFactsKey(h, local, formats.Path{Path: path})
 		if key.Kind != formats.ServeOCILocal || key.Package == "" {
 			t.Fatalf("key of %q = %+v", path, key)
 		}
@@ -386,11 +386,10 @@ func TestServeCheckWithholdsAManifestTheJournalReplayWithheld(t *testing.T) {
 		repo formats.RepoRef
 		path string
 	}{
-		"a blob":              {local, BlobPath("app", dgst)},
 		"a remote repository": {formats.RepoRef{ID: 8, Name: local.Name, Class: formats.Remote, Format: ID}, ManifestPath("app", dgst)},
 		"a path outside":      {local, "app/other"},
 	} {
-		if k := f.ServeFactsKey(c.repo, formats.Path{Path: c.path}); !k.Zero() {
+		if k := f.ServeFactsKey(h, c.repo, formats.Path{Path: c.path}); !k.Zero() {
 			t.Errorf("%s has the key %+v", name, k)
 		}
 		if err := check(c.repo, c.path, servefacts.Facts{}, h); err != nil {

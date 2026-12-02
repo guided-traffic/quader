@@ -408,7 +408,7 @@ CREATE TABLE oci_references (
 );
 CREATE INDEX oci_references_target ON oci_references (repo_id, name, target);
 
-CREATE TABLE oci_tombstones (                                  -- a manifest the journal replay withheld (R-OCI-033); written by the replay only
+CREATE TABLE oci_tombstones (                                  -- a manifest the journal replay withheld, and its blobs with it (R-OCI-033); written by the replay only
   repo_id      bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
   name         text COLLATE "C" NOT NULL CHECK (length(name) BETWEEN 1 AND 255),
   digest       bytea NOT NULL CHECK (octet_length(digest) = 32),
@@ -1260,14 +1260,25 @@ Priority: **P1** · Covers: quader-only
   The check reads the manifest row and the mark with the item in the one statement of the download (the serve-facts kind `oci_local`
   of R-ARCH-027, Q-OCI-33), so the hottest route costs no further query. A tag that points at a withheld manifest answers the same.
   The tags list omits a tag whose manifest is withheld. A withheld manifest counts toward the repository's storage like a live one.
+- **The blobs go with the image** (Q-OCI-278). In an image name that carries a mark, a blob is served only while a manifest of the name
+  that is not withheld references it (`oci_references`: the config, the layers and an index's children); otherwise it answers the 404
+  `BLOB_UNKNOWN` of a blob that was never there, on every route that serves a stored item. A blob a kept manifest shares stays served,
+  a mount does not link such a blob into another name, and after the confirming delete the blobs stay refused until the sweep removes
+  them. A manifest's subject and its referrers are no references: a referrer is a manifest of its own and is withheld only by its own
+  mark. Every name without a mark pays nothing: each replica keeps the names with a mark in memory (the registered cache
+  `oci_withheld_names`, R-ARCH-032), emptied through the change area `oci_tombstones` that the replay and the reinstate notify, and names
+  a blob's rows to the item lookup (the serve-facts kind `oci_local_blob`) only for such a name or while it has not read the set; the rows
+  decide, so the set decides what a read costs and never what it answers. A remote repository's cache is not withheld; a virtual
+  repository serves a local member's blob as the member does.
 - **The way back.** The replay output lists every withheld manifest. An administrator confirms the withdrawal by deleting the
   manifest through the management item API (R-STOR-018; the mark stays, so the digest stays refused), or reverses it with
   `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>`, which removes the mark only while the manifest row and its items
   are stored with that digest (so it brings back the same bytes and never admits new ones), increments `rev_seq` and writes
   `oci.reinstate` (not journaled, as `npm.reinstate`). There is no other way to push a digest back: reinstating is the explicit
   allowance.
-- The event, the table, the journal registration, the serve-facts kind, the replay handler and the command are built; the entry of the
-  event is `{"repository": <id>, "name", "digest", "actorId"}`, a claim that the replay checks against the restored database.
+- The event, the table, the journal registration, the serve-facts kinds, the set of names with a mark, the replay handler and the command
+  are built; the entry of the event is `{"repository": <id>, "name", "digest", "actorId"}`, a claim that the replay checks against the
+  restored database.
 
 Acceptance criteria:
 
@@ -1276,6 +1287,9 @@ Acceptance criteria:
 - An image deleted after the snapshot is withheld after the restore: `docker pull` by tag and by digest answers 404, the replay
   reports the entry as applied, the items are still stored, and a push of the same digest answers 409 `DENIED` until
   `quader admin oci reinstate` brings it back.
+- A layer only the withheld image names answers 404 `BLOB_UNKNOWN` by its digest, a layer a kept image shares 200; after the reinstate
+  the layer answers 200 at once (`TestR_OCI_033_TheBlobsOfAWithheldImageAreWithheldWithIt`,
+  `TestR_OCI_033_TheLayersOfAWithheldImageAreWithheldWithIt`).
 
 ### R-OCI-034 · Audit events and metrics
 Priority: **P1** · Covers: quader-only
@@ -2923,7 +2937,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a).
 
-**Rationale:** A restore must neither serve a deleted image nor destroy a possibly wrong entry's target. The development agent would revisit it if withholding needs more than a digest (a tag-level withhold).
+**Rationale:** A restore must neither serve a deleted image nor destroy a possibly wrong entry's target. The development agent would revisit it if withholding needs more than a digest (a tag-level withhold). The owner extended the mark to the image's blobs
+([Q-OCI-278](#q-oci-278--the-blobs-of-a-withheld-image-are-withheld-with-it)).
 
 **Applied in the spec:** [R-OCI-033](#r-oci-033--oci-data-in-backups-and-restores), [R-OCI-013](#r-oci-013--pushing-manifests-and-tags); the row of R-HA-054 in [ha-and-helm.md](../ha-and-helm.md).
 
@@ -4574,6 +4589,37 @@ snippets are a login. The empty drop is general: any template whose content depe
 spec:** R-OCI-030, [bastion.md](../bastion.md) R-BAS-104 and R-BAS-129, [api-and-ui.md](../api-and-ui.md) R-API-030. Code:
 [setup.go](../../../internal/formats/oci/setup.go), `renderSnippets` of [setup_snippets.go](../../../internal/api/v1/setup_snippets.go),
 [setup-steps.ts](../../../web/src/app/views/setup/setup-steps.ts).
+
+### Q-OCI-278 · The blobs of a withheld image are withheld with it
+
+Status: **Decided by the owner on 2026-12-02** (decision queue D9, H-607; his answer: "a").
+
+Context: the journal replay withholds a manifest after a restore (Q-OCI-33), but the serve check let every blob through, so the layers
+of a withheld image stayed downloadable by digest for anyone who may read the name. The malware gate already refuses an infected blob
+by itself (R-MAL-013); what was left is content withheld for any other reason, a leaked secret in a layer the sharpest.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) For a name that carries a mark, a blob is served only while a manifest of the name that is not withheld names it; each replica keeps the names with a mark in memory, refreshed through the change log (chosen) | The withheld image is gone as a whole until reinstated or deleted | Closes the case withholding exists for; every other name pays nothing on the hottest route | A shared layer stays served, correctly; the contract's `ServeFactsKey` takes the data ports (version 18) |
+| (b) The same rule for every refusal of an image: withheld, the delivery rules, the signature gate, a vulnerability block | Uniform | One rule | A decision over every referencing manifest's gates per blob read on the hottest route; reverses Q-CUR-10 for blobs |
+| (c) Keep | Nothing | No work | Live after every replay that withholds |
+
+**Choice:** (a). The delivery rules, the signature gate and the vulnerability block decide blobs as before (Q-CUR-10).
+
+**How it is built.** The serve-facts kind `oci_local_blob` reads, in the one statement of the item lookup, whether the blob is served:
+the name has no mark, or a manifest of it that is not withheld references the blob (index `oci_references_target`). The format names
+the kind only for a name its replica's set holds, or while the set is not read (`Store.NameWithheld`, from memory); the set is the
+registered cache `oci_withheld_names` (one statement, a minute's safety period), read on a goroutine of its own when a blob read finds it
+missing, and emptied by the change area `oci_tombstones` (migration 00177) that the replay and the reinstate notify. A route that passed
+no key asks `Store.BlobServed`. `ServeFactsKey` takes the data ports, so a key may depend on what a port keeps in memory (the contract's
+version 18, ADR-150, R-ARCH-008, R-ARCH-025). The host asks the format's check of a mount's source in the target's own repository too
+(`linkable`), since the check now decides per name.
+
+**Applied in the spec:** [R-OCI-033](#r-oci-033--oci-data-in-backups-and-restores); [architecture.md](../architecture.md) R-ARCH-008
+(`ServeFactsKeyer`, `ServeOCILocalBlob`), R-ARCH-025 (version 18), R-ARCH-032 (`oci_withheld_names`). Code:
+[servecheck.go](../../../internal/formats/oci/servecheck.go), [withheld.go](../../../internal/formatdata/oci/withheld.go),
+`GetLiveItem` of [files.sql](../../../internal/meta/postgres/queries/files.sql), `linkable` and `heldAt` of
+[ingest.go](../../../internal/formathost/ingest.go). Security: [oci-content.md](../../security/oci-content.md#after-a-restore).
 
 ## What this does not cover
 

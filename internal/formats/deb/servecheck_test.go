@@ -37,7 +37,7 @@ func TestServeCheckRefusesAWithheldFile(t *testing.T) {
 	h := formattest.NewHost(f, formattest.HostOptions{Data: st})
 	repo := h.Ref()
 	ctx := context.Background()
-	key := f.ServeFactsKey(repo, formats.Path{Path: path})
+	key := f.ServeFactsKey(nil, repo, formats.Path{Path: path})
 	if key.Kind != servefacts.DebLocal {
 		t.Fatalf("key = %+v", key)
 	}
@@ -88,7 +88,7 @@ func TestServeFactsKey(t *testing.T) {
 		{"a virtual repository", virtual, "members/deb-local/pool/h/hello/hello_2.10-3_amd64.deb", servefacts.None},
 	}
 	for _, c := range cases {
-		if got := f.ServeFactsKey(c.repo, formats.Path{Path: c.path}).Kind; got != c.want {
+		if got := f.ServeFactsKey(nil, c.repo, formats.Path{Path: c.path}).Kind; got != c.want {
 			t.Errorf("%s: kind %q, want %q", c.name, got, c.want)
 		}
 	}

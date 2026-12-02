@@ -15,8 +15,8 @@ import (
 
 // The replay of oci.manifest.deleted entries after a restore (R-OCI-033, Q-OCI-30). The restore returned the repository to the
 // backup's snapshot, so a manifest that was deleted afterwards, possibly because it was malicious, is stored again. The replay
-// WITHHOLDS it: it writes the mark in oci_tombstones and raises the package's rev_seq, in the one transaction the journal gives a
-// handler. It deletes nothing, neither the manifest row nor its items nor their bytes (R-HA-054): a forged or mistaken entry costs
+// WITHHOLDS it: it writes the mark in oci_tombstones, raises the package's rev_seq and notifies the change area oci_tombstones, in the one
+// transaction the journal gives a handler. It deletes nothing, neither the manifest row nor its items nor their bytes (R-HA-054): a forged or mistaken entry costs
 // availability until an administrator reinstates the manifest or confirms the withdrawal by deleting it, never data, integrity or
 // access. The serve check of the format (ServeCheck) refuses what the mark names.
 //
@@ -144,6 +144,10 @@ func replayManifestDeleted(ctx context.Context, tx meta.Tx, env journal.Env, o j
 		return res, nil
 	}
 	if _, err := qs.BumpPackageRevision(ctx, pkgs[0].ID); err != nil {
+		return res, err
+	}
+	// The name now carries a mark: every replica reads its set of such names again, so its blobs are decided by their references.
+	if err := notifyWithheld(env, tx, e.Repository, e.Name); err != nil {
 		return res, err
 	}
 	res.Outcome = journal.Applied

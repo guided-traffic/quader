@@ -17,7 +17,7 @@ func TestR_ARCH_027_TheNuGetServeFactsKeyNamesTheRowsOfTheCheck(t *testing.T) {
 	local := formats.RepoRef{ID: 3, Name: qr("l"), Class: formats.Local, Format: ID}
 	remote := formats.RepoRef{ID: 4, Name: qr("r"), Class: formats.Remote, Format: ID}
 	nupkg := formats.Path{Path: "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg"}
-	if got, want := f.ServeFactsKey(local, nupkg), (formats.ServeKey{Kind: formats.ServeNuGetLocal, Package: "acme.widgets", Version: "1.2.3"}); got != want {
+	if got, want := f.ServeFactsKey(nil, local, nupkg), (formats.ServeKey{Kind: formats.ServeNuGetLocal, Package: "acme.widgets", Version: "1.2.3"}); got != want {
 		t.Errorf("key = %+v, want %+v", got, want)
 	}
 	for name, c := range map[string]struct {
@@ -27,7 +27,7 @@ func TestR_ARCH_027_TheNuGetServeFactsKeyNamesTheRowsOfTheCheck(t *testing.T) {
 		"a remote repository": {remote, nupkg},
 		"a document":          {local, formats.Path{Path: "acme.widgets/index.json"}},
 	} {
-		if got := f.ServeFactsKey(c.repo, c.path); !got.Zero() {
+		if got := f.ServeFactsKey(nil, c.repo, c.path); !got.Zero() {
 			t.Errorf("%s: key = %+v, want none", name, got)
 		}
 	}
@@ -43,7 +43,7 @@ func TestR_ARCH_027_TheNuGetServeCheckDecidesOnTheFactsOfTheLookup(t *testing.T)
 	h := newWriteHost(t, formattest.HostOptions{})
 	ref := h.Ref()
 	path := "ghost/1.0.0/ghost.1.0.0.nupkg"
-	key := h.f.ServeFactsKey(ref, formats.Path{Path: path})
+	key := h.f.ServeFactsKey(nil, ref, formats.Path{Path: path})
 	check := func(facts formats.ServeFacts) error {
 		return h.f.ServeCheck(context.Background(), h, ref, formats.ItemRef{Repo: ref, Path: path, Facts: facts}, formats.ServeStored)
 	}

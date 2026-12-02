@@ -34,10 +34,11 @@ func digestsOf(d blob.Digests) formats.Digests {
 // itemOf converts an item row; the row itself rides in Handle so that Serve does
 // not read it again.
 // serveKeyOf is the key of the rows the serve check of a repository's format decides on for a path, the zero key for a format
-// without such rows (Capabilities.ServeFacts): the item lookup reads them in its own statement (R-ARCH-027).
-func serveKeyOf(repo formats.RepoRef, p formats.Path) formats.ServeKey {
+// without such rows (Capabilities.ServeFacts): the item lookup reads them in its own statement (R-ARCH-027). d hands the format its
+// data port, whose memory a key may depend on (OCI's image names with a withheld mark, R-OCI-033).
+func serveKeyOf(d formats.DataPorts, repo formats.RepoRef, p formats.Path) formats.ServeKey {
 	if k := formats.CapabilitiesFor(repo.Format).ServeFacts; k != nil {
-		return k.ServeFactsKey(repo, p)
+		return k.ServeFactsKey(d, repo, p)
 	}
 	return formats.ServeKey{}
 }

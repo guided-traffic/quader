@@ -111,13 +111,13 @@ func (v *vremotes) request(ctx context.Context, rc virtual.RemoteCall) (proxy.Re
 		Unit:        downloadUnitOf(f.Descriptor().DownloadUnit),
 		Populate:    &callPopulate{d: v.o.Decider, rc: rc, info: info},
 		Caller:      proxy.CallerFacts{Principal: rc.Subject.ID, Endpoint: rc.Endpoint},
-		Undelivered: memberUndelivered(ctx, rc, pkg, info, kind),
+		Undelivered: memberUndelivered(ctx, v.o.Deps.Bindings, rc, pkg, info, kind),
 	}, nil
 }
 
 // memberUndelivered is step 5a of a call to a remote member (R-CUR-003, R-CUR-004): the refusal of the member's delivery rules, which
 // the walk counts as a miss of that member and goes on (Q-CUR-8); its text names the member.
-func memberUndelivered(ctx context.Context, rc virtual.RemoteCall, pkg string, info formats.PathInfo, kind proxy.Kind) error {
+func memberUndelivered(ctx context.Context, ports formats.DataPorts, rc virtual.RemoteCall, pkg string, info formats.PathInfo, kind proxy.Kind) error {
 	set := rc.Remote.Delivery()
 	if set == nil || pkg == "" || rc.Subject.Kind == principal.KindSystem {
 		return nil
@@ -125,7 +125,7 @@ func memberUndelivered(ctx context.Context, rc virtual.RemoteCall, pkg string, i
 	// A file whose name does not carry the version its rules compare (a Debian pool file) is decided here by its package alone; the
 	// member's own request decides its version once the format's gate has read it (remote.go, R-DEB-036).
 	ref := formats.RepoRef{ID: rc.Remote.NumericID(), Name: rc.Remote.Name, Class: formats.Remote, Format: formats.ID(rc.Remote.Format)}
-	version, known, _ := servefacts.FileVersion(serveKeyOf(ref, formats.Path{Path: rc.Path}), info.Version, formats.ServeFacts{})
+	version, known, _ := servefacts.FileVersion(serveKeyOf(ports, ref, formats.Path{Path: rc.Path}), info.Version, formats.ServeFacts{})
 	version, d, _ := set.DecideFile(pkg, version, known, false)
 	if d.Delivered {
 		return nil

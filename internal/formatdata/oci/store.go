@@ -15,9 +15,11 @@ package oci
 import (
 	"context"
 	"io"
+	"log/slog"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -41,6 +43,13 @@ type Options struct {
 	Blobs BlobOpener
 	// Jobs queues the job oci-describe (describe.go) in the transaction of a commit; nil queues none (a restore stores nothing).
 	Jobs Jobs
+	// Caches is the replica's registry, which holds the set of image names with a withheld mark (withheld.go); nil keeps none, and every
+	// blob read of a local repository then asks the rows.
+	Caches *cache.Registry
+	// Notifier records the change area oci_tombstones in the transaction of a reinstate; nil records none (withheld.go).
+	Notifier Notifier
+	// Log receives what the read of the set in the background logs; nil discards it.
+	Log *slog.Logger
 }
 
 // BlobOpener opens a stored blob by its SHA-256 and size.
@@ -63,7 +72,10 @@ type SignatureFetchQueue interface {
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o        Options
+	withheld *withheldNames
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {
@@ -73,7 +85,7 @@ func New(o Options) (*Store, error) {
 	if o.Recorder == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "oci: the data port needs an audit recorder")
 	}
-	return &Store{o: o}, nil
+	return &Store{o: o, withheld: newWithheldNames(o.Caches)}, nil
 }
 
 // stamp renders a time for a statement that casts it to timestamptz.

@@ -38,7 +38,7 @@ config:
     expected_interval: 24h     # default: for Overdue and QuaderBackupStale
 ```
 
-The target needs a bucket of its own, since the orphan sweep would delete backups in a connection's bucket; the chart and the commands
+The target needs a bucket of its own: the orphan sweep would delete backups in a connection's; the chart and the commands
 refuse one. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
 
 | The backup pod reaches | With |
@@ -80,13 +80,13 @@ Escrow the identity beside the key ring, never in the cluster or the target: wit
 
 ![The Backups tab: the last success and the newest runs](../shots/backups.light.png)
 
-The tab changes nothing. It shows the last success, **Overdue** past 1.5 times the expected interval, or **No backup yet**; then the
+The read-only tab shows the last success, **Overdue** past 1.5 times the expected interval, or **No backup yet**; then the
 **Last failure**, the **Run in progress** with its phase, the **Runs**, and the **Stored backups** the newest run found. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
-**Interrupted**, and the Job retries it.
+**Interrupted**; the Job retries it.
 
 ## Check that a backup restores
 
-Only the backup Jobs hold the target's credentials, so run the command as a Job built from the CronJob:
+Only the backup Jobs hold the target's credentials, so run it as a Job from the CronJob:
 
 ```shell
 # example: verify the newest backup, deep
@@ -101,12 +101,12 @@ kubectl -n quader logs -f job/quader-backup-verify
 `verify` checks the manifest, the table files and every blob object; `--deep` downloads and hashes each. An encrypted backup needs
 `--identity-file`, which the backup pod lacks: mount your identity Secret into that Job. Findings exit `5` and fire
 `QuaderBackupVerifyFindings`. Encrypted blobs are checked by size and record, unless `--key-ring <dir>` decrypts them. Nothing verifies
-on a schedule, and only a restore into a second namespace proves the installation comes back. `backup list` and `backup delete <id>`
+on a schedule; only a restore into a second namespace proves the installation comes back. `backup list` and `backup delete <id>`
 run the same way. A backup is complete when `<prefix>/backups/<id>/manifest.json` exists.
 
 ## Restore a backup
 
-A restore goes into a new installation with an empty schema and empty prefixes, and applies the migrations and the revocation journal
+A restore goes into a new installation with an empty schema and prefixes, and applies the migrations and the revocation journal
 itself. It checks first and exits `6` naming the first check that fails:
 
 | Check | Holds when |
@@ -118,7 +118,7 @@ itself. It checks first and exits `6` naming the first check that fails:
 | Object store | Every connection's prefix is empty and reachable; the blobs go to the first connection without `drain: true` |
 | Journal | A source connection's journal can be listed, or `restore.skipRevocationJournal: true` |
 
-If the old installation still runs, suspend its backup (`backup.suspend: true`) and stop it before the switch.
+Suspend a still running old installation's backup (`backup.suspend: true`) and stop it before the switch.
 
 ```shell
 # example: the backup ID; every role at zero; the identity only for an encrypted backup
@@ -154,9 +154,10 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 
 - The first backup into the old target exits `4`: set `backup.adoptTarget: true` once, or use a new target.
 - Tokens created after the snapshot answer `401`; packages published after it are gone; everyone signs in again.
-- Read the journal replay's output ([below](#access-removed-after-the-restore-point)). Upstream, storage and format settings of
-  repositories come back as at the snapshot ([Known limitations](limitations.md#backup-and-restore)).
+- Read the journal replay's output ([below](#access-removed-after-the-restore-point)). Repositories' upstream, storage and format
+  settings come back as at the snapshot ([Known limitations](limitations.md#backup-and-restore)).
 - NuGet versions deleted after the snapshot are back as `revived`; a number published after it stays reserved for its bytes.
+- OCI images deleted after it stay withheld, layers too, until reinstated.
 
 ## Restore to a point in time
 

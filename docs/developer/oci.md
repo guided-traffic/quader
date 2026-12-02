@@ -64,9 +64,9 @@ names what is missing.
 | [oci.sql](../../internal/meta/postgres/queries/oci.sql), [oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql) | The statements of the port as sqlc; `oci_manifests.sql` is the push path and the view reads ([store_manifests.go](../../internal/formatdata/oci/store_manifests.go)) |
 | [handlers_tags.go](../../internal/formats/oci/handlers_tags.go), [handlers_referrers.go](../../internal/formats/oci/handlers_referrers.go) | The tags list (`n`, `last`, the `Link`, 404 for a name that holds nothing) and the referrers API (the index answer, the `artifactType` filter, paging by the last digest, 4 MiB per page). The tags list is decided on `<name>/_taglist`, referrers on the subject's manifest path, each tag and referrer on its own (Q-OCI-140); it is in byte order (R-OCI-015) and does not use `tagorder`, whose rank order is the package view's and the mirror's (Q-OCI-64) |
 | [handlers_delete.go](../../internal/formats/oci/handlers_delete.go), [hooks_remove.go](../../internal/formats/oci/hooks_remove.go) | `DELETE` of a tag, a manifest and a blob (authorization, existence, ownership, then the item store), and `OnItemsRemoved`: the refusals, the cascade and the deletion event of every road of removal |
-| [servecheck.go](../../internal/formats/oci/servecheck.go) | The serve-facts kind `oci_local`: the item lookup returns the manifest row and the withheld mark in one statement, `ServeCheck` refuses a withheld manifest |
+| [servecheck.go](../../internal/formats/oci/servecheck.go) | The serve-facts kinds `oci_local` (the manifest row and the withheld mark) and `oci_local_blob` (whether a blob is served, named only for an image name with a mark), read by the item lookup in one statement; `ServeCheck` refuses a withheld manifest and the blobs only withheld manifests name |
 | [setup.go](../../internal/formats/oci/setup.go), [guide.go](../../internal/formats/oci/guide.go), [guide/](../../internal/formats/oci/guide) | The clients `docker` and `podman`, their setup snippets (login, the Kubernetes image pull secret, pull, push, Buildx) and the guide (R-OCI-030) |
-| [../formatdata/oci](../../internal/formatdata/oci/store.go), further files | `store_lists.go`: tags, referrers, holds, catalog names, the reads of the removal hook and the deletion event; `store_removal.go`: `RemoveManifest` (with the manifest's row of `signature_fetches`, Q-SIG-106) and `ReferencedBy`; `store_signatures.go`: `TagTargets` and `EnqueueSignatureFetch`; `store_sweep.go`: the sweep's statements and the marks; `sweep.go`: the job `oci-sweep`; `journal_replay.go`: the replay handler; `reinstate.go`: the administrator's command |
+| [../formatdata/oci](../../internal/formatdata/oci/store.go), further files | `store_lists.go`: tags, referrers, holds, catalog names, the reads of the removal hook and the deletion event; `store_removal.go`: `RemoveManifest` (with the manifest's row of `signature_fetches`, Q-SIG-106) and `ReferencedBy`; `store_signatures.go`: `TagTargets` and `EnqueueSignatureFetch`; `store_sweep.go`: the sweep's statements; `withheld.go`: the replica's set of image names with a mark (`NameWithheld`, `BlobServed`); `sweep.go`: the job `oci-sweep`; `journal_replay.go`: the replay handler; `reinstate.go`: the administrator's command |
 | [oci_lists.sql](../../internal/meta/postgres/queries/oci_lists.sql) | The statements of the lists, the cascade, the sweep and the replay (sqlc) |
 | [admin_oci.go](../../cmd/quader/admin_oci.go) | `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>` |
 
@@ -384,7 +384,19 @@ own (Q-OCI-71).
 The replay ([journal_replay.go](../../internal/formatdata/oci/journal_replay.go)) is registered with `journal.Register` in `init`; `cmd/quader`
 links the package, and `TestR_HA_054_EveryJournaledEventHasAReplayHandler` fails when it is not there. It withholds (writes the mark and
 raises the revision) and deletes nothing. `Reinstate` ([reinstate.go](../../internal/formatdata/oci/reinstate.go)) is the command's transaction.
-The security view is [docs/security/oci-content.md](../security/oci-content.md).
+Both notify the change area `oci_tombstones`, which empties every replica's set of image names with a mark
+([withheld.go](../../internal/formatdata/oci/withheld.go), the registered cache `oci_withheld_names`):
+
+| Blob read of a local repository | Key the format names | Cost |
+|---|---|---|
+| Name without a mark (the set is read) | none | nothing beyond the item |
+| Name with a mark, or the set not read yet (start, after a change, after its minute) | `oci_local_blob` | one index probe of `oci_references` in the item's statement |
+| A route that passed no key | `oci_local_blob` | `Store.BlobServed`, a statement of its own |
+
+The set is read on a goroutine of its own when a blob read finds it missing, so no request waits for it, and the rows decide whatever the
+set says: a stale set costs a lookup, never a wrong answer. `linkable` asks the format's check of a mount's source in the same repository
+too, so a blob of a name with a mark is not linked into another name. The security view is
+[docs/security/oci-content.md](../security/oci-content.md).
 
 ## The remote class (R-OCI-021 to R-OCI-025)
 

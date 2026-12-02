@@ -70,6 +70,21 @@ SELECT withheld_at, COALESCE(deleted_by::text, '')::text AS deleted_by
 FROM oci_tombstones
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest)::bytea;
 
+-- name: OCIWithheldNames :many
+-- The image names that carry a withheld mark, per repository: the set every replica keeps in memory, so that a blob of any other name is
+-- served without a lookup (R-OCI-033, Q-OCI-278). Marks are written by a journal replay only, so the set is small.
+SELECT DISTINCT repo_id, name FROM oci_tombstones ORDER BY repo_id, name;
+
+-- name: OCIBlobServed :one
+-- Whether a blob of the image name is served: the name carries no withheld mark, or a manifest of it that is not withheld references the
+-- blob. The serve check of a blob asks it when the item lookup did not read it (the serve-facts kind oci_local_blob reads the same,
+-- R-OCI-033).
+SELECT (NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.name = sqlc.arg(name)::text)
+     OR EXISTS (
+        SELECT 1 FROM oci_references r
+         WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.target = sqlc.arg(target)::bytea
+           AND NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest)))::boolean;
+
 -- name: OCIDeleteManifest :execrows
 -- The row of a manifest; its references go with it (the foreign key cascades, R-OCI-007).
 DELETE FROM oci_manifests

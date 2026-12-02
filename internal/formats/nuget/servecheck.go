@@ -20,7 +20,7 @@ import (
 // of its own (R-ARCH-032): a removal that committed on any replica refuses the next
 // request on every other, and a loss of Valkey's data changes nothing.
 func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.RepoRef, it formats.ItemRef, _ formats.ServeMode) error {
-	key := f.ServeFactsKey(repo, formats.Path{Path: it.Path})
+	key := f.ServeFactsKey(h, repo, formats.Path{Path: it.Path})
 	if key.Zero() {
 		return nil
 	}
@@ -48,7 +48,7 @@ func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.Re
 // ServeFactsKey implements [formats.ServeFactsKeyer]: the rows ServeCheck decides on for a path of a local repository, which the
 // item lookup of the download reads with the item, so that the check costs no statement of its own (R-ARCH-027). The zero key
 // is a path ServeCheck lets through, and a class it does not check.
-func (f *Format) ServeFactsKey(repo formats.RepoRef, p formats.Path) formats.ServeKey {
+func (f *Format) ServeFactsKey(_ formats.DataPorts, repo formats.RepoRef, p formats.Path) formats.ServeKey {
 	if repo.Class != formats.Local {
 		return formats.ServeKey{}
 	}

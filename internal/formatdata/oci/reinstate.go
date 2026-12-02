@@ -29,7 +29,7 @@ type Reinstated struct {
 
 // Reinstate reverses the withdrawal of a manifest that a restore's journal replay withheld (R-OCI-033, Q-OCI-33). It removes the
 // manifest's mark only while the manifest row and its item are stored with the digest, so it brings back the same bytes and never
-// admits new ones; it raises packages.rev_seq and writes oci.reinstate, all in one transaction.
+// admits new ones; it raises packages.rev_seq, notifies the change area oci_tombstones and writes oci.reinstate, all in one transaction.
 //
 // Every refusal changes nothing: a manifest without a mark (nothing is withheld), and a manifest whose row or item an administrator
 // deleted to confirm the withdrawal (the bytes are gone, and the mark stays so the digest stays refused).
@@ -94,6 +94,10 @@ func (s *Store) Reinstate(ctx context.Context, in ReinstateInput) (Reinstated, e
 		}
 		rev, err := qs.BumpPackageRevision(ctx, pkgs[0].ID)
 		if err != nil {
+			return err
+		}
+		// Every replica reads its set of image names with a mark again: the blobs of the manifest are served at once.
+		if err := notifyWithheld(s.o.Notifier, tx, repo.ID, in.Name); err != nil {
 			return err
 		}
 		details, err := json.Marshal(map[string]any{"name": in.Name, "digest": digest})

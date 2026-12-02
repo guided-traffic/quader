@@ -40,15 +40,17 @@ type Store interface {
 	Referrers(ctx context.Context, repoID int64, name string, subject [32]byte, artifactType string, after *[32]byte, limit int) ([]rows.Manifest, error)
 	// Tags lists the tags of an image name after the cursor, at most limit (R-OCI-015).
 	Tags(ctx context.Context, repoID int64, name, after string, limit int) (rows.TagPage, error)
-	// PutTombstone withholds a manifest: the journal replay of oci.manifest.deleted writes the mark in its transaction and
-	// deletes nothing (R-OCI-033); a mark that is there stays. A live deletion writes none.
-	PutTombstone(ctx context.Context, tx formats.Tx, in rows.Tombstone) error
-	// RemoveTombstone reinstates a withheld manifest: the administrator's command removes the mark (R-OCI-033); it reports
-	// whether a mark was there.
-	RemoveTombstone(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte) (bool, error)
 	// Tombstone reads the withheld mark of a digest under an image name; found is false when there is none. The serve check
 	// reads the same fact with the item (servefacts.OCILocal) and asks the port only when the lookup did not.
 	Tombstone(ctx context.Context, repoID int64, name string, digest [32]byte) (t rows.Tombstone, found bool, err error)
+	// NameWithheld reports from the replica's memory whether the image name carries a withheld mark in the repository (R-OCI-033,
+	// Q-OCI-278); known is false while the replica has not read the set of such names, and the caller then decides as if it did. It
+	// runs no statement: the serve check of every blob asks it.
+	NameWithheld(repoID int64, name string) (withheld, known bool)
+	// BlobServed reports whether a blob of the image name is served: the name carries no withheld mark, or a manifest of it that is not
+	// withheld references the blob. The item lookup reads the same fact with the item (servefacts.OCILocalBlob); the serve check asks
+	// the port only when the lookup did not.
+	BlobServed(ctx context.Context, repoID int64, name string, blob [32]byte) (bool, error)
 	// UnreferencedBlobs lists up to limit blob items of the repository that no manifest references and that are older than the
 	// grace period, for the sweep (R-OCI-019).
 	UnreferencedBlobs(ctx context.Context, repoID int64, before time.Time, limit int) ([]rows.Blob, error)

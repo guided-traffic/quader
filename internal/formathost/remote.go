@@ -328,7 +328,7 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 	pr := principalOf(ctx)
 	preq := proxy.Request{
 		Remote: rem, Path: p.Path, Variant: variant, Kind: kind, Package: info.Package, Version: info.Version, Mode: modeOf(rq), Addressed: rq.Addressed().String(),
-		Facts:        serveKeyOf(rq.RepoRef(), p),
+		Facts:        serveKeyOf(r.h, rq.RepoRef(), p),
 		Adapter:      newAdapter(f, rq.Repo, rq.RepoRef(), r.h.o.Deps),
 		AlwaysVerify: alwaysVerify(f, p),
 		MaxBytes:     f.Descriptor().MaxDocumentBytes,
@@ -366,7 +366,7 @@ func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kin
 	if kind == proxy.Artifact {
 		rk = rules.KindArtifact
 	}
-	return undeliveredFile(rq, serveKeyOf(rq.RepoRef(), p), info, formats.ServeFacts{}, false, rk)
+	return undeliveredFile(rq, serveKeyOf(rq.Host, rq.RepoRef(), p), info, formats.ServeFacts{}, false, rk)
 }
 
 // fileUndelivered is step 5a for a file whose name does not carry the version its rules compare (servefacts.Kind.VersionInFacts):
@@ -374,7 +374,7 @@ func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kin
 // upstream is asked for the file; nil for every other file, decided by undelivered alone (R-CUR-003, R-DEB-036). The requests of a
 // background pass and of the upstream catalogue are not refused by the rules (R-CUR-014, R-CUR-008).
 func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p formats.Path, facts formats.ServeFacts) error {
-	key := serveKeyOf(rq.RepoRef(), p)
+	key := serveKeyOf(r.h, rq.RepoRef(), p)
 	if !key.Kind.VersionInFacts() || ctx.Value(catalogueFlow{}) != nil {
 		return nil
 	}

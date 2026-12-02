@@ -8521,7 +8521,11 @@ and an ADR of its own.
 ([Q-VULN-301](spec/vulnerability-scanning.md#q-vuln-301--a-claimed-name-is-withheld-only-from-the-audits-that-reach-the-claiming-repository),
 option (a)): a claim withholds a name only from the audits that reach the claiming repository, so `VulnerabilityData.InternalNames`
 takes the audited repository and `PageKey` takes the context, the format and the repository and answers an error; a changed
-signature, so `ContractVersion` is 17. The text below is the record of the first decision.
+signature, so `ContractVersion` is 17. **Revised again by the owner's answer of 2026-12-02**
+([Q-OCI-278](spec/formats/oci.md#q-oci-278--the-blobs-of-a-withheld-image-are-withheld-with-it), option (a)): the blobs of a withheld
+image are withheld with it, and a blob's serve facts are named only for an image name the replica knows to carry a mark, so
+`ServeFactsKeyer.ServeFactsKey` takes the data ports; a changed signature, so `ContractVersion` is 18. The text below is the record of
+the first decision.
 
 **Context.** Vulnerability scanning (M4b, [ADR-131](#adr-131--own-vulnerability-scanning-with-a-dashboard-in-the-beta)) matches
 the stored versions of a format against OSV advisories with the format's own version order and name normalization
@@ -12710,10 +12714,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-129 questions on [spec/formats/oci.md](spec/formats/oci.md).
+130 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 129 questions</summary>
+<summary>Q-OCI: 130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12846,6 +12850,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-275](spec/formats/oci.md#q-oci-275--a-helm-chart-in-an-oci-repository-shows-its-facts-its-readme-and-its-values-read-only) | A Helm chart in an OCI repository shows its facts, its README and its values, read-only | Decided by the owner on 2026-11-25 | (b) Show a chart's facts, README and values in the OCI repository, read-only, with the `helm` command in the panel; no Helm repository format | — |
 | [Q-OCI-276](spec/formats/oci.md#q-oci-276--a-charts-version-page-opens-on-its-readme-an-images-keeps-its-page) | A chart's version page opens on its README; an image's keeps its page | Decided by the development agent on 2026-11-25 | (a) The version page of a chart opens on its tab README where it has one, the page of an image as before, the lists unchanged | — |
 | [Q-OCI-277](spec/formats/oci.md#q-oci-277--a-bastions-set-up-of-a-public-image-repository-has-no-login) | A Bastion's set-up of a public image repository has no login | Decided by the development agent on 2026-11-27 (plan W-40, D13) | (a) The configure templates render nothing for `.Bastion` without `.RequiresAuth`, and the API drops an empty snippet | — |
+| [Q-OCI-278](spec/formats/oci.md#q-oci-278--the-blobs-of-a-withheld-image-are-withheld-with-it) | The blobs of a withheld image are withheld with it | Decided by the owner on 2026-12-02 | (a) For a name that carries a mark, a blob is served only while a manifest of the name that is not withheld names it; each replica keeps the names with a mark in memory, refreshed through the change log | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 
 </details>
 

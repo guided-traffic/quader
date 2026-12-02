@@ -49,6 +49,8 @@ const (
 	ServeNPMRemote  = servefacts.NPMRemote
 	ServeNuGetLocal = servefacts.NuGetLocal
 	ServeOCILocal   = servefacts.OCILocal
+	// ServeOCILocalBlob is whether a manifest of the image name that is not withheld references a blob (R-OCI-033).
+	ServeOCILocalBlob = servefacts.OCILocalBlob
 	// ServeDebLocal is the withheld mark of a package file in a local Debian repository (R-DEB-032); ServeDebRemote the digest and
 	// size a parsed index announces for a remote path (R-DEB-022).
 	ServeDebLocal  = servefacts.DebLocal
@@ -59,8 +61,11 @@ const (
 // for a path of a repository, the rows the check will want, or the zero key when it wants none. The host passes the key to the
 // item lookup, which returns the rows with the item as [ItemRef.Facts]. The check computes the same key itself and uses the
 // facts only when they were read for it, so a route that did not pass the key stays correct and only costs its own query.
+//
+// d hands out the format's data port: a format whose key depends on what its port keeps in memory reads it there (OCI names a
+// blob's rows only for an image name with a withheld mark, R-OCI-033), never with a statement.
 type ServeFactsKeyer interface {
-	ServeFactsKey(repo RepoRef, p Path) ServeKey
+	ServeFactsKey(d DataPorts, repo RepoRef, p Path) ServeKey
 }
 
 // PackageID, VersionID and RevSeq are the ids of the generic package rows and the

@@ -220,7 +220,7 @@ SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.
        COALESCE(blk.advisory_id, '')::text AS block_advisory_id,
        COALESCE(blk.kind, '')::text AS block_kind,
        COALESCE(blk.status, '')::text AS block_status,
-       (CASE WHEN $1::text IN ('npm_local', 'npm_remote', 'nuget_local', 'oci_local', 'deb_local', 'deb_remote') THEN $1::text ELSE '' END)::text AS fact_kind,
+       (CASE WHEN $1::text IN ('npm_local', 'npm_remote', 'nuget_local', 'oci_local', 'oci_local_blob', 'deb_local', 'deb_remote') THEN $1::text ELSE '' END)::text AS fact_kind,
        (CASE $1::text
             WHEN 'npm_local' THEN EXISTS (
                 SELECT 1 FROM npm_tombstones t
@@ -238,6 +238,13 @@ SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.
        ($1::text = 'oci_local' AND EXISTS (
             SELECT 1 FROM oci_manifests m
              WHERE m.repo_id = i.repo_id AND m.name = $2::text AND m.digest = i.blob_sha256))::boolean AS fact_oci_manifest,
+       ($1::text = 'oci_local_blob' AND (
+            NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = i.repo_id AND t.name = $2::text)
+            OR EXISTS (
+                SELECT 1 FROM oci_references r
+                 WHERE r.repo_id = i.repo_id AND r.name = $2::text AND r.target = i.blob_sha256
+                   AND NOT EXISTS (SELECT 1 FROM oci_tombstones t
+                                    WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest))))::boolean AS fact_oci_blob_served,
        (dbr.size IS NOT NULL)::boolean AS fact_deb_remote_known,
        COALESCE(dbr.sha256, ''::bytea)::bytea AS fact_deb_remote_sha256,
        COALESCE(dbr.size, 0)::bigint AS fact_deb_remote_size,
@@ -391,6 +398,7 @@ type GetLiveItemRow struct {
 	FactKind               string
 	FactTombstoned         bool
 	FactOciManifest        bool
+	FactOciBlobServed      bool
 	FactDebRemoteKnown     bool
 	FactDebRemoteSha256    []byte
 	FactDebRemoteSize      int64
@@ -451,7 +459,10 @@ type GetLiveItemRow struct {
 // statement of another kind reads nothing. The tombstone of npm and NuGet, the NuGet version row and the facts of an npm
 // remote version are the statements NPMTombstoned, NuGetServeState and NPMRemoteTarballFacts, which the check still runs
 // itself when the facts were not read for its key. For an OCI repository (oci_local) the tombstone and the manifest row are those of
-// the image name facts_package and of the digest the item's blob is. entry_probe asks whether the cache entry of a remote repository's artifact
+// the image name facts_package and of the digest the item's blob is. For a blob (oci_local_blob, R-OCI-033) fact_oci_blob_served says whether
+// it is served: the name carries no withheld mark, or a manifest of the name that is not withheld references the blob (index
+// oci_references_target); the format names this kind only for a name its replica knows to carry a mark, or before it read which do.
+// entry_probe asks whether the cache entry of a remote repository's artifact
 // exists at the item's path (variant entry_variant) and is not marked gone: the remote hit is the item and its entry. For a Debian
 // repository deb_local reads the withheld mark of the item's path (deb_tombstones, R-DEB-032) and deb_remote the SHA-256 and size that
 // the newest parsed index lists for the item's path (deb_remote_entries, R-DEB-022) and the version the delivery rules decide the file
@@ -517,6 +528,7 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 			&i.FactKind,
 			&i.FactTombstoned,
 			&i.FactOciManifest,
+			&i.FactOciBlobServed,
 			&i.FactDebRemoteKnown,
 			&i.FactDebRemoteSha256,
 			&i.FactDebRemoteSize,

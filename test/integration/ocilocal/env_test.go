@@ -43,11 +43,14 @@ const (
 	repoLocal = "docker-local"
 	repoOther = "docker-other"
 	repoCache = "docker-hub"
-	manifest  = "application/vnd.oci.image.manifest.v1+json"
-	index     = "application/vnd.oci.image.index.v1+json"
+	// repoVirtual has repoLocal as its one member.
+	repoVirtual = "docker-all"
+	manifest    = "application/vnd.oci.image.manifest.v1+json"
+	index       = "application/vnd.oci.image.index.v1+json"
 )
 
-// env is one installation with a local OCI repository, a second one, a remote one, an administrator and a replica.
+// env is one installation with a local OCI repository, a second one, a remote one, a virtual one over the first, an administrator and a
+// replica.
 type env struct {
 	t        *testing.T
 	st       *testenv.Stack
@@ -77,6 +80,9 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Repository(repoLocal, "local", "oci", "{}")
 	st.Repository(repoOther, "local", "oci", "{}")
 	st.Repository(repoCache, "remote", "oci", "{}")
+	st.Repository(repoVirtual, "virtual", "oci", "{}")
+	st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
+		SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, repoVirtual, repoLocal)
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1"})
 	loaded, err := config.Load(config.Options{Environ: st.Environ(), Command: config.CommandAdmin})
 	if err != nil {
@@ -87,7 +93,8 @@ func newEnv(t *testing.T, extra ...string) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(e.db.Close)
-	e.store, err = ocidata.New(ocidata.Options{DB: e.db, Recorder: e.events})
+	// The reinstate notifies the replica's change log, as the administrator's command does (admin_oci.go).
+	e.store, err = ocidata.New(ocidata.Options{DB: e.db, Recorder: e.events, Notifier: e.r.App.Changes()})
 	if err != nil {
 		t.Fatal(err)
 	}

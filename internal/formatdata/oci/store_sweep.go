@@ -9,7 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The statements of the sweep of unreferenced blobs (R-OCI-019) and of the withheld marks (R-OCI-033).
+// The statements of the sweep of unreferenced blobs (R-OCI-019).
 
 // UnreferencedBlobs lists up to limit blob items of the repository that no manifest of their image name references and that are
 // older than before, in path order (R-OCI-019). A blob that an unfinished upload session of the name holds the digest of is not
@@ -55,31 +55,4 @@ func (s *Store) StillUnreferenced(ctx context.Context, tx meta.Tx, b rows.Blob, 
 	return qs.OCIBlobStillUnreferenced(ctx, q.OCIBlobStillUnreferencedParams{
 		RepoID: b.RepoID, Name: b.Name, Digest: b.Digest[:], Path: b.Path, Before: stamp(before),
 	})
-}
-
-// PutTombstone withholds a manifest: the journal replay writes the mark in its transaction and deletes nothing (R-OCI-033). A mark
-// that is there stays.
-func (s *Store) PutTombstone(ctx context.Context, tx meta.Tx, in rows.Tombstone) error {
-	qs, err := txQueries(tx)
-	if err != nil {
-		return err
-	}
-	at := in.WithheldAt
-	if at.IsZero() {
-		at = time.Now()
-	}
-	_, err = qs.OCIPutTombstone(ctx, q.OCIPutTombstoneParams{
-		RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:], WithheldAt: stamp(at), DeletedBy: in.DeletedBy,
-	})
-	return err
-}
-
-// RemoveTombstone reinstates a withheld manifest: it removes the mark and reports whether one was there.
-func (s *Store) RemoveTombstone(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte) (bool, error) {
-	qs, err := txQueries(tx)
-	if err != nil {
-		return false, err
-	}
-	n, err := qs.OCIDeleteTombstone(ctx, q.OCIDeleteTombstoneParams{RepoID: repoID, Name: name, Digest: digest[:]})
-	return n > 0, err
 }

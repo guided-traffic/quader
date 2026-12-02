@@ -224,11 +224,11 @@ func TestRemoteClassBringsTheAdapterAndTheCapabilities(t *testing.T) {
 	if _, ok := f.Remote().(formats.Revalidator); !ok {
 		t.Error("the adapter has no revalidator")
 	}
-	key := f.ServeFactsKey(formats.RepoRef{Class: formats.Remote}, formats.Path{Path: "pool/main/h/hello/hello_1.0_amd64.deb"})
+	key := f.ServeFactsKey(nil, formats.RepoRef{Class: formats.Remote}, formats.Path{Path: "pool/main/h/hello/hello_1.0_amd64.deb"})
 	if key.Kind != formats.ServeDebRemote {
 		t.Errorf("a pool file reads the kind %q", key.Kind)
 	}
-	if k := f.ServeFactsKey(formats.RepoRef{Class: formats.Remote}, formats.Path{Path: "dists/stable/InRelease"}); !k.Zero() {
+	if k := f.ServeFactsKey(nil, formats.RepoRef{Class: formats.Remote}, formats.Path{Path: "dists/stable/InRelease"}); !k.Zero() {
 		t.Errorf("a release document reads %q", k.Kind)
 	}
 }

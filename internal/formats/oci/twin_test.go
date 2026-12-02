@@ -50,6 +50,8 @@ type twin struct {
 	configReads []mkey
 	// attestations are the manifest digests AttestationReferrers names as Quader's attestation referrers (R-SIG-054).
 	attestations map[[32]byte]bool
+	// namesUnread makes NameWithheld answer as a replica that has not read its set of image names with a mark yet.
+	namesUnread bool
 }
 
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, in rows.Published) error {
@@ -140,6 +142,47 @@ func (t *twin) Tombstone(_ context.Context, repo int64, name string, d [32]byte)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return rows.Tombstone{RepoID: repo, Name: name, Digest: d}, t.withheld[mkey{repo, name, d}], nil
+}
+
+// NameWithheld answers from the marks, as the replica's set of names does once it is read; namesUnread makes it answer as a set not yet
+// read does.
+func (t *twin) NameWithheld(repo int64, name string) (bool, bool) {
+	t.note("NameWithheld")
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.namesUnread {
+		return false, false
+	}
+	for k, w := range t.withheld {
+		if w && k.repo == repo && k.name == name {
+			return true, true
+		}
+	}
+	return false, true
+}
+
+func (t *twin) BlobServed(_ context.Context, repo int64, name string, blob [32]byte) (bool, error) {
+	t.note("BlobServed")
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	marked := false
+	for k, w := range t.withheld {
+		marked = marked || (w && k.repo == repo && k.name == name)
+	}
+	if !marked {
+		return true, nil
+	}
+	for k, refs := range t.refs {
+		if k.repo != repo || k.name != name || t.withheld[k] {
+			continue
+		}
+		for _, r := range refs {
+			if r.Target == blob {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 func (t *twin) ExistingItems(ctx context.Context, tx formats.Tx, repo int64, paths []string) (map[string]int64, error) {

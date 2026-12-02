@@ -49,7 +49,8 @@ func ociReinstate(args []string, s streams) error {
 	if c.fs.NArg() > 0 {
 		return usageError{ociAdminUsage}
 	}
-	store, err := oci.New(oci.Options{DB: env.db, Recorder: env.recorder})
+	// The reinstate notifies the change area oci_tombstones, so every running replica serves the manifest's blobs again at once.
+	store, err := oci.New(oci.Options{DB: env.db, Recorder: env.recorder, Notifier: env.changes})
 	if err != nil {
 		return err
 	}

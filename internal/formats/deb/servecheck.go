@@ -16,7 +16,7 @@ import (
 // costs no statement of its own on the hottest route (R-ARCH-027); it reads through the data port when the facts were not read for
 // its key, and keeps no state of its own (R-ARCH-032). A remote repository's cache has no mark: its rows go with the entry.
 func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.RepoRef, it formats.ItemRef, _ formats.ServeMode) error {
-	key := f.ServeFactsKey(repo, formats.Path{Path: it.Path})
+	key := f.ServeFactsKey(h, repo, formats.Path{Path: it.Path})
 	if key.Zero() || key.Kind != formats.ServeDebLocal {
 		return nil
 	}
@@ -43,7 +43,7 @@ func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.Re
 // package file of a local repository (a path below pool/) reads the withheld mark (servefacts.DebLocal); a file of a remote
 // repository that is no index and no release document reads the digest and size its newest parsed index lists for the path
 // (servefacts.DebRemote), which the remote adapter's gate announces (R-DEB-022). The zero key is a path the check lets through.
-func (f *Format) ServeFactsKey(repo formats.RepoRef, p formats.Path) formats.ServeKey {
+func (f *Format) ServeFactsKey(_ formats.DataPorts, repo formats.RepoRef, p formats.Path) formats.ServeKey {
 	switch repo.Class {
 	case formats.Local:
 		if !strings.HasPrefix(p.Path, dirPool+"/") {

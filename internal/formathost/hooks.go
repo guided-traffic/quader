@@ -396,10 +396,10 @@ func (s *FilesSeam) DeliveryVersion(repo repository.Repository, path string, fac
 		return "", false, false
 	}
 	p := formats.Path{Path: path}
-	return servefacts.FileVersion(serveKeyOf(repoRef(repo), p), f.Classify(p).Version, facts)
+	return servefacts.FileVersion(serveKeyOf(s.d.Bindings, repoRef(repo), p), f.Classify(p).Version, facts)
 }
 
 // ServeFactsKey implements [files.Formats]: the rows the format's ServeCheck decides on for a path, read by the item lookup.
 func (s *FilesSeam) ServeFactsKey(repo repository.Repository, path string) servefacts.Key {
-	return serveKeyOf(repoRef(repo), formats.Path{Path: path})
+	return serveKeyOf(s.d.Bindings, repoRef(repo), formats.Path{Path: path})
 }

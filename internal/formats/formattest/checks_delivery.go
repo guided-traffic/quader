@@ -95,7 +95,7 @@ func (r rulesRemote) refusal(rq *formats.Request, p formats.Path, kind rules.Ref
 // key is the facts key of a path, as the item lookup reads it.
 func (r rulesRemote) key(rq *formats.Request, p formats.Path) formats.ServeKey {
 	if k := formats.CapabilitiesOf(r.f).ServeFacts; k != nil {
-		return k.ServeFactsKey(rq.RepoRef(), p)
+		return k.ServeFactsKey(rq.Host, rq.RepoRef(), p)
 	}
 	return formats.ServeKey{}
 }

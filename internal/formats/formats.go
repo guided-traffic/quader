@@ -53,9 +53,10 @@ import (
 // caller's version view go, since no grant decides one version apart from its package, and the catalog's entry carries the test of a
 // path pattern inside a package (catalog.Entry.InPackage). Version 17 is the audit's reach (vulnerability-scanning.md R-VULN-010,
 // Q-VULN-301, ADR-150): VulnerabilityData.InternalNames and PageKey take the audited repository, since a claim withholds a name only
-// from the audits that reach the claiming repository. A format declares the literal it was written against in
-// [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 17
+// from the audits that reach the claiming repository. Version 18 is the withheld image's blobs' (formats/oci.md R-OCI-033, Q-OCI-278,
+// ADR-150): [ServeFactsKeyer.ServeFactsKey] takes the data ports, so a key may depend on what a format's port keeps in memory. A
+// format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
+const ContractVersion = 18
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

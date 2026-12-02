@@ -11,6 +11,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const oCIBlobServed = `-- name: OCIBlobServed :one
+SELECT (NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = $1::bigint AND t.name = $2::text)
+     OR EXISTS (
+        SELECT 1 FROM oci_references r
+         WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.target = $3::bytea
+           AND NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest)))::boolean
+`
+
+type OCIBlobServedParams struct {
+	RepoID int64
+	Name   string
+	Target []byte
+}
+
+// Whether a blob of the image name is served: the name carries no withheld mark, or a manifest of it that is not withheld references the
+// blob. The serve check of a blob asks it when the item lookup did not read it (the serve-facts kind oci_local_blob reads the same,
+// R-OCI-033).
+func (q *Queries) OCIBlobServed(ctx context.Context, arg OCIBlobServedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, oCIBlobServed, arg.RepoID, arg.Name, arg.Target)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const oCIBlobStillUnreferenced = `-- name: OCIBlobStillUnreferenced :one
 SELECT COALESCE(NOT EXISTS (SELECT 1 FROM oci_references r
                    WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.target = $3::bytea)
@@ -520,6 +544,37 @@ func (q *Queries) OCIUnreferencedBlobs(ctx context.Context, arg OCIUnreferencedB
 			&i.Digest,
 			&i.CreatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oCIWithheldNames = `-- name: OCIWithheldNames :many
+SELECT DISTINCT repo_id, name FROM oci_tombstones ORDER BY repo_id, name
+`
+
+type OCIWithheldNamesRow struct {
+	RepoID int64
+	Name   string
+}
+
+// The image names that carry a withheld mark, per repository: the set every replica keeps in memory, so that a blob of any other name is
+// served without a lookup (R-OCI-033, Q-OCI-278). Marks are written by a journal replay only, so the set is small.
+func (q *Queries) OCIWithheldNames(ctx context.Context) ([]OCIWithheldNamesRow, error) {
+	rows, err := q.db.Query(ctx, oCIWithheldNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OCIWithheldNamesRow{}
+	for rows.Next() {
+		var i OCIWithheldNamesRow
+		if err := rows.Scan(&i.RepoID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

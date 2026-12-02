@@ -45,7 +45,7 @@ func TestR_ARCH_027_TheServeFactsKeyNamesTheRowsOfTheCheck(t *testing.T) {
 		{"virtual repository", virtual, formats.Path{Path: "lodash/-/lodash-4.17.21.tgz"}, formats.ServeKey{}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := f.ServeFactsKey(c.repo, c.path); got != c.want {
+			if got := f.ServeFactsKey(nil, c.repo, c.path); got != c.want {
 				t.Errorf("key = %+v, want %+v", got, c.want)
 			}
 		})
@@ -62,7 +62,7 @@ func TestR_ARCH_027_ALocalServeCheckDecidesOnTheFactsOfTheLookup(t *testing.T) {
 	h := formattest.NewHost(f, formattest.HostOptions{Data: failingStore{npmtest.New()}})
 	ref := h.Ref()
 	path := "lodash/-/lodash-4.17.21.tgz"
-	key := f.ServeFactsKey(ref, formats.Path{Path: path})
+	key := f.ServeFactsKey(nil, ref, formats.Path{Path: path})
 	check := func(facts formats.ServeFacts) error {
 		return f.ServeCheck(context.Background(), h, ref, formats.ItemRef{Repo: ref, Path: path, Facts: facts}, formats.ServeStored)
 	}
@@ -89,7 +89,7 @@ func TestR_ARCH_027_ARemoteServeCheckDecidesOnTheFactsOfTheLookup(t *testing.T) 
 	h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: failingStore{npmtest.New()}})
 	ref := h.Ref()
 	path := "evil/-/evil-1.0.0.tgz"
-	key := f.ServeFactsKey(ref, formats.Path{Path: path})
+	key := f.ServeFactsKey(nil, ref, formats.Path{Path: path})
 	if key.Kind != formats.ServeNPMRemote {
 		t.Fatalf("key = %+v", key)
 	}
@@ -126,7 +126,7 @@ func TestR_ARCH_027_TheGateDecidesOnTheFactsOfTheLookupAndReturnsThem(t *testing
 	_ = twin
 	ref := h.Ref()
 	path := formats.Path{Path: "evil/-/evil-1.0.0.tgz"}
-	key := f.ServeFactsKey(ref, path)
+	key := f.ServeFactsKey(nil, ref, path)
 	rq := requestFor(t, h, path.Path)
 	gate := f.Remote().(formats.FactsGate)
 	have := formats.ServeFacts{Key: key, NPMRemote: formats.ServeNPMRemoteFacts{
