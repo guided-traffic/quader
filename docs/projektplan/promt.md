@@ -1343,6 +1343,28 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **Findings, open:** the npm remote settings section ("Security audit", "Mode", "Provider URL" …) is English in the German UI, its
   texts come from the schema (seen in D11's render, older than D11). The glossary (`web/src/locale/GLOSSARY.md`) says a gate's release is
   "zulassen", every screen says "Freigabe" (D12 kept "Freigabe"; one wording pass later).
+- **Landed 2026-12-02/03 (the night run, decided by the development agent under the owner's rule of 2026-12-02 unless noted):**
+  #13 (`e41657d4c`, Q-NUGET-163, H-347): a row-level reader's NuGet search count rests on the pages seen, 0.191.5. #21 (`5b725d041`,
+  Q-CI-70, H-424, H-425): a mapping's end rewrites the tokens that carry another live contribution instead of revoking them, ownership
+  passes to the longest remaining contribution, and the end reaches every replica within the 2 s revocation bound through the token
+  feed; applied to system mappings too (the token loses exactly the system grant and keeps the projects', D5 and D11 both hold), 0.191.6.
+  With this entry: #35b (three commits: a repository `daily.cld` stored and read as `freshclam` writes it, migration 00094 edited to
+  `cvd|cld`; the repository source verifies every container itself — the legacy check for `.cvd`, libclamav's own index check (DSIG,
+  header, member hashes) for `.cld`, because the legacy check refuses every real `.cld`; the kind leg's image is built with the tag
+  `e2etestkeys`, which trusts the tests' keys instead of ClamAV's, and a test holds that the release path cannot carry it; H-2474
+  narrowed), #23 (Q-AUTH-610, H-52: a break-glass password's generation is numbered by the database, sessions carry it, a replica
+  mounting a replaced file refuses, migration 00178) and #26 (Q-OPS-474, H-144: `audit.read` once per reader and query in 15 minutes
+  across replicas, migration 00179). Gates on the stacked tip: `make test`, lint, generate-check, coverage, integration `audit`, `login`,
+  `malware`, `postgres`, `backup`.
+  **Built, waiting for the owner's look:** D11 (preview https://claude.ai/artifact/RKcZzbvWRTdqMFzrcMF9L6; NuGet, Ansible and OCI
+  version lists keep a held version; its migration becomes 00180 at landing). **Building:** #42, #28, D11b (a virtual Debian
+  repository keeps the paragraph of a held package). **For the owner when he is back, a protocol limit:** a Debian remote passes the
+  upstream's signed index through, so a version the upstream dropped stays downloadable by pool path but unlisted; listing it would mean
+  Quader re-signs the remote's indexes. **Queued:** #23b (the rotation hold goes, the settings status says "superseded" on a replica with
+  a replaced password; a screen change, preview first).
+  **Finding, open:** `TestR_REPO_052_TheByteBoundHoldsAcrossPassesWhileTheFoldCountsWhatWasStored` (integration `mirror`, shard a of run
+  46982341560) stored 1 of the expected 2 artifacts before `bound_reached` (5 × 100 bytes, bound 250); #21 does not touch the mirror and
+  the shard was green one run before; re-run started.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
