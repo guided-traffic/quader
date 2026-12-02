@@ -1155,6 +1155,22 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     - 11, the OCI mirror plan read a child once per entry naming it: a set by digest reads it once per tag.
     - 12, a remote fill stored and served the upstream's Content-Type without comparing it with the manifest's own type: a
       mismatch is refused, as at a push. Integration areas `ociremote`, `ocivirtual`, `mirror` run on the merged tree.
+    - From here the development agent's unit gate before a push is `make test`, as CI runs it (race detector, coverage of
+      every package), not a plain `go test`.
+    - 13, `?write=true` gave the npm README to a caller without the wiki: the read for a write leaves it out unless the
+      caller may read the wiki or publish to the package.
+    - 14, a former owner of a package name still changed its owners, and a demoted starter still retried a bulk's
+      downloads: both ask the right the act needs, decided at the time of the act.
+    - 15, a virtual Ansible repository listed its deployment target's import tasks to every reader: only to a reader of the
+      target.
+    - 16, a project Owner's limits explanation told whether another user is an administrator and its groups: an Owner
+      explains only a subject that used the project's repositories in the last 24 hours, which its usage view already
+      shows; any other name answers the same 404.
+    - The security pages say what the code does (ten sentences corrected against the code) and carry the gaps that wait for
+      the owner as H-2513 to H-2519.
+    - On the merged tree: the gates with `make test`, integration areas `limits`, `authz`, `ansiblevirtual`.
+      `TestE1_12`'s case "an epoch the database never reached answers 412 quickly" took 599 ms against its 500 ms while four
+      builders and a `make test` ran beside it; alone it passed, and CI's shards passed it on the released tree.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
