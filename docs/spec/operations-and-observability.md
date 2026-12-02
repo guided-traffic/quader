@@ -5175,7 +5175,7 @@ MVP and P1 features of the catalog pages above that this page does not specify:
 | OPS-066 | Storage quota | [storage.md](storage.md) |
 | OPS-067 | Prune unreferenced data | [storage.md](storage.md) |
 | OPS-072, OPS-073, OPS-074 | Upgrade policy, rolling upgrade, schema migrations | [ha-and-helm.md](ha-and-helm.md) (INV-3); this page contributes the `schema` readiness check and the replica list |
-| OPS-076 | Signed release artifacts (container image and chart signatures) | Open: no signature is delivered (owner decision of 2026-10-29); the release delivers provenance and SBOM attestations, see [H-79](ha-and-helm.md#h-79--artifacts-are-unsigned-and-nothing-checks-their-origin) and the release process in [docs/developer/](../developer/) |
+| OPS-076 | Signed release artifacts (container image and chart signatures) | Open: no signature is delivered (owner decision of 2026-10-29); the release delivers provenance and SBOM attestations, each released chart names its image by digest ([R-HA-047](ha-and-helm.md#r-ha-047--images-private-registries-air-gapped-installation-and-attestations)); see the release process in [docs/developer/](../developer/) |
 | EVT-034 | Webhook management UI | [api-and-ui.md](api-and-ui.md), on top of R-OPS-037 to R-OPS-044 |
 | EVT-070 | Machine-readable API description | [api-and-ui.md](api-and-ui.md) (INV-6) |
 | RET-001 to RET-038 (MVP/P1) | Retention and cleanup policies, runs, reports | [storage.md](storage.md); runs appear in the job list (R-OPS-019), and policies can be declared in configuration documents (R-OPS-029) |

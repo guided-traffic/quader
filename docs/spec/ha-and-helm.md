@@ -6456,9 +6456,12 @@ Priority: **P1** · Covers: HA-056
   ```
 
   The chart's defaults are `image.registry: docker.io` and `image.repository: guidedtraffic/quader`
-  ([values.yaml](../../deploy/helm/quader/values.yaml)). In the packaged chart the release job sets
-  `image.tag` to the release version. Anonymous pulls from Docker Hub are subject to its rate limits
-  (Q-HA-11, option (d)). Mirrors are the operator's (air-gapped, below).
+  ([values.yaml](../../deploy/helm/quader/values.yaml)). In the packaged charts the release job sets
+  `image.tag` to the release version and `image.digest` to the digest of the image index the same release pushed (both
+  architectures and the attestations): `guidedtraffic/quader`'s in `quader` and `quader-bastion`, `guidedtraffic/quader-docs`'s in
+  `quader-docs`. An installation pulls by digest by default, so a tag moved on Docker Hub reaches no one; the chart job asserts the
+  digest in every package before it publishes (`.github/scripts/chart-digests.sh`). Anonymous pulls from Docker Hub are subject to its
+  rate limits (Q-HA-11, option (d)). Mirrors are the operator's (air-gapped, below).
 - **Attestations, no signatures (owner decision of 2026-10-29).** The image index of each release
   carries a BuildKit SLSA provenance attestation and an SBOM attestation (`provenance: true` and
   `sbom: generator=…` in build.yml). The release also carries the image's SPDX SBOM as an asset,
@@ -6478,7 +6481,8 @@ Priority: **P1** · Covers: HA-056
   ```
 
   An attestation states what the build claims. It is not a signature, so it does not show who made the
-  claim. See [H-79](#h-79--artifacts-are-unsigned-and-nothing-checks-their-origin).
+  claim. Nothing is signed (the owner's standard, ADR-130): the digest in the chart names the image, and the chart itself is trusted
+  as the chart repository serves it (H-79 closed on 2026-12-03).
 - **Air-gapped.** Mirror the chart (`helm pull quader/quader --version <v>`) and the image by digest
   (`crane copy`, `skopeo copy --all`) into the internal registry, then set `global.imageRegistry`.
   The chart pulls no other image. No init container image, no bundled database or Valkey, no proxy
@@ -6910,8 +6914,8 @@ management).
 - **Pod hardening.** Restricted Pod Security Standard, read-only root file system, no service
   account token, no RBAC objects, `enableServiceLinks: false` (R-HA-030, R-HA-033).
 - **Supply chain.** The image carries provenance and SBOM attestations and is not signed; the chart
-  carries neither. Installing by digest (`image.digest`) is the operator's choice in production, because
-  the chart defaults to a tag. Nothing verifies either artifact in the cluster (R-HA-047, H-79).
+  carries neither. A released chart pulls its image by the digest the release pushed (`image.digest`), so a tag moved on Docker Hub
+  reaches no installation. Nothing verifies a signature in the cluster (R-HA-047).
 - **Restore is a security event.** It reverts revocations (H-37), so post-restore and the restore
   of a Quader backup record an audit event, print the warning and re-apply the revocation journal
   (R-HA-025, R-HA-054, R-HA-060). Replay applies removals and only those updates that grant nothing
@@ -7308,11 +7312,13 @@ the text described (a) with keyless signatures until then. What [build.yml](../.
 | Artifact | Where | Proof of origin |
 |---|---|---|
 | The images `guidedtraffic/quader` and `guidedtraffic/quader-docs`, linux/amd64 and linux/arm64, tagged with the version | Docker Hub, pushed by digest, tagged once the SBOM attestations are asserted | BuildKit's provenance and SBOM attestations (the pinned syft); **no signature**: no cosign, no OIDC token |
-| The charts `quader`, `quader-bastion` and `quader-docs` | the branch `gh-pages`, the chart repository `https://guided-traffic.github.io/quader/` | none; their packages are assets of the GitHub release |
+| The charts `quader`, `quader-bastion` and `quader-docs` | the branch `gh-pages`, the chart repository `https://guided-traffic.github.io/quader/` | none of their own; each names its image by the digest of the index the release pushed (`image.digest`); their packages are assets of the GitHub release |
 | The SPDX file of the image | an asset of the GitHub release | written by the same pinned syft |
 
 The release job logs in to Docker Hub with the organisation's access token (secret `DOCKERHUB_PAT`), which also pulls the base images in
-CI: the argument of (a) that no registry credential is stored does not hold. Air-gapped and pull-limited installations mirror by digest
+CI: the argument of (a) that no registry credential is stored does not hold. *Decided on 2026-12-03 (the owner's rule that a question
+whose answer follows from a rule he gave is decided):* the release writes each image's digest into the packaged charts' `image.digest`,
+so an installation pulls by digest and a moved tag reaches no one; signing stays out (ADR-130). Air-gapped and pull-limited installations mirror by digest
 (R-HA-047). R-HA-031 and R-HA-047 carry the values.
 
 ### Q-HA-12 · Replica registry at MVP
@@ -13799,29 +13805,6 @@ Anyone who can capture pod-network traffic can read them: a compromised node, a 
 networking, or a CNI-level tap. The mitigation for such an installation is at the platform level: a service
 mesh with mutual TLS, or CNI encryption (WireGuard or IPsec modes of common CNIs). The chart does not enforce
 either.
-
-### H-79 · Artifacts are unsigned and nothing checks their origin
-
-The release pipeline ([build.yml](../../.github/workflows/build.yml)) publishes the image
-`docker.io/guidedtraffic/quader` and the chart at `https://guided-traffic.github.io/quader/`, and no
-consumer receives a signature to check them against. The image carries a provenance and an SBOM
-attestation in its image index. The chart carries none: `helm package` runs without `--sign`, so there is
-no `.prov` file, and the pipeline makes no chart SBOM. The attestations are unsigned, so they name the build
-but not the party that made the claim.
-
-- **Component and subject:** the release pipeline and the two places it writes to. The subject is every
-  consumer that pulls the image or the chart, and any admission policy of the cluster that runs them. The
-  chart renders no admission policy and no signature check.
-- **Live or dormant:** live: Release Docker & Helm publishes every release (run 42436292019 published `v0.25.2`,
-  [releasing.md](../developer/releasing.md#the-release-pipeline)).
-- **What makes it real:** whoever holds the Docker Hub access token of the account `guidedtraffic` (the
-  secret `DOCKERHUB_PAT`) can push a different image under an existing tag. The chart pulls by tag by default,
-  because `image.digest` is empty in [values.yaml](../../deploy/helm/quader/values.yaml). Whoever can write to the
-  `gh-pages` branch can change a published chart, and the release job writes that branch with
-  `git push --force`. Docker Scout reports CVEs without checking origin. The keyless signatures of the earlier
-  pipeline are not part of the design since 2026-10-29 ([Q-HA-11](#q-ha-11--publishing-location-of-images-and-chart)).
-  OPS-076 ("Signed release artifacts", P1) is therefore open: no signature is delivered, and R-HA-047 no longer
-  covers it.
 
 ### H-80 · Self-hosted runners build the code of every pull request
 

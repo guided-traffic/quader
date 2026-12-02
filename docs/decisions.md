@@ -8126,8 +8126,8 @@ AWS account and a CI role exist. The MinIO conformance leg runs in Test and Rele
   ([ADR-124](#adr-124--releases-stay-on-major-version-0), changed 2026-10-31); the commits decide the number.
 - **Docker Hub and GitHub Pages replace ghcr.io.** The image needs a stored Docker Hub access token (`DOCKERHUB_PAT`).
   Semantic Release and Renovate act through a GitHub App whose token the workflows create (`APP_CLIENT_ID`,
-  `APP_PRIVATE_KEY`). No signature is produced, so a consumer has nothing to verify
-  ([H-79](spec/ha-and-helm.md#h-79--artifacts-are-unsigned-and-nothing-checks-their-origin)).
+  `APP_PRIVATE_KEY`). No signature is produced; each released chart names its image by the digest the release pushed
+  ([R-HA-047](spec/ha-and-helm.md#r-ha-047--images-private-registries-air-gapped-installation-and-attestations)).
 - **Self-hosted runners.** The runners are ephemeral pods without `make` or a C compiler, so every job installs the tools
   it calls, pinned in `tools/versions.env` or `go.mod`. The jobs of a pull request receive the repository's secrets
   ([H-80](spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request)).

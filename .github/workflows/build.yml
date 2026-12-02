@@ -26,6 +26,10 @@ jobs:
     # Nothing else of the token is used: no OIDC token, no attestation API, no pages.
     permissions:
       contents: write
+    # The digests of the two image indexes this job pushed, asserted and tagged: release-helm-gh writes them into the charts.
+    outputs:
+      image_digest: ${{ steps.build.outputs.digest }}
+      docs_digest: ${{ steps.build_docs.outputs.digest }}
     env:
       QUADER_SBOM_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -356,15 +360,24 @@ jobs:
           version: ${{ env.HELM_VERSION }}
 
       # Update the chart version and the app version of the three charts to the release (R-ARCH-025, R-BAS-045, R-ARCH-039),
-      # and the image tag in the values.yaml of the chart quader (the only line that starts with two spaces
-      # and "tag:", see test/chart/image_test.go). The charts quader-bastion and quader-docs keep image.tag empty, which
-      # means their appVersion.
+      # the image tag in the values.yaml of the chart quader (the only line that starts with two spaces
+      # and "tag:", see test/chart/image_test.go), and image.digest of each chart to the index the job build pushed (the only
+      # line that starts with two spaces and "digest:"): quader and quader-bastion run guidedtraffic/quader, quader-docs runs
+      # guidedtraffic/quader-docs, so an installation pulls by digest and a moved tag reaches no one (R-HA-047). The charts
+      # quader-bastion and quader-docs keep image.tag empty, which means their appVersion.
       - name: Update Chart Versions
         id: version
+        env:
+          IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
+          DOCS_DIGEST: ${{ needs.build.outputs.docs_digest }}
         run: |
           set -euo pipefail
           # The tag is a plain vX.Y.Z before it reaches sed
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the release tag is not vX.Y.Z"; exit 1; }
+          # The digests are plain sha256:<64 hex> before they reach sed; a chart without one is never published
+          for d in "$IMAGE_DIGEST" "$DOCS_DIGEST"; do
+            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the job build passed no image digest"; exit 1; }
+          done
           # Extract the version from the release tag (without the 'v' prefix)
           VERSION=${GITHUB_REF_NAME#v}
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -375,6 +388,9 @@ jobs:
           done
           # Update the image tag in values.yaml
           sed -i "s/^  tag:.*$/  tag: \"${VERSION}\"/" deploy/helm/quader/values.yaml
+          # Pull by the digest of the release's image
+          sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml deploy/helm/quader-bastion/values.yaml
+          sed -i "s/^  digest:.*$/  digest: \"${DOCS_DIGEST}\"/" deploy/helm/quader-docs/values.yaml
 
       - name: Create Helm Packages
         run: |
@@ -385,6 +401,14 @@ jobs:
           # Create a temporary index for the new charts
           helm repo index repo/ --url https://guided-traffic.github.io/quader/
           cd ../..
+
+      # Before anything is published: each package carries the digest of the image this release pushed, and its render pulls by it.
+      - name: The packaged charts pull the release's images by digest
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
+          DOCS_DIGEST: ${{ needs.build.outputs.docs_digest }}
+        run: .github/scripts/chart-digests.sh deploy/helm/repo "$VERSION" "$IMAGE_DIGEST" "$DOCS_DIGEST"
 
       - name: Configure Git
         run: |

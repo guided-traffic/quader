@@ -21,12 +21,14 @@ type buildWorkflow struct {
 		RunsOn      string            `yaml:"runs-on"`
 		Needs       yaml.Node         `yaml:"needs"`
 		Permissions map[string]string `yaml:"permissions"`
+		Outputs     map[string]string `yaml:"outputs"`
 		Steps       []struct {
 			Name string            `yaml:"name"`
 			ID   string            `yaml:"id"`
 			If   string            `yaml:"if"`
 			Run  string            `yaml:"run"`
 			With map[string]string `yaml:"with"`
+			Env  map[string]string `yaml:"env"`
 		} `yaml:"steps"`
 	} `yaml:"jobs"`
 }
@@ -117,5 +119,60 @@ func TestR_HA_047_TheImageAttestationUsesThePinnedSyft(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("the job build has no step with id build")
+	}
+}
+
+// TestR_HA_047_TheChartsPullTheReleasesImagesByDigest guards that the charts a release publishes name the image indexes the same
+// release pushed: the job build hands the digests of its two build steps on, the chart job writes them into the one digest line of
+// each chart's values.yaml, and its check of the packages runs before the push to gh-pages.
+func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
+	w := loadBuildWorkflow(t)
+	for out, want := range map[string]string{
+		"image_digest": "${{ steps.build.outputs.digest }}",
+		"docs_digest":  "${{ steps.build_docs.outputs.digest }}",
+	} {
+		if got := w.Jobs["build"].Outputs[out]; got != want {
+			t.Errorf("job build output %s is %q, want %q", out, got, want)
+		}
+	}
+	job := w.Jobs["release-helm-gh"]
+	if job.Needs.Value != "build" {
+		t.Errorf("release-helm-gh needs %q, want build", job.Needs.Value)
+	}
+	at := map[string]int{}
+	for i, s := range job.Steps {
+		switch {
+		case s.ID == "version":
+			at["version"] = i
+			if s.Env["IMAGE_DIGEST"] != "${{ needs.build.outputs.image_digest }}" || s.Env["DOCS_DIGEST"] != "${{ needs.build.outputs.docs_digest }}" {
+				t.Errorf("the step version takes the digests %v, want the outputs of the job build", s.Env)
+			}
+			for _, sed := range []string{
+				`sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml deploy/helm/quader-bastion/values.yaml`,
+				`sed -i "s/^  digest:.*$/  digest: \"${DOCS_DIGEST}\"/" deploy/helm/quader-docs/values.yaml`,
+			} {
+				if !strings.Contains(s.Run, sed) {
+					t.Errorf("the step version does not run %s", sed)
+				}
+			}
+		case strings.Contains(s.Run, "helm package"):
+			at["package"] = i
+		case strings.Contains(s.Run, ".github/scripts/chart-digests.sh deploy/helm/repo"):
+			at["check"] = i
+		case strings.Contains(s.Run, "git push"):
+			at["publish"] = i
+		}
+	}
+	if len(at) != 4 || at["version"] >= at["package"] || at["package"] >= at["check"] || at["check"] >= at["publish"] {
+		t.Errorf("release-helm-gh steps at %v, want version, package, the digest check and the publish in this order", at)
+	}
+	for _, chart := range []string{"quader", "quader-bastion", "quader-docs"} {
+		raw, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "helm", chart, "values.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := regexp.MustCompile(`(?m)^  digest:`).FindAll(raw, -1); len(n) != 1 {
+			t.Errorf("%s/values.yaml has %d lines starting with two spaces and \"digest:\", want 1 (image.digest, which build.yml rewrites)", chart, len(n))
+		}
 	}
 }

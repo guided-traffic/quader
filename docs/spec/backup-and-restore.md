@@ -3401,8 +3401,8 @@ the MVP in every installation with backups enabled. Mitigation: a dedicated Serv
 cloud identity, restricted `get` on Secrets in the namespace, the egress NetworkPolicy of
 [ha-and-helm.md](ha-and-helm.md) R-HA-042 for the backup pod (database, blob store and target
 only) and Object Lock on the target so deletions only add delete markers. The release image is not signed
-(owner decision of 2026-10-29), so no signature check stands behind the backup pod's image; see
-[H-79](ha-and-helm.md#h-79--artifacts-are-unsigned-and-nothing-checks-their-origin).
+(owner decision of 2026-10-29), so no signature check stands behind the backup pod's image; the released chart names it by the digest
+its release pushed ([R-HA-047](ha-and-helm.md#r-ha-047--images-private-registries-air-gapped-installation-and-attestations)).
 
 ### H-48 · Database files are readable to every reader of the target without recipients
 

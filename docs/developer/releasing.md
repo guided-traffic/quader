@@ -1091,7 +1091,7 @@ job checks out the tag.
 | Build Docker Image | `self-hosted` ([CI](#ci)) | [docker/build-push-action](https://github.com/docker/build-push-action) builds [Containerfile](../../Containerfile) for `linux/amd64,linux/arm64` and pushes `guidedtraffic/quader` to Docker Hub with the tags of [docker/metadata-action](https://github.com/docker/metadata-action); provenance and SBOM attestations (the SBOM from the generator image of [tools/sbom-generator](../../tools/sbom-generator), built in this job from `SYFT_IMAGE` and served by digest from a throwaway registry container on the default bridge network (reached by its IP; the buildx builder stays on that network too), [Q-HA-166](../spec/ha-and-helm.md#q-ha-166--the-sbom-attestation-of-the-image-comes-from-a-generator-that-runs-the-pinned-syft); the image is pushed by digest without a tag, a step asserts that both platforms' attestations name the pinned syft, and only then `docker buildx imagetools create` adds the tags); the build arguments are the pins (`NODE_VERSION` from [web/.nvmrc](../../web/.nvmrc), `GO_VERSION` from [go.mod](../../go.mod), `RUNTIME_BASE_IMAGE` from [tools/versions.env](../../tools/versions.env)) and the version, the commit and the commit's date for the binary's version line |
 | Build the documentation image | same | the Containerfile's target `docs` with the same builder, build arguments, platforms, provenance and SBOM generator, so only the binary `quader-docs` is compiled anew; pushed by digest as `guidedtraffic/quader-docs`, its attestations asserted, then tagged `0.1.0`, `0.1`, `0` and the commit (no `latest`) ([R-ARCH-039](../spec/architecture.md#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own)) |
 | Scan and attach the SBOM | same | the SPDX SBOM written by the image `SYFT_IMAGE` on the release tag (`docker run`, no download from GitHub, [Q-HA-204](../spec/ha-and-helm.md#q-ha-204--the-spdx-file-of-the-release-is-written-by-the-pinned-syft-image-from-the-registry-tag)), uploaded to the release; a Docker Scout CVE report; the same for `guidedtraffic/quader-docs` (`guidedtraffic-quader-docs_<version>.spdx.json`) |
-| Release Helm Chart to GitHub Pages | same | `deploy/helm/quader`, `deploy/helm/quader-bastion` and `deploy/helm/quader-docs` with `version` and `appVersion` set to the release (and the image tag in the `values.yaml` of `quader`), packaged together with one `helm package`, added to the chart repository's `index.yaml` on the `gh-pages` branch in one push, and `quader-<version>.tgz`, `quader-bastion-<version>.tgz`, `quader-docs-<version>.tgz` and `index.yaml` attached to the release |
+| Release Helm Chart to GitHub Pages | same | `deploy/helm/quader`, `deploy/helm/quader-bastion` and `deploy/helm/quader-docs` with `version` and `appVersion` set to the release, the image tag in the `values.yaml` of `quader` and each chart's `image.digest` set to the index the job build pushed, packaged together with one `helm package`, checked to pull by that digest, added to the chart repository's `index.yaml` on the `gh-pages` branch in one push, and `quader-<version>.tgz`, `quader-bastion-<version>.tgz`, `quader-docs-<version>.tgz` and `index.yaml` attached to the release |
 
 **The Containerfile** has these stages. `web` runs `npm ci` (with `--loglevel=http`, so a package whose download failed is
 named in the build's log) and `npm run build:embed` on the Node.js of `web/.nvmrc`; `source` holds the module and the sources with those
@@ -1114,6 +1114,22 @@ number, and each is installed with the image of its `appVersion` (its `image.tag
 docker.io`, `image.repository: guidedtraffic/quader` ([values.yaml](../../deploy/helm/quader/values.yaml)),
 checked by [test/chart/image_test.go](../../test/chart/image_test.go). The release job rewrites the line
 `  tag:` of the `values.yaml` of the chart `quader`; the test fails when a second line of that shape appears.
+
+**Pull by digest.** Each released chart names its image by the digest of the index the same release pushed, so a tag moved on Docker
+Hub reaches no installation (R-HA-047):
+
+| Job | Step | What it does with the digest |
+|---|---|---|
+| `build` | `Build and push`, `Build and push the documentation image` | pushes each index by digest; its output `image_digest`, `docs_digest` |
+| `build` | `Tag the asserted image`, `… documentation image` | tags the index only after its SBOM attestations are asserted, and checks the version tag resolves to the digest |
+| `release-helm-gh` (`needs: build`) | `Update Chart Versions` | refuses a value that is not `sha256:<64 hex>`; rewrites the one line `  digest:` of each chart's `values.yaml` (`quader`, `quader-bastion`: the product's index; `quader-docs`: the documentation's) |
+| `release-helm-gh` | `The packaged charts pull the release's images by digest` | [chart-digests.sh](../../.github/scripts/chart-digests.sh): each package's values carry the digest and its render names `docker.io/<repository>@<digest>`, never a tag; before the push to `gh-pages` |
+
+The order needed no new job: the chart job already waits for `build`, which ends only after both indexes are pushed, asserted and
+tagged, so no chart is published whose digest names no pushed image.
+[release_workflow_test.go](../../test/chart/release_workflow_test.go) holds the outputs, the `sed` lines, one `  digest:` line per chart and
+the order of the steps. Locally: `helm package` the charts after the same `sed`, then `.github/scripts/chart-digests.sh <dir> <version>
+<digest> <digest>`.
 
 **One syft.** `SYFT_VERSION` in [tools/versions.env](../../tools/versions.env) writes both SBOMs of each image: the SPDX file of the release
 (the image `SYFT_IMAGE`, run on the registry tag, [Q-HA-204](../spec/ha-and-helm.md#q-ha-204--the-spdx-file-of-the-release-is-written-by-the-pinned-syft-image-from-the-registry-tag)) and the attestation in the image index (the generator of `tools/sbom-generator`, whose

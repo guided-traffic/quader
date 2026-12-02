@@ -18,7 +18,7 @@ image:
   registry: docker.io                   # Docker Hub (build.yml publishes there)
   repository: guidedtraffic/quader      # the image of the release pipeline
   tag: ""                               # empty = chart appVersion
-  digest: ""                            # example: sha256:<64 hex>; wins over tag
+  digest: ""                            # a released chart: its image's index digest (build.yml); wins over tag
   pullPolicy: IfNotPresent
 
 highAvailability:

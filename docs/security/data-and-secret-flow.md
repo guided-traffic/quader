@@ -415,7 +415,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-8](../spec/repositories-and-proxy.md#h-8--the-stored-secret-key-sits-on-every-replica): the stored-secret key sits on every replica.
 - [H-55](../spec/architecture.md#h-55--a-key-file-changed-under-the-same-name-stays-in-memory-until-a-restart): a key file changed under the same name stays in memory until a restart; a chart change of the key list rolls every replica.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): the audit forward discloses the dependency set.
-- [H-79](../spec/ha-and-helm.md#h-79--artifacts-are-unsigned-and-nothing-checks-their-origin): the image and the chart are unsigned, and nothing checks their origin.
 - [H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request): self-hosted runners build the code of every pull request, and its jobs hold `DOCKERHUB_PAT`.
 
 ### H-1025 · An account stored on a well-known repository pulls for everyone who reads it
@@ -671,9 +670,9 @@ Subject, per credential:
 - `DOCKERHUB_PAT`: a moved `aquasecurity/trivy-action` tag runs in `container-scan` after the Docker Hub login, on every push
   and pull request; a moved `softprops/action-gh-release` or `docker/scout-action` tag runs in the job
   that pushes the image, at the next release; the `docker/*` and `azure/*` tags of the other jobs that log in, in release.yml and
-  in performance.yml, run with the login as well. With the token, the image of an existing tag can be replaced
-  ([H-79](../spec/ha-and-helm.md#h-79--artifacts-are-unsigned-and-nothing-checks-their-origin)), so every installation that
-  pulls by tag runs it.
+  in performance.yml, run with the login as well. With the token, the image of an existing tag can be replaced; a released chart pulls by the digest its release pushed
+  ([R-HA-047](../spec/ha-and-helm.md#r-ha-047--images-private-registries-air-gapped-installation-and-attestations)), so only an
+  installation that sets `image.tag` without the digest runs it.
 - The GitHub App: a moved `renovatebot/github-action` tag runs in Renovate's daily job with an installation token that holds
   every permission of the App: it can push commits and tags and publish a release, which starts Release Docker & Helm.
 - The `GITHUB_TOKEN` of build.yml: a moved tag in the two publish jobs, which hold `contents: write`, can change the release's assets and the chart

@@ -20,7 +20,7 @@ Every value of the charts quader, quader-bastion and quader-docs of this version
 | `image.registry` | `docker.io`; Docker Hub (build.yml publishes there) |
 | `image.repository` | `guidedtraffic/quader`; the image of the release pipeline |
 | `image.tag` | `""`; empty = chart appVersion |
-| `image.digest` | `""`; example: sha256:\<64 hex\>; wins over tag |
+| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
 | `image.pullPolicy` | `IfNotPresent` |
 | `highAvailability.enforce` | `true`; \>= 2 replicas, a PDB and DoNotSchedule host spreading per role; Sentinel mode with \>= 3 Sentinels |
 
@@ -1051,7 +1051,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `image.registry` | `docker.io`; Docker Hub, as the chart quader |
 | `image.repository` | `guidedtraffic/quader`; the one quader image |
 | `image.tag` | `""`; empty = chart appVersion |
-| `image.digest` | `""`; example: sha256:\<64 hex\>; wins over tag |
+| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
 | `image.pullPolicy` | `IfNotPresent` |
 | `highAvailability.enforce` | `true`; ≥ 2 replicas, a PDB, DoNotSchedule host spreading |
 
@@ -1376,7 +1376,7 @@ No egress value exists: the chart renders no egress rule; the Bastion pods' egre
 | `image.registry` | `docker.io`; Docker Hub, as the charts quader and quader-bastion |
 | `image.repository` | `guidedtraffic/quader-docs`; the release's documentation and its server, nothing else |
 | `image.tag` | `""`; empty = chart appVersion |
-| `image.digest` | `""`; example: sha256:\<64 hex\>; wins over tag |
+| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
 | `image.pullPolicy` | `IfNotPresent` |
 
 </details>
