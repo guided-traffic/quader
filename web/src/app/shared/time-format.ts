@@ -27,9 +27,11 @@ export const FACTORY_TIME_FORMAT: TimeFormat = 'dmy-weekday';
  *  - `time`: the time of day alone, `21:39:22`, where the day is clear from the place (a row of today, the day's heading above);
  *  - `zoned`: the date and the time with the zone's name, `26.11.2026 21:39:22 (Thu.) UTC`, where the place says which zone it shows
  *    (the audit log);
- *  - `minutes`: the time of day without seconds, `21:39`: the axis of a chart, whose ticks lie minutes apart (Q-UI-1563).
+ *  - `minutes`: the time of day without seconds, `21:39`: the axis of a chart, whose ticks lie minutes apart (Q-UI-1563);
+ *  - `stamp`: the date and the time of day to the minute, no weekday, `26.11.2026 21:39`: a time that stands as a short label in a
+ *    line of its own, the "As of" of the Bastion's footer (owner, 2026-12-02: "ohne Wochentag, ohne Sekunde").
  */
-export type TimePart = 'datetime' | 'date' | 'time' | 'zoned' | 'minutes';
+export type TimePart = 'datetime' | 'date' | 'time' | 'zoned' | 'minutes' | 'stamp';
 
 /** The form in force. A signal, so that a template and a computed value that format a time follow a change of the choice at once. */
 export const timeFormat = signal<TimeFormat>(FACTORY_TIME_FORMAT);
@@ -145,6 +147,10 @@ export function formatTime(value: string | number | Date | null | undefined, opt
   const zone = options.zone;
   const f = fields(at, zone);
   if (part === 'time' || part === 'minutes') return timeOf(format, f, at, zone, locale, part === 'time');
+  if (part === 'stamp') {
+    if (format === 'locale') return intl(locale, zone, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+    return `${dateOf(format, f, at, zone, locale)} ${timeOf(format, f, at, zone, locale, false)}`;
+  }
   if (format === 'locale' && part !== 'date') {
     const text = intl(locale, zone, { dateStyle: 'medium', timeStyle: 'medium' }).format(at);
     return part === 'zoned' ? `${text} ${zoneName(at, zone, locale)}` : text;

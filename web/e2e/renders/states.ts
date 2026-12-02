@@ -162,6 +162,32 @@ export async function* legalAlone(page: Page): AsyncGenerator<string> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/**
+ * The legal bar and its drawer (R-UI-226, the owner's redesign of 2026-12-02), in the main application and the Bastion alike: the bar at
+ * the end of the page; the imprint in the drawer, opened by its link and closed by Escape; the privacy notice of about two pages
+ * (deploy/ui-dev/config.sh), at its start and scrolled to its end inside the drawer, closed by a click beside the drawer.
+ */
+export async function* legalDrawers(page: Page): AsyncGenerator<string> {
+  const bar = page.locator('quader-legal-bar .legal-bar');
+  await bar.scrollIntoViewIfNeeded();
+  yield 'bar';
+  const drawer = page.locator('.cdk-overlay-container .quader-drawer [role="dialog"]');
+  await bar.getByRole('link').first().click();
+  await expect(drawer).toBeVisible();
+  await still(page);
+  yield 'imprint';
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await bar.getByRole('link').last().click();
+  await expect(drawer.locator('quader-package-readme')).toBeVisible();
+  await still(page);
+  yield 'privacy';
+  await drawer.locator('.legal-drawer-body').evaluate((body) => body.scrollTo(0, body.scrollHeight));
+  yield 'privacy-end';
+  await page.mouse.click(8, 8);
+  await expect(drawer).toHaveCount(0);
+}
+
 // ---- The menus of the pages ----
 
 /**

@@ -1,0 +1,58 @@
+// The frame of the legal links (R-UI-226; the owner, 2026-12-02: "Die Links sollen in einen zu unserem Design passenden Rahmen
+// eingefasst werden", with a floating window title bar as the reference): one compact bar of 32 px, fully rounded, a hairline and the
+// soft shadow of a menu, which lift it off the panel, centred at the end of the page and part of it, never fixed (R-UI-215). The fill
+// is a menu's: white on the white page, #28272d on the #18171d page. The main application's and the Bastion's footer
+// (`<quader-legal-bar>`) and the documentation site's (web/src/docs/docs.scss) include these, so the three look alike.
+
+@mixin frame {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--quader-space-1) var(--quader-space-4);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: 2rem;
+  margin: 0 auto;
+  padding: var(--quader-space-1) var(--quader-space-4);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-full);
+  background: var(--quader-menu-bg);
+  box-shadow: var(--quader-elevation-2);
+  color: var(--quader-text-muted);
+  font-size: var(--quader-text-muted-size);
+  line-height: 1rem;
+}
+
+// The bar's items: a list without bullets on one line, the same gap as the bar's between them.
+@mixin items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--quader-space-1) var(--quader-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A link of the bar: the muted text of the bar, the link's colour and its underline under the pointer, the focus ring of every link.
+@mixin link {
+  color: var(--quader-text-muted);
+  text-decoration: none;
+  border-radius: var(--quader-radius-s);
+
+  &:hover {
+    color: var(--quader-link);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--quader-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &[aria-current='page'] {
+    color: var(--quader-on-surface);
+  }
+}

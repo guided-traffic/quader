@@ -9,6 +9,7 @@ import { ApiError } from '../app/api/problem';
 import { DOCS_SERVED } from '../app/core/help-topics';
 import { QuaderTitleStrategy, TITLE_SUFFIX } from '../app/core/title-strategy';
 import { BASTION_MARK } from '../app/shared/brand/mark-geometry';
+import { formatTime } from '../app/shared/time-format';
 import { SignatureReads } from '../app/api/signature-reads';
 import { VulnerabilityReads } from '../app/api/vulnerability-reads';
 import {
@@ -248,7 +249,7 @@ describe('The Bastion shell (R-UI-227)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('R-UI-227 an old state shows the band with its time, the footer the imprint and As of, and nothing names another party', async () => {
+  it('R-UI-227 an old state shows the band with its time, the footer the imprint and As of with date and time, and nothing names another party', async () => {
     const root = await shell((req) =>
       req.flush({ confirmedAt: '2026-11-26T08:00:00Z', staleAfterSeconds: 3600, stale: true, docs: true }),
     );
@@ -257,6 +258,12 @@ describe('The Bastion shell (R-UI-227)', () => {
     expect(footer).toContain('Imprint');
     expect(footer).not.toContain('Privacy notice');
     expect(footer).toContain('As of');
+    // The time of the state to the minute, no weekday, no seconds (the owner, 2026-12-02); the full form in its title.
+    const at = root.querySelector('.bastion-footer .legal-bar .as-of time')!;
+    expect(at.textContent?.trim()).toBe(formatTime('2026-11-26T08:00:00Z', { part: 'stamp' }));
+    expect(at.textContent).toMatch(/^\d{2}\.\d{2}\.2026 \d{2}:\d{2}$/);
+    expect(at.getAttribute('title')).toBe(formatTime('2026-11-26T08:00:00Z'));
+    expect(root.querySelector('.bastion-footer a')?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(root.textContent?.toLowerCase()).not.toContain('main installation');
     expect(root.querySelector('.language-link')?.getAttribute('href')).toBe('/ui/de/');
   });

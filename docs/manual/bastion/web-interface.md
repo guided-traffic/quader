@@ -61,7 +61,7 @@ or **Download** gives each client's commands on the Bastion's address, and **Set
 publish step. With **Hide repositories** a project opens on its packages. Times are in the installation's **Default time format**
 (**Admin area › Settings › General**).
 
-Each page ends with **As of** and the age of the replica's copy. Older than
+Each page ends with **As of** and the date and time of the replica's copy. Older than
 [`bastion.gui.stale_after`](../reference/configuration.md#bastion), a band says "This information is from \<date and time\>. Newer
 information is not available right now." The pages read newer information by themselves.
 
@@ -109,6 +109,7 @@ package clients' misses.
 
 ## Imprint and privacy notice
 
-The footer links **Imprint** and **Privacy notice** when the Bastion's chart has a text: `config.ui.legal.imprint.en`, `.de`,
-`config.ui.legal.privacy.en`, `.de`, Markdown up to 64 KiB each ([the texts](../operate/configuration.md#imprint-and-privacy-notice)).
+The footer links **Imprint** and **Privacy notice**, each opening its text in a panel from the right, when the Bastion's chart has a
+text: `config.ui.legal.imprint.en`, `.de`, `config.ui.legal.privacy.en`, `.de`, Markdown up to 64 KiB each
+([the texts](../operate/configuration.md#imprint-and-privacy-notice)).
 They are this Bastion's values, never the main installation's, and you answer for what they say.

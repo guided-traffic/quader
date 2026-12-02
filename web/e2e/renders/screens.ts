@@ -140,6 +140,7 @@ import {
   issuerPublicHelp,
   issuerStates,
   legalAlone,
+  legalDrawers,
   loginNotice,
   mappingStates,
   mirrorRunMenu,
@@ -3330,6 +3331,10 @@ export const screens: readonly Screen[] = [
   { id: 'legal-imprint', path: '/ui/legal/imprint', kinds: ['anonymous', 'plain'], expected: noSession, de: true },
   { id: 'legal-privacy', path: '/ui/legal/privacy', kinds: ['anonymous', 'plain'], expected: noSession, de: true },
   { id: 'legal-alone', path: '/ui/legal/imprint', kinds: ['anonymous'], expected: noSession, walk: legalAlone, de: true },
+  // The legal bar and its drawer (R-UI-226): at the end of a screen in the shell and of the sign-in screen, each page opened in the drawer
+  // and the long privacy notice scrolled inside it.
+  { id: 'legal-drawer', path: '/ui/projects', kinds: ['plain'], walk: legalDrawers, only: narrowAndWide, de: true },
+  { id: 'legal-drawer-login', path: '/ui/login', kinds: ['anonymous'], expected: noSession, walk: legalDrawers, only: narrowAndWide, de: true },
 
   // The start and the project's content (Q-UI-129): the plain user's main path.
   { id: 'home', path: '/ui/', kinds: all },

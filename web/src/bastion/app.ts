@@ -3,7 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { TimePipe } from '../app/shared/time-pipe';
 import { Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { LegalStore } from '../app/core/legal-store';
 import { LIVE_IDLE_MS, LIVE_SLOW_MS, live } from '../app/core/live-refresh';
@@ -11,9 +11,9 @@ import { BrowserStorage } from '../app/core/storage';
 import { BASTION_MARK } from '../app/shared/brand/mark-geometry';
 import { QuaderMark } from '../app/shared/brand/quader-mark';
 import { ErrorNotice } from '../app/shared/error-notice';
+import { LegalBar } from '../app/shared/legal-bar';
 import { Notices } from '../app/shared/notices';
 import { Loading } from '../app/shared/ui/loading';
-import { TimeAgo } from '../app/shared/ui/time-ago';
 import { BastionStateStore } from './data/state';
 import { BastionTrail } from './data/trail';
 
@@ -26,7 +26,7 @@ const THEME_KEY = 'quader.theme';
  * The shell of the Bastion's application (R-UI-227): the Bastion's mark and name (Q-UI-1617), the theme and the language in the top
  * bar; the band of an old state above the page; the way from the start to the page (R-UI-273), which each page binds
  * (`BastionTrail`); the page or, while the Bastion has no catalogue to show, its sentence; and the footer
- * with the imprint, the privacy notice and "As of". It names nothing of the main installation (W-35's B.13). It reads the state at the
+ * with the legal bar: the imprint, the privacy notice (each opens its drawer) and "As of" with the time of the state. It names nothing of the main installation (W-35's B.13). It reads the state at the
  * idle cadence of a live view (R-UI-213), every 30 s while the Bastion is not ready, and never asks for a reload.
  */
 @Component({
@@ -37,13 +37,12 @@ const THEME_KEY = 'quader.theme';
     CdkMenuTrigger,
     TimePipe,
     ErrorNotice,
+    LegalBar,
     Loading,
     Notices,
     QuaderMark,
     RouterLink,
-    RouterLinkActive,
     RouterOutlet,
-    TimeAgo,
   ],
   template: `
     <a class="skip-link" href="#main" (click)="skipToMain($event)" i18n="@@shell.skip">Skip to main content</a>
@@ -136,27 +135,21 @@ const THEME_KEY = 'quader.theme';
             } @else {
               <router-outlet />
             }
-            <footer class="bastion-footer">
-              <ul>
-                @if (legal.imprint()) {
-                  <li>
-                    <a routerLink="/legal/imprint" routerLinkActive="active" ariaCurrentWhenActive="page" i18n="@@legal.imprint">Imprint</a>
-                  </li>
-                }
-                @if (legal.privacy()) {
-                  <li>
-                    <a routerLink="/legal/privacy" routerLinkActive="active" ariaCurrentWhenActive="page" i18n="@@legal.privacy"
-                      >Privacy notice</a
-                    >
-                  </li>
-                }
-                @if (confirmedAt(); as at) {
-                  <li class="as-of" data-nosnippet>
-                    <ng-container i18n="@@bastion.as-of">As of</ng-container>&ngsp;<quader-time-ago [at]="at" absolute="title" />
-                  </li>
-                }
-              </ul>
-            </footer>
+            @if (!legal.empty() || confirmedAt()) {
+              <footer class="bastion-footer">
+                <quader-legal-bar>
+                  @if (confirmedAt(); as at) {
+                    <!-- The time of the state the pages show (the owner, 2026-12-02: "Datum, Uhrzeit (ohne Wochentag, ohne Sekunde) der
+                         letzten Aktualisierung"), its full form in the title; read again with the state, so it changes in place. -->
+                    <p class="as-of" data-nosnippet>
+                      <ng-container i18n="@@bastion.as-of">As of</ng-container>&ngsp;<time [attr.datetime]="at" [attr.title]="at | time"
+                        >{{ at | time: 'stamp' }}</time
+                      >
+                    </p>
+                  }
+                </quader-legal-bar>
+              </footer>
+            }
           </div>
         </main>
       </div>
@@ -235,31 +228,8 @@ const THEME_KEY = 'quader.theme';
       padding-block-start: var(--quader-space-8);
     }
 
-    .bastion-footer ul {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: var(--quader-space-1) var(--quader-space-5);
+    .as-of {
       margin: 0;
-      padding: 0;
-      list-style: none;
-      font-size: var(--quader-text-muted-size);
-      line-height: 1rem;
-      color: var(--quader-text-muted);
-    }
-
-    .bastion-footer a:not(.btn) {
-      color: var(--quader-text-muted);
-      text-decoration: none;
-
-      &:hover {
-        color: var(--quader-link);
-        text-decoration: underline;
-      }
-
-      &.active {
-        color: var(--quader-on-surface);
-      }
     }
   `,
 })

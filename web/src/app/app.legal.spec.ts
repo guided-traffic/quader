@@ -52,6 +52,8 @@ const footerLinks = (root: HTMLElement): string[] =>
   [...root.querySelectorAll('main quader-legal-footer a')].map((a) => `${a.textContent?.trim()} ${a.getAttribute('href')}`);
 
 describe('Imprint and privacy notice', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((e) => e.remove()));
+
   it('R-UI-226 without any text there is no footer line, in the shell and on the sign-in screen', async () => {
     const shell = await render('/projects');
     expect(shell.root.querySelector('header.topbar')).toBeTruthy();
@@ -69,6 +71,58 @@ describe('Imprint and privacy notice', () => {
     expect(main.lastElementChild?.tagName).toBe('QUADER-LEGAL-FOOTER');
     expect(root.querySelector('quader-legal-footer nav')?.getAttribute('aria-label')).toBe('Legal information');
     expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-226 a click on a link opens its text in a drawer from the right; Escape, a click beside it and its button close it', async () => {
+    const { fixture, root } = await render('/projects', { legal: both });
+    // The drawer closes after its motion, which a test's DOM does not run: one task more than the fixture's settling.
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+    };
+    const drawer = () => document.querySelector<HTMLElement>('.quader-drawer [role="dialog"]');
+    const link = (name: string) => [...root.querySelectorAll<HTMLAnchorElement>('quader-legal-footer a')].find((a) => a.textContent?.trim() === name)!;
+    expect(root.querySelector('quader-legal-footer .legal-bar nav')).toBeTruthy();
+    expect(link('Imprint').getAttribute('aria-haspopup')).toBe('dialog');
+
+    // A click that asks for a new tab keeps the browser's way to the page's address.
+    const newTab = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    link('Imprint').dispatchEvent(newTab);
+    await settle();
+    expect(newTab.defaultPrevented).toBe(false);
+    expect(drawer()).toBeNull();
+
+    link('Imprint').focus();
+    link('Imprint').click();
+    await settle();
+    const dialog = drawer()!;
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe('Imprint');
+    expect(document.activeElement?.classList.contains('drawer-title')).toBe(true);
+    expect(dialog.querySelector('.legal-drawer-body .readme')?.innerHTML).toContain('Musterstraße 1');
+    expect(TestBed.inject(Router).url).toBe('/projects');
+    expect(await seriousViolations(dialog)).toEqual([]);
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(drawer()).toBeNull();
+    expect(document.activeElement).toBe(link('Imprint'));
+
+    // The privacy notice in the other language says so in the drawer too; a click beside the drawer closes it.
+    link('Privacy notice').click();
+    await settle();
+    expect(document.getElementById(drawer()!.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe('Privacy notice');
+    expect(drawer()!.querySelector('.legal-language')?.textContent).toContain('available in German only');
+    document.querySelector<HTMLElement>('.quader-drawer-backdrop')!.click();
+    await settle();
+    expect(drawer()).toBeNull();
+
+    link('Imprint').click();
+    await settle();
+    drawer()!.querySelector<HTMLButtonElement>('button.drawer-close')!.click();
+    await settle();
+    expect(drawer()).toBeNull();
   });
 
   it('R-UI-226 a page without a text in any language has no link', async () => {

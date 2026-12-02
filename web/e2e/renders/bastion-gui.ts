@@ -5,6 +5,7 @@ import { bastionGradeDetails } from './grade-details';
 import { docsDeb } from './debdocs';
 import { factsNugetReadme } from './facts';
 import { bastionEdge, locale } from './paths';
+import { legalDrawers } from './states';
 import { fileCommands } from './file-commands';
 import { descriptionOpened, repositoryItems } from './descriptions';
 import { badgeHead, rowCommandFromList } from './version-heads';
@@ -314,6 +315,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-version-deb-changelog', path: `${ver(docsDeb, docsDeb.version)}?tab=changelog`, kinds: ['anonymous'], expected: lookups, de: true },
   { id: 'bastion-imprint', path: `${B}/legal/imprint`, kinds: ['anonymous'], de: true },
   { id: 'bastion-privacy', path: `${B}/legal/privacy`, kinds: ['anonymous'], de: true },
+  // The legal bar with "As of" and its drawer (R-UI-226, R-UI-227), each page opened in it.
+  { id: 'bastion-legal-drawer', path: `${B}/`, kinds: ['anonymous'], walk: legalDrawers, only: [1440, 390], de: true },
   { id: 'bastion-stale', path: `${P}/packages`, kinds: ['anonymous'], walk: stale, de: true },
   // What a visitor met without (bastion.md R-BAS-128, R-BAS-129): the grade column of a package's versions (one version with open
   // findings, one clean), Set up client of an npm, an OCI and a generic repository (whose configure step defines the function a file's

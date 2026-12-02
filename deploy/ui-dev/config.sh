@@ -200,8 +200,8 @@ maintenance:
 ui:
   # The imprint and the privacy notice of the profile (R-UI-225), for the renders and the walks: an operator's texts with an address
   # block (a backslash at a line's end is Markdown's line break, written twice here for the shell), a table, links of the three kinds and an
-  # image the renderer shows as a link; the privacy notice in German only, so the English screens show the note and the German text.
-  # The chart's default is no text at all.
+  # image the renderer shows as a link; the privacy notice in German only, so the English screens show the note and the German text,
+  # and about two pages long, so its drawer shows that the text scrolls inside it (R-UI-226). The chart's default is no text at all.
   legal:
     imprint:
       en: |
@@ -242,16 +242,61 @@ ui:
 
         Example Operations GmbH, Musterstraße 1, 12345 Berlin, <datenschutz@example.com>
 
+        Unseren Datenschutzbeauftragten erreichen Sie unter derselben Anschrift mit dem Zusatz „Datenschutzbeauftragter“ oder unter
+        <dsb@example.com>.
+
         ## Welche Daten diese Installation verarbeitet
 
         - die Adresse jeder Anfrage und ihre Zeit, 30 Tage lang, um Missbrauch abzuwehren;
         - bei angemeldeten Personen den Namen und die E-Mail-Adresse aus dem Identitätsanbieter;
-        - die Downloads je Paket, ohne die Adresse der Person, als Zahl.
+        - die Downloads je Paket, ohne die Adresse der Person, als Zahl;
+        - die Zugriffstoken, die Sie selbst anlegen, mit ihrem Namen, ihrem Ablaufdatum und der Zeit ihrer letzten Nutzung;
+        - die Einträge des Prüfprotokolls: wer wann welche Einstellung geändert, ein Paket hochgeladen oder gelöscht hat.
+
+        ## Zwecke und Rechtsgrundlagen
+
+        Wir verarbeiten die Adresse jeder Anfrage, um den Dienst sicher zu betreiben und Angriffe abzuwehren (Art. 6 Abs. 1 lit. f
+        DSGVO). Unser berechtigtes Interesse liegt in der Verfügbarkeit und Integrität der Pakete, die unsere Teams und Kunden hier
+        beziehen.
+
+        Name und E-Mail-Adresse angemeldeter Personen verarbeiten wir zur Erfüllung des Arbeits- oder Dienstvertrags (Art. 6 Abs. 1
+        lit. b DSGVO), denn ohne sie kann niemand Rechte an Projekten erhalten oder eine Änderung nachvollziehen.
+
+        Das Prüfprotokoll führen wir, weil gesetzliche Pflichten zur Nachvollziehbarkeit von Änderungen an Software bestehen (Art. 6
+        Abs. 1 lit. c DSGVO).
+
+        ## Empfänger
+
+        Die Daten verlassen die Installation nicht. Den Betrieb der Server übernimmt die Example Hosting AG, Hafenstraße 7, 20457
+        Hamburg, als Auftragsverarbeiter nach Art. 28 DSGVO. Eine Übermittlung in ein Drittland findet nicht statt.
+
+        ## Speicherdauer
+
+        | Daten | Speicherdauer |
+        |---|---|
+        | Adresse und Zeit einer Anfrage | 30 Tage |
+        | Name und E-Mail-Adresse | bis zum Ende des Zugangs, danach 90 Tage |
+        | Zugriffstoken | bis zu ihrem Ablauf oder Widerruf |
+        | Prüfprotokoll | 10 Jahre |
+        | Downloads je Paket | ohne Personenbezug, unbefristet |
+
+        ## Cookies
+
+        Diese Installation setzt ein einziges Cookie: das Sitzungs-Cookie nach der Anmeldung. Es ist technisch notwendig, enthält
+        keine Angaben über Sie und endet mit der Sitzung. Cookies zu Werbe- oder Analysezwecken setzen wir nicht.
 
         ## Ihre Rechte
 
-        Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung sowie auf Beschwerde bei einer
-        Aufsichtsbehörde. Schreiben Sie an <datenschutz@example.com>.
+        Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16 DSGVO), Löschung (Art. 17 DSGVO) und Einschränkung
+        der Verarbeitung (Art. 18 DSGVO), auf Datenübertragbarkeit (Art. 20 DSGVO) und auf Widerspruch gegen eine Verarbeitung aus
+        berechtigtem Interesse (Art. 21 DSGVO). Schreiben Sie an <datenschutz@example.com>.
+
+        Sie haben außerdem das Recht auf Beschwerde bei einer Aufsichtsbehörde, für uns bei der Berliner Beauftragten für Datenschutz
+        und Informationsfreiheit, Alt-Moabit 59–61, 10555 Berlin.
+
+        ## Änderungen
+
+        Wir passen diese Hinweise an, wenn sich die Verarbeitung ändert. Es gilt die Fassung, die hier steht; Stand: 1. Dezember 2026.
 api:
   rate_limits:
     # make ui-renders opens three pages of one user at a time (UI_RENDERS_WORKERS): a full run reached 197 reads of one

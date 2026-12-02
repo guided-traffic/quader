@@ -127,7 +127,7 @@ func TestR_ARCH_039_TheExportOfAThreePageSite(t *testing.T) {
 						t.Errorf("%s names %s, which the site does not answer", p, m[1])
 					}
 				}
-				for _, bad := range []string{"open-app", "/ui/", manual.ThemeSlot, manual.VersionSlot, "docs-footer", "Sign in"} {
+				for _, bad := range []string{"open-app", "/ui/", manual.ThemeSlot, manual.VersionSlot, "docs-footer", "docs-drawer", "Sign in"} {
 					if strings.Contains(body, bad) {
 						t.Errorf("%s holds %q, a part of an installation or of a legal page without text", p, bad)
 					}
@@ -163,10 +163,16 @@ func TestR_ARCH_039_TheExportOfAThreePageSite(t *testing.T) {
 		if p := get(s, "/"+PrivacyPath).Body.String(); !strings.Contains(p, "<h1>Privacy notice</h1>") {
 			t.Error("a text without a heading is not titled Privacy notice")
 		}
+		// The links stand in the legal bar and open the drawer of the site's script (R-UI-226 on the public site); a page marks its own.
 		for _, target := range []string{"/", "/use/tokens", "/no/such/page", "/" + ImprintPath} {
 			d := get(s, target).Body.String()
-			if !strings.Contains(d, `<a href="/imprint">Impressum</a>`) || !strings.Contains(d, `<a href="/privacy">Privacy notice</a>`) {
-				t.Errorf("%s does not link both legal pages in its footer", target)
+			if !strings.Contains(d, `<nav class="legal-bar" aria-label="Legal information">`) ||
+				!strings.Contains(d, `<a href="/imprint" aria-haspopup="dialog"`) || !strings.Contains(d, `<a href="/privacy" aria-haspopup="dialog">Privacy notice</a>`) ||
+				strings.Count(d, `<dialog class="docs-drawer" aria-labelledby="docs-drawer-title">`) != 1 {
+				t.Errorf("%s does not link both legal pages in its legal bar with the drawer", target)
+			}
+			if own := strings.Contains(d, `<a href="/imprint" aria-haspopup="dialog" aria-current="page">Impressum</a>`); own != (target == "/"+ImprintPath) {
+				t.Errorf("%s marks the imprint's link as its own: %v", target, own)
 			}
 		}
 		if s := mustBuild(t, Options{Base: "/", Imprint: " \n\t"}); get(s, "/"+ImprintPath).Code != 404 {

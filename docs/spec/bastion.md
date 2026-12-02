@@ -6441,7 +6441,8 @@ Hauptinstanz" and "Je kleiner der Footprint, desto besser".
   ([Q-BAS-342](#q-bas-342--the-pages-are-rendered-at-start-and-served-by-no-route-until-the-bastions-web-interface)); `/api/v1/…` answers
   `404 not_found` (R-BAS-003). *Built by W-35's P9 on 2026-11-26:* the web interface serves the pages from `Pages(locale)` of
   `internal/bastion/legal`, which the replica holds from its start (`Server.Legal`), at `/ui/data/v1/legal` (R-BAS-118), while `gui` is on,
-  also while the replica holds no catalogue yet, and links them in its footer.
+  also while the replica holds no catalogue yet, and links them in its footer's legal bar, each opening its drawer (api-and-ui.md R-UI-226,
+  the owner's redesign of 2026-12-02).
 - **Imports.** `internal/bastion/legal` imports `internal/packages/readme` and `internal/legaltext` by a scoped allowance of the
   architecture test ([Q-BAS-341](#q-bas-341--the-bastion-renders-with-the-readme-renderer-through-a-scoped-allowance)); neither
   imports a package of this module, so they bring nothing of the main installation into the role (R-BAS-001).

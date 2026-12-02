@@ -111,7 +111,8 @@ bastion:
     max_bytes: 128MiB
 ui:
   # The Bastion's own imprint and privacy notice (R-BAS-100), shorter than the main installation's: the imprint in English only and the
-  # privacy notice in German only, so each language's pages show one page in its words and one with the note and the other's text.
+  # privacy notice in German only, so each language's pages show one page in its words and one with the note and the other's text; the
+  # privacy notice is a few sections long, so its drawer shows the text scrolling inside it on a phone (R-UI-226).
   legal:
     imprint:
       en: |
@@ -128,7 +129,19 @@ ui:
 
         ## Welche Daten dieser Dienst verarbeitet
 
-        Die Adresse jeder Anfrage und ihre Zeit, 7 Tage lang, um Missbrauch abzuwehren. Dieser Dienst setzt kein Cookie.
+        Die Adresse jeder Anfrage und ihre Zeit, 7 Tage lang, um Missbrauch abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Dieser Dienst
+        setzt kein Cookie und kennt keine Anmeldung.
+
+        ## Empfänger
+
+        Die Daten verlassen den Dienst nicht. Den Betrieb der Server übernimmt die Example Hosting AG, Hafenstraße 7, 20457 Hamburg,
+        als Auftragsverarbeiter nach Art. 28 DSGVO.
+
+        ## Ihre Rechte
+
+        Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Widerspruch gegen eine
+        Verarbeitung aus berechtigtem Interesse und auf Beschwerde bei einer Aufsichtsbehörde. Schreiben Sie an
+        <datenschutz@example.com>.
 YAML
 
 "$bin" serve --role bastion --config "$dir/quader.yaml" &

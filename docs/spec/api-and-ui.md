@@ -10393,7 +10393,8 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
   - a navigation column that sticks beside the page, at most as high as the panel's view: the manual's contents (R-UI-050) and the
     tree of a collection's documentation (R-UI-060), in their two-column forms;
   - an overlay (a dialog's body, a drawer's body, a menu, a field's suggestions), one scroll per overlay: a box inside it is as tall as
-    its content (the packages drawer's repositories, an issued token's grants and claims);
+    its content (the packages drawer's repositories, an issued token's grants and claims); a modal drawer stops the page's scroll while it
+    is open, so a long text in it (the imprint or the privacy notice, R-UI-226) scrolls only there;
   - a field that takes typed text.
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
@@ -11275,7 +11276,30 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 The links of R-UI-225, "Imprint" and "Privacy notice" ("Impressum", "Datenschutzhinweise"), in a navigation named "Legal information",
-centred in the muted small text.
+in the muted small text of a bar that opens each page in a drawer. The owner, 2026-12-02: "Ich möchte bitte ein redesign unseres Footers
+… Die Links sollen in einen zu unserem Design passenden Rahmen eingefasst werden. Bei klick auf Impressum oder Datenschutzhinweis soll die
+Information in einem sich von rechts aufklappenden Drawer angezeigt werden. Der Drawer fährt wieder ein, wenn man außerhalb von ihm
+klickt." (with a floating window title bar as the reference for the frame).
+
+```mermaid
+flowchart LR
+  accTitle: The legal bar and its drawer
+  accDescr: A plain click on a link of the bar opens the drawer with the page's text; Escape, the close button or a click beside it close it and the focus returns to the link. A click for a new tab, a copied link or a direct visit leads to the page at its address.
+  BAR["legal bar<br/>Imprint · Privacy notice"] -- "plain click" --> DR["drawer from the right<br/>the page's text"]
+  DR -- "Escape, close button,<br/>click beside it" --> BAR
+  BAR -- "new tab, copied link,<br/>direct visit" --> PAGE["/legal/imprint, /legal/privacy"]
+```
+
+- **The bar** (`<quader-legal-bar>` of [legal-bar.ts](../../web/src/app/shared/legal-bar.ts), the mixins of
+  [_legal-bar.scss](../../web/src/styles/_legal-bar.scss)): one compact bar, 32 px high, fully rounded, a hairline and the shadow of a
+  menu on a menu's fill, centred; the main application's, the Bastion's (R-UI-227) and the public documentation site's (R-ARCH-039) alike.
+- **The drawer.** A plain click on a link opens the page's text (`<quader-legal-text>`, the same rendering as the page) in the shared drawer
+  (`<quader-drawer>`, Q-UI-420), 40 rem wide and the full width of a narrow window: a modal dialog named by its heading, the focus moved
+  to the heading and back to the link on close; Escape, its close button and a click beside it close it. The text scrolls inside the
+  drawer, the one scroll of the overlay, and the page behind it does not scroll while it is open (R-UI-215).
+- **The addresses stay** for a direct visit, a bookmark, a crawler and a link opened in a new tab: each link keeps the page's address as
+  its `href`, and a direct visit shows the page, not the drawer over the start page, since the page has its own title and its own head
+  for a crawler (R-BAS-121) and the start page of a visitor without the shell is the sign-in screen.
 
 - **Where.** At the end of the content panel of every screen, after the screen's content, and at the end of every screen that stands
   alone (`/login`, `/logged-out`, a legal page for a visitor). Part of the page, never fixed: the panel's content is a column whose last
@@ -11291,9 +11315,14 @@ Acceptance criteria:
 
 - Unit ([app.legal.spec.ts](../../web/src/app/app.legal.spec.ts), a second): no line without texts, in the shell and on the sign-in
   screen; both links at the end of the content panel, after the screen; only the link of a page with a text; the line at the end of
-  `/login` and `/logged-out`; no serious accessibility violation.
+  `/login` and `/logged-out`; no serious accessibility violation; a click opens the page in the drawer, named by its heading, with the
+  focus on it and the address unchanged, Escape returns the focus to the link, a click beside the drawer and its button close it, and a
+  click for a new tab opens nothing (`R-UI-226 a click on a link opens its text in a drawer from the right; …`, about 0.2 s).
+- Unit ([docs.spec.ts](../../web/src/docs/docs.spec.ts), milliseconds): the documentation site's drawer reads the page once, shows it,
+  closes by its button and a click beside it with the focus back on the link, and leads to the page where the read fails.
 - Rendered (rule 11): the sign-in screen and a signed-in screen with the line, a short and a long page, a legal page in each language
-  and with one text only, light and dark, 1,440, 1,024 and 390 px, in English and German.
+  and with one text only, light and dark, 1,440, 1,024 and 390 px, in English and German; the bar and the drawer with each page, the
+  privacy notice scrolled to its end inside it (`legal-drawer`, `legal-drawer-login`, `bastion-legal-drawer` of the renders).
 
 ### R-UI-227 · The Bastion's application: its addresses and its shell
 Priority: **P1** · Covers: quader-only
@@ -11327,8 +11356,11 @@ main installation", for anonymous visitors from the internet who want to know wh
   ([Q-UI-1440](#q-ui-1440--a-bastion-without-a-catalogue-to-show-says-so-in-place-of-the-page)). Off (`404`), the answer is shown whole
   (R-UI-216). A `503 not_ready` is said at once, never held for its Retry-After by the retry of a read
   ([Q-UI-1445](#q-ui-1445--the-bastions-reads-keep-to-its-bounds-pages-of-at-most-100-and-no-retry-of-not_ready)).
-- **The footer** ends the panel's column: "Imprint" and "Privacy notice" while they have a text (R-UI-226's rule), and "As of <relative
-  time>" ("Stand: …") with the date and time as its title.
+- **The footer** ends the panel's column: the legal bar of R-UI-226 with "Imprint" and "Privacy notice" while they have a text, each
+  opening its drawer, and "As of <date> <time>" ("Stand: 26.11.2026 21:39"), the time of the state to the minute without weekday and
+  seconds in the installation's form (the formatter's part `stamp`, R-UI-250), the full time as its title; it changes in place when the
+  state is read again. The owner, 2026-12-02: "Stand: jetzt sieht scheiße aus, schreibe Datum, Uhrzeit (ohne Wochentag, ohne Sekunde)
+  der letzten Aktualisierung".
 
 *Built on 2026-11-26 (W-35's P9):* [app.ts](../../web/src/bastion/app.ts), [app.routes.ts](../../web/src/bastion/app.routes.ts),
 [app.config.ts](../../web/src/bastion/app.config.ts), [state.ts](../../web/src/bastion/data/state.ts); the matchers of a package's
@@ -11337,7 +11369,7 @@ addresses moved to [package-matchers.ts](../../web/src/app/features/packages/pac
 Acceptance criteria:
 
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts), under a second): an old state shows the band, the footer the imprint
-  and "As of" and no privacy link without its text, the language link names the same address in German; a Bastion that is not ready
+  and "As of" with the state's date and time to the minute (its full time as the title) and no privacy link without its text, the language link names the same address in German; a Bastion that is not ready
   shows the sentence in place of the page; a fresh state shows the page and no band; the top bar draws the tower of `BASTION_MARK` and
   names "Bastion by Quader" in two untranslated lines (`R-UI-227 the top bar shows the Bastion's tower and the name Bastion by Quader,
   not Quader's wall`); a title ends in "Bastion by Quader" and the first paint says "Loading Bastion." in both languages
@@ -11607,7 +11639,9 @@ a slip for 2026: his example is that minute.)
 - **Seconds** ([Q-UI-1563](#q-ui-1563--seconds-stand-everywhere-but-on-the-usage-historys-five-minute-grid)): every time shows its
   seconds, also where the short forms of before dropped them (a fetched key ring, a replica's last heartbeat, a block's end, a queued
   malware scan, a grade's sentence, an upstream's limit, the clock time of a retry). The usage history's buckets and its chart's axis keep
-  hours and minutes: they lie five minutes apart.
+  hours and minutes: they lie five minutes apart. The Bastion's "As of" (R-UI-227) is the date and the time to the minute without the
+  weekday, the part `stamp` (`26.11.2026 21:39`, `2026-11-26 21:39`, `11/26/2026 9:39 PM`), its full time in its title (the owner,
+  2026-12-02: "ohne Wochentag, ohne Sekunde").
 - **The zone** ([Q-UI-1564](#q-ui-1564--the-zone-stands-where-it-stood-and-a-copied-report-keeps-iso-8601-with-its-zone)) is written
   where it was: the audit log's event (its **Time** and the title of a row's time, `zoned`, in UTC when the log is switched to UTC). The
   error notice's **Time** row (R-UI-216) is in the reader's form without a zone, and its **Copy report**, which is pasted into tickets,

@@ -145,12 +145,24 @@
       </article>
       {{- with .Legal}}
       <footer class="docs-footer">
-        <ul>
-          {{- range .}}
-          <li><a href="{{$.Base}}{{.Path}}">{{.Title}}</a></li>
-          {{- end}}
-        </ul>
+        <nav class="legal-bar" aria-label="Legal information">
+          <ul>
+            {{- range .}}
+            <li><a href="{{$.Base}}{{.Path}}" aria-haspopup="dialog"{{if and (eq $.Kind "legal") (eq $.Title .Title)}} aria-current="page"{{end}}>{{.Title}}</a></li>
+            {{- end}}
+          </ul>
+        </nav>
       </footer>
+      <dialog class="docs-drawer" aria-labelledby="docs-drawer-title">
+        <div class="docs-drawer-head">
+          <h2 id="docs-drawer-title" class="docs-drawer-title" tabindex="-1"></h2>
+          <button class="docs-drawer-close" type="button" aria-label="Close"><span class="icon" aria-hidden="true">close</span></button>
+        </div>
+        <div class="docs-drawer-body">
+          <div class="quader-loading docs-drawer-loading" role="status"><span class="quader-spinner" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><rect x="4" y="4" width="36" height="16" rx="1.5"></rect><rect x="44" y="4" width="16" height="16" rx="1.5"></rect><rect x="24" y="24" width="36" height="16" rx="1.5"></rect><rect x="44" y="44" width="16" height="16" rx="1.5"></rect><rect x="4" y="44" width="36" height="16" rx="1.5"></rect><rect x="4" y="24" width="16" height="16" rx="1.5"></rect></svg></span><span class="quader-loading-text">Loading the page.</span></div>
+          <div class="docs-article docs-drawer-text"></div>
+        </div>
+      </dialog>
       {{- end}}
     </div>
     {{- if .Headings}}

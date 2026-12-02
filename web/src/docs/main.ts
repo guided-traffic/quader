@@ -2,6 +2,7 @@
 // drawn, the rest once the document is parsed. No framework; every element it makes is built with textContent, as the site's
 // CSP requires Trusted Types for every script sink.
 import { wireCopyButtons } from './copy';
+import { wireLegal } from './legal';
 import { wireNav } from './nav';
 import { wireSearch } from './search';
 import { applyStoredTheme, currentTheme, labelToggle, toggleTheme, type ThemeStore } from './theme';
@@ -32,6 +33,7 @@ function ready(): void {
   wireToc(document, window);
   wireCopyButtons(document, navigator.clipboard);
   wireZoom(document);
+  wireLegal(document);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);

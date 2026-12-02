@@ -59,13 +59,14 @@
   - tabpanel "Files"
   - tabpanel "Signatures"
   - tabpanel "Details"
-  - list:
-    - listitem:
-      - link "Imprint":
-        - /url: /ui/en/legal/imprint
-    - listitem:
-      - link "Privacy notice":
-        - /url: /ui/en/legal/privacy
-    - listitem:
-      - text: As of
-      - time: <time>
+  - navigation "Legal information":
+    - list:
+      - listitem:
+        - link "Imprint":
+          - /url: /ui/en/legal/imprint
+      - listitem:
+        - link "Privacy notice":
+          - /url: /ui/en/legal/privacy
+  - paragraph:
+    - text: As of
+    - time: <time>

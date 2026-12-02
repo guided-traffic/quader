@@ -60,7 +60,7 @@ value, with its default: [Helm values › Chart quader-docs](../reference/helm-v
 | Address | Answer |
 |---|---|
 | `/`, `/<section>/`, `/<section>/<page>` | The home page, a section's index, a page |
-| `/imprint`, `/privacy` | Your texts of `legal.imprint` and `legal.privacy`, linked from every page's footer; without a text neither the page nor the link |
+| `/imprint`, `/privacy` | Your texts of `legal.imprint` and `legal.privacy`, linked from every page's footer, opened there in a panel from the right; without a text neither the page nor the link |
 | `/sitemap.xml`, `/robots.txt` | Every page for search engines, by the site's address (`site.url`, by default `https://<first host>/`) |
 | `/_/…` | Styles, script, fonts, the search index and the screenshots |
 | Any other address | The page "Page not found" in the site's layout |

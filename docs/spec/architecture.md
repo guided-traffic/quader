@@ -5630,8 +5630,9 @@ flowchart LR
   the bytes, never the client's address, a forwarded header, the agent or the referrer; net/http's own lines lose the peer's address.
 - **Legal texts from the deployment.** The chart's `legal.imprint` and `legal.privacy` (Markdown, at most 64 KiB each) are a ConfigMap,
   rendered at start under the README sanitizer, as the pages `/imprint` and `/privacy` in the site's layout and linked from every page's
-  footer; a first line `# Title` is the page's title. Without a text neither the page nor the link exists. The texts are the operator's,
-  in the operator's deployment, never in this repository (the product is white label, R-UI-225).
+  footer in the legal bar of R-UI-226, whose drawer the site's script fills with the page read from the site itself
+  ([legal.ts](../../web/src/docs/legal.ts)); a first line `# Title` is the page's title. Without a text neither the page nor the link
+  exists. The texts are the operator's, in the operator's deployment, never in this repository (the product is white label, R-UI-225).
 - **The chart** [deploy/helm/quader-docs](../../deploy/helm/quader-docs/values.yaml): a Deployment of 2 replicas spread over hosts, a PDB,
   a Service, an Ingress (HAProxy Ingress's backend TLS keys) and an optional HTTPRoute with a BackendTLSPolicy, a cert-manager Certificate
   of the Service's names, a NetworkPolicy with ingress rules only (ADR-154), the restricted Pod Security Standard with a read-only root,

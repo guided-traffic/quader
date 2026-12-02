@@ -267,8 +267,9 @@
     <unit id="legal.imprint">
       <notes>
         <note category="location">src/app/app.routes.ts:44</note>
-        <note category="location">src/app/features/legal/legal-page.ts:96</note>
-        <note category="location">src/app/shared/legal-footer.ts:21,23</note>
+        <note category="location">src/app/features/legal/legal-page.ts:62</note>
+        <note category="location">src/app/shared/legal-bar.ts:41,43</note>
+        <note category="location">src/app/shared/legal-bar.ts:127</note>
       </notes>
       <segment>
         <source>Imprint</source>
@@ -277,8 +278,9 @@
     <unit id="legal.privacy">
       <notes>
         <note category="location">src/app/app.routes.ts:52</note>
-        <note category="location">src/app/features/legal/legal-page.ts:97</note>
-        <note category="location">src/app/shared/legal-footer.ts:26,28</note>
+        <note category="location">src/app/features/legal/legal-page.ts:63</note>
+        <note category="location">src/app/shared/legal-bar.ts:53,55</note>
+        <note category="location">src/app/shared/legal-bar.ts:127</note>
       </notes>
       <segment>
         <source>Privacy notice</source>
@@ -14843,34 +14845,10 @@
     </unit>
     <unit id="legal.home">
       <notes>
-        <note category="location">src/app/features/legal/legal-page.ts:25,26</note>
+        <note category="location">src/app/features/legal/legal-page.ts:21,22</note>
       </notes>
       <segment>
         <source>Start page</source>
-      </segment>
-    </unit>
-    <unit id="legal.only-german">
-      <notes>
-        <note category="location">src/app/features/legal/legal-page.ts:40,41</note>
-      </notes>
-      <segment>
-        <source>This page is available in German only.</source>
-      </segment>
-    </unit>
-    <unit id="legal.only-english">
-      <notes>
-        <note category="location">src/app/features/legal/legal-page.ts:42,44</note>
-      </notes>
-      <segment>
-        <source>This page is available in English only.</source>
-      </segment>
-    </unit>
-    <unit id="legal.loading">
-      <notes>
-        <note category="location">src/app/features/legal/legal-page.ts:48,50</note>
-      </notes>
-      <segment>
-        <source>Loading the page.</source>
       </segment>
     </unit>
     <unit id="limits.builtin.unlimited.name">
@@ -54294,10 +54272,34 @@
     </unit>
     <unit id="legal.footer">
       <notes>
-        <note category="location">src/app/shared/legal-footer.ts:17,19</note>
+        <note category="location">src/app/shared/legal-bar.ts:31,33</note>
       </notes>
       <segment>
         <source>Legal information</source>
+      </segment>
+    </unit>
+    <unit id="legal.only-german">
+      <notes>
+        <note category="location">src/app/shared/legal-text.ts:21,22</note>
+      </notes>
+      <segment>
+        <source>This page is available in German only.</source>
+      </segment>
+    </unit>
+    <unit id="legal.only-english">
+      <notes>
+        <note category="location">src/app/shared/legal-text.ts:23,25</note>
+      </notes>
+      <segment>
+        <source>This page is available in English only.</source>
+      </segment>
+    </unit>
+    <unit id="legal.loading">
+      <notes>
+        <note category="location">src/app/shared/legal-text.ts:29,31</note>
+      </notes>
+      <segment>
+        <source>Loading the page.</source>
       </segment>
     </unit>
     <unit id="links.check.byte">
@@ -64680,7 +64682,7 @@
     </unit>
     <unit id="bastion.stale">
       <notes>
-        <note category="location">src/bastion/app.ts:105,106</note>
+        <note category="location">src/bastion/app.ts:104,105</note>
       </notes>
       <segment>
         <source>This information is from <ph id="0" equiv="INTERPOLATION" disp="{{ confirmedAt() | time }}"/>. Newer information is not available right now.</source>
@@ -64688,7 +64690,7 @@
     </unit>
     <unit id="bastion.not-ready.heading">
       <notes>
-        <note category="location">src/bastion/app.ts:128,129</note>
+        <note category="location">src/bastion/app.ts:127,128</note>
       </notes>
       <segment>
         <source>Not available right now</source>
@@ -64696,7 +64698,7 @@
     </unit>
     <unit id="bastion.not-ready.text">
       <notes>
-        <note category="location">src/bastion/app.ts:129,130</note>
+        <note category="location">src/bastion/app.ts:128,129</note>
       </notes>
       <segment>
         <source>This page is not available right now. Try again in a few minutes.</source>
@@ -64704,7 +64706,7 @@
     </unit>
     <unit id="bastion.not-ready.again">
       <notes>
-        <note category="location">src/bastion/app.ts:130,132</note>
+        <note category="location">src/bastion/app.ts:129,131</note>
       </notes>
       <segment>
         <source>The page tries again by itself.</source>
@@ -64712,7 +64714,7 @@
     </unit>
     <unit id="bastion.loading">
       <notes>
-        <note category="location">src/bastion/app.ts:135,136</note>
+        <note category="location">src/bastion/app.ts:134,135</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -64720,7 +64722,7 @@
     </unit>
     <unit id="bastion.as-of">
       <notes>
-        <note category="location">src/bastion/app.ts:155</note>
+        <note category="location">src/bastion/app.ts:145</note>
       </notes>
       <segment>
         <source>As of</source>

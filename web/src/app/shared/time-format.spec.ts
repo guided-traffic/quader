@@ -1,15 +1,15 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FACTORY_TIME_FORMAT, TIME_FORMATS, TimeFormat, formatTime, isTimeFormat, timeFormat } from './time-format';
+import { FACTORY_TIME_FORMAT, TIME_FORMATS, TimeFormat, TimePart, formatTime, isTimeFormat, timeFormat } from './time-format';
 import { timeFormatOptions } from './time-format-options';
 import { TimePipe } from './time-pipe';
 
 // The owner's example (2026-11-26, about 21:40 in Berlin): a Thursday.
 const AT = '2026-11-26T20:39:22Z';
 const BERLIN = 'Europe/Berlin';
-const en = (format: TimeFormat, part?: 'datetime' | 'date' | 'time' | 'zoned' | 'minutes'): string =>
+const en = (format: TimeFormat, part?: TimePart): string =>
   formatTime(AT, { format, part, zone: BERLIN, locale: 'en-US' });
-const de = (format: TimeFormat, part?: 'datetime' | 'date' | 'time' | 'zoned' | 'minutes'): string =>
+const de = (format: TimeFormat, part?: TimePart): string =>
   formatTime(AT, { format, part, zone: BERLIN, locale: 'de' });
 
 describe('R-UI-250 one formatter writes every time in the form the reader chose', () => {
@@ -42,6 +42,17 @@ describe('R-UI-250 one formatter writes every time in the form the reader chose'
     expect(en('dmy-weekday', 'time')).toBe('21:39:22');
     expect(en('mdy', 'time')).toBe('9:39:22 PM');
     expect(en('dmy-weekday', 'minutes')).toBe('21:39');
+  });
+
+  it('writes the date and the time to the minute without the weekday, in every form', () => {
+    expect(en('dmy-weekday', 'stamp')).toBe('26.11.2026 21:39');
+    expect(de('dmy-weekday', 'stamp')).toBe('26.11.2026 21:39');
+    expect(en('dmy', 'stamp')).toBe('26.11.2026 21:39');
+    expect(en('iso', 'stamp')).toBe('2026-11-26 21:39');
+    expect(en('dmy-slash', 'stamp')).toBe('26/11/2026 21:39');
+    expect(en('mdy', 'stamp')).toBe('11/26/2026 9:39 PM');
+    expect(en('locale', 'stamp').replace(/\s/g, ' ')).toBe('Nov 26, 2026, 9:39 PM');
+    expect(de('locale', 'stamp')).toBe('26.11.2026, 21:39');
   });
 
   it('writes midnight and noon in the American form as 12 AM and 12 PM', () => {
