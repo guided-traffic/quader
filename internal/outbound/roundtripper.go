@@ -33,6 +33,13 @@ func (rt *roundTripper) CloseIdleConnections() {
 func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := time.Now()
 	ctx := req.Context()
+	if rt.purpose == PurposeRemote {
+		// The loop mark (R-REPO-025): a request caused by one that came back to this installation is not sent.
+		if err := rt.f.hop.Refuse(ctx); err != nil {
+			(&record{rt: rt, req: req, start: start, endSpan: func(int, error) {}, call: callFrom(ctx)}).finish(0, 0, err)
+			return nil, err
+		}
+	}
 	out := req.Clone(ctx)
 	if rt.hop != nil {
 		hop := hopOf(req)

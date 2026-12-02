@@ -115,7 +115,10 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 		return failure{err: errs.E(errs.Unavailable, errs.CodeShuttingDown, "The replica is shutting down; retry.", errs.WithRetryAfter(time.Second))}
 	}
 	if ee, ok := errs.As(err); ok {
-		if ee.Code == errs.CodeUpstreamSecretUnavailable {
+		switch ee.Code {
+		case errs.CodeUpstreamSecretUnavailable, errs.CodeUpstreamLoop:
+			// Nothing was sent (the loop mark: the remote client refused a request caused by one that came back, R-REPO-025): the
+			// upstream did not fail, and the circuit does not count it.
 			return failure{err: ee}
 		}
 	}

@@ -411,7 +411,8 @@ type replicaOpts struct {
 	accounts repository.ConfiguredAccounts
 	// downloads sees the replica's downloads from the upstream (R-OPS-049); nil sees none.
 	downloads proxy.DownloadTracker
-	// hop is the installation's loop mark the replica's remote clients send (R-REPO-025); nil sends none.
+	// hop is the installation's loop mark (R-REPO-025): the replica's remote clients send it, and its engine and clients refuse a
+	// request that came back with it; nil sends and refuses none.
 	hop *hopmark.Self
 }
 
@@ -535,7 +536,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	po := proxy.Options{
 		Runner: r.db, Items: r.items, Blobs: r.blobs, Flights: flights, Negatives: cluster.NewNegativeStore(r.vk),
 		Lookups: r.vk, Changes: r.changes, Clients: clients, Caches: r.caches, Replicas: o.replicas,
-		Audit: r.rec, Config: pcfg, SafetyTTL: time.Minute, Metrics: r.reg, Log: quiet, Downloads: o.downloads,
+		Audit: r.rec, Config: pcfg, SafetyTTL: time.Minute, Metrics: r.reg, Log: quiet, Downloads: o.downloads, HopMark: o.hop,
 	}
 	if o.items != nil {
 		po.Items = o.items(r.items)

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // R-REPO-025: the loop mark of a remote's upstream requests. Unit tier, microseconds, no data.
@@ -21,16 +23,34 @@ func TestR_REPO_025_TheLoopMark(t *testing.T) {
 			t.Fatalf("Parse = %v", got)
 		}
 	})
-	t.Run("R-REPO-025 a request is a loop when it carries the own mark or more than MaxHops marks", func(t *testing.T) {
-		if !Loops([]Mark{b, a}, a) || Loops([]Mark{b}, a) || Loops(nil, a) {
-			t.Fatal("own mark")
-		}
+	t.Run("R-REPO-025 more than MaxHops marks are too many", func(t *testing.T) {
 		many := strings.Repeat("1.1 "+string(b)+", ", MaxHops+5)
-		if got := Parse([]string{many}); len(got) != MaxHops+1 || !Loops(got, a) {
-			t.Fatalf("%d marks, loop %v", len(got), Loops(got, a))
+		if got := Parse([]string{many}); len(got) != MaxHops+1 || !TooMany(got) {
+			t.Fatalf("%d marks, too many %v", len(got), TooMany(got))
 		}
-		if Loops(make([]Mark, MaxHops), "") {
-			t.Fatal("MaxHops marks are no loop")
+		if TooMany(make([]Mark, MaxHops)) {
+			t.Fatal("MaxHops marks are not too many")
+		}
+		if e := TooManyError(); e.Code != errs.CodeUpstreamLoop || e.Kind != errs.UpstreamFailed {
+			t.Fatalf("%v", e)
+		}
+	})
+	t.Run("R-REPO-025 Refuse refuses a request whose client request carries the own mark, and no other", func(t *testing.T) {
+		var s Self
+		s.Set(a)
+		back := WithReceived(context.Background(), []Mark{b, a})
+		if ee, ok := errs.As(s.Refuse(back)); !ok || ee.Code != errs.CodeUpstreamLoop || ee.Kind != errs.UpstreamFailed {
+			t.Fatalf("Refuse = %v", s.Refuse(back))
+		}
+		if err := s.Refuse(WithReceived(context.Background(), []Mark{b})); err != nil {
+			t.Fatalf("another installation's mark: %v", err)
+		}
+		if err := s.Refuse(context.Background()); err != nil {
+			t.Fatalf("no mark: %v", err)
+		}
+		var none *Self
+		if (&Self{}).Refuse(back) != nil || none.Refuse(back) != nil {
+			t.Fatal("refused without a mark of its own")
 		}
 	})
 	t.Run("R-REPO-025 an upstream request passes the received marks on before its own", func(t *testing.T) {

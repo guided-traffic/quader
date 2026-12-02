@@ -61,6 +61,8 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 		ClientFailures: clientFailures{a},
 		// Every download of an artifact's body from an upstream is reported to the process's tracker (R-OPS-049).
 		Downloads: ud.downloads(),
+		// A request that came back from a remote's upstream is not fetched again (R-REPO-025).
+		HopMark: &a.hop,
 	}
 	if in.vk != nil { // a nil *cluster.Valkey in the interface would not be nil
 		opts.Lookups = in.vk

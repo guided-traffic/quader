@@ -1030,8 +1030,9 @@ Middleware, outermost first:
 3. Request log and metrics. The route label is the ServeMux pattern or the format route name
    (R-ARCH-008), never the raw path. The dispatcher sets it to `Route.Name` as soon as the format's
    `Match` has resolved the route.
-   3b. The loop check of a client listener: a request whose `Via` carries the installation's own loop mark, or more than 8, is
-   answered `502 upstream_loop` before step 4 admits it ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025).
+   3b. The loop marks of a client listener: a request whose `Via` carries more than 8 is answered `502 upstream_loop` before step 4
+   admits it; the marks of every other request, the installation's own included, go on in its context, and the remote engine
+   refuses the own mark where the request would go upstream ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025).
 4. In-flight limit (`server.max_in_flight` on the default endpoint, the endpoint's `max_in_flight`
    on a further endpoint; client listeners only), then the replica's memory guard below, which
    every endpoint of the replica shares: `503` with `Retry-After: 1` and code `server_busy`.

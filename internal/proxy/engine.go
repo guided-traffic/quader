@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -76,6 +77,9 @@ type Options struct {
 	// Downloads sees every download of an artifact's body from an upstream (operations-and-observability.md R-OPS-049); nil sees none.
 	// The engines of one process share one tracker.
 	Downloads DownloadTracker
+	// HopMark is the installation's loop mark (repositories-and-proxy.md R-REPO-025): a request whose client request carries it
+	// came back from a remote's upstream, and its fetch is refused before it joins a flight; nil refuses none.
+	HopMark *hopmark.Self
 	// Detach strips what belongs to the request from the context of a fetch that
 	// outlives it, such as the request's memory ticket: a flight's memory is the
 	// flight's. Optional.

@@ -82,7 +82,7 @@ entry, so no fill exists without its event; a request that joined another reques
 | The first URL's host is the upstream's or an `extraHosts` entry, and an `https` upstream is never left for `http` | [upstream/client.go](../../internal/proxy/upstream/client.go) `Allowed` | `502 foreign_host_denied`, `502 insecure_redirect`; nothing is sent |
 | Redirects: at most `proxy.max_redirects` hops, none from `https` to `http`, each hop through the address policy and the TLS verification | [outbound/factory.go](../../internal/outbound/factory.go) `CheckRedirect` | `502 too_many_redirects`, `502 insecure_redirect`; a redirect may lead to any host the address policy admits, and the credential follows it only with `forwardAuthOnRedirect` ([egress.md](egress.md#which-hosts-receive-credentials)) |
 | The caller's `Authorization` is removed and the body is asked for without content coding | [fetch.go](../../internal/proxy/fetch.go) `request` | the client's hop policy alone adds the repository's credential; the caller's identity reaches the upstream log only |
-| Every request carries the installation's loop mark in `Via`, after the marks of the client request that caused it; the edge refuses a request that carries its own mark or more than 8 | [roundtripper.go](../../internal/outbound/roundtripper.go), [chain.go](../../internal/httpserver/chain.go) `RefuseLoops`, [hopmark.go](../../internal/hopmark/hopmark.go) | a remote whose `url` leads back to the installation, directly or through other installations, ends at its second hop with `502 upstream_loop` and costs one refused request, not a slot held until the read timeout (`TestR_REPO_025_ARemoteWhoseUpstreamIsItsOwnRouteEndsAtTheSecondHop`); the mark is a hash of the incarnation and names nothing an upstream could look up ([H-2511](#h-2511--a-loop-through-a-hop-that-drops-via-ends-only-at-the-timeouts), [H-2512](#h-2512--a-caller-can-hand-a-fetch-the-mark-of-the-installation-it-goes-to)) |
+| Every request carries the installation's loop mark in `Via`, after the marks of the client request that caused it; the edge refuses more than 8 marks, and a request that carries the own mark is refused where it would go upstream again: before a fetch joins a flight, and before the remote client sends anything | [roundtripper.go](../../internal/outbound/roundtripper.go), [chain.go](../../internal/httpserver/chain.go) `RefuseLoops`, [flight.go](../../internal/proxy/flight.go) `collapse`, [hopmark.go](../../internal/hopmark/hopmark.go) `Self.Refuse` | a remote whose `url` leads back to a remote of the installation, directly or through other installations, ends at its second hop with `502 upstream_loop` and costs one refused request, not a slot held until the read timeout; a remote whose `url` is a local repository of the installation is served (`TestR_REPO_025_TheLoopMark`); the mark is a hash of the incarnation and names nothing an upstream could look up ([H-2511](#h-2511--a-loop-through-a-hop-that-drops-via-ends-only-at-the-timeouts), [H-2512](#h-2512--a-caller-can-hand-a-fetch-the-mark-of-the-installation-it-goes-to)) |
 | One retry, 250 ms later, of a connection failure that happened before a request byte was written; no other retry inside a request | [fetch.go](../../internal/proxy/fetch.go) `send`, [classify.go](../../internal/proxy/classify.go) `retryable` | |
 
 **How long a fetch can run.** The clients of remote repositories have no overall timeout ([outbound/factory.go](../../internal/outbound/factory.go)
@@ -473,7 +473,8 @@ host before the create, in the line that names where the credential goes.
 ### H-2511 · A loop through a hop that drops `Via` ends only at the timeouts
 
 Component: the loop mark of [R-REPO-025](../spec/repositories-and-proxy.md#r-repo-025--remote-request-path)
-([hopmark.go](../../internal/hopmark/hopmark.go), [chain.go](../../internal/httpserver/chain.go) `RefuseLoops`).
+([hopmark.go](../../internal/hopmark/hopmark.go), [chain.go](../../internal/httpserver/chain.go) `RefuseLoops`,
+[flight.go](../../internal/proxy/flight.go) `collapse`).
 
 Subject: the fetch slots and the request slots of the replicas a loop passes, and the client of its first miss.
 
@@ -493,6 +494,7 @@ Subject: the other callers of the same flight, and the circuit of the remote.
 
 Live today. The marks of the request that leads a flight are passed on, and a mark is a pseudonym, not a proof: a caller who knows the
 mark of the installation a remote fetches from (its operator, or a party that sees that installation's requests) can send it in its
-own request; the upstream installation then answers the fetch `502 upstream_loop`, which every request joined to the flight gets, and
-the circuit counts it as a failure. That is the reach of [H-583](#h-583--a-caller-who-may-populate-can-open-the-circuit-of-a-remote-for-every-caller),
+own request; when the remote's `url` names a remote of that installation, it answers the fetch `502 upstream_loop`, which every
+request joined to the flight gets, and the circuit counts it as a failure. A caller who sends the mark of the installation it calls
+only has its own fetch refused, before it joins a flight. That is the reach of [H-583](#h-583--a-caller-who-may-populate-can-open-the-circuit-of-a-remote-for-every-caller),
 by a second path; the caller gains no read and no write.

@@ -236,6 +236,8 @@ func (b *mirrorHostBuilder) buildEngine() error {
 			Limits: part[downloadLimitsArea](a.parts).engine,
 			// The fills of the worker are downloads from upstreams too: a pass's, a queue row's, the image database's (R-OPS-049).
 			Downloads: part[upstreamDownloadsArea](a.parts).downloads(),
+			// A request that came back from a remote's upstream is not fetched again (R-REPO-025).
+			HopMark: &a.hop,
 		}
 		if b.in.vk != nil { // a nil *cluster.Valkey in the interface would not be nil
 			opts.Lookups = b.in.vk

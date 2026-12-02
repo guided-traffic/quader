@@ -1,8 +1,11 @@
 // Package hopmark is the loop mark of the requests Quader sends to the upstream of a remote repository
 // (repositories-and-proxy.md R-REPO-025): every such request carries a Via entry that names the installation, after the
-// marks of the client request that caused it, and the edge refuses a request whose Via names this installation or more
-// installations than [MaxHops]. A remote whose url is the installation itself, directly or through other installations,
-// so ends at its second hop with an answer instead of at a timeout.
+// marks of the client request that caused it. A request that carries the installation's own mark left it for a remote's
+// upstream: a local repository serves it, and where it would go upstream again it is refused with 502 upstream_loop
+// ([Self.Refuse]: before a remote's fetch joins a flight, and before any upstream request it would cause is sent). The edge
+// refuses a request that names more installations than [MaxHops]. A remote whose url leads back to a remote of the
+// installation, directly or through other installations, so ends at its second hop with an answer instead of at a timeout,
+// and a remote whose url is a local repository of the installation serves.
 //
 // The mark is a pseudonym derived from the installation's incarnation (system_state, R-ARCH-030): every replica of one
 // installation sends and recognises the same mark, a copy restored elsewhere gets a new incarnation and a mark of its own,
@@ -13,8 +16,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"strconv"
 	"strings"
 	"sync/atomic"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // Header is the field the mark travels in (RFC 9110 section 7.6.3: Via is how a request's intermediaries are named and
@@ -72,18 +78,14 @@ func Parse(values []string) []Mark {
 	return out
 }
 
-// Loops reports whether a request that carries marks is a loop for the installation whose mark is own: own is among them, or
-// they name more than MaxHops installations.
-func Loops(marks []Mark, own Mark) bool {
-	if len(marks) > MaxHops {
-		return true
-	}
-	for _, m := range marks {
-		if own != "" && m == own {
-			return true
-		}
-	}
-	return false
+// TooMany reports whether marks name more installations than MaxHops: the edge refuses such a request, the bound of a loop
+// through other installations.
+func TooMany(marks []Mark) bool { return len(marks) > MaxHops }
+
+// TooManyError is the edge's answer to a request whose marks are TooMany.
+func TooManyError() *errs.Error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamLoop, "The request passed more than "+strconv.Itoa(MaxHops)+
+		" installations: the urls of remote repositories lead in a circle through other installations.")
 }
 
 // Value is the Via value of an outbound request: the marks the client request carried and own last.
@@ -116,6 +118,23 @@ func (s *Self) Get() Mark {
 		return *p
 	}
 	return ""
+}
+
+// Refuse returns 502 upstream_loop when the client request of ctx carries the installation's own mark (WithReceived): it left
+// this installation for a remote's upstream and came back, and what it asks would go upstream again. Nil for any other
+// request, before Set and on a nil Self.
+func (s *Self) Refuse(ctx context.Context) error {
+	own := s.Get()
+	if own == "" {
+		return nil
+	}
+	for _, m := range Received(ctx) {
+		if m == own {
+			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamLoop, "The request came back to a remote repository of the installation "+
+				"that sent it: the url of a remote repository leads back to this installation, directly or through other installations.")
+		}
+	}
+	return nil
 }
 
 type ctxKey struct{}

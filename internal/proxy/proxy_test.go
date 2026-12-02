@@ -402,6 +402,8 @@ func TestClassification(t *testing.T) {
 			"refused":     {errors.New("dial tcp: connection refused"), errs.CodeUpstreamUnreachable, true},
 			"deadline":    {context.DeadlineExceeded, errs.CodeUpstreamTimeout, true},
 			"secret":      {errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable, "x"), errs.CodeUpstreamSecretUnavailable, false},
+			// R-REPO-025: the remote client did not send a request whose client request came back (wrapped as http.Client wraps it).
+			"loop":        {&url.Error{Op: "Get", URL: "https://up.example/x", Err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamLoop, "x")}, errs.CodeUpstreamLoop, false},
 			"cancelled":   {context.Canceled, errs.CodeShuttingDown, false},
 			"unreachable": {errors.New("boom"), errs.CodeUpstreamUnreachable, true},
 		} {

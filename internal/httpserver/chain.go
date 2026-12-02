@@ -48,7 +48,7 @@ type EndpointEvents interface {
 //  1. panic recovery
 //  2. trace context and request ID
 //  3. request log and metrics
-//     (3b. the loop check of a remote's own requests, Chain.HopMark)
+//     (3b. the loop marks of a remote's requests, Chain.HopMarks)
 //  4. in-flight limit and memory guard
 //  5. client address and base URL
 //     (5b. the Bastion interface: recognition and marking, Chain.Bastion)
@@ -94,10 +94,10 @@ type Chain struct {
 	// (ShedInFlight, ShedMemorySlots, ShedHeap, ShedKernel).
 	OnShed func(reason string)
 
-	// HopMark is the installation's loop mark (repositories-and-proxy.md R-REPO-025): a request whose Via names it, or more
-	// installations than hopmark.MaxHops, came back from a remote's upstream and is refused before stage 4 admits it; the marks
-	// of every other request travel on in its context to the upstream requests it causes. Nil checks nothing.
-	HopMark *hopmark.Self
+	// HopMarks reads the loop marks of a request's Via (repositories-and-proxy.md R-REPO-025, RefuseLoops): more installations
+	// than hopmark.MaxHops are refused before stage 4 admits the request, and the marks of every other request travel on in its
+	// context. False reads none.
+	HopMarks bool
 
 	// Resolver is stage 5. Annotate, if set, receives the resolved information so
 	// the request log can record the client address.
@@ -161,7 +161,9 @@ func (c Chain) Handler() http.Handler {
 	}
 	h = c.addrStage(h)
 	h = c.inflightStage(h)
-	h = RefuseLoops(c.HopMark)(h)
+	if c.HopMarks {
+		h = RefuseLoops(h)
+	}
 	if c.AccessLog != nil {
 		h = c.AccessLog(h)
 	}
@@ -309,30 +311,22 @@ func (c Chain) inflightStage(next http.Handler) http.Handler {
 	})
 }
 
-// RefuseLoops is the loop check of the chain (R-REPO-025): it answers 502 upstream_loop to a request whose Via carries the
-// installation's own mark, or more marks than hopmark.MaxHops, and puts the marks of every other request into its context
-// (hopmark.WithReceived). A request without a mark costs one look at its Via; nil or a Self without a mark checks nothing.
-func RefuseLoops(self *hopmark.Self) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		if self == nil {
-			return next
-		}
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			own := self.Get()
-			marks := hopmark.Parse(r.Header.Values(hopmark.Header))
-			if own == "" || len(marks) == 0 {
-				next.ServeHTTP(w, r)
-				return
-			}
-			if hopmark.Loops(marks, own) {
-				Problem(w, r, errs.E(errs.UpstreamFailed, errs.CodeUpstreamLoop,
-					"The request came back to the installation that sent it: the url of a remote repository names this installation, "+
-						"directly or through other installations."))
-				return
-			}
+// RefuseLoops is the loop stage of the chain (R-REPO-025): it answers 502 upstream_loop to a request whose Via names more
+// installations than hopmark.MaxHops and puts the marks of every other request into its context (hopmark.WithReceived). The
+// installation's own mark is no refusal here: a local repository serves such a request, and the remote engine and the remote
+// clients refuse it where it would go upstream again (hopmark.Self.Refuse). A request without a mark costs one look at its Via.
+func RefuseLoops(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		marks := hopmark.Parse(r.Header.Values(hopmark.Header))
+		switch {
+		case len(marks) == 0:
+			next.ServeHTTP(w, r)
+		case hopmark.TooMany(marks):
+			Problem(w, r, hopmark.TooManyError())
+		default:
 			next.ServeHTTP(w, r.WithContext(hopmark.WithReceived(r.Context(), marks)))
-		})
-	}
+		}
+	})
 }
 
 // shed answers 503 server_busy with Retry-After: 1; a client retries, through

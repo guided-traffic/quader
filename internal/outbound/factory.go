@@ -101,8 +101,9 @@ func WithDialOverride(to map[string]string) Option {
 }
 
 // WithHopMark makes every request of the clients of purpose remote carry the installation's loop mark in Via, after the marks
-// of the client request in its context (hopmark, repositories-and-proxy.md R-REPO-025), so that the installation refuses the
-// request when a remote's upstream leads back to it. Nil, or a Self without a mark, sends none.
+// of the client request in its context (hopmark, repositories-and-proxy.md R-REPO-025), and refuses to send one whose client
+// request carries that mark already: it came back from a remote's upstream, and this request would go upstream again. Nil, or a
+// Self without a mark, sends and refuses none.
 func WithHopMark(s *hopmark.Self) Option { return func(f *Factory) { f.hop = s } }
 
 // Factory builds the outbound clients of the process.

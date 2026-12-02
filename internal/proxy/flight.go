@@ -231,7 +231,15 @@ func (e *Engine) awaitOrLeave(ctx context.Context, fl *flight, deadline time.Tim
 // serve: it joins the flight of the replica, or leads one. It returns when the
 // flight has ended and its result is the request's answer, or earlier when the
 // refresh timeout ends or the client goes.
+//
+// A request whose client request came back from a remote's upstream (the installation's own loop mark, R-REPO-025) is refused
+// here, before it joins a flight: it may be the inner request of the very flight it would join, which waits for its answer, so
+// joining would end only at the read timeout. Every fetch of an artifact, a document and a background fill passes here; a stored
+// copy was served before, and nothing of the refusal reaches the circuit or the negative cache.
 func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flightResult, waitEnd) {
+	if err := e.o.HopMark.Refuse(ctx); err != nil {
+		return flightResult{err: err}, endDone
+	}
 	f := cluster.NewFlightKey(rq.Remote.id, rq.Path, rq.Variant)
 	key := f.String()
 	var deadline time.Time

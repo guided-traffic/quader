@@ -2961,21 +2961,34 @@ execute these steps in order:
   the upstream, with the upstream credentials of R-REPO-033.
 - **The loop mark.** Every request of a remote to its upstream (fetch, revalidation, search, discovery, token service, upstream
   test) carries `Via: 1.1 quader-<16 hex>`, the installation's pseudonym (a hash of its incarnation, `internal/hopmark`), after
-  the marks of the client request that caused it. The edge refuses a request that carries the installation's own mark, or more
-  than 8 marks, with `502 upstream_loop` before it admits it ([architecture.md](architecture.md) R-ARCH-005, stage 3b). A remote
-  whose `url` is the installation itself, or leads back to it through other installations, so ends at its second hop: its
-  client gets the remote's `502 upstream_error` instead of waiting for the read timeout while the inner request waits for the
-  outer one's flight. No `url` is refused for naming the installation: its host names are not all known to it, and the mark
-  also finds a loop through another installation.
+  the marks of the client request that caused it. A loop is a request that comes back to a *remote* repository of the
+  installation, which would go upstream again; one that comes back to a local repository is served. So the own mark is refused
+  with `502 upstream_loop` where a request would go upstream: by the remote engine before a fetch joins a flight (step 10), and
+  by the remote client before any other upstream request is sent; a stored copy is still served, and nothing of it reaches the
+  circuit or the negative cache. A virtual repository takes a remote member's `upstream_loop` as any member's failure. The edge
+  refuses only more than 8 marks, the bound of a loop through other installations ([architecture.md](architecture.md)
+  R-ARCH-005, stage 3b). A remote whose `url` leads back to a remote of the installation, directly or through other
+  installations, so ends at its second hop instead of at the read timeout, which is where the inner request would wait for the
+  outer one's flight. No `url` is refused for naming the installation: its host names are not all known to it, and a remote
+  whose upstream is a local repository of the same installation is a valid setup.
 
 ```mermaid
 sequenceDiagram
   participant C as Client
-  participant Q as Installation (remote R)
-  C->>Q: GET /api/npm/p/R/x
-  Q->>Q: GET x, Via: 1.1 quader-ab12… (R's url is Q itself)
-  Q-->>Q: 502 upstream_loop (own mark, refused at the edge)
-  Q-->>C: 502 upstream_error
+  participant E as Edge of Q
+  participant R as Remote R of Q
+  participant L as Local L of Q
+  C->>E: GET R/x
+  E->>R: no mark
+  R->>E: GET x, Via: 1.1 quader-ab12… (R's url is Q)
+  alt the url names L
+    E->>L: own mark passed on
+    L-->>R: 200, R stores and serves x
+  else the url names R itself
+    E->>R: own mark passed on
+    R-->>E: 502 upstream_loop, before the flight
+    R-->>C: 502 upstream_error
+  end
 ```
 - Fetched content is committed through the upload pipeline of [storage.md](storage.md) (spool,
   hashing, deduplication, R-STOR-004 and R-STOR-005). Artifacts become items of R (with the item's

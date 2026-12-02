@@ -11,22 +11,24 @@ import (
 	"github.com/guided-traffic/quader/internal/hopmark"
 )
 
-// R-REPO-025: the chain refuses a request that carries the installation's own loop mark, before stage 4 admits it, and passes
-// the marks of every other request on in its context. Unit tier, milliseconds, no data.
-func TestR_REPO_025_TheChainRefusesARequestThatCameBack(t *testing.T) {
+// R-REPO-025: the chain refuses a request that names more installations than hopmark.MaxHops, before stage 4 admits it, and
+// passes the marks of every other request on in its context, the installation's own mark included: a local repository serves
+// such a request, and only the remote engine refuses it. Unit tier, milliseconds, no data.
+func TestR_REPO_025_TheChainPassesTheLoopMarksOn(t *testing.T) {
 	own, other := hopmark.Of("this"), hopmark.Of("another")
-	var self hopmark.Self
-	self.Set(own)
 	var seen []hopmark.Mark
 	reached := 0
-	h := Chain{
-		Router: newTestRouter("GET /x", func(_ http.ResponseWriter, r *http.Request) {
-			reached++
-			seen = hopmark.Received(r.Context())
-		}),
-		HopMark: &self, MaxInFlight: 1,
-	}.Handler()
-	do := func(via ...string) *httptest.ResponseRecorder {
+	chain := func(marks bool) http.Handler {
+		return Chain{
+			Router: newTestRouter("GET /x", func(_ http.ResponseWriter, r *http.Request) {
+				reached++
+				seen = hopmark.Received(r.Context())
+			}),
+			HopMarks: marks, MaxInFlight: 1,
+		}.Handler()
+	}
+	h := chain(true)
+	do := func(h http.Handler, via ...string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, "/x", nil)
 		for _, v := range via {
@@ -36,37 +38,28 @@ func TestR_REPO_025_TheChainRefusesARequestThatCameBack(t *testing.T) {
 		return rec
 	}
 
-	t.Run("R-REPO-025 a request with the own mark is answered 502 upstream_loop and reaches no handler", func(t *testing.T) {
+	t.Run("R-REPO-025 more than MaxHops installations are answered 502 upstream_loop and reach no handler", func(t *testing.T) {
 		reached = 0
-		rec := do("1.1 ingress", "1.1 "+string(other)+", 1.1 "+string(own))
+		rec := do(h, strings.Repeat("1.1 "+string(other)+", ", hopmark.MaxHops+1))
 		if rec.Code != http.StatusBadGateway || problemOf(t, rec).Code != errs.CodeUpstreamLoop || reached != 0 {
 			t.Fatalf("%d %s, handler reached %d times", rec.Code, rec.Body, reached)
 		}
 	})
-	t.Run("R-REPO-025 more than MaxHops installations are a loop as well", func(t *testing.T) {
+	t.Run("R-REPO-025 the own mark and another installation's are passed on to the handler", func(t *testing.T) {
 		reached = 0
-		if rec := do(strings.Repeat("1.1 "+string(other)+", ", hopmark.MaxHops+1)); rec.Code != http.StatusBadGateway || reached != 0 {
-			t.Fatalf("%d", rec.Code)
-		}
-	})
-	t.Run("R-REPO-025 another installation's mark is passed on to the upstream requests the request causes", func(t *testing.T) {
-		reached = 0
-		if rec := do("1.1 ingress, 1.1 " + string(other)); rec.Code != http.StatusOK || reached != 1 || !slices.Equal(seen, []hopmark.Mark{other}) {
+		rec := do(h, "1.1 ingress", "1.1 "+string(other)+", 1.1 "+string(own))
+		if rec.Code != http.StatusOK || reached != 1 || !slices.Equal(seen, []hopmark.Mark{other, own}) {
 			t.Fatalf("%d, seen %v", rec.Code, seen)
 		}
-		if rec := do(); rec.Code != http.StatusOK || reached != 2 || seen != nil {
+		if rec := do(h); rec.Code != http.StatusOK || reached != 2 || seen != nil {
 			t.Fatalf("%d, seen %v", rec.Code, seen)
 		}
 	})
-	t.Run("R-REPO-025 a replica that has not read its incarnation refuses nothing", func(t *testing.T) {
-		var none hopmark.Self
-		rec := httptest.NewRecorder()
-		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		r.Header.Set("Via", "1.1 "+string(own))
-		passed := false
-		RefuseLoops(&none)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { passed = true })).ServeHTTP(rec, r)
-		if !passed {
-			t.Fatal("refused without a mark of its own")
+	t.Run("R-REPO-025 a chain without HopMarks reads no mark", func(t *testing.T) {
+		reached = 0
+		rec := do(chain(false), strings.Repeat("1.1 "+string(other)+", ", hopmark.MaxHops+1))
+		if rec.Code != http.StatusOK || reached != 1 || seen != nil {
+			t.Fatalf("%d, seen %v", rec.Code, seen)
 		}
 	})
 }

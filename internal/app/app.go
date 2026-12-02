@@ -123,7 +123,8 @@ type App struct {
 	health    *health.Health
 	startedAt time.Time
 	// hop is the installation's loop mark, set from the incarnation once system_state is read (setSystemFacts): the remote
-	// clients send it and the client endpoints refuse a request that carries it (R-REPO-025).
+	// clients send it, and the remote engine and the remote clients refuse a request that carries it where it would go upstream
+	// again (R-REPO-025).
 	hop hopmark.Self
 
 	ops    *httpserver.Server
