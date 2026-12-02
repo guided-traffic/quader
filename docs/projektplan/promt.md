@@ -1171,6 +1171,19 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     - On the merged tree: the gates with `make test`, integration areas `limits`, `authz`, `ansiblevirtual`.
       `TestE1_12`'s case "an epoch the database never reached answers 412 quickly" took 599 ms against its 500 ms while four
       builders and a `make test` ran beside it; alone it passed, and CI's shards passed it on the released tree.
+    - Invisible reordering characters (the bidirectional controls) are refused in a path, a project's or a person's display
+      name and a token's description; one shared check, `internal/bidi`.
+    - 18, an upgrade of the libraries that render READMEs and documentation renders them again everywhere: the cache key
+      carries the libraries' versions from the build information, no constant is raised by hand any more.
+    - Four open items of the check: a remote whose upstream leads back to the installation ends at the second hop (`502
+      upstream_loop`, the loop mark of `internal/hopmark`); a fetch whose callers all left before it got a slot is given up;
+      callers without a credential from one IPv6 /64 share one rate-limit budget on the management API and an endpoint; a
+      Bastion keeps serving nothing of a repository the main installation disabled, also after it loses the main
+      installation. The gap of a cut-off Bastion is H-2520 (two builders had both taken H-2513).
+    - The linear-time tests of the Ansible docs converter failed under load again (8.3 to 10.9 against a bound of 8 at
+      four times the input): they now compare an eighth of the input with the whole, alternating the runs, bound 24
+      (linear 8, quadratic 64; a quadratic probe measured 70.6).
+    - On the merged tree: the gates with `make test`, integration areas `proxy`, `bastion`, `mirror`.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
