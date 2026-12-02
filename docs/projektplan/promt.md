@@ -1221,7 +1221,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       Visibility is a column; npm, Ansible and ClamAV show our own box icon with the hint until their logos are cleared (ClamAV's
       terms were never read). Approved after the preview.
     - The installation's imprint and privacy notice, and the documentation site's, are ConfigMaps of the Flux repository read
-      through `valuesFrom`; all three cite § 5 DDG and § 18 Abs. 2 MStV.
+      through `valuesFrom`; all three cite § 5 DDG and § 18 Abs. 2 MStV. The owner read the texts on 2026-12-02:
+      "Datenschutztexte habe ich gegen gelesen."
     - The support note (his words: "Das brauchen wir auch bei Quader (nicht Bastion, nicht die Docs)", "Auf keinen Fall brechen
       wir zwischen Impressum und Datenschutzhinweise um. Mir wäre es lieb, wenn alles auf einer Zeile steht. Wenn das nicht geht
       wird aber zwischen der Werbung und Impressum umgebrochen", "Jeder muss die kleine Werbung ertragen"): "Professional support
