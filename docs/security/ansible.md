@@ -38,7 +38,8 @@ keeps are bounded, and the reader ends with the context's deadline. The archive 
 `FILES.json` lists every file with its digest and no file of the archive is missing from it or unlisted. `meta/runtime.yml` is decoded into a node tree and
 walked for one scalar: an anchor, an alias, a tag, a merge key or more than 1,000 nodes ignore the field, and nothing of it is ever decoded into Go
 values. A refusal is a failed import task the client prints and stores nothing; a publish that fails before the inspection (a missing credential, a wrong
-`sha256`, a body over the limit) is an HTTP error.
+`sha256`, a body over the limit) is an HTTP error; a declared `sha256` that is not 64 hexadecimal digits is refused before the raw body is read, so the
+mismatch answer echoes hexadecimal digits only.
 
 **Symbolic links** ([Q-ANS-91](../spec/formats/ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed)).
 `ansible-galaxy collection build` writes a symbolic link for a file or directory that stays inside the collection, and collections on the public Galaxy

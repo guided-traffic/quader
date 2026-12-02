@@ -379,7 +379,8 @@ query parameter `sha256`) for a scripted publish with `curl --data-binary`, with
 
 1. **Framing.** The handler reads the parts in either order (the client sends `sha256` first, the documentation shows `file` first),
    streams the `file` part into the spool without buffering it (R-ARCH-014) and bounds the preamble as the NuGet push does. A missing
-   part is 400 `invalid_request`. The part `sha256` is compared with the digest of the spooled bytes **before the archive is
+   part is 400 `invalid_request`, and so is a `sha256` (part or query parameter) that is not 64 hexadecimal digits, refused as soon as it
+   is read and before the raw body is read, so no answer repeats a client's text. The part `sha256` is compared with the digest of the spooled bytes **before the archive is
    inspected**: a mismatch is 400 `sha256_mismatch` and nothing is stored. Without the part the upload is accepted (a plain `PUT`
    has none). ansible-core sends the `file` part base64-encoded with `Content-Transfer-Encoding: base64`, in lines of 76 characters
    ([Q-ANS-53](#q-ans-53--a-file-part-with-content-transfer-encoding-base64-is-decoded-while-it-is-spooled)), so the handler decodes such a part while it spools it; the digest, the size limits and the stored archive are those of the decoded

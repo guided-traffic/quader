@@ -130,6 +130,43 @@ func TestR_ANS_008_ARawBodyIsTheArchive(t *testing.T) {
 	}
 }
 
+// unread fails the test that reads it: a body the handler must refuse before it reads a byte.
+type unread struct{ t *testing.T }
+
+func (u unread) Read([]byte) (int, error) {
+	u.t.Error("the body was read")
+	return 0, io.EOF
+}
+
+// TestR_ANS_008_ARawBodysDigestIsCheckedBeforeTheBodyIsRead: the sha256 query parameter of a raw-body publish is 64 hexadecimal digits or
+// the publish is refused before a byte of the archive is read, and the answer does not repeat what the client sent.
+func TestR_ANS_008_ARawBodysDigestIsCheckedBeforeTheBodyIsRead(t *testing.T) {
+	h := newHost(t)
+	for name, digest := range map[string]string{
+		"markup":          "%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+		"63 digits":       strings.Repeat("a", 63),
+		"65 digits":       strings.Repeat("a", 65),
+		"not hexadecimal": strings.Repeat("g", 64),
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := h.Serve(context.Background(), http.MethodPost, "v3/artifacts/collections/", unread{t}, false,
+				func(r *http.Request) {
+					r.URL.RawQuery = "sha256=" + digest
+					r.Header.Set("Content-Type", "application/octet-stream")
+				})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Code != http.StatusBadRequest || errorCode(t, r) != "invalid_request" {
+				t.Fatalf("status %d: %s", r.Code, r.Body.String())
+			}
+			if strings.Contains(r.Body.String(), "script") || strings.Contains(r.Body.String(), strings.Repeat("a", 63)) || strings.Contains(r.Body.String(), "gggg") {
+				t.Errorf("the answer repeats the client's text: %s", r.Body.String())
+			}
+		})
+	}
+}
+
 func TestR_ANS_008_AWrongDigestStoresNothing(t *testing.T) {
 	h := newHost(t)
 	r, err := publish(h, collectiontest.Build(collectionSpec("1.0.0")), true, strings.Repeat("0", 64))

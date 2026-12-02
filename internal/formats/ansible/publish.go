@@ -112,17 +112,22 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 // readPublish reads the body of a publish into the spool (R-ANS-008 step 1). The body is a multipart/form-data of the parts file (the
 // archive) and sha256 (its hex digest), in either order: the client sends sha256 first, the documentation shows file first. Any other
 // body is the archive itself, for a scripted publish with curl, with the digest optionally in the query. declared is the digest the
-// client sent, lower case, or "".
+// client sent, lower case, or "". A declared digest that is not 64 hexadecimal digits is refused as soon as it is read, before the
+// archive when it comes first, so the mismatch answer only ever echoes hexadecimal digits.
 func (f *Format) readPublish(ctx context.Context, rq *formats.Request, rep *replica) (sp formats.Spooled, declared string, err error) {
 	opts := formats.IngestOptions{MediaType: archiveMediaType, MaxSize: int64(rep.cfg.MaxArchiveBytes)}
 	mt, params, perr := mime.ParseMediaType(rq.Header.Get("Content-Type"))
 	if perr != nil || mt != "multipart/form-data" {
+		declared = strings.ToLower(rq.URL.Query().Get("sha256"))
+		if declared != "" && !isHexDigest(declared) {
+			return nil, "", invalidRequest("The query parameter sha256 of the publish is not 64 hexadecimal digits.")
+		}
 		opts.Length = rq.ContentLength
 		sp, err = rq.Host.Ingest().Spool(ctx, rq, rq.Body, opts)
 		if err != nil {
 			return nil, "", ioError(err)
 		}
-		return sp, strings.ToLower(rq.URL.Query().Get("sha256")), nil
+		return sp, declared, nil
 	}
 	boundary := params["boundary"]
 	if boundary == "" {
@@ -155,7 +160,9 @@ func (f *Format) readPublish(ctx context.Context, rq *formats.Request, rep *repl
 			if err != nil || len(b) > maxDigestPart {
 				return nil, "", invalidRequest("The part sha256 of the publish is not a hexadecimal digest.")
 			}
-			declared = strings.ToLower(strings.TrimSpace(string(b)))
+			if declared = strings.ToLower(strings.TrimSpace(string(b))); declared != "" && !isHexDigest(declared) {
+				return nil, "", invalidRequest("The part sha256 of the publish is not 64 hexadecimal digits.")
+			}
 		default:
 			if _, err := io.Copy(io.Discard, io.LimitReader(part, 1<<16)); err != nil {
 				return nil, "", invalidRequest("The multipart body of a publish is malformed.", errs.WithCause(err))
@@ -164,9 +171,6 @@ func (f *Format) readPublish(ctx context.Context, rq *formats.Request, rep *repl
 	}
 	if sp == nil {
 		return nil, "", invalidRequest("The publish has no part named file; the archive is sent as multipart/form-data with the parts file and sha256.")
-	}
-	if declared != "" && !isHexDigest(declared) {
-		return nil, "", invalidRequest("The part sha256 of the publish is not 64 hexadecimal digits.")
 	}
 	return sp, declared, nil
 }
