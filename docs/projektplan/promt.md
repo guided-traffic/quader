@@ -1376,7 +1376,9 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
 - **Done, on the stack for the next landing:** Docs C2 (Formats: 26,400 → 5,956 words, one page per format), Docs C3 (Security and
   compliance: 5,779 words, the two signature pages merged, the six malware alerts in the runbook), Docs C4 (Administer, access: 29,705 →
   5,639 words), the leftovers package (H-404 closed by migration 00165: project and repository keys `COLLATE "C"`; three doc sweeps),
-  the policy editor's hint for `annotate` corrected (it has no effect; npm tags and deprecation need `deploy`), H-2459 (167 other
+  the policy editor's hint for `annotate` corrected (it has no effect; npm tags and deprecation need `deploy`; correction of
+  2026-12-02: that commit stayed on its branch and never reached `main`, it landed on 2026-12-02 as "the policy editor says that the
+  action annotate is reserved for file properties and has no effect yet …"), H-2459 (167 other
   indexed text columns keep the database's collation; `packages.name` would change the package list's order: **the owner's decision,
   on the design list**), **LHF-2, the last of the ten** (all 9 rows: H-1600, H-2348, H-1249 closed; H-298, H-2291 with the new alert
   `QuaderBastionCallersPooled`, H-544, H-2338, H-971, H-1861 narrowed). Running: Docs C5, Docs C8. Next: C6 (Bastion), C7 (Install).
@@ -1393,7 +1395,8 @@ LHF-3), LHF-2 (after LHF-1); then C1 to C8; D5 last, after the owner's two facts
   white-label repository. His imprint cites § 5 TMG and § 55 Abs. 2 RStV, replaced by § 5 DDG (2024) and § 18 Abs. 2 MStV (2020); his
   site has no privacy notice, so the docs site's is written to what the container does. Brief `.dev/briefs/docs-d5.md`; started 07:10.
 - **Landed at 07:2x, 31 commits:** LHF-2 (the last of the ten), Docs C2 to C8, the leftovers package (H-404 closed by migration
-  00165, H-2459, three doc sweeps), the `annotate` hint, the re-taken shots with their masks, the NG0955 fixture. Gates on the stack: the
+  00165, H-2459, three doc sweeps), the `annotate` hint (correction of 2026-12-02: it was not among them and had not reached `main`;
+  it landed on 2026-12-02), the re-taken shots with their masks, the NG0955 fixture. Gates on the stack: the
   thirteen, chart, archtest, ui-states, the shots' freshness check over every screen behind a shot (83 passed), and **every integration
   area** (70 areas, 69 ok; the 70th fixed and green alone). The one red, `ansiblevirtual` `TestR_ANS_022_ARoleIdNamesItsMember…`, was red on main too: `a25e89f17`
   (LHF-3) made a served role ID a member tag (8 hex digits of a hash of the row id) and left the area's test expecting the member's
@@ -16977,6 +16980,11 @@ three released and on his installation, the last one tests and manual (run recor
   never landed: `worktree-agent-a135bce1ea0ac051f`, the clients-first test of the mirror, and
   `worktree-agent-aa6a3feeee93a6b37`, the slow npm publish test of F-105). Nine worktrees are locked by another session of
   2026-11-18 that still runs and were left alone.
+  On 2026-12-02 the owner said: "Bitte auch die lokalen Branches entfernen wenn nicht mehr benötigt". 56 local branches were deleted
+  after a check against `main` and archived first in the local bundle `.dev/branch-archive-2026-12-02.bundle`; four of them held proof
+  tests of the open gaps H-2513 to H-2516, which are not on `main` and can be restored from the bundle. The `annotate` hint's fix of
+  2026-11-29 was on the local branch `worktree-agent-aff360bf08ced15db` only; it landed on 2026-12-02, and that branch was archived in
+  `.dev/branch-archive-2026-12-02-annotate.bundle` and deleted. The origin branches still need his word.
 
 ## 12 · To test and to refactor
 
