@@ -49,8 +49,10 @@ func TestR_OCI_005_ARegistryTokenGivesNothingOnARepositoryCreatedAgainUnderItsNa
 		return e.st.Number(`SELECT count(*) FROM repositories WHERE key = 'docker-local'`) == 0
 	})
 	body, _ := json.Marshal(map[string]any{"key": "docker-local", "class": "local", "format": "oci"})
-	if a := e.send("default", req{method: "POST", auth: bearer(e.admin), path: "/api/v1/projects/web/repositories", body: body,
-		header: map[string]string{"Content-Type": "application/json"}}); a.Code != http.StatusCreated {
+	if a := e.send("default", req{
+		method: "POST", auth: bearer(e.admin), path: "/api/v1/projects/web/repositories", body: body,
+		header: map[string]string{"Content-Type": "application/json"},
+	}); a.Code != http.StatusCreated {
 		t.Fatalf("create again: %d %s", a.Code, a.Body.String())
 	}
 	testenv.WaitFor(t, "the new repository on the replica", 15*time.Second, func() bool {
