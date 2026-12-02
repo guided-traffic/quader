@@ -116,8 +116,8 @@ describe('authGuard and an ended session (R-UI-004)', () => {
     expect(store.state()).toBe('anonymous');
   });
 
-  it('R-UI-004 a session that ends during use leaves one calm line in place of the screen and its dialogs, behind the dialog and, focused, after "Not now"', async () => {
-    const { fixture, root, router } = await render('/projects/web/repositories', true, () => undefined);
+  it('R-UI-004 a session that ends during use leaves an empty page behind the dialog, and, without public content, one calm line, focused, after "Not now"', async () => {
+    const { fixture, root, router } = await render('/projects/web/repositories', false, () => undefined);
     expect(root.querySelector('main router-outlet')).toBeTruthy();
     expect(root.querySelector('main quader-signed-out')).toBeNull();
     TestBed.inject(QuaderDialog).open(ScreenDialog);
@@ -128,9 +128,10 @@ describe('authGuard and an ended session (R-UI-004)', () => {
     const button = (scope: ParentNode, text: string): HTMLButtonElement | undefined =>
       [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text);
     await waitUntil(fixture, () => button(document, 'Not now') !== undefined, 'the dialog of the ended session');
-    // Behind the dialog the screen is gone with its data, and no technical failure stands in its place.
+    // Behind the dialog the screen is gone with its data, and nothing stands in its place: neither a technical failure nor the calm
+    // line, which would say what the dialog says (the owner, 2026-12-02).
     const calm = (): HTMLElement | null => root.querySelector('main quader-signed-out');
-    expect(calm()?.textContent).toContain('You are signed out.');
+    expect(calm()).toBeNull();
     expect(root.querySelector('main [data-testid="error-notice"]')).toBeNull();
     expect(root.querySelector('main router-outlet')).toBeNull();
     // The screen's dialog closed with the screen; the session's dialog is the one left.
@@ -148,5 +149,41 @@ describe('authGuard and an ended session (R-UI-004)', () => {
     expect(router.url).toBe('/login?returnTo=%2Fprojects%2Fweb%2Frepositories');
     expect(calm()).toBeNull();
     expect(root.querySelector('main h1')?.textContent).toContain('Sign in');
+  });
+  it('R-UI-004 with public content the dialog of a session that ended during use continues without signing in, on the same screen as a visitor', async () => {
+    const { fixture, root, router } = await render('/projects/web/repositories', true, () => undefined);
+    endedCookie(TestBed.inject(SessionApi) as FakeSessionApi);
+    TestBed.inject(SessionStore).markEnded();
+    const button = (text: string): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('quader-session-dialog button')].find((b) => b.textContent?.trim() === text);
+    await waitUntil(fixture, () => button('Continue without signing in') !== undefined, 'the dialog of the ended session');
+    expect(button('Not now')).toBeUndefined();
+    expect(root.querySelector('main quader-signed-out')).toBeNull();
+    expect(root.querySelector('main router-outlet')).toBeNull();
+    button('Continue without signing in')!.click();
+    await settle(fixture);
+    expect(document.querySelector('quader-session-dialog')).toBeNull();
+    expect(TestBed.inject(SessionStore).state()).toBe('anonymous');
+    expect(router.url).toBe('/projects/web/repositories');
+    expect(root.querySelector('main router-outlet')).toBeTruthy();
+    expect(root.querySelector('main quader-signed-out')).toBeNull();
+    expect(root.querySelector('header.topbar')?.textContent).toContain('Sign in');
+    // What had the focus went with the screen: it is on the main region.
+    expect(document.activeElement).toBe(root.querySelector('main'));
+  });
+
+  it('R-UI-004 with public content a screen only a signed-in caller has gives way to the start page of the visitor', async () => {
+    const { fixture, router } = await render('/admin/users', true, () => undefined);
+    endedCookie(TestBed.inject(SessionApi) as FakeSessionApi);
+    TestBed.inject(SessionStore).markEnded();
+    const button = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('quader-session-dialog button')].find(
+        (b) => b.textContent?.trim() === 'Continue without signing in',
+      );
+    await waitUntil(fixture, () => button() !== undefined, 'the dialog of the ended session');
+    button()!.click();
+    await settle(fixture);
+    expect(TestBed.inject(SessionStore).state()).toBe('anonymous');
+    expect(router.url).toBe('/projects');
   });
 });

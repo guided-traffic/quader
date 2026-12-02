@@ -8,7 +8,15 @@ import { DraftStore } from './drafts';
 export interface SessionDialogData {
   /** `ended`: the session is gone. `reauth`: the action needs a recent sign-in (R-AUTH-011). */
   readonly kind: 'ended' | 'reauth';
+  /**
+   * `ended` only: the installation shows public content to visitors (R-UI-057). The dialog's other way is then "Continue without
+   * signing in", into the public part, as on the sign-in screen (Q-UI-712); without it "Not now".
+   */
+  readonly publicContent?: boolean;
 }
+
+/** The dialog's result when its **Sign in again** closed it: the page navigates to the sign-in screen. */
+export const SIGN_IN = 'sign-in';
 
 /**
  * The two session dialogs of R-UI-004 and R-UI-042. Both lead to the sign-in screen with the
@@ -38,7 +46,11 @@ export interface SessionDialogData {
         </button>
       }
       <!-- <<< M1 ui-b -->
-      <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@session.later">Not now</button>
+      @if (data.kind === 'ended' && data.publicContent) {
+        <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@login.anonymous">Continue without signing in</button>
+      } @else {
+        <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@session.later">Not now</button>
+      }
       <button class="btn btn-confirm" type="button" (click)="signIn()" i18n="@@session.sign-in-again">
         Sign in again
       </button>
@@ -60,7 +72,7 @@ export class SessionDialog {
 
   protected signIn(): void {
     const returnTo = this.router.url;
-    this.ref.close();
+    this.ref.close(SIGN_IN);
     void this.router.navigate(['/login'], {
       queryParams: this.data.kind === 'reauth' ? { returnTo, reauth: 1 } : { returnTo },
     });

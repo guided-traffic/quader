@@ -310,9 +310,14 @@
         <quader-loading class="quader-boot" size="page" [style.animation-delay.ms]="bootDelay" i18n="@@shell.loading">Loading Quader.</quader-loading>
       }
       @if (shell() && signedOut()) {
-        <!-- The session ended during use (R-UI-004): one calm line in place of the screen, which is gone with its data and its reads;
-             the sign-in screen and the screen after it come back through the outlet. -->
-        <quader-signed-out />
+        <!-- The session ended during use (R-UI-004): the screen is gone with its data and its reads; behind the dialog the page is
+             empty. With public content the dialog's "Continue without signing in" loads the visitor's session (the spinner) and the
+             screen comes back through the outlet; without it "Not now" leaves one calm line in place of the screen. -->
+        @if (becomingVisitor()) {
+          <quader-loading size="page" i18n="@@shell.loading">Loading Quader.</quader-loading>
+        } @else if (!endedDialogOpen()) {
+          <quader-signed-out />
+        }
       } @else {
         <router-outlet />
       }

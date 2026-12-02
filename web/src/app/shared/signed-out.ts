@@ -2,8 +2,9 @@ import { Component, ElementRef, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
 /**
- * What a screen shows in place of its content once the session has ended during use (R-UI-004): one calm line, behind the dialog
- * "Your session has ended" and after its "Not now", never the screen's data or the technical failure of its reads. **Sign in again**
+ * What a screen shows in place of its content once the session has ended during use (R-UI-004): one calm line after the dialog
+ * "Your session has ended" was closed with "Not now" (behind the dialog the page is empty, since the line would repeat it), never
+ * the screen's data or the technical failure of its reads. **Sign in again**
  * does what the dialog's does: the sign-in screen, then back to this address, where the screen loads again. After "Not now" the focus
  * is on it, since what had the focus went with the screen.
  */

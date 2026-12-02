@@ -99,18 +99,18 @@ export const routes: Routes = [
       {
         path: 'security',
         canActivate: [capabilityGuard(SECURITY_DASHBOARD_CAPABILITY)],
-        data: { crumbs: [area.securityAudit] satisfies CrumbSpec[] },
+        data: { crumbs: [area.securityAudit] satisfies CrumbSpec[], sessionOnly: true },
         loadChildren: () => import('./features/vulnerabilities/security.routes').then((m) => m.SECURITY_ROUTES),
       },
       // <<< T-9 security dashboard
       {
         path: 'profile',
-        data: { crumbs: [{ label: $localize`:@@route.profile.title:Profile`, link: true }] satisfies CrumbSpec[] },
+        data: { crumbs: [{ label: $localize`:@@route.profile.title:Profile`, link: true }] satisfies CrumbSpec[], sessionOnly: true },
         loadChildren: () => import('./features/profile/profile.routes').then((m) => m.PROFILE_ROUTES),
       },
       {
         path: 'admin',
-        data: { crumbs: [area.admin] satisfies CrumbSpec[] },
+        data: { crumbs: [area.admin] satisfies CrumbSpec[], sessionOnly: true },
         children: [
           // The admin area starts at the dashboard (Q-OPS-175), else at the first entry of its side bar the caller may use (Q-UI-1043).
           { path: '', pathMatch: 'full', canActivate: [adminHomeGuard], children: [] },

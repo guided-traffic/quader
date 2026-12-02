@@ -3,6 +3,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -25,6 +26,7 @@ import {
 } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ApiError } from './api/problem';
+import { LoginApi } from './api/login-api';
 import { Breadcrumbs } from './core/breadcrumbs';
 import { FocusOnNavigation } from './core/focus-on-navigation';
 import { helpFor } from './core/help-topics';
@@ -115,6 +117,7 @@ export class App {
   protected readonly yourWork = YOUR_WORK_SECTION;
   protected readonly recentGroup = 'recent';
   private readonly router = inject(Router);
+  private readonly login = inject(LoginApi);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
@@ -190,11 +193,19 @@ export class App {
     { value: 'dark', label: $localize`:@@shell.theme.dark:Dark`, icon: 'dark_mode' },
   ];
   /**
-   * The session ended during use (R-UI-004): the screen gives way to the calm line, behind the dialog and after its "Not now", so a
-   * screen left alone no longer shows what the session could read. Set once the dialog is open, which has taken the drafts of the open
-   * editors for "Copy draft as JSON"; cleared when the session is loaded again.
+   * The session ended during use (R-UI-004): the screen and its data are gone, so a screen left alone no longer shows what the session
+   * could read. Set once the dialog is open, which has taken the drafts of the open editors for "Copy draft as JSON"; cleared when the
+   * session is loaded again.
    */
   protected readonly signedOut = signal(false);
+  /**
+   * The dialog "Your session has ended" is open: behind it the page stays empty, since the calm line would say what the dialog says
+   * (the owner, 2026-12-02: "Zweimal der Erneut anmelden Button?"). The line comes after "Not now", or at once when the dialog's code
+   * could not be loaded.
+   */
+  protected readonly endedDialogOpen = signal(false);
+  /** "Continue without signing in" of the dialog: the visitor's session loads, with the spinner in the empty page (R-UI-217). */
+  protected readonly becomingVisitor = signal(false);
   /** The session's failed read, kept while it is read again, so its notice stays in place and counts (R-UI-216). */
   protected readonly loadFailure = computed(() => {
     const state = this.session.state();
@@ -232,7 +243,12 @@ export class App {
     });
     effect(() => {
       if (this.session.ended()) untracked(() => void this.openSessionDialog('ended'));
-      else untracked(() => this.signedOut.set(false));
+      else
+        untracked(() => {
+          this.signedOut.set(false);
+          this.endedDialogOpen.set(false);
+          this.becomingVisitor.set(false);
+        });
     });
     effect(() => {
       if (this.session.reauthRequired()) untracked(() => void this.openSessionDialog('reauth'));
@@ -245,16 +261,30 @@ export class App {
    */
   private async openSessionDialog(kind: 'ended' | 'reauth'): Promise<void> {
     try {
-      const [{ QuaderDialog }, { SessionDialog }] = await Promise.all([import('./shared/ui/dialog'), import('./shared/session-dialog')]);
+      const [{ QuaderDialog }, { SessionDialog, SIGN_IN }, publicContent] = await Promise.all([
+        import('./shared/ui/dialog'),
+        import('./shared/session-dialog'),
+        kind === 'ended' ? this.publicContent() : Promise.resolve(false),
+      ]);
       if (this.destroyRef.destroyed) return;
       const dialog = this.injector.get(QuaderDialog);
       if (kind === 'ended') {
-        const ended = dialog.open(SessionDialog, { data: { kind }, disableClose: true });
+        const ended = dialog.open(SessionDialog, { data: { kind, publicContent }, disableClose: true });
+        this.endedDialogOpen.set(true);
         // Opened first, so that it took the drafts of an editor in another dialog; what the others show belongs to the ended session.
         dialog.closeOthers(ended);
-        // What had the focus went with the screen: after "Not now" it is on the calm line's Sign in again (its own Sign in again
-        // navigates away).
-        void ended.closed.forEach(() => this.signedOutLine()?.focus());
+        // With public content the other way leads into the public part as a visitor (the owner, 2026-12-02); without it "Not now"
+        // puts the calm line in the empty page, and the focus, which went with the screen, on its Sign in again. The dialog's own
+        // Sign in again navigates away, so the line does not appear for the moment before the sign-in screen.
+        void ended.closed.forEach((result) => {
+          if (result === SIGN_IN || this.destroyRef.destroyed) return;
+          if (publicContent) {
+            void this.continueAsVisitor();
+            return;
+          }
+          this.endedDialogOpen.set(false);
+          afterNextRender(() => this.signedOutLine()?.focus(), { injector: this.injector });
+        });
         return;
       }
       const ref = dialog.open(SessionDialog, { data: { kind } });
@@ -264,6 +294,42 @@ export class App {
       // After the dialog took the drafts, and also when its code could not be loaded: the screen's data does not stay.
       if (kind === 'ended' && !this.destroyRef.destroyed && this.session.ended()) this.signedOut.set(true);
     }
+  }
+
+  /** Whether the installation shows public content to visitors (R-UI-057); a failed read counts as none, the calm line then stands. */
+  private async publicContent(): Promise<boolean> {
+    try {
+      return (await this.login.options()).publicContent;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * "Continue without signing in" after the session ended during use (the owner, 2026-12-02: "Wenn man die Sitzung nicht verlängert
+   * und es einen public Teil gibt, finde ich, sollte es dahin weiter gehen."). The tab loads the visitor's session (Q-UI-713: the
+   * dialog has told the caller, so the ended session's cookie makes a visitor) and the screen comes back as a visitor sees it; a
+   * screen only a signed-in caller has (route data `sessionOnly`: the admin area, the profile, the security dashboard) gives way to
+   * the start page. The focus goes to the main region, since what had it went with the screen.
+   */
+  private async continueAsVisitor(): Promise<void> {
+    this.becomingVisitor.set(true);
+    if (this.screenNeedsSession()) {
+      // The guard of the start page loads the visitor's session.
+      await this.router.navigateByUrl('/');
+    } else {
+      await this.session.load();
+    }
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(() => this.main().nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** Whether a route of the active screen is one only a signed-in caller has (route data `sessionOnly`). */
+  private screenNeedsSession(): boolean {
+    for (let r: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root; r; r = r.firstChild) {
+      if (r.data['sessionOnly']) return true;
+    }
+    return false;
   }
 
   /** Skip link target: moves focus to the main heading, or to the main region without one. */

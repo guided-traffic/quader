@@ -4326,7 +4326,9 @@ The flow and its security properties are owned by
   | Where | What it shows or does |
   |---|---|
   | a read that answered so | no error notice: the dialog is the one message |
-  | the page, behind the dialog and after "Not now" | one calm line, "You are signed out." with **Sign in again** (the dialog's), in place of the screen and its breadcrumbs; the screen and its data are gone, so a screen left alone no longer shows what the session could read; after "Not now" the focus is on that **Sign in again** |
+  | the page, behind the dialog | empty: the screen, its breadcrumbs and its data are gone, so a screen left alone no longer shows what the session could read; no line repeats the dialog (the owner, 2026-12-02, at the line that stood behind it: "Zweimal der Erneut anmelden Button? Zweimal der Hinweis, dass wir nun abgemeldet sind?") |
+  | the dialog's other button, without public content | "Not now"; after it one calm line, "You are signed out." with **Sign in again** (the dialog's), in place of the screen; the focus is on that **Sign in again**. The dialog's own **Sign in again** goes to the sign-in screen without showing the line first |
+  | the dialog's other button, with public content (`publicContent` of `GET /api/v1/auth/login-options`, read as the dialog opens; a failed read counts as none) | "Continue without signing in", as on the sign-in screen (Q-UI-712): it leads into the public part as a visitor (the owner, 2026-12-02: "Aber es gibt doch auch einen public Teil von Quader. Wenn man die Sitzung nicht verlängert und es einen public Teil gibt, finde ich, sollte es dahin weiter gehen."). The empty page shows the spinner while the visitor's session loads (R-UI-217); then the same screen comes back as a visitor sees it, or, on a screen only a signed-in caller has (the admin area, the profile, the security dashboard: route data `sessionOnly`), the start page. No calm line; the focus is on the main region |
   | every other open dialog | closed without a result once the session's dialog has taken the editors' drafts: what it shows is data of the ended session |
   | the views' automatic refresh (R-UI-213) | paused; after the sign-in the page loads again by itself |
   | every other failure (403, 5xx, no answer, another 401) | its notice with every fact (R-UI-216) |
@@ -4371,12 +4373,19 @@ Acceptance criteria:
   request sent after the answer of the first `whoami` carries the session cookie. The same browser without the cookie opens **Guides** directly.
   Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [login.spec.ts](../../web/src/app/features/login/login.spec.ts),
   [session-store.spec.ts](../../web/src/app/core/session-store.spec.ts).
-- With System status open, a session that ends shows the dialog over the calm line and no error notice, a dialog the page had open
-  closes, the line stays after "Not now" with the focus on its **Sign in again**, no read goes out while it is ended, and **Sign in
-  again** opens `/login?returnTo=<route>`. Tests (Vitest, about 0.6 s together):
-  [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [error-notice.spec.ts](../../web/src/app/shared/error-notice.spec.ts),
+- With System status open on an installation without public content, a session that ends shows the dialog over an empty page, without
+  the calm line and without an error notice, a dialog the page had open closes, the line comes after "Not now" with the focus on its
+  **Sign in again**, no read goes out while it is ended, and **Sign in again** opens `/login?returnTo=<route>`. Tests (Vitest, about
+  0.6 s together): [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [error-notice.spec.ts](../../web/src/app/shared/error-notice.spec.ts),
   [live-refresh.spec.ts](../../web/src/app/core/live-refresh.spec.ts), [interceptors.spec.ts](../../web/src/app/core/http/interceptors.spec.ts);
   the render walks `session-ended-system` (English and German) and `session-ended-dialog` ([session-end.ts](../../web/e2e/renders/session-end.ts)).
+- With public content, the dialog of a session that ends during use offers "Continue without signing in" and no "Not now"; it closes
+  into the same screen as a visitor (a repository of a public project, at its address, with **Sign in** in the top bar), and from System
+  status into the visitor's start page, `/projects`; no calm line stands at any moment, and the focus is on the main region. Tests:
+  [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts) (the same screen, and the start page from `/admin/users`); the render
+  walks `session-ended-visitor` (System status, English and German) and `session-ended-visitor-same` (a repository of the public
+  project) ([session-end.ts](../../web/e2e/renders/session-end.ts)), which take the browser's cookies away for the visitor instead of
+  signing out at the server.
 - Signing out in tab A shows `/logged-out` in tab B within two seconds.
 - With one provider, auto-redirect on, nothing public and `rp_initiated_logout` false,
   signing out lands on `/ui/{locale}/logged-out` and stays there. The browser sends no request to

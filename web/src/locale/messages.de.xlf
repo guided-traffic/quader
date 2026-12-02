@@ -253,6 +253,7 @@
     <unit id="shell.loading">
       <notes>
         <note category="location">src/app/app.html:310,312</note>
+        <note category="location">src/app/app.html:317,318</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
@@ -567,7 +568,7 @@
     </unit>
     <unit id="shell.theme.system">
       <notes>
-        <note category="location">src/app/app.ts:188</note>
+        <note category="location">src/app/app.ts:191</note>
       </notes>
       <segment>
         <source>Follow the system</source>
@@ -576,7 +577,7 @@
     </unit>
     <unit id="shell.theme.light">
       <notes>
-        <note category="location">src/app/app.ts:189</note>
+        <note category="location">src/app/app.ts:192</note>
       </notes>
       <segment>
         <source>Light</source>
@@ -585,7 +586,7 @@
     </unit>
     <unit id="shell.theme.dark">
       <notes>
-        <note category="location">src/app/app.ts:190</note>
+        <note category="location">src/app/app.ts:193</note>
       </notes>
       <segment>
         <source>Dark</source>
@@ -19627,6 +19628,7 @@
     <unit id="login.anonymous">
       <notes>
         <note category="location">src/app/features/login/login.ts:135,137</note>
+        <note category="location">src/app/shared/session-dialog.ts:50,52</note>
       </notes>
       <segment>
         <source>Continue without signing in</source>
@@ -62282,7 +62284,7 @@
     </unit>
     <unit id="session.ended.title">
       <notes>
-        <note category="location">src/app/shared/session-dialog.ts:23,24</note>
+        <note category="location">src/app/shared/session-dialog.ts:31,32</note>
       </notes>
       <segment>
         <source>Your session has ended</source>
@@ -62291,7 +62293,7 @@
     </unit>
     <unit id="session.ended.text">
       <notes>
-        <note category="location">src/app/shared/session-dialog.ts:25,27</note>
+        <note category="location">src/app/shared/session-dialog.ts:33,35</note>
       </notes>
       <segment>
         <source> You were signed out. Sign in again to continue where you left off. </source>
@@ -62300,7 +62302,7 @@
     </unit>
     <unit id="session.reauth.title">
       <notes>
-        <note category="location">src/app/shared/session-dialog.ts:28,29</note>
+        <note category="location">src/app/shared/session-dialog.ts:36,37</note>
       </notes>
       <segment>
         <source>Confirm it is you</source>
@@ -62309,7 +62311,7 @@
     </unit>
     <unit id="session.reauth.text">
       <notes>
-        <note category="location">src/app/shared/session-dialog.ts:30,33</note>
+        <note category="location">src/app/shared/session-dialog.ts:38,41</note>
       </notes>
       <segment>
         <source> This action needs a recent sign-in. Sign in again, then repeat the action. </source>
@@ -62318,7 +62320,7 @@
     </unit>
     <unit id="session.copy-draft">
       <notes>
-        <note category="location">src/app/shared/session-dialog.ts:37,39</note>
+        <note category="location">src/app/shared/session-dialog.ts:45,47</note>
       </notes>
       <segment>
         <source> Copy draft as JSON </source>
@@ -62327,7 +62329,7 @@
     </unit>
     <unit id="session.later">
       <notes>
-        <note category="location">src/app/shared/session-dialog.ts:41,42</note>
+        <note category="location">src/app/shared/session-dialog.ts:52,54</note>
       </notes>
       <segment>
         <source>Not now</source>
@@ -62336,8 +62338,8 @@
     </unit>
     <unit id="session.sign-in-again">
       <notes>
-        <note category="location">src/app/shared/session-dialog.ts:43,46</note>
-        <note category="location">src/app/shared/signed-out.ts:15,18</note>
+        <note category="location">src/app/shared/session-dialog.ts:55,58</note>
+        <note category="location">src/app/shared/signed-out.ts:16,19</note>
       </notes>
       <segment>
         <source> Sign in again </source>
@@ -63157,7 +63159,7 @@
     </unit>
     <unit id="session.signed-out">
       <notes>
-        <note category="location">src/app/shared/signed-out.ts:13,14</note>
+        <note category="location">src/app/shared/signed-out.ts:14,15</note>
       </notes>
       <segment>
         <source>You are signed out.</source>
