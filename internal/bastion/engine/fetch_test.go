@@ -394,7 +394,10 @@ func TestR_BAS_022_AWarmCacheServesAFullReaderWithoutARequestAndReportsTheDownlo
 	}
 }
 
-func TestR_BAS_022_ACallerWithoutAnAnswerCostsOneCollapsedCheckAndNoBytes(t *testing.T) {
+// TestR_BAS_022_ACallerWithoutAnAnswerCostsOneCollapsedConditionalRequestAndNoBytes: ten concurrent reads of a cached artifact by
+// a caller without a shape answer cost one conditional request, answered 304; its marking teaches the shape, and the nine waiters
+// are served from the cache without a request of their own (Q-BAS-544).
+func TestR_BAS_022_ACallerWithoutAnAnswerCostsOneCollapsedConditionalRequestAndNoBytes(t *testing.T) {
 	s := newSiteHarness(t, options{})
 	s.site.artifacts[tgz] = payload(2000)
 	if w := s.get(tgz, "Authorization", bearer(s.full)); w.Code != 200 {
@@ -416,11 +419,11 @@ func TestR_BAS_022_ACallerWithoutAnAnswerCostsOneCollapsedCheckAndNoBytes(t *tes
 	}
 	wg.Wait()
 	reqs := s.main.requests()[before:]
-	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindCheck {
+	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindConditional {
 		t.Fatalf("%+v", reqs)
 	}
-	if reqs[0].Check.Credential == nil || *reqs[0].Check.Credential != other || len(reqs[0].Check.Repositories) != 1 || reqs[0].Check.Repositories[0] != "web/npm-all" || reqs[0].Check.ClientAddress != "203.0.113.7" {
-		t.Fatalf("%+v", reqs[0].Check)
+	if reqs[0].Header.Get("Authorization") != bearer(other) || reqs[0].INM == "" || reqs[0].Addr != "203.0.113.7" {
+		t.Fatalf("%+v", reqs[0])
 	}
 	if counterValue(t, s.harness, "requests", metrics.ClassArtifact, metrics.ResultHit) != 10 {
 		t.Log("hits:", counterValue(t, s.harness, "requests", metrics.ClassArtifact, metrics.ResultHit), "checked:", counterValue(t, s.harness, "requests", metrics.ClassArtifact, metrics.ResultChecked))
@@ -439,7 +442,7 @@ func TestR_BAS_022_ACallerReachingTheCheckAfterAnEarlierCheckEndedSendsNoSecond(
 	}
 	before := s.main.count()
 	q := &rq{e: s.e, r: httptest.NewRequest(http.MethodGet, tgz, nil), cred: credential{token: tok, key: credentialKey(tok)}, repo: "web/npm-all", addr: "203.0.113.7", clientText: "203.0.113.7"}
-	shape, _, done := s.e.checkShape(q, "", "")
+	shape, done := s.e.checkShape(q)
 	if done || shape == nil || shape.Read != iface.ReadFull {
 		t.Fatalf("the stored answers did not answer the late caller: done=%v shape=%+v", done, shape)
 	}
@@ -478,8 +481,8 @@ func TestR_BAS_022_APartialReaderCostsOneConditionalRequestPerTarballAnsweredByA
 			}
 		}
 	}
-	if checks != 1 || cond != len(paths) {
-		t.Fatalf("checks %d conditional %d, want 1 and %d", checks, cond, len(paths))
+	if checks != 0 || cond != len(paths) {
+		t.Fatalf("checks %d conditional %d, want none and %d", checks, cond, len(paths))
 	}
 	// the tarball outside @acme/*: the main installation's 404 is replayed and not kept, as the 404 of a plain
 	// fetch is not kept (Q-BAS-124)
@@ -517,6 +520,7 @@ func TestR_BAS_022_ANoneAnswerRefusesWithoutARequest(t *testing.T) {
 	if w := s.get(tgz, "Authorization", bearer(s.none)); w.Code != http.StatusNotFound {
 		t.Fatalf("%d", w.Code)
 	}
+	s.e.wg.Wait() // the refusal carries no shape: the check in the background learns none (Q-BAS-544)
 	before := s.main.count()
 	for i := 0; i < 5; i++ {
 		w := s.get(tgz, "Authorization", bearer(s.none))

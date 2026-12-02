@@ -123,6 +123,9 @@ func TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot(t *testing
 			}()
 			e.ServeHTTP(w, r)
 		}()
+		// What the request left in the background (the check that learns a refused caller's shape, Q-BAS-544) holds its own
+		// slot until it ends.
+		e.(*engine).wg.Wait()
 		if n := inFlight(); n != 0 {
 			t.Fatalf("%s: %v slots are still in use after the request", name, n)
 		}
@@ -138,7 +141,7 @@ func TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot(t *testing
 
 	expect("a miss that streams", call("miss", http.MethodGet, cold, auth(full)...), 200)
 	expect("a hit", call("hit", http.MethodGet, cold, auth(full)...), 200)
-	expect("a partial reader of a cached artifact (a check and a 304)", call("partial reader", http.MethodGet, cold, auth(part)...), 200)
+	expect("a partial reader of a cached artifact (a 304)", call("partial reader", http.MethodGet, cold, auth(part)...), 200)
 	clk.advance(2 * time.Second) // past artifact_revalidate_after
 	expect("a conditional request answered 304", call("304", http.MethodGet, cold, auth(full)...), 200)
 	expect("a miss for the bytes that vanish", call("gone miss", http.MethodGet, gone, auth(full)...), 200)

@@ -13,6 +13,18 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 )
 
+// absentPath is a name no reader finds: a full reader's 404 is marked absent and kept as a negative entry (R-BAS-024).
+const absentPath = "/api/npm/web/npm-all/no-such-package"
+
+// warmNegative keeps the negative entry of absentPath. A caller without a shape answer that reads it is asked the check
+// before the entry is replayed: since Q-BAS-544 the one read that asks the check in the foreground.
+func warmNegative(t *testing.T, s *siteHarness) {
+	t.Helper()
+	if w := s.get(absentPath, "Authorization", bearer(s.full)); w.Code != http.StatusNotFound {
+		t.Fatalf("warm: %d", w.Code)
+	}
+}
+
 func TestR_BAS_011_TheCheckAnswersTheSubjectsTheBastionDoesNotServe(t *testing.T) {
 	seven := 7
 	for name, c := range map[string]struct {
@@ -27,10 +39,10 @@ func TestR_BAS_011_TheCheckAnswersTheSubjectsTheBastionDoesNotServe(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newSiteHarness(t, options{})
-			warm(t, s)
+			warmNegative(t, s)
 			other := newToken(t, "pat")
 			s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) { return iface.CheckAnswer{Subject: c.subject}, nil }
-			w := s.get(tgz, "Authorization", bearer(other))
+			w := s.get(absentPath, "Authorization", bearer(other))
 			if w.Code != c.status || problemCode(w) != c.code || (c.retry != "" && w.Header().Get("Retry-After") != c.retry) {
 				t.Fatalf("%d %s %v", w.Code, w.Body, w.Header())
 			}
@@ -39,7 +51,7 @@ func TestR_BAS_011_TheCheckAnswersTheSubjectsTheBastionDoesNotServe(t *testing.T
 					t.Fatal("the failed authentication is not counted")
 				}
 				before := s.main.count()
-				s.get(tgz, "Authorization", bearer(other))
+				s.get(absentPath, "Authorization", bearer(other))
 				if s.main.count() != before {
 					t.Fatal("a kept invalid answer was asked again")
 				}
@@ -50,12 +62,12 @@ func TestR_BAS_011_TheCheckAnswersTheSubjectsTheBastionDoesNotServe(t *testing.T
 
 func TestR_BAS_011_AnUnknownRepositoryInTheCheckIsNone(t *testing.T) {
 	s := newSiteHarness(t, options{})
-	warm(t, s)
+	warmNegative(t, s)
 	other := newToken(t, "pat")
 	s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) {
 		return iface.CheckAnswer{Subject: tokenSubject("x", nil), Repositories: map[string]iface.RepositoryRead{}}, nil
 	}
-	if w := s.get(tgz, "Authorization", bearer(other)); w.Code != 404 {
+	if w := s.get(absentPath, "Authorization", bearer(other)); w.Code != 404 || problemCode(w) != "not_found" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("%d", w.Code)
 	}
 }
@@ -216,6 +228,7 @@ func TestR_BAS_020_AnAnonymousCallerSharesItsAnswersAndTheShapeNoneIsKeptForIt(t
 	if w := s.get(tgz); w.Code != 404 {
 		t.Fatalf("%d", w.Code)
 	}
+	s.e.wg.Wait() // the refusal carries no shape: the check in the background learns none (Q-BAS-544)
 	before := s.main.count()
 	for i := 0; i < 5; i++ {
 		if w := s.get(other); w.Code != 404 {

@@ -56,6 +56,9 @@ func (e *engine) send(q *rq, kind mainclient.Kind, validator string, bl *baselin
 	}
 	defer done()
 	e.process(q, resp, sent, bl)
+	if resp.Marked {
+		e.learnShape(q, resp.Status, resp.Marking)
+	}
 }
 
 // ask sends the request to the main installation and returns its answer, the time it was sent and the function that ends the
@@ -185,6 +188,10 @@ func (e *engine) process(q *rq, resp *mainclient.Response, sent time.Time, bl *b
 	}
 	m := resp.Marking
 	e.recordAnswers(q, resp, sent)
+	if q.endFirst != nil {
+		// The waiters of firstRead decide again with the answers this marking taught, not after the serve (Q-BAS-123).
+		q.endFirst()
+	}
 	if q.fam == familyLink && m.Class == iface.ClassPass && resp.Status == http.StatusNotFound && bl != nil && bl.ent != nil {
 		// The link opens nothing any more: its entry, which only its own URL answer reached, goes (R-BAS-139).
 		e.dropEntry(q.ctx(), q.cacheKey)

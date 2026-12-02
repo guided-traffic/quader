@@ -76,6 +76,8 @@ type rq struct {
 	flight *handle
 	hold   *mainHold
 	call   *call
+	// endFirst ends the collapse of firstRead this request leads once its answer's marking is recorded, nil if it leads none.
+	endFirst func()
 	// passOnly is set for a core route of the registry root: its answer is passed on and nothing of it is kept or
 	// collapsed (R-BAS-051).
 	passOnly bool

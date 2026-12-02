@@ -11011,10 +11011,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-454 questions on [spec/bastion.md](spec/bastion.md).
+455 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 454 questions</summary>
+<summary>Q-BAS: 455 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11472,6 +11472,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-541](spec/bastion.md#q-bas-541--a-deployments-flood-figures-its-subjects-budgets-and-its-blocks-stay-its-own) | A deployment's flood figures, its subjects' budgets and its blocks stay its own | Decided by the development agent on 2026-11-28 | (a) Divide only what protects the main installation: the anonymous ceiling, the slots and the throughput | [ADR-317](#adr-317--a-bastions-valkey-is-its-own-and-the-deployments-of-a-registration-share-its-figures-through-the-main-installation) |
 | [Q-BAS-542](spec/bastion.md#q-bas-542--a-link-is-a-credential-of-its-own-kind-on-the-wire) | A link is a credential of its own kind on the wire | Decided by the development agent | — | — |
 | [Q-BAS-543](spec/bastion.md#q-bas-543--a-bastion-reports-a-links-download-whatever-is-recorded) | A Bastion reports a link's download whatever is recorded | Decided by the development agent | — | — |
+| [Q-BAS-544](spec/bastion.md#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background) | A caller without a shape answer gets the conditional request at once, and its shape is learned in the background | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The conditional request at once; a refusal's shape learned by a check in the background | — |
 
 </details>
 

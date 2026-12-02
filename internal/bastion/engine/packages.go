@@ -9,11 +9,11 @@ import (
 )
 
 // The answers per package of R-BAS-084 and R-BAS-085: the caller's shape on one package of a repository, recorded from a
-// marking whose repository is the request's and from the check's packages, while the caller's shape on the repository is
-// partial. A package answer full lets the caller read the entries whose last marking named that package, under the rules of
-// a full answer on the repository: the four validity rules, the feed (token, principal and grants entries drop it; a
-// content entry makes the entry stale, not the answer, Q-BAS-249), the entry's freshness. It is renewed by use only
-// (Q-BAS-248).
+// marking whose repository is the request's while the caller's shape on the repository is partial; the Bastion asks the check
+// for no package (Q-BAS-544). A package answer full lets the caller read the entries whose last marking named that package,
+// under the rules of a full answer on the repository: the four validity rules, the feed (token, principal and grants entries
+// drop it; a content entry makes the entry stale, not the answer, Q-BAS-249), the entry's freshness. It is renewed by use
+// only (Q-BAS-248).
 
 // packageAnswer returns the caller's usable package answer for an entry of the repository repo whose package is pkg, or nil:
 // none is needed for a caller whose shape on the repository is full, an entry without a package has none, and an entry of
@@ -43,25 +43,4 @@ func (e *engine) putPackage(ctx context.Context, cred credential, repo, pkg stri
 	v := &answerVal{Answer: base, Read: capPackage(cred, repo, pkg, read)}
 	e.answers.put(ctx, answers.Package, packageKey(cred.key, repo, pkg), v)
 	return v
-}
-
-// checkPackage returns the element of a check's packages for the pair the Bastion asked about, and whether there is one. The
-// answer holds one element per requested pair in request order (R-BAS-083); the pair is compared all the same, so an element
-// the Bastion did not ask for is never recorded.
-func checkPackage(ans iface.CheckAnswer, repo, pkg string) (iface.PackageRead, bool) {
-	for _, p := range ans.Packages {
-		if p.Repository == repo && p.Package == pkg {
-			return p, true
-		}
-	}
-	return iface.PackageRead{}, false
-}
-
-// checkPackages are the packages of a check for the pair (repo, pkg): one element, or none for an entry without a package or
-// with a name the main installation would refuse (it answers such a pair 422, which fails the whole check, Q-BAS-255).
-func checkPackages(repo, pkg string) iface.CheckPackages {
-	if pkg == "" || !iface.ValidPackage(pkg) {
-		return nil
-	}
-	return iface.CheckPackages{{Repository: repo, Package: pkg}}
 }

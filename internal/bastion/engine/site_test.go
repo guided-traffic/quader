@@ -128,11 +128,15 @@ func (s *site) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 	tok := tokenOf(f.Request.Header)
 	sub, r, ok := s.subject(tok)
 	if !ok {
-		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", "", iface.Subject{Kind: iface.SubjectInvalid}), http.Header{"Www-Authenticate": {`Basic realm="quader"`}}, "invalid"), nil
+		// The main installation's own refusal of a credential: problem details with the code invalid_token.
+		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", "", iface.Subject{Kind: iface.SubjectInvalid}),
+			http.Header{"Www-Authenticate": {`Basic realm="quader"`}, "Content-Type": {"application/problem+json"}}, `{"code":"invalid_token"}`), nil
 	}
 	repo := s.repoOf(path)
 	if repo != s.repo || r.read == iface.ReadNone {
-		return resp(http.StatusNotFound, marking(iface.ClassPass, iface.ReadNone, repo, sub), nil, `{"code":"not_found"}`), nil
+		// The coarse check refused: the main installation computes no shape for a refused read, so the marking carries
+		// none (R-BAS-013, Q-BAS-71).
+		return resp(http.StatusNotFound, marking(iface.ClassPass, "", repo, sub), nil, `{"code":"not_found"}`), nil
 	}
 	s.mu.Lock()
 	body, isArtifact := s.artifacts[path]

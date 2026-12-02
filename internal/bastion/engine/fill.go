@@ -462,8 +462,9 @@ func (e *engine) streamFill(q *rq, r *fillRun, start, end int64) bool {
 
 // followFill serves a caller of a cache key whose fill runs on this replica from its spool (R-BAS-054, Q-BAS-172),
 // after it has its own permission: a usable full answer, a package answer full on the fill's package (the leader's
-// marking named it, R-BAS-085), a URL answer, a check that says either, or for an artifact a conditional request with the
-// caller's credential naming the fill's validator, answered 304; a refusal is replayed. It reports true when the fill is
+// marking named it, R-BAS-085), a URL answer, or for an artifact a conditional request with the caller's credential naming
+// the fill's validator, answered 304; a refusal is replayed. A caller without a usable shape answer is asked no check: its
+// conditional request costs what the forward of an uncached path costs (Q-BAS-544). It reports true when the fill is
 // gone or the caller may not follow it (a document for a reader without a full shape or package answer), and the request
 // is decided again once the flight ended.
 func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
@@ -485,25 +486,13 @@ func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
 	}
 	pkg := e.packageAnswer(ctx, q, r.repo, r.pkg, shape)
 	allowed := isFull(shape) || isFull(pkg) || (url != nil && url.Allowed && r.kind == cache.EntryArtifact)
-	result := metrics.ResultHit
-	if !allowed && shape == nil && e.d.Link.Reachable() && q.fam != familyLink { // the check never decides a link (R-BAS-139)
-		var done bool
-		if shape, pkg, done = e.checkShape(q, r.repo, r.pkg); done {
-			return false
-		}
-		if shape.Read == iface.ReadNone {
-			e.refuseNone(q, shape)
-			return false
-		}
-		allowed, result = isFull(shape) || isFull(pkg), metrics.ResultChecked
-	}
 	class := metrics.ClassArtifact
 	if r.kind == cache.EntryDocument {
 		class = metrics.ClassShared
 	}
 	switch {
 	case allowed:
-		q.finish(class, result)
+		q.finish(class, metrics.ResultHit)
 		e.serveFill(q, r, metrics.SourceCache, true)
 		return false
 	case r.kind == cache.EntryDocument:

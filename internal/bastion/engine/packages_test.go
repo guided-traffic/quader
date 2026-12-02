@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -111,7 +110,11 @@ func (s *pkgSite) checkFn(req iface.CheckRequest) (iface.CheckAnswer, error) {
 	}
 	out := iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}
 	for _, repo := range req.Repositories {
-		out.Repositories[repo] = iface.RepositoryRead{Read: r.read}
+		rr := iface.RepositoryRead{Read: r.read}
+		if r.read == iface.ReadNone {
+			rr.Status = http.StatusNotFound
+		}
+		out.Repositories[repo] = rr
 	}
 	for _, p := range req.Packages {
 		out.Packages = append(out.Packages, iface.PackageRead{Repository: p.Repository, Package: p.Package, Read: r.packageRead(p.Package)})
@@ -129,6 +132,11 @@ func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 	it, found := s.items[path]
 	pkg, overridden := s.markAs[path]
 	s.mu.Unlock()
+	if r.read == iface.ReadNone {
+		// The coarse check refused: the main installation computes no shape for a refused read, so the marking carries none
+		// (R-BAS-013, Q-BAS-71).
+		return resp(http.StatusNotFound, marking(iface.ClassPass, "", pkgRepo, sub), nil, `{"errors":[{"code":"NAME_UNKNOWN"}]}`), nil
+	}
 	if !found || (r.may != nil && !r.may[it.pkg]) {
 		return resp(http.StatusNotFound, marking(iface.ClassPass, r.read, pkgRepo, sub), nil, `{"errors":[{"code":"MANIFEST_UNKNOWN"}]}`), nil
 	}
@@ -159,6 +167,8 @@ type pkgHarness struct {
 	site   *pkgSite
 	full   string
 	signer *registrytoken.Signer
+	// siblings counts the blobs viaSibling added.
+	siblings int
 }
 
 func newPkgHarness(t *testing.T, o options) *pkgHarness {
@@ -205,17 +215,22 @@ func pull(name string) registrytoken.Entry {
 	return registrytoken.Entry{Repo: qname.Repo{Project: "web", Key: "docker"}, Name: name, Actions: registrytoken.Pull}
 }
 
-// viaCheck fills the path as $FULL and reads it with the token, which costs the token one check: its answers then come
-// from the check and not from a marking of that path, so it holds no URL answer for it, and a later hit of the path is the
-// work of its package answer alone.
-func (p *pkgHarness) viaCheck(t *testing.T, path, tok string) {
+// viaSibling fills the path as $FULL and gives the token its answers on the entry's repository and package through the marking
+// of another blob of the same package, which the token reads first (one forward): the token then holds no URL answer for the
+// path, and a later hit of the path is the work of its package answer alone. A first read of the path itself would be a
+// conditional request, whose 304 keeps a URL answer for it (Q-BAS-544).
+func (p *pkgHarness) viaSibling(t *testing.T, path, tok string) {
 	t.Helper()
 	p.read(t, path, p.full)
-	m := p.mark()
-	p.read(t, path, tok)
-	if c, n, f := p.cost(m); c > 1 || n+f != 0 {
-		t.Fatalf("the first read of a filled path cost %d checks, %d conditional requests and %d forwards, want at most one check", c, n, f)
+	ent, ok := p.e.loadEntry(context.Background(), path)
+	if !ok || ent.Package == "" {
+		t.Fatalf("no entry with a package for %s", path)
 	}
+	p.siblings++
+	sibling := p.site.blob(ent.Package, fmt.Sprintf("sibling-%d-", p.siblings), 8)
+	m := p.mark()
+	p.read(t, sibling, tok)
+	p.wantCost(t, "the answers through a sibling's marking", m, 0, 0, 1)
 }
 
 // read requests the path with the token and fails unless the answer is 200 with the item's bytes.
@@ -310,7 +325,7 @@ func TestR_BAS_084_PackageAnswers(t *testing.T) {
 		p := newPkgHarness(t, options{})
 		blob := p.site.blob("app", "t", 64)
 		reg := p.registryReader(t, "qt-1", pull("app"))
-		p.viaCheck(t, blob, reg)
+		p.viaSibling(t, blob, reg)
 		m := p.mark()
 		p.read(t, blob, reg)
 		p.wantCost(t, "a warm read on the package answer", m, 0, 0, 0)
@@ -323,8 +338,9 @@ func TestR_BAS_084_PackageAnswers(t *testing.T) {
 		if w := p.get(blob, "Authorization", bearer(reg)); w.Code != http.StatusUnauthorized {
 			t.Fatalf("a registry token whose Quader token was revoked read the entry: %d", w.Code)
 		}
-		if c, _, _ := p.cost(m); c != 1 {
-			t.Fatal("the revoked token's package answer was used")
+		// Without answers the read is the conditional request, which the main installation refuses (Q-BAS-544).
+		if c, n, f := p.cost(m); c != 0 || n != 1 || f != 0 {
+			t.Fatalf("the revoked token's read cost %d checks, %d conditional requests and %d forwards, want one conditional request", c, n, f)
 		}
 	})
 
@@ -359,7 +375,7 @@ func TestR_BAS_084_PackageAnswers(t *testing.T) {
 		a := newPkgHarness(t, options{signer: true, state: st})
 		blob := a.site.blob("app", "s", 64)
 		reg := a.registryReader(t, "qt-3", pull("app"))
-		a.viaCheck(t, blob, reg)
+		a.viaSibling(t, blob, reg)
 		b := newHarness(t, options{signer: true, state: st, cache: a.cache, main: a.main, clock: a.clock})
 		m := a.mark()
 		if w := b.get(blob, "Authorization", bearer(reg)); w.Code != http.StatusOK || w.Body.Len() != 64 {
@@ -403,7 +419,7 @@ func TestR_BAS_084_TheEntryCarriesThePackageOfItsLastMarking(t *testing.T) {
 	for i, c := range []struct{ name, marked string }{{"a 304 naming another package", "other"}, {"a 304 naming none", ""}} {
 		blob := p.site.blob("app", fmt.Sprint(i), 64)
 		part := p.narrowed(t, fmt.Sprintf("part-%d", i), "app")
-		p.viaCheck(t, blob, part)
+		p.viaSibling(t, blob, part)
 		if ent, ok := p.e.loadEntry(ctx, blob); !ok || ent.Package != "app" {
 			t.Fatalf("the entry of the fill carries the package %q, want app", ent.Package)
 		}
@@ -435,7 +451,7 @@ func TestR_BAS_085_AnEntryIsServedOnAFullAnswerForItsPackageOnly(t *testing.T) {
 	p.site.readers[onApp].full = map[string]bool{"app": true} // full on app only, whatever it may pull
 	p.site.mu.Unlock()
 	p.read(t, otherBlob, p.full)
-	p.viaCheck(t, appBlob, onApp)
+	p.viaSibling(t, appBlob, onApp)
 	m := p.mark()
 	p.read(t, appBlob, onApp)
 	p.wantCost(t, "the entry of the package the answer is full on", m, 0, 0, 0)
@@ -444,9 +460,11 @@ func TestR_BAS_085_AnEntryIsServedOnAFullAnswerForItsPackageOnly(t *testing.T) {
 	p.wantCost(t, "an entry of another package", m, 0, 1, 0)
 }
 
-// TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneCheck: a tag document and eleven blobs a first registry token filled
-// cost a second registry token of the same grant exactly one check, which names the image, and no conditional request.
-func TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneCheck(t *testing.T) {
+// TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneConditionalRequest: a tag document and eleven blobs a first registry token
+// filled cost a second registry token of the same grant exactly one request, the conditional request of the tag document: its
+// marking teaches the shape and the package answer on the image, which serve the blobs, and no check follows in the background
+// (Q-BAS-544).
+func TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneConditionalRequest(t *testing.T) {
 	p := newPkgHarness(t, options{})
 	paths := []string{p.site.tag("team/app", "1")}
 	for i := range 11 {
@@ -465,10 +483,10 @@ func TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneCheck(t *testing.T) {
 	for _, path := range paths {
 		p.read(t, path, second)
 	}
-	p.wantCost(t, "a warm pull with a new registry token", m, 1, 0, 0)
-	chk := p.main.requests()[m].Check
-	if chk == nil || len(chk.Packages) != 1 || chk.Packages[0] != (iface.CheckPackage{Repository: pkgRepo, Package: "team/app"}) || chk.Repositories[0] != pkgRepo {
-		t.Fatalf("the check asked %+v, want the repository and the image", chk)
+	p.e.wg.Wait()
+	p.wantCost(t, "a warm pull with a new registry token", m, 0, 1, 0)
+	if r := p.main.requests()[m]; r.Target != paths[0] || r.INM == "" {
+		t.Fatalf("the one request was %s %s with the validator %q, want the conditional request of the tag", r.Method, r.Target, r.INM)
 	}
 }
 
@@ -499,7 +517,7 @@ func TestR_BAS_085_AContentEntryMakesTheNextReadOfAPackageReaderAConditionalRequ
 	p := newPkgHarness(t, options{})
 	blob := p.site.blob("app", "c", 64)
 	part := p.narrowed(t, "part", "app")
-	p.viaCheck(t, blob, part)
+	p.viaSibling(t, blob, part)
 	p.clock.advance(time.Second)
 	p.feed.Record(iface.FeedEntry{ID: "c1", Kind: iface.FeedContent, Repositories: []string{pkgRepo}}, p.clock.now())
 	if a := p.e.answers.pkg(ctx, credentialKey(part), pkgRepo, "app"); a == nil {
@@ -548,30 +566,4 @@ func TestR_BAS_085_AFollowerFullOnTheFillsPackageFollowsItWithoutARequest(t *tes
 		t.Fatalf("the follower: %d, %d bytes", st, len(got))
 	}
 	p.wantCost(t, "the leader's fill and the follower", m, 0, 0, 1)
-}
-
-// TestR_BAS_085_ACallerReachingTheCheckAfterAnEarlierCheckEndedUsesItsPackageAnswer: storedCheck rebuilds the package answer
-// an earlier check of the same credential, repository and package stored, without extending it, and no second check is sent.
-func TestR_BAS_085_ACallerReachingTheCheckAfterAnEarlierCheckEndedUsesItsPackageAnswer(t *testing.T) {
-	ctx := context.Background()
-	p := newPkgHarness(t, options{})
-	tag := p.site.tag("app", "1")
-	p.read(t, tag, p.full)
-	reg := p.registryReader(t, "qt-6", pull("app"))
-	p.read(t, tag, reg) // one check, which stores the shape and the package answer
-	stored := p.e.answers.pkg(ctx, credentialKey(reg), pkgRepo, "app")
-	if stored == nil || stored.Read != iface.ReadFull {
-		t.Fatalf("the check stored the package answer %+v", stored)
-	}
-	p.clock.advance(time.Minute)
-	m := p.mark()
-	q := &rq{e: p.e, r: httptest.NewRequest(http.MethodGet, tag, nil), cred: credential{token: reg, key: credentialKey(reg), registry: true}, repo: pkgRepo, addr: "203.0.113.7", clientText: "203.0.113.7"}
-	shape, pkg, done := p.e.checkShape(q, pkgRepo, "app")
-	if done || shape == nil || shape.Read != iface.ReadPartial || pkg == nil || pkg.Read != iface.ReadFull {
-		t.Fatalf("the stored answers did not answer the late caller: done=%v shape=%+v package=%+v", done, shape, pkg)
-	}
-	p.wantCost(t, "the late caller", m, 0, 0, 0)
-	if again := p.e.answers.pkg(ctx, credentialKey(reg), pkgRepo, "app"); again == nil || !again.ObtainedAt.Equal(stored.ObtainedAt) {
-		t.Fatalf("the rebuilt package answer was obtained at %v, want the stored %v", again.ObtainedAt, stored.ObtainedAt)
-	}
 }

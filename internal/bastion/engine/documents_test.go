@@ -33,8 +33,8 @@ func TestR_BAS_023_ASharedDocumentIsServedToEveryFullReaderWithoutARequestWithin
 		t.Fatalf("%d %q", w.Code, w.Body)
 	}
 	reqs := s.main.requests()[before:]
-	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindCheck {
-		t.Fatalf("a second full reader costs one check and no document request: %+v", reqs)
+	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindConditional {
+		t.Fatalf("a second full reader costs one conditional request, answered 304, and no document transfer: %+v", reqs)
 	}
 	before = s.main.count()
 	for i := 0; i < 10; i++ {
@@ -553,9 +553,10 @@ func TestR_BAS_023_AnotherReplicaServesTheDocumentAPeerKeptWithoutKnowingItsVary
 	if w := b.get(doc, "Authorization", bearer(a.full)); w.Code != 200 || w.Body.String() != "all packages" {
 		t.Fatalf("replica B: %d %q", w.Code, w.Body)
 	}
-	for _, r := range b.main.requests()[before:] {
-		if r.Kind == mainclient.KindForward || r.Kind == mainclient.KindConditional {
-			t.Fatalf("replica B asked the main installation for the document: %+v", r)
-		}
+	// Replica B holds no answer for the caller, so its first read is the conditional request of the entry it found (Q-BAS-544);
+	// a forward would mean it missed the entry.
+	reqs := b.main.requests()[before:]
+	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindConditional {
+		t.Fatalf("replica B did not find the document a peer kept: %+v", reqs)
 	}
 }

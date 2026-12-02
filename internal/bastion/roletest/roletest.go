@@ -5,8 +5,8 @@
 // backend's part of the configuration. It is a test helper and nothing in the role imports it.
 //
 // The scenario shows, in this order: a cold miss that is fetched from the main installation and kept; a warm hit
-// that costs the main installation no request; a second reader that costs one check and no artifact request; a
-// revocation that arrives through the feed and is refused within the bound of five seconds; and the main
+// that costs the main installation no request; a second reader that costs one conditional request, answered 304, and no
+// artifact transfer; a revocation that arrives through the feed and is refused within the bound of five seconds; and the main
 // installation cut off, where the answers live on through the grace period, a token the replica has not seen
 // gets 503, and nothing is served after the period and the grace period. The clock of the replica and of the
 // main installation is one settable clock, so that the periods are crossed without waiting for them.
@@ -242,12 +242,13 @@ bastion:
 		t.Fatalf("%s: a warm hit reached the main installation: %d forwards, %d checks", b.Name, forwards()-f0, checks()-c0)
 	}
 
-	// A second reader costs one check and no request for the bytes.
+	// A second reader, without a shape answer, costs one conditional request answered 304 and no transfer of the bytes; its
+	// marking teaches the shape, so no check follows (Q-BAS-544).
 	if code, body, _ := get(reader2); code != 200 || !bytes.Equal(body, w.body) {
 		t.Fatalf("%s: second reader: %d, %d bytes", b.Name, code, len(body))
 	}
-	if forwards() != f0 || checks() != c0+1 {
-		t.Fatalf("%s: a second reader cost %d forwards and %d checks, want 0 and 1", b.Name, forwards()-f0, checks()-c0)
+	if forwards() != f0+1 || checks() != c0 || main.Forwards()[f0].Header.Get("If-None-Match") == "" {
+		t.Fatalf("%s: a second reader cost %d forwards and %d checks, want one conditional request and no check", b.Name, forwards()-f0, checks()-c0)
 	}
 
 	// A revocation reaches the replica through the feed and is refused within the bound.

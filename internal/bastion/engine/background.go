@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
@@ -9,14 +10,35 @@ import (
 
 // refreshShape refreshes the shape answer a request used when it is in the last fifth of its period
 // (R-BAS-020): one collapsed check in the background, so a caller in steady use never waits for the main
-// installation to renew its answer. The token string outlives its request for the duration of that check only
-// (H-447).
+// installation to renew its answer.
 func (e *engine) refreshShape(q *rq, shape *answerVal) {
-	if q.cred.anonymous && !e.anonymousReads() {
+	if e.now().Sub(shape.ObtainedAt) < e.cfg.Answers.Period/5*4 {
 		return
 	}
-	period := e.cfg.Answers.Period
-	if e.now().Sub(shape.ObtainedAt) < period/5*4 || !e.d.Link.Reachable() {
+	e.checkInBackground(q)
+}
+
+// learnShape learns the caller's shape on the request's repository in the background after the main installation answered a
+// forward or a conditional request of a caller without a usable shape answer, and the answer taught none: a refusal is marked
+// without a shape, since the decision point refused before it computed one (R-BAS-022, Q-BAS-544). The caller had its answer
+// after one round trip whether its path was cached or not; the check that follows makes a later read of a caller whose shape is
+// none a refusal without a request, for a cached and an uncached path alike. A link is never decided by a shape (R-BAS-139); a
+// credential the answer did not accept gets no check (recordAnswers keeps that answer), and neither does an answer that says
+// nothing about rights (a limit's 429, a failure), nor one whose marking carried the shape (recordAnswers kept it).
+func (e *engine) learnShape(q *rq, status int, m iface.Marking) {
+	if q.repo == "" || q.fam == familyLink || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError ||
+		(m.Subject.Kind != iface.SubjectToken && m.Subject.Kind != iface.SubjectAnonymous) || (m.Read.Valid() && m.Repository == q.repo) {
+		return
+	}
+	e.checkInBackground(q)
+}
+
+// checkInBackground sends one check for the caller's credential and the request's repository in the background, collapsed per
+// credential and repository, unless the shape answer kept now is usable and not in the last fifth of its period: a refresh or
+// learn that ended meanwhile stored it (R-BAS-020). The token string outlives its request for the duration of that check only
+// (H-447).
+func (e *engine) checkInBackground(q *rq) {
+	if (q.cred.anonymous && !e.anonymousReads()) || !e.d.Link.Reachable() || !e.shapeDue(q) {
 		return
 	}
 	key := "refresh|" + q.cred.key + "|" + q.repo
@@ -24,17 +46,17 @@ func (e *engine) refreshShape(q *rq, shape *answerVal) {
 	if !leader {
 		return
 	}
-	// The shape this request holds may be older than the answer a refresh that ended meanwhile stored: the
-	// request read it before the refresh stored its result and reaches this point after the refresh left the
-	// collapse. Only the current answer decides whether a check is due.
-	if cur := e.answers.shape(context.Background(), q.cred.key, q.repo); cur != nil && e.now().Sub(cur.ObtainedAt) < period/5*4 {
+	// The shape this request saw may be older than the answer a check that ended meanwhile stored: the request read it before
+	// that check stored its result and reaches this point after the check left the collapse. Only the current answer decides
+	// whether a check is due.
+	if !e.shapeDue(q) {
 		e.checks.finish(key, c, nil, nil)
 		return
 	}
 	cred, repo, addr, client, class := q.cred, q.repo, q.addr, q.clientText, e.budgetClass(q)
 	if !e.background(func() {
 		defer e.checks.finish(key, c, nil, nil)
-		// The refresh waits for a slot as a request does, with the configuration applied when it starts; of an anonymous answer
+		// The check waits for a slot as a request does, with the configuration applied when it starts; of an anonymous answer
 		// it takes from the anonymous ceiling as well (R-BAS-094), in the budget of its class.
 		ctx, cancel := context.WithTimeout(context.Background(), e.cfg.Main.ResponseHeaderTimeout+e.d.Link.Configuration().Current().Slots.QueueTimeout)
 		defer cancel()
@@ -48,17 +70,23 @@ func (e *engine) refreshShape(q *rq, shape *answerVal) {
 		if err != nil {
 			return
 		}
-		// The refresh asks no package: package answers renew by use (Q-BAS-248).
-		e.recordCheck(ctx, cred, repo, "", addr, checkResult{answer: ans, sentAt: sent})
+		// The check asks no package: package answers come with the markings and renew by use (Q-BAS-248).
+		e.recordCheck(ctx, cred, repo, addr, checkResult{answer: ans, sentAt: sent})
 	}) {
 		e.checks.finish(key, c, nil, nil)
 	}
 }
 
-// recordCheck keeps what a check answered for a credential and a repository: the credential answer, the shape answer,
-// or the invalid statement, and, for the package pkg the check asked about, the package answer while the shape is partial
-// (R-BAS-084). It returns the shape and the package answer.
-func (e *engine) recordCheck(ctx context.Context, cred credential, repo, pkg, addr string, r checkResult) (shape, pkgAns *answerVal) {
+// shapeDue reports whether the caller has no usable shape answer on the request's repository, or one in the last fifth of its
+// period.
+func (e *engine) shapeDue(q *rq) bool {
+	cur := e.answers.shape(context.Background(), q.cred.key, q.repo)
+	return cur == nil || e.now().Sub(cur.ObtainedAt) >= e.cfg.Answers.Period/5*4
+}
+
+// recordCheck keeps what a check answered for a credential and a repository: the credential answer and the shape answer, or
+// the invalid statement. It returns the shape answer.
+func (e *engine) recordCheck(ctx context.Context, cred credential, repo, addr string, r checkResult) (shape *answerVal) {
 	sub := r.answer.Subject
 	switch sub.Kind {
 	case iface.SubjectInvalid:
@@ -67,10 +95,10 @@ func (e *engine) recordCheck(ctx context.Context, cred credential, repo, pkg, ad
 			e.answers.put(ctx, answers.Credential, cred.key, &answerVal{Answer: answerBase(answers.Credential, r.sentAt, inv, ""), Subject: inv})
 			e.d.Guard.FailedAuth(ctx, addr)
 		}
-		return nil, nil
+		return nil
 	case iface.SubjectToken, iface.SubjectAnonymous:
 	default:
-		return nil, nil
+		return nil
 	}
 	if !cred.anonymous {
 		e.answers.put(ctx, answers.Credential, cred.key, &answerVal{Answer: answerBase(answers.Credential, r.sentAt, sub, ""), Subject: sub})
@@ -82,14 +110,5 @@ func (e *engine) recordCheck(ctx context.Context, cred credential, repo, pkg, ad
 	rr.Read = capRead(cred, rr.Read)
 	shape = &answerVal{Answer: answerBase(answers.Shape, r.sentAt, sub, repo), Read: rr.Read, Status: rr.Status}
 	e.answers.put(ctx, answers.Shape, shapeKey(cred.key, repo), shape)
-	if rr.Read == iface.ReadPartial && pkg != "" {
-		if p, ok := checkPackage(r.answer, repo, pkg); ok {
-			at := r.sentAt
-			if !r.packageAt.IsZero() {
-				at = r.packageAt
-			}
-			pkgAns = e.putPackage(ctx, cred, repo, pkg, p.Read, at, sub)
-		}
-	}
-	return shape, pkgAns
+	return shape
 }

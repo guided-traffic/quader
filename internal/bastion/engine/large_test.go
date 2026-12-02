@@ -185,8 +185,10 @@ func TestR_BAS_054_LargeArtifacts(t *testing.T) {
 		if st, got := b.got(); bAborted || st != http.StatusOK || !bytes.Equal(got, blob) {
 			t.Fatalf("the follower: %d, %d bytes", st, len(got))
 		}
-		if n, c := s.main.count(mainclient.KindForward), s.main.count(mainclient.KindConditional); n != 1 || c != 1 {
-			t.Fatalf("%d transfers and %d conditional requests, want one each", n, c)
+		// The follower without a shape answer is asked no check: its conditional request costs what an uncached path costs
+		// (Q-BAS-544).
+		if n, c, k := s.main.count(mainclient.KindForward), s.main.count(mainclient.KindConditional), s.main.count(mainclient.KindCheck); n != 1 || c != 1 || k != 0 {
+			t.Fatalf("%d transfers, %d conditional requests and %d checks, want one transfer, one conditional request and no check", n, c, k)
 		}
 		// The follower's serve from the spool is reported like a hit: the main installation counted the leader's only.
 		if ev := s.dl.list(); len(ev) != 1 || ev[0].TokenID != "part" {

@@ -103,7 +103,8 @@ func TestR_BAS_021_R_BAS_023_R_BAS_024_EveryCallerIsAnsweredAsTheMainInstallatio
 // answered 404 from the negative cache after the first request, for a full reader; the same 404 for a partial reader (who may not read a
 // name that exists) is never stored, so it never stands for a hidden package. A package document a narrowed reader reads in full is
 // shared with full readers, and its package answer serves that reader's second `npm ci` through the local repository without a request;
-// through the virtual repository it stays a partial reader of the package.
+// through the virtual repository it stays a partial reader of the package. A new credential's first read of a cached path costs what an
+// uncached one costs (firstReadCostsWhatAMissCosts, Q-BAS-544).
 func TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders(t *testing.T) {
 	w := newWorld(t, worldOptions{})
 	w.content()
@@ -196,4 +197,5 @@ func TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders(t *testing.T) {
 	if n := len(w.front.Forwards(m, "/api/")); n != 1 {
 		t.Fatalf("after negative_period the request sent %d requests, want 1", n)
 	}
+	t.Run("a first read of a cached path costs what an uncached one costs", func(t *testing.T) { firstReadCostsWhatAMissCosts(t, w, r) })
 }

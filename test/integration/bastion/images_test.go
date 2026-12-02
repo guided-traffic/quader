@@ -197,10 +197,11 @@ func besidesTheToken(f *front, mark int) []rec {
 
 // TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion: docker's and containerd's pulls succeed through a Bastion cold and
 // warm. The cold pull fills the manifest by digest and both blobs; a warm pull with a new registry token costs the main installation one
-// check besides its token step and no conditional request: the token's package answer on the image, which the check gives, serves the
-// tag's document, the manifest and both blobs from the cache (R-BAS-085). A HEAD of the tag answered from the cache for a Quader token
-// presented directly carries Docker-Content-Digest, and a tags list of three tags with n=2 served from the cache carries its Link. A write
-// below /v2/ is refused in the distribution's shape with the main installation's image prefix. About 4 s, an image of two blobs of 1 KiB.
+// request besides its token step, the conditional request of the tag's document, and none for an artifact: the token's package answer on
+// the image, which that request's marking gives, serves the manifest and both blobs from the cache (R-BAS-085, Q-BAS-544). A HEAD of the
+// tag answered from the cache for a Quader token presented directly carries Docker-Content-Digest, and a tags list of three tags with n=2
+// served from the cache carries its Link. A write below /v2/ is refused in the distribution's shape with the main installation's image
+// prefix. About 4 s, an image of two blobs of 1 KiB.
 func TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion(t *testing.T) {
 	w := ociWorld(t, worldOptions{})
 	img := newOCIImage("one")
@@ -231,8 +232,8 @@ func TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion(t *testing
 		if got := len(conditionals(w.front, m)); got != 0 {
 			t.Errorf("a warm %s pull sent %d conditional requests, want none", kind, got)
 		}
-		if got := besidesTheToken(w.front, m); len(got) != 1 || got[0].Kind != "check" {
-			t.Errorf("a warm %s pull cost the main installation %d requests besides the token step, want one check: %+v", kind, len(got), got)
+		if got := besidesTheToken(w.front, m); len(got) != 1 || got[0].Kind != "forward" || got[0].Header.Get("If-None-Match") == "" || isArtifactPath(got[0].Path) {
+			t.Errorf("a warm %s pull cost the main installation %d requests besides the token step, want the conditional request of the tag: %+v", kind, len(got), got)
 		}
 	}
 

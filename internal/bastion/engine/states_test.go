@@ -117,18 +117,19 @@ func TestR_BAS_028_AMismatchOrARefusedTokenOnARequestMakesTheReplicaUnreachable(
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := newSiteHarness(t, options{})
-			who := s.full
+			who, path := s.full, tgz
 			if row.viaCheck {
-				s.site.artifacts[tgz] = []byte("tarball")
-				// The entry exists and the reader has no shape answer yet: the check asks the main installation.
-				if w := s.get(tgz, "Authorization", bearer(s.full)); w.Code != 200 {
+				// A negative entry exists and the reader has no shape answer yet: the check asks the main installation
+				// (R-BAS-024). A cached entry is no longer the way: its first read is the conditional request (Q-BAS-544).
+				path = "/api/npm/web/npm-all/no-such-package"
+				if w := s.get(path, "Authorization", bearer(s.full)); w.Code != http.StatusNotFound {
 					t.Fatalf("prime: %d %s", w.Code, w.Body)
 				}
 				who = s.part
 				s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) { return iface.CheckAnswer{}, row.cause }
 			}
 			s.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) { return nil, row.cause }
-			w := s.get(tgz, "Authorization", bearer(who))
+			w := s.get(path, "Authorization", bearer(who))
 			if w.Code != 503 || problemCode(w) != "unavailable" {
 				t.Fatalf("%d %s", w.Code, w.Body)
 			}
@@ -139,7 +140,7 @@ func TestR_BAS_028_AMismatchOrARefusedTokenOnARequestMakesTheReplicaUnreachable(
 				t.Fatalf("the mismatch is not recorded: %+v", st)
 			}
 			before := s.main.count()
-			s.get(tgz, "Authorization", bearer(who))
+			s.get(path, "Authorization", bearer(who))
 			if s.main.count() != before {
 				t.Fatal("the replica kept sending to the main installation")
 			}
@@ -201,7 +202,9 @@ func TestR_BAS_029_EveryOwnAnswerIsInTheFormatsShapeWithNoStoreAndTheRightFields
 			return s.get(tgz, "Authorization", bearer(s.bad))
 		}, auth: true},
 		{name: "none 404", status: 404, code: "not_found", call: func(s *siteHarness) *httptest.ResponseRecorder {
+			// The main installation's refusal carries no shape; the check in the background learns none (Q-BAS-544).
 			s.get(tgz, "Authorization", bearer(s.none))
+			s.e.wg.Wait()
 			return s.get(tgz, "Authorization", bearer(s.none))
 		}},
 		{name: "none 403", status: 403, code: "forbidden", call: func(s *siteHarness) *httptest.ResponseRecorder {

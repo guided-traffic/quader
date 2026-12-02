@@ -258,7 +258,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [engine/credential.go](../../internal/bastion/engine/credential.go) | `Authorization` (Bearer, Basic), the token syntax, the credential key, the challenge |
 | [engine/respond.go](../../internal/bastion/engine/respond.go) | the Bastion's own problem details, the mapping of the client's errors, the header filters |
 | [engine/answerstore.go](../../internal/bastion/engine/answerstore.go) | answers in memory and in the shared store (a copy in memory that fails a rule is dropped and the shared record is read, Q-BAS-153), negative entries, private copies, the `AnswerSink` the link calls |
-| [engine/readflow.go](../../internal/bastion/engine/readflow.go) | the decision between hit, check and miss, the check, the collapsing of misses |
+| [engine/readflow.go](../../internal/bastion/engine/readflow.go) | the decision between hit, conditional request and miss, the first read of a caller without a shape answer (`firstRead`), the check before a negative entry, the collapsing of misses |
 | [engine/linkflow.go](../../internal/bastion/engine/linkflow.go) | the link route `/files/-/<link>/<name>` (R-BAS-139): the link as the credential, the cache key with its SHA-256, the read flow without a check, `recordLink`, the one refusal and the route's headers |
 | [engine/forward.go](../../internal/bastion/engine/forward.go) | the forwarded request, the handling of a marked response by its class, documents and refusals |
 | [engine/fill.go](../../internal/bastion/engine/fill.go) | `fillRun`, the artifact fill that reads its source (the main installation's body, or a handover's direct read) into `cache.Fill` without the client, `newFillRun` and `runFill`, which both sources share, and `follow`, which serves the client from the spool with the withheld tail |
@@ -271,7 +271,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [engine/shape.go](../../internal/bastion/engine/shape.go) | `writeShaped`, the one renderer of the engine's own answers in the five error shapes (R-BAS-095, Q-BAS-450) |
 | [engine/family.go](../../internal/bastion/engine/family.go) | the path families (`classify`, `classifyRegistry`, the bound host), the core routes of `/v2/`, the registry's challenge and the distribution's error shape of the Bastion's own answers below `/v2/` |
 | [engine/registry.go](../../internal/bastion/engine/registry.go) | the core routes' flow (`versionChallenge`, `answerAnonymousToken`, `passCore`), the token service's form, the registry token's expiry, the shape cap, `insufficient_scope` |
-| [engine/background.go](../../internal/bastion/engine/background.go) | the background refresh of a shape answer |
+| [engine/background.go](../../internal/bastion/engine/background.go) | the background refresh of a shape answer, and the check that learns the shape after an answer that taught none (`learnShape`) |
 | [engine/quiet.go](../../internal/bastion/engine/quiet.go) | `WithQuietSlot`, `Quiet`: how a quiet verdict reaches the server's request log |
 | [engine/lru.go](../../internal/bastion/engine/lru.go), [engine/flight.go](../../internal/bastion/engine/flight.go) | the bounded LRU, the single-flight and the `handle` of a flight that a fill takes over |
 | [server/server.go](../../internal/bastion/server/server.go) | `Run`, `New`, `Start`, `Shutdown`; `buildDeps` and `wireLink` build and connect the components (the configuration holder over the cache, the slot budget with the ceiling, resized by the holder's watcher, the edge figure for the handshake), `Start` applies the stored configuration before the client listener binds, `runLink` runs the loops |
@@ -633,10 +633,13 @@ stored status; kept URL refusal → replayed; cache entry → `fromEntry`; negat
 allow); the caller's private copy → conditional request; else `miss`. `fromEntry` (steps 2 to 6 of R-BAS-085) serves without a request when the caller is allowed (shape `full`, a package answer `full` on the
 entry's package, or a URL answer `allowed`) and the entry is fresh
 (`fresh`: the period of the kind and the feed log, no `content` or `grants` entry that names the repository after `validatedAt − 15 s`) or the main installation is
-unreachable, and in both cases only if no `content` entry for the repository was received after `validatedAt − 15 s` (`withdrawn`, Q-BAS-122); asks
-`checkShape` when the caller has no shape answer and no URL answer that allows, with the entry's repository and package, so the check carries the pair
-(`checkPackages`) and collapses per credential, repository and package; and otherwise sends the conditional request, also for a caller whose shape is
-known and `partial` and who holds no answer on the entry's package (step 5: no check, so a cached and an uncached path cost one round trip each).
+unreachable, and in both cases only if no `content` entry for the repository was received after `validatedAt − 15 s` (`withdrawn`, Q-BAS-122); and
+otherwise sends the conditional request: for a caller without a shape answer through `firstRead`, collapsed per credential and cache key, the waiters
+deciding again once the leader's marking is recorded (step 4, Q-BAS-544), and also for a caller whose shape is known and `partial` and who holds no
+answer on the entry's package (step 5). Neither asks the check, so a cached and an uncached path cost one round trip each. After a forward or a
+conditional request whose answer taught no shape (a refusal of the coarse check carries none), accepted the credential and is no `429` or `5xx`,
+`learnShape` asks the check in the background, collapsed with the refresh per credential and repository. Only `fromNegative` asks the check in the
+request (`checkShape`, the repository alone).
 `packageAnswer` ([packages.go](../../internal/bastion/engine/packages.go)) asks a package answer only for an entry of the request's repository with a
 package, and only while the shape is not `full`. Every request to the main
 installation first asks `guard.Miss`, and `mainclient` takes the budget slot. [forward.go](../../internal/bastion/engine/forward.go) `process`
@@ -688,8 +691,11 @@ A key whose last fetch left nothing shareable is marked for a minute and not col
 (`markVolatileFor`, keyed by credential and cache key), a mark that does not (a search, a document too large to keep) is the key's (`markVolatile`, Q-BAS-125).
 
 **Background**: `Start` runs the janitor (every minute: answers past period and grace, the feed entries no answer can depend on, the registries' expired
-items); a shape answer used in the last fifth of its period is refreshed by one collapsed check in a task `Drain` waits for (`background`), which asks no
-package: package answers renew by use, through the conditional request or, when the shape answer ended with them, the check of step 4 (Q-BAS-270). A request reads its answers before it reaches a collapse, so a check that ended in between has already stored its result: `refreshShape` and the leader of `checkShape` read the answers again before they send a check (`storedCheck`, which also rebuilds the package answer with its own time, `checkResult.packageAt`), and a late caller costs no second one. Nothing else
+items); a shape answer used in the last fifth of its period is refreshed, and one an answer did not teach is learned (`learnShape`), by one check
+collapsed per credential and repository in a task `Drain` waits for (`checkInBackground`). No check asks a package: package answers come with the
+markings and renew by use, through the conditional request (Q-BAS-544). A request reads its answers before it reaches a collapse, so a check that
+ended in between has already stored its result: `checkInBackground` and the leader of `checkShape` read the answers again before they send a check
+(`shapeDue`, `storedCheck`), and a late caller costs no second one. Nothing else
 runs in the engine: the link, the token reload, the download buffer and the cache sweep are the server's.
 
 **Logs and trace** (R-BAS-042): `rq.end` sets the fields of the request log (`bastion_class`, `bastion_result`, `token_hint`, `main_request_id`, the
@@ -2140,7 +2146,7 @@ narrows the same tree in the browser. A change of the search's rule on either si
 |---|---|
 | `go test -race ./internal/bastion/...` | the guard of the interface, the validity rules, the metrics table against the specification, the signer, the token syntax against `internal/auth/token`, the local shared state, the guard with an injected clock (limits, misses, timeout, blocking, exempt networks, IPv6); the client's headers and typed errors, the budget, the token reload, the link against `maintest` (reachability, grace period, mismatch, feed, the 5 s bound over 100 trials), the download buffer; the engine (`TestR_BAS_003` to `TestR_BAS_043` in `internal/bastion/engine`: over the real link and a real cache on a temporary volume, with a double of the client; the slot test over the real client); the server (listeners, readiness gated by the cache's first check, drain order, TLS reload, token and key refusals, the quiet request log, the sweeper) |
 | `make test-integration` (`test/integration/bastion`) | the integration suite of R-BAS-048: the web role as the main installation and one or two real Bastion replicas, see [The integration suite](#the-integration-suite-r-bas-048) |
-| `go test -race ./internal/bastion/roletest` and `make test-integration` (`test/integration/bastion`) | `TestR_BAS_048_TheWholeRoleServes…`: the role started from a configuration file against `maintest` over TLS, with the volume backend (no key) and with the bucket backend (the stack's SeaweedFS, a prefix of its own in `quader-backups`): a cold miss, a warm hit that costs the main installation nothing, a second reader that costs one check, a revocation refused within 5 s, the main installation cut off (grace period, `503` for an unseen token, `503` after the period and the grace period); one clock for the replica and the double |
+| `go test -race ./internal/bastion/roletest` and `make test-integration` (`test/integration/bastion`) | `TestR_BAS_048_TheWholeRoleServes…`: the role started from a configuration file against `maintest` over TLS, with the volume backend (no key) and with the bucket backend (the stack's SeaweedFS, a prefix of its own in `quader-backups`): a cold miss, a warm hit that costs the main installation nothing, a second reader that costs one conditional request answered `304` (Q-BAS-544), a revocation refused within 5 s, the main installation cut off (grace period, `503` for an unseen token, `503` after the period and the grace period); one clock for the replica and the double |
 | `go test ./internal/config` | the role's defaults, the refusal of another section's keys, the ranges, the chart-managed marking, the committed schema |
 | `go test ./internal/api/v1` | the document's interface operations, the `{bastion: true}` form, the stubs; the registration operations answer 503 without their service |
 | `go test ./internal/bastionmain ./internal/auth ./internal/authz ./internal/project ./internal/auth/principal ./cmd/quader` | package 1: the authenticator, a Bastion token as no credential on any other route, the refusals of a Bastion as principal, the usage of `quader admin bastion` |

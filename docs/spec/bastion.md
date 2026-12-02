@@ -18,7 +18,7 @@ gaps H-1340 to H-1345 on [security/bastion-handover.md](../security/bastion-hand
 lifts Q-BAS-10 for that and for nothing else. The development agent's decision of 2026-11-22 on Q-BAS-167, option (b), a read shape
 per package for a registry token and for every reader narrowed by package, is specified in
 [Read shapes per package](#read-shapes-per-package) (R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260 and Q-BAS-261, H-1380
-to H-1384 and H-1390) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
+to H-1383 and H-1390, H-1384 closed by Q-BAS-544) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
 R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, the deferred table, Q-BAS-198, Q-BAS-200 and
 H-1242, and takes the interface's version 5, so that the handover takes 6. The owner's decisions of 2026-11-26 on a Bastion's limits, its
 configuration from the main installation, the throughput between the two and a Bastion that names nothing of the main installation (W-34)
@@ -788,8 +788,9 @@ content is cached and no fetch is needed (R-BAS-022, R-BAS-023).
 - **Packages** (R-BAS-083). The request gains `packages`, a list of `{"repository", "package"}` pairs whose
   repository is named in `repositories`, and the answer gains `packages`, one `{"repository", "package", "read"}` per requested pair in
   request order, `read` being the caller's package shape of R-BAS-080 (`full` or `partial`; a pair whose repository reads `none` reads
-  `partial`), and an empty array for a subject that is not usable. Both members are always present. The Bastion sends a pair only for a
-  cached entry that names a package, when it holds no usable shape answer for the repository (R-BAS-085).
+  `partial`), and an empty array for a subject that is not usable. Both members are always present. *Changed on 2026-12-03 by
+  [Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background):*
+  no Bastion sends a pair; a cached entry's first read is the conditional request, whose marking supplies the package answer.
 
 ```yaml
 bastions:                              # the main installation's section (the Bastion's own is bastion)
@@ -1232,7 +1233,8 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
    the format table is forwarded with its body; every other method is refused `403 read_only` by the Bastion itself (R-BAS-095). The
    credential of a write is not read ([Q-BAS-452](#q-bas-452--a-write-is-refused-before-its-credential-is-read)); the credential
    step of 4 is the read flow's and the forward's.
-6. **Read flow**: the cache entry for the request's cache key and the caller's answers decide between a hit, a check and a miss.
+6. **Read flow**: the cache entry for the request's cache key and the caller's answers decide between a hit, a conditional request and a
+   miss (R-BAS-022 to R-BAS-025).
 
 - **Cache key**: the path and query exactly as received (percent-encoding kept), and the normalized values of the request
   headers the main installation's `Vary` named for that path (`Accept`, `Accept-Encoding` for npm documents). The host is
@@ -1419,9 +1421,13 @@ for the bound (owner, Q-BAS-7):
   `validatedAt`, the time the main installation last answered `200` or `304` for it. The bytes are stored once per content
   address (R-BAS-030). *Amended on 2026-11-22, built on 2026-11-23 (R-BAS-084):* the entry also records `Package`, the `Quader-Bastion-Package` of the
   `200` that filled it, replaced by every later `200` or `304` for the key and cleared by a marking without one.
-- **Shape first.** When the entry exists and the caller has no usable read-shape answer for its repository, the Bastion asks
-  the check of R-BAS-011 for it, one request per credential and repository, collapsed; the shape then decides below. A caller
-  whose credential the main installation called `invalid` gets the `401` of R-BAS-029.
+- **First read** ([Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background),
+  *changed on 2026-12-03*). When the entry exists and the caller has no usable read-shape answer for its repository, the Bastion sends
+  the conditional request below at once, collapsed per credential and cache key: one request, as the forward of an uncached path
+  costs, so no timing tells a cached path from a missing one. Its marking supplies the shape. A refusal carries none; one check of
+  R-BAS-011 in the background, collapsed per credential and repository, then learns it, after the forward of an uncached path alike, and
+  a `none` shape refuses the caller's later reads without a request. A caller whose credential the main installation called `invalid`
+  gets the `401` of R-BAS-029.
 - **Serve from the cache without a request** when the entry is fresh and the caller is allowed:
   - fresh: `now < validatedAt + bastion.cache.artifact_revalidate_after` and no `content` or `grants` entry for its repository was received
     after `validatedAt − 15 s` ([Q-BAS-31](#q-bas-31--cached-artifacts-are-revalidated-after-a-period)); the `content` entry also ends
@@ -1429,9 +1435,7 @@ for the bound (owner, Q-BAS-7):
     ([Q-BAS-122](#q-bas-122--a-content-entry-ends-the-service-of-a-cached-entry-also-while-the-main-installation-is-unreachable));
   - allowed: a usable read-shape answer `full` for the repository, or a usable URL answer `allowed` for the cache key.
 - *Amended on 2026-11-22, built on 2026-11-23 (R-BAS-085):* **allowed** also holds with a usable package answer `full` on the entry's
-  package. A caller without a usable shape answer gets one check for the repository and, when the entry names a package, for that
-  package (collapsed per credential, repository and package). A caller whose usable shape answer is `partial` and who holds no package
-  answer for the entry's package gets the conditional request below, not a check; its marking supplies the package answer.
+  package. A caller without one gets the conditional request below, not a check; its marking supplies the package answer.
 - **Check** otherwise: a conditional `GET` with the caller's own credential and `If-None-Match: "<sha256>"` through the real
   route ([Q-BAS-27](#q-bas-27--a-cached-artifact-is-checked-through-the-real-route)). `304`: the bytes are served from the cache,
   and `validatedAt` and the caller's URL answer are renewed. `200`: the new bytes replace the entry and are served. A refusal:
@@ -1480,7 +1484,7 @@ for the metadata period with each caller for whom the main installation confirme
   replay headers, the repository, `validatedAt`, within `bastion.cache.documents_max_bytes` so that documents never evict
   artifacts. Served without a request to a caller with a usable `full` answer for the repository while
   `now < validatedAt + bastion.cache.metadata_revalidate_after` and no `content` entry for the repository was received after
-  `validatedAt − 15 s`; a caller without a shape answer gets one first, as in R-BAS-022. Otherwise a conditional `GET` with the
+  `validatedAt − 15 s`; a caller without a shape answer gets the conditional request at once, as in R-BAS-022. Otherwise a conditional `GET` with the
   caller's credential and the stored validator: `304` with
   `shared` renews it and serves it; `200` with `shared` replaces it; `200` with `private` is served to this caller only and kept
   as its private copy; a refusal is replayed. A `304` marked `private` to the Bastion's own condition (the caller is a partial
@@ -4801,7 +4805,8 @@ point and the format contract (package 2: R-BAS-080, R-BAS-086) and the main ins
 [Q-BAS-270](#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check) and
 [Q-BAS-271](#q-bas-271--the-end-to-end-warm-assertion-counts-what-a-warm-pull-asks-about-artifacts); the gaps are
 [H-1380](#h-1380--changes-the-feed-does-not-carry-reach-registry-token-and-package-narrowed-readers-within-the-revalidation-periods-no-longer-at-their-next-read)
-to [H-1384](#h-1384--the-first-read-of-a-cached-entry-by-a-credential-without-a-shape-answer-costs-two-requests-an-uncached-one-costs-one),
+to [H-1383](#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21) (H-1384, closed on 2026-12-03 by
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background)),
 H-1390, [H-1395](#h-1395--an-official-image-of-a-docker-hub-remote-without-a-namespace-prefix-names-two-packages-and-carries-none),
 [H-1420](#h-1420--while-the-main-installation-admits-anonymous-reads-a-clients-first-head-of-a-tag-without-a-credential-is-forwarded-on-every-pull)
 and the new text of H-1242 (H-1295 closed); the record is
@@ -5087,14 +5092,14 @@ Priority: **P1** · Covers: quader-only
 |---|---|
 | Kind | `answers.Package`, a fourth kind beside credential, shape and URL (R-BAS-020) |
 | Key | `<credential key>\|<projectKey>/<repoKey>\|<package>`; in memory `package\|…`; in Valkey `quader-bastion:<prefix>:ans:v1:package:<sha256 of the key>`, signed, with a TTL of the period plus the grace period, as every answer |
-| Recorded from | (a) the marking of any forward, conditional request or handover answer whose `Quader-Bastion-Repository` equals the request's repository; (b) the check's `packages`. Only while the caller's shape on the repository is not `full`, since a `full` answer on the repository covers every package. For a registry token `full` is recorded only when the token's unverified grant names (repository, package) with pull, otherwise `partial` ([Q-BAS-246](#q-bas-246--the-bastions-own-guard-for-registry-tokens)); this is checked when the answer is recorded, so no part of the grant is kept |
+| Recorded from | the marking of any forward, conditional request or handover answer whose `Quader-Bastion-Repository` equals the request's repository (the check's `packages`, its second source until 2026-12-03, is asked no more, [Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background)). Only while the caller's shape on the repository is not `full`, since a `full` answer on the repository covers every package. For a registry token `full` is recorded only when the token's unverified grant names (repository, package) with pull, otherwise `partial` ([Q-BAS-246](#q-bas-246--the-bastions-own-guard-for-registry-tokens)); this is checked when the answer is recorded, so no part of the grant is kept |
 | Validity | the four rules of R-BAS-020, unchanged. Rule 2 ends a registry token's package answer with the token, at most 300 s after its issue, never extended, also not in the grace period. Rule 3: `token`, `principal` and `grants` entries match package answers; `content` entries do not, and make the cache entry stale instead (R-BAS-022, [Q-BAS-249](#q-bas-249--the-feed-is-unchanged)) |
-| Renewal | by use ([Q-BAS-248](#q-bas-248--package-answers-renew-by-use)): no background refresh; once the answer has expired, the next read sends one conditional request, and its marking renews the answer. *As built:* when the shape answer ended with it, which is the usual case, that one request is the check of R-BAS-085 step 4, which renews both ([Q-BAS-270](#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check)) |
-| Bound per caller | no count of its own ([Q-BAS-247](#q-bas-247--bounds-on-package-answers)): each package answer needs a marked response or a check, and each of those is a miss of the caller's address (300 a minute); a registry token can be `full` on at most its grant's 16 entries |
+| Renewal | by use ([Q-BAS-248](#q-bas-248--package-answers-renew-by-use)): no background refresh; once the answer has expired, the next read sends one conditional request, and its marking renews the answer, also when the shape answer ended with it (since Q-BAS-544; from 2026-11-23 to then that request was the check, [Q-BAS-270](#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check)) |
+| Bound per caller | no count of its own ([Q-BAS-247](#q-bas-247--bounds-on-package-answers)): each package answer needs a marked response, and each is a miss of the caller's address (300 a minute); a registry token can be `full` on at most its grant's 16 entries |
 | Bound in total | `bastion.answers.max_entries` (200,000 per replica), shared by every kind, least recently used first; at the bound an answer of any kind is evicted and its caller pays one request at its next read. A warm pull leaves about 3 answers (credential, shape, package) instead of about 14 (credential, shape, 12 URL answers) |
 | Cache entries | keys unchanged; `cache.Entry` gains `Package string` (omitted when empty, signed with the entry), set from the marking of the `200` that filled the entry, replaced by every later `200` or `304` for the key, cleared by a marking without a package. A replica of the previous release decodes an entry with `json.Unmarshal`, ignores the member and serves by the repository shape only |
 
-- `storedCheck` rebuilds the package answer as well. No new configuration value on either side.
+- No new configuration value on either side.
 
 Acceptance criteria:
 
@@ -5111,16 +5116,14 @@ The key is `packageKey` (`<credential key>|<projectKey>/<repoKey>|<package>`; a 
 in memory `package|…` and in Valkey `ans:v1:package:<sha256>` (`shared.AnswerPackage`); the record holds the answer's time, identity,
 expiry, repository and read, and the package only as part of the hashed key, so it stays within Valkey's 1 KiB whatever the name. Answers
 are recorded by `putPackage` ([packages.go](../../internal/bastion/engine/packages.go)): from `recordAnswers` for a marking whose repository
-is the request's while the capped shape is `partial`, and from `recordCheck` for the one pair the Bastion asked (the element is found by
-repository and package, never by position, so an element it did not ask for is not recorded). `capPackage` applies Q-BAS-246 to both. A
+is the request's while the capped shape is `partial` (until Q-BAS-544 also from `recordCheck` for the one pair the Bastion asked).
+`capPackage` applies Q-BAS-246. A
 registry token's answer ends at the earlier of the expiry the main installation reported and the `exp` of its claims, so a report that names
 a later expiry or none cannot extend it. A name `iface.ValidPackage` refuses is never recorded nor asked. `cache.Entry.Package` is written by
 `entryPackage` (the marking's package when the marking is of the request's repository, none otherwise) in `storeDocument`, `spoolEntry` and
-both `304` paths (`onArtifact`, `onShared`), so every renewal replaces it and a marking without a package clears it. `storedCheck` rebuilds
-the package answer with its own time (`checkResult.packageAt`), so recording it again does not extend it. **Renewal:** no background
-refresh asks a package; the next read after a package answer ended sends one request, the conditional request while the caller's shape
-answer is still usable and otherwise the check of R-BAS-085 step 4, since both answers are obtained together and end together; either
-renews it ([Q-BAS-270](#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check)). The tests:
+both `304` paths (`onArtifact`, `onShared`), so every renewal replaces it and a marking without a package clears it. **Renewal:** no
+background refresh asks a package; the next read after a package answer ended sends one request, the conditional request, whose marking
+renews it (Q-BAS-544). The tests:
 `TestR_BAS_084_PackageAnswers` in `internal/bastion/engine` (the criterion's five cases, an answer from before a `grants` entry also for an
 entry another caller revalidated since, the expiry with and without a reported one, a grant of another image, another repository, push
 only) and in `internal/bastion/answers` (each feed kind against a package answer, the expiry in the grace period), and
@@ -5130,13 +5133,15 @@ only) and in `internal/bastion/answers` (each feed kind against a package answer
 Priority: **P1** · Covers: quader-only
 
 **The read flow** for a request whose cache key has an entry E with package P, repository R and credential C
-([Q-BAS-245](#q-bas-245--when-the-bastion-asks)):
+([Q-BAS-245](#q-bas-245--when-the-bastion-asks), step 4 changed on 2026-12-03 by
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background)):
 
 1. C's shape on R is `none`: refused without a request (unchanged).
 2. **Allowed** means: C's shape on R is `full`, or P is set and C's package answer on (R, P) is `full`, or C's URL answer allows this key.
 3. Allowed, not withdrawn, and fresh (or the main installation unreachable): served from the cache.
-4. C has **no usable shape answer on R**: one check with `repositories: [R]` and, when P is set, `packages: [{R, P}]`, collapsed per
-   (credential, repository, package); then steps 2 and 3, otherwise the conditional request.
+4. C has **no usable shape answer on R**: the conditional request at once, collapsed per (credential, cache key); its marking supplies the
+   shape and the package answer. A refusal carries no shape: one check in the background, `repositories: [R]` only, learns it, as after the
+   forward of an uncached path. A cached path costs what an uncached one costs.
 5. C has a **usable shape answer on R that is not `full`**, P is set, and C has no package answer on (R, P): the conditional request, not a
    check; its marking supplies the package answer. This step costs no extra round trip, so a narrowed caller cannot tell a cached package
    from an uncached one by timing.
@@ -5187,13 +5192,13 @@ now asked the main installation per artifact and met every gate at every pull
 Acceptance criteria:
 
 - Unit (`internal/bastion/engine`, over the engine's double `fakeMain`): an entry of P is served without a request to a credential holding a
-  `full` answer on P, and not so to one holding `full` on Q; `TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneCheck`: a tag document and
-  11 blobs cost exactly 1 check and 0 conditional requests; `TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`: with a known
+  `full` answer on P, and not so to one holding `full` on Q; `TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneConditionalRequest`: a tag
+  document and 11 blobs cost exactly 1 conditional request (the tag's) and no check (Q-BAS-544); `TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`: with a known
   `partial` shape on the repository, a cached and an uncached path of an unreadable package each cost exactly one request and no check is
   sent; after a `content` entry the next read of a caller `full` on the package is a conditional request; a follower of a running fill with
   `full` on the fill's package follows it without a request.
 - Integration (area `bastion`): in `TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion` the second pull with a new registry
-  token sends one request below `/v2/` (a check) besides the token step and no conditional request; a second replayed `npm ci` through
+  token sends one request below `/v2/` besides the token step, the tag's conditional request, and none about an artifact; a second replayed `npm ci` through
   `web/npm-local` within the period sends nothing; R-BAS-022's criterion for `$PART` through `npm-all` stays as a regression test.
 - End-to-end (set `oci`): the warm assertion of `TestOCI_R_BAS_051_ThroughABastion` is tightened to at most one request below `/v2/` besides
   the token step. *Changed on 2026-11-23 by [Q-BAS-271](#q-bas-271--the-end-to-end-warm-assertion-counts-what-a-warm-pull-asks-about-artifacts):*
@@ -5203,19 +5208,16 @@ Acceptance criteria:
 
 *As built on 2026-11-23 (package P4):* `fromEntry` in [readflow.go](../../internal/bastion/engine/readflow.go) is steps 2 to 6: `allowed`
 adds `packageAnswer` (the caller's usable answer on the entry's package, asked only for an entry of the request's repository and only while
-the shape is not `full`); step 4 is `checkShape` with the entry's repository and package, which sends the pair (`checkPackages`) and
-collapses per credential, repository and package (`check|<credential key>|<repository>|<package>`); a known shape that is not `full` never
-leads to a check, also through the collapse, because `storedCheck` answers a late caller whenever a shape answer is usable. `followFill`
+the shape is not `full`); step 4 is `firstRead` since Q-BAS-544 (until then `checkShape` with the entry's package). `followFill`
 ([fill.go](../../internal/bastion/engine/fill.go)) lets a caller follow a running fill on a `full` answer on the package of the leader's
 marking (`fillRun.repo`, `fillRun.pkg`), artifacts and documents alike. Negative entries and private documents are unchanged. The tests over
 `fakeMain` (a registry double of one repository whose images are packages, `packages_test.go`): `TestR_BAS_085_AnEntryIsServedOnAFullAnswerForItsPackageOnly`,
-`TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneCheck` (a tag document and 11 blobs: exactly one check, which names the image, no
-conditional request, no forward), `TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`,
+`TestR_BAS_085_AWarmPullWithANewRegistryTokenCostsOneConditionalRequest` (a tag document and 11 blobs: exactly one conditional request, the
+tag's, no check, no forward), `TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`,
 `TestR_BAS_085_AContentEntryMakesTheNextReadOfAPackageReaderAConditionalRequest`,
-`TestR_BAS_085_AFollowerFullOnTheFillsPackageFollowsItWithoutARequest` and
-`TestR_BAS_085_ACallerReachingTheCheckAfterAnEarlierCheckEndedUsesItsPackageAnswer`. The integration criteria are in
-`TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion` (`besidesTheToken`: one check, no conditional request, for Docker's and
-containerd's replay) and `TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders` (`$PART`'s second `npm ci` through `npm-local` sends
+`TestR_BAS_085_AFollowerFullOnTheFillsPackageFollowsItWithoutARequest`. The integration criteria are in
+`TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion` (`besidesTheToken`: the tag's conditional request and nothing about an
+artifact, for Docker's and containerd's replay) and `TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders` (`$PART`'s second `npm ci` through `npm-local` sends
 nothing; through `npm-all` each tarball still costs one conditional request answered `304`); the end-to-end one is `noArtifactRequest`
 on the warm Docker pull, the Podman pull and the kubelet's pull, after the wait `ociFeedQuiet` (Q-BAS-271). Each security rule of the requirement was taken out once and a test failed:
 the grant comparison (`TestR_BAS_084_PackageAnswers`), the package of the key (`TestR_BAS_085_AnEntryIsServedOnAFullAnswerForItsPackageOnly`),
@@ -12904,7 +12906,11 @@ shows that the check matters (Q-BAS-167's own criterion).
 [readflow.go](../../internal/bastion/engine/readflow.go) asks `checkShape` only without a usable shape answer, with the entry's package
 when the entry is of the request's repository; a caller whose shape is known goes to the conditional request. A late caller that reaches
 the check's collapse after another check stored the shape is answered by `storedCheck`, which never sends a check while a shape answer is
-usable, so step 5 holds through the collapse as well (`TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`).
+usable, so step 5 holds through the collapse as well (`TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`). *Superseded for
+step 4 on 2026-12-03 by
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background):*
+a caller without a shape answer gets the conditional request, not the check, so the first read of a new registry token costs the tag's
+conditional request instead of a check, and the check asks no package.
 
 ### Q-BAS-246 · The Bastion's own guard for registry tokens
 
@@ -12951,8 +12957,8 @@ Its entry in the decision log: [ADR-254](../decisions.md#adr-254--read-shapes-pe
 | (b) By the background refresh, as shape answers | A collapsed check in the last fifth of the period | No request on the read path | Keeps a blocked subject's answer alive without the limits being consulted |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-020, R-BAS-084. *As built on 2026-11-23 (package P4):* no background refresh asks a
-package (`refreshShape` sends `packages: []`); which request renews an expired package answer is
-[Q-BAS-270](#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check).
+package (`refreshShape` sends `packages: []`). Since Q-BAS-544 the request that renews an expired package answer is the conditional
+request also when the shape answer ended with it, as this choice meant.
 
 ### Q-BAS-249 · The feed is unchanged
 
@@ -13110,7 +13116,10 @@ format) has `Shape` and `MayRead` only: a format asks whether it may show a wiki
 ### Q-BAS-270 · A package answer that ended with its shape answer is renewed by the check
 
 Status: **Decided by the development agent** during the build of R-BAS-084 and R-BAS-085 (package P4) — selected from the options below;
-the owner sees it when it is built.
+the owner sees it when it is built. *Superseded on 2026-12-03 by
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background):*
+step 4 is the conditional request, so the renewal is the conditional request, which meets the main installation's limits; the table below
+is the record of the decision.
 
 Context: R-BAS-084 renews a package answer by use: "once the answer has expired, the next read sends one conditional request, and its
 marking renews the answer" ([Q-BAS-248](#q-bas-248--package-answers-renew-by-use)), and
@@ -17208,6 +17217,51 @@ every download event only where `audit.record_downloads` is on (off by default);
 downloads are recorded. Chosen: the last. An event names the link by its ID and the route by the file's name, never the link; the intake
 counts it under the registration's event budget. **Applied in the spec:** R-BAS-139, R-BAS-016.
 
+### Q-BAS-544 · A caller without a shape answer gets the conditional request at once, and its shape is learned in the background
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): the Bastion faces the internet, and nothing it answers may tell a cached path
+from a missing one ([Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer)). It closes H-1384.
+
+Context: until 2026-12-03 a caller without a usable shape answer was asked the check before a cached entry was decided. A narrowed reader
+with a new credential, which registry tokens make cheap, paid a check and a conditional request for a cached hidden path and one forward
+for an uncached one, and could tell by timing whether a path it may not read was cached (H-1384).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The conditional request at once; a refusal's shape learned by a check in the background (chosen) | R-BAS-022's first read, R-BAS-085 step 4 | One request for a cached and an uncached path, and the same check after a refusal of either; a warm pull with a new registry token still costs one request | Concurrent first reads of different entries by one new caller cost a conditional request each, where one check per repository and package served them |
+| (b) Keep the check and add one before the forward of an uncached path | Both paths cost two requests | The shape is known before the answer | Every first miss costs a second request |
+| (c) Keep the check | No change | None | The timing signal stays |
+
+**Choice:** (a). What a caller without a usable shape answer on the repository costs:
+
+| Read | Until 2026-12-03 | Now |
+|---|---|---|
+| A cached entry | the check, then a hit or the conditional request | the conditional request, collapsed per credential and cache key; its marking supplies the shape and the package answer |
+| A running fill it would follow (R-BAS-054) | the check, then the spool or the conditional request | an artifact: the conditional request naming the fill's validator; a document: the fill's end, then as a cached entry |
+| An uncached path | the forward | the forward |
+| A negative entry (R-BAS-024) | the check, then the replay or the forward | unchanged |
+| After an answer that taught no shape | nothing | one check in the background |
+
+The main installation computes no shape for a request its coarse check refused (Q-BAS-71), so a refusal's marking carries none. After a
+forward or a conditional request whose answer taught no shape, accepted the credential and is no `429` or `5xx`, one check in the
+background learns it, collapsed per credential and repository with the refresh of R-BAS-020; a `none` shape then refuses the caller's later
+reads of the repository without a request, whether its first path was cached or not. A limit's `429` is followed by no check, so a blocked or
+limited subject gains no shape answer from it. A waiter of a collapsed first read decides again once the leader's marking is recorded, not
+after the leader's serve ([Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter));
+one the marking does not serve sends its own request, as a waiter of a refused fetch does. No Bastion asks the check for a package any
+more; the member `packages` of R-BAS-083 stays on the wire. A package answer that ended with its shape answer is renewed by the
+conditional request again (Q-BAS-270 superseded), which narrows H-1381 to full readers.
+
+Verified against the main installation (the case `a first read of a cached path costs what an uncached one costs` of
+`TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders`, area `bastion`): for a credential
+without any grant, the conditional request of a cached tarball is answered with the main installation's own refusal, `404`, as the forward
+of an uncached one is; no byte of the cached tarball reaches the caller; one check follows each, and the next reads of either path are
+refused without a request. The unit test is `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`. **Applied in the spec:**
+R-BAS-011, R-BAS-018, R-BAS-022, R-BAS-023, R-BAS-084, R-BAS-085, Q-BAS-245, Q-BAS-248, Q-BAS-270, H-1381; code: `fromEntry` and
+`firstRead` in [readflow.go](../../internal/bastion/engine/readflow.go), `followFill` in [fill.go](../../internal/bastion/engine/fill.go),
+`learnShape` and `checkInBackground` in [background.go](../../internal/bastion/engine/background.go).
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -17914,14 +17968,15 @@ Stage: R-BAS-084 and R-BAS-085; [usage-and-limits.md](usage-and-limits.md) R-LIM
 figures, or blocked, that reads through a Bastion.
 
 Live since R-BAS-084 and R-BAS-085 were built (2026-11-23). Hits are charged nowhere (R-LIM-001, "Later"), so a subject at its request
-figures or blocked (R-LIM-025) keeps reading warm content through a Bastion while its package answer is usable. **Without end, as built**
-([Q-BAS-270](#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check)): a package answer ends together with the
-shape answer it was obtained with, so the next read is the check of R-BAS-085 step 4 and not a conditional request, and the check consults
-no limit, so it renews both; the conditional request that would meet the limits comes only while the shape answer outlives the package
-answer. The same holds for a full reader, whose shape answer the background refresh renews through the check (`refreshShape` in
-[background.go](../../internal/bastion/engine/background.go); [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)), read in the
-code and not run. What makes it real: a blocked or limited subject with a usable answer at a Bastion. What would close it: the check
-consulting the subject's block and request figures, which closes both cases.
+figures or blocked (R-LIM-025) keeps reading warm content through a Bastion while its package answer is usable, at most one period
+([Q-BAS-248](#q-bas-248--package-answers-renew-by-use)): since
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background) the
+read after its package and shape answers ended is the conditional request, which the main installation's stage 7 answers `429` for such a
+subject, and a `429` is followed by no check (`TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`, over the engine's
+double). **Without end for a full reader**, whose shape answer the background refresh renews through the check, which consults no limit
+(`refreshShape` in [background.go](../../internal/bastion/engine/background.go);
+[bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)), read in the code and not run. What makes it real: a blocked or limited
+subject with a usable answer at a Bastion. What would close it: the check consulting the subject's block and request figures.
 
 ### H-1382 · Whoever holds the Bastion token learns a held credential's shape per package
 
@@ -17944,20 +17999,6 @@ it. A response the main installation renders for a reader of the whole repositor
 reader of only that package. What holds it: kit check 21 over every content case with a second package seeded, and its two `testformat`
 defects.
 
-### H-1384 · The first read of a cached entry by a credential without a shape answer costs two requests, an uncached one costs one
-
-Stage: R-BAS-022, the read flow for a credential the Bastion has no shape answer for. Subject: whether a path hidden from a narrowed reader
-is cached at the Bastion.
-
-**A finding about today's code, read and not run** ([readflow.go](../../internal/bastion/engine/readflow.go), lines 92 to 105),
-present today and not widened by R-BAS-080 to R-BAS-088. A credential without a shape answer that reads a cached entry costs a check and
-then a conditional request; one that reads an uncached path costs one forward. A narrowed reader with a fresh credential can therefore tell
-a cached hidden path from a missing one by timing, and registry tokens make fresh credentials cheap. This undermines what
-[Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer) aims for. R-BAS-085 step 5 does not add the same
-signal per package, because a caller with a known `partial` shape gets the conditional request without a check (as built on 2026-11-23,
-`TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`). What makes it real: a
-narrowed reader with fresh registry tokens timing first reads of hidden paths. What would close it, a separate decision: answering the
-first read with the conditional request and learning a `none` shape in the background.
 
 ### H-1390 · Kit check 21 runs over the local class only
 
