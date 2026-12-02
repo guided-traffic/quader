@@ -18053,7 +18053,9 @@ below and for no other; a format whose logo is not recorded as allowed counts as
 
 Quader's own format icon is drawn in [format-icon.ts](../../web/src/app/shared/format-icon.ts), so it imitates no owner's mark: a box with
 its lid in the icon font's grid of 24 and a stroke of 1.75, in `currentColor` (the muted text colour of either scheme), the format's
-letter in the box (`n`, `A`, `C`) where one tells formats apart, the bare box's slot for the generic format and a format the table does
+letter in the box (`n`, `A`, `C`) where one tells formats apart, drawn by the stylesheet (`::before`) so the icon holds no text of
+the document: as text it was visible text of a search suggestion that the option's name lacked (axe `label-content-name-mismatch`,
+2026-12-02); everywhere but the leading mark of a repository's row the icon is decoration and names nothing, the bare box's slot for the generic format and a format the table does
 not name. Its tooltip, where it stands without the name: "npm. We cannot use the original icon yet; we are working on it."
 
 Context: `formatIcon` returned a ligature of the icon font: `extension` for NuGet, `view_in_ar` for OCI, `unarchive` for

@@ -68,7 +68,8 @@ export function formatIcon(name: string): FormatIcon {
  * format's name stands as text beside it (R-UI-006: icon plus text), it is decoration: the logo has an empty `alt` and Quader's icon is
  * hidden from assistive technology, and a screen reader says the name once. Which variant of a logo shows follows Quader's theme, not
  * only the system's: the classes `logo-on-light` and `logo-on-dark` are switched by `_icons.scss` on `data-theme` (an `<img>` cannot
- * read it). Quader's icon is drawn in `currentColor`, so it takes the colour of the text around it in both schemes.
+ * read it). Quader's icon is drawn in `currentColor`, so it takes the colour of the text around it in both schemes; it holds no text of
+ * the document, so it adds nothing to the visible text of what it stands in. Only `<quader-format-mark>` names the format.
  */
 @Component({
   selector: 'quader-format-icon',
@@ -91,12 +92,16 @@ export function formatIcon(name: string): FormatIcon {
           stroke-width="1.75"
           stroke-linejoin="round"
         />
-        @if (i.letter) {
-          <text x="12" y="17.6" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="700">{{ i.letter }}</text>
-        } @else {
+        @if (!i.letter) {
           <path d="M9.25 12.25h5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
         }
       </svg>
+      <!-- The letter is drawn by the stylesheet (::before), as a project's mark draws its letter: as text in the document, in the SVG or
+           not, it would be visible text of the option, row or link around the icon that the element's name lacks (axe
+           label-content-name-mismatch, the search's suggestions of an npm repository and an npm package, 2026-12-02). -->
+      @if (i.letter) {
+        <span class="letter" aria-hidden="true" [attr.data-letter]="i.letter"></span>
+      }
     }
   `,
   styles: `
@@ -111,12 +116,27 @@ export function formatIcon(name: string): FormatIcon {
       /* Where it stands in running text, at the line's top (R-UI-175); its places (a format's name, a badge, a tile) are flex
          boxes that centre it. */
       vertical-align: top;
+      position: relative;
     }
     .custom {
       display: block;
       inline-size: 100%;
       block-size: 100%;
-      font-family: inherit;
+    }
+    /* The box's body, from the lid's lower edge (8.25 of 24) to its floor (20.25), less the stroke: the letter centred in it, 9.5 of
+       24 high and bold, the weight of the stroke. */
+    .letter {
+      position: absolute;
+      inset: 36% 0 16%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.4em;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .letter::before {
+      content: attr(data-letter);
     }
     img {
       box-sizing: border-box;

@@ -118,9 +118,22 @@ describe('FormatIconView', () => {
     expect(r.root.querySelector('img')).toBeNull();
     const svg = r.root.querySelector('svg.custom')!;
     expect(svg.getAttribute('aria-hidden')).toBe('true');
-    expect(svg.querySelector('text')?.textContent?.trim()).toBe('n');
     expect([...svg.querySelectorAll('[stroke]')].every((e) => e.getAttribute('stroke') === 'currentColor')).toBe(true);
+    // The letter is the stylesheet's: the icon holds no text of the document (axe label-content-name-mismatch).
+    expect(r.root.querySelector('.letter')?.getAttribute('data-letter')).toBe('n');
+    expect(r.root.textContent?.trim()).toBe('');
     expect(spokenText(r.root)).toBe('');
+  });
+
+  it('R-UI-006 the icon of every format holds no text of the document, so it adds no visible text to what it stands in', async () => {
+    // A letter as text, in the SVG or not, is visible text of the search's suggestion, a chip or a row that the element's name lacks:
+    // axe's label-content-name-mismatch in the browser (tests/23-search.spec.ts, the suggestions of an npm repository and an npm
+    // package, 2026-12-02). jsdom has no layout, so axe cannot find it here; the absence of text is what holds it.
+    for (const format of [...FORMATS, 'cargo']) {
+      const r = await render(format);
+      expect(r.root.textContent?.trim(), format).toBe('');
+      expect(r.root.querySelector('svg text'), format).toBeNull();
+    }
   });
 
   it('R-UI-006 another format replaces the icon', async () => {
@@ -130,7 +143,7 @@ describe('FormatIconView', () => {
     await r.fixture.whenStable();
     r.fixture.detectChanges();
     expect(r.root.querySelector('img')).toBeNull();
-    expect(r.root.querySelector('svg.custom text')?.textContent?.trim()).toBe('A');
+    expect(r.root.querySelector('.letter')?.getAttribute('data-letter')).toBe('A');
   });
 });
 

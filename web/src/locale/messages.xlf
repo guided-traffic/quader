@@ -54208,7 +54208,7 @@
     </unit>
     <unit id="format.icon.pending">
       <notes>
-        <note category="location">src/app/shared/format-icon.ts:148</note>
+        <note category="location">src/app/shared/format-icon.ts:168</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="name"/>. We cannot use the original icon yet; we are working on it.</source>
