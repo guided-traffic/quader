@@ -304,6 +304,19 @@ func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	}
 	e.call("GET", "/api/v1/projects/web/signatures/anchors", e.tokMia, nil, http.StatusOK)
 	e.call("POST", "/api/v1/signatures/blocks", e.tokOwen, map[string]string{"kind": "fingerprint", "value": k.fp, "reason": "no"}, http.StatusForbidden)
+	var a struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(created.Body, &a); err != nil {
+		t.Fatal(err)
+	}
+	// With the project anchors on, an anchor of web is no anchor of ops: the administrator, who writes both, changes and deletes nothing through ops.
+	foreign := "/api/v1/projects/ops/signatures/anchors/" + strconv.FormatInt(a.ID, 10)
+	e.call("PATCH", foreign, e.tokRita, map[string]string{"title": "Renamed"}, http.StatusNotFound, "If-Match", "*")
+	e.call("DELETE", foreign, e.tokRita, nil, http.StatusNotFound)
+	if l := e.call("GET", "/api/v1/projects/web/signatures/anchors", e.tokOwen, nil, http.StatusOK); !strings.Contains(string(l.Body), `"Release key"`) {
+		t.Fatalf("web's anchor after the calls through ops: %s", l.Body)
+	}
 
 	settings = e.call("GET", "/api/v1/signatures/settings", e.tokRita, nil, http.StatusOK)
 	e.call("PATCH", "/api/v1/signatures/settings", e.tokRita, map[string]bool{"projectAnchors": false}, http.StatusOK, "If-Match", settings.Header.Get("ETag"))
@@ -314,12 +327,6 @@ func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	l := e.call("GET", "/api/v1/projects/web/signatures/anchors", e.tokOwen, nil, http.StatusOK)
 	if !strings.Contains(string(l.Body), `"applied":false`) {
 		t.Fatalf("a stored project anchor with the switch off: %s", l.Body)
-	}
-	var a struct {
-		ID int64 `json:"id"`
-	}
-	if err := json.Unmarshal(created.Body, &a); err != nil {
-		t.Fatal(err)
 	}
 	e.call("PATCH", "/api/v1/projects/web/signatures/anchors/"+strconv.FormatInt(a.ID, 10), e.tokOwen, map[string]string{"title": "Renamed"}, http.StatusForbidden, "If-Match", "*")
 	e.call("DELETE", "/api/v1/signatures/anchors/"+strconv.FormatInt(a.ID, 10), e.tokRita, nil, http.StatusNoContent)

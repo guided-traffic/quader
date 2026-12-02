@@ -101,6 +101,25 @@ func TestR_LIM_031_R_LIM_011_R_LIM_035_TheProfilesTheRulesAndTheirExplanation(t 
 		same := map[string]any{"who": map[string]any{"kind": "address", "prefix": "198.51.100.7/24"}, "profile": "anonymous"}
 		want(do("POST", rules, e.admin, same, "Idempotency-Key", testenv.RandHex(8)), 409, "assignment_exists")
 	})
+	t.Run("R-LIM-011 a rule is found at its own place only: another repository, the project and the instance do not know its ID", func(t *testing.T) {
+		want(do("POST", "/api/v1/projects/"+testenv.DefaultProject+"/repositories", e.admin,
+			map[string]any{"key": "files-other", "class": "local", "format": "generic"}), 201, "")
+		update := map[string]any{"who": reader, "profile": "standard", "overrides": map[string]any{}, "note": "moved"}
+		for _, place := range []string{
+			"/api/v1/projects/" + testenv.DefaultProject + "/repositories/files-other/limits/assignments/",
+			"/api/v1/projects/" + testenv.DefaultProject + "/limits/assignments/",
+			"/api/v1/limits/assignments/",
+		} {
+			want(do("GET", place+ruleID, e.admin, nil), 404, "")
+			want(do("PUT", place+ruleID, e.admin, update, "If-Match", "*"), 404, "")
+			want(do("DELETE", place+ruleID, e.admin, nil, "If-Match", "*"), 404, "")
+		}
+		a := do("GET", rules+"/"+ruleID, e.admin, nil)
+		want(a, 200, "")
+		if r := a.JSON(t); r["profile"] != "partners" || r["note"] != "nightly mirror" {
+			t.Fatalf("the rule after the foreign calls: %s", a.Body)
+		}
+	})
 	t.Run("R-LIM-031 a profile a rule names is not deleted", func(t *testing.T) {
 		want(do("DELETE", profiles+"/partners", e.admin, nil), 409, "profile_in_use")
 	})
