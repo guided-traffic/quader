@@ -29,7 +29,7 @@ const DAY_MS = 86_400_000;
 export type ClamavState = 'in_use' | 'previous' | 'superseded' | 'files_removed';
 
 /** How the database task checked a container before it stored it (R-MAL-033). */
-export type ClamavVerification = 'signature_verified' | 'not_verified_repository';
+export type ClamavVerification = 'signature_verified';
 
 /** One member file of a container's archive, as its index lists it, with its lines that are neither empty nor a comment. */
 export interface ClamavMember {
@@ -53,8 +53,6 @@ export interface ClamavFacts {
   readonly functionalityLevelText: string;
   readonly builder: string;
   readonly verification: ClamavVerification | null;
-  /** The repository a copied container came from (`ops/clamav-db`), for a container that was not verified by its signature. */
-  readonly source: string;
   readonly headerMd5: string;
   readonly computedMd5: string;
   /** Whether the member list was read; false when the bounds cut it short (R-MAL-033). */
@@ -69,7 +67,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 const STATES: readonly string[] = ['in_use', 'previous', 'superseded', 'files_removed'];
-const VERIFICATIONS: readonly string[] = ['signature_verified', 'not_verified_repository'];
+const VERIFICATIONS: readonly string[] = ['signature_verified'];
 
 /** A state the screens know, or null. */
 export function clamavState(v: unknown): ClamavState | null {
@@ -99,7 +97,6 @@ export function clamavFacts(m: Record<string, unknown>): ClamavFacts | null {
     functionalityLevelText: str(m['functionalityLevelText']),
     builder: str(m['builder']),
     verification: VERIFICATIONS.includes(outcome) ? (outcome as ClamavVerification) : null,
-    source: str(v['source']),
     headerMd5: str(v['headerMd5']),
     computedMd5: str(v['computedMd5']),
     membersRead: m['membersRead'] === true,
@@ -177,16 +174,11 @@ export function stateRank(state: ClamavState | null | undefined): number {
   }
 }
 
-/** How a container was checked, in words (R-CLAMAV-003); the repository is a marked value (Q-UI-1213). */
-export function verificationText(f: Pick<ClamavFacts, 'verification' | 'source'>): ValueText {
-  switch (f.verification) {
-    case 'signature_verified':
-      return valueText(() => $localize`:@@clamav.verification.signature:ClamAV's signature verified`);
-    case 'not_verified_repository':
-      return valueText((source) => $localize`:@@clamav.verification.repository:Not verified: from the repository ${source}:repository:`, f.source || '–');
-    default:
-      return valueText(() => $localize`:@@clamav.verification.unknown:Not recorded`);
-  }
+/** How a container was checked, in words (R-CLAMAV-003): every source's containers pass ClamAV's signature check (R-MAL-033). */
+export function verificationText(f: Pick<ClamavFacts, 'verification'>): ValueText {
+  return f.verification === 'signature_verified'
+    ? valueText(() => $localize`:@@clamav.verification.signature:ClamAV's signature verified`)
+    : valueText(() => $localize`:@@clamav.verification.unknown:Not recorded`);
 }
 
 /** One database's version in a set: `main-63`. */

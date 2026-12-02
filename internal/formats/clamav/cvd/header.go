@@ -1,10 +1,10 @@
 // Package cvd reads ClamAV's definition files (formats/clamav.md R-CLAMAV-002, R-CLAMAV-003; malware-scanning.md R-MAL-010, R-MAL-033):
 // the 512-byte header of a database container, the names of the containers and of their detached signatures, the table of ClamAV's
-// functionality levels, the member list of a container's archive and the signature count of a detached signature file.
+// functionality levels, the members and the index of a container's archive and the signature count of a detached signature file.
 //
 // It is a leaf (the standard library and internal/formats/untrusted): the format (edge), its data port and the malware scanning's
-// database task (domain) read one parser. It verifies nothing: the database task checks the archive's MD5 and the header's signature
-// before it reads a member (R-MAL-033).
+// database task (domain) read one parser. It verifies nothing: the database task checks a .cvd's archive MD5 and header signature
+// before it reads a member, and a .cld's index after (R-MAL-033).
 package cvd
 
 import (

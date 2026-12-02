@@ -9,19 +9,13 @@ import "time"
 // Verification is how the database task checked a container before it stored it (R-MAL-033, R-CLAMAV-003).
 type Verification string
 
-// The verifications.
-const (
-	// VerificationSignature: the archive has the header's MD5 and the header's signature verifies against ClamAV's public key.
-	VerificationSignature Verification = "signature_verified"
-	// VerificationRepository: a container copied from an installation's own repository (R-MAL-012), checked for its header and size
-	// only; Container.Source names that repository.
-	VerificationRepository Verification = "not_verified_repository"
-)
+// VerificationSignature is the one verification, whatever the source: ClamAV's signature verified. Of a .cvd, the archive has the
+// header's MD5 and the header's signature verifies against ClamAV's public key; of a .cld, its index's signature verifies against
+// ClamAV's key of the index, and its header and members are the ones the index names.
+const VerificationSignature Verification = "signature_verified"
 
 // Valid reports whether v is one of the verifications.
-func (v Verification) Valid() bool {
-	return v == VerificationSignature || v == VerificationRepository
-}
+func (v Verification) Valid() bool { return v == VerificationSignature }
 
 // Member is one file of a container's archive: its name, size and SHA-256 as the container's index lists them, and the number of its
 // lines that are neither empty nor a comment.
@@ -50,8 +44,8 @@ type Container struct {
 	// hex, ComputedMD5 empty where the task computed none.
 	HeaderMD5   string
 	ComputedMD5 string
-	// Verification is how the container was checked; Source the repository a container of VerificationRepository was copied from
-	// ("ops/clamav-db"), empty otherwise.
+	// Verification is how the container was checked; Source the repository of an installation the container was copied from
+	// ("ops/clamav-db", R-MAL-012), empty for one of the updater.
 	Verification Verification
 	Source       string
 	// Members are the member files, sorted by name; MembersRead is false when the bounds of R-MAL-033 cut the read short, and

@@ -2,6 +2,7 @@ package cvd
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -38,15 +39,47 @@ type Bounds struct {
 // DefaultBounds are the bounds of R-MAL-033: 1,000 entries and 2 GiB decompressed.
 func DefaultBounds() Bounds { return Bounds{Entries: 1000, Bytes: 2 << 30, Deadline: 5 * time.Minute} }
 
-// ReadMembers reads the member list of a container from its archive: the bytes after the 512 of the header, a gzip-compressed tar, or
-// a plain one where they start with the name COPYING, as libclamav tells them apart (the .cld freshclam writes without
-// CompressLocalDatabase is one; its tar has no end blocks, which a tar reader takes as the end). It reads every member once, for its line count and, where the index does not list it, its size and digest; the list is sorted by name.
-// read is false and the list nil when the archive crosses a bound: the container is stored all the same (R-CLAMAV-003). An archive
-// that is no tar.gz, or one the bounded reader refuses (a link, a name twice), is an error.
+// Archive is what a read of a container's archive found.
+type Archive struct {
+	// Read is false when the archive crosses a bound; nothing else is set then, and the container is stored all the same
+	// (R-CLAMAV-003).
+	Read bool
+	// Members is the member list: the index's entries, each with its lines, and the index itself, sorted by name; without an index
+	// every member as read.
+	Members []Member
+	// Files are the archive's regular members as read, in its order: the size and the SHA-256 computed here.
+	Files []Member
+	// Index is what the archive's index says; nil without one, and for an index above 1 MiB.
+	Index *Index
+}
+
+// Index is the member <db>.info as libclamav reads it (cli_loadinfo): a copy of the container's header on its first line, a line
+// name:size:sha256 per member, and the line DSIG:<signature>, the publisher's signature over every byte before that line. What follows
+// the DSIG line counts for nothing.
+type Index struct {
+	// Name is the member's name.
+	Name string
+	// Header is its first line, "ClamAV-VDB:…", or "" where the first line is no header.
+	Header string
+	// Listed are its entries before the DSIG line.
+	Listed []Member
+	// Signed is the SHA-256 of every byte before the DSIG line; DSig the line's value, "" without a DSIG line.
+	Signed [32]byte
+	DSig   string
+}
+
+// maxIndex bounds the index a read keeps: ClamAV's lists a few hundred bytes per ten members.
+const maxIndex = 1 << 20
+
+// ReadMembers reads a container's archive: the bytes after the 512 of the header, a gzip-compressed tar, or a plain one where they
+// start with the name COPYING, as libclamav tells them apart (the .cld freshclam writes without CompressLocalDatabase is one; its tar
+// has no end blocks, which the reader takes as the end). It reads every member once, for its size, digest and line count, and keeps
+// the first member named *.info as the index. An archive past a bound is not an error (Archive.Read false); one that is no tar, or one
+// the bounded reader refuses (a link, a name twice), is.
 //
-// The caller reads it only after the container's signature verified, or for a container of an installation's own repository
-// (Q-CLAMAV-5): the bytes are then the publisher's, or the administrator's.
-func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (members []Member, read bool, err error) {
+// The caller reads a .cvd only after its signature verified, a .cld to check its index (R-MAL-033): the bytes are the publisher's, or
+// come from an installation's own repository (Q-CLAMAV-5).
+func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (Archive, error) {
 	if b.Entries <= 0 || b.Bytes <= 0 {
 		b = DefaultBounds()
 	}
@@ -59,85 +92,128 @@ func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (members []Me
 		opts = append(opts, untrusted.Uncompressed())
 	}
 	tr := untrusted.NewTarGz(ctx, br, l, opts...)
-	walked := map[string]Member{}
-	var index []Member
+	var a Archive
+	seenIndex := false
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if untrusted.IsTooLarge(err) {
-			return nil, false, nil
+			return Archive{}, nil
 		}
 		if err != nil {
-			return nil, false, err
+			return Archive{}, err
 		}
 		if e.Dir {
 			continue
 		}
-		w := newLineCounter(strings.HasSuffix(e.Name, ".info") && index == nil)
-		n, err := tr.Stream(w)
+		w, kept := newLineCounter(), (*capped)(nil)
+		var dst io.Writer = w
+		if !seenIndex && strings.HasSuffix(e.Name, ".info") {
+			seenIndex, kept = true, &capped{}
+			dst = io.MultiWriter(w, kept)
+		}
+		n, err := tr.Stream(dst)
 		if untrusted.IsTooLarge(err) {
-			return nil, false, nil
+			return Archive{}, nil
 		}
 		if err != nil {
-			return nil, false, err
+			return Archive{}, err
 		}
-		m := Member{Name: e.Name, Size: n, SHA256: hex.EncodeToString(w.h.Sum(nil)), Lines: w.done()}
-		walked[e.Name] = m
-		if w.index {
-			index = w.info
+		a.Files = append(a.Files, Member{Name: e.Name, Size: n, SHA256: hex.EncodeToString(w.h.Sum(nil)), Lines: w.done()})
+		if kept != nil && !kept.over {
+			a.Index = parseIndex(e.Name, kept.b.Bytes())
 		}
 	}
-	if index == nil {
-		for _, m := range walked {
-			members = append(members, m)
-		}
+	a.Read, a.Members = true, members(a)
+	return a, nil
+}
+
+// members is the member list of a read archive: the index's entries with the lines read, and the index itself; without an index the
+// files as read.
+func members(a Archive) []Member {
+	var out []Member
+	if a.Index == nil {
+		out = append(out, a.Files...)
 	} else {
-		for _, m := range index {
-			if got, ok := walked[m.Name]; ok {
-				m.Lines = got.Lines
+		lines := map[string]int{}
+		for _, f := range a.Files {
+			lines[f.Name] = f.Lines
+			if f.Name == a.Index.Name {
+				out = append(out, f)
 			}
-			members = append(members, m)
 		}
-		if info := infoMember(walked); info != nil {
-			members = append(members, *info)
+		for _, m := range a.Index.Listed {
+			m.Lines = lines[m.Name]
+			out = append(out, m)
 		}
 	}
-	sort.Slice(members, func(i, j int) bool { return members[i].Name < members[j].Name })
-	return members, true, nil
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // plainTarStart is how libclamav (cli_tgzload) tells a plain tar from a gzip: its first entry is COPYING, whose name opens the archive.
 const plainTarStart = "COPYING"
 
-// infoMember is the index itself, which the index does not list.
-func infoMember(walked map[string]Member) *Member {
-	for name, m := range walked {
-		if strings.HasSuffix(name, ".info") {
-			return &m
+// dsigPrefix starts the index's line of the publisher's signature.
+const dsigPrefix = "DSIG:"
+
+// parseIndex reads an index as cli_loadinfo does: the first line is the header's copy, every line up to the first DSIG line an entry,
+// and the signature covers every byte before that line.
+func parseIndex(name string, b []byte) *Index {
+	ix := &Index{Name: name}
+	for off := 0; off < len(b); {
+		end := bytes.IndexByte(b[off:], '\n')
+		next := len(b)
+		if end >= 0 {
+			next = off + end + 1
 		}
+		line := strings.TrimRight(string(b[off:next]), "\n")
+		if strings.HasPrefix(line, dsigPrefix) {
+			ix.Signed, ix.DSig = sha256.Sum256(b[:off]), strings.TrimPrefix(line, dsigPrefix)
+			return ix
+		}
+		line = strings.TrimRight(line, "\r")
+		switch {
+		case off == 0 && strings.HasPrefix(line, headerMagic):
+			ix.Header = line
+		case off > 0:
+			if m, ok := indexLine(line); ok {
+				ix.Listed = append(ix.Listed, m)
+			}
+		}
+		off = next
 	}
-	return nil
+	ix.Signed = sha256.Sum256(b)
+	return ix
 }
 
-// lineCounter hashes a member, counts its lines that are neither empty nor a comment, and keeps the lines of an index (a member
-// <db>.info: "name:size:sha256" per file, between the header's copy and the DSIG line) while they fit 1 MiB.
+// capped keeps what is written to it up to maxIndex bytes; over is true once more came.
+type capped struct {
+	b    bytes.Buffer
+	over bool
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	if c.b.Len()+len(p) > maxIndex {
+		c.over = true
+	} else if !c.over {
+		c.b.Write(p)
+	}
+	return len(p), nil
+}
+
+// lineCounter hashes a member and counts its lines that are neither empty nor a comment.
 type lineCounter struct {
 	h       hash.Hash
 	lines   int
 	content bool
 	comment bool
 	start   bool
-	cur     []byte
-	kept    int
-	index   bool
-	info    []Member
 }
 
-func newLineCounter(index bool) *lineCounter {
-	return &lineCounter{h: sha256.New(), start: true, index: index}
-}
+func newLineCounter() *lineCounter { return &lineCounter{h: sha256.New(), start: true} }
 
 func (c *lineCounter) Write(p []byte) (int, error) {
 	c.h.Write(p)
@@ -153,10 +229,6 @@ func (c *lineCounter) Write(p []byte) (int, error) {
 			c.content = true
 		}
 		c.start = false
-		if c.index && c.kept < 1<<20 && len(c.cur) < 4096 {
-			c.cur = append(c.cur, b)
-			c.kept++
-		}
 	}
 	return len(p), nil
 }
@@ -165,12 +237,7 @@ func (c *lineCounter) endLine() {
 	if c.content && !c.comment {
 		c.lines++
 	}
-	if c.index {
-		if m, ok := indexLine(strings.TrimRight(string(c.cur), "\r")); ok {
-			c.info = append(c.info, m)
-		}
-	}
-	c.content, c.comment, c.start, c.cur = false, false, true, c.cur[:0]
+	c.content, c.comment, c.start = false, false, true
 }
 
 func (c *lineCounter) done() int {

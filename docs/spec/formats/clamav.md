@@ -143,10 +143,10 @@ Everything the container and its signature file hold, stored per version in `cla
 | functionality level | the header's field 5 | the level and the first ClamAV release whose engine meets it, from the table of ClamAV's page "Versions and Functionality Levels" that the format keeps in its code ("ClamAV 0.103 or later"); a level above the table's newest entry reads "Newer than ClamAV <newest>" |
 | builder | the header's field 8 | the name |
 | archive digest | the header's field 6 (MD5) and the MD5 the task computed over the archive | under **Verification**, with the outcome |
-| verification | R-MAL-033 | **ClamAV's signature verified** (the header's signature, checked against ClamAV's public key), **Not verified: from the repository ops/clamav-db** (an installation's own repository) |
+| verification | R-MAL-033 | **ClamAV's signature verified**, whatever the source: of a `.cvd` the header's signature, checked against ClamAV's public key; of a `.cld` its index's signature, checked against ClamAV's key of the index, and the header and the members its index names |
 | detached signature | the `.cvd.sign` file: its name, its size and the number of signatures it holds (its lines after `#clamsign-1.0`) | **Detached signature: present** with the number, or **none**; Quader passes it on and does not verify it ([Q-MAL-95](../malware-scanning.md#q-mal-95--quader-verifies-the-headers-signature-and-passes-the-detached-signature-on)) |
 | size and digests | the stored item: size, SHA-256 (and the digests every item has, R-STOR-002) | |
-| member files | the container's tar, read after its signature verified: each member's name, size and SHA-256 as the container's own index (the member `<db>.info`) lists them, and the number of its lines that are neither empty nor a comment | a table; the header's signature count is the total that counts, and a member's line count is labelled **Lines**, because one line is one signature for most kinds of signature file and not for every one (not verified for every kind) |
+| member files | the container's tar (a `.cvd`'s read after its signature verified, a `.cld`'s to check its index): each member's name, size and SHA-256 as the container's own index (the member `<db>.info`) lists them, and the number of its lines that are neither empty nor a comment | a table; the header's signature count is the total that counts, and a member's line count is labelled **Lines**, because one line is one signature for most kinds of signature file and not for every one (not verified for every kind) |
 | state | the format's rows | **In use**, **Previous** (the set before it, which a put-back needs), **Superseded** (stored until the cleanup), **Files removed** (history) |
 | times | stored at, files removed at | |
 
@@ -565,7 +565,9 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 | (b) The updater reads the members and lists them | No parsing in the worker | Parsing where no secret is | The metadata would come from the pod the worker trusts least |
 | (c) The header only | No tar | Least work | The members, which ClamAV's `sigtool` shows too, would be missing |
 
-**Choice:** (a). **Applied in the spec:** R-CLAMAV-003; [malware-scanning.md](../malware-scanning.md) R-MAL-033.
+**Choice:** (a). *Amended on 2026-12-02: a `.cld`, which only an installation's own repository supplies and whose header carries no
+signature, is read under the same bounds to find and check its signed index; its members are taken only once that check passed.*
+**Applied in the spec:** R-CLAMAV-003; [malware-scanning.md](../malware-scanning.md) R-MAL-033.
 
 ### Q-CLAMAV-6 · `PrivateMirror` only, no patch files
 

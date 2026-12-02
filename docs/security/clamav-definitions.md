@@ -61,9 +61,11 @@ more, so it no longer stands in the network position of the pod that holds the i
 - **The parsing.** Only the 512 bytes of a header are parsed before the signature verified; a container's tar is read for its member list
   after that, under bounds (1,000 entries, 2 GiB decompressed), inside the worker. The detached signature is stored as bytes and parsed by
   nobody in Quader.
-- **An installation's own repository** (the source `repository`, R-MAL-012): Quader checks the header and refuses a `.cud`; the signature
-  is checked by the scanners' `clamd` at load and by every client's `freshclam`, so whoever may deploy there chooses among ClamAV's signed
-  sets and adds no signature of their own ([malware-scanning.md](malware-scanning.md#the-database-as-input)).
+- **An installation's own repository** (the source `repository`, R-MAL-012): Quader refuses a `.cud` and checks each container as `clamd`
+  does at load before it stores it: a `.cvd` as from the updater, a `.cld` (whose header carries no signature) by its index, whose
+  signature must verify against ClamAV's key of the index and which must name the header and every member. A `.cld`'s tar is therefore
+  read before that check, under the same bounds. Whoever may deploy there chooses among ClamAV's signed sets and adds no signature of
+  their own ([malware-scanning.md](malware-scanning.md#the-database-as-input)).
 
 ## What the endpoint gives, and to whom
 

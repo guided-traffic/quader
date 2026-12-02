@@ -127,12 +127,12 @@ func container(db string, v int) []byte {
 // metadataOf is the payload the database task would hand a commit of the container.
 func metadataOf(db string, v int, b []byte) rows.Container {
 	h, _ := cvd.ParseHeader(b)
-	members, read, _ := cvd.ReadMembers(context.Background(), bytes.NewReader(b[cvd.HeaderSize:]), cvd.DefaultBounds())
+	a, _ := cvd.ReadMembers(context.Background(), bytes.NewReader(b[cvd.HeaderSize:]), cvd.DefaultBounds())
 	out := rows.Container{
 		DB: db, Version: v, BuildTimeText: h.BuildTimeText, BuiltAt: h.BuiltAt, Signatures: h.Signatures, FunctionalityLevel: h.FunctionalityLevel,
-		Builder: h.Builder, HeaderMD5: h.MD5, ComputedMD5: h.MD5, Verification: rows.VerificationSignature, MembersRead: read,
+		Builder: h.Builder, HeaderMD5: h.MD5, ComputedMD5: h.MD5, Verification: rows.VerificationSignature, MembersRead: a.Read,
 	}
-	for _, mm := range members {
+	for _, mm := range a.Members {
 		out.Members = append(out.Members, rows.Member{Name: mm.Name, Size: mm.Size, SHA256: mm.SHA256, Lines: mm.Lines})
 	}
 	return out

@@ -9,6 +9,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto"
 	"crypto/md5" //nolint:gosec // the header's field 6 is the MD5 of the archive, ClamAV's legacy check; nothing here relies on it for security
 	"crypto/rand"
 	"crypto/rsa"
@@ -169,7 +170,11 @@ func SignMD5(k *rsa.PrivateKey, md5hex string) string {
 	if !ok {
 		panic("cvdtest: no MD5 " + md5hex)
 	}
-	s := new(big.Int).Exp(m, k.D, k.N)
+	return digits(new(big.Int).Exp(m, k.D, k.N))
+}
+
+// digits writes s in the 6-bit digits of a signature field, the lowest first.
+func digits(s *big.Int) string {
 	var b strings.Builder
 	sixty3 := big.NewInt(63)
 	for s.Sign() > 0 {
@@ -186,6 +191,38 @@ func Signed(k *rsa.PrivateKey, db string, version int, o Options, members ...Mem
 	sum := md5.Sum(archive) //nolint:gosec // see the import
 	o.DSig = SignMD5(k, hex.EncodeToString(sum[:]))
 	return append(Header(db, version, o, archive), archive...)
+}
+
+// testIndexKey is the key of the index check the tests sign with, made once per process.
+var testIndexKey = sync.OnceValue(func() *rsa.PrivateKey {
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		panic(err)
+	}
+	return k
+})
+
+// IndexKey is the tests' key of ClamAV's index check (2048 bits, as cli_versig2 needs). Its public part is what a test hands the
+// database task's seam for ClamAV's key of the index; the indexes SignedLocal writes verify against it and against no key of ClamAV's.
+func IndexKey() *rsa.PrivateKey { return testIndexKey() }
+
+// SignIndex is the DSIG line's value for an index whose bytes before that line are idx, signed with k as ClamAV signs an index: RSA
+// with the padding EMSA-PSS (SHA-256, MGF1 with SHA-256, a salt of 32 bytes) over the SHA-256 of idx, written in 6-bit digits from the
+// lowest.
+func SignIndex(k *rsa.PrivateKey, idx string) string {
+	sum := sha256.Sum256([]byte(idx))
+	sig, err := rsa.SignPSS(rand.Reader, k, crypto.SHA256, sum[:], &rsa.PSSOptions{SaltLength: 32})
+	if err != nil {
+		panic(err)
+	}
+	return digits(new(big.Int).SetBytes(sig))
+}
+
+// SignedLocal is a .cld like Local whose index carries k's signature: what freshclam leaves after ClamAV's differences, for a key of
+// the tests.
+func SignedLocal(k *rsa.PrivateKey, db string, version int, o Options, compressed bool, members ...Member) []byte {
+	sort.Slice(members, func(i, j int) bool { return members[i].Name < members[j].Name })
+	return Local(db, version, o, compressed, SignIndex(k, Index(version, o, members...)), members...)
 }
 
 // Sign is a detached signature file of n signatures: #clamsign-1.0 and n lines.

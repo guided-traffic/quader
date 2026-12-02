@@ -66455,7 +66455,7 @@
     </unit>
     <unit id="clamav.outdated">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:136</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:133</note>
       </notes>
       <segment>
         <source>Outdated</source>
@@ -66464,7 +66464,7 @@
     </unit>
     <unit id="clamav.outdated.note">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:139</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:136</note>
       </notes>
       <segment>
         <source>ClamAV warns about a database older than 7 days.</source>
@@ -66473,7 +66473,7 @@
     </unit>
     <unit id="clamav.age.col.under-day">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:144</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:141</note>
       </notes>
       <segment>
         <source>under a day</source>
@@ -66482,7 +66482,7 @@
     </unit>
     <unit id="clamav.age.col.one">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:145</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:142</note>
       </notes>
       <segment>
         <source>1 day</source>
@@ -66491,7 +66491,7 @@
     </unit>
     <unit id="clamav.age.col.many">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:145</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:142</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="days" disp="days"/> days</source>
@@ -66500,7 +66500,7 @@
     </unit>
     <unit id="clamav.age.under-day">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:150</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:147</note>
       </notes>
       <segment>
         <source>under a day old</source>
@@ -66509,7 +66509,7 @@
     </unit>
     <unit id="clamav.age.one">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:151</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:148</note>
       </notes>
       <segment>
         <source>1 day old</source>
@@ -66518,7 +66518,7 @@
     </unit>
     <unit id="clamav.age.many">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:151</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:148</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="days" disp="days"/> days old</source>
@@ -66527,7 +66527,7 @@
     </unit>
     <unit id="clamav.state.in-use">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:158</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:155</note>
       </notes>
       <segment>
         <source>In use</source>
@@ -66536,7 +66536,7 @@
     </unit>
     <unit id="clamav.state.previous">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:160</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:157</note>
       </notes>
       <segment>
         <source>Previous</source>
@@ -66545,7 +66545,7 @@
     </unit>
     <unit id="clamav.state.superseded">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:162</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:159</note>
       </notes>
       <segment>
         <source>Superseded</source>
@@ -66554,7 +66554,7 @@
     </unit>
     <unit id="clamav.state.files-removed">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:164</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:161</note>
       </notes>
       <segment>
         <source>Files removed</source>
@@ -66563,25 +66563,16 @@
     </unit>
     <unit id="clamav.verification.signature">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:184</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:180</note>
       </notes>
       <segment>
         <source>ClamAV&apos;s signature verified</source>
         <target>Signatur von ClamAV geprüft</target>
       </segment>
     </unit>
-    <unit id="clamav.verification.repository">
-      <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:186</note>
-      </notes>
-      <segment>
-        <source>Not verified: from the repository <ph id="0" equiv="repository" disp="source"/></source>
-        <target>Nicht geprüft: aus dem Repository <ph id="0" equiv="repository" disp="source"/></target>
-      </segment>
-    </unit>
     <unit id="clamav.verification.unknown">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:188</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:181</note>
       </notes>
       <segment>
         <source>Not recorded</source>

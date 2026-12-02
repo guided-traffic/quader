@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,15 +64,17 @@ func TestR_CLAMAV_003_TheLevelTableNamesTheOldestReleaseThatLoadsAContainer(t *t
 
 // TestR_CLAMAV_003_TheMembersComeFromTheContainersIndex: the member list of a container is its index's (name, size, SHA-256), with the
 // lines of each member that are neither empty nor a comment, sorted by name, the index itself among them; without an index the walk's
-// own sizes and digests stand. The .cld freshclam writes is read alike, as a plain tar in libclamav's shape and gzip-compressed.
-// Milliseconds, containers of hundreds of bytes.
+// own sizes and digests stand. The .cld freshclam writes is read alike, as a plain tar in libclamav's shape and gzip-compressed, and its
+// index gives its header line, its entries, its signature and the SHA-256 of what the signature covers. Milliseconds, containers of
+// hundreds of bytes.
 func TestR_CLAMAV_003_TheMembersComeFromTheContainersIndex(t *testing.T) {
 	ndb := []byte("Sig.One:0:*:414243\n# a comment\n\nSig.Two:0:*:444546\n")
 	hdb := []byte("d41d8cd98f00b204e9800998ecf8427e:0:Empty.File")
 	c := cvdtest.Container("daily", 2, cvdtest.Options{}, cvdtest.Member{Name: "daily.ndb", Body: ndb}, cvdtest.Member{Name: "daily.hdb", Body: hdb})
-	members, read, err := cvd.ReadMembers(context.Background(), bytes.NewReader(c[cvd.HeaderSize:]), cvd.DefaultBounds())
-	if err != nil || !read {
-		t.Fatalf("read %v, %v", read, err)
+	a, err := cvd.ReadMembers(context.Background(), bytes.NewReader(c[cvd.HeaderSize:]), cvd.DefaultBounds())
+	members := a.Members
+	if err != nil || !a.Read {
+		t.Fatalf("read %v, %v", a.Read, err)
 	}
 	sum := sha256.Sum256(ndb)
 	if len(members) != 3 || members[0].Name != "daily.hdb" || members[0].Lines != 1 || members[1].Name != "daily.info" ||
@@ -79,15 +82,21 @@ func TestR_CLAMAV_003_TheMembersComeFromTheContainersIndex(t *testing.T) {
 		t.Fatalf("members %+v", members)
 	}
 	plain := cvdtest.Container("main", 1, cvdtest.Options{NoIndex: true}, cvdtest.Member{Name: "main.ndb", Body: ndb})
-	members, read, err = cvd.ReadMembers(context.Background(), bytes.NewReader(plain[cvd.HeaderSize:]), cvd.DefaultBounds())
-	if err != nil || !read || len(members) != 1 || members[0].Lines != 2 || members[0].SHA256 != hex.EncodeToString(sum[:]) {
-		t.Fatalf("without an index: %+v, %v, %v", members, read, err)
+	a, err = cvd.ReadMembers(context.Background(), bytes.NewReader(plain[cvd.HeaderSize:]), cvd.DefaultBounds())
+	if m := a.Members; err != nil || !a.Read || len(m) != 1 || m[0].Lines != 2 || m[0].SHA256 != hex.EncodeToString(sum[:]) || a.Index != nil {
+		t.Fatalf("without an index: %+v, %v", a, err)
 	}
+	member := cvdtest.Member{Name: "daily.ndb", Body: ndb}
+	idx := cvdtest.Index(3, cvdtest.Options{}, member)
 	for _, compressed := range []bool{false, true} {
-		cld := cvdtest.Local("daily", 3, cvdtest.Options{}, compressed, "", cvdtest.Member{Name: "daily.ndb", Body: ndb})
-		members, read, err = cvd.ReadMembers(context.Background(), bytes.NewReader(cld[cvd.HeaderSize:]), cvd.DefaultBounds())
-		if err != nil || !read || len(members) != 2 || members[1].Name != "daily.ndb" || members[1].Lines != 2 || members[1].SHA256 != hex.EncodeToString(sum[:]) {
-			t.Fatalf("a .cld freshclam wrote, gzip %v: %+v, %v, %v", compressed, members, read, err)
+		cld := cvdtest.Local("daily", 3, cvdtest.Options{}, compressed, "abc", member)
+		a, err = cvd.ReadMembers(context.Background(), bytes.NewReader(cld[cvd.HeaderSize:]), cvd.DefaultBounds())
+		if m := a.Members; err != nil || !a.Read || len(m) != 2 || m[1].Name != "daily.ndb" || m[1].Lines != 2 || m[1].SHA256 != hex.EncodeToString(sum[:]) {
+			t.Fatalf("a .cld freshclam wrote, gzip %v: %+v, %v", compressed, a, err)
+		}
+		if ix := a.Index; ix == nil || ix.Name != "daily.info" || ix.Header != strings.SplitN(idx, "\n", 2)[0] || len(ix.Listed) != 1 ||
+			ix.DSig != "abc" || ix.Signed != sha256.Sum256([]byte(idx)) || len(a.Files) != 3 || a.Files[0].Name != "COPYING" {
+			t.Fatalf("the index of a .cld, gzip %v: %+v, files %+v", compressed, a.Index, a.Files)
 		}
 	}
 }
@@ -102,9 +111,9 @@ func TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers(t *testing.T) {
 	}
 	c := cvdtest.Container("daily", 3, cvdtest.Options{}, ms...)
 	for name, b := range map[string]cvd.Bounds{"entries": {Entries: 5, Bytes: 1 << 20}, "bytes": {Entries: 100, Bytes: 64}} {
-		members, read, err := cvd.ReadMembers(context.Background(), bytes.NewReader(c[cvd.HeaderSize:]), b)
-		if err != nil || read || members != nil {
-			t.Errorf("%s: members %v, read %v, err %v", name, members, read, err)
+		a, err := cvd.ReadMembers(context.Background(), bytes.NewReader(c[cvd.HeaderSize:]), b)
+		if err != nil || a.Read || a.Members != nil || a.Index != nil {
+			t.Errorf("%s: %+v, err %v", name, a, err)
 		}
 	}
 }
