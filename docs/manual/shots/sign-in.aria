@@ -14,6 +14,8 @@
   - paragraph:
     - link "Continue without signing in":
       - /url: /ui/
+  - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
+    - /url: https://guided-traffic.com
   - navigation "Legal information":
     - list:
       - listitem:

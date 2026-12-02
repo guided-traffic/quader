@@ -163,6 +163,17 @@ export async function* legalAlone(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The legal bar at the end of the page (R-UI-226): the support note left of the legal links on one line where it fits, else on a line
+ * of its own above them, the two legal links always on one line (the check `legal-apart` measures it).
+ */
+export async function* legalBar(page: Page): AsyncGenerator<string> {
+  const bar = page.locator('quader-legal-bar .legal-bar');
+  await expect(bar.locator('a.support-note')).toBeVisible();
+  await bar.scrollIntoViewIfNeeded();
+  yield 'bar';
+}
+
+/**
  * The legal bar and its drawer (R-UI-226, the owner's redesign of 2026-12-02), in the main application and the Bastion alike: the bar at
  * the end of the page; the imprint in the drawer, opened by its link and closed by Escape; the privacy notice of about two pages
  * (deploy/ui-dev/config.sh), at its start and scrolled to its end inside the drawer, closed by a click beside the drawer, or at a phone's
@@ -173,13 +184,13 @@ export async function* legalDrawers(page: Page): AsyncGenerator<string> {
   await bar.scrollIntoViewIfNeeded();
   yield 'bar';
   const drawer = page.locator('.cdk-overlay-container .quader-drawer [role="dialog"]');
-  await bar.getByRole('link').first().click();
+  await bar.locator('nav.legal-links a').first().click();
   await expect(drawer).toBeVisible();
   await still(page);
   yield 'imprint';
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
-  await bar.getByRole('link').last().click();
+  await bar.locator('nav.legal-links a').last().click();
   await expect(drawer.locator('quader-package-readme')).toBeVisible();
   await still(page);
   yield 'privacy';

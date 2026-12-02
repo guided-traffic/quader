@@ -111,6 +111,7 @@
       <notes>
         <note category="location">src/app/app.html:51,54</note>
         <note category="location">src/app/features/search/search-field.ts:136</note>
+        <note category="location">src/app/shared/legal-bar.ts:40,42</note>
         <note category="location">src/app/views/packages/package-version-view.html:147,149</note>
       </notes>
       <segment>
@@ -268,8 +269,8 @@
       <notes>
         <note category="location">src/app/app.routes.ts:44</note>
         <note category="location">src/app/features/legal/legal-page.ts:62</note>
-        <note category="location">src/app/shared/legal-bar.ts:41,43</note>
-        <note category="location">src/app/shared/legal-bar.ts:127</note>
+        <note category="location">src/app/shared/legal-bar.ts:54,56</note>
+        <note category="location">src/app/shared/legal-bar.ts:161</note>
       </notes>
       <segment>
         <source>Imprint</source>
@@ -279,8 +280,8 @@
       <notes>
         <note category="location">src/app/app.routes.ts:52</note>
         <note category="location">src/app/features/legal/legal-page.ts:63</note>
-        <note category="location">src/app/shared/legal-bar.ts:53,55</note>
-        <note category="location">src/app/shared/legal-bar.ts:127</note>
+        <note category="location">src/app/shared/legal-bar.ts:66,68</note>
+        <note category="location">src/app/shared/legal-bar.ts:161</note>
       </notes>
       <segment>
         <source>Privacy notice</source>
@@ -54286,9 +54287,17 @@
         <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/></source>
       </segment>
     </unit>
+    <unit id="legal.support-note">
+      <notes>
+        <note category="location">src/app/shared/legal-bar.ts:39,40</note>
+      </notes>
+      <segment>
+        <source>Professional support for Quader: guided-traffic.com</source>
+      </segment>
+    </unit>
     <unit id="legal.footer">
       <notes>
-        <note category="location">src/app/shared/legal-bar.ts:31,33</note>
+        <note category="location">src/app/shared/legal-bar.ts:44,46</note>
       </notes>
       <segment>
         <source>Legal information</source>

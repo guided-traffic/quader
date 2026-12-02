@@ -638,6 +638,12 @@ quader-root {
     > quader-legal-page {
       max-inline-size: 48rem;
     }
+
+    // The legal bar is as wide as the window lets it be, so the support note and the legal links stand on one line where the window
+    // holds them (R-UI-226), not wrapped at the sign-in column's 25 rem.
+    > quader-legal-footer {
+      max-inline-size: none;
+    }
   }
 
   // The first screen loads (R-UI-252, Q-UI-1567): the spinner of the first paint stands on in the middle of the window, where

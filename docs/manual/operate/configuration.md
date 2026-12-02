@@ -122,6 +122,8 @@ config:
 - The text is rendered like a README: links (`https`, `http`, `mailto`), tables and line breaks stay; scripts, styles and images do not load.
 - A change rolls the pods; open windows show it within half a minute. A Bastion shows the texts of its own chart
   ([Bastion](../bastion/web-interface.md#imprint-and-privacy-notice)).
+- Left of the two links every screen shows a note on professional support for Quader with a link to guided-traffic.com. No setting
+  turns it off.
 
 ## Behind a transaction-mode pooler
 

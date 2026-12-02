@@ -36,6 +36,56 @@
   list-style: none;
 }
 
+// The line of the main application's bar (R-UI-226, the owner, 2026-12-02: "Auf keinen Fall brechen wir zwischen Impressum und
+// Datenschutzhinweise um. Mir wäre es lieb, wenn alles auf einer Zeile steht. Wenn das nicht geht wird aber zwischen der Werbung und
+// Impressum umgebrochen."): the support note and the group of the legal links (or the Bastion's links and its "As of") side by side,
+// wrapping between them only. Each member grows to the line it stands on alone, so a member that wrapped starts at the line's left
+// edge, where the line clips the separator before it (`after-note`); on one line nothing grows (the bar is as wide as its content).
+// The clip is sideways only, and 4 px inside the line's padding, so a link's focus ring at the line's ends stays whole.
+@mixin line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--quader-space-1) var(--quader-space-4);
+  margin-inline: calc(-1 * var(--quader-space-1));
+  padding-inline: var(--quader-space-1);
+  overflow-x: clip;
+
+  > * {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  // The group of the legal links never wraps inside: the imprint and the privacy notice stay together.
+  ul {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+
+// The support note: a link in the page's link colour, its own text centred on a line of its own.
+@mixin note {
+  position: relative;
+}
+
+// The hairline between the note and the legal group: 1 px, 14 px high, in the middle of the gap before the group. Where the group
+// wrapped onto a line of its own it starts at the line's edge, and the hairline lies outside the line, which clips it (`line`).
+@mixin after-note {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: calc(-0.5 * var(--quader-space-4) - 0.5px);
+    inline-size: 1px;
+    block-size: 14px;
+    background: var(--quader-border);
+    content: '';
+    transform: translateY(-50%);
+  }
+}
+
 // A link of the bar: the muted text of the bar, the link's colour and its underline under the pointer, the focus ring of every link.
 @mixin link {
   color: var(--quader-text-muted);

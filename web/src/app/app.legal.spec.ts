@@ -49,19 +49,41 @@ async function render(url: string, s: Setup = {}) {
 }
 
 const footerLinks = (root: HTMLElement): string[] =>
-  [...root.querySelectorAll('main quader-legal-footer a')].map((a) => `${a.textContent?.trim()} ${a.getAttribute('href')}`);
+  [...root.querySelectorAll('main quader-legal-footer nav a')].map((a) => `${a.textContent?.trim()} ${a.getAttribute('href')}`);
 
 describe('Imprint and privacy notice', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((e) => e.remove()));
 
-  it('R-UI-226 without any text there is no footer line, in the shell and on the sign-in screen', async () => {
+  it('R-UI-226 without any text the bar holds the support note alone, in the shell and on the sign-in screen', async () => {
     const shell = await render('/projects');
     expect(shell.root.querySelector('header.topbar')).toBeTruthy();
     expect(shell.root.querySelector('quader-legal-footer nav')).toBeNull();
+    expect(shell.root.querySelectorAll('quader-legal-footer .legal-bar a.support-note')).toHaveLength(1);
     TestBed.resetTestingModule();
     const login = await render('/login', { signedOut: true });
     expect(login.root.querySelector('main h1')?.textContent).toContain('Sign in');
     expect(login.root.querySelector('quader-legal-footer nav')).toBeNull();
+    expect(login.root.querySelectorAll('quader-legal-footer .legal-bar a.support-note')).toHaveLength(1);
+    expect(await seriousViolations(login.root)).toEqual([]);
+  });
+
+  it('R-UI-226 the support note stands left of the legal links and opens the owner company in a new tab, saying so', async () => {
+    for (const [url, setup] of [
+      ['/projects', { legal: both }],
+      ['/logged-out', { legal: both, signedOut: true }],
+    ] as const) {
+      const { root } = await render(url, setup);
+      const line = root.querySelector('quader-legal-footer .legal-bar-line')!;
+      expect([...line.children].map((c) => c.tagName + (c.className ? `.${c.className}` : ''))).toEqual(['A.support-note', 'NAV.legal-links']);
+      const note = line.querySelector<HTMLAnchorElement>('a.support-note')!;
+      expect(note.getAttribute('href')).toBe('https://guided-traffic.com');
+      expect(note.getAttribute('target')).toBe('_blank');
+      expect(note.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(note.textContent?.replace(/\s+/g, ' ').trim()).toBe('Professional support for Quader: guided-traffic.com(opens in a new tab)');
+      expect(note.querySelector('.visually-hidden')?.textContent).toBe('(opens in a new tab)');
+      expect(await seriousViolations(root)).toEqual([]);
+      TestBed.resetTestingModule();
+    }
   });
 
   it('R-UI-226 the footer links both pages at the end of the content panel, after the screen', async () => {

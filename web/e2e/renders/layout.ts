@@ -11,8 +11,8 @@ export interface LayoutFinding {
   /**
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
-   * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `loading-place`, `loading-scroll`, `name-over`,
-   * `column-lines`.
+   * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
+   * `name-over`, `column-lines`.
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -1703,6 +1703,32 @@ export function layoutFindings(): LayoutFinding[] {
   }
   separatorStyle.remove();
   for (const f of startLines) add('separator-start', f.el, textOf(f.el), f.detail);
+
+  // ---- legal-apart: the imprint and the privacy notice on two lines, or the support note's hairline at a line's start (R-UI-226) ----
+  // The owner, 2026-12-02: "Auf keinen Fall brechen wir zwischen Impressum und Datenschutzhinweise um. … Wenn das nicht geht wird aber
+  // zwischen der Werbung und Impressum umgebrochen." The legal links of a bar share one line; where the group wrapped below the note,
+  // the hairline before it (`after-note` of _legal-bar.scss, 8 px left of the group) lies outside the clip of the bar's line.
+  for (const nav of Array.from(document.querySelectorAll('quader-legal-bar nav.legal-links'))) {
+    if (!shown(nav)) continue;
+    const links = Array.from(nav.querySelectorAll('li')).map((li) => li.getBoundingClientRect());
+    if (links.length > 1 && !links.every((r) => sameLine(r, links[0]!)))
+      add('legal-apart', nav, textOf(nav), `the legal links stand on ${new Set(links.map((r) => Math.round(r.top))).size} lines`);
+    const note = nav.previousElementSibling;
+    if (!note?.classList.contains('support-note')) continue;
+    const group = nav.getBoundingClientRect();
+    if (sameLine(group, note.getBoundingClientRect())) continue;
+    // Hidden when an ancestor that cuts sideways shows nothing at its x, as a separator of `.dot-separated` is (above).
+    const hairline = group.left - 8;
+    let hidden = false;
+    for (let e: Element | null = nav.parentElement; e && e !== document.body && !hidden; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.overflowX !== 'hidden' && s.overflowX !== 'clip') continue;
+      const v = clipBox(e);
+      hidden = hairline < v.left || hairline > v.right;
+    }
+    if (!hidden)
+      add('legal-apart', nav, textOf(nav), `the hairline before the legal links shows at the start of their line (x ${Math.round(hairline)})`);
+  }
 
   // An English sentence in a German page (R-UI-214): three English server sentences stood in German pages on one day (the
   // upstream search's hint, a failed bulk's detail, the vulnerability trend's basis). In a page whose language is German, a shown

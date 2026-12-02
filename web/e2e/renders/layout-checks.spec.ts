@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
-import { compile } from 'sass';
+import { compile, compileString } from 'sass';
 import {
   CODE_BLOCK_SCROLL,
   LayoutFinding,
@@ -2164,5 +2164,51 @@ test.describe('a page that loads has its spinner in the middle and does not scro
       ),
     );
     expect(table, describe(table)).toEqual([]);
+  });
+});
+
+test.describe('the legal bar keeps the imprint and the privacy notice on one line (R-UI-226)', () => {
+  // The bar of the main application as its component draws it, from the mixins of _legal-bar.scss, with the German texts, the longest.
+  let barCss: string | null = null;
+  const css = (): string =>
+    (barCss ??= compileString(
+      `@use 'tokens'; @use 'legal-bar';
+       quader-legal-bar { display: block; }
+       .legal-bar { @include legal-bar.frame; }
+       .legal-bar-line { @include legal-bar.line; }
+       ul { @include legal-bar.items; }
+       .support-note { @include legal-bar.note; }
+       .support-note + .legal-links { @include legal-bar.after-note; }`,
+      { loadPaths: [join(web, 'src', 'styles')] },
+    ).css);
+  const bar = (width: number): string =>
+    `<div style="inline-size: ${width}px"><quader-legal-bar><div class="legal-bar"><div class="legal-bar-line">` +
+    `<a class="support-note" href="#">Professioneller Support für Quader: guided-traffic.com</a>` +
+    `<nav class="legal-links"><ul><li><a href="#">Impressum</a></li><li><a href="#">Datenschutzhinweise</a></li></ul></nav>` +
+    `</div></div></quader-legal-bar></div>`;
+
+  test('R-UI-226 the bar on one line passes, and wrapped between the note and the legal links it passes with the hairline clipped', async ({
+    page,
+  }) => {
+    const wide = await check(page, bar(900), css());
+    expect(only(wide, 'legal-apart'), describe(wide)).toEqual([]);
+    const narrow = await check(page, bar(358), css());
+    expect(only(narrow, 'legal-apart'), describe(narrow)).toEqual([]);
+    const tops = await page.evaluate(() =>
+      ['.support-note', '.legal-links'].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().top)),
+    );
+    expect(tops[1]).toBeGreaterThan(tops[0]!);
+  });
+
+  test('R-UI-226 the two legal links on two lines are found, and so is the hairline at the start of the wrapped line', async ({
+    page,
+  }) => {
+    const apart = await check(page, bar(150), `${css()} .legal-bar-line ul { flex-wrap: wrap; white-space: normal; }`);
+    expect(
+      only(apart, 'legal-apart').map((f) => f.detail),
+      describe(apart),
+    ).toContainEqual('the legal links stand on 2 lines');
+    const hairline = await check(page, bar(358), `${css()} .legal-bar-line { overflow-x: visible; }`);
+    expect(only(hairline, 'legal-apart'), describe(hairline)).toHaveLength(1);
   });
 });

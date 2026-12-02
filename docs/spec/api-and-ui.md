@@ -11337,16 +11337,36 @@ flowchart LR
   alone (`/login`, `/logged-out`, a legal page for a visitor). Part of the page, never fixed: the panel's content is a column whose last
   member it is, so it stands at the panel's end on a short screen and after the content on a long one, inside the one scrolling panel
   (R-UI-215, [Q-UI-1422](#q-ui-1422--the-legal-line-ends-the-scrolling-column-of-every-screen)).
-- **What.** A link only for a page that has a text in some language; no line at all while neither has one, and nothing before the
-  first answer, so no line appears and goes. The link of the page that is open is marked (`aria-current="page"`).
+- **What.** A link only for a page that has a text in some language; the main application's bar stands without either, with the
+  support note alone, and from the first answer of the legal pages on, so the bar does not grow after it appeared. The link of the page
+  that is open is marked (`aria-current="page"`).
+- **The support note** (the owner, 2026-12-02: "Das brauchen wir auch bei Quader (nicht Bastion, nicht die Docs). Ich schätze mal du
+  würdest es auch eher links vom Impressum als rechts vom Impressum einordnen."). The main application's bar only (the shell, `/login`,
+  `/logged-out`), never the Bastion's or the documentation site's: "Professional support for Quader: guided-traffic.com" ("Professioneller
+  Support für Quader: guided-traffic.com") left of the legal links, a link to `https://guided-traffic.com` without a parameter, in a new
+  tab (`rel="noopener noreferrer"`, "(opens in a new tab)" for a screen reader), in the link colour, set off by a hairline of 1 × 14 px.
+- **One line, or the break before the legal links** (the owner, the same day: "Auf keinen Fall brechen wir zwischen Impressum und
+  Datenschutzhinweise um. Mir wäre es lieb, wenn alles auf einer Zeile steht. Wenn das nicht geht wird aber zwischen der Werbung und
+  Impressum umgebrochen."): the imprint and the privacy notice are one group that never wraps inside; where the line does not hold
+  everything, the note stands on the first line and the legal group on the second, and the hairline is clipped there (the render check
+  `legal-apart`). On a screen that stands alone the bar takes the window's width, not the sign-in column's 25 rem. Measured on
+  2026-12-02: one line needs 480 px of room in English and 560 px in German, so it wraps at 390 px only; the note alone takes 294 px and
+  311 px of the bar's 324 px inside at 390 px.
+- **Not switched off** (the owner, the same day: "Abschaltbar nur mit einem kleinen JWT das wir später noch ausstellen werden. Es geht
+  darum, dass eine Firma Support buchen kann und dadurch eine Support-Mail im Admin-Bereich angezeigt bekommt und die Werbung
+  verschwindet. Aktuell bieten wir das aber noch nicht an. Jeder muss die kleine Werbung ertragen. Als Gegenleistung für die Arbeit die
+  wir hier reingesteckt haben."). No setting, value or environment turns the note off today. His stated intent, not built and not
+  specified further: a support licence, a small signed token he issues later, hides the note and shows a support address in the admin
+  area.
 - **Reads.** With the banner store (R-UI-033): at once and every 30 s while a screen is seen, at once when the window is seen again
   (R-UI-213); no timer of its own; an unchanged answer is a `304` by its ETag
   ([Q-UI-1424](#q-ui-1424--the-legal-texts-are-read-with-the-banner-at-its-cadence)). A failed read keeps what is shown.
 
 Acceptance criteria:
 
-- Unit ([app.legal.spec.ts](../../web/src/app/app.legal.spec.ts), a second): no line without texts, in the shell and on the sign-in
-  screen; both links at the end of the content panel, after the screen; only the link of a page with a text; the line at the end of
+- Unit ([app.legal.spec.ts](../../web/src/app/app.legal.spec.ts), a second): without texts the bar holds the support note alone, in
+  the shell and on the sign-in screen; the note left of the legal links with its address, its new tab, its `rel` and its words for a
+  screen reader; both links at the end of the content panel, after the screen; only the link of a page with a text; the line at the end of
   `/login` and `/logged-out`; no serious accessibility violation; a click opens the page in the drawer, named by its heading, with the
   focus on it and the address unchanged, Escape returns the focus to the link, a click beside the drawer and its button close it, and a
   click for a new tab opens nothing (`R-UI-226 a click on a link opens its text in a drawer from the right; …`, about 0.2 s).
@@ -11354,7 +11374,12 @@ Acceptance criteria:
   closes by its button and a click beside it with the focus back on the link, and leads to the page where the read fails.
 - Rendered (rule 11): the sign-in screen and a signed-in screen with the line, a short and a long page, a legal page in each language
   and with one text only, light and dark, 1,440, 1,024 and 390 px, in English and German; the bar and the drawer with each page, the
-  privacy notice scrolled to its end inside it (`legal-drawer`, `legal-drawer-login`, `bastion-legal-drawer` of the renders).
+  privacy notice scrolled to its end inside it (`legal-drawer`, `legal-drawer-login`, `bastion-legal-drawer` of the renders); the bar
+  with the support note at every width (`legal-bar`, `legal-bar-login`), measured by the check `legal-apart`, whose fixtures find two
+  legal links on two lines and a hairline left at the start of a wrapped line
+  ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), about 0.2 s each). The Bastion's and the documentation site's
+  bars carry no note ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts),
+  [docsite_test.go](../../internal/docsite/docsite_test.go)).
 
 ### R-UI-227 · The Bastion's application: its addresses and its shell
 Priority: **P1** · Covers: quader-only

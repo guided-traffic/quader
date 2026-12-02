@@ -127,7 +127,7 @@ func TestR_ARCH_039_TheExportOfAThreePageSite(t *testing.T) {
 						t.Errorf("%s names %s, which the site does not answer", p, m[1])
 					}
 				}
-				for _, bad := range []string{"open-app", "/ui/", manual.ThemeSlot, manual.VersionSlot, "docs-footer", "docs-drawer", "Sign in"} {
+				for _, bad := range []string{"open-app", "/ui/", manual.ThemeSlot, manual.VersionSlot, "docs-footer", "docs-drawer", "support-note", "Sign in"} {
 					if strings.Contains(body, bad) {
 						t.Errorf("%s holds %q, a part of an installation or of a legal page without text", p, bad)
 					}
@@ -170,6 +170,10 @@ func TestR_ARCH_039_TheExportOfAThreePageSite(t *testing.T) {
 				!strings.Contains(d, `<a href="/imprint" aria-haspopup="dialog"`) || !strings.Contains(d, `<a href="/privacy" aria-haspopup="dialog">Privacy notice</a>`) ||
 				strings.Count(d, `<dialog class="docs-drawer" aria-labelledby="docs-drawer-title">`) != 1 {
 				t.Errorf("%s does not link both legal pages in its legal bar with the drawer", target)
+			}
+			// The support note is the main application's alone, never the public site's (R-UI-226).
+			if strings.Contains(d, "support-note") || strings.Contains(d, "Professional support for Quader") {
+				t.Errorf("%s carries the support note", target)
 			}
 			if own := strings.Contains(d, `<a href="/imprint" aria-haspopup="dialog" aria-current="page">Impressum</a>`); own != (target == "/"+ImprintPath) {
 				t.Errorf("%s marks the imprint's link as its own: %v", target, own)

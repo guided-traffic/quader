@@ -265,6 +265,9 @@ describe('The Bastion shell (R-UI-227)', () => {
     expect(at.textContent).toMatch(/^\d{2}\.\d{2}\.2026 \d{2}:\d{2}$/);
     expect(at.getAttribute('title')).toBe(formatTime('2026-11-26T08:00:00Z'));
     expect(root.querySelector('.bastion-footer a')?.getAttribute('aria-haspopup')).toBe('dialog');
+    // The support note is the main application's alone (R-UI-226).
+    expect(root.querySelector('.support-note')).toBeNull();
+    expect(root.textContent).not.toContain('guided-traffic.com');
     expect(root.textContent?.toLowerCase()).not.toContain('main installation');
     expect(root.querySelector('.language-link')?.getAttribute('href')).toBe('/ui/de/');
   });

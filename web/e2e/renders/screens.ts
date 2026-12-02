@@ -140,6 +140,7 @@ import {
   issuerPublicHelp,
   issuerStates,
   legalAlone,
+  legalBar,
   legalDrawers,
   loginNotice,
   mappingStates,
@@ -3349,6 +3350,9 @@ export const screens: readonly Screen[] = [
   { id: 'legal-alone', path: '/ui/legal/imprint', kinds: ['anonymous'], expected: noSession, walk: legalAlone, de: true },
   // The legal bar and its drawer (R-UI-226): at the end of a screen in the shell and of the sign-in screen, each page opened in the drawer
   // and the long privacy notice scrolled inside it.
+  // The support note left of the legal links (R-UI-226), at every width of the run: one line, or the note above the legal links.
+  { id: 'legal-bar', path: '/ui/projects', kinds: ['plain'], walk: legalBar, de: true },
+  { id: 'legal-bar-login', path: '/ui/login', kinds: ['anonymous'], expected: noSession, walk: legalBar, de: true },
   { id: 'legal-drawer', path: '/ui/projects', kinds: ['plain'], walk: legalDrawers, only: narrowAndWide, de: true },
   { id: 'legal-drawer-login', path: '/ui/login', kinds: ['anonymous'], expected: noSession, walk: legalDrawers, only: narrowAndWide, de: true },
 
