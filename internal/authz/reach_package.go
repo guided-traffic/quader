@@ -118,7 +118,7 @@ func (e *Engine) membersFullOn(c *reachCtx, v, r *repoInfo, pkg string, depth in
 	for _, mk := range r.members {
 		m := idx.repo(mk)
 		switch {
-		case m == nil:
+		case m == nil || m.disabled: // a disabled member's copies are kept under the virtual repository's addresses (reachVirtual)
 			return false
 		case m.Class == repository.Virtual:
 			// A nested virtual repository is a member like another: the resolver skips it when its own gate refuses the read as a

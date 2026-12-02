@@ -94,7 +94,7 @@ type repoInfo struct {
 	deployTarget qname.Repo
 	// cacheFill is the cacheFillAction of a remote repository.
 	cacheFill string
-	// disabled is the repository's switch; the fixed rule of a system subject reads it (system.go).
+	// disabled is the repository's switch; the fixed rule of a system subject (system.go) and the reach (reach.go) read it.
 	disabled bool
 	// certificateReaders: the repository admits certificate readers (formats/clamav.md R-CLAMAV-010, Q-CLAMAV-13), which the fixed
 	// rule of the certificate subject reads (certificate.go): a system repository of the project upstream whose declaration lets
@@ -230,8 +230,8 @@ func parseRepoConfig(raw []byte) (c struct {
 	HideExistence string `json:"hideExistence"`
 	// Unlisted narrows what a level reads (leveledBy, R-GENERIC-018).
 	Unlisted bool `json:"unlisted"`
-	// Disabled is read for the fixed rule of the system subjects only (system.go): a client's request on a disabled
-	// repository is answered by the repository layer.
+	// Disabled is read for the fixed rule of the system subjects (system.go) and for the reach a Bastion keeps answers on
+	// (reach.go): a client's request on a disabled repository is answered by the repository layer.
 	Disabled bool `json:"disabled"`
 	Remote   struct {
 		CacheFillAction string `json:"cacheFillAction"`

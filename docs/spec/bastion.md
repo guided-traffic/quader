@@ -827,6 +827,14 @@ The read shape of a subject on an addressed repository is computed by the decisi
 - *Amended on 2026-12-01 ([formats/generic.md](formats/generic.md) R-GENERIC-018):* a subject that reads an unlisted repository only by
   its level is `partial`: it reads files by path and no listing, so the Bastion asks the main installation for every read of it, and a
   negative entry is not replayed to it (Q-BAS-42). The repository `generic-hidden` of the fixture holds it.
+- *Amended on 2026-12-02 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004):* a disabled repository is `none` with
+  404 for every subject, an administrator's too, as its protocol routes answer `404 repository_disabled` to everyone; a virtual
+  repository over a disabled member is not `full`, as a whole and for a package. Before, the shape read past the switch, so a check
+  after the disable answered `full`, and a replica that then lost the main installation served what it kept of the repository under
+  the grace period of R-BAS-027 (`TestR_BAS_012_ADisabledRepositoryReachesNobody`; a replica cut off before the feed entry arrives still does, H-2513 of [docs/security/bastion.md](../security/bastion.md)). How soon a Bastion stops: `repository.disabled` is
+  a `grants` entry of the feed (R-BAS-015), which makes every answer and every entry kept before it unusable, so each replica asks the
+  main installation again within `feed.poll_interval` and a round trip (the subtest `repository disabled` of
+  `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind`).
 
 The shape is the answer to the owner's "the main installation confirmed a full read of the repository" (Q-BAS-18): a `full`
 answer lets the Bastion share a marked document with that caller and serve it every cached artifact of the repository without

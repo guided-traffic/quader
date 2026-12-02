@@ -117,6 +117,11 @@ func (e *Engine) reachOf(c *reachCtx, key qname.Repo) ReachResult {
 	if r == nil {
 		return e.reachNone(c, key)
 	}
+	if r.disabled {
+		// A disabled repository is answered 404 repository_disabled whoever asks (repositories-and-proxy.md R-REPO-004, R-REPO-025
+		// step 1): nobody reads it, so a Bastion keeps and serves nothing of it, not while the main installation is unreachable either.
+		return ReachResult{Reach: ReachNone, Denial: DenyHidden}
+	}
 	if r.Class == repository.Virtual {
 		return e.reachVirtual(c, r)
 	}
@@ -239,7 +244,9 @@ func (e *Engine) reachVirtual(c *reachCtx, v *repoInfo) ReachResult {
 				// A member the subject's Bastion does not distribute takes no part in the resolution through it: it neither shows nor
 				// narrows the shape (R-AUTHZ-043, Q-AUTHZ-341), as the resolver skips it (MemberUsable).
 				continue
-			case m == nil:
+			case m == nil || m.disabled:
+				// A member the index does not hold, or one that is disabled (the resolver skips it, R-REPO-004): what a Bastion keeps of
+				// the virtual repository may have come from it, so the shape is not full.
 				all = false
 			case m.Class == repository.Virtual:
 				// A nested virtual repository is a member like another: the resolver skips it when its own gate

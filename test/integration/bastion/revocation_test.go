@@ -130,6 +130,22 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 		t.Logf("refused after %v", refused(t, b, gone, c, http.StatusNotFound))
 		refused(t, b, goneDoc, c, http.StatusNotFound)
 	})
+	t.Run("repository disabled", func(t *testing.T) {
+		// R-REPO-004: repository.disabled is a grants entry; the main installation's check reads the disabled repository as none
+		// (R-BAS-012), so no replica serves what it keeps of it, directly or through the virtual repository's members.
+		u := w.newReader(npmAll, npmLocal, npmRemote)
+		c := callOpts{token: u.token, addr: "198.51.100.36"}
+		local, localDoc := tarballPath(npmLocal, "@acme/sdk", "1.0.0"), "/api/npm/"+npmLocal+"/"+escapeNPM("@acme/sdk")
+		warm(t, b, c, local, localDoc)
+		at := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/npm-local"
+		patch := func(disabled bool) {
+			w.mustAPI("PATCH", at, http.StatusOK, map[string]any{"disabled": disabled}, "If-Match", "*", "Content-Type", "application/merge-patch+json")
+		}
+		patch(true)
+		t.Cleanup(func() { patch(false) })
+		t.Logf("refused after %v", refused(t, b, local, c, http.StatusNotFound))
+		refused(t, b, localDoc, c, http.StatusNotFound)
+	})
 }
 
 // TestR_BAS_020_R_BAS_026_AnAnswerObtainedBeforeARevocationAndStoredAfterItIsNotUsed: the main installation
