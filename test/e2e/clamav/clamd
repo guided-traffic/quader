@@ -1,0 +1,25 @@
+#!/bin/sh
+# clamd of the test image quader-e2e-clamav (Dockerfile beside this file): it starts ClamAV's clamd on a view of the database
+# directory in which each container the loader wrote, <db>.cvd, is linked as <db>.cud, so that clamd loads the tests' database of a
+# few signatures as ClamAV's unsigned container. Quader takes only signed containers' names and refuses a .cud from every source
+# (malware-scanning.md R-MAL-012, Q-MAL-82); clamd refuses an unsigned .cvd. The view is the one seam by which the end-to-end case's
+# database reaches the real clamd, and it lives in this test image only: the chart, its values and the quader binary carry none of it.
+#
+# The arguments are the chart's (--foreground --config-file=<clamd.conf>); the view's clamd.conf is that file with DatabaseDirectory
+# pointed at the view, on the writable volume of clamd's temporary files. The links name the files, not their versions, so a new
+# version the loader writes and makes clamd RELOAD is read through them unchanged.
+set -eu
+db=/var/lib/clamav
+view=/var/tmp/clamd/quader-e2e-db
+conf=
+for a in "$@"; do
+  case $a in --config-file=*) conf=${a#--config-file=} ;; esac
+done
+[ -n "$conf" ] || { echo "clamd (quader-e2e-clamav): no --config-file= among the arguments" >&2; exit 2; }
+rm -rf "$view"
+mkdir -p "$view"
+for name in main daily bytecode; do
+  [ -f "$db/$name.cvd" ] && ln -s "$db/$name.cvd" "$view/$name.cud"
+done
+sed "s|^DatabaseDirectory .*|DatabaseDirectory $view|" "$conf" > "$view.conf"
+exec /usr/sbin/clamd --foreground --config-file="$view.conf"

@@ -16,7 +16,7 @@ const (
 	// VerificationRepository: a container copied from an installation's own repository (R-MAL-012), checked for its header and size
 	// only; Container.Source names that repository.
 	VerificationRepository Verification = "not_verified_repository"
-	// VerificationUnsigned: an unsigned container (.cud), which only an installation's own repository supplies.
+	// VerificationUnsigned: an unsigned container (.cud), which no source supplies since the task refuses it (Q-MAL-82).
 	VerificationUnsigned Verification = "unsigned"
 )
 

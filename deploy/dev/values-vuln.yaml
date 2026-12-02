@@ -60,9 +60,11 @@ worker:
 trivy:
   image: quader-e2e-trivy:dev
   pullPolicy: IfNotPresent
-# ClamAV of the pin CLAMAV_IMAGE, tagged quader-e2e-clamav:<DEV_TAG> (lib.sh sets the value) and loaded into the nodes by up.sh (the nodes pull nothing from Docker
-# Hub for it). clamd holds a database of a few signatures here: its request is the measured one of that database (Q-HA-361); the limit
-# stays the chart's floor.
+# ClamAV of the pin CLAMAV_IMAGE in the test image of test/e2e/clamav, built by up.sh, tagged quader-e2e-clamav:<DEV_TAG> (lib.sh sets the value) and loaded into the
+# nodes (the nodes pull nothing from Docker Hub for it). Its clamd reads the end-to-end case's unsigned main.cvd and daily.cvd as
+# ClamAV's unsigned container .cud, which Quader refuses from every source (Q-MAL-82): this image is the one seam, no value of the chart.
+# clamd holds a database of a few signatures here: its request is the measured one of that database (Q-HA-361); the limit stays the
+# chart's floor.
 clamav:
   image: quader-e2e-clamav:dev
   pullPolicy: IfNotPresent

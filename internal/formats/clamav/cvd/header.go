@@ -128,7 +128,7 @@ func DBs() []string { return []string{DBMain, DBDaily, DBBytecode} }
 func IsDB(name string) bool { return name == DBMain || name == DBDaily || name == DBBytecode }
 
 // The containers. A .cvd is the publisher's signed file, a .cld the file freshclam builds from it and its signed differences, a .cud
-// ClamAV's unsigned container (sigtool --unsigned), which only an installation's own repository supplies (Q-MAL-82).
+// ClamAV's unsigned container (sigtool --unsigned), which the database task refuses from every source (Q-MAL-82).
 const (
 	ExtCVD = "cvd"
 	ExtCLD = "cld"

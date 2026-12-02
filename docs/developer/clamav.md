@@ -78,7 +78,7 @@ The task `malware-sync-db` ([task.go](../../internal/malware/database/task.go), 
 1. **The source.** With `malware.database.source: updater` (the default) it reads the listing of the updater `malware-updater-freshclam`
    over mutual TLS ([updater.Client](../../internal/malware/updater/client.go)); without `malware.updater.url` it does nothing. With
    `repository` it reads the root of the repository `malware.database.repository` names. A listing that names a `.cld`, a `.cud` or any
-   other file is `database_invalid`; one without `main` and `daily` waits while no set was ever in use and fails `database_missing` after
+   other file is `database_invalid`, and so is a `.cud` at the repository's root (Q-MAL-82); one without `main` and `daily` waits while no set was ever in use and fails `database_missing` after
    (`missing`, Q-MAL-98); an updater that does not answer the same with `updater_unavailable`.
 2. **Only what is new.** Each file whose path `<db>/<version>/<file>` `upstream/clamav` holds already is taken as it is (an unchanged
    `main.cvd`); every other one is fetched into the spool and checked: the header names the listed version (else the updater replaced it,

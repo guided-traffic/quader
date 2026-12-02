@@ -2836,7 +2836,7 @@
             },
             "repository": {
               "default": "",
-              "description": "With the source repository: the qualified name \u003cprojectKey\u003e/\u003crepoKey\u003e of the local generic repository an administrator fills (example ops/clamav-db). Whoever holds deploy there decides what the scanners compare content with and what the endpoint of upstream/clamav serves (H-1107). Not read with the source updater.",
+              "description": "With the source repository: the qualified name \u003cprojectKey\u003e/\u003crepoKey\u003e of the local generic repository an administrator fills (example ops/clamav-db). Only ClamAV's signed containers are taken; an unsigned .cud there is refused database_invalid (R-MAL-012). Not read with the source updater.",
               "type": "string",
               "x-quader-env": "QUADER_MALWARE_DATABASE_REPOSITORY"
             },

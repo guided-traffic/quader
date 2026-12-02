@@ -11,8 +11,7 @@ import (
 )
 
 // container serves <db>.cvd: the container of the version of db that the set in use names (R-CLAMAV-004, Q-MAL-99), with the
-// conditionals and Range of every stored file. A set in use without a .cvd of db (none yet, or a .cud of an installation's own
-// repository) answers 404.
+// conditionals and Range of every stored file. A set in use without a .cvd of db (none yet) answers 404.
 func (Format) container(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	db := rq.Params.Get(paramDB)
 	port, err := hostPort(rq.Host)

@@ -33,7 +33,7 @@ Conventions on this page:
 - `https://quader.example.com` is the public base URL *(example)*. The *endpoint* is
   `https://quader.example.com/api/clamav/upstream/clamav`, the protocol base of `upstream/clamav`.
 - *A database* is one of ClamAV's three standard databases, `main`, `daily` and `bytecode`. *A container* is one database file: a `.cvd`
-  (the publisher's signed container) or a `.cud` (ClamAV's unsigned container, which only an installation's own repository supplies,
+  (the publisher's signed container) or a `.cud` (ClamAV's unsigned container, which the database task refuses from every source,
   R-MAL-012). *A set* is one version of `main` and `daily`, with `bytecode` when there is one, named `main-<n>.daily-<n>.bytecode-<n>`
   ([malware-scanning.md](../malware-scanning.md) Q-MAL-82). *The set in use* is the one row of `malware_database`.
 - What `freshclam` 1.5.5 requests and how it treats each answer was read in ClamAV's source at the tag `clamav-1.5.5` on 2026-11-21
@@ -110,7 +110,7 @@ Priority: **P1** · Covers: quader-only
   |---|---|
   | `<db>/<version>/<db>.cvd` | the publisher's container, byte for byte as `freshclam` fetched it |
   | `<db>/<version>/<db>-<version>.cvd.sign` | its detached signature, when `freshclam` fetched one (ClamAV 1.5 and later) |
-  | `<db>/<version>/<db>.cud` | an unsigned container, only from an installation's own repository (R-MAL-012) |
+  | `<db>/<version>/<db>.cud` | an unsigned container, which no source supplies: the task refuses it (R-MAL-012) |
 
   An unchanged `main.cvd` is one item for every set that names its version, so a new `daily` costs its own size only.
 - **Classify**: a path of the layout is content of the package `<db>` and the version `<version>`; `<db>.cvd` and `<db>-<n>.cvd.sign` at the
@@ -142,7 +142,7 @@ Everything the container and its signature file hold, stored per version in `cla
 | functionality level | the header's field 5 | the level and the first ClamAV release whose engine meets it, from the table of ClamAV's page "Versions and Functionality Levels" that the format keeps in its code ("ClamAV 0.103 or later"); a level above the table's newest entry reads "Newer than ClamAV <newest>" |
 | builder | the header's field 8 | the name |
 | archive digest | the header's field 6 (MD5) and the MD5 the task computed over the archive | under **Verification**, with the outcome |
-| verification | R-MAL-033 | **ClamAV's signature verified** (the header's signature, checked against ClamAV's public key), **Not verified: from the repository ops/clamav-db** (an installation's own repository), **Unsigned container** (a `.cud`) |
+| verification | R-MAL-033 | **ClamAV's signature verified** (the header's signature, checked against ClamAV's public key), **Not verified: from the repository ops/clamav-db** (an installation's own repository), **Unsigned container** (a `.cud`, which no source supplies since Q-MAL-82's amendment) |
 | detached signature | the `.cvd.sign` file: its name, its size and the number of signatures it holds (its lines after `#clamsign-1.0`) | **Detached signature: present** with the number, or **none**; Quader passes it on and does not verify it ([Q-MAL-95](../malware-scanning.md#q-mal-95--quader-verifies-the-headers-signature-and-passes-the-detached-signature-on)) |
 | size and digests | the stored item: size, SHA-256 (and the digests every item has, R-STOR-002) | |
 | member files | the container's tar, read after its signature verified: each member's name, size and SHA-256 as the container's own index (the member `<db>.info`) lists them, and the number of its lines that are neither empty nor a comment | a table; the header's signature count is the total that counts, and a member's line count is labelled **Lines**, because one line is one signature for most kinds of signature file and not for every one (not verified for every kind) |
@@ -171,7 +171,7 @@ The routes, all `GET` and `HEAD`, the action `read`, the kind `Metadata` ([Q-CLA
 
 | Name | Path below the protocol base | Serves |
 |---|---|---|
-| `container` | `{db}.cvd`, `{db}` one of `main`, `daily`, `bytecode` | the item `<db>/<v>/<db>.cvd` of the version `<v>` of `{db}` in use; `404` while the set in use holds no `.cvd` of it (none yet, or a `.cud` of an installation's repository) |
+| `container` | `{db}.cvd`, `{db}` one of `main`, `daily`, `bytecode` | the item `<db>/<v>/<db>.cvd` of the version `<v>` of `{db}` in use; `404` while the set in use holds no `.cvd` of it (none yet) |
 | `signature` | `{db}-{version}.cvd.sign` | the item `<db>/<version>/<db>-<version>.cvd.sign` while it is stored; `404` otherwise |
 | `local` | `{db}.cld` | nothing: `404` for every caller, noted as missing, so a Bastion keeps it as `absent` ([bastion.md](../bastion.md) R-BAS-024); the client then asks for `.cvd`, as of the publisher's own network, which serves no `.cld` either |
 
@@ -586,8 +586,8 @@ the first plan of a case in the end-to-end set `vuln`.
 Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format).
 
 Context: a stock `freshclam` checks the signature of every container it fetches against ClamAV's own key; the only containers that pass are
-the publisher's, about 110 MiB, which no test may download (Q-MAL-90). The set of the profile `vuln` is unsigned (`.cud`), which the endpoint
-does not serve as a `.cvd`, and a `.cvd` the tests could write is refused by `freshclam` and by the scanners' `clamd` alike.
+the publisher's, about 110 MiB, which no test may download (Q-MAL-90). The set of the profile `vuln` is unsigned, which `freshclam` refuses,
+and so does the scanners' `clamd` but for the profile's test image (Q-MAL-82).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
