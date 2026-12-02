@@ -4,6 +4,7 @@ package files
 
 import (
 	"context"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -73,7 +74,9 @@ func TestR_STOR_017_AListingOfAMostlyHiddenFolder(t *testing.T) {
 			t.Fatalf("%d items, next %q: the page ends at the scan limit with a cursor", len(page.Items), page.Next)
 		}
 		t.Run("R-AUTHZ-016 the cursor does not name the hidden entry it ended on", func(t *testing.T) {
-			if strings.Contains(page.Next, "h-") {
+			// The hidden entries are h-000001 to h-120000. The cursor's random token may
+			// hold "h-" by chance, so the check looks for a hidden entry's whole name.
+			if regexp.MustCompile(`h-[0-9]{6}`).MatchString(page.Next) {
 				t.Fatalf("the cursor %q names a hidden entry", page.Next)
 			}
 		})
