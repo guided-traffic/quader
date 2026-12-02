@@ -27,7 +27,7 @@ func (s *Store) CheckCSRF(r *http.Request, si Info) error {
 }
 
 func (s *Store) checkCSRF(r *http.Request, sessionID string, want []byte) error {
-	if !unsafeMethod(r.Method) {
+	if !CSRFChecked(r.Method) {
 		return nil
 	}
 	check := ""
@@ -51,7 +51,9 @@ func (s *Store) origin(r *http.Request) string {
 	return s.o.Origin(r)
 }
 
-func unsafeMethod(m string) bool {
+// CSRFChecked reports whether CheckCSRF checks a request of the method m: POST, PUT, PATCH and DELETE. A method outside the list
+// passes unchecked, so the session cookie may reach a route of no other method but GET, HEAD and OPTIONS (auth.SessionMethodGaps).
+func CSRFChecked(m string) bool {
 	switch m {
 	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 		return true

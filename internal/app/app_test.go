@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
@@ -279,6 +280,15 @@ func TestListeners(t *testing.T) {
 		}
 		if v := httpserver.CheckRouteTable(h.app.router.Patterns(), nil, nil); len(v) != 0 {
 			t.Fatalf("route table violations: %v", v)
+		}
+	})
+	t.Run("R-AUTH-012 the session cookie reaches no route of the real table with a method the CSRF check does not check", func(t *testing.T) {
+		patterns := h.app.router.Patterns()
+		if len(patterns) < 100 {
+			t.Fatalf("the route table holds %d patterns: not the whole table", len(patterns))
+		}
+		if gaps := auth.SessionMethodGaps(patterns, h.app.router.UncleanedPrefixes()); len(gaps) != 0 {
+			t.Fatalf("%s", strings.Join(gaps, "\n"))
 		}
 	})
 	t.Run("R-HA-041 a plug-in that registers GET /v2/x stops start-up", func(t *testing.T) {

@@ -1157,6 +1157,9 @@ Acceptance criteria:
 - `curl -X PUT -b "__Host-qdr_session=$S" -T x.bin https://quader.test/files/web/generic-local/x.bin`
   without the header gets 403 `csrf_failed`. A `PUT` on `/api/npm/web/npm-local/…` carrying only the
   cookie gets 401.
+- No route of the real route table that the session cookie authenticates answers a method outside the check's four other than
+  `GET`, `HEAD` and `OPTIONS` (`TestListeners` of `internal/app` over `auth.SessionMethodGaps`), so the stage's wider list of unsafe
+  methods leaves no request unchecked.
 
 ### R-AUTH-013 · Logout and RP-initiated logout
 Priority: **MVP** · Covers: AUTHN-038
