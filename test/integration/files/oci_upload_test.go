@@ -410,6 +410,38 @@ func TestR_OCI_011_ACallerWithoutDeployStartsNoUpload(t *testing.T) {
 	}
 }
 
+// --- R-OCI-018
+
+// One digest stored under one name in two repositories, deleted from the first: no replica answers "present" for the first afterwards,
+// none has lost it from the second. The object stays while the second holds it; what decides is the item of each repository, read
+// from PostgreSQL on every request. Three replicas, one blob of 30 bytes.
+func TestR_OCI_018_ABlobDeletedFromOneRepositoryIsGoneThereAndKeptInTheOther(t *testing.T) {
+	f := newUploadFixture(t)
+	f.e.user("remover")
+	f.e.grant(f.replicas[0], "up-remover", []string{"oci-local", "oci-peer"}, authz.PatternLists{}, map[string][]string{"user:remover": {"read", "delete"}})
+	data := []byte("a layer two repositories hold")
+	d := f.seed("oci-local", "shared", data)
+	if f.seed("oci-peer", "shared", data) != d {
+		t.Fatal("the two seeds differ")
+	}
+	for i, rep := range f.replicas {
+		waitFor(t, fmt.Sprintf("the remover's policy on replica %d", i), 15*time.Second, func() bool {
+			return rep.do("remover", http.MethodHead, apiPrefix+"oci-peer/shared/blobs/"+d, nil).status == http.StatusOK
+		})
+		// every replica reads both before the delete
+		wantOCI(t, f.do(i, "reader", http.MethodHead, "oci-local/shared/blobs/"+d, nil), http.StatusOK, "")
+	}
+	wantOCI(t, f.do(1, "remover", http.MethodDelete, "oci-local/shared/blobs/"+d, nil), http.StatusAccepted, "")
+	for i := range f.replicas {
+		wantOCI(t, f.do(i, "remover", http.MethodGet, "oci-local/shared/blobs/"+d, nil), http.StatusNotFound, "BLOB_UNKNOWN")
+		wantOCI(t, f.do(i, "remover", http.MethodHead, "oci-local/shared/blobs/"+d, nil), http.StatusNotFound, "")
+		got := f.do(i, "remover", http.MethodGet, "oci-peer/shared/blobs/"+d, nil)
+		if got.status != http.StatusOK || !bytes.Equal(got.body, data) {
+			t.Fatalf("replica %d: the blob of oci-peer after the delete in oci-local: %d", i, got.status)
+		}
+	}
+}
+
 // --- R-OCI-012
 
 // A mount from a repository the caller may read links the blob: 201, the blob is served through the target name, and no bytes went to

@@ -5,6 +5,7 @@ package files
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestContentRoutes is R-API-025 and Q-UI-106 against the real stores: the UI's content routes serve what /files/
@@ -113,6 +114,28 @@ func TestContentRoutes(t *testing.T) {
 		item := res.json(t)
 		if item["contentUrl"] != "/api/v1/projects/it/repositories/generic-local/content/ui/a%20b.txt" || item["downloadUrl"] == nil {
 			t.Errorf("item = %v", item)
+		}
+	})
+
+	// The last case: it disables the repository.
+	t.Run("R-REPO-004 R-API-025 on a disabled repository the content route answers what /files/ answers", func(t *testing.T) {
+		g := a.get("admin", "/api/v1/projects/it/repositories/generic-local")
+		if res := a.do("admin", "PATCH", "/api/v1/projects/it/repositories/generic-local", strings.NewReader(`{"disabled":true}`),
+			"Content-Type", "application/merge-patch+json", "If-Match", g.hdr("ETag")); res.status != 200 {
+			t.Fatalf("disable: %d %s", res.status, res.body)
+		}
+		for _, r := range []*replica{a, b} {
+			waitFor(t, "the repository disabled", 10*time.Second, func() bool { return r.get("reader", "/files/it/generic-local/ui/a%20b.txt").status == 404 })
+			viaFiles := r.get("reader", "/files/it/generic-local/ui/a%20b.txt")
+			for _, m := range []string{"GET", "HEAD"} {
+				viaContent := r.do("reader", m, content+"ui/a%20b.txt", nil, session...)
+				if viaContent.status != viaFiles.status || strings.Contains(viaContent.text(), "hello") {
+					t.Fatalf("%s: files %d %s, content %d %s", m, viaFiles.status, viaFiles.body, viaContent.status, viaContent.body)
+				}
+			}
+			if res := r.do("ci", "PUT", content+"ui/after.txt", strings.NewReader("x"), session...); res.status != 404 {
+				t.Errorf("an upload through the content route of a disabled repository: %d %s", res.status, res.body)
+			}
 		}
 	})
 }

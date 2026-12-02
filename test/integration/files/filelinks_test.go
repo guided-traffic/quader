@@ -173,4 +173,28 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	if len(list) != 3 || states["revoked"] != 2 || states["fileDeleted"] != 1 {
 		t.Fatalf("list %v", list)
 	}
+
+	// A link is bound to its repository: under another repository its creator manages, its ID names nothing, and the link lives on.
+	live := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil).json(t)
+	a.createRepository("generic-other", nil)
+	e.grant(a, "maint-other", []string{"generic-other"}, authz.PatternLists{}, map[string][]string{"user:maint": {"read", "deploy", "overwrite", "delete"}})
+	waitFor(t, "the policy of generic-other", 10*time.Second, func() bool { return a.put("maint", "/files/it/generic-other/probe.bin", "p").status/100 == 2 })
+	foreign := "/api/v1/projects/it/repositories/generic-other/links/" + live["id"].(string)
+	for _, m := range []string{http.MethodGet, http.MethodDelete} {
+		if res := a.do("maint", m, foreign, nil); res.status != http.StatusNotFound {
+			t.Fatalf("%s of a link under another repository: %d %s, want 404", m, res.status, res.body)
+		}
+	}
+	if got := a.get("", live["address"].(string)); got.status != http.StatusOK {
+		t.Fatalf("the link after the foreign calls: %d", got.status)
+	}
+
+	// R-REPO-004: a disabled repository takes no part in download; its link answers as an unknown link does.
+	g := a.get("admin", "/api/v1/projects/it/repositories/generic-local")
+	if res := a.do("admin", http.MethodPatch, "/api/v1/projects/it/repositories/generic-local", strings.NewReader(`{"disabled":true}`),
+		"Content-Type", "application/merge-patch+json", "If-Match", g.hdr("ETag")); res.status != http.StatusOK {
+		t.Fatalf("disable: %d %s", res.status, res.body)
+	}
+	waitFor(t, "the repository disabled", 10*time.Second, func() bool { return a.get("maint", file).status == http.StatusNotFound })
+	same("a link of a disabled repository", a.get("", live["address"].(string)))
 }
