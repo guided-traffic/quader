@@ -257,8 +257,8 @@ export async function* rowCommandFromList(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * The loads of the head (R-UI-217): the panel opened while the clients' commands are held (each tab's place holds the spinner and
- * "Loading the command."), then the switch opened while its ten newest versions are held (the menu's spinner). Each held call is
+ * The loads of the head (R-UI-217): the panel opened while the clients' commands are held (each tab's place holds a grey bar of the
+ * command's size, the panel exception of R-UI-217), then the switch opened while its ten newest versions are held (the menu's spinner). Each held call is
  * released before the next state. The controls are found by their place, never by their words: the German pass walks it.
  */
 export async function* headLoading(page: Page): AsyncGenerator<string> {
@@ -266,7 +266,7 @@ export async function* headLoading(page: Page): AsyncGenerator<string> {
   let release = await holdCalls(page, (url) => url.pathname.endsWith('/client-setup'));
   await page.locator('main quader-page-header quader-client-command-menu button').click();
   const panel = page.locator('.client-command-panel');
-  await expect(panel.locator('[role="tabpanel"]:not([inert]) quader-loading, .command-body quader-loading').first()).toBeVisible();
+  await expect(panel.locator('[role="tabpanel"]:not([inert]) quader-skeleton, .command-body quader-skeleton').first()).toBeVisible();
   yield 'install-loading';
   await release();
   await page.keyboard.press('Escape');
