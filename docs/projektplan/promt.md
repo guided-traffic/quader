@@ -1184,6 +1184,28 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       four times the input): they now compare an eighth of the input with the whole, alternating the runs, bound 24
       (linear 8, quadratic 64; a quadratic probe measured 70.6).
     - On the merged tree: the gates with `make test`, integration areas `proxy`, `bastion`, `mirror`.
+    - The loop check of `7393665a1` refused every request with the installation's own mark at the edge, so a remote whose
+      upstream is a local repository of the same installation answered `502 upstream_loop` and the UI layout checks went red
+      (their seed pulls through such a remote). The own mark is now refused where a remote's fetch begins, before it joins a
+      flight, and by the remote clients; the edge bounds only the number of marks. Landed alone, main green again.
+    - Five side findings of the check: a job's stored error, the stored failure texts of the signature database, image scans,
+      blob copies and backup runs are scrubbed of credentials and signed addresses; a listing's depth is bounded; an Ansible
+      publish refuses a malformed `sha256` before it reads the body; a Bastion's public pages drop a disabled repository.
+    - Gaps 23 to 25 of the check: a removed login provider ends its sessions and synchronized memberships, the sign-in
+      callback counts per address, an address the provider did not verify is marked **Not verified**. What an older replica
+      syncs while a provider's removal rolls out is H-2521. The integration tests open browser sessions of a listed provider
+      through one helper (`testenv` `SignIn`, `BrowserSession`), since a session of an unlisted provider is refused.
+    - Tests for 23 of the 25 holds the check found without a test (architecture checks for constant-time comparison,
+      process starts, written file names, template sources and the download gates; unit and integration tests for the
+      rest). Two did not hold as described and were repaired: the web interface refuses a path segment of only dots (the
+      browser resolves `%2E%2E` as well, so escaping cannot help), and every request string of the API document has a
+      bound, checked by the reader at twice the bound beside the handlers' exact checks.
+    - The owner's decision of 2026-12-02 on H-2503 ("Option a, können wir das im ClamAV Pod durchführen?"): the walk of the
+      malware scanner, in the `malware-scanner-clamav` pod, unpacks an `ar` or zstd inside a tarball or layer, three levels
+      deep, and caps every decoder's window at 64 MiB. Recorded in Q-MAL-63; open: H-2540 (inside zip, 7z, cpio) and H-2541
+      (below three levels).
+    - On the merged tree: the gates with `make test`, the web gates, integration areas `api`, `login`, `identity`,
+      `ansiblelocal`, `nuget`, `files`, `registry`, `malware`, `projects`, `transfer`.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
