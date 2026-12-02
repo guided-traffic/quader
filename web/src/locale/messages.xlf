@@ -17546,7 +17546,7 @@
         <note category="location">src/app/features/packages/ansible-import-log.ts:37,38</note>
         <note category="location">src/app/features/system/backups/backups-page.html:208,209</note>
         <note category="location">src/app/features/system/jobs-page.ts:106,107</note>
-        <note category="location">src/app/shared/ui/data-table.ts:189,190</note>
+        <note category="location">src/app/shared/ui/data-table.ts:194,195</note>
       </notes>
       <segment>
         <source> Load more </source>
@@ -56280,7 +56280,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:218</note>
+        <note category="location">src/app/shared/ui/data-table.ts:223</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -56288,7 +56288,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:221</note>
+        <note category="location">src/app/shared/ui/data-table.ts:226</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>

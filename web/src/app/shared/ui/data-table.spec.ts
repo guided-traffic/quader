@@ -853,4 +853,55 @@ describe('Data tables in a group', () => {
       client.mockRestore();
     }
   });
+
+  it('R-UI-277 a table of no group whose natural widths do not fit gives the column that lacks least its widest in full; where they fit it leaves the room to the browser', async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Finds" [columns]="columns">
+          <tr><th scope="row">build-helpers-2.4.0-rc.1.tgz</th><td>Not checkable</td><td>Release</td></tr>
+        </quader-data-table>
+      `,
+    })
+    class Alone {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'file', label: 'File' },
+        { id: 'verdict', label: 'Verdict' },
+        { id: 'actions', label: 'Actions' },
+      ];
+    }
+    // The file lacks 30 px for its name on one line, the verdict 300 for its sentence, the act nothing.
+    const sizes: [number, number][] = [
+      [100, 130],
+      [100, 400],
+      [50, 50],
+    ];
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = this.parentElement;
+      const head = this.tagName === 'TH' && row?.parentElement?.tagName === 'THEAD' ? Array.from(row.children).indexOf(this) : -1;
+      const least = this.closest('table')?.style.inlineSize === '0px';
+      const width = head >= 0 ? sizes[head]![least ? 0 : 1] : this.tagName === 'TABLE' ? 250 : 1000;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    let room = 400;
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Alone] }).compileComponents();
+      const fixture = TestBed.createComponent(Alone);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const widths = (): string[] => [...root.querySelectorAll<HTMLElement>('thead th')].map((h) => h.style.inlineSize);
+      // 150 px over the least widths: the act's 0 and the file's 30 first, the verdict the 120 left; the act takes the rest.
+      expect(widths()).toEqual(['130px', '220px', '']);
+      // 580 px of natural widths fit 1,000: the browser shares them, as before.
+      room = 1000;
+      root.querySelector('quader-data-table')!.dispatchEvent(new Event('quader-remeasure'));
+      expect(widths()).toEqual(['', '', '']);
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
+    }
+  });
 });

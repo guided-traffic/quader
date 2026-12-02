@@ -6,7 +6,7 @@ import { ErrorNotice } from '../error-notice';
 import { EmptyState } from './empty-state';
 import { Loading } from './loading';
 import { Busy } from './busy';
-import { LineScope, TableGroups } from './table-group';
+import { LineScope, TableGroups, groupWidths } from './table-group';
 
 /** One column of a `<quader-data-table>`. The label is the translated header text. */
 export interface TableColumn {
@@ -76,14 +76,19 @@ function frameOf(cell: HTMLElement): number {
 
 /**
  * The room the page's scrollbar takes from a table's room when the page is longer than its panel, while it is not (R-UI-277): 0 where
- * the panel shows its scrollbar, or where scrollbars lie over the content and take no room. A group shares its lines in the room its
+ * the panel shows its scrollbar or reserves its gutter (the renders' grown window, render.spec.ts), or where scrollbars lie over the
+ * content and take no room. A group shares its lines in the room its
  * tables have with the scrollbar, whether it shows or not: shared at one room and not at a room a scrollbar narrower, the lines changed
  * the page's height, and at a window as high as the page the scrollbar came and went every few frames, the lines with it (Settings ›
  * Storage, System status, 2026-12-01).
  */
 function scrollbarToCome(host: HTMLElement): number {
   const panel = host.closest('main');
-  if (!panel || panel.scrollHeight > panel.clientHeight) return 0;
+  if (!panel) return 0;
+  // The room is taken already where the panel shows its scrollbar or reserves its gutter.
+  const style = getComputedStyle(panel);
+  const taken = panel.offsetWidth - panel.clientWidth - (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0);
+  if (taken >= 1) return 0;
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;overflow-y:scroll;inline-size:100px;block-size:10px';
   panel.appendChild(probe);
@@ -399,13 +404,26 @@ export class DataTable {
     const heads = Array.from(table.querySelectorAll<HTMLElement>(':scope > thead > tr > th'));
     const prefer = preferred >= 0 ? heads[preferred] : undefined;
     if (prefer) prefer.style.inlineSize = '';
+    else heads.forEach((th) => (th.style.inlineSize = ''));
     const was = host.classList.contains('stacked');
     host.classList.remove('stacked');
     const width = table.style.inlineSize;
     table.style.inlineSize = '0px';
     const need = table.getBoundingClientRect().width;
     const least = prefer?.getBoundingClientRect().width ?? 0;
+    const leastOf = heads.map((th) => th.getBoundingClientRect().width);
     const stacked = this.stack() && need > region.clientWidth + 0.5;
+    // Without a preferring column, where the natural widths do not fit, the room is shared as a group shares it (R-UI-277): each column
+    // keeps its least, the columns that lack least for their widest value get it in full first, the rest goes by what they lack. The
+    // browser gives every column the same part of what it lacks, so a short value a few px short stayed in two lines beside a column of
+    // long text that took nearly all the rest (a file's name beside its verdict at 1,024 px, an action beside its target at 1,280 px).
+    let shared: number[] | null = null;
+    if (!prefer && !stacked && heads.length > 1) {
+      table.style.inlineSize = 'max-content';
+      const columns = leastOf.map((min, i) => ({ min, max: Math.max(min, heads[i]!.getBoundingClientRect().width) }));
+      const room = region.clientWidth - scrollbarToCome(host);
+      if (columns.reduce((a, c) => a + c.max, 0) > room + 0.5) shared = groupWidths([{ columns, room }]);
+    }
     // The room the others leave: the table at its widest, each column without a declared width at its value's whole length (its
     // max-content) and each with one at that width, the preferring column's own content left out. Where the others and the preferring
     // column's least fit the room, it takes exactly what they leave; where they do not, it keeps its least and the others share the
@@ -420,6 +438,12 @@ export class DataTable {
     }
     table.style.inlineSize = width;
     if (prefer) prefer.style.inlineSize = size;
+    if (shared) {
+      // The last column shown has no width of its own and takes the rest of the table's room from the browser, as in a group (`take`).
+      const widths = shared;
+      const last = widths.reduce((at, w, i) => (w > 0 ? i : at), -1);
+      heads.forEach((th, i) => (th.style.inlineSize = i !== last && widths[i]! > 0 ? `${widths[i]! - frameOf(th)}px` : ''));
+    }
     host.classList.toggle('stacked', stacked);
     this.place(host, region, stacked, was);
   }

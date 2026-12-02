@@ -12817,6 +12817,12 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
 
   The 1,120 px were the damaged copies' 1,084 and the problems' wider least widths of When and Connection (12 and 7 rem against 11
   and 5.5) for the same values.
+- **A table of no group shares by the same rule.** Without a column that `prefer`s the room, where its natural widths do not fit, a table
+  gives its columns their widths by the rule above in the room with the page's scrollbar, its last column the rest; where they fit, the
+  browser shares the room as before. The browser gives each column the same part of what it lacks, so a short value a few px short
+  stayed in two lines beside a column of long text that left room unused (Security audit › Malware at 1,024 px: a file's name 15 px
+  short beside its verdict; the audit log at 1,280 px: "Maintenance task started" 8 px short beside the actor), seen once the renders
+  kept the scrollbar's room.
 - **Leading columns, how.** The shared columns are laid out as one table whose last column stands for each set's remaining columns
   (each set: the tables of one set of columns), at the largest least and natural width any set's remaining columns have together; then
   each set shares what is left of its narrowest room over its remaining columns by the rule above. A shared column that one set
@@ -12846,7 +12852,8 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
 ([role-replicas.ts](../../web/e2e/renders/role-replicas.ts): three roles of several replicas, answered in the browser). *Shared in the room
 with the scrollbar, built on 2026-12-01:* `scrollbarToCome` of data-table.ts and `own` of table-group.ts; `column-lines` fails tables
 of the same leading columns that name no group, or two, whatever their widths. The last column left to the browser (`take`) and
-`periodColumns` of [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts) followed the same day.
+`periodColumns` of [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts) followed the same day. *A table of no group shares by the rule, built on 2026-12-02:* `measure` of data-table.ts; the renders keep the
+scrollbar's room of a page that scrolls (`keepScrollbarRoom` of [render.spec.ts](../../web/e2e/renders/render.spec.ts)).
 
 Acceptance criteria:
 
@@ -12857,7 +12864,9 @@ Acceptance criteria:
   ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), jsdom with the browser's widths given): `R-UI-277 tables of one
   group and the same columns share their column widths; a table of other columns keeps its own` and `R-UI-277 a group shares its lines
   in the room with the page's scrollbar while the page shows none; each table's last column takes the rest` and `R-UI-277 the widths a
-  table of a group takes do not depend on its room at the moment of the share: its last column is the browser's`.
+  table of a group takes do not depend on its room at the moment of the share: its last column is the browser's` and `R-UI-277 a table
+  of no group whose natural widths do not fit gives the column that lacks least its widest in full; where they fit it leaves the room to
+  the browser`.
 - Layout fixture ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), `make ui-layout-test`, under a second each in
   three engines): `R-UI-277 the owner's three tables of the same columns, each laid out by its own values, are found; with shared widths
   they pass`, `R-UI-277 a role's table and a scanner kind's agree on their first four columns: found where those start apart, pass when
