@@ -4752,7 +4752,7 @@ malwareScannerClamav:
       memory: 256Mi
       ephemeral-storage: 256Mi
     limits:
-      memory: 512Mi
+      memory: 512Mi                     # measured: 31 MiB at rest; the unpacking's decoders hold at most about 200 MiB per slot (R-MAL-007)
   clamd:
     resources:
       requests:

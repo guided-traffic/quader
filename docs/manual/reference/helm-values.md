@@ -278,7 +278,7 @@ The analysis of container images for the worker's image scanning, \<fullname\>-v
 | `malwareScannerClamav.resources.requests.cpu` | `250m` |
 | `malwareScannerClamav.resources.requests.memory` | `256Mi` |
 | `malwareScannerClamav.resources.requests.ephemeral-storage` | `256Mi` |
-| `malwareScannerClamav.resources.limits.memory` | `512Mi` |
+| `malwareScannerClamav.resources.limits.memory` | `512Mi`; measured: 31 MiB at rest; the unpacking's decoders hold at most about 200 MiB per slot |
 | `malwareScannerClamav.clamd.resources.requests.cpu` | `500m` |
 | `malwareScannerClamav.clamd.resources.requests.memory` | `1280Mi`; measured: clamd holds 1.0 GiB resident with ClamAV's whole database, 1.1 GiB at its peak |
 | `malwareScannerClamav.clamd.resources.requests.ephemeral-storage` | `1Gi` |

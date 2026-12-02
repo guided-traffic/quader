@@ -17,6 +17,14 @@ func TooLarge(detail string) *errs.Error {
 	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail)
 }
 
+// ErrWindow is under the TooLarge error of a decompression whose window or dictionary is past the bound its reader was given: the
+// decoder would hold more memory than its caller allows, whatever the stream decompresses to (R-DEB-039; malware-scanning.md R-MAL-007).
+var ErrWindow = errors.New("the window of the compressed stream is past its bound")
+
+func windowTooLarge(detail string) *errs.Error {
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, errs.WithCause(ErrWindow))
+}
+
 // Refused is the error of a structure the helpers will not read: duplicate names,
 // link entries, a document type declaration, names that two readers resolve
 // differently, a document that is not well-formed (422).

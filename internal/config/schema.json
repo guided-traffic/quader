@@ -2974,7 +2974,7 @@
             },
             "max_file_size": {
               "default": "1GiB",
-              "description": "Largest part handed to clamd whole, and clamd's MaxFileSize and StreamMaxLength; a larger part that is gzip, xz, zstd or a tar is unpacked by the scanner, any other is unscannable limits_exceeded (R-MAL-007, R-MAL-008). At most 2GiB less one byte: ClamAV scans nothing larger.",
+              "description": "Largest part handed to clamd whole, and clamd's MaxFileSize and StreamMaxLength; the scanner unpacks every tar, ar archive and gzip, xz, bzip2 or zstd stream whatever its size, and a larger part it does not open is unscannable limits_exceeded (R-MAL-007, R-MAL-008). At most 2GiB less one byte: ClamAV scans nothing larger.",
               "type": [
                 "string",
                 "integer"
@@ -2996,7 +2996,7 @@
             },
             "max_uncompressed_size": {
               "default": "32GiB",
-              "description": "Bytes the malware scanner's own unpacking of ar, zstd and large containers produces from one blob; content past it is unscannable limits_exceeded (R-MAL-007).",
+              "description": "Bytes the malware scanner's own unpacking of ar archives, tars and compressed streams produces from one blob; content past it is unscannable limits_exceeded (R-MAL-007).",
               "type": [
                 "string",
                 "integer"

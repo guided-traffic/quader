@@ -16679,8 +16679,8 @@ export interface components {
          *     part; `malware.scanner.max_file_size`), `max_stream_length` (one part handed to it; the same setting), `max_recursion` (how
          *     deeply archives nest), `max_files` (the files of one part), `max_scan_time` (the time for one part), `mail_structure` (a mail
          *     message's headers and parts), `other` (a bound this list does not name; `signature` names it). The scanner's own unpacking's:
-         *     `max_uncompressed_size`, `max_entries`, `unpack_depth` (two levels), `unreadable_content` (a stream that does not decompress,
-         *     a tar or an `ar` archive that breaks off). The scanner's own name of what tripped is `signature`.
+         *     `max_uncompressed_size`, `max_entries`, `unpack_depth` (three levels), `unreadable_content` (a stream that does not decompress or
+         *     whose window is above 64 MiB, a tar or an `ar` archive that breaks off). The scanner's own name of what tripped is `signature`.
          * @enum {string}
          */
         MalwareLimit: "max_scan_size" | "max_file_size" | "max_stream_length" | "max_recursion" | "max_files" | "max_scan_time" | "mail_structure" | "max_uncompressed_size" | "max_entries" | "unpack_depth" | "unreadable_content" | "other";

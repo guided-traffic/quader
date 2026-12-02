@@ -2,6 +2,7 @@ package untrusted
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -69,5 +70,37 @@ func TestR_DEB_039_TheXZBlockReaderBoundsTheDictionary(t *testing.T) {
 	}
 	if _, err := NewXZBlocksReader(strings.NewReader("not xz at all"), 1<<20, 8<<20); err == nil {
 		t.Fatal("a stream that is no xz was read")
+	}
+}
+
+// malware-scanning.md R-MAL-007: the streams reader reads concatenated streams as xz -d does, a stream of many blocks (an index of many
+// records) and stream padding between them included; the blocks reader stops after the first; content after a stream that is neither
+// padding nor a stream is refused, and a dictionary past the bound is TooLarge under ErrWindow.
+func TestR_MAL_007_TheXZStreamsReaderReadsEveryStream(t *testing.T) {
+	first := []byte(strings.Repeat("the first stream ", 600))
+	second := []byte("MALWARE")
+	two := append(append(xzBlocksOf(t, first, 1024), 0, 0, 0, 0, 0, 0, 0, 0), xzBlocksOf(t, second, 0)...)
+	read := func(open func(io.Reader, int64, int64) (io.Reader, error), b []byte) ([]byte, error) {
+		r, err := open(bytes.NewReader(b), 1<<20, 8<<20)
+		if err != nil {
+			return nil, err
+		}
+		return io.ReadAll(r)
+	}
+	if got, err := read(NewXZStreamsReader, two); err != nil || !bytes.Equal(got, append(append([]byte{}, first...), second...)) {
+		t.Fatalf("two streams: %d bytes, %v", len(got), err)
+	}
+	if got, err := read(NewXZBlocksReader, two); err != nil || !bytes.Equal(got, first) {
+		t.Fatalf("the blocks reader reads the first stream: %d bytes, %v", len(got), err)
+	}
+	for name, tail := range map[string][]byte{"other bytes": []byte("MALWARE!"), "padding of three bytes": {0, 0, 0}} {
+		if _, err := read(NewXZStreamsReader, append(xzBlocksOf(t, first, 0), tail...)); !IsRefused(err) {
+			t.Fatalf("%s after a stream: %v", name, err)
+		}
+	}
+	big := xzBlocksOf(t, second, 0)
+	big[bytes.Index(big[12:], []byte{0x21, 0x01})+12+2] = 40
+	if _, err := read(NewXZStreamsReader, big); !IsTooLarge(err) || !errors.Is(err, ErrWindow) {
+		t.Fatalf("a 4 GiB dictionary: %v", err)
 	}
 }

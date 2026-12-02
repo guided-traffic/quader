@@ -29,10 +29,11 @@ func NewZstdReaderMax(r io.Reader, max int64) (io.Reader, error) {
 
 // NewZstdReaderWindow is [NewZstdReaderMax] with a bound of its own on the window a frame may declare (R-DEB-039): the decoder keeps
 // a window's bytes in memory, and a frame may declare up to the decompressed cap; a stream that keeps nothing (the walk of a data
-// archive) needs no more than the window of the compressors' levels, which dpkg-deb never sets above 8 MiB by default.
+// archive) needs no more than the window of the compressors' levels, which dpkg-deb never sets above 8 MiB by default. The decoder runs
+// in its low-memory mode: it holds a window and 1 MiB, where it would otherwise allocate twice the window.
 func NewZstdReaderWindow(r io.Reader, max, window int64) (io.Reader, error) {
 	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(uint64(max)), //nolint:gosec // G115: positive bounds
-		zstd.WithDecoderMaxWindow(uint64(window))) //nolint:gosec // G115: positive bounds
+		zstd.WithDecoderMaxWindow(uint64(window)), zstd.WithDecoderLowmem(true)) //nolint:gosec // G115: positive bounds
 	if err != nil {
 		return nil, Refused("The content is not a valid Zstandard stream.", errs.WithCause(err))
 	}
@@ -49,7 +50,10 @@ func (z *zstdReader) Read(p []byte) (int, error) {
 	n, err := z.r.Read(p)
 	if err != nil {
 		z.zr.Close()
-		if errors.Is(err, zstd.ErrDecoderSizeExceeded) || errors.Is(err, zstd.ErrWindowSizeExceeded) {
+		switch {
+		case errors.Is(err, zstd.ErrWindowSizeExceeded):
+			err = windowTooLarge("a frame of the stream declares a window larger than the limit")
+		case errors.Is(err, zstd.ErrDecoderSizeExceeded):
 			err = TooLarge("the content is larger than the limit for a decompressed stream")
 		}
 	}
