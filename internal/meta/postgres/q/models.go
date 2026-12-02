@@ -256,6 +256,11 @@ type AuditPolicy struct {
 	UpdatedAt     pgtype.Timestamptz
 }
 
+type AuditReadMark struct {
+	Key   []byte
+	Until pgtype.Timestamptz
+}
+
 type AuthLockout struct {
 	AccountKey        string
 	Failures          int32

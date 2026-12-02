@@ -228,7 +228,7 @@ Each area registers its types in `internal/audit/events_<area>.go` (one file per
 | `files` | `artifact.` | `artifact.deployed`, `artifact.deleted`, `artifact.downloaded` (async) |
 | `endpoints` | `endpoint.` | `endpoint.exposure.created`, `endpoint.exposure.updated` and `.deleted` (journal) |
 | `api` | `system.` | `system.task_triggered`, `system.config_applied` |
-| `audit` | `audit.` | `audit.exported` |
+| `audit` | `audit.` | `audit.exported`, `audit.read` |
 
 Journal: an event that removes access or updates an access-bearing object is registered with
 `Journal: audit.JournalRevocation` and, as a rule, `EntryRequired`; its producer passes `Event.Journal`. Only a

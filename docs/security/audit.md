@@ -48,11 +48,27 @@ action and their category. The two reads take `audit:read` like the events, so a
 (`TestR_OPS_056_APushAndADeleteAreOneRowInEveryFormat` refuses a reader of the repositories without it on both reads, on a replica of
 the role `api`).
 
-The export is the one read that is audited: `audit.exported` is committed in its own transaction before the first byte, with the
-range, the filters and the format, so an export that cannot be recorded does not run. It reads keyset batches of 1,000 events, each
-one short query on a connection that is back in the pool before the batch is written, so a slow or hostile reader holds neither a
-connection nor a transaction and partition maintenance never waits behind it (checked against `pg_stat_activity` while a client
-reads slowly). A CSV cell that starts with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading apostrophe: the user agent
+## Every read of the trail is an event
+
+Who looked at the trail, and for what, is in the trail itself (R-OPS-017, [Q-OPS-474](../spec/operations-and-observability.md#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window)):
+
+| Read | Event | When it is written |
+|---|---|---|
+| The export | `audit.exported`: the range, the filters and the format, or the row | every export, committed before the first byte |
+| The list of events or rows (with its filters), one event, one row's events | `audit.read`: the reader, `read`, the range and filters, or the event or row | once per principal and query in 15 minutes, committed before the answer |
+
+A read writes `audit.read` in the transaction that opens its window, a row of `audit_read_mark` in the database every replica shares,
+so the same query through another replica within the window writes nothing, and two replicas never both write it: the second waits on
+the row ([reads.go](../../internal/audit/reads.go)). A read that cannot be recorded is not answered, and a read that answers 404 or 400
+reads nothing and writes nothing. The query is the filters and the range at the window's grain, not the page: a next page and the
+screen's refresh every 30 seconds are the same query, so a screen kept open for an hour leaves at most five events; a new filter is a new one
+(`TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow` in [reads_test.go](../../test/integration/audit/reads_test.go)). What the
+screen shows without asking the server again, an event or a row opened from the list it holds, is recorded by the read of that list.
+
+The export's event is committed in its own transaction before the first byte, so an export that cannot be recorded does not run. It
+reads keyset batches of 1,000 events, each one short query on a connection that is back in the pool before the batch is written, so a
+slow or hostile reader holds neither a connection nor a transaction and partition maintenance never waits behind it (checked against
+`pg_stat_activity` while a client reads slowly). A CSV cell that starts with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading apostrophe: the user agent
 and the path of an event are client input, and an exported file is opened in spreadsheets.
 
 Events made in a request carry its client address, trace ID and endpoint, added by the recorder wrapper of the composition root
@@ -173,17 +189,6 @@ the sum of `details.count` for a burst is then low by the repeats that had not b
 events that reached the table or were dropped, so a killed replica leaves no log record of the buffered ones either.
 
 What makes it real: an OOM kill or node loss during a burst of denials. Transactional events are not affected.
-
-### H-144 · Reading the audit trail leaves no event, except for the export
-
-Stage: `GET /api/v1/audit/events`, `GET /api/v1/audit/events/{id}` ([audit_api.go](../../internal/api/v1/audit_api.go)), and the
-screen's `GET /api/v1/audit/rows` and `GET /api/v1/audit/rows/{id}/events` ([audit_rows_api.go](../../internal/api/v1/audit_rows_api.go)).
-
-Live today. R-OPS-017 audits the export and nothing else, so a holder of `audit:read` can read the trail event by event, with the
-filters, and leave no trace of what they looked for; a compromised credential with the capability reads the whole history this way as
-well. The refusal of a caller without the capability is recorded (`authz.denied`), and the request log (`log: request`) has the access, but the
-audit trail does not say who read which events. What makes it real: an `audit:read` credential in the wrong hands. Mitigations
-outside Quader: grant the capability to few principals, and ship the `log: request` stream, which records every access, to the same place as the audit stream.
 
 The gaps of the Bastion interface's audit events are recorded with the Bastion's mechanisms on [the spec page](../spec/bastion.md#what-this-does-not-cover)
 and linked from [bastion.md](bastion.md#what-this-does-not-cover): [H-439](../spec/bastion.md#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports)

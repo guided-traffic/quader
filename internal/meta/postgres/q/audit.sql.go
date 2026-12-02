@@ -53,6 +53,42 @@ func (q *Queries) AuditGroupStartKey(ctx context.Context, arg AuditGroupStartKey
 	return key, err
 }
 
+const claimAuditRead = `-- name: ClaimAuditRead :many
+INSERT INTO audit_read_mark (key, until)
+VALUES ($1::bytea, now() + make_interval(secs => $2::float8))
+ON CONFLICT (key) DO UPDATE SET until = EXCLUDED.until
+ WHERE audit_read_mark.until <= now()
+RETURNING true AS claimed
+`
+
+type ClaimAuditReadParams struct {
+	Key        []byte
+	WindowSecs float64
+}
+
+// Opens the window of one read of the trail (R-OPS-017, Q-OPS-474): a row comes back when the key had no window or its window had
+// ended, and the caller writes audit.read in the same transaction. A concurrent claim of the same key on another replica waits on
+// the row until this transaction ends and then finds the window open, so two replicas never both write the event.
+func (q *Queries) ClaimAuditRead(ctx context.Context, arg ClaimAuditReadParams) ([]bool, error) {
+	rows, err := q.db.Query(ctx, claimAuditRead, arg.Key, arg.WindowSecs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []bool{}
+	for rows.Next() {
+		var claimed bool
+		if err := rows.Scan(&claimed); err != nil {
+			return nil, err
+		}
+		items = append(items, claimed)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countReadyAuditPartitions = `-- name: CountReadyAuditPartitions :one
 SELECT ((to_regclass('audit_event_' || to_char(date_trunc('month', now() AT TIME ZONE 'UTC'), 'YYYYMM')) IS NOT NULL)::int
       + (to_regclass('audit_event_' || to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month', 'YYYYMM')) IS NOT NULL)::int)::int AS ready
@@ -64,6 +100,21 @@ func (q *Queries) CountReadyAuditPartitions(ctx context.Context) (int32, error) 
 	var ready int32
 	err := row.Scan(&ready)
 	return ready, err
+}
+
+const deleteExpiredAuditReadMarks = `-- name: DeleteExpiredAuditReadMarks :execrows
+DELETE FROM audit_read_mark
+ WHERE key IN (SELECT m.key FROM audit_read_mark m WHERE m.until <= now() LIMIT 100 FOR UPDATE SKIP LOCKED)
+`
+
+// Removes up to 100 ended windows, run after each claim, so the table holds about the windows that are open. SKIP LOCKED: a row
+// another transaction takes over is left to it, and two deletes never wait on each other.
+func (q *Queries) DeleteExpiredAuditReadMarks(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredAuditReadMarks)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getAuditEvent = `-- name: GetAuditEvent :many

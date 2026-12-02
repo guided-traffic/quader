@@ -20,7 +20,8 @@ a break-glass sign-in, or a backup that completed with warnings.
 | **Show times in UTC** | Switches the time zone of the moments |
 | **Export CSV**, **Export JSON Lines** | Downloads the current filter, oldest first, for at most 400 days; each export is itself recorded as `audit.exported` |
 
-Reading the log is not recorded. Every event type with its details: [Audit events](../reference/audit-events.md).
+Reading the log is recorded too: `audit.read` names the reader and the filters, once per reader and filter in 15 minutes. Every event
+type with its details: [Audit events](../reference/audit-events.md).
 
 ## One act, one row
 

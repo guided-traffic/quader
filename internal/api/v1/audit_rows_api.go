@@ -99,6 +99,9 @@ func (s *Server) ListAuditRows(w http.ResponseWriter, r *http.Request, _ gen.Lis
 		return
 	}
 	res, err := store.Rows(r.Context(), filter, audit.Page{Limit: lq.Limit, After: after})
+	if err == nil {
+		err = s.recordRead(r, listRead(audit.ReadRows, filter, params))
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -138,6 +141,9 @@ func (s *Server) ListAuditRowEvents(w http.ResponseWriter, r *http.Request, id s
 		return
 	}
 	res, err := store.GroupItems(r.Context(), id, audit.Page{Limit: lq.Limit, After: after})
+	if err == nil {
+		err = s.recordRead(r, audit.Read{Kind: audit.ReadRow, ID: id})
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

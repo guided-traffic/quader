@@ -12860,10 +12860,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-133 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+134 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 133 questions</summary>
+<summary>Q-OPS: 134 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12915,7 +12915,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-47](spec/operations-and-observability.md#q-ops-47--secrets-reencrypt-is-registered-as-a-manual-only-task-whose-body-is-empty-until-a-sealed-column-exists) | `secrets-reencrypt` is registered as a manual-only task whose body is empty until a sealed column exists | Decided by the development agent | (a) Register it now | — |
 | [Q-OPS-48](spec/operations-and-observability.md#q-ops-48--the-task-list-is-paginated-by-name) | The task list is paginated by name | Decided by the development agent | (a) Cursor pagination over the sorted registry | — |
 | [Q-OPS-49](spec/operations-and-observability.md#q-ops-49--events-carry-the-source-of-the-request-they-were-made-in) | Events carry the source of the request they were made in | Decided by the development agent | (b) The recorder completes it | — |
-| [Q-OPS-50](spec/operations-and-observability.md#q-ops-50--the-shape-of-the-audit-operations) | The shape of the audit operations | Decided by the development agent | the shapes the table lists: pages of 1 to 1,000 events, the capability `audit:read`, `400` for a malformed parameter, both bounds of an export required, `audit.exported` committed before the first byte and batches of 1,000, a cut answer when a batch fails, a CSV with guarded formula cells, the outcome `denied` for `authz.denied`, and no event for a read. | — |
+| [Q-OPS-50](spec/operations-and-observability.md#q-ops-50--the-shape-of-the-audit-operations) | The shape of the audit operations | Decided by the development agent | the shapes the table lists: pages of 1 to 1,000 events, the capability `audit:read`, `400` for a malformed parameter, both bounds of an export required, `audit.exported` committed before the first byte and batches of 1,000, a cut answer when a batch fails, a CSV with guarded formula cells, the outcome `denied` for `authz.denied`, and no event for a read (since Q-OPS-474 a read writes `audit.read`). | — |
 | [Q-OPS-62](spec/operations-and-observability.md#q-ops-62--the-order-of-the-audit-events-of-one-operation) | The order of the audit events of one operation | Decided by the development agent | (c) (`internal/audit/uuid.go`). | — |
 | [Q-OPS-91](spec/operations-and-observability.md#q-ops-91--login-secrets-in-request-urls) | Login secrets in request URLs | Decided by the development agent | (b) (`internal/observability/redact.go`). | — |
 | [Q-OPS-152](spec/operations-and-observability.md#q-ops-152--one-actor-and-one-source-for-every-audit-event-of-a-request) | One actor and one source for every audit event of a request | Decided by the development agent | (b) One path | — |
@@ -13000,6 +13000,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-471](spec/operations-and-observability.md#q-ops-471--the-labels-of-the-historys-three-metrics-stay-within-r-ops-007s-set) | The labels of the history's three metrics stay within R-OPS-007's set | Decided by the development agent | — | — |
 | [Q-OPS-472](spec/operations-and-observability.md#q-ops-472--the-acknowledgement-of-a-finding-is-an-event-of-the-registry) | The acknowledgement of a finding is an event of the registry | Decided by the development agent while building W-37's package P4 ([storage.md](spec/storage.md) R-STOR-111) | — | — |
 | [Q-OPS-473](spec/operations-and-observability.md#q-ops-473--the-recheck-of-a-blob-is-an-event-of-the-registry) | The recheck of a blob is an event of the registry | Decided by the development agent while building W-37's package P1 ([storage.md](spec/storage.md) R-STOR-027) | (a) `storage.blob.rechecked` in R-OPS-014's registry, category `system`, transactional, no hook, not journaled; its data the digest, the content state after the reads and each copy's connection and state | — |
+| [Q-OPS-474](spec/operations-and-observability.md#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window) | A read of the trail is an event, once per reader, query and window | Decided by the development agent under the owner's rule of 2026-12-02 | (b), with a window of 15 minutes and no setting. | — |
 
 </details>
 

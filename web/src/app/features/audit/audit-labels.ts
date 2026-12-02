@@ -27,6 +27,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.artifact.downloaded:File downloaded`;
     case 'audit.exported':
       return $localize`:@@audit.action.audit.exported:Audit log exported`;
+    case 'audit.read':
+      return $localize`:@@audit.action.audit.read:Audit log read`;
     case 'auth.breakglass.locked':
       return $localize`:@@audit.action.auth.breakglass.locked:Break-glass account locked`;
     case 'auth.breakglass.login':

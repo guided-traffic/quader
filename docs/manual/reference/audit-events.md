@@ -256,11 +256,12 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>37 events</summary>
+<summary>38 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
 | `audit.exported` | with the change | `filters`, `format`, `from`, `row`, `to` |
+| `audit.read` | with the change | `event`, `filters`, `from`, `read`, `row`, `to` |
 | `bastion.contact` | after the request | `clientAddress`, `interfaceVersion`, `release`, `replica`, `responseBaseUrl` |
 | `bastion.deployments.changed` | with the change | `after`, `before`, `replica`, `responseBaseUrl` |
 | `bastion.downloads.dropped` | after the request | `count`, `expired`, `invalid`, `replica`, `reported`, `since` |

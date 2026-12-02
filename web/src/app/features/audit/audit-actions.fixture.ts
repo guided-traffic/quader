@@ -15,6 +15,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'artifact.deployed',
   'artifact.downloaded',
   'audit.exported',
+  'audit.read',
   'auth.breakglass.locked',
   'auth.breakglass.login',
   'auth.breakglass.unlocked',

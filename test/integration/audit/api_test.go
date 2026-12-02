@@ -263,12 +263,13 @@ func TestR_OPS_017_PaginationWalkAcrossReplicas(t *testing.T) {
 	for i := range 6 {
 		want(t, f.cl.Do(me, "POST", policiesPath, policy(fmt.Sprintf("walk-%d", i))), 201, "")
 	}
-	all := f.cl.Do(me, "GET", events+"?limit=1000", nil).Items(t)
+	// The walk reads the category of the policies: each read of the trail is an event of the category system (audit.read).
+	all := f.cl.Do(me, "GET", events+"?category=authz&limit=1000", nil).Items(t)
 	if len(all) != 6 {
 		t.Fatalf("%d events", len(all))
 	}
 	var seen []string
-	next := events + "?limit=1"
+	next := events + "?category=authz&limit=1"
 	for page := 0; page < 20; page++ {
 		r := f.cl.Do(me, "GET", next, nil)
 		want(t, r, 200, "")
@@ -289,7 +290,7 @@ func TestR_OPS_017_PaginationWalkAcrossReplicas(t *testing.T) {
 		if !strings.Contains(r.Header.Get("Link"), `rel="next"`) {
 			t.Fatalf("Link = %q", r.Header.Get("Link"))
 		}
-		next = events + "?limit=1&cursor=" + url.QueryEscape(c)
+		next = events + "?category=authz&limit=1&cursor=" + url.QueryEscape(c)
 	}
 	if len(seen) != 6 {
 		t.Fatalf("walked %d events, want 6: %v", len(seen), seen)
@@ -300,7 +301,7 @@ func TestR_OPS_017_PaginationWalkAcrossReplicas(t *testing.T) {
 		}
 	}
 	// A cursor of another filter is refused.
-	r := f.cl.Do(me, "GET", events+"?limit=1", nil)
+	r := f.cl.Do(me, "GET", events+"?category=authz&limit=1", nil)
 	c := r.JSON(t)["nextCursor"].(string)
 	want(t, f.cl.Do(me, "GET", events+"?limit=1&action=authz.*&cursor="+url.QueryEscape(c), nil), 400, "invalid_cursor")
 }

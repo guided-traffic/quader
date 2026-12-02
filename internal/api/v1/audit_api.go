@@ -22,7 +22,9 @@ import (
 // The audit operations of R-OPS-017: query, read one event and export. The
 // store reads PostgreSQL in short keyset pages and holds no transaction between
 // them; the permission is audit:read, declared in the document and enforced by
-// the authorization step before any handler here runs.
+// the authorization step before any handler here runs. Every read leaves an
+// event: the export audit.exported, a list or one event audit.read once per
+// principal and query in a window (recordRead).
 
 // auditFilters are the filter parameters shared by the query and the export.
 func auditFilters() []string {
@@ -186,6 +188,9 @@ func (s *Server) ListAuditEvents(w http.ResponseWriter, r *http.Request, _ gen.L
 		return
 	}
 	res, err := store.Query(r.Context(), filter, audit.Page{Limit: lq.Limit, After: after})
+	if err == nil {
+		err = s.recordRead(r, listRead(audit.ReadEvents, filter, params))
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -221,6 +226,9 @@ func (s *Server) GetAuditEvent(w http.ResponseWriter, r *http.Request, id string
 		return
 	}
 	e, err := store.Get(r.Context(), id)
+	if err == nil {
+		err = s.recordRead(r, audit.Read{Kind: audit.ReadEvent, ID: e.ID})
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -407,6 +415,40 @@ func (s *Server) recordExport(r *http.Request, d map[string]any) error {
 	return s.o.API.Store.InTx(r.Context(), func(tx meta.Tx) error {
 		return s.recorder().RecordTx(r.Context(), tx, ev)
 	})
+}
+
+// listRead is the read of a list for its audit.read: the range and the filters as the caller gave them.
+func listRead(kind string, f audit.Filter, params map[string]string) audit.Read {
+	rd := audit.Read{Kind: kind, Filters: usedFilters(params)}
+	if params["from"] != "" {
+		rd.From = f.From
+	}
+	if params["to"] != "" {
+		rd.To = f.To
+	}
+	return rd
+}
+
+// recordRead writes audit.read for a read of the trail that answered, before the answer is sent (R-OPS-017, Q-OPS-474): once per
+// principal and query in audit.ReadWindow, across the replicas, so a screen that reads again by itself writes nothing new. The
+// window and the event are one transaction; a read that cannot be recorded is not answered.
+func (s *Server) recordRead(r *http.Request, rd audit.Read) error {
+	if s.o.API.Store == nil {
+		return unavailable("The audit trail")
+	}
+	actor := ActorFrom(httpserver.PrincipalFrom(r.Context()))
+	ev := audit.Event{Type: audit.AuditRead, Actor: actor, Outcome: audit.Success, Source: auditSource(r), Details: rd.Details()}
+	err := s.o.API.Store.InTx(r.Context(), func(tx meta.Tx) error {
+		claimed, err := audit.ClaimRead(r.Context(), tx, actor, rd)
+		if err != nil || !claimed {
+			return err
+		}
+		return s.recorder().RecordTx(r.Context(), tx, ev)
+	})
+	if err != nil {
+		return errs.Wrap(err, "audit.read")
+	}
+	return nil
 }
 
 // exportEncoder writes the events of an export in one format.

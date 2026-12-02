@@ -6,6 +6,10 @@ package audit
 // AuditExported is the name of the event every export writes.
 const AuditExported = "audit.exported"
 
+// AuditRead is the name of the event a read of the trail writes, once per
+// principal and query in [ReadWindow] (R-OPS-017, Q-OPS-474).
+const AuditRead = "audit.read"
+
 func init() {
 	// An export changes no state, but reading the audit trail is itself audited
 	// and must not run unrecorded: the handler records the event in a transaction
@@ -23,6 +27,23 @@ func init() {
   },
   "required": ["format"],
   "oneOf": [{"required": ["from", "to"]}, {"required": ["row"]}]
+}`,
+	})
+	// A read of the list, the rows, one event or one row's events, written in the
+	// transaction that opens its window and before the answer is sent (reads.go).
+	Register(EventType{
+		Name: AuditRead, Category: CategorySystem, Mode: Transactional,
+		Schema: `{
+  "type": "object",
+  "properties": {
+    "read": {"type": "string", "enum": ["events", "rows", "event", "row"]},
+    "from": {"type": "string", "format": "date-time"},
+    "to": {"type": "string", "format": "date-time"},
+    "filters": {"type": "object", "additionalProperties": {"type": "string"}},
+    "event": {"type": "string"},
+    "row": {"type": "string"}
+  },
+  "required": ["read"]
 }`,
 	})
 }

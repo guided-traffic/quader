@@ -2567,6 +2567,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `system.storage.keys_destroyed` | T | — | `quader admin storage keys destroy` destroyed every key of a retired connection (R-STOR-099); actor `system:admin`. Journal flag with a required entry `{"connection", "keyIds", "destroyedAt"}`, so a restore destroys the keys again ([ha-and-helm.md](ha-and-helm.md) R-HA-054) | `connection`, `keyIds`, `exports` (`count`, `lastAt`), `backupListing` (`runId`, `listedAt`, `target`, or null), `retainedHoldingSealed` |
 | `system.storage.versions_restored` | T | — | `quader admin storage restore-versions` removed delete markers from the blob bucket (R-HA-025 step 5, Q-HA-270); actor `system:admin`; none for a dry run or a run that removed nothing | `before`, `markersRemoved`, `restored`, `remaining` |
 | `audit.exported` | T | — | R-OPS-017 | `from`, `to`, `filters`, `format` |
+| `audit.read` | T | — | A read of the trail: the list of events or rows, one event, one row's events; once per principal and query in 15 minutes ([Q-OPS-474](#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window)) | `read`, `from`, `to`, `filters`, `event`, `row` |
 | `webhook.created`, `webhook.updated`, `webhook.deleted` | T | — | R-OPS-038 | `changes` |
 | `webhook.secret_rotated`, `webhook.tested`, `webhook.redelivered` | T | — | R-OPS-040, R-OPS-041, R-OPS-043, R-OPS-044 | `secret_name` |
 | `webhook.disabled_by_receiver`, `webhook.suspended` | T | — | R-OPS-042, R-OPS-039 | `status`, `reason` |
@@ -2649,6 +2650,13 @@ API (requires `audit:read`, the capability of R-AUTHZ-010; a system administrato
 ```
 
 - **Exports are audited.** Every export writes `audit.exported` with its range and filters, or its `row`.
+- **Reads are audited.** A read of the list of events or of rows, of one event or of one row's events that answers writes `audit.read`
+  with the reader, the query (the range and filters as given, or the event or row) and the time, before the answer is sent; a read that
+  cannot be recorded is not answered. It is written once per principal and query in 15 minutes, across the replicas, so the next page
+  and the screen's live refresh (R-UI-213) write nothing new; the range counts at the grain of a quarter of an hour, so a range that
+  moves with the clock is a new query each quarter of an hour ([Q-OPS-474](#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window)).
+  Built: [reads.go](../../internal/audit/reads.go), `recordRead` in [audit_api.go](../../internal/api/v1/audit_api.go);
+  `TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow` ([reads_test.go](../../test/integration/audit/reads_test.go)).
 - **Long exports and drains** follow [api-and-ui.md](api-and-ui.md) R-API-017 and the streamed
   downloads of R-API-051. The export is ordered by `(occurred_at, id)`, which the primary key of
   `audit_event` already indexes, and read in keyset batches. Each batch is one short query on a
@@ -6382,9 +6390,9 @@ Status: **Decided by the development agent** — selected from the options below
 | A batch that fails while streaming | The handler aborts the response (`http.ErrAbortHandler`), so the chunked answer ends without its terminating chunk and the client sees a cut export; the client resumes with an inclusive `from` as R-OPS-017 describes |
 | CSV | One header row, 21 columns, `details` as JSON text; a cell that starts with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading apostrophe, because user agents and paths are client input and an export is opened in spreadsheets |
 | The outcome of `authz.denied` | `denied` (it was `failure`); the filter `outcome=denied` finds refusals (Q-OPS-40) |
-| Reading the trail | A query or a read of one event is not itself an event; only the export is (R-OPS-017). That is [H-144](../security/audit.md#h-144--reading-the-audit-trail-leaves-no-event-except-for-the-export) |
+| Reading the trail | The export writes `audit.exported`; a query or a read of one event wrote nothing until [Q-OPS-474](#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window) made it `audit.read` |
 
-**Choice:** the shapes the table lists: pages of 1 to 1,000 events, the capability `audit:read`, `400` for a malformed parameter, both bounds of an export required, `audit.exported` committed before the first byte and batches of 1,000, a cut answer when a batch fails, a CSV with guarded formula cells, the outcome `denied` for `authz.denied`, and no event for a read.
+**Choice:** the shapes the table lists: pages of 1 to 1,000 events, the capability `audit:read`, `400` for a malformed parameter, both bounds of an export required, `audit.exported` committed before the first byte and batches of 1,000, a cut answer when a batch fails, a CSV with guarded formula cells, the outcome `denied` for `authz.denied`, and no event for a read (since Q-OPS-474 a read writes `audit.read`).
 
 **Rationale:** each follows R-OPS-017 where it is explicit and keeps a long export from holding a transaction. The development agent would revisit the cut export if a client library cannot tell an aborted chunked answer from a complete one.
 
@@ -8047,6 +8055,35 @@ name that is a UUID is no name any principal can have.
 
 **Applied in the spec:** R-OPS-017, R-OPS-056. Code: [store.go](../../internal/audit/store.go) (`args`),
 [audit.sql](../../internal/meta/postgres/queries/audit.sql), [00144_audit_change_rows.sql](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql).
+
+### Q-OPS-474 · A read of the trail is an event, once per reader, query and window
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): an enterprise audit asks who looked at the trail.
+
+Context: only the export wrote an event (`audit.exported`); the list, one event and the screen's rows left none, so a holder of
+`audit:read` could read the trail without a trace (H-144, closed by this decision). The screen reads its rows again every 30 seconds
+(R-UI-213, `LIVE_SLOW_MS`), so an event per request would be 120 per open hour.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An event per request | Every read writes `audit.read` | Exact | The live refresh fills the trail: 120 events an hour per open screen |
+| (b) Once per principal and query in a window, across the replicas (chosen) | A read writes `audit.read` when its principal has no open window for the query; the window is a row of `audit_read_mark` that the replica claims in the transaction of the event | Who read what, and when, is in the trail; the refresh and the next page add nothing; the same query through another replica is one event | A window per query is a row in the database, and a read costs one short transaction |
+| (c) Once per replica, in memory, as the denials (R-OPS-015) | The writer's deduplication | No table | n replicas write up to n events per window; behind a load balancer the screen's refreshes land on every replica |
+
+**Choice:** (b), with a window of 15 minutes and no setting. The query is the read's kind, the event or row it names, its filters and
+its range with each bound at the window's grain (`Truncate(15m)`); the page (`cursor`, `limit`) is not part of it. A screen kept open
+for an hour makes 120 reads and writes four or five events, since a range that moves with the clock passes into the next quarter of an
+hour four times an hour; a new filter, another range or another reader writes a new one at once. A shorter window adds events without
+adding a reader, a longer one would let a reader's return to the same query within the hour go unseen. The event is committed before
+the answer is sent and a read that cannot be recorded is not answered, as the export; a read that answers 404 or 400 writes nothing. A
+claim deletes up to 100 ended windows (`FOR UPDATE SKIP LOCKED`), so the table holds about the open ones; it is transient for a
+restore. What the screen shows from the list it holds (an event or a row opened from it) is recorded by the read of that list.
+
+**Applied in the spec:** R-OPS-016's table (`audit.read`), R-OPS-017 (**Reads are audited**), Q-OPS-50's row on reading the trail.
+Code: [reads.go](../../internal/audit/reads.go), [events_audit.go](../../internal/audit/events_audit.go),
+[00178_audit_read_marks.sql](../../internal/meta/postgres/migrations/00178_audit_read_marks.sql), `recordRead` in
+[audit_api.go](../../internal/api/v1/audit_api.go).
 
 ### Q-OPS-473 · The recheck of a blob is an event of the registry
 

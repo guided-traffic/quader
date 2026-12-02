@@ -280,3 +280,19 @@ SELECT COALESCE((
               AND p.occurred_at >= e.occurred_at - make_interval(secs => sqlc.arg(gap_seconds)::int)
               AND (p.occurred_at, p.id) < (e.occurred_at, e.id))
 ), '')::text AS key;
+
+-- name: ClaimAuditRead :many
+-- Opens the window of one read of the trail (R-OPS-017, Q-OPS-474): a row comes back when the key had no window or its window had
+-- ended, and the caller writes audit.read in the same transaction. A concurrent claim of the same key on another replica waits on
+-- the row until this transaction ends and then finds the window open, so two replicas never both write the event.
+INSERT INTO audit_read_mark (key, until)
+VALUES (sqlc.arg(key)::bytea, now() + make_interval(secs => sqlc.arg(window_secs)::float8))
+ON CONFLICT (key) DO UPDATE SET until = EXCLUDED.until
+ WHERE audit_read_mark.until <= now()
+RETURNING true AS claimed;
+
+-- name: DeleteExpiredAuditReadMarks :execrows
+-- Removes up to 100 ended windows, run after each claim, so the table holds about the windows that are open. SKIP LOCKED: a row
+-- another transaction takes over is left to it, and two deletes never wait on each other.
+DELETE FROM audit_read_mark
+ WHERE key IN (SELECT m.key FROM audit_read_mark m WHERE m.until <= now() LIMIT 100 FOR UPDATE SKIP LOCKED);
