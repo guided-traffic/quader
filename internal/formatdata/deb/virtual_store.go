@@ -2,6 +2,7 @@ package deb
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"time"
 
@@ -99,6 +100,33 @@ func (s virtualStore) RecordCheck(ctx context.Context, tx meta.Tx, repoID int64,
 		return err
 	}
 	return qs.DebRecordCheck(ctx, q.DebRecordCheckParams{RepoID: repoID, Suite: suite, Inputs: inputs, CheckedUnix: at.UTC().Unix()})
+}
+
+// HeldLive answers, for each file, whether the remote member still holds it: a live file at its path with its SHA-256 (R-DEB-025,
+// Q-REPO-494).
+func (s virtualStore) HeldLive(ctx context.Context, memberID int64, files []rows.HeldFile) ([]bool, error) {
+	out := make([]bool, len(files))
+	if len(files) == 0 {
+		return out, nil
+	}
+	paths, sums := make([]string, 0, len(files)), make([][]byte, 0, len(files))
+	for _, f := range files {
+		b, err := hex.DecodeString(f.SHA256)
+		if err != nil {
+			b = nil // no file has it: the answer is false
+		}
+		paths, sums = append(paths, f.Path), append(sums, b)
+	}
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		ords, err := qs.DebVirtualHeldLive(ctx, q.DebVirtualHeldLiveParams{Paths: paths, Sha256s: sums, RepoID: memberID})
+		for _, o := range ords {
+			if o >= 1 && o <= int64(len(out)) {
+				out[o-1] = true
+			}
+		}
+		return err
+	})
+	return out, err
 }
 
 // VirtualsOfMember lists the virtual Debian repositories that list the repository as a member.

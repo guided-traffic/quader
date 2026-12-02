@@ -14,7 +14,7 @@
 //
 // The Release documents are signed by the keys of KeyNames with the OpenPGP module directly, not through quader's own signer, so
 // that quader's verifier is tested against an independent implementation. Mode holds the switches of R-DEB-035; Throttle the
-// rate-limit answers of R-REPO-059; NewGeneration publishes a new release of an archive.
+// rate-limit answers of R-REPO-059; NewGeneration publishes a new release of an archive, DropPackage one without a package.
 //
 // Use it in a Go test through Start, or as a container (cmd/debstub, Containerfile). A test reads what the upstream saw through
 // Counts and drives the failure cases through SetMode, SetThrottle and NewGeneration, or over the control API (/-/stub/) when the
@@ -227,6 +227,38 @@ func (s *Server) NewGeneration(id string) (time.Time, error) {
 	}
 	s.static[a.base+p.path] = p.deb
 	target.extra = append(target.extra, p)
+	a.build(s.dateFor(cur.date))
+	return a.current().date, nil
+}
+
+// DropPackage publishes a new release of the archive (a suite id or codename) whose Packages indexes no longer list the binary package
+// name, as an upstream does that removes a package from a suite; its files stay in the pool, as they do on a mirror until it is
+// cleaned. It returns the new Release's Date.
+func (s *Server) DropPackage(id, name string) (time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.archiveByID(id)
+	if a == nil {
+		return time.Time{}, fmt.Errorf("%s: %w", id, ErrUnknown)
+	}
+	if !a.built {
+		a.build(s.dateFor(time.Time{}))
+	}
+	cur := a.current()
+	other := func(ps []*pkg) []*pkg {
+		var out []*pkg
+		for _, p := range ps {
+			if p.spec.Package != name {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	for _, ix := range a.indexes {
+		if ix.kind == "Packages" {
+			ix.pkgs, ix.extra = other(ix.pkgs), other(ix.extra)
+		}
+	}
 	a.build(s.dateFor(cur.date))
 	return a.current().date, nil
 }

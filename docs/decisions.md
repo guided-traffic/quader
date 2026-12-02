@@ -5582,7 +5582,7 @@ inside it. It raises the frozen format contract to version 19.
   default.
 - The listings of a remote follow the same rule: a tag of an OCI remote whose document the upstream deleted stays listed (migration
   00190), and every version list a remote serves keeps the versions it holds that the upstream dropped (npm, NuGet, Ansible, OCI's
-  tags list; Debian's signed indexes pass unchanged).
+  tags list; a Debian virtual repository's own signed index, while a Debian remote passes its upstream's signed indexes unchanged).
 
 **Consequences.** Builds that pinned a version keep working when it disappears upstream. An upstream's takedown no longer reaches the
 cache: malicious content is stopped by the malware gate, the vulnerability block and the delivery rules alone (formats/npm.md H-33).
@@ -5592,7 +5592,7 @@ Every npm document request reads the held versions in one indexed statement.
 needed); removing npm's switch (the first build did; the owner corrected it: the existing switch keeps, with its default set);
 a new switch for any other format (the owner's rule names none).
 
-**Spec:** R-REPO-025, R-REPO-029, R-REPO-032, R-REPO-048, R-NPM-025, R-NPM-026, R-OCI-036,
+**Spec:** R-REPO-025, R-REPO-029, R-REPO-032, R-REPO-048, R-NPM-025, R-NPM-026, R-OCI-036, R-DEB-025,
 [Q-REPO-494](spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted).
 
 ## Storage

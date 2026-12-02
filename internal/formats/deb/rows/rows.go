@@ -474,6 +474,13 @@ type VirtualSuite struct {
 	Generations []GenerationRow
 }
 
+// HeldFile is a package file of a remote member that a virtual repository keeps listing after the member's upstream index dropped it
+// (R-DEB-025, Q-REPO-494): its path below the member (the member's Filename) and the SHA-256 (hex) its paragraph names.
+type HeldFile struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
 // LocalSuite is the published generation of one suite of a local member: the number and Date of its Release and the index files it names
 // (path relative to dists/<suite>/ to SHA-256).
 type LocalSuite struct {

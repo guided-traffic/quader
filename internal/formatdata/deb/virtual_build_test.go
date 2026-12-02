@@ -88,3 +88,21 @@ func TestR_DEB_036_ARulesChangeChangesTheSuitesFingerprint(t *testing.T) {
 		t.Errorf("fingerprints without rules, revision 1 and revision 2: %s %s %s, want three different ones", plain, one, two)
 	}
 }
+
+// TestR_DEB_025_AHeldFileThatLeavesTheCacheChangesTheSuitesFingerprint: the files a remote member holds after its upstream dropped them are
+// an input of the merge, so one that leaves the cache rebuilds the suite and drops its paragraph (Q-REPO-494).
+func TestR_DEB_025_AHeldFileThatLeavesTheCacheChangesTheSuitesFingerprint(t *testing.T) {
+	vr := VirtualRepo{Fingerprint: "v1", Members: []VirtualMember{{Key: "debian", Class: "remote"}}}
+	of := func(held ...rows.HeldFile) string {
+		rec := memberRecord{Identity: "https://deb.upstream.test", Release: "r1", Held: held}
+		return fingerprintOf(vr, "stable", map[string]memberRecord{"debian": rec}, nil, nil)
+	}
+	a := rows.HeldFile{Path: "pool/main/h/hello/hello_1.0_amd64.deb", SHA256: "aa"}
+	b := rows.HeldFile{Path: "pool/main/h/hello/hello_1.1_amd64.deb", SHA256: "bb"}
+	if none, both, one := of(), of(a, b), of(a); none == both || both == one || one == none {
+		t.Errorf("fingerprints holding none, both and one file: %s %s %s, want three different ones", none, both, one)
+	}
+	if got := sortedHeld([]rows.HeldFile{b, a, b}); len(got) != 2 || got[0] != a || got[1] != b {
+		t.Errorf("sortedHeld = %+v, want a then b once each", got)
+	}
+}

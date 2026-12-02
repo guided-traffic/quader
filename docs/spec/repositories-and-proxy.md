@@ -3441,10 +3441,12 @@ flowchart LR
   in every format, and every version list a remote serves keeps the versions it holds, directly and in virtual merges: npm's package
   document ([formats/npm.md](formats/npm.md) R-NPM-026), NuGet's version list and registration (R-NUGET-015), Ansible's version list
   and `highest_version` (R-ANS-017), OCI's tags list (R-OCI-024). Each is the stored upstream document plus the held versions it lacks,
-  read in one indexed statement per request and part of the validator. Debian is the exception: a remote passes its upstream's signed
-  release and indexes unchanged ([remote-curation.md](remote-curation.md) Q-CUR-9), so a dropped package stays downloadable by its pool
-  path and leaves the index. No format replaces the gone rule with one of its own; npm's `serveRemovedVersions` false
-  refuses on top of it (R-NPM-026).
+  read in one indexed statement per request and part of the validator. Debian lists a held package through a virtual repository,
+  whose index Quader signs: its next generation keeps the paragraph while the remote member holds the file
+  ([formats/debian.md](formats/debian.md) R-DEB-025); a remote passes its upstream's signed release and indexes unchanged
+  ([remote-curation.md](remote-curation.md) Q-CUR-9), so through the remote itself the package stays downloadable by its pool path and
+  is not listed. No format replaces the gone rule with one of its own; npm's `serveRemovedVersions` false refuses on top of it
+  (R-NPM-026).
 - **Circuit.** Each remote repository has a row in `remote_upstream_state`, in PostgreSQL, because
   every replica must take the same decision ([architecture.md](architecture.md) R-ARCH-030).
   - A counted failure increments `consecutive_failures` atomically (`UPDATE … RETURNING`), and only
@@ -11191,7 +11193,7 @@ from `false` to `true`; set to `false`, npm refuses a removed version and a dele
 documents and revalidates an expired document before a cached tarball, as before (`refuseRemoved` of
 [remote.go](../../internal/formats/npm/remote.go), Q-NPM-13). No other format gets a switch. **Applied in the spec:** R-REPO-025, R-REPO-029, R-REPO-032, R-REPO-047, R-REPO-048,
 [formats/npm.md](formats/npm.md) R-NPM-025, R-NPM-026, [formats/nuget.md](formats/nuget.md) R-NUGET-015, [formats/ansible.md](formats/ansible.md)
-R-ANS-017, [formats/oci.md](formats/oci.md) R-OCI-024, R-OCI-036; H-5 of this page and H-848 of
+R-ANS-017, [formats/oci.md](formats/oci.md) R-OCI-024, R-OCI-036, [formats/debian.md](formats/debian.md) R-DEB-025, R-DEB-026; H-5 of this page and H-848 of
 [formats/ansible.md](formats/ansible.md) are closed by it.
 
 ## What this does not cover

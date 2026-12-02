@@ -117,13 +117,7 @@ func NewSeen(max int) *Seen {
 // Add records a package, version and architecture; added is false when an earlier member kept it already. It fails with ErrTooMany
 // when the set is full.
 func (s *Seen) Add(pkg, version, arch string) (added bool, err error) {
-	h := sha256.New()
-	for _, part := range []string{pkg, version, arch} {
-		h.Write([]byte(part))
-		h.Write([]byte{0})
-	}
-	var key [16]byte
-	copy(key[:], h.Sum(nil))
+	key := seenKey(pkg, version, arch)
 	if _, dup := s.m[key]; dup {
 		return false, nil
 	}
@@ -132,6 +126,23 @@ func (s *Seen) Add(pkg, version, arch string) (added bool, err error) {
 	}
 	s.m[key] = struct{}{}
 	return true, nil
+}
+
+// Has reports whether the set holds a package, version and architecture.
+func (s *Seen) Has(pkg, version, arch string) bool {
+	_, ok := s.m[seenKey(pkg, version, arch)]
+	return ok
+}
+
+func seenKey(pkg, version, arch string) [16]byte {
+	h := sha256.New()
+	for _, part := range []string{pkg, version, arch} {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	var key [16]byte
+	copy(key[:], h.Sum(nil))
+	return key
 }
 
 // Len is the number of hashes held.

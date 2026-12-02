@@ -3216,8 +3216,8 @@ shapes, [bastion.md](bastion.md) R-BAS-086) are specified on their pages. Two mo
     cached file of a version answers `200` and the format's gate asks the upstream for no document before it is served; a file the cache
     does not hold answers `404`. And when the upstream only dropped `Refused` while the remote holds it (the fixture's `Held`: the upstream
     without it, the format's rows of the cached version, the version lists), every version list still names it, and none does without
-    the rows; a format whose lists cannot names why (`NoHeld`: Debian's signed indexes). A format without the class remote skips it with
-    the reason.
+    the rows; a format whose lists cannot names why (`NoHeld`: a Debian remote's signed upstream indexes; its virtual repository keeps
+    the version listed, [formats/debian.md](formats/debian.md) R-DEB-025). A format without the class remote skips it with the reason.
 
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a

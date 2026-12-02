@@ -134,6 +134,44 @@ func (q *Queries) DebRepositoryMeta(ctx context.Context, ids []int64) ([]DebRepo
 	return items, nil
 }
 
+const debVirtualHeldLive = `-- name: DebVirtualHeldLive :many
+SELECT h.ord::bigint AS ord
+  FROM unnest($1::text[]) WITH ORDINALITY AS h(path, ord)
+ WHERE EXISTS (SELECT 1 FROM items i
+                WHERE i.repo_id = $2::bigint AND i.path = h.path AND i.trashed_at IS NULL AND i.kind = 'file'
+                  AND i.blob_sha256 = ($3::bytea[])[h.ord])
+ ORDER BY h.ord
+`
+
+type DebVirtualHeldLiveParams struct {
+	Paths   []string
+	RepoID  int64
+	Sha256s [][]byte
+}
+
+// Which package files of a remote member a virtual repository's previous index listed and no member's index lists now the member still
+// holds (R-DEB-025, Q-REPO-494): a live file at the path with the SHA-256 the paragraph names. The answer is the ordinals (from 1) of
+// the files held.
+func (q *Queries) DebVirtualHeldLive(ctx context.Context, arg DebVirtualHeldLiveParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, debVirtualHeldLive, arg.Paths, arg.RepoID, arg.Sha256s)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var ord int64
+		if err := rows.Scan(&ord); err != nil {
+			return nil, err
+		}
+		items = append(items, ord)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debVirtualLastBuild = `-- name: DebVirtualLastBuild :one
 SELECT COALESCE(max(extract(epoch FROM GREATEST(published_at, checked_at)) * 1000000)::bigint, 0)::bigint
   FROM deb_suites WHERE repo_id = $1::bigint

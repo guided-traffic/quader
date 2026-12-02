@@ -112,6 +112,9 @@ type memberRecord struct {
 	Identity   string `json:"identity,omitempty"`
 	Release    string `json:"release,omitempty"`
 	Generation int64  `json:"generation,omitempty"`
+	// Held are the files of a remote member the build kept listing after its upstream's index dropped them (R-DEB-025, Q-REPO-494),
+	// sorted: the next build's check asks whether the member still holds them, so a file that leaves the cache rebuilds the index.
+	Held []rows.HeldFile `json:"held,omitempty"`
 }
 
 func (x *Indexer) snapshotVirtual(ctx context.Context, vr VirtualRepo) (rows.VirtualInputs, error) {
@@ -248,7 +251,11 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 		return OutcomeFailed, err
 	}
 	archs := slices.DeleteFunc(slices.Clone(vr.Architectures), func(a string) bool { return a == index.All })
-	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, fingerprints(keys))
+	if err := x.stillHeld(ctx, vr, prev, curr.Members); err != nil {
+		return OutcomeFailed, err
+	}
+	signers := fingerprints(keys)
+	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, signers)
 	raw, err := json.Marshal(curr)
 	if err != nil {
 		return OutcomeFailed, err
@@ -260,60 +267,14 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 		return OutcomeUnchanged, err
 	}
 
+	sm := &suiteMerge{
+		x: x, vr: vr, suite: suite, parts: parts, current: currentFiles(vs.Generations),
+		allowed: map[string]map[string]bool{}, held: map[string][]rows.HeldFile{},
+	}
 	var listed, files []index.File
-	cache := map[string]map[string]bool{}
-	var keepErr error
 	for _, comp := range vr.Components {
 		for _, arch := range append(slices.Clone(archs), index.All) {
-			if err := ctx.Err(); err != nil {
-				return OutcomeFailed, err
-			}
-			base := comp + "/binary-" + arch + "/Packages"
-			w, err := index.NewPackagesWriter(vr.Settings.XZ)
-			if err != nil {
-				return OutcomeFailed, err
-			}
-			seen := index.NewSeen(0)
-			// The index of an architecture lists the architecture all packages too (Q-DEB-110): a member's own index of the architecture
-			// first, then its binary-all, in which an upstream may keep them alone. The set of kept packages drops what both list.
-			sources := []string{base}
-			if arch != index.All {
-				sources = append(sources, comp+"/binary-"+index.All+"/Packages")
-			}
-			for _, part := range parts {
-				for _, source := range sources {
-					r, ok, err := x.openMemberIndex(ctx, part, suite, source)
-					if err != nil {
-						return OutcomeFailed, err
-					}
-					if !ok {
-						continue
-					}
-					_, err = index.MergeMember(ctx, w, seen, part.m.Key, r, func(name, version string) bool {
-						// A remote member's delivery rules decide the paragraph first: they read no row (R-DEB-036).
-						if set := part.m.Delivery; set != nil && !set.Decide(name, version).Delivered {
-							return false
-						}
-						allowed, ok := cache[name]
-						if !ok {
-							var aerr error
-							if allowed, aerr = x.Virtual.Allowed(ctx, vr.Ref.ID, name); aerr != nil {
-								keepErr = aerr
-							}
-							cache[name] = allowed
-						}
-						return allowed[part.m.Key]
-					})
-					_ = r.Close()
-					if err == nil {
-						err = keepErr
-					}
-					if err != nil {
-						return OutcomeFailed, err
-					}
-				}
-			}
-			l, fs, err := w.Close(base)
+			l, fs, err := sm.index(ctx, comp, arch)
 			if err != nil {
 				return OutcomeFailed, err
 			}
@@ -331,19 +292,106 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	if err != nil {
 		return OutcomeFailed, err
 	}
-	var current map[string]string
-	for _, g := range vs.Generations {
-		if g.SupersededAt == nil {
-			current = g.Files
-		}
+	// The record names the files this generation holds, so that the next check asks about them (stillHeld).
+	for key, rec := range curr.Members {
+		rec.Held = sortedHeld(sm.held[key])
+		curr.Members[key] = rec
+	}
+	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, signers)
+	if raw, err = json.Marshal(curr); err != nil {
+		return OutcomeFailed, err
 	}
 	repo := IndexRepo{Ref: vr.Ref, Project: vr.Project, Key: vr.Key, Settings: vr.Settings}
-	outcome, err := x.publishBuilt(ctx, pub, repo, vs.Suite, vs.Generations, in.Now, built, date, keys, true, raw, nil, current)
+	outcome, err := x.publishBuilt(ctx, pub, repo, vs.Suite, vs.Generations, in.Now, built, date, keys, true, raw, nil, sm.current)
 	if err != nil || outcome != OutcomePublished {
 		return outcome, err
 	}
 	x.enqueueParses(ctx, parts, base(archs, vr.Components))
 	return outcome, nil
+}
+
+// currentFiles are the files of the published generation, nil before the first.
+func currentFiles(gens []rows.GenerationRow) map[string]string {
+	var current map[string]string
+	for _, g := range gens {
+		if g.SupersededAt == nil {
+			current = g.Files
+		}
+	}
+	return current
+}
+
+// suiteMerge is the merge of one suite of a virtual repository: its members' inputs, the previous generation's files, the decisions on the
+// names asked so far and the files it kept listing that a remote member's upstream dropped (R-DEB-025).
+type suiteMerge struct {
+	x       *Indexer
+	vr      VirtualRepo
+	suite   string
+	parts   []memberInput
+	current map[string]string
+	allowed map[string]map[string]bool
+	// err is the first failure of a decision; the merge that asked stops with it.
+	err  error
+	held map[string][]rows.HeldFile
+}
+
+// keeps decides a member's paragraph: a remote member's delivery rules first, which read no row (R-DEB-036), then the patterns, pin rules
+// and claims of the virtual repository.
+func (m *suiteMerge) keeps(ctx context.Context, mem VirtualMember, name, version string) bool {
+	if set := mem.Delivery; set != nil && !set.Decide(name, version).Delivered {
+		return false
+	}
+	allowed, ok := m.allowed[name]
+	if !ok {
+		var err error
+		if allowed, err = m.x.Virtual.Allowed(ctx, m.vr.Ref.ID, name); err != nil && m.err == nil {
+			m.err = err
+		}
+		m.allowed[name] = allowed
+	}
+	return allowed[mem.Key]
+}
+
+// index merges the index of one component and architecture: the members' paragraphs in member order, then what a remote member holds
+// that no member lists now (mergeHeld).
+func (m *suiteMerge) index(ctx context.Context, comp, arch string) (index.File, []index.File, error) {
+	if err := ctx.Err(); err != nil {
+		return index.File{}, nil, err
+	}
+	base := comp + "/binary-" + arch + "/Packages"
+	w, err := index.NewPackagesWriter(m.vr.Settings.XZ)
+	if err != nil {
+		return index.File{}, nil, err
+	}
+	seen := index.NewSeen(0)
+	// The index of an architecture lists the architecture all packages too (Q-DEB-110): a member's own index of the architecture first,
+	// then its binary-all, in which an upstream may keep them alone. The set of kept packages drops what both list.
+	sources := []string{base}
+	if arch != index.All {
+		sources = append(sources, comp+"/binary-"+index.All+"/Packages")
+	}
+	for _, part := range m.parts {
+		for _, source := range sources {
+			r, ok, err := m.x.openMemberIndex(ctx, part, m.suite, source)
+			if err != nil {
+				return index.File{}, nil, err
+			}
+			if !ok {
+				continue
+			}
+			_, err = index.MergeMember(ctx, w, seen, part.m.Key, r, func(name, version string) bool { return m.keeps(ctx, part.m, name, version) })
+			_ = r.Close()
+			if err = errors.Join(err, m.err); err != nil {
+				return index.File{}, nil, err
+			}
+		}
+	}
+	if _, ok := m.current[base+".gz"]; ok {
+		if err := errors.Join(m.mergeHeld(ctx, "dists/"+m.suite+"/"+base+".gz", w, seen), m.err); err != nil {
+			return index.File{}, nil, err
+		}
+	}
+	return w.Close(base)
 }
 
 // base lists the index paths of a suite a member's rows are parsed for.
@@ -523,8 +571,9 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 }
 
 // fingerprintOf is the digest of what decides the merge of a suite: the configuration, the settings of its indexes, each remote member's
-// delivery rules (R-DEB-036), and for each member the generation or the release it merges (R-DEB-026). A member without rules adds
-// nothing, so a virtual repository none of whose members has rules keeps the fingerprint it had.
+// delivery rules (R-DEB-036), for each member the generation or the release it merges (R-DEB-026) and the files it holds that its
+// upstream's index dropped (R-DEB-025). A member without rules adds nothing, so a virtual repository none of whose members has rules
+// keeps the fingerprint it had.
 func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord, until *time.Time, signers []string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\n%s\n%s\n%s\n%v\n", vr.Fingerprint, suite, strings.Join(vr.Components, ","), strings.Join(vr.Architectures, ","), vr.Settings)
@@ -541,6 +590,10 @@ func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord
 	for _, k := range keys {
 		r := members[k]
 		fmt.Fprintf(h, "%s|%s|%s|%d\n", k, r.Identity, r.Release, r.Generation)
+		// A member that holds no dropped file adds nothing, so the fingerprint of a virtual repository that holds none stays as it was.
+		for _, f := range r.Held {
+			fmt.Fprintf(h, "held %s %s %s\n", k, f.SHA256, f.Path)
+		}
 	}
 	if until != nil {
 		fmt.Fprintf(h, "until %d\n", until.Unix())

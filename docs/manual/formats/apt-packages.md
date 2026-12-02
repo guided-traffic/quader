@@ -55,7 +55,7 @@ The suites and components of a stored file, its coordinates, change through the 
 | Remote | The archive's own release files, byte for byte, which the archive's key verifies; Quader signs nothing of a remote. Any suite of the archive works, also a flat one (`./`) |
 | Virtual | One index per suite merged from its members, signed with the virtual repository's own key: install that key, never a member's |
 
-Through a remote, the delivery rules refuse package files but pass the signed indexes, so APT lists a refused package and fails its download with `403` and no reason ([Curating a remote repository](../security/remote-curation.md)). A virtual repository over the remote lists only what is delivered. Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
+Through a remote, the delivery rules refuse package files but pass the signed indexes, so APT lists a refused package and fails its download with `403` and no reason ([Curating a remote repository](../security/remote-curation.md)). A virtual repository over the remote lists only what is delivered, and keeps listing a package the upstream dropped while the remote holds its file. Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
 
 ## Keys and clocks
 

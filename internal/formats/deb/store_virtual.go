@@ -26,6 +26,9 @@ type VirtualStore interface {
 	ClaimsFingerprint(ctx context.Context) (string, error)
 	// Repositories reads the key, class and upstream of repositories by id.
 	Repositories(ctx context.Context, ids []int64) ([]rows.RepositoryMeta, error)
+	// HeldLive answers, for each file of a remote member that a virtual repository keeps listing after the member's upstream index
+	// dropped it, whether the member still holds it: a live file at its path with its SHA-256 (R-DEB-025, Q-REPO-494).
+	HeldLive(ctx context.Context, memberID int64, files []rows.HeldFile) ([]bool, error)
 	// RecordCheck records that a build checked its members without a change: the inputs it compared (the fingerprint of each
 	// member's input, R-DEB-026) and the time, in deb_suites.inputs and checked_at, and nothing else.
 	RecordCheck(ctx context.Context, tx formats.Tx, repoID int64, suite string, inputs json.RawMessage, at time.Time) error

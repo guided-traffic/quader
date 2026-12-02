@@ -6,7 +6,7 @@ The index of a suite lists the packages of the members in the order of the membe
 
 ### What a member must be
 
-A remote member needs upstream keys (`deb.upstreamKeys`), because only a release that Quader verified is merged. A suite that a member does not have contributes nothing; it is no failure. The virtual repository serves the suites of `deb.suites` and the suites of its local members.
+A remote member needs upstream keys (`deb.upstreamKeys`), because only a release that Quader verified is merged. A suite that a member does not have contributes nothing; it is no failure. A package that a remote member's upstream drops stays in the index while the member holds its file. The virtual repository serves the suites of `deb.suites` and the suites of its local members.
 
 ### When the index changes
 

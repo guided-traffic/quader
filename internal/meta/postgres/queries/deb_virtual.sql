@@ -59,3 +59,14 @@ SELECT r.id, p.key AS project, r.key, r.class, r.format, COALESCE(r.config -> 'r
 -- A digest of the claim revisions of the Debian repositories: a change of a claim changes what a virtual repository's members may serve (R-DEB-025).
 SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
   FROM repositories WHERE format = 'deb';
+
+-- name: DebVirtualHeldLive :many
+-- Which package files of a remote member a virtual repository's previous index listed and no member's index lists now the member still
+-- holds (R-DEB-025, Q-REPO-494): a live file at the path with the SHA-256 the paragraph names. The answer is the ordinals (from 1) of
+-- the files held.
+SELECT h.ord::bigint AS ord
+  FROM unnest(sqlc.arg(paths)::text[]) WITH ORDINALITY AS h(path, ord)
+ WHERE EXISTS (SELECT 1 FROM items i
+                WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = h.path AND i.trashed_at IS NULL AND i.kind = 'file'
+                  AND i.blob_sha256 = (sqlc.arg(sha256s)::bytea[])[h.ord])
+ ORDER BY h.ord;

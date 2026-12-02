@@ -45,6 +45,7 @@ patterns let the member serve. The virtual repository signs the result and nothi
 | The same | `Valid-Until`, when it has one, has not passed (`member_expired`); the `Date` is not older than the one the last build recorded for the same upstream address (`member_rollback`) | `admitRelease` |
 | A member's index file | a remote's is the file its verified release names (digest compared before the merge reads it); a local member's is its published generation | `openMemberIndex` |
 | A paragraph | package, version and architecture match the grammar of the format; `Filename` is relative, with no empty or dot segment and no backslash; otherwise it is left out and counted | `index.MergeMember`, `MemberFilename` |
+| A held paragraph (Q-REPO-494) | the previous generation, signed by this repository, listed it; the remote member still holds a live file at its path with its `SHA256`; the member's delivery rules, patterns and claims admit it now; no member lists the package, version and architecture | `mergeHeld`, `index.MergeHeld`, `HeldLive` |
 | The merge | at most 1,000,000 distinct packages per index (`ErrTooMany`); a remote index is read at most 1 GiB | `index.Seen`, `maxIndexRead` |
 | The result | signed by the virtual repository's own key; `Valid-Until` is the earliest of the members' | `virtualSuite`, `index.Assemble` |
 | A read of a generated file | read on the virtual repository and on every member without package restriction (403 `deb_members_unreadable`; anonymous 401) | `virtualGate` |
@@ -64,7 +65,8 @@ cost of that choice.
 **Verified in this repo.** `test/integration/debvirtual` runs the production composition root with a local member, a remote member that reads the
 counting stub and a real signature check: the merge and the signature with the virtual repository's key, the claim, the gate for four principals
 and the anonymous caller, the member paths, the upload through the deploy target, a key change that unverifies a stored release, a release older
-than the recorded `Date`, the carried-over `Valid-Until`, the shadowing check through a real virtual repository, and `apt-get update` and
+than the recorded `Date`, the carried-over `Valid-Until`, the shadowing check through a real virtual repository, a package the upstream dropped
+that stays listed while the remote member holds its file and leaves with it, and `apt-get update` and
 `apt-get install` from `debian:13` and `ubuntu:22.04`. **Not verified end to end:** `member_expired` (the stub can serve a `Valid-Until` in the past
 or six days ahead, not one that passes between two builds; `TestAdmitRelease…` in
 [virtual_build_test.go](../../internal/formatdata/deb/virtual_build_test.go) holds the rule) and the dropping of the recorded `Date` when a member

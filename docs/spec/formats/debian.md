@@ -1290,6 +1290,24 @@ Priority: **P2** · Covers: PKG-DEB-023
   member does not list yet), a remote member those of the index its stored release names. A paragraph is kept when its member's
   patterns admit the name, the pin rules and claims let the member serve the name, and no earlier member contributed the same
   package, version and architecture. A name a claim gives to one member comes only from that member, in every version.
+- **What a remote member holds stays listed** ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-494). After the
+  members' paragraphs, the build reads its previous generation's index of the same suite, component and architecture and lists again,
+  unchanged, every paragraph of a remote member that no member lists now and whose file the member still holds (a live item at the
+  path with the paragraph's `SHA256`), when its member's rules, patterns and claims still admit it. The paragraph is the upstream's, so
+  its digests are the ones the cached file was verified against (R-DEB-022). The record of the generation (`deb_suites.inputs`) names
+  the files it holds; a file that leaves the cache changes the inputs, and the next build drops its paragraph. What the repository never
+  listed it cannot keep: a virtual repository created, or a member added, after the upstream dropped a package does not list it. A
+  remote member itself keeps its upstream's signed indexes unchanged (Q-CUR-9), so through the member the file stays downloadable by
+  its pool path and is not listed.
+
+```mermaid
+flowchart LR
+  U["member's current index"] --> M["merge: first member keeps a package, version, architecture"]
+  P["previous generation's index"] --> H{"remote member's paragraph, listed by no member now?"}
+  H -- "file still cached, rules admit it" --> M
+  H -- "file gone, or listed again" --> X["left out"]
+  M --> N["next generation, signed"]
+```
 - **Member paths.** The `Filename` of every kept paragraph becomes `members/<memberKey>/<the member's Filename>`; every other
   field is kept as the member serves it. The client then downloads each file from exactly the member whose paragraph it read
   (R-DEB-027), so the digest it checks and the bytes it gets come from one member (R-REPO-020).
@@ -1319,6 +1337,10 @@ Acceptance criteria:
   reindex of `apt` fails the same way, and taking `debian` out of `apt` and adding it back lets the next build merge it.
 - The stub's `stable` with `Valid-Until` in six days: the merged `Release` of `apt` carries that `Valid-Until`; a suite in
   `deb.suites` that the stub does not have contributes nothing and the build publishes.
+- `quader-hello 1.0-1` read once through `apt-ro`, then the stub drops `quader-hello` and `quader-tools`: the next generation of
+  `apt-ro` lists `quader-hello 1.0-1` with the paragraph it listed before and not `quader-tools`, its `Release` and by-hash name the
+  new `Packages.gz`, and the file answers `200` without an upstream request; once the cache lost the file, the next generation lists it
+  no more.
 
 ### R-DEB-026 · Virtual repository: index builds and remote members
 Priority: **P2** · Covers: PKG-DEB-023
@@ -1343,9 +1365,9 @@ Priority: **P2** · Covers: PKG-DEB-023
   member that answers 404 for the suite contributes nothing and is no failure.
 - The build enqueues `deb-remote-parse` for every remote member index it merged whose rows are missing or older, so the shadowing
   check has rows in the virtual repository's scope (R-DEB-023).
-- A build whose inputs did not change (each member's published generation or stored release digest and `Date`, the settings, a
-  digest of the claim revisions of the Debian repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`)
-  commits only its check time (Q-DEB-65).
+- A build whose inputs did not change (each member's published generation or stored release digest and `Date`, the files a remote
+  member holds that the previous generation kept listing (R-DEB-025), the settings, a digest of the claim revisions of the Debian
+  repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`) commits only its check time (Q-DEB-65).
 - Each index file is merged as a stream (R-DEB-025); no build holds a whole index in memory.
 - **Delay bound** (proposed): from a local member's publication to the virtual repository's, p99 at most
   `deb.virtual_index_interval` + 60 s, with a remote member whose index holds 70,000 paragraphs and `deb.compression: ["xz"]` (the
