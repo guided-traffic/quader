@@ -1027,6 +1027,7 @@ type MalwareController struct {
 	SweptAt             pgtype.Timestamptz
 	AggregatedAt        pgtype.Timestamptz
 	ObservedAt          pgtype.Timestamptz
+	RankedEngine        pgtype.Text
 }
 
 type MalwareDatabase struct {
@@ -1093,6 +1094,7 @@ type MalwareScan struct {
 	DownloadsSince  int64
 	Requested       pgtype.Text
 	Rank            float64
+	EngineBehind    bool
 }
 
 type MalwareSetting struct {

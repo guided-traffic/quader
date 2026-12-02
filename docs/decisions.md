@@ -3335,8 +3335,8 @@ that read every clean verdict without an index. A verdict did not keep who made 
 
 **Consequences.** No rescan runs under unchanged signatures for demand alone; the hottest content is checked at about every new daily,
 cold content once a cycle of newer signatures; the walk costs an index scan whatever the number of verdicts; every flush of the download
-statistics runs one statement more. A new engine adds no pressure (H-2401), and an administrator can stretch the cycle to a year
-(H-2400).
+statistics runs one statement more. A verdict of an older engine gains a sixth of the cycle (Q-MAL-141), and an administrator can
+stretch the cycle to a year (H-2400).
 
 **Alternatives considered.** Time since the check plus a weight per version behind (counts the same quantity twice); a decaying download
 rate (no stored order); a "next check at" time (the demand's cap moves it anyway); the pressure without the floor (reads the owner's words
@@ -12347,10 +12347,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-113 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+114 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 113 questions</summary>
+<summary>Q-MAL: 114 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12439,7 +12439,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-110](spec/malware-scanning.md#q-mal-110--the-settings-page-counts-the-scanners-from-the-rows-they-report) | The settings page counts the scanners from the rows they report | Decided by the development agent | (a) The summary counts the rows: the live ready replicas and the slots they report in use; the job's table goes | — |
 | [Q-MAL-111](spec/malware-scanning.md#q-mal-111--a-remote-images-tag-lists-the-manifest-document-it-names-as-its-file) | A remote image's tag lists the manifest document it names as its file | Decided by the development agent | (a) The version's files of a remote tag are the live item `<name>/_manifests/sha256:<digest>` of the document it names | — |
 | [Q-MAL-112](spec/malware-scanning.md#q-mal-112--the-floor-of-what-was-downloaded-lately-stays) | The floor of what was downloaded lately stays | Decided by the development agent | (a) The floor stays as a setting `rescan_recent_within` (7 days, 0 switches it off): whatever was downloaded within it is requested at every new set in use; the pressure orders everything else and the order within the floor | [ADR-310](#adr-310--rescans-are-ranked-by-scan-pressure-with-the-floor-of-what-was-downloaded-lately) |
-| [Q-MAL-113](spec/malware-scanning.md#q-mal-113--scan-pressure-is-the-signature-gap-plus-a-capped-demand-bonus-plus-a-request) | Scan pressure is the signature gap plus a capped demand bonus plus a request | Decided by the development agent | (a), with the defaults of Q-MAL-116. | [ADR-310](#adr-310--rescans-are-ranked-by-scan-pressure-with-the-floor-of-what-was-downloaded-lately) |
+| [Q-MAL-113](spec/malware-scanning.md#q-mal-113--scan-pressure-is-the-signature-gap-plus-a-capped-demand-bonus-plus-a-request) | Scan pressure is the signature gap plus a capped demand bonus plus a request | Decided by the development agent | (a), with the defaults of Q-MAL-116; an older engine adds a sixth of the cycle (Q-MAL-141). | [ADR-310](#adr-310--rescans-are-ranked-by-scan-pressure-with-the-floor-of-what-was-downloaded-lately) |
 | [Q-MAL-114](spec/malware-scanning.md#q-mal-114--demand-is-the-downloads-since-the-check-added-by-the-statistics-flush) | Demand is the downloads since the check, added by the statistics' flush | Decided by the development agent | (a) `downloads_since` per verdict, summed over the blob's items, added by the flush in its transaction through a hook of `items.Stats`, the rows locked in digest order; reset by the verdict | — |
 | [Q-MAL-115](spec/malware-scanning.md#q-mal-115--a-stored-rank-under-one-partial-index-kept-by-its-writers) | A stored rank under one partial index, kept by its writers | Decided by the development agent | (a) The column `rank` = bonus − days(rank_base) + boost, computed by the one SQL function `malware_rank` with the terms of the view `malware_rank_terms`, under the index `malware_scan_pressure`; written by the verdict, the flush, a request and a re-rank after a change of the settings | — |
 | [Q-MAL-116](spec/malware-scanning.md#q-mal-116--the-rescan-settings-are-the-installations-with-generous-defaults) | The rescan settings are the installation's, with generous defaults | Decided by the development agent | (a) Five columns of `malware_settings` (`rescan_cycle` 30 days, `rescan_shortest` 1 day, `rescan_demand_step` 6 days, `rescan_overdue_after` 7 days, `rescan_recent_within` 7 days), bounded by the table's checks; the keys `malware.rescan.*` go without an alias | — |
@@ -12467,6 +12467,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-138](spec/malware-scanning.md#q-mal-138--a-bastion-classes-a-check-by-the-dates-of-the-signatures-alone) | A Bastion classes a check by the dates of the signatures alone | Decided by the development agent on 2026-11-27 (W-36's B.15, package P8) | (a) The Bastion's pages compute the class from the check's set's build time, today's set's and the bounds `cycleDays` and `overdueAfterDays`: due once today's set is the cycle newer, overdue the bound after that, current when the check's set is today's (by its name) or as new as it, older otherwise; a `too_large` verdict never due by them | — |
 | [Q-MAL-139](spec/malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does) | A list at a Bastion names no class; the version's page does | Decided by the development agent on 2026-11-27 (W-36's package P8), superseded for every list on 2026-11-29 by (b) | (a) A list's mark says the word in its state's tone; a clean check stands without a class, in the look the main installation gives a check it cannot class, and its details say which page tells when it was checked and under which signatures | — |
 | [Q-MAL-140](spec/malware-scanning.md#q-mal-140--a-badge-says-unchecked-whatever-the-unit-waits-for) | A badge says Unchecked whatever the unit waits for | Decided by the development agent on 2026-12-01 (the status badges' package 1) | (a) **Unchecked** with the hourglass, neutral, for every unit that waits | — |
+| [Q-MAL-141](spec/malware-scanning.md#q-mal-141--a-verdict-of-an-older-engine-gains-a-sixth-of-the-cycle) | A verdict of an older engine gains a sixth of the cycle | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A fixed term while the verdict's engine is older than the scanners': a sixth of the cycle, 5 days under the defaults | [ADR-310](#adr-310--rescans-are-ranked-by-scan-pressure-with-the-floor-of-what-was-downloaded-lately) |
 
 </details>
 

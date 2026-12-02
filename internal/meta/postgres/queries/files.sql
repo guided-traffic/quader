@@ -107,6 +107,7 @@ SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.
        ms.rank_base AS malware_rank_base,
        COALESCE(ms.downloads_since, 0)::bigint AS malware_downloads_since,
        COALESCE(ms.requested, '')::text AS malware_requested,
+       COALESCE(ms.engine_behind, false)::boolean AS malware_engine_behind,
        (mr.sha256 IS NOT NULL)::boolean AS malware_released,
        COALESCE(mr.reason, '')::text AS malware_release_reason,
        COALESCE(mr.state, '')::text AS malware_release_state,

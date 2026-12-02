@@ -2,12 +2,11 @@ package app
 
 import (
 	"context"
-	"strconv"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/vuln/report"
@@ -79,8 +78,8 @@ func (p scannerPresence) MalwareScanners(ctx context.Context) (report.Presence, 
 }
 
 // MalwareEngine is the newest ClamAV version the ready, live replicas of the malware scanner state in their reports (R-MAL-040, H-2404):
-// the engine today's signatures are checked with, shown for information only; "" while none states one. One statement over
-// scanner_replica, read by GET /api/v1/malware/signatures.
+// the engine today's signatures are checked with, which a verdict of an older engine is behind (R-MAL-037, Q-MAL-141); "" while none
+// states one. One statement over scanner_replica, read by GET /api/v1/malware/signatures and by the scan controller at each run.
 func (p scannerPresence) MalwareEngine(ctx context.Context) (string, error) {
 	db := p.a.database()
 	if db == nil {
@@ -95,29 +94,9 @@ func (p scannerPresence) MalwareEngine(ctx context.Context) (string, error) {
 	}
 	newest := ""
 	for _, r := range rows {
-		if r.Kind == string(gen.ScannerKindKindClamav) && !r.Lost && r.State == "ready" && r.ToolVersion != "" && newerVersion(r.ToolVersion, newest) {
+		if r.Kind == string(gen.ScannerKindKindClamav) && !r.Lost && r.State == "ready" && r.ToolVersion != "" && malware.NewerEngine(r.ToolVersion, newest) {
 			newest = r.ToolVersion
 		}
 	}
 	return newest, nil
-}
-
-// newerVersion reports whether the dotted version a is newer than b ("" is older than any): number by number, a part that is no number
-// compared as text.
-func newerVersion(a, b string) bool {
-	if b == "" {
-		return a != ""
-	}
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < len(pa) && i < len(pb); i++ {
-		na, ea := strconv.Atoi(pa[i])
-		nb, eb := strconv.Atoi(pb[i])
-		switch {
-		case ea == nil && eb == nil && na != nb:
-			return na > nb
-		case (ea != nil || eb != nil) && pa[i] != pb[i]:
-			return pa[i] > pb[i]
-		}
-	}
-	return len(pa) > len(pb)
 }
