@@ -5234,8 +5234,8 @@ Priority: **MVP** · Covers: UI-030, REPO-007
 - The columns come from the job of the list's kind of user (R-UI-067, [Q-UI-330](#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)); under the key stands only its
   description ([Q-UI-302](#q-ui-302--the-repository-list-names-a-repository-by-key-and-description-in-its-first-column-and-puts-the-rows-actions-in-a-menu)), every other property is a column, and below 48 rem of the list's width the rows stack (Q-UI-306).
   - The project's own list (`/projects/{project}/repositories`, Q-UI-129), the plain user's (find a repository and set up its
-    client): **Repository** (the visibility icon, the key and the description, R-UI-102), **Format** (icon and display name),
-    **Class** (icon and name), and at the row's end **Set up client**, the quiet form of a row's action ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
+    client): **Repository** (the format's icon, the key and the description, R-UI-102), **Visibility** (the level's icon and word, with
+    the column's help), **Class** (icon and name), and at the row's end **Set up client**, the quiet form of a row's action ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
     which opens the repository's page Set up client (R-UI-120), beside the row's menu. The client address is no column: it stands on the repository's page and in the client setup ([Q-UI-426](#q-ui-426--a-projects-repository-list-has-no-client-address-its-row-offers-set-up-client)).
     The repository takes every pixel the others leave.
   - The list of every project (`/repositories`, the entry **Repositories** under **Your work**, [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held),
@@ -5251,6 +5251,27 @@ Priority: **MVP** · Covers: UI-030, REPO-007
     repository of a format that is system only (`systemOnly` of `GET /api/v1/formats`, [formats/clamav.md](formats/clamav.md)
     R-CLAMAV-001) is shown as **System** with the icon `settings` and, as the tooltip, "Filled by this installation itself, on a schedule;
     nobody publishes to it." (Q-UI-1203). The catalog's fact decides, never a format's name.
+- **The format's icon leads the row, and the level is a column** (the owner, 2026-12-02: "Ich will in dieser Tabelle vorne das
+  Format-Icon haben und für die Visibility eine Spalte. Das Format-Icon soll so groß sein, wie das Icon der Projekte, so dass es die
+  Zeile füllt. Bei einem Hover über das Format-Icon soll der Format-Name angezeigt werden, falls jemand das Icon nicht zuordnen kann.
+  Formate für die wir noch keine Erlaubnis haben, sollen durch ein Custom-Format dargestellt werden. In den Hover Text gehört dann ein
+  kurzer Hinweis, dass wir das Original Icon aktuell leider noch nicht verwenden können, aber dran sind."). Every list whose rows are
+  repositories puts `<quader-format-mark>` ([format-icon.ts](../../web/src/app/shared/format-icon.ts)) before the key, where the
+  visibility icon stood: 32 px, the size of a project's mark beside a name with a second line, in the icon's own column of the name cell
+  (R-UI-102), centred on the key and its description. It names no format in text: it is an image named by the format's display name,
+  a stop of the keyboard, and its tooltip is that name; for a format whose original logo may not be used yet the tooltip adds "We cannot
+  use the original icon yet; we are working on it." (Q-UI-225). The column **Format** is gone; the drawer still filters by format.
+  **Visibility** follows the repository (and its project) as the level's icon and word (Private, Internal, Public), its help saying
+  what each level means. The lists:
+
+  | List | Leading icon | Visibility |
+  |---|---|---|
+  | A project's repositories, the list of every project, the system repositories of `upstream` (this requirement, R-UI-192) | yes | column |
+  | The search's **Repositories** tab (R-UI-098) | yes | column |
+  | A format's repositories under **Guides** (R-UI-124) | yes, the same icon in every row | column |
+  | A project's repositories at a Bastion (R-UI-273) | yes | none: a Bastion lists public repositories alone, the column would say Public in every row |
+  | **Upstream registries** in the admin area (R-UI-187) | the system repositories' table only; the registries' rows stand under a head that names their format in words, which an icon per row would repeat | column, as before |
+  | The search's suggestions, a virtual repository's member picker, a version's repositories, the usage and finding tables | unchanged: a suggestion leads with its format's icon already; the picker orders keys of the virtual repository's one format, and a version's repositories say where that version lies; a usage or a finding row is a figure or an event, not a repository | none |
 - The head of the list (R-UI-100): the search by key or description (`q`, **Filter repositories**); the drawer's filters: project
   (the list of every project; a choice of the projects the caller sees, by display name), format, class (Local, Remote, Virtual and,
   where the catalog holds a system-only format, System: Local asks the API for the class `local` of every format that is not system
@@ -5281,6 +5302,11 @@ Acceptance criteria:
   `?class=system` lists it, its class cell **System**; `?class=system&format=npm` asks nothing and lists nothing (Q-UI-1202).
 - `/repositories` as `sam` lists the repositories `sam` may read, of every project, each naming its project; as `ada` every
   repository; neither list has a link whose path starts with `/admin` (Q-UI-1040).
+- The headers of a project's list are Repository, Visibility, Class and the hidden Actions; every row's name cell holds
+  `<quader-format-mark>`, an image named by the format's display name, and the level's cell its icon and word; the icon of npm, Ansible
+  Galaxy and the ClamAV definitions says in its tooltip that the original icon cannot be used yet, OCI's and Debian's say the name alone
+  (`format-icon.spec.ts`, `repository-list.spec.ts`, `app.projects.spec.ts`, `search-results.spec.ts`, `guides.spec.ts`,
+  `project-view.spec.ts`; the renders `all-repositories-format-tips`).
 
 ### R-UI-021 · Repository creation wizard and edit form
 Priority: **MVP** · Covers: UI-031
@@ -5293,7 +5319,7 @@ Priority: **MVP** · Covers: UI-031
   settings page, where a move to another project is its own action (R-UI-087). After the create the form opens the new
   repository's content page (R-UI-052); its settings are `/projects/{project}/repositories/{key}/settings` (R-UI-087).
 - The format chooser (R-UI-080) is a page of tiles from `GET /api/v1/formats`, each with the format's icon (its owner's logo where
-  the owner's terms allow it, else the neutral package glyph, Q-UI-225) and its name, under a search field ("Search by package
+  the owner's terms allow it, else Quader's own format icon, Q-UI-225) and its name, under a search field ("Search by package
   type") that filters the tiles by name. Only the formats the installation has appear. A tile is a link to the form of its format
   ([Q-UI-340](#q-ui-340--a-new-repository-is-a-format-chooser-and-one-form-as-the-references-new-project)); Enter in the search
   field opens the one format that is left (Q-UI-115).
@@ -7854,8 +7880,8 @@ the reader did not choose.
   address.
 - **A tab is the list of its kind with `q`**, 25 rows at a time with **Load more** (R-API-010): Repositories, `GET
   /api/v1/repositories?q=`, built from the parts of the repository list
-  ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list): the visibility icon, the key
-  with its description, the project by its mark and its name, format and class; no address and no copy button, Q-UI-426);
+  ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list): the format's icon, the key
+  with its description, the project by its mark and its name, visibility and class, R-UI-020; no address and no copy button, Q-UI-426);
   Packages, `GET /api/v1/packages?q=`, with the columns of Q-UI-314 and the project (its mark and name) and repository of each;
   Projects, `GET /api/v1/projects?q=`, with the start page's columns (Q-UI-311), the project's mark before its name;
   Documentation, `GET /api/v1/search/documentation?q=` ([formats/ansible.md](formats/ansible.md) R-ANS-058): the entry with its type and
@@ -7988,8 +8014,8 @@ line.
 
 Acceptance criteria:
 
-- Unit tests: the search's repository rows and a project's repository rows hold the visibility icon and the key as the two columns
-  of `.icon-name`; the search's project cell holds the mark; the start page's project rows hold the mark.
+- Unit tests: the search's repository rows and a project's repository rows hold the format's icon (R-UI-020) and the key as the two
+  columns of `.icon-name`; the search's project cell holds the mark; the start page's project rows hold the mark.
 - Rendered: `repositories-long-keys`, `repositories` and `all-repositories` with `release-candidates-for-the-customer-portal-frontend`
   and the project **Customer portal release engineering and delivery** show the icon and the start of the name on one line.
 
@@ -8292,9 +8318,10 @@ Priority: **MVP** · Covers: quader-only
   ([Q-UI-553](#q-ui-553--the-guides-trail-names-a-format-as-people-read-it)); the heading "<display name> repositories", a sentence, and the repositories of that format
   the reader may read and that are not disabled, virtual first (marked **Recommended**), then by name. The list is built from the
   parts of every repository list ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list),
-  Q-UI-425, Q-UI-426): **Repository** (the visibility icon, the key as a link to the repository, the description as its muted second
-  line), **Project** (its mark and its name, R-UI-102), **Class** (icon and name), and at the row's end **Set up client** in the
-  form of a row's action (R-UI-126). The format is the page's, so it is no column. An empty list says that the reader can use no repository of the format. Below the list, **Without
+  Q-UI-425, Q-UI-426, R-UI-020): **Repository** (the format's icon, the key as a link to the repository, the description as its muted
+  second line), **Project** (its mark and its name, R-UI-102), **Visibility**, **Class** (icon and name), and at the row's end **Set up
+  client** in the form of a row's action (R-UI-126). The format is the page's, so its name is no column; its icon leads every row as in
+  every list of repositories. An empty list says that the reader can use no repository of the format. Below the list, **Without
   a repository**: one link per class the format has, to the guide of that class.
 - **`/guides/{format}/{class}`**: the page of R-UI-120 without a repository. The header names the format and the class; the
   address shows `<project>` and `<repository>`, and the credential line says that they stand for the project and the key of the
@@ -9610,7 +9637,7 @@ action that switches all on and one that sets the visibility of all
   to another host; enter it again."
 - **Registries of this installation.** Below the table, the section of R-UI-195 with the presets an administrator keeps for the form
   of a new remote repository.
-- **System repositories.** Below them a second table, **System repositories** (the name of the project's page, [Q-UI-900](#q-ui-900--the-admin-page-of-the-upstream-registries-names-the-same-two-system-repositories)), holds the system repositories: `scanner-trivy` with the
+- **System repositories.** Below them a second table, **System repositories** (the name of the project's page, [Q-UI-900](#q-ui-900--the-admin-page-of-the-upstream-registries-names-the-same-two-system-repositories)), holds the system repositories, each led by its format's icon (R-UI-020: these rows have no format's head): `scanner-trivy` with the
   display name "Image scanning database", the state as a badge, **In use** (`ok`) "In use by the image scanning" or **Not in use**,
   the level as text (Private, with the lock icon) and **Details**; no switch and no select
   ([Q-UI-834](#q-ui-834--the-system-repositories-stand-in-a-table-of-their-own-without-a-switch)). `clamav`
@@ -12616,9 +12643,9 @@ the catalogue of the project view ([bastion.md](bastion.md) R-BAS-130, its data 
   search over the project's own index (R-BAS-130, Q-BAS-500), with its **Files** line (Q-BAS-508).
 - **A project's repositories** (`/projects/<project>/repositories`, titled "Repositories in <display name>",
   [Q-UI-1648](#q-ui-1648--a-bastions-list-of-repositories-composes-the-main-installations-cells)): the main installation's list in the
-  columns a visitor can use, the same cells, classes and words: **Repository** (its key, its description under it in the product's words
-  for a repository it declares), **Format**, **Class** (System for a system-only format's), the row's **Set up client** (none for a system
-  repository that answers no client). **Filter repositories** filters by key and description in the browser: the public set is whole.
+  columns a visitor can use, the same cells, classes and words: **Repository** (the format's icon, its key, its description under it in
+  the product's words for a repository it declares, R-UI-020), **Class** (System for a system-only format's), the row's **Set up client**
+  (none for a system repository that answers no client); no **Visibility**, since every repository a Bastion lists is public. **Filter repositories** filters by key and description in the browser: the public set is whole.
   Every public repository is listed, an empty one too.
 - **A repository** (`/projects/<project>/repositories/<key>`, titled by its key,
   [Q-UI-1649](#q-ui-1649--a-bastions-repository-page-shows-its-formats-list-under-the-main-installations-head-for-a-visitor)) by its
@@ -12653,7 +12680,7 @@ Acceptance criteria:
 
 - Unit ([project-view.spec.ts](../../web/src/bastion/project-view.spec.ts), the application's own routes and providers against the HTTP
   testing backend, about a second, answers of tens of bytes): `R-UI-273 a project opens on its repositories and its packages are the
-  second tab` (the redirect, the tabs, the rows with format, class and Set up client, another project's left out, the filter without a
+  second tab` (the redirect, the tabs, the rows with the format's icon, class and Set up client, another project's left out, the filter without a
   read, the way), `R-UI-273 a repository lists its images with their tags and a Pull per row, …` (the repository's index, the row's
   Pull, no Downloads, the way; the row opened from the image list by content, a Pull per image), `R-UI-273 a generic repository's address
   is its files and ClamAV's its databases`, `R-UI-273 the start lists Upstream first and counts the repositories; …` and `R-UI-273 a
@@ -16356,8 +16383,8 @@ Status: **Decided by the development agent** — selected from the options below
 settings, Q-UI-116), and a click on the chosen tile keeps the choice. The icon is `formatIcon` (`shared/format-icon.ts`), the one the
 package list shows in its type column: `extension` for NuGet and the neutral `inventory_2` for every other format; the UI holds no
 list of formats (FMT-001). The name is the descriptor's `displayName`. *Since [Q-UI-225](#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)
-the icon is the owner's logo where its terms allow it (Debian, NuGet, OCI) and `inventory_2` elsewhere, rendered by
-`<quader-format-icon>`; it is still the same function as the list's.*
+the icon is the owner's logo where its terms allow it (Debian, NuGet, OCI) and Quader's own format icon elsewhere (R-UI-020),
+rendered by `<quader-format-icon>`; it is still the same function as the list's.*
 
 **Rationale:** the wizard now has a picker of one of many that a filter shortens, which is the listbox pattern. Keyboard users move
 with Left and Right, Home, End and typeahead, and the filter shortens the path. The development agent would revisit (a) if the
@@ -17999,7 +18026,30 @@ Status: **Decided by the development agent** — selected from the options below
 It supersedes option (a) of [Q-UI-178](#q-ui-178--oci-gets-the-cube-icon-and-the-package-page-takes-its-type-icon-from-the-same-function-as-the-list),
 [Q-UI-201](#q-ui-201--debian-gets-the-archive-box-icon) and the "font icons only" part of
 [Q-UI-1](#q-ui-1--component-library) for the icon of a format, on the owner's word of 2026-11-11: the Material glyphs for
-the formats look terrible, he wants the registries' original logos, which may usually be used.
+the formats look terrible, he wants the registries' original logos, which may usually be used. **Superseded in part by the owner's
+rule of 2026-12-02** ([R-UI-020](#r-ui-020--repository-list)): a format without a cleared logo shows Quader's own format icon, not the
+neutral glyph `inventory_2`, and where the icon stands without the format's name its tooltip says that the original cannot be used
+yet; see "The permission table" below.
+
+**The permission table** (`FORMAT_ICONS` of [format-icon.ts](../../web/src/app/shared/format-icon.ts), the one place; switching a format
+to its original is its one line there, after its owner's permission is recorded here and its file and its entry in
+[NOTICE.txt](../../web/public/formats/NOTICE.txt) are in place). The repository records a permission for the three logos of the table
+below and for no other; a format whose logo is not recorded as allowed counts as not allowed yet:
+
+| Format | Icon | Recorded in the repository |
+|---|---|---|
+| `deb` | original | Debian's Open Use Logo, CC BY-SA 3.0, SPI's trademark policy (the table above, `NOTICE.txt`) |
+| `nuget` | original | the NuGet project's media repository, CC BY 2.0; no trademark guideline found (H-878) |
+| `oci` | original | the Open Container Initiative's icon, Apache-2.0, the Linux Foundation's trademark usage (H-877); Docker's whale not |
+| `npm` | Quader's, "not yet" in the tooltip | npm, Inc.: "only with our permission" (the table above) |
+| `ansible` | Quader's, "not yet" in the tooltip | Red Hat: "without Ansible approval is prohibited" (the table above) |
+| `clamav` | Quader's, "not yet" in the tooltip | nothing: the format came after this decision, its logo's terms were never read |
+| `generic` | Quader's, no hint | plain files have no brand, so there is no original to wait for |
+
+Quader's own format icon is drawn in [format-icon.ts](../../web/src/app/shared/format-icon.ts), so it imitates no owner's mark: a box with
+its lid in the icon font's grid of 24 and a stroke of 1.75, in `currentColor` (the muted text colour of either scheme), the format's
+letter in the box (`n`, `A`, `C`) where one tells formats apart, the bare box's slot for the generic format and a format the table does
+not name. Its tooltip, where it stands without the name: "npm. We cannot use the original icon yet; we are working on it."
 
 Context: `formatIcon` returned a ligature of the icon font: `extension` for NuGet, `view_in_ar` for OCI, `unarchive` for
 Debian, `terminal` for Ansible Galaxy and `inventory_2` for the rest. It decides the icon in the package list's type column
@@ -18481,7 +18531,7 @@ the measure is the field's least width; a longer address widens its field up to 
 
 ### Q-UI-302 · The repository list names a repository by key and description in its first column and puts the row's actions in a menu
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by the owner's rule of 2026-12-02 in [R-UI-020](#r-ui-020--repository-list)**: the format's icon stands before the key where the visibility icon stood, the format's name is its tooltip, and the level is the column **Visibility**.
 
 Context: Q-UI-300 needs room at 1280 px. The list had seven columns and four quiet buttons per row (Settings, Browse,
 Vulnerabilities, Delete), which alone took about 300 px, and a description column squeezed to single words. The style guide's
@@ -20637,7 +20687,7 @@ words are the one allowed case of two words in a row under the rule of R-UI-163.
 
 ### Q-UI-430 · The search's repository rows are built from the parts of the repository list
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by the owner's rule of 2026-12-02 in [R-UI-020](#r-ui-020--repository-list)**: the format's icon stands before the key where the visibility icon stood, the format's name is its tooltip, and the level is the column **Visibility**.
 
 Context: the search results were a third list of repositories built differently again: no visibility icon, the project by its key
 without its mark, and a copy button without a label at the end of each row.
@@ -28848,7 +28898,7 @@ projects held"). Rendered: `projects-details` (`admin`, `auditor`).
 
 ### Q-UI-1042 · The repositories of every project are the project list's columns with the project, and no New repository
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The list
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by the owner's rule of 2026-12-02 in [R-UI-020](#r-ui-020--repository-list)**: the format's icon stands before the key where the visibility icon stood, the format's name is its tooltip, and the level is the column **Visibility**. The list
 itself, its filters by format, class and project, that an administrator sees every repository there and that a repository is created
 in its project are the owner's (Q-UI-1040); its columns and what its head offers are this decision.
 
@@ -35253,7 +35303,7 @@ merchandise, and asks for written permission for a logo "in any commercial or ma
 interface that names a format beside its logo is neither permitted nor forbidden in words. Quader follows every other rule
 of the page (official files, no colour change, nothing on top, smaller than the name, the trademark notice). What makes it
 real: Quader sold or run as a paid service with the logo in its interface, or a request of the Linux Foundation. Then the
-Linux Foundation's written permission, or the neutral glyph for `oci` (one line in `formatIcon`).
+Linux Foundation's written permission, or Quader's own icon for `oci` (one line in `FORMAT_ICONS`).
 
 ### H-878 · The owner and the terms of the NuGet mark are not published
 
@@ -35262,7 +35312,7 @@ The logo's copyright licence is the CC BY 2.0 of the NuGet project's media repos
 community. No trademark guideline for the NuGet name or logo was found from the NuGet project, the .NET Foundation or
 Microsoft; nuget.org's terms (Microsoft) reserve Microsoft's logos and product icons, and Microsoft's trademark list (FY27Q2)
 does not name NuGet. Not verified: who holds a trademark in the NuGet logo, and whether that holder counts it among
-Microsoft's product icons. What makes it real: such a holder stating that the logo needs a licence. Then the neutral glyph
+Microsoft's product icons. What makes it real: such a holder stating that the logo needs a licence. Then Quader's own icon
 for `nuget`.
 
 ### H-879 · An owner's terms can change after the day they were read

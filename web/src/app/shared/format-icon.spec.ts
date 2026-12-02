@@ -5,10 +5,10 @@ import ociColour from '../../../public/formats/oci/oci-icon-color.svg' with { lo
 import ociWhite from '../../../public/formats/oci/oci-icon-white.svg' with { loader: 'text' };
 import { expectAccessible, renderScreen } from '../testing/screen';
 import { spokenText } from '../testing/axe';
-import { FormatIcon, FormatIconView, formatIcon } from './format-icon';
+import { FormatIcon, FormatIconView, FormatMark, formatIcon, formatIconTip } from './format-icon';
 
 /** The formats Quader has today; the UI holds no such list (FMT-001), the spec does to cover each answer. */
-const FORMATS = ['generic', 'npm', 'nuget', 'oci', 'deb', 'ansible'] as const;
+const FORMATS = ['generic', 'npm', 'nuget', 'oci', 'deb', 'ansible', 'clamav'] as const;
 
 /** The files a logo names: its mark and its variant for a dark ground. */
 const files = (i: FormatIcon): string[] => (i.kind === 'logo' ? [i.src, ...(i.dark ? [i.dark] : [])] : []);
@@ -42,10 +42,22 @@ describe('formatIcon', () => {
     });
   });
 
-  it('R-UI-006 R-UI-021 npm and Ansible, whose owners do not allow their logos here, the generic format and an unknown one get the neutral glyph', () => {
-    for (const name of ['npm', 'ansible', 'generic', 'cargo', '']) {
-      expect(formatIcon(name)).toEqual({ kind: 'glyph', ligature: 'inventory_2' });
+  it('R-UI-020 npm, Ansible and ClamAV, whose logos may not be used yet, get Quader own icon with their letter, marked pending', () => {
+    expect(formatIcon('npm')).toEqual({ kind: 'custom', letter: 'n', pending: true });
+    expect(formatIcon('ansible')).toEqual({ kind: 'custom', letter: 'A', pending: true });
+    expect(formatIcon('clamav')).toEqual({ kind: 'custom', letter: 'C', pending: true });
+  });
+
+  it('R-UI-020 the generic format, which has no brand, and a format the UI does not name get the bare box, not pending', () => {
+    for (const name of ['generic', 'cargo', '', 'toString', '__proto__']) {
+      expect(formatIcon(name)).toEqual({ kind: 'custom', letter: '', pending: false });
     }
+  });
+
+  it('R-UI-020 the tooltip is the format name, and for a pending format the sentence that the original cannot be used yet', () => {
+    expect(formatIconTip('oci', 'OCI (Docker)')).toBe('OCI (Docker)');
+    expect(formatIconTip('generic', 'Generic')).toBe('Generic');
+    expect(formatIconTip('npm', 'npm')).toBe('npm. We cannot use the original icon yet; we are working on it.');
   });
 
   it('R-UI-001 every logo file is named in the notices with its owner, source and licence', () => {
@@ -101,12 +113,13 @@ describe('FormatIconView', () => {
     expect(imgs[0]?.classList.contains('logo-on-light')).toBe(false);
   });
 
-  it('R-UI-006 a format without a logo shows the neutral glyph, hidden from assistive technology', async () => {
+  it('R-UI-020 a format without a cleared logo shows Quader own box with its letter, drawn in the text colour, hidden from assistive technology', async () => {
     const r = await render('npm');
     expect(r.root.querySelector('img')).toBeNull();
-    const glyph = r.root.querySelector('.material-icons')!;
-    expect(glyph.textContent?.trim()).toBe('inventory_2');
-    expect(glyph.getAttribute('aria-hidden')).toBe('true');
+    const svg = r.root.querySelector('svg.custom')!;
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.querySelector('text')?.textContent?.trim()).toBe('n');
+    expect([...svg.querySelectorAll('[stroke]')].every((e) => e.getAttribute('stroke') === 'currentColor')).toBe(true);
     expect(spokenText(r.root)).toBe('');
   });
 
@@ -117,6 +130,36 @@ describe('FormatIconView', () => {
     await r.fixture.whenStable();
     r.fixture.detectChanges();
     expect(r.root.querySelector('img')).toBeNull();
-    expect(r.root.querySelector('.material-icons')?.textContent?.trim()).toBe('inventory_2');
+    expect(r.root.querySelector('svg.custom text')?.textContent?.trim()).toBe('A');
+  });
+});
+
+describe('FormatMark', () => {
+  async function mark(format: string, name: string) {
+    return renderScreen(FormatMark, { inputs: { format, name } });
+  }
+
+  it('R-UI-020 the leading icon is an image named by the format, 32 px, a stop of the keyboard whose tooltip says the name', async () => {
+    const r = await mark('oci', 'OCI (Docker)');
+    const img = r.root.querySelector('[role="img"]') as HTMLElement;
+    expect(img.getAttribute('aria-label')).toBe('OCI (Docker)');
+    expect(img.getAttribute('tabindex')).toBe('0');
+    // One em square (FormatIconView) at 2 rem: the 32 px of a project's mark beside a name with a second line.
+    expect(getComputedStyle(img).fontSize).toBe('32px');
+    expect(img.querySelectorAll('img').length).toBe(2);
+    await expectAccessible(r.root);
+  });
+
+  it('R-UI-020 the icon of a pending format says that the original icon cannot be used yet, in its tooltip and its description', async () => {
+    const r = await mark('ansible', 'Ansible Galaxy');
+    const img = r.root.querySelector('[role="img"]') as HTMLElement;
+    expect(img.getAttribute('aria-label')).toBe('Ansible Galaxy');
+    img.dispatchEvent(new MouseEvent('mouseenter'));
+    r.fixture.detectChanges();
+    const bubble = document.querySelector('quader-tooltip');
+    expect(bubble?.textContent?.trim()).toBe('Ansible Galaxy. We cannot use the original icon yet; we are working on it.');
+    const described = img.getAttribute('aria-describedby')!;
+    expect(document.getElementById(described)?.textContent).toBe('Ansible Galaxy. We cannot use the original icon yet; we are working on it.');
+    img.dispatchEvent(new MouseEvent('mouseleave'));
   });
 });

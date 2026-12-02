@@ -80,7 +80,7 @@ export function layoutFindings(): LayoutFinding[] {
   }
 
   const ICON =
-    '.material-icons, quader-format-icon, quader-visibility-icon, quader-project-mark, quader-avatar';
+    '.material-icons, quader-format-icon, quader-format-mark, quader-visibility-icon, quader-project-mark, quader-avatar';
   const inIcon = (el: Element | null): boolean => !!el?.closest(ICON);
 
   /** Shown: has a box, is not hidden, and is not text for assistive technology only. */
@@ -177,6 +177,7 @@ export function layoutFindings(): LayoutFinding[] {
     '.chip',
     'quader-avatar',
     'quader-project-mark',
+    'quader-format-mark',
     'quader-format-icon',
     'quader-visibility-icon',
     'quader-copy-button',
@@ -190,8 +191,8 @@ export function layoutFindings(): LayoutFinding[] {
    * help sign explains the name before it (R-UI-267): alone on a line it explains nothing.
    */
   const ATTACHED =
-    '.material-icons, quader-format-icon, quader-visibility-icon, quader-project-mark, quader-avatar, quader-copy-button, quader-grade-shield, .picture, input[type="checkbox"], input[type="radio"], .help-sign';
-  const PICTURE = 'quader-avatar, quader-project-mark, quader-grade-shield, .picture';
+    '.material-icons, quader-format-icon, quader-format-mark, quader-visibility-icon, quader-project-mark, quader-avatar, quader-copy-button, quader-grade-shield, .picture, input[type="checkbox"], input[type="radio"], .help-sign';
+  const PICTURE = 'quader-avatar, quader-project-mark, quader-format-mark, quader-grade-shield, .picture';
   const range = document.createRange();
 
   /** Shown for the search of a text: a box of `display: contents` has no box of its own, but its children do. */

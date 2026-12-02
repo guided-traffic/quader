@@ -107,7 +107,7 @@ describe('The system repositories of the project upstream (R-UI-192)', () => {
     expect(text(rowOf('clamav').querySelector('th')!)).toContain('An administrator can offer it to your ClamAV installations.');
     expect(text(rowOf('scanner-trivy').querySelector('th')!)).not.toContain('ClamAV');
     const trivy =[...sectionTable(root)!.querySelectorAll('tbody tr')].find((tr) => text(tr).includes('scanner-trivy'))!;
-    expect(text(trivy.querySelector('td.format-cell')!)).toContain('OCI (Docker)');
+    expect(trivy.querySelector('th quader-format-mark [role="img"]')?.getAttribute('aria-label')).toBe('OCI (Docker)');
     expect(text(trivy.querySelector('td.class-cell')!)).toContain('Remote');
     expect(sectionTable(root)!.querySelector('a.row-setup, td.with-setup')).toBeNull();
     expect([...s.querySelectorAll('a')].some((a) => (a.getAttribute('href') ?? '').endsWith('/setup'))).toBe(false);

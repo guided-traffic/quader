@@ -140,12 +140,13 @@
 <!-- One row of either table. -->
 <ng-template #repositoryRow let-row>
   <tr>
-    <!-- The first column names the thing: the visibility icon and the key each in a column of the cell, so a long key breaks
-         inside itself beside the icon (Q-UI-425); the description is its muted second line and the only one: every other
-         property is a column of its own (ui-style-guide.md, Lists; Q-UI-302, Q-UI-330). -->
+    <!-- The first column names the thing: the format's icon, as large as a project's mark, and the key each in a column of the
+         cell, so a long key breaks inside itself beside the icon (Q-UI-425); the format's name is the icon's tooltip (R-UI-020, the
+         owner, 2026-12-02). The description is the key's muted second line and the only one: every other property is a column of
+         its own (ui-style-guide.md, Lists; Q-UI-302, Q-UI-330). -->
     <th scope="row">
       <span class="icon-name">
-        <quader-visibility-icon [level]="row.visibility.artifacts" />
+        <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" />
         <span class="icon-name-text">
           <a
             [routerLink]="['/projects', row.project, 'repositories', row.key]"
@@ -183,10 +184,8 @@
       <!-- A row names its project by its mark and its name (Q-UI-424). -->
       <td class="project-cell"><quader-project-link [key]="row.project" /></td>
     }
-    <!-- A format is its icon and its name (UI-A-24), a class its icon and its name, each a column (Q-UI-330). -->
-    <td class="format-cell">
-      <span class="format-name"><quader-format-icon [format]="row.format" /><span translate="no">{{ formatLabel(row.format) }}</span></span>
-    </td>
+    <!-- The level of what it holds, its icon and its word (R-UI-020); a class its icon and its name; each a column (Q-UI-330). -->
+    <td class="level"><quader-visibility-icon [level]="row.visibility.artifacts" />{{ levelText(row.visibility.artifacts) }}</td>
     <!-- A repository of a system-only format shows System, with what it means as the tooltip (Q-UI-1203). -->
     <td class="class-cell">
       @let k = kind(row);

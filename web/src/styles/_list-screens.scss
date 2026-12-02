@@ -209,7 +209,7 @@
 
 // ---- Icon and name -----------------------------------------------------------------------------------------------------------
 
-// An icon before a name (Q-UI-425): the visibility icon before a repository's key, a project's mark before its name. The icon has a
+// An icon before a name (Q-UI-425): the format's icon before a repository's key (R-UI-020), a project's mark before its name. The icon has a
 // column of its own and the name the rest, so the icon and the start of the name share the first line in every row; a name longer
 // than its column breaks inside itself beside the icon, after a hyphen where it has one, else where it must. A description or a key
 // under the name stands in the name's column. Every list that puts an icon before a name uses it.
@@ -242,7 +242,16 @@
     line-height: inherit;
   }
 
-  // The same cell without an icon (the admin area's repository list, whose level is a column): the name takes the whole cell.
+  // The format's icon before a repository's key (R-UI-020) is 32 px, a project's mark beside a name with a second line: centred on
+  // the name's lines, so it fills a row of a key and its description, and on the middle of more. It takes one line's height of the
+  // grid's row and stands out of it by the rest, so beside a key alone it is centred on that line, in the cell's padding, and the row
+  // keeps the height of its text: taking its 32 px, it stood 8.5 px below the key's line (the renders, 2026-12-02).
+  > quader-format-mark {
+    align-self: center;
+    margin-block: calc((1lh - 2rem) / 2);
+  }
+
+  // The same cell without an icon: the name takes the whole cell.
   > .icon-name-text:only-child {
     grid-column: 1 / -1;
   }

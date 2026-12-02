@@ -314,10 +314,10 @@ app starts. The spinner is the one place the sandstone moves; it is no state col
 
 ## Format logos
 
-A package format is shown by its owner's logo where the owner's terms allow it, else by the neutral `inventory_2` glyph
-(owner, 2026-11-11, [Q-UI-225](../spec/api-and-ui.md#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)):
-Debian's Open Use Logo, the NuGet logo and the Open Container Initiative's icon; npm, Ansible Galaxy and the generic format
-keep the glyph, because npm's and Ansible's owners allow their logos only with permission and plain files have no brand.
+A package format is shown by its owner's logo where the owner's terms allow it, else by Quader's own format icon
+(owner, 2026-11-11 and 2026-12-02, [Q-UI-225](../spec/api-and-ui.md#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)):
+Debian's Open Use Logo, the NuGet logo and the Open Container Initiative's icon; npm, Ansible Galaxy and the ClamAV definitions show
+a box with their letter until their logo is cleared, the generic format the bare box, because plain files have no brand.
 The files are the owners' own, unchanged, under [web/public/formats/](../../web/public/formats/NOTICE.txt), with their
 owners, sources, licences and SHA-256 in `NOTICE.txt`. [format-icon.ts](../../web/src/app/shared/format-icon.ts) decides
 (`formatIcon`) and draws (`<quader-format-icon>`): a square of one em, an `<img>` with an empty `alt`, because the format's

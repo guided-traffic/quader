@@ -51,7 +51,8 @@ trademark of The Linux Foundation. Trademark usage: https://www.linuxfoundation.
 --------------------------------------------------------------------------------
 Formats without a logo
 
-npm, Ansible Galaxy and the generic format show the neutral package glyph of the icon font. The owners of the npm and
-Ansible logos allow their use only with their permission, and the Docker logo is not shown for OCI for the same reason.
+npm, Ansible Galaxy, the ClamAV definitions and the generic format show Quader's own format icon, drawn by Quader. The owners
+of the npm and Ansible logos allow their use only with their permission, and the Docker logo is not shown for OCI for the
+same reason.
 npm is a registered trademark of npm, Inc. Ansible is a trademark of Red Hat, LLC, registered in the United States and
 other countries. Docker is a trademark or registered trademark of Docker, Inc. in the United States and/or other countries.

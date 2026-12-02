@@ -5,7 +5,7 @@ import { RepositoriesApi } from '../../api/repositories-api';
 import { UpstreamApi, UpstreamRepository, UpstreamVisibilityLevel } from '../../api/upstream-api';
 import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
-import { FormatIconView } from '../../shared/format-icon';
+import { FormatIconView, FormatMark } from '../../shared/format-icon';
 import { asApiError, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ListHead } from '../../shared/ui/list-head';
@@ -41,7 +41,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
  */
 @Component({
   selector: 'quader-upstream-registries',
-  imports: [Busy, DataTable, ErrorNotice, FormatIconView, DistributionMark, ListHead, NoValue, PageHeader, RegistryPresets, RouterLink, Switch, VisibilityIcon],
+  imports: [Busy, DataTable, ErrorNotice, FormatIconView, FormatMark, DistributionMark, ListHead, NoValue, PageHeader, RegistryPresets, RouterLink, Switch, VisibilityIcon],
   template: `
     <quader-page-header [heading]="heading" [count]="items() === null ? null : presets().length" [description]="description">
       @if (canWrite()) {
@@ -180,14 +180,19 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
       <p class="hint system-hint" i18n="@@wellknown.system.hint">Repositories Quader reads for its own work, which decides their state.</p>
       <quader-data-table [caption]="systemCaption" [columns]="systemColumns">
         @for (r of system(); track r.key) {
+          <!-- Its rows are of several formats and no group heads them: the format's icon leads the row, its name the tooltip
+               (R-UI-020). -->
           <tr>
             <th scope="row">
-              <span class="icon-name-text">
-                <a [routerLink]="[r.key]" translate="no">{{ r.displayName }}</a>
-                <span class="secondary" translate="no">{{ r.name }}</span>
-                @for (note of notes(r); track note) {
-                  <span class="secondary">{{ note }}</span>
-                }
+              <span class="icon-name">
+                <quader-format-mark [format]="r.format" [name]="formatLabel(r.format)" />
+                <span class="icon-name-text">
+                  <a [routerLink]="[r.key]" translate="no">{{ r.displayName }}</a>
+                  <span class="secondary" translate="no">{{ r.name }}</span>
+                  @for (note of notes(r); track note) {
+                    <span class="secondary">{{ note }}</span>
+                  }
+                </span>
               </span>
             </th>
             <td>

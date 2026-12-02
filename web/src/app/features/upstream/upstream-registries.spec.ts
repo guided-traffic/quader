@@ -2,7 +2,7 @@ import { ApiError } from '../../api/problem';
 import { UpstreamApi } from '../../api/upstream-api';
 import { FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { RepositoriesApi } from '../../api/repositories-api';
-import { ANSIBLE_FORMAT, DEB_FORMAT, FakeRepositoriesApi, NUGET_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { ANSIBLE_FORMAT, CLAMAV_DEFINITIONS_FORMAT, DEB_FORMAT, FakeRepositoriesApi, NUGET_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 import { Location } from '@angular/common';
 import { button, buttonByText, expectAccessible, renderScreen, searchList, settle, text, type } from '../../testing/screen';
 import { UpstreamRegistries } from './upstream-registries';
@@ -14,7 +14,7 @@ async function render(options: { capabilities?: readonly string[]; setup?: (api:
   const r = await renderScreen(UpstreamRegistries, {
     ...(options.capabilities ? { capabilities: options.capabilities } : {}),
     setup: (get) => {
-      (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [ANSIBLE_FORMAT, DEB_FORMAT, PACKAGE_FORMAT, NUGET_FORMAT, OCI_FORMAT];
+      (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [ANSIBLE_FORMAT, DEB_FORMAT, PACKAGE_FORMAT, NUGET_FORMAT, OCI_FORMAT, CLAMAV_DEFINITIONS_FORMAT];
       options.setup?.(get(UpstreamApi) as FakeUpstreamApi);
     },
   });
@@ -50,6 +50,11 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(text(row(root, 'ClamAV definitions'))).toContain('Private');
     expect(row(root, 'ClamAV definitions').querySelector('select')).toBeNull();
     expect(row(root, 'ClamAV definitions').querySelector('[role="switch"]')!.getAttribute('aria-label')).toBe('ClamAV definition updates');
+    // R-UI-020: the system rows, which no format's head names, lead with their format's icon; a registry's row under its head does not.
+    const mark = (name: string) => row(root, name).querySelector('th quader-format-mark [role="img"]')?.getAttribute('aria-label');
+    expect(mark('Image scanning database')).toBe('OCI (Docker)');
+    expect(mark('ClamAV definitions')).toBe('ClamAV definitions');
+    expect(row(root, 'Docker Hub').querySelector('quader-format-mark')).toBeNull();
     await expectAccessible(root);
   });
 

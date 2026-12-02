@@ -318,6 +318,22 @@ async function* tooltipOpen(page: Page): AsyncGenerator<string> {
   yield 'tooltip';
 }
 
+/**
+ * The format's icon before a repository's key (R-UI-020, the owner's rule of 2026-12-02), focused as the keyboard focuses it: OCI's,
+ * an owner's logo whose tooltip is the format's name, then npm's, Quader's own icon whose tooltip adds that the original cannot be used
+ * yet. Found by the formats' names, which are the same in German.
+ */
+async function* formatTips(page: Page): AsyncGenerator<string> {
+  const tip = page.locator('.cdk-overlay-container quader-tooltip');
+  await page.locator('main quader-format-mark [role="img"][aria-label="OCI (Docker)"]').first().focus();
+  await expect(tip).toBeVisible();
+  yield 'tip-original';
+  await page.locator('main quader-format-mark [role="img"][aria-label="npm"]').first().focus();
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toContainText('npm.');
+  yield 'tip-custom';
+}
+
 /** A list without a drawer: as it opens, then with a text in the search field of its head (Q-UI-421). */
 function searched(text: string): Screen['walk'] {
   return async function* (page) {
@@ -3345,6 +3361,8 @@ export const screens: readonly Screen[] = [
   // drawer's filters open; the row menu; the rows of upstream with the badge System (R-UI-193); a filter that matches nothing.
   { id: 'all-repositories', path: '/ui/repositories', kinds: all, walk: filtersOpen(projectFilter), widths: [1100, 1280] },
   { id: 'all-repositories-menu', path: '/ui/repositories', kinds: ['admin'], walk: rowMenuOpen },
+  // The tooltips of a format's icon, a logo's and Quader's own (R-UI-020).
+  { id: 'all-repositories-format-tips', path: '/ui/repositories', kinds: ['admin'], walk: formatTips, de: true },
   // The filter by class System: the repository of a system-only format, its class cell System (Q-UI-1203).
   { id: 'all-repositories-system', path: '/ui/repositories?class=system', kinds: ['admin'], de: true },
   { id: 'all-repositories-upstream', path: '/ui/repositories?project=upstream', kinds: admins, walk: systemRows },

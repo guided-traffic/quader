@@ -41,18 +41,19 @@ describe('The results page of the search (R-UI-098)', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-UI-098 R-UI-102 the Repositories tab is built from the parts of the repository list: the visibility icon before the key, the project by its mark and name, format and class, no address', async () => {
+  it('R-UI-098 R-UI-102 the Repositories tab is built from the parts of the repository list: the format icon before the key, the project by its mark and name, visibility and class, no address', async () => {
     const r = await open('generic');
     const rows = [...r.root.querySelectorAll('tbody tr')];
     expect(rows.length).toBeGreaterThan(0);
     const first = rows[0]!;
-    expect(first.querySelector('th .icon-name > quader-visibility-icon')).toBeTruthy();
+    expect(first.querySelector('th .icon-name > quader-format-mark [role="img"]')?.getAttribute('aria-label')).toBeTruthy();
+    expect(first.querySelector('td.level quader-visibility-icon')).toBeTruthy();
     expect(first.querySelector('th a')!.getAttribute('href')).toMatch(/^\/projects\/[^/]+\/repositories\/[^/]+$/);
     const project = first.querySelector('td.project-cell quader-project-link')!;
     expect(project.querySelector('quader-project-mark')).toBeTruthy();
     expect(project.querySelector('a')!.getAttribute('href')).toMatch(/^\/projects\/[^/]+$/);
     const heads = [...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''));
-    expect(heads.map((h) => h.split(' ')[0])).toEqual(['Repository', 'Project', 'Format', 'Class']);
+    expect(heads.map((h) => h.split(' ')[0])).toEqual(['Repository', 'Project', 'Visibility', 'Class']);
     // The address means nothing without its client (Q-UI-426): no field and no copy button.
     expect(addressValues(r.root)).toEqual([]);
     expect(first.querySelector('quader-copy-button')).toBeNull();

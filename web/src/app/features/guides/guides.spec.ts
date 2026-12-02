@@ -30,11 +30,23 @@ describe('Guides', () => {
   it('R-UI-124 a tile leads to the repositories of its format, built from the parts of the repository list: virtual first, Set up client per row', async () => {
     const r = await renderScreen(GuideFormat, { inputs: { format: 'npm' }, setup: catalog });
     expect(text(r.root.querySelector('h1')!)).toBe('npm repositories');
-    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Repository', 'Project', 'Class', 'Actions']);
+    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual([
+      'Repository',
+      'Project',
+      'Visibility',
+      'Class',
+      'Actions',
+    ]);
+    expect([...r.root.querySelectorAll('thead th button.help-sign')].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'About the column Visibility',
+      'About the column Class',
+    ]);
     const rows = [...r.root.querySelectorAll('tbody tr')];
     expect(rows.map((row) => text(row.querySelector('th .icon-name-text > a')!))).toEqual(['npm-all', 'npm-readonly', 'npm-local', 'npm-remote']);
-    // The name cell of every repository list: the visibility icon, the key, the description under it (Q-UI-425).
-    expect(rows[0]!.querySelector('th .icon-name > quader-visibility-icon')).not.toBeNull();
+    // The name cell of every repository list: the format's icon, the key, the description under it (Q-UI-425, R-UI-020); the level a
+    // column of its own.
+    expect(rows[0]!.querySelector('th .icon-name > quader-format-mark [role="img"]')?.getAttribute('aria-label')).toBe('npm');
+    expect(rows[0]!.querySelector('td.level quader-visibility-icon')).not.toBeNull();
     expect(rows[0]!.querySelector('td.project-cell quader-project-link')).not.toBeNull();
     expect(text(rows[0]!.querySelector('td.class-cell')!)).toContain('Virtual');
     expect(text(rows[0]!.querySelector('th')!)).toContain('Recommended');

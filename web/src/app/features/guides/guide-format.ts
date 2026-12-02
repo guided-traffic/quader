@@ -7,23 +7,24 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
-import { VisibilityIcon } from '../../shared/ui/visibility-level';
+import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
+import { FormatMark } from '../../shared/format-icon';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import { ProjectLink } from '../../shared/ui/project-link';
-import { classIcon, classLabel, shownClass } from '../repositories/repository-class';
+import { classIcon, classLabel, repositoryVisibilityColumn, shownClass } from '../repositories/repository-class';
 import { Loading } from '../../shared/ui/loading';
 
 /**
  * The repositories of one format the reader may use (R-UI-124, Q-UI-481): a tile of **Guides** leads here. The rows are built from
- * the parts of every repository list (Q-UI-425, Q-UI-426, Q-UI-430): the visibility icon before the key with the description under
- * it, the project by its mark and its name, the class with its icon, and **Set up client** as the row's action (Q-UI-487), which
+ * the parts of every repository list (Q-UI-425, Q-UI-426, Q-UI-430, R-UI-020): the format's icon before the key with the description
+ * under it, the project by its mark and its name, the visibility and the class with their icons, and **Set up client** as the row's action (Q-UI-487), which
  * opens the repository's page (R-UI-120). The virtual repositories come first, the recommended address. A reader without a repository of the format, or one who wants to read before choosing, finds the
  * guide of each class below the list: that page writes `<project>` and `<repository>` into the addresses.
  */
 @Component({
   selector: 'quader-guide-format',
-  imports: [Loading, RouterLink, PageHeader, ErrorNotice, DataTable, DistributionMark, RowDescription, VisibilityIcon, ProjectLink],
+  imports: [Loading, RouterLink, PageHeader, ErrorNotice, DataTable, DistributionMark, FormatMark, RowDescription, VisibilityIcon, ProjectLink],
   template: `
     @if (formatFailure(); as f) {
       <quader-error-notice [error]="f" (retry)="formatFailure.retry()" />
@@ -47,12 +48,12 @@ import { Loading } from '../../shared/ui/loading';
         (retry)="listFailure.retry()"
       >
         @for (r of rows(); track refOf(r)) {
-          <!-- The parts of the repository list (Q-UI-430): the visibility icon before the key, the description under it, the project
-               by its mark and its name, the class with its icon; the format is the page's. -->
+          <!-- The parts of the repository list (Q-UI-430, R-UI-020): the format's icon before the key, the description under it, the
+               project by its mark and its name, the visibility and the class with their icons. -->
           <tr>
             <th scope="row">
               <span class="icon-name">
-                <quader-visibility-icon [level]="r.visibility.artifacts" />
+                <quader-format-mark [format]="r.format" [name]="d.displayName ?? d.name" />
                 <span class="icon-name-text">
                   <a [routerLink]="repositoryLink(r)" translate="no">{{ r.key }}</a>
                   <quader-distribution-mark [bastions]="r.bastions" />
@@ -66,6 +67,7 @@ import { Loading } from '../../shared/ui/loading';
               </span>
             </th>
             <td class="project-cell"><quader-project-link [key]="r.project" /></td>
+            <td class="level"><quader-visibility-icon [level]="r.visibility.artifacts" />{{ levelText(r.visibility.artifacts) }}</td>
             <td class="class-cell">
               @let k = kind(r);
               <span class="class-name"><span class="material-icons" aria-hidden="true">{{ classIcon(k) }}</span>{{ classText(k) }}</span>
@@ -156,9 +158,16 @@ export class GuideFormat {
   protected readonly listFailure = failureOf(this.repositories);
   /** The columns of the repository list (Q-UI-330): the repository takes what the others leave. */
   protected readonly columns: readonly TableColumn[] = [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '13rem', prefer: true },
+    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '14rem', prefer: true },
     { id: 'project', label: $localize`:@@repo.col.project:Project`, width: '11rem' },
-    { id: 'class', label: $localize`:@@repo.col.class:Class`, width: '5rem' },
+    repositoryVisibilityColumn(),
+    // The help of every repository list's Class, beside the help of Visibility (R-UI-020).
+    {
+      id: 'class',
+      label: $localize`:@@repo.col.class:Class`,
+      help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
+      width: '5rem',
+    },
     { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '9rem' },
   ];
   protected readonly emptyText = $localize`:@@guides.format.empty:You can use no repository of this package type. The guides below explain each kind.`;
@@ -173,6 +182,7 @@ export class GuideFormat {
 
   protected readonly classText = classLabel;
   protected readonly classIcon = classIcon;
+  protected readonly levelText = levelName;
   /** What a row's class cell shows: System for a repository of a system-only format (Q-UI-1203), else its class. */
   protected kind(r: RepositorySummary): string {
     return shownClass(r, valueOf(this.formats));

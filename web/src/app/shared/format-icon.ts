@@ -1,52 +1,74 @@
 import { Component, computed, input } from '@angular/core';
+import { Tooltip } from './ui/tooltip';
 
 /**
- * What stands for a format in the package list's type column, on the package page and on the format tiles of the
- * repository wizard (R-UI-006, R-UI-021, Q-UI-225): the logo of the format's own ecosystem, where its owner's terms allow
- * a product to show it, or the neutral package glyph of the icon font.
+ * What stands for a format wherever the UI names one (R-UI-006, R-UI-020, R-UI-021, Q-UI-225): the logo of the format's own ecosystem,
+ * where its owner's terms allow a product to show it, or Quader's own format icon.
  *
  * A logo is a file of `web/public/formats/`, unchanged from its owner's source, named relative to the base href. `dark`
  * is the owner's own variant for a dark ground, shown in the dark scheme in place of `src`; `plate` puts a light plate
  * behind a mark that has no such variant and would sink into the dark ground (Q-UI-226). Each file's owner, source and
  * terms are in `web/public/formats/NOTICE.txt`, which the build appends to the notices (Q-UI-227).
+ *
+ * Quader's own icon (`custom`) is a box with a lid in the icon font's stroke, the format's `letter` in the box: drawn here, so it
+ * imitates no owner's mark. `pending` says the format has an original logo whose use is not cleared yet; the generic format has
+ * none to wait for.
  */
 export type FormatIcon =
   | { readonly kind: 'logo'; readonly src: string; readonly dark: string | null; readonly plate: boolean }
-  | { readonly kind: 'glyph'; readonly ligature: string };
+  | { readonly kind: 'custom'; readonly letter: string; readonly pending: boolean };
 
-/** The neutral glyph: a format without a brand (generic), whose owner does not allow the logo here (npm, Ansible), or unknown. */
-const NEUTRAL: FormatIcon = { kind: 'glyph', ligature: 'inventory_2' };
+/** A cleared logo: its owner's files, as `NOTICE.txt` records them. */
+function logo(src: string, dark: string | null, plate = false): FormatIcon {
+  return { kind: 'logo', src, dark, plate };
+}
 
-/**
- * The one function that decides a format's icon. The UI knows no list of formats (FMT-001): a format not named here gets
- * the neutral glyph. npm's and Ansible's owners allow their logos only with their permission (Q-UI-225), so both keep the
- * glyph; OCI shows the Open Container Initiative's mark, not Docker's, whose terms admit the logo only with Docker's
- * authorization.
- */
-export function formatIcon(name: string): FormatIcon {
-  switch (name) {
-    case 'nuget':
-      return { kind: 'logo', src: 'formats/nuget/nuget.svg', dark: 'formats/nuget/nuget_96_mono_w.png', plate: false };
-    case 'oci':
-      return {
-        kind: 'logo',
-        src: 'formats/oci/oci-icon-color.svg',
-        dark: 'formats/oci/oci-icon-white.svg',
-        plate: false,
-      };
-    case 'deb':
-      return { kind: 'logo', src: 'formats/deb/openlogo-nd.svg', dark: null, plate: true };
-    default:
-      return NEUTRAL;
-  }
+/** Quader's own icon for a format whose original logo may not be used yet (`pending`) or that has none. */
+function custom(letter: string, pending: boolean): FormatIcon {
+  return { kind: 'custom', letter, pending };
 }
 
 /**
- * `<quader-format-icon [format]>`: the icon `formatIcon` decides, one em square, so the place sets its size with
- * `font-size`. It is decoration: every place shows the format's name as text beside it (R-UI-006: icon plus text, never
- * icon alone), so the logo has an empty `alt` and the glyph is hidden from assistive technology, and a screen reader says
- * the name once. Which variant of a logo shows follows Quader's theme, not only the system's: the classes `logo-on-light`
- * and `logo-on-dark` are switched by `_icons.scss` on `data-theme` (an `<img>` cannot read it).
+ * Whether Quader may show each format's original logo (Q-UI-225, the owner's rule of 2026-12-02 for the formats without permission):
+ * the one table that says it. A format shows its owner's logo only where the owner's terms, read and recorded in Q-UI-225 and
+ * `NOTICE.txt`, allow this use; every other format shows Quader's own icon, and its tooltip says that the original cannot be used yet.
+ * Switching a format to its original is one line here, once its owner's permission is recorded and its file lies in
+ * `web/public/formats/` with its entry in `NOTICE.txt`.
+ *
+ * | Format | Icon | Why |
+ * |---|---|---|
+ * | `deb` | original | Debian's Open Use Logo, CC BY-SA 3.0, SPI's trademark policy allows it beside a product's description |
+ * | `nuget` | original | the NuGet project's media repository, CC BY 2.0; no trademark guideline published (H-878) |
+ * | `oci` | original | the Open Container Initiative's icon, Apache-2.0, the Linux Foundation's trademark usage (H-877); never Docker's whale |
+ * | `npm` | custom, pending | npm, Inc. allows its logos "only with our permission" |
+ * | `ansible` | custom, pending | "Any use of the Ansible logos and marks without Ansible approval is prohibited" |
+ * | `clamav` | custom, pending | no permission recorded for ClamAV's logo |
+ * | `generic` | custom | plain files have no brand |
+ */
+const FORMAT_ICONS: Readonly<Record<string, FormatIcon>> = {
+  deb: logo('formats/deb/openlogo-nd.svg', null, true),
+  nuget: logo('formats/nuget/nuget.svg', 'formats/nuget/nuget_96_mono_w.png'),
+  oci: logo('formats/oci/oci-icon-color.svg', 'formats/oci/oci-icon-white.svg'),
+  npm: custom('n', true),
+  ansible: custom('A', true),
+  clamav: custom('C', true),
+  generic: custom('', false),
+};
+
+/** A format the table does not name: the box without a letter; whether it has a logo nobody has looked at. */
+const UNKNOWN: FormatIcon = custom('', false);
+
+/** The one function that decides a format's icon. The UI knows no list of formats (FMT-001): a format not named here gets the bare box. */
+export function formatIcon(name: string): FormatIcon {
+  return Object.hasOwn(FORMAT_ICONS, name) ? FORMAT_ICONS[name]! : UNKNOWN;
+}
+
+/**
+ * `<quader-format-icon [format]>`: the icon `formatIcon` decides, one em square, so the place sets its size with `font-size`. Where the
+ * format's name stands as text beside it (R-UI-006: icon plus text), it is decoration: the logo has an empty `alt` and Quader's icon is
+ * hidden from assistive technology, and a screen reader says the name once. Which variant of a logo shows follows Quader's theme, not
+ * only the system's: the classes `logo-on-light` and `logo-on-dark` are switched by `_icons.scss` on `data-theme` (an `<img>` cannot
+ * read it). Quader's icon is drawn in `currentColor`, so it takes the colour of the text around it in both schemes.
  */
 @Component({
   selector: 'quader-format-icon',
@@ -58,7 +80,23 @@ export function formatIcon(name: string): FormatIcon {
         <img [src]="dark" alt="" class="logo-on-dark" />
       }
     } @else {
-      <span class="material-icons" aria-hidden="true">{{ i.ligature }}</span>
+      <!-- A box with its lid, in the icon font's grid of 24 and its stroke; the format's letter in the box, the bare box's slot where
+           it has none. -->
+      <svg class="custom" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="2.75" y="3.25" width="18.5" height="5" rx="1.25" fill="none" stroke="currentColor" stroke-width="1.75" />
+        <path
+          d="M4.25 8.25v10.5c0 .83.67 1.5 1.5 1.5h12.5c.83 0 1.5-.67 1.5-1.5V8.25"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linejoin="round"
+        />
+        @if (i.letter) {
+          <text x="12" y="17.6" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="700">{{ i.letter }}</text>
+        } @else {
+          <path d="M9.25 12.25h5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+        }
+      </svg>
     }
   `,
   styles: `
@@ -74,8 +112,11 @@ export function formatIcon(name: string): FormatIcon {
          boxes that centre it. */
       vertical-align: top;
     }
-    .material-icons {
-      font-size: 1em;
+    .custom {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      font-family: inherit;
     }
     img {
       box-sizing: border-box;
@@ -95,4 +136,51 @@ export class FormatIconView {
   readonly format = input.required<string>();
 
   protected readonly icon = computed(() => formatIcon(this.format()));
+}
+
+/**
+ * The tooltip of a format's icon where it stands without the format's name (R-UI-020): the name, and for a format whose original logo
+ * may not be used yet one sentence that says so (the owner, 2026-12-02).
+ */
+export function formatIconTip(format: string, name: string): string {
+  const icon = formatIcon(format);
+  return icon.kind === 'custom' && icon.pending
+    ? $localize`:@@format.icon.pending:${name}:format:. We cannot use the original icon yet; we are working on it.`
+    : name;
+}
+
+/**
+ * `<quader-format-mark [format] [name]>`: the format's icon that leads a repository's row (R-UI-020, the owner's rule of 2026-12-02),
+ * 32 px, the size of a project's mark beside a name with a second line, so that it fills the row's name and description. The format's
+ * name is not written beside it: the icon is an image named by it (`role="img"`, `aria-label`), its tooltip says it under the pointer and
+ * on the keyboard's focus (a stop of its own, as a class with a tooltip has), and for a format whose original logo may not be used yet
+ * the tooltip adds that sentence.
+ */
+@Component({
+  selector: 'quader-format-mark',
+  imports: [FormatIconView, Tooltip],
+  template: `<span class="mark" role="img" tabindex="0" [attr.aria-label]="name()" [quaderTooltip]="tip()"
+    ><quader-format-icon [format]="format()"
+  /></span>`,
+  host: { class: 'quader-format-mark' },
+  styles: `
+    :host {
+      display: inline-flex;
+      flex: none;
+    }
+    .mark {
+      display: inline-flex;
+      font-size: 2rem;
+      color: var(--quader-text-muted);
+      border-radius: var(--quader-radius-s);
+    }
+  `,
+})
+export class FormatMark {
+  /** The format's key (`npm`, `oci`). */
+  readonly format = input.required<string>();
+  /** The format's name as the screen shows it (`OCI (Docker)`): the icon's accessible name and its tooltip. */
+  readonly name = input.required<string>();
+
+  protected readonly tip = computed(() => formatIconTip(this.format(), this.name()));
 }

@@ -144,7 +144,13 @@ describe("A Bastion's project view (R-UI-273, R-UI-274)", () => {
     expect(texts(root, 'h1')).toEqual(['Platform team']);
     // The project's repositories, each with its format, its class and its Set up client; another project's are not listed.
     expect(texts(root, 'tbody th a')).toEqual(['images', 'downloads', 'npm']);
-    expect(texts(root, 'tbody .format-cell')).toEqual(['OCI (Docker)', 'Generic', 'npm']);
+    // The format is the icon before the key, named by the format (R-UI-020); no column of visibility, every row is public.
+    expect([...root.querySelectorAll('tbody th quader-format-mark [role="img"]')].map((m) => m.getAttribute('aria-label'))).toEqual([
+      'OCI (Docker)',
+      'Generic',
+      'npm',
+    ]);
+    expect(texts(root, 'thead th').map((h) => h.replace(/info$/, ''))).not.toContain('Visibility');
     expect(texts(root, 'tbody .class-cell')).toEqual(['Local', 'Local', 'Remote']);
     expect([...root.querySelectorAll('tbody a.row-setup')].map((a) => a.getAttribute('href'))).toEqual([
       '/projects/platform/repositories/images/setup',

@@ -5,7 +5,7 @@ import { LIVE_IDLE_MS, live } from '../../app/core/live-refresh';
 import { setupCommands } from '../../app/core/project-links';
 import { repositoryDescription, wordedByProduct } from '../../app/core/upstream-project';
 import { classIcon, classLabel, classTip, shownClass } from '../../app/features/repositories/repository-class';
-import { FormatIconView } from '../../app/shared/format-icon';
+import { FormatMark } from '../../app/shared/format-icon';
 import { failureOf, valueOf } from '../../app/shared/paged-resource';
 import { DataTable, TableColumn } from '../../app/shared/ui/data-table';
 import { ListHead } from '../../app/shared/ui/list-head';
@@ -27,15 +27,17 @@ interface Row {
 /**
  * A project's repositories at the Bastion (R-UI-273, W-40's D4), the project's default view: the main installation's list of a
  * project's repositories in the columns a visitor can use, the same cells, classes and words (repository-list.html), composed here
- * rather than shared, since that list is a screen of acts (its filters drawer, deletions, the system section). **Repository** (its key,
- * its description under it), **Format**, **Class** (a system-only format's says System), and the row's **Set up client**, none for a
+ * rather than shared, since that list is a screen of acts (its filters drawer, deletions, the system section). **Repository** (the
+ * format's icon with its name as the tooltip, its key, its description under it, R-UI-020), **Class** (a system-only format's says
+ * System), and the row's **Set up client**, none for a system repository that answers no client. No **Visibility**: a Bastion shows public
+ * repositories alone, so the column would say Public in every row. The rest as on the main installation: none for a
  * system repository that answers no client. The public set is whole, so **Filter repositories** filters in the browser by key and
  * description; every public repository is listed, an empty one too. While the repositories are hidden (R-UI-274) the address is not
  * found, and a page open when the switch turns on moves to the packages at the state's next read.
  */
 @Component({
   selector: 'quader-bastion-project-repositories',
-  imports: [BastionProjectHead, DataTable, FormatIconView, ListHead, RouterLink, RowDescription, Tooltip],
+  imports: [BastionProjectHead, DataTable, FormatMark, ListHead, RouterLink, RowDescription, Tooltip],
   template: `
     <quader-bastion-project-head [project]="project()" current="repositories" />
     <quader-list-head [searchLabel]="searchLabel" [search]="q() ?? ''" (searchChange)="filter($event)" [filters]="false" />
@@ -55,6 +57,7 @@ interface Row {
         <tr>
           <th scope="row">
             <span class="icon-name">
+              <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" />
               <span class="icon-name-text">
                 <a [routerLink]="['/projects', project(), 'repositories', row.key]" translate="no">{{ row.key }}</a>
                 @if (row.description) {
@@ -63,9 +66,6 @@ interface Row {
               </span>
             </span>
           </th>
-          <td class="format-cell">
-            <span class="format-name"><quader-format-icon [format]="row.format" /><span translate="no">{{ formatLabel(row.format) }}</span></span>
-          </td>
           <td class="class-cell">
             <span class="class-name" [quaderTooltip]="classTip(row.class)" [attr.tabindex]="classTip(row.class) ? 0 : null"
               ><span class="material-icons" aria-hidden="true">{{ classIcon(row.class) }}</span>{{ classText(row.class) }}</span
@@ -100,8 +100,7 @@ export class ProjectRepositoriesPage {
   protected readonly emptyText = $localize`:@@bastion.repositories.empty:This project shows no repository here.`;
   protected readonly emptyFilteredText = $localize`:@@repo.list.empty-filtered:No repository matches.`;
   protected readonly columns: readonly TableColumn[] = [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '13rem', prefer: true },
-    { id: 'format', label: $localize`:@@repo.col.format:Format` },
+    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '14rem', prefer: true },
     {
       id: 'class',
       label: $localize`:@@repo.col.class:Class`,

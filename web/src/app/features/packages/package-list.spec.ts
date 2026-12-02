@@ -144,7 +144,7 @@ describe('Packages list', () => {
     expect(packageLink(row).getAttribute('href')).toBe('/projects/web/packages/ansible/role/16');
   });
 
-  it('R-UI-006 a format is shown as icon and text, never as icon alone: the owner logo or the neutral glyph, and the name said once', async () => {
+  it('R-UI-006 a format is shown as icon and text, never as icon alone: the owner logo or Quader own icon, and the name said once', async () => {
     const r = await open();
     const typeOf = (name: string) =>
       rows(r).find((row) => nameOf(row) === name)!.querySelector('.type-cell')!;
@@ -154,7 +154,7 @@ describe('Packages list', () => {
     expect(spokenText(nuget)).toBe('NuGet');
     const npm = typeOf('left-pad');
     expect(npm.querySelector('quader-format-icon img')).toBeNull();
-    expect(npm.querySelector('quader-format-icon .material-icons')?.getAttribute('aria-hidden')).toBe('true');
+    expect(npm.querySelector('quader-format-icon svg.custom')?.getAttribute('aria-hidden')).toBe('true');
     expect(spokenText(npm)).toBe('npm');
   });
 

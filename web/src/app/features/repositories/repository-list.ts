@@ -1,6 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
-import { VisibilityIcon } from '../../shared/ui/visibility-level';
+import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import {
@@ -50,11 +50,11 @@ import { ProjectLink } from '../../shared/ui/project-link';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { PagedResource, asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { collectAll } from '../../api/pagination';
-import { FormatIconView } from '../../shared/format-icon';
+import { FormatMark } from '../../shared/format-icon';
 import { FrequentPlaces } from '../../core/frequent-places';
 import { setupCommands } from '../../core/project-links';
 import { Tooltip } from '../../shared/ui/tooltip';
-import { classFilterQuery, classFilterValues, classIcon, classLabel, classTip, shownClass } from './repository-class';
+import { classFilterQuery, classFilterValues, classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from './repository-class';
 import { Busy } from '../../shared/ui/busy';
 
 /**
@@ -80,7 +80,8 @@ export function listAdmits(
 
 /**
  * The repository list (R-UI-020), its columns from the job of its kind of user (Q-UI-330). Inside a project, the plain user's:
- * the repository (visibility icon, key and description), format, class, and the row's **Set up client** beside its menu: the
+ * the repository (the format's icon with the format's name as its tooltip, key and description), visibility, class, and the row's
+ * **Set up client** beside its menu: the
  * address is no column (Q-UI-426), it stands where its client is set up. At `/repositories` under Your work, the repositories the
  * caller can see in every project (Q-UI-1040, Q-UI-1042): the same columns with the project (mark and name) after the repository,
  * the last activity for a holder of `repositories:write-config`, the project as a filter, and no **New repository**: a repository
@@ -96,8 +97,8 @@ export function listAdmits(
  */
 @Component({
   selector: 'quader-repository-list',
-  imports: [Busy, 
-    FormatIconView,
+  imports: [Busy,
+    FormatMark,
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
@@ -387,21 +388,20 @@ export class RepositoryList {
       !this.inProject() && this.session.has('repositories:write-config') && this.list.items().some((r) => !!r.lastActivityAt),
   );
   /**
-   * The columns take their widths from their content (Q-UI-563): a format, a class, a level, a time and the actions never break,
-   * so each is as wide as its longest value and declares no width; the repository and the project wrap and declare their least
-   * (Q-UI-308). Inside a project the repository is the one column that wraps, and it takes what the others leave (`prefer`,
-   * Q-UI-330). On the list of every project the repository and the project share that room in proportion to their content: a
-   * pinned project of 11 rem broke **Customer portal release engineering and delivery** into three lines beside a Last activity of
-   * 7.5 rem that held "4 minutes ago" (2026-11-18). The project is its mark and its name (Q-UI-424). There the repository's least
-   * is 12 rem: the format **ClamAV definitions** made the format column 27 px wider than **Ansible Galaxy** had, and at 13 rem
-   * the list needed 963 px at 1,280 px where its region has 953 beside a scrollbar (2026-11-21).
+   * The columns take their widths from their content (Q-UI-563): a level, a class, a time and the actions never break, so each is
+   * as wide as its longest value and declares no width; the repository and the project wrap and declare their least (Q-UI-308).
+   * Inside a project the repository is the one column that wraps, and it takes what the others leave (`prefer`, Q-UI-330). On the
+   * list of every project the repository and the project share that room in proportion to their content: a pinned project of 11 rem
+   * broke **Customer portal release engineering and delivery** into three lines beside a Last activity of 7.5 rem that held
+   * "4 minutes ago" (2026-11-18). The project is its mark and its name (Q-UI-424). The repository's least holds the format's icon of
+   * 32 px before the key (R-UI-020), 12 px more than the visibility icon that stood there.
    */
   private readonly allColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: this.inProject() ? '13rem' : '12rem', prefer: this.inProject() },
+    { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: this.inProject() ? '14rem' : '13rem', prefer: this.inProject() },
     // Its mark and "Customer portal release" on one line: at 11 rem the seed's longest project stood in three lines at 1,280 px
     // beside descriptions that took the room (2026-11-18).
     { id: 'project', label: $localize`:@@repo.col.project:Project`, width: '12rem' },
-    { id: 'format', label: $localize`:@@repo.col.format:Format` },
+    repositoryVisibilityColumn(),
     {
       id: 'class',
       label: $localize`:@@repo.col.class:Class`,
@@ -420,6 +420,7 @@ export class RepositoryList {
 
   protected readonly classIcon = classIcon;
   protected readonly classTip = classTip;
+  protected readonly levelText = levelName;
   /** What a row's class cell shows: its class, or System for a repository of a system-only format (Q-UI-1203). */
   protected kind(row: RepositorySummary): string {
     return shownClass(row, valueOf(this.formats));

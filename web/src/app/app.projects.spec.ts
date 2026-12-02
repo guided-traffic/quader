@@ -178,12 +178,12 @@ describe('The project is the context of the content (R-UI-041)', () => {
     expect([...root.querySelectorAll('nav.breadcrumbs a')].map((a) => a.getAttribute('href'))).toEqual(['/projects', '/projects/web']);
   });
 
-  it('R-UI-020 inside a project the repository list has the columns repository, format and class, no client address and no project', async () => {
+  it('R-UI-020 inside a project the repository list has the columns repository, visibility and class, no client address and no project', async () => {
     const { root } = await render('/projects/web/repositories', undefined, TWO);
     const heads = [...root.querySelectorAll('main thead th')].map((th) => th.textContent?.replace(/info$/, '').trim());
-    expect(heads).toEqual(['Repository', 'Format', 'Class', 'Actions']);
+    expect(heads).toEqual(['Repository', 'Visibility', 'Class', 'Actions']);
     const row = root.querySelector('main tbody tr')!;
-    expect(row.querySelector('td.format-cell .format-name quader-format-icon')).toBeTruthy();
+    expect(row.querySelector('td.level quader-visibility-icon')).toBeTruthy();
     expect(row.querySelector('td.class-cell .class-name')).toBeTruthy();
     expect(row.querySelector('th[scope="row"] .secondary:not(:last-child)')).toBeNull();
     expect(row.querySelector('td.project-cell')).toBeNull();
@@ -191,11 +191,11 @@ describe('The project is the context of the content (R-UI-041)', () => {
     expect(heads).not.toContain('Last activity');
   });
 
-  it('R-UI-102 a row of a project\'s list offers Set up client for its repository, and its key stands beside its visibility icon', async () => {
+  it('R-UI-102 a row of a project\'s list offers Set up client for its repository, and its key stands beside its format icon', async () => {
     const { root } = await render('/projects/web/repositories', undefined, TWO);
     const row = root.querySelector('main tbody tr')!;
     const name = row.querySelector('th[scope="row"] .icon-name')!;
-    expect(name.querySelector(':scope > quader-visibility-icon')).toBeTruthy();
+    expect(name.querySelector(':scope > quader-format-mark')).toBeTruthy();
     expect(name.querySelector(':scope > .icon-name-text > a')?.textContent?.trim()).toBeTruthy();
     const setup = row.querySelector<HTMLAnchorElement>('td.actions a.btn')!;
     expect(setup.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/^Set up client \S+$/);

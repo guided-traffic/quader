@@ -60,7 +60,7 @@ to hide it.
 |---|---|
 | A role in the project | **Reader** reads, **Developer** also publishes, **Maintainer** and **Owner** also replace, delete and manage ([Projects](../administer/projects.md)) |
 | A grant on a repository | Read, deploy, overwrite or delete on the paths and packages it names |
-| Only the level | **Internal** admits everyone signed in but external users, **Public** everyone; the level's icon stands before the name |
+| Only the level | **Internal** admits everyone signed in but external users, **Public** everyone; a list of repositories shows it in its column **Visibility** |
 | Nothing, without signing in | Public projects and repositories, read only |
 
 A repository's wiki, its README and documentation, can have a lower level than the repository, so a package may install and show no

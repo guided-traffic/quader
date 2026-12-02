@@ -39,25 +39,28 @@ async function routed(url: string, capabilities?: string[]): Promise<HTMLElement
 }
 
 describe('Repository list', () => {
-  it('R-UI-020 the list of every project has the columns repository, project, format and class, the level as the icon before the key, and no address field, and has no serious violation', async () => {
+  it('R-UI-020 the list of every project has the columns repository, project, visibility and class, the format as the icon before the key, and no address field, and has no serious violation', async () => {
     const { root } = await renderScreen(RepositoryList);
     const t = text(root);
     expect(t).toContain('generic-local');
     expect(t).toContain('Installers and build outputs');
     expect(root.querySelectorAll('tbody tr').length).toBe(2);
     const heads = [...root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, '').split(' ')[0]);
-    expect(heads.slice(0, 4)).toEqual(['Repository', 'Project', 'Format', 'Class']);
+    expect(heads.slice(0, 4)).toEqual(['Repository', 'Project', 'Visibility', 'Class']);
+    expect(heads).not.toContain('Format');
     const row = [...root.querySelectorAll('tbody tr')].find((tr) => text(tr).includes('generic-local'))!;
     expect(row.querySelector('td.project-cell a')?.getAttribute('href')).toBe('/projects/web');
-    // The level is the icon before the key, as in a project's list; no column of its own (Q-UI-1042).
-    expect(row.querySelector('th[scope="row"] .icon-name > quader-visibility-icon')).toBeTruthy();
-    expect(heads).not.toContain('Visibility');
+    // The format is the icon before the key, its name the icon's name and tooltip (the owner, 2026-12-02); the level a column.
+    const mark = row.querySelector('th[scope="row"] .icon-name > quader-format-mark [role="img"]')!;
+    expect(mark.getAttribute('aria-label')).toBe('Generic');
+    expect(row.querySelector('th[scope="row"] quader-visibility-icon')).toBeNull();
+    expect(text(row.querySelector('td.level')!)).toMatch(/(Private|Internal|Public)$/);
+    expect(row.querySelector('td.level quader-visibility-icon')).toBeTruthy();
     // The line under the heading says what the list holds and where a repository is created.
     expect(text(root.querySelector('.page-header-description')!)).toBe(
       'The repositories you can see, in every project. A new repository is created in its project.',
     );
-    expect(row.querySelector('td.format-cell .format-name quader-format-icon')).toBeTruthy();
-    expect(text(row.querySelector('td.format-cell span[translate="no"]')!)).toBe('Generic');
+    expect(row.querySelector('td.format-cell')).toBeNull();
     expect(text(row.querySelector('td.class-cell')!)).toContain('Local');
     expect(root.querySelector('quader-address-field')).toBeNull();
     expect(addressValues(root)).toEqual([]);
@@ -69,18 +72,18 @@ describe('Repository list', () => {
     const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
     // No column is pinned to its least while another takes every pixel (the project broke into three lines beside an empty column).
     expect(heads.map((h) => h.style.inlineSize).every((w) => w === '')).toBe(true);
-    expect(heads.map((h) => h.style.minInlineSize)).toEqual(['12rem', '12rem', ...heads.slice(2).map(() => '')]);
+    expect(heads.map((h) => h.style.minInlineSize)).toEqual(['13rem', '12rem', ...heads.slice(2).map(() => '')]);
     const empty = [...root.querySelectorAll('tbody td.narrow-drop quader-no-value')];
     for (const cell of empty) expect(cell.parentElement!.hasAttribute('data-empty')).toBe(true);
   });
 
-  it('R-UI-145 a format and a class are each one element, the icon and the name, centred on the line of the cell by the shared table', async () => {
+  it('R-UI-145 a class is one element, the icon and the name, centred on the line of the cell by the shared table', async () => {
     const { root } = await renderScreen(RepositoryList);
     const row = root.querySelector('tbody tr')!;
-    // _list-screens.scss gives `.format-name` and `.class-name` in a data table's cell the negative margin that keeps a 20 px icon
-    // on the cell's 16 px line; the test holds the structure the rule selects.
-    expect(row.querySelector('td.format-cell > .format-name > quader-format-icon')).toBeTruthy();
+    // _list-screens.scss gives `.class-name` in a data table's cell the negative margin that keeps a 20 px icon on the cell's 16 px
+    // line, and keeps a level's cell on one line; the test holds the structure the rules select.
     expect(row.querySelector('td.class-cell > .class-name > .material-icons')).toBeTruthy();
+    expect(row.querySelector('td.level > quader-visibility-icon')).toBeTruthy();
     expect(row.closest('quader-data-table table.data tbody')).toBeTruthy();
   });
 

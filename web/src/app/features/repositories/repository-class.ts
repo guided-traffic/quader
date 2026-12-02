@@ -1,4 +1,17 @@
 import { FormatDescriptor, RepositoryClass } from '../../api/repositories-api';
+import type { TableColumn } from '../../shared/ui/data-table';
+
+/**
+ * The column **Visibility** of a list of repositories (R-UI-020, the owner's rule of 2026-12-02): the level of what the repository holds,
+ * its icon and its word, a column of its own after the repository; its help says what each level means for every row.
+ */
+export function repositoryVisibilityColumn(): TableColumn {
+  return {
+    id: 'visibility',
+    label: $localize`:@@projects.col.visibility:Visibility`,
+    help: $localize`:@@repo.help.visibility:Who can read what the repository holds. Private: the project's members and whom a policy names. Internal: everyone signed in except external users. Public: anyone, also without signing in.`,
+  };
+}
 
 /** The classes of the repository document (`Repository.class` of the API), in the order a form offers them. */
 export const CLASSES: readonly RepositoryClass[] = ['local', 'remote', 'virtual'];

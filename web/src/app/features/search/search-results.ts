@@ -17,20 +17,20 @@ import { PackageName } from '../../views/packages/package-name';
 import { PackageTags } from '../../views/packages/package-tags';
 import { Project, ProjectRole, ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi, RepositorySummary, refOf } from '../../api/repositories-api';
-import { FormatIconView } from '../../shared/format-icon';
+import { FormatIconView, FormatMark } from '../../shared/format-icon';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { PagedResource, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TabContent, TabGroup, TabPage } from '../../shared/ui/tabs';
-import { VisibilityIcon } from '../../shared/ui/visibility-level';
+import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { ProjectLink } from '../../shared/ui/project-link';
 import { ProjectLevel, ProjectMark } from '../../shared/ui/project-mark';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { packageCommands } from '../packages/package-links';
 import { projectRoleLabel } from '../projects/project-roles';
-import { classIcon, classLabel, classTip, shownClass } from '../repositories/repository-class';
+import { classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from '../repositories/repository-class';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
@@ -47,8 +47,8 @@ const PAGE = 25;
 /**
  * The results page of the main area (R-UI-098, Q-UI-411): Enter in the top bar's field without a picked suggestion opens it. Its
  * tabs are the lists of the three kinds with `q`, each the list the caller may read: Repositories (`GET /repositories?q=`) from the
- * parts of the repository list (Q-UI-430: the visibility icon, the key with its description, the project by its mark and its name,
- * format and class; no address, Q-UI-426), Packages (`GET /packages?q=`, the columns of Q-UI-314 with the project and the repository), Projects (`GET
+ * parts of the repository list (Q-UI-430, R-UI-020: the format's icon, the key with its description, the project by its mark and its
+ * name, visibility and class; no address, Q-UI-426), Packages (`GET /packages?q=`, the columns of Q-UI-314 with the project and the repository), Projects (`GET
  * /projects?q=`, the start page's columns). `kind` chooses the tab; without it, the first group that had a suggestion when Enter
  * was pressed (navigation state `firstKind`), else Repositories. The page has no users, groups or admin pages and no link into the
  * admin area (R-UI-099). It takes over the stopgap's page of Q-UI-390 (Q-UI-415).
@@ -62,6 +62,7 @@ const PAGE = 25;
     DataTable,
     DeprecationMark,
     FormatIconView,
+    FormatMark,
     PackageName,
     PackageTags,
     PageHeader,
@@ -98,12 +99,13 @@ const PAGE = 25;
             (retry)="retry(repositories)"
           >
             @for (row of repositories.items(); track refOf(row)) {
-              <!-- The parts of the repository list (Q-UI-430): the visibility icon before the key, the description under it, the
-                   project by its mark and its name, format and class; no address, which means nothing without its client (Q-UI-426). -->
+              <!-- The parts of the repository list (Q-UI-430, R-UI-020): the format's icon before the key, the description under it,
+                   the project by its mark and its name, visibility and class; no address, which means nothing without its client
+                   (Q-UI-426). -->
               <tr>
                 <th scope="row">
                   <span class="icon-name">
-                    <quader-visibility-icon [level]="row.visibility.artifacts" />
+                    <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" />
                     <span class="icon-name-text">
                       <a [routerLink]="['/projects', row.project, 'repositories', row.key]" translate="no">{{ row.key }}</a>
                       <quader-distribution-mark [bastions]="row.bastions" />
@@ -119,11 +121,7 @@ const PAGE = 25;
                   </span>
                 </th>
                 <td class="project-cell"><quader-project-link [key]="row.project" /></td>
-                <td class="format-cell">
-                  <span class="format-name"
-                    ><quader-format-icon [format]="row.format" /><span translate="no">{{ formatLabel(row.format) }}</span></span
-                  >
-                </td>
+                <td class="level"><quader-visibility-icon [level]="row.visibility.artifacts" />{{ levelText(row.visibility.artifacts) }}</td>
                 <td class="class-cell">
                   @let k = shownClassOf(row);
                   <span class="class-name" [quaderTooltip]="classTip(k)" [attr.tabindex]="classTip(k) ? 0 : null"
@@ -365,7 +363,7 @@ export class SearchResults {
   protected readonly repositoryColumns: readonly TableColumn[] = [
     { id: 'key', label: $localize`:@@repo.col.repository:Repository`, width: '14rem', prefer: true },
     { id: 'project', label: $localize`:@@projects.col.project:Project`, width: '11rem' },
-    { id: 'format', label: $localize`:@@repo.col.format:Format`, width: '8rem' },
+    repositoryVisibilityColumn(),
     {
       id: 'class',
       label: $localize`:@@repo.col.class:Class`,
@@ -478,6 +476,7 @@ export class SearchResults {
 
   protected readonly classIcon = classIcon;
   protected readonly classTip = classTip;
+  protected readonly levelText = levelName;
   /** What a row's class cell shows: System for a repository of a system-only format (Q-UI-1203), else its class. */
   protected shownClassOf(row: { readonly class: string; readonly format: string }): string {
     return shownClass(row, valueOf(this.formats));

@@ -277,8 +277,9 @@
       - columnheader "Visibility"
       - columnheader "Actions"
   - rowgroup:
-    - 'row "Image scanning database upstream/scanner-trivy Use In use by the image scanning Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database"':
-      - rowheader "Image scanning database upstream/scanner-trivy":
+    - 'row "OCI (Docker) Image scanning database upstream/scanner-trivy Use In use by the image scanning Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database"':
+      - rowheader "OCI (Docker) Image scanning database upstream/scanner-trivy":
+        - img "OCI (Docker)"
         - link "Image scanning database":
           - /url: /ui/admin/upstream/scanner-trivy
         - text: upstream/scanner-trivy
@@ -291,8 +292,9 @@
       - cell "Details Image scanning database":
         - link "Details Image scanning database":
           - /url: /ui/admin/upstream/scanner-trivy
-    - row "ClamAV definitions upstream/clamav Use In use by the malware scan Clients ClamAV definition updates Serves the definitions to your ClamAV installations. Visibility Public Public Also distributed through the Bastion ui-dev (localhost:<port>) Details ClamAV definitions":
-      - rowheader "ClamAV definitions upstream/clamav":
+    - row "ClamAV definitions ClamAV definitions upstream/clamav Use In use by the malware scan Clients ClamAV definition updates Serves the definitions to your ClamAV installations. Visibility Public Public Also distributed through the Bastion ui-dev (localhost:<port>) Details ClamAV definitions":
+      - rowheader "ClamAV definitions ClamAV definitions upstream/clamav":
+        - img "ClamAV definitions"
         - link "ClamAV definitions":
           - /url: /ui/admin/upstream/clamav
         - text: upstream/clamav
