@@ -1245,6 +1245,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       column that moves more than 0.5 px. Chips of the audit log's filters stand on their line. Released without his
       approval of the screenshots, by his word: "kann ich mit Screenshots allein nicht beurteilen. Release erstmal und wenn
       es live ist, lass mich nochmal schauen"; approved on the installation (0.191.1): "Spalten-Fix passt."
+    - The session's end said it twice (his words, at the calm line behind the dialog: "Zweimal der Erneut anmelden Button?
+      Zweimal der Hinweis, dass wir nun abgemeldet sind?", then: "Aber es gibt doch auch einen public Teil von Quader. Wenn
+      man die Sitzung nicht verlängert und es einen public Teil gibt, finde ich, sollte es dahin weiter gehen."): behind the
+      dialog the page is empty. With public content its other button is "Continue without signing in" and leads into the
+      public part as a visitor, on the same screen or, from a screen only a signed-in caller has (admin area, profile,
+      security dashboard: route data `sessionOnly`), on the start page; without public content "Not now" leaves the calm
+      line. R-UI-004; render walks `session-ended-system`, `session-ended-dialog`, `session-ended-visitor`,
+      `session-ended-visitor-same`. Approved after the preview ("Situngsende freigeben").
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
