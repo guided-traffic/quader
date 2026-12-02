@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/limits"
 )
 
 // The rate-limit class of an endpoint (R-EP-015): a cluster-scoped limiter of
@@ -44,7 +45,7 @@ type EndpointRateLimitOptions struct {
 // of the RateLimit-Policy and RateLimit fields is endpoint:<class>; a refusal is
 // 429 rate_limited with Retry-After. The bucket is the token ID, the principal,
 // or the client address of an anonymous request (key principal), or always the
-// client address (key address).
+// client address (key address); an address is the prefix of usage-and-limits.md R-LIM-002.
 func NewEndpointRateLimit(o EndpointRateLimitOptions) func(http.Handler) http.Handler {
 	class := "endpoint:" + o.Class
 	w := int64(o.Limiter.Window() / 1e9)
@@ -90,8 +91,9 @@ func giveBackEndpointClass(ctx context.Context) {
 func endpointBucket(r *http.Request, key string) string {
 	p := httpserver.PrincipalFrom(r.Context())
 	if key == "address" || p.Anonymous || p.Kind == httpserver.KindLink {
-		// A link names a file, not a person: its downloads count at the client address, as an anonymous caller's (R-STOR-113).
-		return "addr:" + httpserver.InfoFrom(r.Context()).Client.String()
+		// A link names a file, not a person: its downloads count at the client address, as an anonymous caller's (R-STOR-113). The
+		// address is the anonymous subject's of R-LIM-002, an IPv6 client's /64.
+		return "addr:" + limits.AddressPrefix(httpserver.InfoFrom(r.Context()).Client)
 	}
 	switch {
 	case p.Kind == httpserver.KindCertificate:

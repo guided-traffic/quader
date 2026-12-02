@@ -1,0 +1,108 @@
+package v1
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/limits/httplimit"
+)
+
+// R-API-016, R-EP-015, R-LIM-001: the class and the bucket every credential kind lands in, per route family: the management API's
+// classes by the principal (the token's ID, or the session's user), the anonymous class and an endpoint's address key by the
+// address prefix of R-LIM-002, and the package class by the subject of R-LIM-001. Unit tier, microseconds, no data.
+func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
+	v4, v6a, v6b := netip.MustParseAddr("198.51.100.7"), netip.MustParseAddr("2001:db8:1:2::a"), netip.MustParseAddr("2001:db8:1:2:ffff::b")
+	session := httpserver.Principal{
+		ID: "u-alice", Name: "alice", Kind: httpserver.KindUser,
+		Credential: httpserver.Credential{Method: httpserver.MethodSession, SessionID: "s1"},
+	}
+	pat := httpserver.Principal{
+		ID: "u-alice", Name: "alice", Kind: httpserver.KindUser,
+		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "pat1", TokenType: httpserver.TokenPAT},
+	}
+	sat := httpserver.Principal{
+		ID: "sa-deploy", Name: "deploy", Kind: httpserver.KindServiceAccount,
+		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "sat1", TokenType: httpserver.TokenSAT, TechnicalTokenID: "tt1"},
+	}
+	ci := httpserver.Principal{
+		ID: "m-1", Name: "ci", Kind: httpserver.KindCI,
+		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "cit1", TokenType: httpserver.TokenCIT},
+	}
+	ci.CI = &claims.Frozen{}
+	ci.CI.IssuerID, ci.CI.ProjectID = "iss", "4711"
+	bastion := BastionPrincipal(bastionmain.Recognition{Bastion: "edge", BastionID: "b-1", TokenID: "bst1", Route: true})
+	link := httpserver.Principal{Kind: httpserver.KindLink, Name: "hint", Credential: httpserver.Credential{Method: httpserver.MethodLink}}
+	anon := httpserver.AnonymousPrincipal()
+	at := func(method, path string, p httpserver.Principal, client netip.Addr) *http.Request {
+		r := httptest.NewRequest(method, path, nil)
+		return r.WithContext(httpserver.WithPrincipal(httpserver.WithClient(r.Context(), client), p))
+	}
+	for _, tc := range []struct {
+		name, method    string
+		p               httpserver.Principal
+		client          netip.Addr
+		limiter, bucket string
+	}{
+		{"a session reads as its user", "GET", session, v4, LimiterRead, "principal:u-alice"},
+		{"a session writes as its user", "POST", session, v4, LimiterWrite, "principal:u-alice"},
+		{"a personal token is its own bucket", "GET", pat, v4, LimiterRead, "token:pat1"},
+		{"a technical token is its own bucket", "DELETE", sat, v4, LimiterWrite, "token:sat1"},
+		{"a CI token is its own bucket", "GET", ci, v4, LimiterRead, "token:cit1"},
+		{"a Bastion's interface POST is a read (R-BAS-008)", "POST", bastion, v4, LimiterRead, "token:bst1"},
+		{"no credential: the IPv4 address", "GET", anon, v4, LimiterAnonymous, "198.51.100.7"},
+		{"no credential: an IPv4-mapped address is the IPv4 address", "GET", anon, netip.MustParseAddr("::ffff:198.51.100.7"), LimiterAnonymous, "198.51.100.7"},
+		{"no credential: an IPv6 address is its /64", "GET", anon, v6a, LimiterAnonymous, "2001:db8:1:2::/64"},
+		{"no credential: another address of the same /64 shares its bucket", "POST", anon, v6b, LimiterAnonymous, "2001:db8:1:2::/64"},
+	} {
+		t.Run("R-API-016 /api/v1/ "+tc.name, func(t *testing.T) {
+			if l, b := classify(at(tc.method, "/api/v1/repositories", tc.p, tc.client)); l != tc.limiter || b != tc.bucket {
+				t.Fatalf("classify = %s %s, want %s %s", l, b, tc.limiter, tc.bucket)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name, key string
+		p         httpserver.Principal
+		client    netip.Addr
+		bucket    string
+	}{
+		{"key principal: a token by its ID", "principal", pat, v4, "token:pat1"},
+		{"key principal: a session by its user", "principal", session, v4, "principal:u-alice"},
+		{"key principal: a link by the address prefix (R-STOR-113)", "principal", link, v6a, "addr:2001:db8:1:2::/64"},
+		{"key principal: no credential by the address prefix", "principal", anon, v6b, "addr:2001:db8:1:2::/64"},
+		{"key address: a token by the address prefix", "address", pat, v6a, "addr:2001:db8:1:2::/64"},
+	} {
+		t.Run("R-EP-015 "+tc.name, func(t *testing.T) {
+			if b := endpointBucket(at("GET", "/files/-/x/y", tc.p, tc.client), tc.key); b != tc.bucket {
+				t.Fatalf("endpointBucket = %s, want %s", b, tc.bucket)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name    string
+		p       httpserver.Principal
+		client  netip.Addr
+		subject string
+	}{
+		{"a session is its user", session, v4, "user:u-alice"},
+		{"a personal token is its user, as the session", pat, v4, "user:u-alice"},
+		{"a technical token is the technical token, not the secret", sat, v4, "technical_token:tt1"},
+		{"a CI token is its issuer and project", ci, v4, "ci:iss:4711"},
+		{"a link is the address prefix", link, v6a, "anonymous:2001:db8:1:2::/64"},
+		{"no credential is the address prefix", anon, v6b, "anonymous:2001:db8:1:2::/64"},
+	} {
+		t.Run("R-LIM-001 package_write "+tc.name, func(t *testing.T) {
+			r := at("PUT", "/api/npm/main/left-pad", tc.p, tc.client)
+			s, _ := limits.SubjectOf(httplimit.CallerOf(r, tc.p, false))
+			if got := s.String(); got != tc.subject {
+				t.Fatalf("subject = %s, want %s", got, tc.subject)
+			}
+		})
+	}
+}

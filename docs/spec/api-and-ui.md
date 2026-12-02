@@ -876,7 +876,7 @@ protocol path is refused or slowed by a request limit ([Q-LIM-4](usage-and-limit
 |---|---|---|---|---|
 | `read` | Safe methods on `/api/v1/` | Principal (token ID, or session user) | `api_read` | always |
 | `write` | Unsafe methods on `/api/v1/` | Principal | `api_write` | always |
-| `anonymous` | Requests without credentials on `/api/v1/` | Client address (R-ARCH-006, R-OPS-005) | `api_anonymous` | always |
+| `anonymous` | Requests without credentials on `/api/v1/` | Client address (R-ARCH-006, R-OPS-005) as the prefix of an anonymous subject ([usage-and-limits.md](usage-and-limits.md) R-LIM-002): an IPv4 address, an IPv6 client's `/64`, which it holds whole | `api_anonymous` | always |
 | `package_write` | Unsafe methods on a protocol path | The subject of [usage-and-limits.md](usage-and-limits.md) R-LIM-001 | `api_package_write` | in mode `enforce`, until the upload figures replace it (Later on [usage-and-limits.md](usage-and-limits.md), Q-LIM-27) |
 
 - Reads on a protocol path, with or without a credential, are limited by the request figures of the profiles

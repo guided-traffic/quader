@@ -25,7 +25,7 @@ import (
 //
 //	read       safe methods on /api/v1/            bucket: the principal (token ID, or session user)
 //	write      unsafe methods on /api/v1/          bucket: the principal
-//	anonymous  requests without credentials        bucket: the client address
+//	anonymous  requests without credentials        bucket: the client address prefix of R-LIM-002
 //
 // The protocol paths (/api/<format>/…, /files/… and everything below /v2/, R-LIM-005) are counted by the figures of the
 // download limits, per subject and place (limits.Engine.Check, one round trip). In audit nothing on them is refused or slowed,
@@ -341,7 +341,9 @@ const ExchangePath = "/api/v1/auth/oidc/token"
 func classify(r *http.Request) (limiter, bucket string) {
 	p := httpserver.PrincipalFrom(r.Context())
 	if p.Anonymous {
-		return LimiterAnonymous, httpserver.InfoFrom(r.Context()).Client.String()
+		// The address of an anonymous subject of R-LIM-002: an IPv6 client holds its whole /64, so a bucket per address would be one
+		// per request for it, and an IPv4-mapped address is its IPv4 address.
+		return LimiterAnonymous, limits.AddressPrefix(httpserver.InfoFrom(r.Context()).Client)
 	}
 	limiter = LimiterWrite
 	// The interface of a Bastion has read semantics whatever the method: its check and its report of downloads

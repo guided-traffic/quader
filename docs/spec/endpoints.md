@@ -1094,8 +1094,9 @@ Acceptance criteria:
 Priority: **MVP** · Covers: BEYOND-030
 
 - `server.endpoint_rate_limits` defines classes: `requests_per_second`, `burst` and `key`, which is
-  `principal` (the token ID, or the client address for an anonymous request) or `address` (the client
-  address of R-ARCH-006). An endpoint's `rate_limit_class` names one; empty means none.
+  `principal` (the token ID, or the client address for an anonymous request or a link) or `address` (the client
+  address of R-ARCH-006). An address is the prefix of an anonymous subject ([usage-and-limits.md](usage-and-limits.md)
+  R-LIM-002): an IPv4 address, an IPv6 client's `/64`. An endpoint's `rate_limit_class` names one; empty means none.
 - The endpoint limiter runs at middleware step 7 of R-ARCH-005 for every request on the endpoint,
   package protocols included, before the classes of R-API-016 and R-AUTH-038, which still apply.
   A request it admits and the stage after it refuses (a class of R-API-016; on a protocol path a request figure or the block of the
