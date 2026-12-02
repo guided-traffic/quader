@@ -1271,6 +1271,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   for an audit only when a local repository reachable through the audited repository (itself, or a member of the virtual one) claims it;
   through a remote, or a virtual repository without the claiming member, the public advisories apply. npm and NuGet, and every format
   that adds a client audit, through the shared claim rule. Building; no screen changes.
+  **D11 (H-5, H-848) presented with (a) npm's refusal of withdrawn versions for NuGet and Ansible as the recommendation; the owner
+  rejected it:** "Der Sinn einer Pull-Through-Caches ist dass wir Artefakte vorhalten die Remote verschwinden worauf interne Prozesse
+  scheitern. Ich fasse es nicht, dass dein Favorit echt A ist." The recommendation had the cache's purpose backwards. Found on the way:
+  npm already breaks his rule today (`npm.serveRemovedVersions: false` by default, the documents leave a removed version out), and so
+  does the engine for every other format: a package whose document the upstream answers 404 or 410 is marked gone and its cached files
+  are no longer served (`packageGone` in `Engine.Cached`, `internal/proxy/artifact.go:293`, R-REPO-029). D11 re-cut and presented again.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
