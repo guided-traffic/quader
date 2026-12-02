@@ -191,7 +191,7 @@ right, which reads unsigned images so that it can sign them, audited and counted
 |---|---|---|
 | A writer of the repository's settings, an Owner of the project included | switch it on, accept fewer anchors | a weakening (off, any anchor, an anchor added) needs `repositories:write-config` or `vulnerabilities:triage`; an Owner gets 403 (R-SIG-061) |
 | A holder of `repositories:write-config` or `vulnerabilities:triage` | switch it off, accept more anchors | `repository.updated` with `block: lifted`; a narrowing is journaled, so a restore keeps the gate closed |
-| A holder of `vulnerabilities:triage` with `read` on the repository or `content:metadata-read` | release one artifact in one repository, also before the gate is switched on and while it is pending (R-SIG-070, Q-SIG-196, Q-SIG-197); the release passes it in that repository's gate alone, whatever its signatures say later ([H-1223](#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)) | `signature.release.granted` with the reason and the gate's reason at the grant; an Owner gets 403; without `read` the repository answers 404; the withdrawal is journaled, so a restore keeps it withdrawn, and reaches the Bastions as `content` of the repository |
+| A holder of `vulnerabilities:triage` with `read` on the repository or `content:metadata-read` | release one artifact in one repository, also before the gate is switched on and while it is pending (R-SIG-070, Q-SIG-196, Q-SIG-197); the release passes it in that repository's gate alone, whatever its signatures say later, until it is withdrawn; a block of its signer lists it for withdrawal ([H-1223](#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)) | `signature.release.granted` with the reason and the gate's reason at the grant; an Owner gets 403; without `read` the repository answers 404; the withdrawal is journaled, so a restore keeps it withdrawn, and reaches the Bastions as `content` of the repository |
 | A project's Owner, while project anchors are allowed | add an anchor that passes the project's gates that accept any anchor | a gate with chosen anchors does not take it, and adding it to the list is a weakening (H-1195) |
 | An administrator (`security-settings:write`) | remove, switch off or change the material of an anchor, block a signer: the gate refuses at once; add an anchor: it passes after the recomputation | `POST /api/v1/signatures/impact` counts before the change what it makes the gates refuse, by the gate's own decision under the change (R-SIG-071); bounded, so a count beyond `preview_limit` says it is a lower bound ([H-1225](#h-1225--the-impact-of-a-block-of-an-identity-is-a-lower-bound-beyond-the-preview-limit)); the narrowing reaches the Bastions as `content` of every gated repository |
 | The operator | `signatures.enabled: false` switches every gate off ([H-1198](#h-1198--switching-the-signature-checks-off-lifts-every-repositorys-gate)) | the repository's section says so |
@@ -463,12 +463,13 @@ their gates.
 
 ### H-1223 · A release keeps passing an artifact after its signer is blocked
 
-Component: `signature_releases` (R-SIG-070, Q-SIG-88). Subject: gated repositories with releases. Live since package 2 of stage 3. A release
-passes its artifact in its repository whatever the signatures say, so an artifact released while its signer was unknown keeps being served
-after an administrator blocks that signer as stolen; the block's impact count leaves it out, because it still passes, and the dashboard's
-list of refused downloads never shows it. The release names its reason and who granted it, and the releases' list of the repository shows
-it. What makes it real: a release granted for an urgent artifact of a signer whose key is later found compromised, and nobody reviews the
-repository's releases at the block.
+Component: `signature_releases` (R-SIG-070, Q-SIG-88). Subject: gated repositories with releases. A release passes its artifact in its
+repository whatever the signatures say, and a block withdraws none by itself: a release by hand holds until it is withdrawn. Closed by
+[Q-SIG-424](../spec/signatures.md#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): the block's impact lists every artifact of the signer a release keeps serving, also one released while the signer was
+unknown, with the release's reason, who and when; its dialog offers **Withdraw these releases**, not chosen, which withdraws exactly those
+in the block's transaction, each journaled with the block as its cause; the security dashboard lists every release with a filter by signer
+for the review afterwards. What remains is the choice: left unchosen, the releases keep serving the blocked signer's artifacts until someone
+withdraws them.
 
 ### H-1225 · The impact of a block of an identity is a lower bound beyond the preview limit
 

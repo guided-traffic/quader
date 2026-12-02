@@ -829,7 +829,7 @@ Delivery by signed links of the object store: the installation's switch and its 
 Signatures on artifacts: the signatures, attestations and origin of a version and of a stored file, the download of a signature's original, the trust anchors of the installation and of the projects, the switch for project anchors, the blocked signers and the security dashboard's view of invalid and blocked signatures; the gate per repository: the preview before it is switched on, the impact of a change of anchors, the releases of a repository's gate and the refused downloads.
 
 <details>
-<summary>34 operations</summary>
+<summary>35 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -855,6 +855,7 @@ Signatures on artifacts: the signatures, attestations and origin of a version an
 | The releases of the repository's signature gate | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases` | Signed in |
 | Release an artifact the repository's signature gate does not pass | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases` | `vulnerabilities:triage` |
 | Withdraw a release of the repository's signature gate | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases/{sha256}` | `vulnerabilities:triage` |
+| List the releases of every repository's signature gate | `GET` `/api/v1/signatures/releases` | Signed in |
 | List the downloads the repositories' signature gates refused | `GET` `/api/v1/signatures/refusals` | Signed in |
 | Count what a change of anchors, blocks or the switch makes the signature gates refuse | `POST` `/api/v1/signatures/impact` | `security-settings:write`, or Owner of a project |
 | Read Quader's signing identity | `GET` `/api/v1/signing/identity` | `settings:read` |

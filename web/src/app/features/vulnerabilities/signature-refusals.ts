@@ -1,6 +1,6 @@
 import { personName } from '../../shared/person-name';
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
@@ -10,15 +10,13 @@ import {
   SignatureGateReason,
   SignatureRefusal,
   SignatureRefusalFilters,
-  SignatureRelease,
   SignaturesApi,
 } from '../../api/signatures-api';
 import { ErrorNotice } from '../../shared/error-notice';
-import { PagedResource, failureOf, asApiError, valueOf } from '../../shared/paged-resource';
+import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { GateActions } from '../../shared/signatures/gate-releases';
 import { gateReasonWord } from '../../views/signatures/gate-words';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
-import { Disclosure } from '../../shared/ui/disclosure';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { TimeAgo } from '../../shared/ui/time-ago';
@@ -40,12 +38,12 @@ export function refusalArtifact(r: Pick<SignatureRefusal, 'package' | 'version' 
  * artifact, the newest refusal first, with the repository, the artifact, the reason, the last refusal and how often; filters repository
  * and reason in the address (the repository is the view's, which the findings below share). **Release for this repository** opens the
  * dialog that names the one repository and its reason, for the holder of R-SIG-070's rights; a released row says by whom and when and
- * offers **Withdraw release**, which asks first. "No refused downloads." when empty. The closed section **Releases** lists the releases of
- * one repository, the view's by default, since the API answers them per repository (Q-SIG-227).
+ * offers **Withdraw release**, which asks first. "No refused downloads." when empty. The releases of every repository are the section
+ * **Releases** below it (`SignatureReleases`, Q-SIG-424).
  */
 @Component({
   selector: 'quader-signature-refusals',
-  imports: [Busy, DataTable, DecimalPipe, Disclosure, ErrorNotice, FilterCategory, FilterPanel, ListHead, RouterLink, TimeAgo],
+  imports: [Busy, DataTable, DecimalPipe, ErrorNotice, FilterCategory, FilterPanel, ListHead, RouterLink, TimeAgo],
   template: `
     <h2 class="vuln-list-title" i18n="@@sig.refusals.title">Refused downloads</h2>
     <p class="hint list-note" i18n="@@sig.refusals.note">
@@ -131,64 +129,6 @@ export function refusalArtifact(r: Pick<SignatureRefusal, 'package' | 'version' 
       }
     </quader-data-table>
 
-    <quader-disclosure class="releases" i18n-heading="@@sig.releases.heading" heading="Releases" [hint]="releasesHint" (expandedChange)="releasesOpen.set(releasesOpen() || $event)">
-      <div class="release-chooser">
-        <label class="field-label" for="release-repository" i18n="@@sig.releases.repository">Repository</label>
-        <select id="release-repository" class="select-input" (change)="releaseRepository.set($any($event.target).value)">
-          <option value="" [selected]="!shownRepository()" i18n="@@sig.releases.choose">Choose a repository</option>
-          @for (r of repositories(); track r) {
-            <option [value]="r" [selected]="shownRepository() === r" translate="no">{{ r }}</option>
-          }
-        </select>
-      </div>
-      @if (shownRepository(); as repo) {
-        @if (releasesFailure(); as e) {
-          <quader-error-notice [error]="e" (retry)="releasesFailure.retry()" />
-        } @else {
-          <quader-data-table
-            [caption]="releasesCaption"
-            [columns]="releaseColumns()"
-            [loaded]="releases.hasValue()"
-            [loading]="releases.isLoading()"
-            loadingText="Loading the releases."
-            i18n-loadingText="@@sig.releases.loading"
-            [empty]="releaseItems().length === 0"
-            [emptyText]="releasesEmpty"
-            data-testid="signature-releases"
-          >
-            @for (rel of releaseItems(); track rel.sha256) {
-              <tr>
-                <th scope="row" class="wrap-name">
-                  <span class="icon-name-text">
-                    @if (releaseName(rel); as name) {
-                      <span class="refusal-name" translate="no">{{ name }}</span>
-                    }
-                    <code class="secondary refusal-path" translate="no" [attr.title]="rel.sha256">sha256:{{ rel.sha256.slice(0, 16) }}…</code>
-                  </span>
-                </th>
-                <td class="release-why">
-                  <span>{{ rel.reason }}</span>
-                  <span class="secondary block"><ng-container i18n="@@sig.releases.refused-for">Refused for:</ng-container>&ngsp;{{ reasonWord(rel.refusedReason) }}</span>
-                </td>
-                <td class="nowrap">
-                  <quader-time-ago [at]="rel.releasedAt" absolute="title" />
-                  <span class="secondary block" translate="no">{{ principal(rel.releasedBy) }}</span>
-                </td>
-                @if (canRelease()) {
-                  <td class="actions">
-                    <button class="btn btn-tertiary" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="withdrawRelease(rel)">
-                      {{ withdrawLabel }}<span class="visually-hidden" translate="no">&ngsp;{{ releaseName(rel) ?? rel.sha256 }}</span>
-                    </button>
-                  </td>
-                }
-              </tr>
-            }
-          </quader-data-table>
-        }
-      } @else {
-        <p class="hint" i18n="@@sig.releases.none-chosen">A release belongs to one repository: choose one to see its releases.</p>
-      }
-    </quader-disclosure>
   `,
   styles: `
     .list-note {
@@ -197,8 +137,7 @@ export function refusalArtifact(r: Pick<SignatureRefusal, 'package' | 'version' 
     .refusal-name {
       font-weight: 600;
     }
-    .refusal-path,
-    .release-why {
+    .refusal-path {
       overflow-wrap: anywhere;
     }
     /* A repository's name breaks at its hyphens and slash where it must, not inside a word. */
@@ -211,19 +150,6 @@ export function refusalArtifact(r: Pick<SignatureRefusal, 'package' | 'version' 
       align-items: center;
       column-gap: var(--quader-space-1);
       margin-block-start: var(--quader-space-1);
-    }
-    .releases {
-      margin-block-start: var(--quader-space-6);
-    }
-    .release-chooser {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--quader-space-2);
-      margin-block-end: var(--quader-space-3);
-    }
-    .release-chooser .select-input {
-      max-inline-size: 100%;
     }
   `,
 })
@@ -284,29 +210,6 @@ export class SignatureRefusals {
     ...(this.canRelease() ? [{ id: 'actions', label: $localize`:@@malware.col.actions:Actions`, hideLabel: true }] : []),
   ]);
 
-  // ---- the releases of one repository ----
-
-  protected readonly releasesOpen = signal(false);
-  /** The repository chosen in the section; the view's filter until one is chosen. */
-  protected readonly releaseRepository = signal<string | null>(null);
-  protected readonly shownRepository = computed(() => this.releaseRepository() ?? this.repository() ?? '');
-  protected readonly releases = resource({
-    params: () => (this.releasesOpen() && this.shownRepository() ? { repository: this.shownRepository() } : undefined),
-    loader: ({ params }) => this.api.releases(params.repository),
-  });
-  protected readonly releaseItems = computed<readonly SignatureRelease[]>(() => valueOf(this.releases) ?? []);
-  /** The releases' failure, kept while its notice reads them again (R-UI-216). */
-  protected readonly releasesFailure = failureOf(this.releases);
-  protected readonly releasesHint = $localize`:@@sig.releases.hint:Artifacts released for one repository, which it serves whatever their signatures say.`;
-  protected readonly releasesCaption = $localize`:@@sig.releases.caption:Releases of the repository`;
-  protected readonly releasesEmpty = $localize`:@@sig.releases.empty:No artifact is released for this repository.`;
-  protected readonly releaseColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'artifact', label: $localize`:@@sig.refusals.col.artifact:Artifact`, width: '14rem' },
-    { id: 'reason', label: $localize`:@@sig.releases.col.reason:Reason of the release`, width: '16rem', prefer: true },
-    { id: 'released', label: $localize`:@@sig.releases.col.released:Released` },
-    ...(this.canRelease() ? [{ id: 'actions', label: $localize`:@@malware.col.actions:Actions`, hideLabel: true }] : []),
-  ]);
-
   constructor() {
     effect(() => {
       const filters = this.filters();
@@ -315,14 +218,12 @@ export class SignatureRefusals {
         void this.list.start(this.api.refusals(filters));
       });
     });
-    // A refused download adds a row: the rows shown are read again every minute in place (R-UI-213).
+    // A refused download adds a row: the rows shown are read again every minute in place (R-UI-213), and at once when a release is
+    // granted or withdrawn on the page.
     live({ reload: () => this.list.refresh(), every: () => LIVE_IDLE_MS });
-  }
-
-  /** A release names a digest only: the artifact of a refused download of the same bytes, where the list shows one (H-1239). */
-  protected releaseName(rel: Pick<SignatureRelease, 'repository' | 'sha256'>): string | null {
-    const row = this.list.items().find((r) => r.sha256 === rel.sha256 && r.repository === rel.repository);
-    return row ? refusalArtifact(row) : null;
+    effect(() => {
+      if (this.actions.changes() > 0) untracked(() => void this.list.refresh());
+    });
   }
 
   protected repositoryLink(qualified: string): string[] {
@@ -358,29 +259,17 @@ export class SignatureRefusals {
 
   protected async act(r: SignatureRefusal): Promise<void> {
     this.actionError.set(null);
-    if (r.release) {
-      await this.withdrawRelease({ repository: r.repository, sha256: r.sha256 }, refusalArtifact(r));
+    if (!r.release) {
+      await this.actions.release({ repository: r.repository, sha256: r.sha256, artifact: refusalArtifact(r), reason: r.reason });
       return;
     }
-    const done = await this.actions.release({ repository: r.repository, sha256: r.sha256, artifact: refusalArtifact(r), reason: r.reason });
-    if (done) await this.reloadAll();
-  }
-
-  protected async withdrawRelease(rel: Pick<SignatureRelease, 'repository' | 'sha256'>, name?: string): Promise<void> {
     this.busy.set(true);
-    this.actionError.set(null);
     try {
-      const artifact = name ?? this.releaseName(rel) ?? `sha256:${rel.sha256.slice(0, 16)}…`;
-      if (await this.actions.withdraw(rel.repository, rel.sha256, artifact)) await this.reloadAll();
+      await this.actions.withdraw(r.repository, r.sha256, refusalArtifact(r));
     } catch (e) {
       this.actionError.set(asApiError(e));
     } finally {
       this.busy.set(false);
     }
-  }
-
-  private async reloadAll(): Promise<void> {
-    if (this.releasesOpen()) this.releases.reload();
-    await this.list.reload();
   }
 }

@@ -732,6 +732,9 @@ func (s *Server) CreateSignatureBlock(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		in, err = blockInput(body)
 	}
+	if err == nil {
+		in.Withdraw, err = s.blockWithdrawals(r.Context(), sv, body)
+	}
 	var b signatures.BlockRecord
 	if err == nil {
 		b, err = sv.Store.CreateBlock(r.Context(), signatureActor(r), in)

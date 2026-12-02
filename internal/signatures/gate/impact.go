@@ -15,7 +15,9 @@ import (
 // The impact of a change of anchors, blocks or the switch before it is saved (signatures.md R-SIG-071, Q-SIG-90): how many artifacts of
 // repositories whose gate is on stop passing. It is the gate's own decision twice, under the snapshot of now and under the snapshot the
 // change would make, over the artifacts whose counting signatures the change can touch: whatever the gate subtracts at once (R-SIG-066),
-// the count subtracts the same way, and a release or another counting signature that still passes an artifact keeps it out of the count.
+// the count subtracts the same way, and another counting signature that still passes an artifact keeps it out of the count. A release
+// passes its artifact whatever the change does (R-SIG-070): such an artifact is not counted as refused, and is listed apart instead, so
+// that whoever blocks a stolen key sees what releases keep serving of it (Q-SIG-424).
 
 // The changes of an anchor (R-SIG-071).
 const (
@@ -64,24 +66,39 @@ type RepositoryImpact struct {
 	Artifacts int
 }
 
-// Impact is the answer: the artifacts that stop passing and in how many repositories, at most MaxImpactRepositories of them the most
-// first; Complete false when the candidates were cut at the limit (the counts are lower bounds); Upper when the change was counted as a
-// removal (a narrowed material, an upper bound).
-type Impact struct {
-	Artifacts    int
-	Repositories int
-	ByRepository []RepositoryImpact
-	Complete     bool
-	Upper        bool
+// Released is an artifact of the change's candidates that the change would refuse in a gated repository were it not for the repository's
+// release (R-SIG-070, Q-SIG-424).
+type Released struct {
+	RepoID  int64
+	Name    qname.Repo
+	Subject [32]byte
 }
 
-// MaxImpactRepositories is the most repositories an impact names.
-const MaxImpactRepositories = 20
+// Impact is the answer: the artifacts that stop passing and in how many repositories, at most MaxImpactRepositories of them the most
+// first; Released the artifacts a release keeps passing, at most MaxImpactReleases of them, the repository's name and the digest in
+// order, and ReleasedCount all of them; Complete false when the candidates were cut at the limit (the counts are lower bounds); Upper when
+// the change was counted as a removal (a narrowed material, an upper bound).
+type Impact struct {
+	Artifacts     int
+	Repositories  int
+	ByRepository  []RepositoryImpact
+	Released      []Released
+	ReleasedCount int
+	Complete      bool
+	Upper         bool
+}
+
+// MaxImpactRepositories is the most repositories an impact names; MaxImpactReleases the most releases it names, as many as a repository's
+// list of releases answers.
+const (
+	MaxImpactRepositories = 20
+	MaxImpactReleases     = 1000
+)
 
 // Impact counts what the change makes the gates of the repositories refuse (R-SIG-071). An anchor or a block the snapshot does not know
 // is no error here: the count is 0.
 func (g *Gate) Impact(ctx context.Context, ch Change, gated []Gated, limit int) (Impact, error) {
-	out := Impact{Complete: true, ByRepository: []RepositoryImpact{}}
+	out := Impact{Complete: true, ByRepository: []RepositoryImpact{}, Released: []Released{}}
 	if !g.Enabled() || len(gated) == 0 {
 		return out, nil
 	}
@@ -115,13 +132,16 @@ func (g *Gate) Impact(ctx context.Context, ch Change, gated []Gated, limit int) 
 		})
 	}
 	for _, vw := range views {
-		n, err := g.lost(ctx, vw, before, after, cands)
+		n, released, err := g.lost(ctx, vw, before, after, cands)
 		if err != nil {
 			return out, err
 		}
 		if n > 0 {
 			out.Artifacts += n
 			out.ByRepository = append(out.ByRepository, RepositoryImpact{Name: vw.repo.Name, Artifacts: n})
+		}
+		for _, s := range released {
+			out.Released = append(out.Released, Released{RepoID: vw.repo.ID, Name: vw.repo.Name, Subject: s})
 		}
 	}
 	out.Repositories = len(out.ByRepository)
@@ -131,11 +151,20 @@ func (g *Gate) Impact(ctx context.Context, ch Change, gated []Gated, limit int) 
 	if len(out.ByRepository) > MaxImpactRepositories {
 		out.ByRepository = out.ByRepository[:MaxImpactRepositories]
 	}
+	slices.SortFunc(out.Released, func(a, b Released) int {
+		return cmp.Or(cmp.Compare(a.Name.String(), b.Name.String()), slices.Compare(a.Subject[:], b.Subject[:]))
+	})
+	out.ReleasedCount = len(out.Released)
+	if len(out.Released) > MaxImpactReleases {
+		out.Released = out.Released[:MaxImpactReleases]
+	}
 	return out, nil
 }
 
-// lost counts the candidates of one gate's view that pass under before and not under after, and that no release of the repository passes.
-func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands []Candidate) (int, error) {
+// lost judges the candidates of one gate's view: it counts those that pass under before and not under after and that no release of the
+// repository passes, and answers apart those that do not pass under after and that a release passes, whether or not they passed before:
+// an artifact released while its signer was unknown is the case a block of a stolen key must show (H-1223).
+func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands []Candidate) (int, [][32]byte, error) {
 	var subjects [][32]byte
 	for _, c := range cands {
 		if slices.Contains(vw.repoIDs, c.RepoID) {
@@ -144,11 +173,11 @@ func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands
 	}
 	subjects = unique(subjects)
 	if len(subjects) == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 	rows, _, err := g.read(ctx, view{repo: vw.repo, repoIDs: vw.repoIDs}, subjects)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	bySubject := map[[32]byte][]Row{}
 	for _, r := range rows {
@@ -158,24 +187,89 @@ func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands
 	if !vw.any {
 		chosenBefore, chosenAfter = before.Chosen(vw.chosen, vw.repo.ProjectID), after.Chosen(vw.chosen, vw.repo.ProjectID)
 	}
-	var gone [][32]byte
+	var refused [][32]byte
+	gone := map[[32]byte]bool{}
 	for _, s := range subjects {
 		ds := [][32]byte{s}
-		if Judge(before, chosenBefore, ds, bySubject[s], nil, false).Outcome != Pass {
+		if Judge(after, chosenAfter, ds, bySubject[s], nil, false).Outcome == Pass {
 			continue
 		}
-		if Judge(after, chosenAfter, ds, bySubject[s], nil, false).Outcome != Pass {
-			gone = append(gone, s)
+		refused = append(refused, s)
+		if Judge(before, chosenBefore, ds, bySubject[s], nil, false).Outcome == Pass {
+			gone[s] = true
 		}
 	}
-	if len(gone) == 0 {
-		return 0, nil
+	if len(refused) == 0 {
+		return 0, nil, nil
 	}
-	released, err := g.o.Store.GateReleased(ctx, vw.repo.ID, gone)
+	released, err := g.o.Store.GateReleased(ctx, vw.repo.ID, refused)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return len(gone) - len(released), nil
+	n := len(gone)
+	var kept [][32]byte
+	for _, s := range refused {
+		if !released[s] {
+			continue
+		}
+		kept = append(kept, s)
+		if gone[s] {
+			n--
+		}
+	}
+	return n, kept, nil
+}
+
+// SignedBy answers, per repository of the views, the artifacts its gate reads a counting signature of for the change's signer: a block's
+// key, fingerprint, serial or identity, or an anchor's trust (the candidates of an impact, without the judgement); complete is false when
+// the candidates were cut at the limit. The installation's list of releases filters by it (Q-SIG-424).
+func (g *Gate) SignedBy(ctx context.Context, ch Change, views []Gated, limit int) (map[int64]map[[32]byte]bool, bool, error) {
+	out := map[int64]map[[32]byte]bool{}
+	var q ImpactQuery
+	switch {
+	case ch.Block != nil && ch.Block.Kind == signatures.BlockIdentity:
+		q.Identity = true
+	case ch.Block != nil:
+		q.KeyIDs = keyForms(ch.Block.Value)
+	case ch.Anchor != 0:
+		q.AnchorIDs = []int64{ch.Anchor}
+	default:
+		return out, true, nil
+	}
+	vws := make([]view, len(views))
+	var all []int64
+	for i, gr := range views {
+		vws[i] = viewOf(gr.Repo, gr.Members)
+		all = append(all, vws[i].repoIDs...)
+	}
+	slices.Sort(all)
+	all = slices.Compact(all)
+	if len(all) == 0 {
+		return out, true, nil
+	}
+	cands, err := g.o.Store.GateImpact(ctx, q, all, limit+1)
+	if err != nil {
+		return out, false, err
+	}
+	complete := len(cands) <= limit
+	if !complete {
+		cands = cands[:limit]
+	}
+	for _, c := range cands {
+		if q.Identity && !signatures.BlockMatches(ch.Block.Kind, ch.Block.Value, ch.Block.Issuer, nil, c.OIDCIssuer, c.Identity) {
+			continue
+		}
+		for _, vw := range vws {
+			if !slices.Contains(vw.repoIDs, c.RepoID) {
+				continue
+			}
+			if out[vw.repo.ID] == nil {
+				out[vw.repo.ID] = map[[32]byte]bool{}
+			}
+			out[vw.repo.ID][c.Subject] = true
+		}
+	}
+	return out, complete, nil
 }
 
 // with answers the snapshot the change makes, the query of its candidates, and whether the count is an upper bound. The block's epoch is

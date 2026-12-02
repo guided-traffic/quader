@@ -632,6 +632,7 @@ The operations of the delivery by signed links of the object store ([docs/develo
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases` | `listSignatureReleases` | authenticated; the releases of the repository's signature gate |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases` | `createSignatureRelease` | `vulnerabilities:triage`; release an artifact the repository's signature gate does not pass |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases/{sha256}` | `deleteSignatureRelease` | `vulnerabilities:triage`; withdraw a release of the repository's signature gate |
+| `GET /api/v1/signatures/releases` | `listAllSignatureReleases` | authenticated; list the releases of every repository's signature gate |
 | `GET /api/v1/signatures/refusals` | `listSignatureRefusals` | authenticated; list the downloads the repositories' signature gates refused |
 | `POST /api/v1/signatures/impact` | `countSignatureImpact` | `security-settings:write` or an Owner of any project; count what a change of anchors, blocks or the switch makes the signature gates refuse |
 | `GET /api/v1/signing/identity` | `getSigningIdentity` | `settings:read`; read Quader's signing identity |

@@ -173,11 +173,18 @@ func (s *Server) CountSignatureImpact(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		imp, err = sv.Gate.Impact(ctx, ch, gated, sv.PreviewLimit)
 	}
+	var released []gen.SignatureRelease
+	if err == nil {
+		released, err = s.impactReleased(ctx, sv, imp)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := gen.SignatureImpact{Artifacts: imp.Artifacts, Repositories: imp.Repositories, Complete: imp.Complete, Bound: gen.SignatureImpactBound("exact")}
+	out := gen.SignatureImpact{
+		Artifacts: imp.Artifacts, Repositories: imp.Repositories, Complete: imp.Complete, Bound: gen.SignatureImpactBound("exact"),
+		Released: released, ReleasedCount: imp.ReleasedCount,
+	}
 	if imp.Upper {
 		out.Bound = gen.SignatureImpactBound("upper")
 	}

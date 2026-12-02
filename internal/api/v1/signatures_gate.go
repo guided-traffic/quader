@@ -29,8 +29,8 @@ import (
 
 // SignatureGateStore is what the operations of the gate need of the store beyond SignatureStore.
 type SignatureGateStore interface {
-	// Releases answers the releases of the repositories, newest first, at most limit; subject narrows to one artifact.
-	Releases(ctx context.Context, repoIDs []int64, subject *[32]byte, limit int) ([]signatures.GateRelease, error)
+	// Releases answers the releases of the repositories, newest first, at most limit; subjects narrow to those artifacts (none: every one).
+	Releases(ctx context.Context, repoIDs []int64, subjects [][32]byte, limit int) ([]signatures.GateRelease, error)
 	// Release grants a release (Conflict already_released when one passes the artifact) and records signature.release.granted.
 	Release(ctx context.Context, actor audit.Actor, in signatures.GateReleaseInput) (signatures.GateRelease, error)
 	// Withdraw withdraws a release (NotFound when none) and records signature.release.withdrawn, journaled.
@@ -237,17 +237,22 @@ func (s *Server) ListSignatureReleases(w http.ResponseWriter, r *http.Request, p
 	if err == nil {
 		rels, err = sv.GateStore.Releases(ctx, []int64{repo.NumericID()}, nil, maxReleasesListed)
 	}
+	held := make([]heldRelease, len(rels))
+	for i, rel := range rels {
+		held[i] = heldRelease{Repo: repo.Name, Release: rel}
+	}
+	var out gen.SignatureReleaseList
+	if err == nil {
+		out.Items, err = s.releaseReps(ctx, sv, held)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := gen.SignatureReleaseList{Items: make([]gen.SignatureRelease, 0, len(rels))}
-	for _, rel := range rels {
-		out.Items = append(out.Items, releaseRep(repo.Name, rel))
-	}
 	writeJSON(w, r, http.StatusOK, out)
 }
 
+// releaseRep is a release without the name of its artifact, which releaseReps adds.
 func releaseRep(repo qname.Repo, rel signatures.GateRelease) gen.SignatureRelease {
 	return gen.SignatureRelease{
 		Repository: repo.String(), Sha256: hex.EncodeToString(rel.Subject[:]), Reason: rel.Reason,
@@ -298,11 +303,15 @@ func (s *Server) CreateSignatureRelease(w http.ResponseWriter, r *http.Request, 
 			RepoID: repo.NumericID(), Repository: repo.Name.String(), Subject: d, Reason: body.Reason, RefusedReason: refused,
 		})
 	}
+	var reps []gen.SignatureRelease
+	if err == nil {
+		reps, err = s.releaseReps(ctx, sv, []heldRelease{{Repo: repo.Name, Release: rel}})
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, releaseRep(repo.Name, rel))
+	writeJSON(w, r, http.StatusCreated, reps[0])
 }
 
 // releasable decides whether the repository's gate passes the artifact (R-SIG-070): it judges the stored item with the digest as the gate
@@ -310,7 +319,7 @@ func (s *Server) CreateSignatureRelease(w http.ResponseWriter, r *http.Request, 
 // 404 when the repository (a virtual one: a member the caller reads) holds no item with the digest, 409 already_released when a release
 // passes it, 409 nothing_to_release when the gate passes it.
 func (s *Server) releasable(ctx context.Context, sv SignatureServices, repo repository.Repository, d blob.Digest) (string, error) {
-	have, err := sv.GateStore.Releases(ctx, []int64{repo.NumericID()}, (*[32]byte)(&d), 1)
+	have, err := sv.GateStore.Releases(ctx, []int64{repo.NumericID()}, [][32]byte{d}, 1)
 	if err != nil {
 		return "", err
 	}

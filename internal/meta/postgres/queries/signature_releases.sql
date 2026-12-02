@@ -20,13 +20,13 @@ DELETE FROM signature_releases WHERE repo_id = sqlc.arg(repo_id)::bigint AND sub
 
 -- name: SignatureReleases :many
 -- The releases of the repositories, newest first, with the name of the principal that granted each ("<kind>:<name>", empty when it is gone);
--- subject narrows to one artifact (empty: every one).
+-- subjects narrow to those artifacts (empty: every one).
 SELECT sr.repo_id, sr.subject_sha256, sr.reason, sr.refused_reason, COALESCE(sr.released_by::text, '')::text AS released_by,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS released_by_name, sr.released_at
   FROM signature_releases sr
   LEFT JOIN principal p ON p.id = sr.released_by
  WHERE sr.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
-   AND (octet_length(sqlc.arg(subject)::bytea) = 0 OR sr.subject_sha256 = sqlc.arg(subject)::bytea)
+   AND (cardinality(sqlc.arg(subjects)::bytea[]) = 0 OR sr.subject_sha256 = ANY(sqlc.arg(subjects)::bytea[]))
  ORDER BY sr.released_at DESC, sr.repo_id, sr.subject_sha256
  LIMIT sqlc.arg(max_rows)::int;
 
@@ -111,3 +111,43 @@ SELECT i.repo_id, i.path::text AS path
  WHERE i.blob_sha256 = sqlc.arg(blob)::bytea AND i.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
  ORDER BY i.repo_id, i.path
  LIMIT 1;
+
+-- name: SignatureReleaseHolders :many
+-- The repositories with a release (Q-SIG-424), whose readable ones scope the installation's list of releases.
+SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format
+  FROM signature_releases sr
+  JOIN repositories r ON r.id = sr.repo_id
+  JOIN project pr ON pr.id = r.project_id
+ ORDER BY pr.key, r.key;
+
+-- name: SignatureReleasePage :many
+-- One page of the installation's releases, the newest first (Q-SIG-424), within the repositories asked, one repository (repo_id, 0 none),
+-- the pairs of repository and artifact a filter by signer or anchor found (only_pairs; each "<repository id>:<hex digest>"), after the
+-- cursor (after_at, after_repo, after_subject).
+SELECT sr.repo_id, pr.key AS project_key, r.key AS repo_key, r.format, sr.subject_sha256, sr.reason, sr.refused_reason,
+       COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS released_by_name, sr.released_at
+  FROM signature_releases sr
+  JOIN repositories r ON r.id = sr.repo_id
+  JOIN project pr ON pr.id = r.project_id
+  LEFT JOIN principal p ON p.id = sr.released_by
+ WHERE sr.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
+   AND (sqlc.arg(repo_id)::bigint = 0 OR sr.repo_id = sqlc.arg(repo_id)::bigint)
+   AND (NOT sqlc.arg(only_pairs)::boolean
+        OR (sr.repo_id::text || ':' || encode(sr.subject_sha256, 'hex')) = ANY(sqlc.arg(pairs)::text[]))
+   AND (sqlc.arg(after_at)::text = ''
+        OR (sr.released_at, sr.repo_id, sr.subject_sha256)
+           < (NULLIF(sqlc.arg(after_at)::text, '')::timestamptz, sqlc.arg(after_repo)::bigint, sqlc.arg(after_subject)::bytea))
+ ORDER BY sr.released_at DESC, sr.repo_id DESC, sr.subject_sha256 DESC
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SignatureReleaseItems :many
+-- The live stored files that hold each released artifact in the repositories (Q-SIG-424: a release is named as the artifact's pages name
+-- it), at most 16 per artifact, through the index items_blob.
+SELECT x.repo_id, b.blob::bytea AS blob_sha256, x.path
+  FROM unnest(sqlc.arg(blobs)::bytea[]) AS b(blob)
+ CROSS JOIN LATERAL (
+       SELECT i.repo_id, i.path::text AS path
+         FROM items i
+        WHERE i.blob_sha256 = b.blob AND i.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+        ORDER BY i.repo_id, i.path
+        LIMIT 16) x;

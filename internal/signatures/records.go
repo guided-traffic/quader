@@ -126,6 +126,15 @@ type BlockInput struct {
 	Value  string
 	Issuer string
 	Reason string
+	// Withdraw are the releases the block's dialog listed and its author chose to withdraw in the same act (Q-SIG-424); none by default.
+	Withdraw []ReleaseRef
+}
+
+// ReleaseRef names one release: the repository by id and by name (the name for the audit event) and the artifact.
+type ReleaseRef struct {
+	RepoID     int64
+	Repository string
+	Subject    [32]byte
 }
 
 // ViewQuery asks for the signatures a reader sees of some subjects (R-SIG-004, R-SIG-034): those attached in the repositories named,
@@ -275,6 +284,25 @@ type GateReleaseInput struct {
 	Subject       [32]byte
 	Reason        string
 	RefusedReason string
+}
+
+// ReleasesQuery selects the installation's releases (Q-SIG-424), the newest first, within the repositories of the scope.
+type ReleasesQuery struct {
+	RepoIDs []int64
+	// RepoID filters one repository, 0 none; Only, when not nil, the artifacts per repository a filter by signer or anchor found.
+	RepoID int64
+	Only   map[int64]map[[32]byte]bool
+	// AfterAt, AfterRepo and AfterSubject are the cursor: the release, the repository and the artifact of the last row read.
+	AfterAt      time.Time
+	AfterRepo    int64
+	AfterSubject [32]byte
+	Limit        int
+}
+
+// ListedRelease is one release of the installation's list: its repository and the release.
+type ListedRelease struct {
+	Holder
+	Release GateRelease
 }
 
 // MaxReleaseReason is the longest reason of a release (R-SIG-070), as the malware gate's.

@@ -65,6 +65,19 @@ export interface SignatureRefusalFilters {
   readonly reason?: SignatureGateReason;
 }
 
+/**
+ * The filters of `GET /api/v1/signatures/releases` (Q-SIG-424); an absent member is no filter. A signer as a block names it (`signerKind`
+ * with `signer`, an identity's issuer optional) and an anchor's ID exclude each other.
+ */
+export interface SignatureReleaseFilters {
+  /** `<project>/<key>`. */
+  readonly repository?: string;
+  readonly signerKind?: SignatureBlockKind;
+  readonly signer?: string;
+  readonly signerIssuer?: string;
+  readonly anchor?: number;
+}
+
 /** The kinds of a finding in the order the screens list them (R-SIG-038). */
 export const SIGNATURE_FINDING_KINDS: readonly SignatureFindingKind[] = ['invalid', 'blocked'];
 /** The kinds of anchor in the order the form offers them (R-SIG-015). */
@@ -143,6 +156,8 @@ export abstract class SignaturesApi extends SignatureReads {
   abstract impact(change: SignatureImpactRequest): Promise<SignatureImpact>;
   /** `GET /api/v1/signatures/refusals`, the newest refusal first, in pages (R-SIG-073). */
   abstract refusals(filters: SignatureRefusalFilters): PageFetcher<SignatureRefusal>;
+  /** `GET /api/v1/signatures/releases`, the newest release first, in pages (Q-SIG-424): every repository's the caller reads. */
+  abstract allReleases(filters: SignatureReleaseFilters): PageFetcher<SignatureRelease>;
   /** `POST …/repositories/{repoKey}/signatures/releases`: releases one artifact for this repository's gate (R-SIG-070). */
   abstract release(repository: string, sha256: string, reason: string): Promise<SignatureRelease>;
   /** `DELETE …/repositories/{repoKey}/signatures/releases/{sha256}`: withdraws a release. */
@@ -239,6 +254,16 @@ export class HttpSignaturesApi extends SignaturesApi {
     return this.client.page<SignatureRefusal>(`${BASE}/refusals`, {
       repository: filters.repository || undefined,
       reason: filters.reason,
+    });
+  }
+
+  override allReleases(filters: SignatureReleaseFilters): PageFetcher<SignatureRelease> {
+    return this.client.page<SignatureRelease>(`${BASE}/releases`, {
+      repository: filters.repository || undefined,
+      signerKind: filters.signerKind,
+      signer: filters.signer || undefined,
+      signerIssuer: filters.signerIssuer || undefined,
+      anchor: filters.anchor === undefined ? undefined : String(filters.anchor),
     });
   }
 

@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"encoding/hex"
+	"maps"
+	"strconv"
 	"strings"
 	"time"
 
@@ -110,19 +112,15 @@ func (s *Store) GateImpact(ctx context.Context, iq gate.ImpactQuery, repoIDs []i
 	return out, err
 }
 
-// Releases answers the releases of the repositories, newest first, at most limit; subject narrows to one artifact.
-func (s *Store) Releases(ctx context.Context, repoIDs []int64, subject *[32]byte, limit int) ([]signatures.GateRelease, error) {
+// Releases answers the releases of the repositories, newest first, at most limit; subjects narrow to those artifacts (none: every one).
+func (s *Store) Releases(ctx context.Context, repoIDs []int64, subjects [][32]byte, limit int) ([]signatures.GateRelease, error) {
 	var out []signatures.GateRelease
 	if len(repoIDs) == 0 || limit <= 0 {
 		return out, nil
 	}
-	var one []byte
-	if subject != nil {
-		one = subject[:]
-	}
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
 		rs, err := qs.SignatureReleases(ctx, q.SignatureReleasesParams{
-			RepoIds: repoIDs, Subject: append([]byte{}, one...), MaxRows: int32(min(limit, 1<<20)), //nolint:gosec // bounded above
+			RepoIds: repoIDs, Subjects: digestsOf(subjects), MaxRows: int32(min(limit, 1<<20)), //nolint:gosec // bounded above
 		})
 		if err != nil {
 			return err
@@ -165,7 +163,7 @@ func (s *Store) Release(ctx context.Context, actor audit.Actor, in signatures.Ga
 	if err != nil {
 		return signatures.GateRelease{}, err
 	}
-	got, err := s.Releases(ctx, []int64{in.RepoID}, &in.Subject, 1)
+	got, err := s.Releases(ctx, []int64{in.RepoID}, [][32]byte{in.Subject}, 1)
 	if err != nil || len(got) == 0 {
 		return signatures.GateRelease{
 			RepoID: in.RepoID, Subject: in.Subject, Reason: in.Reason, RefusedReason: in.RefusedReason,
@@ -180,21 +178,114 @@ func (s *Store) Release(ctx context.Context, actor audit.Actor, in signatures.Ga
 // answers (R-SIG-075).
 func (s *Store) Withdraw(ctx context.Context, actor audit.Actor, repoID int64, repository string, subject [32]byte) error {
 	return s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
-		reasons, err := qs.SignatureReleaseDelete(ctx, q.SignatureReleaseDeleteParams{RepoID: repoID, Subject: subject[:]})
+		gone, err := s.withdraw(ctx, qs, tx, actor, signatures.ReleaseRef{RepoID: repoID, Repository: repository, Subject: subject}, nil)
+		if err == nil && !gone {
+			err = errs.E(errs.NotFound, errs.CodeNotFound, "No release passes this artifact in this repository.")
+		}
+		return err
+	})
+}
+
+// withdraw deletes one release in the transaction and records signature.release.withdrawn, with cause naming what withdrew it beside the
+// actor (a block, Q-SIG-424); gone is false when no release passed the artifact.
+func (s *Store) withdraw(ctx context.Context, qs *q.Queries, tx meta.Tx, actor audit.Actor, ref signatures.ReleaseRef, cause map[string]string) (bool, error) {
+	reasons, err := qs.SignatureReleaseDelete(ctx, q.SignatureReleaseDeleteParams{RepoID: ref.RepoID, Subject: ref.Subject[:]})
+	if err != nil || len(reasons) == 0 {
+		return false, err
+	}
+	sum := hex.EncodeToString(ref.Subject[:])
+	det := map[string]string{"repository": ref.Repository, "sha256": sum, "reason": reasons[0]}
+	maps.Copy(det, cause)
+	return true, s.o.Audit.RecordTx(ctx, tx, audit.Event{
+		Type: audit.EventSignatureReleaseWithdrawn, Actor: actor, Outcome: audit.Success,
+		Subject: audit.Subject{Kind: "blob", ID: sum}, Repository: ref.Repository, Project: projectOf(ref.Repository),
+		Journal: details(ReleaseWithdrawnEntry{RepoID: ref.RepoID, Repository: ref.Repository, SHA256: sum}),
+		Details: details(det),
+	})
+}
+
+// ReleaseHolders answers the repositories with a release, whose readable ones scope the installation's list (Q-SIG-424).
+func (s *Store) ReleaseHolders(ctx context.Context) ([]signatures.Holder, error) {
+	var out []signatures.Holder
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+		rs, err := qs.SignatureReleaseHolders(ctx)
 		if err != nil {
 			return err
 		}
-		if len(reasons) == 0 {
-			return errs.E(errs.NotFound, errs.CodeNotFound, "No release passes this artifact in this repository.")
+		out = out[:0]
+		for _, r := range rs {
+			out = append(out, signatures.Holder{RepoID: r.RepoID, ProjectKey: r.ProjectKey, RepoKey: r.RepoKey, Format: r.Format})
 		}
-		sum := hex.EncodeToString(subject[:])
-		return s.o.Audit.RecordTx(ctx, tx, audit.Event{
-			Type: audit.EventSignatureReleaseWithdrawn, Actor: actor, Outcome: audit.Success,
-			Subject: audit.Subject{Kind: "blob", ID: sum}, Repository: repository, Project: projectOf(repository),
-			Journal: details(ReleaseWithdrawnEntry{RepoID: repoID, Repository: repository, SHA256: sum}),
-			Details: details(map[string]string{"repository": repository, "sha256": sum, "reason": reasons[0]}),
-		})
+		return nil
 	})
+	return out, err
+}
+
+// ReleasePage answers one page of the installation's releases (Limit+1 rows when more follow, Q-SIG-424).
+func (s *Store) ReleasePage(ctx context.Context, rq signatures.ReleasesQuery) ([]signatures.ListedRelease, error) {
+	var out []signatures.ListedRelease
+	if len(rq.RepoIDs) == 0 || rq.Limit <= 0 {
+		return out, nil
+	}
+	after := ""
+	if !rq.AfterAt.IsZero() {
+		after = rq.AfterAt.UTC().Format(time.RFC3339Nano)
+	}
+	pairs := []string{}
+	for repo, subjects := range rq.Only {
+		for sub := range subjects {
+			pairs = append(pairs, strconv.FormatInt(repo, 10)+":"+hex.EncodeToString(sub[:]))
+		}
+	}
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+		rs, err := qs.SignatureReleasePage(ctx, q.SignatureReleasePageParams{
+			RepoIds: rq.RepoIDs, RepoID: rq.RepoID, OnlyPairs: rq.Only != nil, Pairs: pairs, AfterAt: after, AfterRepo: rq.AfterRepo,
+			AfterSubject: rq.AfterSubject[:], MaxRows: int32(min(rq.Limit, 1<<20)), //nolint:gosec // bounded above
+		})
+		if err != nil {
+			return err
+		}
+		out = out[:0]
+		for _, r := range rs {
+			out = append(out, signatures.ListedRelease{
+				Holder: signatures.Holder{RepoID: r.RepoID, ProjectKey: r.ProjectKey, RepoKey: r.RepoKey, Format: r.Format},
+				Release: signatures.GateRelease{
+					RepoID: r.RepoID, Subject: digest(r.SubjectSha256), Reason: r.Reason, RefusedReason: r.RefusedReason,
+					ReleasedByName: r.ReleasedByName, ReleasedAt: r.ReleasedAt.Time.UTC(),
+				},
+			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// ReleaseItems answers the item paths of the live stored files that hold each artifact in the repositories, at most 16 per artifact in the
+// order of repository and path: what names a release as its pages name the artifact (Q-SIG-424).
+func (s *Store) ReleaseItems(ctx context.Context, repoIDs []int64, subjects [][32]byte) (map[int64]map[[32]byte][]string, error) {
+	out := map[int64]map[[32]byte][]string{}
+	if len(repoIDs) == 0 || len(subjects) == 0 {
+		return out, nil
+	}
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+		rs, err := qs.SignatureReleaseItems(ctx, q.SignatureReleaseItemsParams{Blobs: digestsOf(subjects), RepoIds: repoIDs})
+		if err != nil {
+			return err
+		}
+		clear(out)
+		for _, r := range rs {
+			if len(r.BlobSha256) != 32 {
+				continue
+			}
+			if out[r.RepoID] == nil {
+				out[r.RepoID] = map[[32]byte][]string{}
+			}
+			d := [32]byte(r.BlobSha256)
+			out[r.RepoID][d] = append(out[r.RepoID][d], r.Path)
+		}
+		return nil
+	})
+	return out, err
 }
 
 // RefusalHolders answers the repositories with a refused download, whose readable ones scope the list (R-SIG-073).

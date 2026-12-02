@@ -113,11 +113,30 @@ func (f *fakeStore) GateImpact(_ context.Context, q ImpactQuery, repoIDs []int64
 	f.impactQueries = append(f.impactQueries, q)
 	var out []Candidate
 	for _, c := range f.candidates {
-		if slices.Contains(repoIDs, c.RepoID) && len(out) < limit {
+		if slices.Contains(repoIDs, c.RepoID) && f.named(q, c.Subject) && len(out) < limit {
 			out = append(out, c)
 		}
 	}
 	return out, nil
+}
+
+// named answers whether the query reads a candidate, as the store does by its trust row's anchors; a query of keys or identities reads
+// every candidate the test lists.
+func (f *fakeStore) named(q ImpactQuery, subject [32]byte) bool {
+	if len(q.AnchorIDs) == 0 {
+		return true
+	}
+	for _, r := range f.rows {
+		if r.Subject != subject {
+			continue
+		}
+		for _, a := range r.TrustAnchors {
+			if slices.Contains(q.AnchorIDs, a) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (f *fakeStore) set(rows ...Row) {

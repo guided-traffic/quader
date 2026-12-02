@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -70,7 +71,9 @@ const signedTrust = `SELECT count(*)::text FROM signature_trust t JOIN signature
 // OpenPGP key here). The refused downloads list one row per artifact with its count for an administrator and an auditor, none for a
 // caller without a grant, 401 anonymously; the items answer and the file's signatures answer carry refused and gate; the releases list
 // answers the auditor (R-SIG-073). The pusher of an image reads it in a gated OCI repository to sign it, its HEAD counted nowhere and its
-// GET once as a writer's read, a reader is refused with the image's name (R-SIG-064, Q-SIG-211, Q-SIG-213, Q-SIG-422). Integration, about 6 s, files and an image of a few bytes to a kilobyte.
+// GET once as a writer's read, a reader is refused with the image's name (R-SIG-064, Q-SIG-211, Q-SIG-213, Q-SIG-422). A block lists the
+// released artifacts of its signer apart and withdraws them only when asked; the installation's list of releases (R-SIG-071, Q-SIG-424,
+// blockReleases). Integration, about 8 s, files and an image of a few bytes to a kilobyte.
 func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 	e, u := newReleasesEnv(t)
 	k1, k2 := newReleaseKey(t), newReleaseKey(t)
@@ -260,6 +263,105 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 			t.Fatalf("the reader: %d %s", a.Status, a.Body)
 		}
 	})
+	t.Run("R-SIG-071 a block lists the released artifacts of its signer and withdraws them only when asked; the installation's list of releases", func(t *testing.T) {
+		blockReleases(t, e, u, k1, sha, download)
+	})
+}
+
+// blockReleases: r.bin of files-internal was released while its signer (the release key) was unknown, d.bin of files-second is signed by a
+// third key no anchor knows and released. The impact of a block lists each apart with its release and counts neither (Q-SIG-424); the
+// installation's list answers both to a reader of web and an auditor, none to a caller without a grant, and filters by repository, by a
+// signer and by an anchor. A block of the third key without a choice leaves d.bin's release passing it; a block of the release key that
+// names r.bin's release withdraws it in the same act, journaled with the block as its cause.
+func blockReleases(t *testing.T, e *trustEnv, u gateUsers, k1 releaseKey, sha func(string) string, download func(repo, path string) int) {
+	t.Helper()
+	k3 := newReleaseKey(t)
+	d := make([]byte, 1024)
+	d[0] = 6
+	e.put(e.tokRita, "web/files-second/tools/d.bin", d)
+	e.put(e.tokRita, "web/files-second/tools/d.bin.asc", k3.sign(t, d))
+	e.waitFor("the check of d.bin's signature", stateOf, "no_key", "files-second", "tools/d.bin")
+	dSum := e.st.Text(`SELECT encode(i.blob_sha256, 'hex') FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'files-second' AND i.path = 'tools/d.bin'`)
+	e.call("POST", "/api/v1/projects/web/repositories/files-second/signatures/releases", u.tokAuditor,
+		map[string]string{"sha256": dSum, "reason": "the vendor's third key"}, http.StatusCreated)
+
+	impact := func(fp string) map[string]any {
+		t.Helper()
+		return e.call("POST", "/api/v1/signatures/impact", e.tokRita, map[string]any{"block": map[string]string{"kind": "fingerprint", "value": fp}}, http.StatusOK).JSON(t)
+	}
+	released := func(imp map[string]any) []map[string]any {
+		t.Helper()
+		items, _ := imp["released"].([]any)
+		out := make([]map[string]any, len(items))
+		for i, it := range items {
+			out[i], _ = it.(map[string]any)
+		}
+		return out
+	}
+	if imp := impact(k3.fp); imp["artifacts"] != float64(0) || imp["releasedCount"] != float64(1) || len(released(imp)) != 1 ||
+		released(imp)[0]["sha256"] != dSum || released(imp)[0]["path"] != "tools/d.bin" || released(imp)[0]["refusedReason"] != "untrusted" {
+		t.Fatalf("the third key's impact: %v", imp)
+	}
+	imp := impact(k1.fp)
+	if rel := released(imp); imp["artifacts"] != float64(2) || len(rel) != 1 || rel[0]["repository"] != "web/files-internal" || rel[0]["sha256"] != sha("tools/r.bin") ||
+		rel[0]["reason"] != "confirmed with the vendor" || rel[0]["releasedBy"] == nil {
+		t.Fatalf("the release key's impact: %v", imp)
+	}
+
+	list := func(token, query string, want int) []map[string]any {
+		t.Helper()
+		var page struct{ Items []map[string]any }
+		if err := json.Unmarshal(e.call("GET", "/api/v1/signatures/releases"+query, token, nil, want).Body, &page); err != nil && want == http.StatusOK {
+			t.Fatal(err)
+		}
+		return page.Items
+	}
+	anchor := e.st.Number(`SELECT id FROM signature_anchors WHERE key = 'release-key'`)
+	for _, c := range []struct {
+		who, token, query string
+		want              []string
+	}{
+		{"an auditor", u.tokAuditor, "", []string{dSum, sha("tools/r.bin")}},
+		{"a reader of web", u.tokRex, "", []string{dSum, sha("tools/r.bin")}},
+		{"a caller without a grant", e.tokDave, "", nil},
+		{"one repository", u.tokAuditor, "?repository=web/files-second", []string{dSum}},
+		{"the release key", u.tokAuditor, "?signerKind=fingerprint&signer=" + k1.fp, []string{sha("tools/r.bin")}},
+		{"the third key", u.tokAuditor, "?signerKind=fingerprint&signer=" + k3.fp, []string{dSum}},
+		{"the release key's anchor", u.tokAuditor, "?anchor=" + strconv.FormatInt(anchor, 10), []string{sha("tools/r.bin")}},
+	} {
+		got := list(c.token, c.query, http.StatusOK)
+		var sums []string
+		for _, it := range got {
+			sums = append(sums, it["sha256"].(string))
+		}
+		if strings.Join(sums, ",") != strings.Join(c.want, ",") {
+			t.Errorf("%s: %v, want %v", c.who, sums, c.want)
+		}
+	}
+	list(u.tokAuditor, "?signer=x", http.StatusBadRequest)
+	list("", "", http.StatusUnauthorized)
+
+	e.call("POST", "/api/v1/signatures/blocks", e.tokRita, map[string]any{"kind": "fingerprint", "value": k3.fp, "reason": "the third key leaked"}, http.StatusCreated)
+	if download("files-second", "tools/d.bin") != http.StatusOK {
+		t.Fatal("a block without the choice withdrew the release")
+	}
+	blk := e.call("POST", "/api/v1/signatures/blocks", e.tokRita, map[string]any{
+		"kind": "fingerprint", "value": k1.fp, "reason": "the release key was stolen",
+		"withdrawReleases": []map[string]string{{"repository": "web/files-internal", "sha256": sha("tools/r.bin")}},
+	}, http.StatusCreated).JSON(t)
+	if got := list(u.tokAuditor, "", http.StatusOK); len(got) != 1 || got[0]["sha256"] != dSum {
+		t.Fatalf("after the block that withdrew r.bin's release: %v", got)
+	}
+	if download("files-internal", "tools/r.bin") != http.StatusForbidden {
+		t.Fatal("r.bin is served after its release was withdrawn with the block")
+	}
+	cause := e.st.Text(`SELECT details->>'cause' || ' ' || (details->>'block') FROM audit_event WHERE action = 'signature.release.withdrawn' AND details->>'sha256' = $1`, sha("tools/r.bin"))
+	if want := "signature.signer.blocked " + strconv.FormatFloat(blk["id"].(float64), 'f', 0, 64); cause != want {
+		t.Fatalf("the withdrawal's cause: %q, want %q", cause, want)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'signature.release.withdrawn' AND entry->>'repository' = 'web/files-internal'`); n != 2 {
+		t.Fatalf("%d journal entries of withdrawals in files-internal, want 2", n)
+	}
 }
 
 func sha256Of(b []byte) []byte { d := sha256.Sum256(b); return d[:] }

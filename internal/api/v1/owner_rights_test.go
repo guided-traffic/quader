@@ -155,6 +155,7 @@ var ownerRightsReads = map[string]string{
 	"listSignatureFindings":       "the invalid and blocked signatures the read scope of the decision point admits for the subject, scope included, file by file (malwareScopeOf, R-SIG-038)",
 	"listSignatureRefusals":       "the refused downloads the read scope of the decision point admits for the subject, scope included, path by path (malwareScopeOf, R-SIG-073)",
 	"listSignatureReleases":       "the releases of a repository the subject reads, decided by the read scope of the decision point (requireGateRead, R-SIG-070)",
+	"listAllSignatureReleases":    "the releases of the repositories the read scope of the decision point admits for the subject, scope included (malwareScopeOf, Q-SIG-424)",
 	"getVisibilityChoices": "the installation's default and restricted levels and whether the presenting credential holds " +
 		"security-settings:write through the decision point, scope included (R-API-076); nothing of the owner's account",
 }

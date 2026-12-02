@@ -46,15 +46,15 @@ anchors.
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
 A version still being checked makes the client wait and then retry. Whoever may push to the repository can read an unsigned image, so
 that a signing tool can sign it there; each such read is audited. A holder of `vulnerabilities:triage` can **Release for this repository**
-with a reason; the release can be withdrawn and survives a later block of the signer. A project Owner cannot release.
+with a reason; the release holds until it is withdrawn, also when its signer is blocked later. A project Owner cannot release.
 
 ## Under Security audit
 
 **Who:** holders of `content:metadata-read` (auditor, admin)
 
-**Security audit › Signatures** lists the **Refused downloads**, one row per repository and artifact with the reason and how often, each
-with **Release for this repository**; the closed **Releases** lists one repository's releases. Below follow every invalid signature and
-every signature of a blocked signer, with the artifact, the claimed signer and the repositories that hold it.
+**Security audit › Signatures** lists the **Refused downloads** per repository and artifact, each with **Release for this repository**.
+The closed **Releases** lists every release you may read, by repository and signer. Below follow the invalid signatures and those of
+blocked signers.
 
 ## Quader's receipt attestation
 
@@ -104,8 +104,8 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default) lets each Owner add anchors under the project's **Settings ›
 Trust anchors**. They only add, for that project's repositories. **Block signer** (a fingerprint, issuer and serial, key ID or Sigstore
-identity, with a reason) turns every signature of that signer into **Signed · signer not trusted** at once; review the repositories'
-releases then. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
+identity, with a reason) turns every signature of that signer into **Signed · signer not trusted** at once. Tick **Withdraw these
+releases** to withdraw the releases of its artifacts too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
 
 ## Signing identity
 

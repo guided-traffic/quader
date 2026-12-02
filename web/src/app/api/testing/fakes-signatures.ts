@@ -20,6 +20,7 @@ import {
   SignatureRefusal,
   SignatureRefusalFilters,
   SignatureRelease,
+  SignatureReleaseFilters,
   SignatureRepositoryReport,
   SignatureSettings,
   SignatureVersionReport,
@@ -301,6 +302,10 @@ export function signatureRelease(over: Partial<SignatureRelease> = {}): Signatur
     refusedReason: 'missing',
     releasedBy: 'user:noor',
     releasedAt: '2026-11-21T09:50:00Z',
+    format: 'generic',
+    path: 'tools/hotfix-2.4.1.tar.gz',
+    package: null,
+    version: null,
     ...over,
   };
 }
@@ -322,12 +327,13 @@ export class FakeSignaturesApi extends SignaturesApi {
   failure: ApiError | null = null;
   /** The preview's answer, or a refusal of it (`409 signatures_not_enabled`, `422 not_applicable`). */
   previewAnswer: SignatureGatePreview | ApiError = gatePreview();
-  impactAnswer: SignatureImpact = { artifacts: 0, repositories: 0, complete: true, bound: 'exact', byRepository: [] };
+  impactAnswer: SignatureImpact = { artifacts: 0, repositories: 0, complete: true, bound: 'exact', byRepository: [], released: [], releasedCount: 0 };
   refusalList: SignatureRefusal[] = [];
   releaseList: Record<string, SignatureRelease[]> = {};
   readonly calls: { op: string; body?: unknown }[] = [];
   readonly findQueries: SignatureFindingFilters[] = [];
   readonly refusalQueries: SignatureRefusalFilters[] = [];
+  readonly releaseQueries: SignatureReleaseFilters[] = [];
   private nextId = 100;
 
   private fail(): void {
@@ -471,6 +477,22 @@ export class FakeSignaturesApi extends SignaturesApi {
       const all = this.refusalList.filter(
         (r) => (!filters.repository || r.repository === filters.repository) && (!filters.reason || r.reason === filters.reason),
       );
+      const start = cursor === null ? 0 : Number(cursor);
+      return { items: structuredClone(all.slice(start, start + limit)), nextCursor: start + limit < all.length ? String(start + limit) : null };
+    };
+  }
+
+  /** Every repository's releases, newest first; a filter by signer or anchor answers the releases of `signedBy` under its key. */
+  signedBy: Record<string, readonly string[]> = {};
+
+  override allReleases(filters: SignatureReleaseFilters): PageFetcher<SignatureRelease> {
+    this.releaseQueries.push(filters);
+    return async (cursor, limit): Promise<Page<SignatureRelease>> => {
+      const by = filters.anchor !== undefined ? `anchor:${filters.anchor}` : filters.signer ? `${filters.signerKind}:${filters.signer}` : null;
+      const all = Object.values(this.releaseList)
+        .flat()
+        .filter((r) => (!filters.repository || r.repository === filters.repository) && (by === null || (this.signedBy[by] ?? []).includes(r.sha256)))
+        .sort((a, b) => b.releasedAt.localeCompare(a.releasedAt));
       const start = cursor === null ? 0 : Number(cursor);
       return { items: structuredClone(all.slice(start, start + limit)), nextCursor: start + limit < all.length ? String(start + limit) : null };
     };

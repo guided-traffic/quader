@@ -15769,6 +15769,13 @@ type NewSignatureBlock struct {
 	Kind   SignatureBlockKind `json:"kind"`
 	Reason string             `json:"reason"`
 	Value  string             `json:"value"`
+
+	// WithdrawReleases The releases to withdraw with the block (Q-SIG-424); none by default.
+	WithdrawReleases *[]struct {
+		// Repository `<project>/<key>`.
+		Repository string `json:"repository"`
+		Sha256     string `json:"sha256"`
+	} `json:"withdrawReleases,omitempty"`
 }
 
 // NewTechnicalToken The technical token and the request of its first secret, with the rules of R-AUTH-026 and R-AUTH-027.
@@ -19415,7 +19422,7 @@ type SignatureGateView struct {
 // SignatureGateViewDecision defines model for SignatureGateView.Decision.
 type SignatureGateViewDecision string
 
-// SignatureImpact What a change makes the gates refuse (R-SIG-071).
+// SignatureImpact What a change makes the gates refuse (R-SIG-071), and what releases keep passing (Q-SIG-424).
 type SignatureImpact struct {
 	Artifacts int `json:"artifacts"`
 
@@ -19427,8 +19434,15 @@ type SignatureImpact struct {
 	} `json:"byRepository"`
 
 	// Complete False when the candidates were cut at `signatures.gate.preview_limit`; the counts are then lower bounds.
-	Complete     bool `json:"complete"`
-	Repositories int  `json:"repositories"`
+	Complete bool `json:"complete"`
+
+	// Released The artifacts the change would refuse in a gated repository were it not for the repository's release, by repository and
+	// digest, in the repositories the caller reads; not counted in `artifacts`.
+	Released []SignatureRelease `json:"released"`
+
+	// ReleasedCount All such artifacts, in repositories the caller does not read too.
+	ReleasedCount int `json:"releasedCount"`
+	Repositories  int `json:"repositories"`
 }
 
 // SignatureImpactBound `upper` for a change of material, counted as a removal.
@@ -19628,9 +19642,14 @@ type SignatureRefusalRelease struct {
 	ReleasedBy *string   `json:"releasedBy"`
 }
 
-// SignatureRelease A release of one artifact for one repository's gate (R-SIG-070).
+// SignatureRelease A release of one artifact for one repository's gate (R-SIG-070), with the artifact named as its pages name it (Q-SIG-424): the
+// path of a stored file that holds its bytes (for an image, a tag that points at its manifest where one does), with the package and
+// version the format gives that path; all three null when the repository (for a virtual one, its members) holds no such file.
 type SignatureRelease struct {
-	Reason string `json:"reason"`
+	Format  string  `json:"format"`
+	Package *string `json:"package"`
+	Path    *string `json:"path"`
+	Reason  string  `json:"reason"`
 
 	// RefusedReason A reason of the gate (R-SIG-068), or `pending` while a check or a fetch of the artifact's signatures is due.
 	RefusedReason SignatureGateRefusedReason `json:"refusedReason"`
@@ -19640,11 +19659,18 @@ type SignatureRelease struct {
 	ReleasedBy *string `json:"releasedBy"`
 	Repository string  `json:"repository"`
 	Sha256     string  `json:"sha256"`
+	Version    *string `json:"version"`
 }
 
 // SignatureReleaseList defines model for SignatureReleaseList.
 type SignatureReleaseList struct {
 	Items []SignatureRelease `json:"items"`
+}
+
+// SignatureReleasePage defines model for SignatureReleasePage.
+type SignatureReleasePage struct {
+	Items      []SignatureRelease `json:"items"`
+	NextCursor *string            `json:"nextCursor"`
 }
 
 // SignatureReleaseRequest defines model for SignatureReleaseRequest.
@@ -25526,6 +25552,30 @@ type ListSignatureRefusalsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListAllSignatureReleasesParams defines parameters for ListAllSignatureReleases.
+type ListAllSignatureReleasesParams struct {
+	// Repository A repository name `<project>/<key>`.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// SignerKind The kind of a signer, with `signer`.
+	SignerKind *SignatureBlockKind `form:"signerKind,omitempty" json:"signerKind,omitempty"`
+
+	// Signer A signer as a block's value names it, with `signerKind`.
+	Signer *string `form:"signer,omitempty" json:"signer,omitempty"`
+
+	// SignerIssuer The OIDC issuer of an identity; any issuer without it.
+	SignerIssuer *string `form:"signerIssuer,omitempty" json:"signerIssuer,omitempty"`
+
+	// Anchor An anchor's ID.
+	Anchor *int64 `form:"anchor,omitempty" json:"anchor,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // UpdateSignatureSettingsParams defines parameters for UpdateSignatureSettings.
 type UpdateSignatureSettingsParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
@@ -28380,6 +28430,9 @@ type ServerInterface interface {
 	// ListSignatureRefusals List the downloads the repositories' signature gates refused
 	// (GET /api/v1/signatures/refusals)
 	ListSignatureRefusals(w http.ResponseWriter, r *http.Request, params ListSignatureRefusalsParams)
+	// ListAllSignatureReleases List the releases of every repository's signature gate
+	// (GET /api/v1/signatures/releases)
+	ListAllSignatureReleases(w http.ResponseWriter, r *http.Request, params ListAllSignatureReleasesParams)
 	// GetSignatureSettings Read the switch for project trust anchors and the state of the signatures
 	// (GET /api/v1/signatures/settings)
 	GetSignatureSettings(w http.ResponseWriter, r *http.Request)
@@ -46299,6 +46352,117 @@ func (siw *ServerInterfaceWrapper) ListSignatureRefusals(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListAllSignatureReleases operation middleware
+func (siw *ServerInterfaceWrapper) ListAllSignatureReleases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAllSignatureReleasesParams
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "signerKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "signerKind", r.URL.Query(), &params.SignerKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "signerKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "signerKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "signer" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "signer", r.URL.Query(), &params.Signer, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "signer"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "signer", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "signerIssuer" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "signerIssuer", r.URL.Query(), &params.SignerIssuer, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "signerIssuer"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "signerIssuer", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "anchor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "anchor", r.URL.Query(), &params.Anchor, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "anchor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "anchor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAllSignatureReleases(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSignatureSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetSignatureSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -50839,6 +51003,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases", wrapper.ListSignatureReleases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases", wrapper.CreateSignatureRelease)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases/{sha256}", wrapper.DeleteSignatureRelease)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/signatures/releases", wrapper.ListAllSignatureReleases)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/signatures/refusals", wrapper.ListSignatureRefusals)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/signatures/impact", wrapper.CountSignatureImpact)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/signing/identity", wrapper.RemoveSigningIdentity)

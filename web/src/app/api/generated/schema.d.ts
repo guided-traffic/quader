@@ -6853,7 +6853,12 @@ export interface paths {
          *     `<issuer DN>|<serial>`), `keyid` (npm's or a raw key's, or the SHA-256 of a raw key) or `identity` (a Sigstore `issuer`, required,
          *     and an identity pattern in `value`, matched anchored), with a `reason` of 1 to 1000 characters; only an identity names an
          *     `issuer`. Its signatures read **Signed · signer not trusted** once the trust job reached them. `409 block_exists` for a block of
-         *     the same signer. Records `signature.signer.blocked` with the journal flag (Q-SIG-42).
+         *     the same signer. Records `signature.signer.blocked` with the journal flag (Q-SIG-42). A block withdraws no release by itself:
+         *     `withdrawReleases` names the releases its author chose to withdraw in the same act (the ones the impact lists, Q-SIG-424), each
+         *     withdrawn in the block's transaction and recorded as `signature.release.withdrawn` with `cause` and `block`; one withdrawn
+         *     meanwhile is skipped. Each needs the withdrawal's own right (R-SIG-070: `vulnerabilities:triage` with `read` on the repository
+         *     or `content:metadata-read`): `403` without the capability, `404` for a repository the caller does not read; then nothing is
+         *     saved.
          */
         post: operations["createSignatureBlock"];
         delete?: never;
@@ -7011,6 +7016,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signatures/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the releases of every repository's signature gate
+         * @description The releases of every repository (R-SIG-070, Q-SIG-424), the newest first, each with its artifact named as its pages name it.
+         *     A holder of `content:metadata-read` sees every release; a caller with `read` on some repositories sees the releases of those.
+         *     Filters: `repository` (`<project>/<key>`); a signer as a block names it (`signerKind` with `signer`, and for an identity
+         *     optionally `signerIssuer`), or `anchor` (an anchor's ID), each the releases of artifacts with a counting signature of that
+         *     signer or a trust of that anchor in the repository's view, read over at most `signatures.gate.preview_limit` signatures; a
+         *     signer and an anchor exclude each other. Cursor paging (R-API-010).
+         */
+        get: operations["listAllSignatureReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signatures/refusals": {
         parameters: {
             query?: never;
@@ -7051,7 +7081,10 @@ export interface paths {
          *     how many artifacts of repositories whose gate is on would stop passing, with the repositories, the most first, at most 20. It
          *     counts the artifacts attached in gated repositories whose counting signatures the change touches (an anchor's through the index
          *     `signature_trust_anchors`, a key's through `signatures_keys`), judged by the gate under the anchors and blocks of now and under
-         *     those the change would make; another counting signature or a release that still passes an artifact keeps it out. At most
+         *     those the change would make; another counting signature that still passes an artifact keeps it out. An artifact a release
+         *     passes is not counted: `released` lists it apart, whether it passed before or was released while its signer was unknown
+         *     (Q-SIG-424), at most 1,000, and only in repositories the caller reads (`read` or `content:metadata-read`); `releasedCount`
+         *     counts every one. At most
          *     `signatures.gate.preview_limit` candidates: beyond, `complete` is false and the counts are lower bounds. A change of material is
          *     counted as a removal, an upper bound (`bound: upper`). Exactly one of `anchor`, `block` and `projectAnchors` (which must be
          *     false). Needs the change's own right: `security-settings:write`, or for an anchor of a project that project's Owner. `404` for
@@ -18092,6 +18125,12 @@ export interface components {
             /** @description The OIDC issuer of an identity block; no other kind names one. */
             issuer?: string;
             reason: string;
+            /** @description The releases to withdraw with the block (Q-SIG-424); none by default. */
+            withdrawReleases?: {
+                /** @description `<project>/<key>`. */
+                repository: string;
+                sha256: string;
+            }[];
         };
         /** @enum {string} */
         SignatureFindingKind: "invalid" | "blocked";
@@ -18209,9 +18248,17 @@ export interface components {
             sha256: string;
             reason: string;
         };
-        /** @description A release of one artifact for one repository's gate (R-SIG-070). */
+        /**
+         * @description A release of one artifact for one repository's gate (R-SIG-070), with the artifact named as its pages name it (Q-SIG-424): the
+         *     path of a stored file that holds its bytes (for an image, a tag that points at its manifest where one does), with the package and
+         *     version the format gives that path; all three null when the repository (for a virtual one, its members) holds no such file.
+         */
         SignatureRelease: {
             repository: string;
+            format: string;
+            path: string | null;
+            package: string | null;
+            version: string | null;
             sha256: string;
             reason: string;
             refusedReason: components["schemas"]["SignatureGateRefusedReason"];
@@ -18222,6 +18269,10 @@ export interface components {
         };
         SignatureReleaseList: {
             items: components["schemas"]["SignatureRelease"][];
+        };
+        SignatureReleasePage: {
+            items: components["schemas"]["SignatureRelease"][];
+            nextCursor: string | null;
         };
         /** @description A download a repository's gate refused (R-SIG-073), one entry per repository and artifact. */
         SignatureRefusal: {
@@ -18268,7 +18319,7 @@ export interface components {
             /** @description Only false, the switch for project Owners turned off. */
             projectAnchors?: boolean;
         };
-        /** @description What a change makes the gates refuse (R-SIG-071). */
+        /** @description What a change makes the gates refuse (R-SIG-071), and what releases keep passing (Q-SIG-424). */
         SignatureImpact: {
             artifacts: number;
             repositories: number;
@@ -18283,6 +18334,13 @@ export interface components {
                 repository: string;
                 artifacts: number;
             }[];
+            /**
+             * @description The artifacts the change would refuse in a gated repository were it not for the repository's release, by repository and
+             *     digest, in the repositories the caller reads; not counted in `artifacts`.
+             */
+            released: components["schemas"]["SignatureRelease"][];
+            /** @description All such artifacts, in repositories the caller does not read too. */
+            releasedCount: number;
         };
         /** @description The vector the severity was scored from (R-VULN-007); Quader never mixes versions in one value. */
         VulnerabilityCvss: {
@@ -36126,6 +36184,47 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listAllSignatureReleases: {
+        parameters: {
+            query?: {
+                /** @description A repository name `<project>/<key>`. */
+                repository?: string;
+                /** @description The kind of a signer, with `signer`. */
+                signerKind?: components["schemas"]["SignatureBlockKind"];
+                /** @description A signer as a block's value names it, with `signerKind`. */
+                signer?: string;
+                /** @description The OIDC issuer of an identity; any issuer without it. */
+                signerIssuer?: string;
+                /** @description An anchor's ID. */
+                anchor?: number;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of releases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureReleasePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listSignatureRefusals: {
         parameters: {
             query?: {
@@ -36205,7 +36304,22 @@ export interface operations {
                      *           "repository": "web/npm-all",
                      *           "artifacts": 3
                      *         }
-                     *       ]
+                     *       ],
+                     *       "released": [
+                     *         {
+                     *           "repository": "web/docker-local",
+                     *           "format": "oci",
+                     *           "path": "web/app/_tags/2.4.0",
+                     *           "package": "web/app",
+                     *           "version": "2.4.0",
+                     *           "sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+                     *           "reason": "The vendor's build of 2.4.0 is unsigned; its digest was confirmed with the vendor by phone on 2026-11-21.",
+                     *           "refusedReason": "missing",
+                     *           "releasedBy": "user:alice",
+                     *           "releasedAt": "2026-11-21T09:14:00Z"
+                     *         }
+                     *       ],
+                     *       "releasedCount": 1
                      *     }
                      */
                     "application/json": components["schemas"]["SignatureImpact"];

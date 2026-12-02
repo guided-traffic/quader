@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SignatureImpactRequest, SignatureRelease, SignaturesApi } from '../../api/signatures-api';
 import { Notifier } from '../../core/notifier';
@@ -20,6 +20,9 @@ export class GateActions {
   private readonly notifier = inject(Notifier);
   private readonly session = inject(SessionStore);
 
+  /** Counts the releases granted and withdrawn here, so every list of them on the page reads them again in place (R-UI-213). */
+  readonly changes = signal(0);
+
   /**
    * Who may release and withdraw (R-SIG-070): the holder of `vulnerabilities:triage`. The second half of the right, `read` on the
    * repository or `content:metadata-read`, is held by whoever sees the artifact on a screen; the API answers 404 otherwise.
@@ -35,6 +38,7 @@ export class GateActions {
     if (!released) return null;
     const { artifact, repository } = data;
     this.notifier.status($localize`:@@sig.release.done:${artifact}:artifact: is released for ${repository}:repository:.`);
+    this.changes.update((n) => n + 1);
     return released;
   }
 
@@ -50,6 +54,7 @@ export class GateActions {
     if (answer === null) return false;
     await this.api.withdraw(repository, sha256);
     this.notifier.status($localize`:@@sig.withdraw.done:The release of ${artifact}:artifact: is withdrawn.`);
+    this.changes.update((n) => n + 1);
     return true;
   }
 

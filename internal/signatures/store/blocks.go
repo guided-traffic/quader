@@ -78,8 +78,8 @@ func checkBlock(in signatures.BlockInput) error {
 }
 
 // CreateBlock blocks a signer (R-SIG-020): Invalid for a member out of its bounds, Conflict (block_exists) for a signer blocked
-// already. It records signature.signer.blocked with its journal entry, raises the anchor epoch and wakes the trust job, which sets
-// blocked on every trust row of a matching signature.
+// already. It records signature.signer.blocked with its journal entry, withdraws in the same transaction the releases the input names
+// (Q-SIG-424), raises the anchor epoch and wakes the trust job, which sets blocked on every trust row of a matching signature.
 func (s *Store) CreateBlock(ctx context.Context, actor audit.Actor, in signatures.BlockInput) (signatures.BlockRecord, error) {
 	if err := checkBlock(in); err != nil {
 		return signatures.BlockRecord{}, err
@@ -110,6 +110,14 @@ func (s *Store) CreateBlock(ctx context.Context, actor audit.Actor, in signature
 			Journal: details(BlockEntry{Kind: in.Kind, Value: in.Value, Issuer: in.Issuer, Reason: in.Reason}),
 		}); err != nil {
 			return err
+		}
+		// The releases its author chose to withdraw with the block, each its own journaled withdrawal that names the block as its cause; one
+		// withdrawn meanwhile is gone already (Q-SIG-424).
+		cause := map[string]string{"cause": string(audit.EventSignatureSignerBlocked), "block": idText(out.ID)}
+		for _, ref := range in.Withdraw {
+			if _, err := s.withdraw(ctx, qs, tx, actor, ref, cause); err != nil {
+				return err
+			}
 		}
 		epoch, err := s.changed(ctx, qs, tx)
 		if err != nil {

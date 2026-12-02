@@ -13,6 +13,7 @@ import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { PageHeader } from '../../shared/ui/page-header';
 import { SignatureRefusals } from './signature-refusals';
+import { SignatureReleases } from './signature-releases';
 import { IDENTITY_MARKS, PartsText } from '../../shared/break-parts';
 
 /** One chip of a filter that is set, with the query change that removes it. */
@@ -33,7 +34,7 @@ export function findingKindWord(kind: SignatureFindingKind): string {
 
 /**
  * The page Signatures under Security audit (R-SIG-038, R-SIG-074, Q-SIG-9, Q-UI-1005): first the downloads the repositories' gates refused
- * and their releases (`SignatureRefusals`); then one row per signature that is invalid or whose signer an administrator blocked, newest
+ * (`SignatureRefusals`) and every repository's releases (`SignatureReleases`); then one row per signature that is invalid or whose signer an administrator blocked, newest
  * first, with the artifact it covers and the repository that holds it, the kind, the signer as it claims, the reason, when it was found
  * and how many repositories hold it. The head searches a signer, the drawer filters by kind and repository; the repository is the view's
  * filter, which both lists share; filters live in the address. A holder of `security-settings:write` finds **Block signer** on the
@@ -41,7 +42,7 @@ export function findingKindWord(kind: SignatureFindingKind): string {
  */
 @Component({
   selector: 'quader-signature-findings',
-  imports: [DataTable, FilterCategory, FilterPanel, ListHead, PageHeader, PartsText, RouterLink, SignatureRefusals, TimeAgo],
+  imports: [DataTable, FilterCategory, FilterPanel, ListHead, PageHeader, PartsText, RouterLink, SignatureRefusals, SignatureReleases, TimeAgo],
   template: `
     <!-- An entry of its own under Security audit (Q-UI-1005), the page named as its entry. -->
     <quader-page-header i18n-heading="@@security.signatures.heading" heading="Signatures" />
@@ -49,6 +50,15 @@ export function findingKindWord(kind: SignatureFindingKind): string {
 
     <!-- The downloads the repositories' gates refused, and their releases (R-SIG-074): first, since a release is an action. -->
     <quader-signature-refusals [repository]="repository()" [reason]="reason()" [repositories]="repositoryOptions()" />
+    <!-- Every repository's releases (Q-SIG-424), filtered by the view's repository and by a signer. -->
+    <quader-signature-releases
+      [repository]="repository()"
+      [signerKind]="signerKind()"
+      [signer]="signer()"
+      [signerIssuer]="signerIssuer()"
+      [anchor]="anchor()"
+      [repositories]="repositoryOptions()"
+    />
 
     <h2 class="vuln-list-title findings-title" i18n="@@sig.findings.title">Findings</h2>
     <quader-list-head
@@ -184,6 +194,11 @@ export class SignatureFindings {
   readonly q = input<string | undefined>();
   /** The refused downloads' filter of a reason (R-SIG-074). */
   readonly reason = input<string | undefined>();
+  /** The releases' filter of a signer as a block names it, or of an anchor (Q-SIG-424). */
+  readonly signerKind = input<string | undefined>();
+  readonly signer = input<string | undefined>();
+  readonly signerIssuer = input<string | undefined>();
+  readonly anchor = input<string | undefined>();
 
   protected readonly list = new PagedResource<SignatureFinding>();
   protected readonly panelOpen = signal(false);

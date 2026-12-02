@@ -13317,10 +13317,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-219 questions on [spec/signatures.md](spec/signatures.md).
+220 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 219 questions</summary>
+<summary>Q-SIG: 220 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13543,6 +13543,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-241](spec/signatures.md#q-sig-241--what-a-client-is-shown-where-it-prints-no-body-of-the-artifacts-refusal) | What a client is shown where it prints no body of the artifact's refusal | Decided by the development agent after the measurement with real clients of 2026-11-23 (defect 5 of [developer/signatures.md](developer/signatures.md#defects-found)), under the owner's rule of 2026-11-22 that open questions are decided and written down | (a) Each client where it reads text: NuGet's answers of the three download checks carry their text in `X-NuGet-Warning`; Ansible Galaxy's version document answers what the archive's download would (the three checks of the stored archive, without serving it); OCI's pending answer stays as it is, and what Docker, Podman and the kubelet show is said per client | [ADR-256](#adr-256--a-format-asks-the-checks-of-an-artifacts-download-at-the-document-its-client-reads-first) |
 | [Q-SIG-422](spec/signatures.md#q-sig-422--a-writers-head-through-the-gate-is-not-a-read-it-is-served-and-neither-counted-nor-written) | A writer's HEAD through the gate is not a read: it is served and neither counted nor written | Decided by the development agent | (a) A writer's `HEAD` is decided and served as before, and `WriterRead` records nothing for it; a `GET` (and a `Range` of it) is counted and written as before | — |
 | [Q-SIG-423](spec/signatures.md#q-sig-423--the-signature-has-a-status-badge-in-every-state) | The signature has a status badge, in every state | Decided by the development agent on 2026-12-01 (the status badges' package 1, the research's open question 3) | (a) A badge **Signature** in every state, **No signature** where the product draws none | — |
+| [Q-SIG-424](spec/signatures.md#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself) | A signer's block lists the releases of its artifacts for withdrawal and withdraws none by itself | Decided by the development agent under the owner's rule of 2026-12-02 | (b) The impact lists them apart; the block's dialog offers **Withdraw these releases**, not chosen; one list of every release in the dashboard | — |
 
 </details>
 

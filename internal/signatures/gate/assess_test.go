@@ -12,6 +12,7 @@ import (
 var (
 	blobC = [32]byte{0xc}
 	blobD = [32]byte{0xd}
+	blobE = [32]byte{0xe}
 	// filesOther is a second gated repository that holds the same bytes.
 	filesOther = Repo{
 		ID: 8, Name: qname.Repo{Project: "web", Key: "files-other"}, Class: "local", Format: "generic", ProjectID: "p1",
@@ -150,25 +151,28 @@ func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 }
 
 // TestR_SIG_071_TheImpactCountsWhatStopsPassing: removing the release key's anchor makes the artifact it alone knows stop passing in both
-// gated repositories that hold it; one also verified by another anchor, and one released in its repository, are not counted; a block of
-// the key's fingerprint counts every artifact of the signer, the one another anchor knows too, and asks for the key's spellings; a change
-// of material is an upper bound; switching project anchors off counts what only a project anchor knew; an unknown anchor counts nothing.
-// Unit, milliseconds.
+// gated repositories that hold it; one also verified by another anchor is not counted, and one released in its repository is listed apart
+// as released instead of counted (Q-SIG-424); a block of the key's fingerprint counts every artifact of the signer, the one another anchor
+// knows too, asks for the key's spellings and lists both releases of the signer's artifacts, the one released while its signer was
+// unknown too (H-1223); a change of material is an upper bound; switching project anchors off counts what only a project anchor knew; an
+// unknown anchor counts nothing. Unit, milliseconds.
 func TestR_SIG_071_TheImpactCountsWhatStopsPassing(t *testing.T) {
 	alone, both, released := valid(blobA, TrustInternal, 3), valid(blobB, TrustInternal, 3, 2), valid(blobC, TrustInternal, 3)
+	unknown := valid(blobE, TrustUntrusted)
 	team := valid(blobD, TrustInternal, 4)
 	team.KeyIDs = []string{"TEAMKEY"}
 	st := &fakeStore{
-		released: map[int64]map[[32]byte]bool{7: {blobC: true}},
+		released: map[int64]map[[32]byte]bool{7: {blobC: true}, 8: {blobE: true}},
 		candidates: []Candidate{
 			{RepoID: 7, Subject: blobA},
 			{RepoID: 7, Subject: blobB},
 			{RepoID: 7, Subject: blobC},
 			{RepoID: 8, Subject: blobA},
 			{RepoID: 7, Subject: blobD},
+			{RepoID: 8, Subject: blobE},
 		},
 	}
-	st.set(alone, both, released, team)
+	st.set(alone, both, released, team, unknown)
 	g := newGate(st, &recorder{}, Options{})
 	ctx := context.Background()
 	gated := []Gated{{Repo: filesInternal}, {Repo: filesOther}}
@@ -180,13 +184,27 @@ func TestR_SIG_071_TheImpactCountsWhatStopsPassing(t *testing.T) {
 		}
 		return imp
 	}
-	if imp := count(Change{Anchor: 3, AnchorChange: AnchorRemove}); imp.Artifacts != 2 || imp.Repositories != 2 || imp.Upper || !imp.Complete {
-		t.Errorf("remove the release key: %+v", imp)
+	isReleased := func(imp Impact, want ...Released) {
+		t.Helper()
+		if imp.ReleasedCount != len(want) || len(imp.Released) != len(want) {
+			t.Fatalf("released: %+v, want %+v", imp.Released, want)
+		}
+		for i, w := range want {
+			if imp.Released[i] != w {
+				t.Errorf("released[%d]: %+v, want %+v", i, imp.Released[i], w)
+			}
+		}
 	}
+	remove := count(Change{Anchor: 3, AnchorChange: AnchorRemove})
+	if remove.Artifacts != 2 || remove.Repositories != 2 || remove.Upper || !remove.Complete {
+		t.Errorf("remove the release key: %+v", remove)
+	}
+	isReleased(remove, Released{RepoID: 7, Name: filesInternal.Name, Subject: blobC})
 	block := count(Change{Block: &Block{Kind: signatures.BlockFingerprint, Value: "abcdef0123456789"}})
 	if block.Artifacts != 3 {
 		t.Errorf("block the key: %+v", block)
 	}
+	isReleased(block, Released{RepoID: 7, Name: filesInternal.Name, Subject: blobC}, Released{RepoID: 8, Name: filesOther.Name, Subject: blobE})
 	if q := st.impactQueries[len(st.impactQueries)-1]; len(q.KeyIDs) != 2 {
 		t.Errorf("the key's spellings: %v", q.KeyIDs)
 	}

@@ -17686,7 +17686,12 @@ paths:
         `<issuer DN>|<serial>`), `keyid` (npm's or a raw key's, or the SHA-256 of a raw key) or `identity` (a Sigstore `issuer`, required,
         and an identity pattern in `value`, matched anchored), with a `reason` of 1 to 1000 characters; only an identity names an
         `issuer`. Its signatures read **Signed · signer not trusted** once the trust job reached them. `409 block_exists` for a block of
-        the same signer. Records `signature.signer.blocked` with the journal flag (Q-SIG-42).
+        the same signer. Records `signature.signer.blocked` with the journal flag (Q-SIG-42). A block withdraws no release by itself:
+        `withdrawReleases` names the releases its author chose to withdraw in the same act (the ones the impact lists, Q-SIG-424), each
+        withdrawn in the block's transaction and recorded as `signature.release.withdrawn` with `cause` and `block`; one withdrawn
+        meanwhile is skipped. Each needs the withdrawal's own right (R-SIG-070: `vulnerabilities:triage` with `read` on the repository
+        or `content:metadata-read`): `403` without the capability, `404` for a repository the caller does not read; then nothing is
+        saved.
       x-quader-permission:
         permission: security-settings:write
       requestBody:
@@ -17990,6 +17995,47 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/signatures/releases:
+    get:
+      operationId: listAllSignatureReleases
+      tags: [signatures]
+      summary: List the releases of every repository's signature gate
+      description: |
+        The releases of every repository (R-SIG-070, Q-SIG-424), the newest first, each with its artifact named as its pages name it.
+        A holder of `content:metadata-read` sees every release; a caller with `read` on some repositories sees the releases of those.
+        Filters: `repository` (`<project>/<key>`); a signer as a block names it (`signerKind` with `signer`, and for an identity
+        optionally `signerIssuer`), or `anchor` (an anchor's ID), each the releases of artifacts with a counting signature of that
+        signer or a trust of that anchor in the repository's view, read over at most `signatures.gate.preview_limit` signatures; a
+        signer and an anchor exclude each other. Cursor paging (R-API-010).
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - {name: repository, in: query, description: "A repository name `<project>/<key>`.", schema: {type: string}}
+        - {name: signerKind, in: query, description: "The kind of a signer, with `signer`.", schema: {$ref: "#/components/schemas/SignatureBlockKind"}}
+        - {name: signer, in: query, description: "A signer as a block's value names it, with `signerKind`.", schema: {type: string, maxLength: 1024}}
+        - {name: signerIssuer, in: query, description: "The OIDC issuer of an identity; any issuer without it.", schema: {type: string, maxLength: 512}}
+        - {name: anchor, in: query, description: "An anchor's ID.", schema: {type: integer, format: int64, minimum: 1}}
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of releases.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignatureReleasePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/signatures/refusals:
     get:
       operationId: listSignatureRefusals
@@ -18038,7 +18084,10 @@ paths:
         how many artifacts of repositories whose gate is on would stop passing, with the repositories, the most first, at most 20. It
         counts the artifacts attached in gated repositories whose counting signatures the change touches (an anchor's through the index
         `signature_trust_anchors`, a key's through `signatures_keys`), judged by the gate under the anchors and blocks of now and under
-        those the change would make; another counting signature or a release that still passes an artifact keeps it out. At most
+        those the change would make; another counting signature that still passes an artifact keeps it out. An artifact a release
+        passes is not counted: `released` lists it apart, whether it passed before or was released while its signer was unknown
+        (Q-SIG-424), at most 1,000, and only in repositories the caller reads (`read` or `content:metadata-read`); `releasedCount`
+        counts every one. At most
         `signatures.gate.preview_limit` candidates: beyond, `complete` is false and the counts are lower bounds. A change of material is
         counted as a removal, an upper bound (`bound: upper`). Exactly one of `anchor`, `block` and `projectAnchors` (which must be
         false). Needs the change's own right: `security-settings:write`, or for an anchor of a project that project's Owner. `404` for
@@ -18069,6 +18118,18 @@ paths:
                   - {repository: web/docker-local, artifacts: 120}
                   - {repository: web/files-internal, artifacts: 9}
                   - {repository: web/npm-all, artifacts: 3}
+                released:
+                  - repository: web/docker-local
+                    format: oci
+                    path: web/app/_tags/2.4.0
+                    package: web/app
+                    version: 2.4.0
+                    sha256: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f
+                    reason: The vendor's build of 2.4.0 is unsigned; its digest was confirmed with the vendor by phone on 2026-11-21.
+                    refusedReason: missing
+                    releasedBy: "user:alice"
+                    releasedAt: "2026-11-21T09:14:00Z"
+                releasedCount: 1
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -37060,6 +37121,22 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
+        withdrawReleases:
+          type: array
+          maxItems: 1000
+          description: The releases to withdraw with the block (Q-SIG-424); none by default.
+          items:
+            type: object
+            additionalProperties: false
+            required: [repository, sha256]
+            properties:
+              repository:
+                type: string
+                maxLength: 97
+                description: "`<project>/<key>`."
+              sha256:
+                type: string
+                pattern: "^[0-9a-f]{64}$"
     SignatureFindingKind:
       type: string
       enum: [invalid, blocked]
@@ -37276,11 +37353,22 @@ components:
     SignatureRelease:
       type: object
       additionalProperties: false
-      required: [repository, sha256, reason, refusedReason, releasedBy, releasedAt]
-      description: A release of one artifact for one repository's gate (R-SIG-070).
+      required: [repository, format, path, package, version, sha256, reason, refusedReason, releasedBy, releasedAt]
+      description: |
+        A release of one artifact for one repository's gate (R-SIG-070), with the artifact named as its pages name it (Q-SIG-424): the
+        path of a stored file that holds its bytes (for an image, a tag that points at its manifest where one does), with the package and
+        version the format gives that path; all three null when the repository (for a virtual one, its members) holds no such file.
       properties:
         repository:
           type: string
+        format:
+          type: string
+        path:
+          type: [string, "null"]
+        package:
+          type: [string, "null"]
+        version:
+          type: [string, "null"]
         sha256:
           type: string
           pattern: "^[0-9a-f]{64}$"
@@ -37303,6 +37391,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SignatureRelease"
+    SignatureReleasePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignatureRelease"
+        nextCursor:
+          type: [string, "null"]
     SignatureRefusal:
       type: object
       additionalProperties: false
@@ -37394,8 +37493,8 @@ components:
     SignatureImpact:
       type: object
       additionalProperties: false
-      required: [artifacts, repositories, complete, bound, byRepository]
-      description: What a change makes the gates refuse (R-SIG-071).
+      required: [artifacts, repositories, complete, bound, byRepository, released, releasedCount]
+      description: What a change makes the gates refuse (R-SIG-071), and what releases keep passing (Q-SIG-424).
       properties:
         artifacts:
           type: integer
@@ -37420,6 +37519,17 @@ components:
                 type: string
               artifacts:
                 type: integer
+        released:
+          type: array
+          maxItems: 1000
+          description: |
+            The artifacts the change would refuse in a gated repository were it not for the repository's release, by repository and
+            digest, in the repositories the caller reads; not counted in `artifacts`.
+          items:
+            $ref: "#/components/schemas/SignatureRelease"
+        releasedCount:
+          type: integer
+          description: All such artifacts, in repositories the caller does not read too.
     # <<< signatures
     VulnerabilityCvss:
       type: object

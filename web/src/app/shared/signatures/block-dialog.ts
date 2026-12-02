@@ -1,8 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
-import { SIGNATURE_BLOCK_KINDS, SignatureBlock, SignatureBlockKind, SignatureImpact, SignaturesApi } from '../../api/signatures-api';
-import { impactItems, impactQuestion } from '../../views/signatures/gate-words';
+import { SIGNATURE_BLOCK_KINDS, SignatureBlock, SignatureBlockKind, SignatureImpact, SignatureRelease, SignaturesApi } from '../../api/signatures-api';
+import { impactItems, impactQuestion, impactReleasedLine, releaseArtifact } from '../../views/signatures/gate-words';
 import { Notifier } from '../../core/notifier';
+import { SessionStore } from '../../core/session-store';
+import { personName } from '../person-name';
+import { Checkbox } from '../ui/checkbox';
+import { TimeAgo } from '../ui/time-ago';
 import { SelectField, SelectOption, TextField } from '../access/fields';
 import { ErrorNotice } from '../error-notice';
 import { fieldErrorAt } from '../field-errors';
@@ -11,14 +16,19 @@ import { DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { blockKindWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
 
+/** The releases the dialog lists; more are behind the link to the list of every release of the signer (one scrollbar per page). */
+export const BLOCK_RELEASES_SHOWN = 5;
+
 /**
  * **Block signer** (R-SIG-020): the kind (a certificate's or an OpenPGP key's fingerprint, an issuer and a serial, npm's or a raw key's
  * ID, a Sigstore identity with its issuer), the value and a reason. A block acts at once on every signature of the signer in every
- * scope: their badge falls to **Signed · signer not trusted** and the details say who blocked it, when and why.
+ * scope: their badge falls to **Signed · signer not trusted** and the details say who blocked it, when and why. Its impact (R-SIG-071)
+ * lists apart the artifacts of the signer that releases keep serving, with **Withdraw these releases** offered and not chosen for the
+ * holder of the triage right: a block withdraws no release by itself (Q-SIG-424).
  */
 @Component({
   selector: 'quader-block-dialog',
-  imports: [Busy, DialogClose, DialogTitle, ErrorNotice, SelectField, TextField],
+  imports: [Busy, Checkbox, DialogClose, DialogTitle, ErrorNotice, RouterLink, SelectField, TextField, TimeAgo],
   template: `
     <h2 quaderDialogTitle i18n="@@sig.block.heading">Block signer</h2>
     <form (submit)="submit($event)" novalidate>
@@ -37,23 +47,64 @@ import { Busy } from '../ui/busy';
         <!-- What the block refuses in the repositories that serve only verified artifacts (R-SIG-071, R-SIG-074): asked before it is
              saved, and nothing is asked when it refuses nothing. -->
         @if (impact(); as i) {
-          <div class="banner-warning" role="alert" data-testid="block-impact">
-            <span class="material-icons inline warn" aria-hidden="true">warning</span>
-            <div>
-              <p>{{ question(i) }}</p>
-              <ul class="impact-items">
-                @for (item of items(i); track item) {
-                  <li translate="no">{{ item }}</li>
-                }
-              </ul>
+          @if (i.artifacts > 0) {
+            <div class="banner-warning" role="alert" data-testid="block-impact">
+              <span class="material-icons inline warn" aria-hidden="true">warning</span>
+              <div>
+                <p>{{ question(i) }}</p>
+                <ul class="impact-items">
+                  @for (item of items(i); track item) {
+                    <li translate="no">{{ item }}</li>
+                  }
+                </ul>
+              </div>
             </div>
-          </div>
+          }
+          <!-- The artifacts of the signer that releases keep serving (Q-SIG-424): listed, bounded, with the whole list one link away and
+               their withdrawal offered, never chosen for the author. -->
+          @if (i.releasedCount > 0) {
+            <div class="banner-warning released" role="alert" data-testid="block-released">
+              <span class="material-icons inline warn" aria-hidden="true">lock_open</span>
+              <div class="released-body">
+                <p>{{ releasedLine(i) }}</p>
+                @if (i.released.length > 0) {
+                  <ul class="released-items">
+                    @for (r of shownReleases(i); track r.repository + ' ' + r.sha256) {
+                      <li>
+                        <span class="released-name" translate="no">{{ artifact(r) }}</span>&ngsp;<span class="secondary" translate="no">{{ r.repository }}</span>
+                        <span class="secondary released-meta"
+                          ><span translate="no">{{ r.reason }}</span> · <ng-container i18n="@@malware.released-by">by {{ principal(r.releasedBy) }}</ng-container
+                          >&ngsp;<quader-time-ago [at]="r.releasedAt" absolute="title"
+                        /></span>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (i.released.length > shown) {
+                  <p>
+                    <a [routerLink]="releasesLink" [queryParams]="releasesQuery()" fragment="releases" target="_blank" i18n="@@sig.block.releases-all"
+                      >All {{ i.released.length }} releases of this signer</a
+                    >
+                  </p>
+                }
+                @if (i.releasedCount > i.released.length) {
+                  <p class="secondary" i18n="@@sig.block.releases-hidden">{{ i.releasedCount - i.released.length }} more in repositories you cannot read.</p>
+                }
+                @if (canWithdraw() && i.released.length > 0) {
+                  <quader-checkbox class="withdraw-choice" [checked]="withdraw()" (checkedChange)="withdraw.set($event)" data-testid="block-withdraw"
+                    ><ng-container i18n="@@sig.block.withdraw">Withdraw these releases</ng-container></quader-checkbox
+                  >
+                  <p class="hint" i18n="@@sig.block.withdraw-hint">Their artifacts are refused from the next download, unless a signature the repository accepts arrives.</p>
+                }
+              </div>
+            </div>
+          }
         }
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@sig.form.cancel">Cancel</button>
         <button class="btn btn-danger" type="submit" [disabled]="busy()" [quaderBusy]="busy()">
-          @if (impact()) {
+          @if (impact()?.artifacts) {
             <ng-container i18n="@@sig.block.submit-anyway">Block signer and refuse them</ng-container>
           } @else {
             <ng-container i18n="@@sig.block.submit">Block signer</ng-container>
@@ -68,12 +119,34 @@ import { Busy } from '../ui/busy';
       margin: var(--quader-space-1) 0 0;
       padding-inline-start: var(--quader-space-5);
     }
+    .released-body {
+      display: grid;
+      gap: var(--quader-space-2);
+      min-inline-size: 0;
+    }
+    .released-items {
+      display: grid;
+      gap: var(--quader-space-2);
+      margin: 0;
+      padding-inline-start: var(--quader-space-5);
+      overflow-wrap: anywhere;
+    }
+    .released-name {
+      font-weight: 600;
+    }
+    .released-meta {
+      display: block;
+    }
+    .withdraw-choice + .hint {
+      margin: 0;
+    }
   `,
 })
 export class BlockDialog {
   private readonly api = inject(SignaturesApi);
   private readonly ref = inject<DialogRef<SignatureBlock, BlockDialog>>(DialogRef);
   private readonly notifier = inject(Notifier);
+  private readonly session = inject(SessionStore);
 
   protected readonly kindOptions: readonly SelectOption[] = SIGNATURE_BLOCK_KINDS.map((k) => ({ value: k, label: blockKindWords(k) }));
   protected readonly kind = signal<SignatureBlockKind>('fingerprint');
@@ -87,6 +160,19 @@ export class BlockDialog {
   private askedFor = '';
   protected readonly question = impactQuestion;
   protected readonly items = impactItems;
+  protected readonly releasedLine = impactReleasedLine;
+  protected readonly artifact = releaseArtifact;
+  protected readonly principal = personName;
+  protected readonly shown = BLOCK_RELEASES_SHOWN;
+  protected readonly releasesLink = ['/security', 'signatures'];
+  /** Whether the releases the impact lists are withdrawn with the block: offered to the holder of the triage right, never chosen for them. */
+  protected readonly withdraw = signal(false);
+  protected readonly canWithdraw = computed(() => this.session.has('vulnerabilities:triage'));
+  /** The list of every release of the signer the dialog names, in the security dashboard's view (Q-SIG-424). */
+  protected readonly releasesQuery = computed(() => {
+    const kind = this.kind();
+    return { signerKind: kind, signer: this.value().trim(), ...(kind === 'identity' && this.issuer().trim() ? { signerIssuer: this.issuer().trim() } : {}) };
+  });
   protected readonly otherError = computed(() => {
     const e = this.error();
     return e && e.fieldErrors.size === 0 ? e : null;
@@ -104,6 +190,10 @@ export class BlockDialog {
     }
   });
 
+  protected shownReleases(i: SignatureImpact): readonly SignatureRelease[] {
+    return i.released.slice(0, BLOCK_RELEASES_SHOWN);
+  }
+
   protected err(pointer: string): string | null {
     return fieldErrorAt(this.error(), pointer);
   }
@@ -120,19 +210,26 @@ export class BlockDialog {
       if (key !== this.askedFor && block.value !== '') {
         this.askedFor = key;
         this.impact.set(null);
+        this.withdraw.set(false);
         const impact = await this.api.impact({ block }).catch(() => null);
-        if (impact && impact.artifacts > 0) {
+        if (impact && (impact.artifacts > 0 || impact.releasedCount > 0)) {
           this.impact.set(impact);
           return;
         }
       }
+      const released = this.withdraw() && this.canWithdraw() ? (this.impact()?.released ?? []) : [];
       const created = await this.api.createBlock({
         kind,
         value: this.value().trim(),
         reason: this.reason().trim(),
         ...(kind === 'identity' ? { issuer: this.issuer().trim() } : {}),
+        ...(released.length > 0 ? { withdrawReleases: released.map((r) => ({ repository: r.repository, sha256: r.sha256 })) } : {}),
       });
-      this.notifier.status($localize`:@@sig.block.created:Signer blocked. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`);
+      this.notifier.status(
+        released.length > 0
+          ? $localize`:@@sig.block.created-withdrawn:Signer blocked and ${released.length}:count: releases withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
+          : $localize`:@@sig.block.created:Signer blocked. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`,
+      );
       this.ref.close(created);
     } catch (e) {
       this.error.set(asApiError(e));

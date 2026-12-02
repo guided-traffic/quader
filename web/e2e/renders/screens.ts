@@ -2494,8 +2494,10 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   yield 'block';
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  // The impact before a removal and a block (R-SIG-071, R-SIG-074), answered in the browser: the profile gates no repository.
+  // The impact before a removal and a block (R-SIG-071, R-SIG-074), answered in the browser: the profile gates no repository. The block's
+  // lists the two artifacts of the signer that releases keep serving (Q-SIG-424); 'block-impact-no-releases' the dialog without any.
   const impact = '**/api/v1/signatures/impact';
+  let released = gateReleases().slice(0, 2);
   await page.route(impact, (route) =>
     route.fulfill({
       json: {
@@ -2509,6 +2511,8 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
           { repository: 'customer-portal-release-delivery/signed-release-artifacts', artifacts: 61 },
           { repository: `${otherProject}/collections`, artifacts: 7 },
         ],
+        released,
+        releasedCount: released.length,
       },
     }),
   );
@@ -2522,8 +2526,19 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   await dialog.locator('input[name="value"]').fill('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08');
   await dialog.locator('textarea[name="reason"]').fill('The key of the old build server was copied.');
   await dialog.locator('button[type="submit"]').click();
-  await expect(dialog.locator('[data-testid="block-impact"]')).toBeVisible();
+  await expect(dialog.locator('[data-testid="block-released"]')).toBeVisible();
+  // The list of releases and its choice, at the end of the dialog's body.
+  await dialog.locator('[data-testid="block-withdraw"]').scrollIntoViewIfNeeded();
   yield 'block-impact';
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  released = [];
+  await blockSigner.click();
+  await dialog.locator('input[name="value"]').fill('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08');
+  await dialog.locator('textarea[name="reason"]').fill('The key of the old build server was copied.');
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog.locator('[data-testid="block-impact"]')).toBeVisible();
+  yield 'block-impact-no-releases';
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.unroute(impact);
@@ -2963,49 +2978,69 @@ function refusalRows(): Record<string, unknown>[] {
  * The dashboard's refused downloads (R-SIG-074): rows of every kind of artifact and reason with long paths, one released; the closed
  * section **Releases** opened on a repository with its releases; the dialog of **Release for this repository**. Answered in the browser.
  */
+/**
+ * Releases of the gates as the API names them (Q-SIG-424): an image by its tag and manifest digest, packages by name and version, a file
+ * by its path, one whose repository holds no stored file of it by its digest; the newest first.
+ */
+function gateReleases(): Record<string, unknown>[] {
+  const ago = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString();
+  return [
+    {
+      repository: `${mainProject}/images`, format: 'oci', path: 'platform/build-agent/_tags/2026.11.3', package: 'platform/build-agent',
+      version: '2026.11.3', sha256: digestOf('platform/build-agent:2026.11.3'),
+      reason: 'Hotfix for the release train of 21 November; the signature of the CI job follows with the next build.',
+      refusedReason: 'untrusted', releasedBy: 'user:noor', releasedAt: ago(5),
+    },
+    {
+      repository: `${otherProject}/nuget-internal`, format: 'nuget', path: 'acme.logging.abstractions/2.1.0/acme.logging.abstractions.2.1.0.nupkg',
+      package: 'Acme.Logging.Abstractions', version: '2.1.0', sha256: digestOf('acme.logging.abstractions/2.1.0/acme.logging.abstractions.2.1.0.nupkg'),
+      reason: 'NuGet author signatures cannot be read yet; checked by hand against the vendor certificate.',
+      refusedReason: 'not_checked', releasedBy: 'user:ada', releasedAt: ago(20),
+    },
+    {
+      repository: 'customer-portal-release-delivery/signed-release-artifacts', format: 'generic', path: 'tools/portal-cli/4.2.0/portal-cli-linux-amd64.tar.gz',
+      package: null, version: null, sha256: digestOf('portal-cli-linux-amd64.tar.gz'),
+      reason: 'Released before the gate was switched on: the vendor signs from 4.3.0 on.', refusedReason: 'missing', releasedBy: 'user:noor', releasedAt: ago(30),
+    },
+    {
+      repository: `${otherProject}/nuget-internal`, format: 'nuget', path: null, package: null, version: null, sha256: 'e'.repeat(64),
+      reason: 'Released before the gate was switched on: the build agent image of the old pipeline.', refusedReason: 'missing',
+      releasedBy: null, releasedAt: ago(6 * 24),
+    },
+  ];
+}
+
 async function* refusalsWalk(page: Page): AsyncGenerator<string> {
   const list = '**/api/v1/signatures/refusals?**';
-  const releases = `**/api/v1/projects/${otherProject}/repositories/nuget-internal/signatures/releases`;
+  const releases = '**/api/v1/signatures/releases?**';
   await page.route(list, (route) => route.fulfill({ json: { items: refusalRows(), nextCursor: null } }));
-  await page.route(releases, (route) =>
-    route.fulfill({
-      json: {
-        items: [
-          {
-            repository: `${otherProject}/nuget-internal`,
-            sha256: digestOf('acme.logging.abstractions/2.1.0/acme.logging.abstractions.2.1.0.nupkg'),
-            reason: 'NuGet author signatures cannot be read yet; checked by hand against the vendor certificate.',
-            refusedReason: 'not_checked',
-            releasedBy: 'user:noor',
-            releasedAt: new Date(Date.now() - 20 * 3_600_000).toISOString(),
-          },
-          {
-            repository: `${otherProject}/nuget-internal`,
-            sha256: 'e'.repeat(64),
-            reason: 'Released before the gate was switched on: the build agent image of the old pipeline.',
-            refusedReason: 'missing',
-            releasedBy: 'user:ada',
-            releasedAt: new Date(Date.now() - 6 * 86_400_000).toISOString(),
-          },
-        ],
-      },
-    }),
-  );
+  // The installation's list (Q-SIG-424); filtered by a signer, the first two.
+  await page.route(releases, (route) => {
+    const signer = new URL(route.request().url()).searchParams.get('signer');
+    route.fulfill({ json: { items: signer ? gateReleases().slice(0, 2) : gateReleases(), nextCursor: null } });
+  });
   await page.reload();
   await expect(page.locator('main [data-testid="signature-refusals"] tbody tr').first()).toBeVisible();
   yield '';
-  const { toggle } = sectionHeaded(page, 'Releases');
-  await toggle.click();
-  await page.locator('#release-repository').selectOption(`${otherProject}/nuget-internal`);
+  // By its test ID, not its heading: the walk runs in German too.
+  await page.locator('main [data-testid="signature-releases-section"] .toggle').first().click();
   await expect(page.locator('main [data-testid="signature-releases"] tbody tr').first()).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'releases';
+  // The link of a block's dialog: the section opens filtered to the signer.
+  await page.goto(`/ui/security/signatures?signerKind=fingerprint&signer=${'9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08'}#releases`);
+  await expect(page.locator('main [data-testid="signature-releases"] tbody tr').nth(1)).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'releases-signer';
+  await page.goto('/ui/security/signatures');
+  await expect(page.locator('main [data-testid="signature-refusals"] tbody tr').first()).toBeVisible();
   const release = page.locator('main [data-testid="signature-refusals"] td.actions button').first();
   if ((await release.count()) > 0) {
     await release.click();
     await expect(page.getByRole('dialog')).toBeVisible();
     yield 'release';
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
   }
   await page.unroute(releases);
   await page.unroute(list);
@@ -3933,7 +3968,7 @@ export const screens: readonly Screen[] = [
   // The page Signatures under Security audit (R-SIG-038, Q-UI-1005): invalid signatures and blocked signers; an administrator sees the same.
   { id: 'security-signatures', path: '/ui/security/signatures', kinds: ['auditor'], walk: signatureFindings, tables: 'quader-signature-findings > quader-data-table' },
   // The refused downloads and the releases of the gates (R-SIG-074), with the release's dialog for both who triage.
-  { id: 'security-signature-refusals', path: '/ui/security/signatures', kinds: auditors, walk: refusalsWalk },
+  { id: 'security-signature-refusals', path: '/ui/security/signatures', kinds: auditors, walk: refusalsWalk, de: true },
   // Set up client of a repository (R-UI-120): every format and class of the seed, the long keys, and a public repository signed out.
   { id: 'setup-npm-local', path: `${P}/repositories/npm-internal/setup`, kinds: all, walk: setupVerify },
   { id: 'setup-npm-remote', path: `${P}/repositories/npmjs/setup`, kinds: all },

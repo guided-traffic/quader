@@ -41336,7 +41336,7 @@
     <unit id="sig.block.heading">
       <notes>
         <note category="location">src/app/features/settings/signature-settings.html:117,119</note>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:23,24</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:33,34</note>
       </notes>
       <segment>
         <source>Block signer</source>
@@ -56377,12 +56377,15 @@
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:49,50</note>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:50</note>
         <note category="location">src/app/features/vulnerabilities/malware-finds.ts:230</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:72,73</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:73</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:219</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:59,60</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:60</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:262</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:82,83</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:83</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:234</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:57,58</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:58</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:188</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:65,66</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:66</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:247</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -56392,8 +56395,9 @@
     <unit id="malware.filter.any-repository">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:51,52</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:74,75</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:61,62</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:84,85</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:59,60</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:67,68</note>
       </notes>
       <segment>
         <source>Any repository</source>
@@ -56448,8 +56452,9 @@
     <unit id="malware.released-by">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:129</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:114</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:112</note>
         <note category="location">src/app/shared/malware/malware-status.ts:29,30</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:76,77</note>
       </notes>
       <segment>
         <source>by <ph id="0" equiv="INTERPOLATION" disp="{{ principal(r.releasedBy) }}"/></source>
@@ -56570,8 +56575,8 @@
     <unit id="malware.col.actions">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.ts:255</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:284</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:307</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:210</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:188</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -57023,7 +57028,7 @@
     </unit>
     <unit id="sig.badge.invalid">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:31</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:32</note>
         <note category="location">src/app/views/signatures/signature-words.ts:57</note>
       </notes>
       <segment>
@@ -57033,7 +57038,7 @@
     </unit>
     <unit id="sig.finding.blocked">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:31</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:32</note>
       </notes>
       <segment>
         <source>Blocked signer</source>
@@ -57042,7 +57047,7 @@
     </unit>
     <unit id="security.signatures.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:47,48</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:48,49</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -57051,7 +57056,7 @@
     </unit>
     <unit id="sig.findings.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:53,55</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:63,65</note>
       </notes>
       <segment>
         <source>Findings</source>
@@ -57060,9 +57065,9 @@
     </unit>
     <unit id="sig.findings.filter.kind">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:65</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:65</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:218</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:75</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:75</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:233</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -57071,8 +57076,8 @@
     </unit>
     <unit id="sig.findings.filter.any">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:66,67</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:69,70</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:76,77</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:67,68</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -57081,7 +57086,7 @@
     </unit>
     <unit id="sig.findings.loading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:87,88</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:97,98</note>
       </notes>
       <segment>
         <source>Loading the signature findings.</source>
@@ -57090,7 +57095,7 @@
     </unit>
     <unit id="sig.findings.more-repositories">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:125,126</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:135,136</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="INTERPOLATION" disp="{{ f.repositoryCount - 1 }}"/> more</source>
@@ -57099,7 +57104,7 @@
     </unit>
     <unit id="sig.findings.search">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:224</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:239</note>
       </notes>
       <segment>
         <source>Search by signer</source>
@@ -57108,7 +57113,7 @@
     </unit>
     <unit id="sig.findings.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:225</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:240</note>
       </notes>
       <segment>
         <source>Invalid signatures and blocked signers</source>
@@ -57117,7 +57122,7 @@
     </unit>
     <unit id="sig.findings.empty">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:226</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:241</note>
       </notes>
       <segment>
         <source>No invalid signatures.</source>
@@ -57126,7 +57131,7 @@
     </unit>
     <unit id="sig.findings.empty-filtered">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:227</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:242</note>
       </notes>
       <segment>
         <source>No finding matches the filters.</source>
@@ -57135,7 +57140,7 @@
     </unit>
     <unit id="sig.findings.col.artifact">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:229</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:244</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -57144,7 +57149,7 @@
     </unit>
     <unit id="sig.findings.col.kind">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:230</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:245</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -57153,7 +57158,7 @@
     </unit>
     <unit id="sig.findings.col.signer">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:231</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:246</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -57162,7 +57167,7 @@
     </unit>
     <unit id="sig.findings.col.found">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:232</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:247</note>
       </notes>
       <segment>
         <source>Found</source>
@@ -57171,7 +57176,7 @@
     </unit>
     <unit id="sig.refusals.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:50,51</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:48,49</note>
       </notes>
       <segment>
         <source>Refused downloads</source>
@@ -57180,7 +57185,7 @@
     </unit>
     <unit id="sig.refusals.note">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:52,54</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:50,52</note>
       </notes>
       <segment>
         <source> Downloads that a repository refused because the artifact has no signature it accepts. One row per repository and artifact. </source>
@@ -57189,9 +57194,9 @@
     </unit>
     <unit id="sig.refusals.filter.reason">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:68</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:68</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:263</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:66</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:66</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:189</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -57200,7 +57205,7 @@
     </unit>
     <unit id="sig.refusals.loading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:82,83</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:80,81</note>
       </notes>
       <segment>
         <source>Loading the refused downloads.</source>
@@ -57209,70 +57214,16 @@
     </unit>
     <unit id="sig.refusals.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:111,112</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:109,110</note>
       </notes>
       <segment>
         <source>Released</source>
         <target>Freigegeben</target>
       </segment>
     </unit>
-    <unit id="sig.releases.heading">
-      <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:134</note>
-      </notes>
-      <segment>
-        <source>Releases</source>
-        <target>Freigaben</target>
-      </segment>
-    </unit>
-    <unit id="sig.releases.repository">
-      <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:136,137</note>
-      </notes>
-      <segment>
-        <source>Repository</source>
-        <target>Repository</target>
-      </segment>
-    </unit>
-    <unit id="sig.releases.choose">
-      <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:138,139</note>
-      </notes>
-      <segment>
-        <source>Choose a repository</source>
-        <target>Repository auswählen</target>
-      </segment>
-    </unit>
-    <unit id="sig.releases.loading">
-      <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:153,154</note>
-      </notes>
-      <segment>
-        <source>Loading the releases.</source>
-        <target>Die Freigaben werden geladen.</target>
-      </segment>
-    </unit>
-    <unit id="sig.releases.refused-for">
-      <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:171</note>
-      </notes>
-      <segment>
-        <source>Refused for:</source>
-        <target>Verweigert wegen:</target>
-      </segment>
-    </unit>
-    <unit id="sig.releases.none-chosen">
-      <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:189,192</note>
-      </notes>
-      <segment>
-        <source>A release belongs to one repository: choose one to see its releases.</source>
-        <target>Eine Freigabe gehört zu einem Repository: Wählen Sie eines aus, um seine Freigaben zu sehen.</target>
-      </segment>
-    </unit>
     <unit id="sig.refusals.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:268</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:194</note>
       </notes>
       <segment>
         <source>Downloads the repositories refused for their signatures</source>
@@ -57281,7 +57232,7 @@
     </unit>
     <unit id="sig.refusals.empty">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:269</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:195</note>
       </notes>
       <segment>
         <source>No refused downloads.</source>
@@ -57290,7 +57241,7 @@
     </unit>
     <unit id="sig.refusals.empty-filtered">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:270</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:196</note>
       </notes>
       <segment>
         <source>No refused download matches the filters.</source>
@@ -57299,7 +57250,7 @@
     </unit>
     <unit id="sig.release.action">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:271</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:197</note>
         <note category="location">src/app/shared/signatures/gate-act.ts:20,21</note>
         <note category="location">src/app/shared/signatures/gate-act.ts:27,28</note>
       </notes>
@@ -57310,9 +57261,10 @@
     </unit>
     <unit id="sig.withdraw">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:272</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:198</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:182</note>
         <note category="location">src/app/shared/signatures/gate-act.ts:33,36</note>
-        <note category="location">src/app/shared/signatures/gate-releases.ts:48</note>
+        <note category="location">src/app/shared/signatures/gate-releases.ts:52</note>
       </notes>
       <segment>
         <source>Withdraw release</source>
@@ -57321,8 +57273,8 @@
     </unit>
     <unit id="sig.refusals.col.artifact">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:274</note>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:304</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:200</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:184</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -57331,7 +57283,8 @@
     </unit>
     <unit id="sig.refusals.col.repository">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:275</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:201</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:185</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -57340,7 +57293,7 @@
     </unit>
     <unit id="sig.refusals.col.reason">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:276</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:202</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -57349,7 +57302,7 @@
     </unit>
     <unit id="sig.refusals.col.last">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:277</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:203</note>
       </notes>
       <segment>
         <source>Last refusal</source>
@@ -57358,7 +57311,7 @@
     </unit>
     <unit id="sig.refusals.col.count">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:280</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:206</note>
       </notes>
       <segment>
         <source>Count</source>
@@ -57367,43 +57320,99 @@
     </unit>
     <unit id="sig.refusals.col.count-help">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:282</note>
+        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:208</note>
       </notes>
       <segment>
         <source>How often a client was refused this artifact here since the first refusal that is still listed.</source>
         <target>Wie oft einem Client dieses Artefakt hier verweigert wurde, seit der ersten Verweigerung, die noch aufgeführt ist.</target>
       </segment>
     </unit>
+    <unit id="sig.releases.heading">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:55,57</note>
+      </notes>
+      <segment>
+        <source>Releases</source>
+        <target>Freigaben</target>
+      </segment>
+    </unit>
+    <unit id="sig.releases.filter.signer">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:75</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:75</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:249</note>
+      </notes>
+      <segment>
+        <source>Signer</source>
+        <target>Signierer</target>
+      </segment>
+    </unit>
+    <unit id="sig.releases.filter.any-signer">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:76,77</note>
+      </notes>
+      <segment>
+        <source>Any signer</source>
+        <target>Jeder Signierer</target>
+      </segment>
+    </unit>
+    <unit id="sig.releases.loading">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:89,90</note>
+      </notes>
+      <segment>
+        <source>Loading the releases.</source>
+        <target>Die Freigaben werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="sig.releases.refused-for">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:113</note>
+      </notes>
+      <segment>
+        <source>Refused for:</source>
+        <target>Verweigert wegen:</target>
+      </segment>
+    </unit>
     <unit id="sig.releases.hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:300</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:178</note>
       </notes>
       <segment>
         <source>Artifacts released for one repository, which it serves whatever their signatures say.</source>
         <target>Für ein Repository freigegebene Artefakte, die es unabhängig von ihren Signaturen ausliefert.</target>
       </segment>
     </unit>
-    <unit id="sig.releases.caption">
+    <unit id="sig.releases.caption-all">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:301</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:179</note>
       </notes>
       <segment>
-        <source>Releases of the repository</source>
-        <target>Freigaben des Repositorys</target>
+        <source>Releases of the repositories</source>
+        <target>Freigaben der Repositorys</target>
       </segment>
     </unit>
-    <unit id="sig.releases.empty">
+    <unit id="sig.releases.empty-all">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:302</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:180</note>
       </notes>
       <segment>
-        <source>No artifact is released for this repository.</source>
-        <target>Für dieses Repository ist kein Artefakt freigegeben.</target>
+        <source>No artifact is released.</source>
+        <target>Kein Artefakt ist freigegeben.</target>
+      </segment>
+    </unit>
+    <unit id="sig.releases.empty-filtered">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:181</note>
+      </notes>
+      <segment>
+        <source>No release matches the filters.</source>
+        <target>Keine Freigabe passt zu den Filtern.</target>
       </segment>
     </unit>
     <unit id="sig.releases.col.reason">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:305</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:186</note>
       </notes>
       <segment>
         <source>Reason of the release</source>
@@ -57412,7 +57421,7 @@
     </unit>
     <unit id="sig.releases.col.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:306</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:187</note>
       </notes>
       <segment>
         <source>Released</source>
@@ -62602,7 +62611,7 @@
     <unit id="sig.form.cancel">
       <notes>
         <note category="location">src/app/shared/signatures/anchor-dialog.ts:101,102</note>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:54,55</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:105,106</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -62782,7 +62791,7 @@
     </unit>
     <unit id="sig.block.kind">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:29</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:39</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -62791,7 +62800,7 @@
     </unit>
     <unit id="sig.block.issuer">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:31</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:41</note>
       </notes>
       <segment>
         <source>OIDC issuer</source>
@@ -62800,7 +62809,7 @@
     </unit>
     <unit id="sig.block.value">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:33</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:43</note>
       </notes>
       <segment>
         <source>Value</source>
@@ -62809,7 +62818,7 @@
     </unit>
     <unit id="sig.block.reason">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:34</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:44</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -62818,7 +62827,7 @@
     </unit>
     <unit id="sig.block.reason-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:35,36</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:45,46</note>
       </notes>
       <segment>
         <source>Shown at every signature of this signer.</source>
@@ -62827,16 +62836,52 @@
     </unit>
     <unit id="sig.block.effect">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:36,37</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:46,47</note>
       </notes>
       <segment>
         <source>The block acts at once on every signature of this signer, in every project.</source>
         <target>Die Sperre wirkt sofort auf jede Signatur dieses Signierers, in jedem Projekt.</target>
       </segment>
     </unit>
+    <unit id="sig.block.releases-all">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:86,87</note>
+      </notes>
+      <segment>
+        <source>All <ph id="0" equiv="INTERPOLATION" disp="{{ i.released.length }}"/> releases of this signer</source>
+        <target>Alle <ph id="0" equiv="INTERPOLATION" disp="{{ i.released.length }}"/> Freigaben dieses Signierers</target>
+      </segment>
+    </unit>
+    <unit id="sig.block.releases-hidden">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:91,92</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount - i.released.length }}"/> more in repositories you cannot read.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount - i.released.length }}"/> weitere in Repositorys, die Sie nicht lesen können.</target>
+      </segment>
+    </unit>
+    <unit id="sig.block.withdraw">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:95,96</note>
+      </notes>
+      <segment>
+        <source>Withdraw these releases</source>
+        <target>Diese Freigaben zurückziehen</target>
+      </segment>
+    </unit>
+    <unit id="sig.block.withdraw-hint">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:97,99</note>
+      </notes>
+      <segment>
+        <source>Their artifacts are refused from the next download, unless a signature the repository accepts arrives.</source>
+        <target>Ihre Artefakte werden ab dem nächsten Download verweigert, es sei denn, eine Signatur kommt hinzu, die das Repository akzeptiert.</target>
+      </segment>
+    </unit>
     <unit id="sig.block.submit-anyway">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:57,59</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:108,110</note>
       </notes>
       <segment>
         <source>Block signer and refuse them</source>
@@ -62845,7 +62890,7 @@
     </unit>
     <unit id="sig.block.submit">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:59,61</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:110,112</note>
       </notes>
       <segment>
         <source>Block signer</source>
@@ -62854,7 +62899,7 @@
     </unit>
     <unit id="sig.block.hint-fingerprint">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:97</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:183</note>
       </notes>
       <segment>
         <source>The SHA-256 fingerprint of a certificate, or an OpenPGP key&apos;s fingerprint.</source>
@@ -62863,7 +62908,7 @@
     </unit>
     <unit id="sig.block.hint-serial">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:99</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:185</note>
       </notes>
       <segment>
         <source>The issuer&apos;s name and the certificate&apos;s serial, separated by a vertical bar.</source>
@@ -62872,7 +62917,7 @@
     </unit>
     <unit id="sig.block.hint-keyid">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:101</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:187</note>
       </notes>
       <segment>
         <source>npm&apos;s key ID, or the SHA-256 of a raw public key.</source>
@@ -62881,16 +62926,25 @@
     </unit>
     <unit id="sig.block.hint-identity">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:103</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:189</note>
       </notes>
       <segment>
         <source>The identity, exact or as a pattern of the whole identity.</source>
         <target>Die Identität, genau oder als Muster der ganzen Identität.</target>
       </segment>
     </unit>
+    <unit id="sig.block.created-withdrawn">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:230</note>
+      </notes>
+      <segment>
+        <source>Signer blocked and <ph id="0" equiv="count" disp="released.length"/> releases withdrawn. Its signatures read &quot;Signed · signer not trusted&quot; once the trust is recomputed.</source>
+        <target>Signierer gesperrt und <ph id="0" equiv="count" disp="released.length"/> Freigaben zurückgezogen. Seine Signaturen lauten „Signiert · Signierer nicht vertrauenswürdig“, sobald das Vertrauen neu berechnet ist.</target>
+      </segment>
+    </unit>
     <unit id="sig.block.created">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:135</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:231</note>
       </notes>
       <segment>
         <source>Signer blocked. Its signatures read &quot;Signed · signer not trusted&quot; once the trust is recomputed.</source>
@@ -62998,7 +63052,7 @@
     </unit>
     <unit id="sig.release.done">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-releases.ts:37</note>
+        <note category="location">src/app/shared/signatures/gate-releases.ts:40</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="artifact" disp="artifact"/> is released for <ph id="1" equiv="repository" disp="repository"/>.</source>
@@ -63007,7 +63061,7 @@
     </unit>
     <unit id="sig.withdraw.title">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-releases.ts:44</note>
+        <note category="location">src/app/shared/signatures/gate-releases.ts:48</note>
       </notes>
       <segment>
         <source>Withdraw the release of <ph id="0" equiv="artifact" disp="artifact"/>?</source>
@@ -63016,7 +63070,7 @@
     </unit>
     <unit id="sig.withdraw.text">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-releases.ts:46</note>
+        <note category="location">src/app/shared/signatures/gate-releases.ts:50</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="repository" disp="repository"/> refuses it again from the next download, unless a signature it accepts arrives.</source>
@@ -63025,7 +63079,7 @@
     </unit>
     <unit id="sig.withdraw.done">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-releases.ts:52</note>
+        <note category="location">src/app/shared/signatures/gate-releases.ts:56</note>
       </notes>
       <segment>
         <source>The release of <ph id="0" equiv="artifact" disp="artifact"/> is withdrawn.</source>
@@ -70925,6 +70979,24 @@
       <segment>
         <source>and <ph id="0" equiv="count" disp="n(more)"/> more repositories</source>
         <target>und <ph id="0" equiv="count" disp="n(more)"/> weitere Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="sig.impact.released-one">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:145</note>
+      </notes>
+      <segment>
+        <source>1 released artifact of this signer stays served: a release passes it whatever its signatures say.</source>
+        <target>1 freigegebenes Artefakt dieses Signierers wird weiter ausgeliefert: Eine Freigabe lässt es unabhängig von seinen Signaturen durch.</target>
+      </segment>
+    </unit>
+    <unit id="sig.impact.released">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:146</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> released artifacts of this signer stay served: a release passes them whatever their signatures say.</source>
+        <target><ph id="0" equiv="count" disp="count"/> freigegebene Artefakte dieses Signierers werden weiter ausgeliefert: Eine Freigabe lässt sie unabhängig von ihren Signaturen durch.</target>
       </segment>
     </unit>
     <unit id="sig.badge.stale">

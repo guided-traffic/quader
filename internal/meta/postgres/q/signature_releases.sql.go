@@ -440,6 +440,47 @@ func (q *Queries) SignatureReleaseDelete(ctx context.Context, arg SignatureRelea
 	return items, nil
 }
 
+const signatureReleaseHolders = `-- name: SignatureReleaseHolders :many
+SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format
+  FROM signature_releases sr
+  JOIN repositories r ON r.id = sr.repo_id
+  JOIN project pr ON pr.id = r.project_id
+ ORDER BY pr.key, r.key
+`
+
+type SignatureReleaseHoldersRow struct {
+	RepoID     int64
+	ProjectKey string
+	RepoKey    string
+	Format     string
+}
+
+// The repositories with a release (Q-SIG-424), whose readable ones scope the installation's list of releases.
+func (q *Queries) SignatureReleaseHolders(ctx context.Context) ([]SignatureReleaseHoldersRow, error) {
+	rows, err := q.db.Query(ctx, signatureReleaseHolders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureReleaseHoldersRow{}
+	for rows.Next() {
+		var i SignatureReleaseHoldersRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.ProjectKey,
+			&i.RepoKey,
+			&i.Format,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureReleaseInsert = `-- name: SignatureReleaseInsert :execrows
 INSERT INTO signature_releases (repo_id, subject_sha256, reason, refused_reason, released_by)
 VALUES ($1::bigint, $2::bytea, $3::text, $4::text,
@@ -470,21 +511,148 @@ func (q *Queries) SignatureReleaseInsert(ctx context.Context, arg SignatureRelea
 	return result.RowsAffected(), nil
 }
 
+const signatureReleaseItems = `-- name: SignatureReleaseItems :many
+SELECT x.repo_id, b.blob::bytea AS blob_sha256, x.path
+  FROM unnest($1::bytea[]) AS b(blob)
+ CROSS JOIN LATERAL (
+       SELECT i.repo_id, i.path::text AS path
+         FROM items i
+        WHERE i.blob_sha256 = b.blob AND i.repo_id = ANY($2::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+        ORDER BY i.repo_id, i.path
+        LIMIT 16) x
+`
+
+type SignatureReleaseItemsParams struct {
+	Blobs   [][]byte
+	RepoIds []int64
+}
+
+type SignatureReleaseItemsRow struct {
+	RepoID     int64
+	BlobSha256 []byte
+	Path       string
+}
+
+// The live stored files that hold each released artifact in the repositories (Q-SIG-424: a release is named as the artifact's pages name
+// it), at most 16 per artifact, through the index items_blob.
+func (q *Queries) SignatureReleaseItems(ctx context.Context, arg SignatureReleaseItemsParams) ([]SignatureReleaseItemsRow, error) {
+	rows, err := q.db.Query(ctx, signatureReleaseItems, arg.Blobs, arg.RepoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureReleaseItemsRow{}
+	for rows.Next() {
+		var i SignatureReleaseItemsRow
+		if err := rows.Scan(&i.RepoID, &i.BlobSha256, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const signatureReleasePage = `-- name: SignatureReleasePage :many
+SELECT sr.repo_id, pr.key AS project_key, r.key AS repo_key, r.format, sr.subject_sha256, sr.reason, sr.refused_reason,
+       COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS released_by_name, sr.released_at
+  FROM signature_releases sr
+  JOIN repositories r ON r.id = sr.repo_id
+  JOIN project pr ON pr.id = r.project_id
+  LEFT JOIN principal p ON p.id = sr.released_by
+ WHERE sr.repo_id = ANY($1::bigint[])
+   AND ($2::bigint = 0 OR sr.repo_id = $2::bigint)
+   AND (NOT $3::boolean
+        OR (sr.repo_id::text || ':' || encode(sr.subject_sha256, 'hex')) = ANY($4::text[]))
+   AND ($5::text = ''
+        OR (sr.released_at, sr.repo_id, sr.subject_sha256)
+           < (NULLIF($5::text, '')::timestamptz, $6::bigint, $7::bytea))
+ ORDER BY sr.released_at DESC, sr.repo_id DESC, sr.subject_sha256 DESC
+ LIMIT $8::int
+`
+
+type SignatureReleasePageParams struct {
+	RepoIds      []int64
+	RepoID       int64
+	OnlyPairs    bool
+	Pairs        []string
+	AfterAt      string
+	AfterRepo    int64
+	AfterSubject []byte
+	MaxRows      int32
+}
+
+type SignatureReleasePageRow struct {
+	RepoID         int64
+	ProjectKey     string
+	RepoKey        string
+	Format         string
+	SubjectSha256  []byte
+	Reason         string
+	RefusedReason  string
+	ReleasedByName string
+	ReleasedAt     pgtype.Timestamptz
+}
+
+// One page of the installation's releases, the newest first (Q-SIG-424), within the repositories asked, one repository (repo_id, 0 none),
+// the pairs of repository and artifact a filter by signer or anchor found (only_pairs; each "<repository id>:<hex digest>"), after the
+// cursor (after_at, after_repo, after_subject).
+func (q *Queries) SignatureReleasePage(ctx context.Context, arg SignatureReleasePageParams) ([]SignatureReleasePageRow, error) {
+	rows, err := q.db.Query(ctx, signatureReleasePage,
+		arg.RepoIds,
+		arg.RepoID,
+		arg.OnlyPairs,
+		arg.Pairs,
+		arg.AfterAt,
+		arg.AfterRepo,
+		arg.AfterSubject,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureReleasePageRow{}
+	for rows.Next() {
+		var i SignatureReleasePageRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.ProjectKey,
+			&i.RepoKey,
+			&i.Format,
+			&i.SubjectSha256,
+			&i.Reason,
+			&i.RefusedReason,
+			&i.ReleasedByName,
+			&i.ReleasedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureReleases = `-- name: SignatureReleases :many
 SELECT sr.repo_id, sr.subject_sha256, sr.reason, sr.refused_reason, COALESCE(sr.released_by::text, '')::text AS released_by,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS released_by_name, sr.released_at
   FROM signature_releases sr
   LEFT JOIN principal p ON p.id = sr.released_by
  WHERE sr.repo_id = ANY($1::bigint[])
-   AND (octet_length($2::bytea) = 0 OR sr.subject_sha256 = $2::bytea)
+   AND (cardinality($2::bytea[]) = 0 OR sr.subject_sha256 = ANY($2::bytea[]))
  ORDER BY sr.released_at DESC, sr.repo_id, sr.subject_sha256
  LIMIT $3::int
 `
 
 type SignatureReleasesParams struct {
-	RepoIds []int64
-	Subject []byte
-	MaxRows int32
+	RepoIds  []int64
+	Subjects [][]byte
+	MaxRows  int32
 }
 
 type SignatureReleasesRow struct {
@@ -498,9 +666,9 @@ type SignatureReleasesRow struct {
 }
 
 // The releases of the repositories, newest first, with the name of the principal that granted each ("<kind>:<name>", empty when it is gone);
-// subject narrows to one artifact (empty: every one).
+// subjects narrow to those artifacts (empty: every one).
 func (q *Queries) SignatureReleases(ctx context.Context, arg SignatureReleasesParams) ([]SignatureReleasesRow, error) {
-	rows, err := q.db.Query(ctx, signatureReleases, arg.RepoIds, arg.Subject, arg.MaxRows)
+	rows, err := q.db.Query(ctx, signatureReleases, arg.RepoIds, arg.Subjects, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

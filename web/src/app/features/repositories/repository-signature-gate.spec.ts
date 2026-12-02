@@ -2,10 +2,11 @@ import { ApiError } from '../../api/problem';
 import { PackagesApi } from '../../api/packages-api';
 import { RepositorySignatureSettings, SignaturesApi } from '../../api/signatures-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
-import { FakeSignaturesApi, gatePreview, signatureAnchor, signatureRefusal } from '../../api/testing/fakes-signatures';
+import { FakeSignaturesApi, gatePreview, signatureAnchor, signatureBlock, signatureRefusal, signatureRelease } from '../../api/testing/fakes-signatures';
 import { button, buttonByText, expectAccessible, helpSigns, inProject, openSection, renderScreen, settle, text } from '../../testing/screen';
 import { PackageVersionPage } from '../packages/package-version';
 import { SignatureRefusals } from '../vulnerabilities/signature-refusals';
+import { SignatureReleases } from '../vulnerabilities/signature-releases';
 import { RepositorySignaturesSection } from './repository-signatures';
 import { gateOrder } from './signature-gate-order';
 
@@ -234,5 +235,58 @@ describe('A refused artifact at its version and in the dashboard (R-SIG-074)', (
     const reader = await renderScreen(SignatureRefusals, { capabilities: ['content:metadata-read'] });
     expect(text(reader.root.querySelector('[data-testid="signature-refusals"]')!)).toContain('No refused downloads.');
     expect([...reader.root.querySelectorAll('button')].map((b) => text(b))).not.toContain('Release for this repository');
+  });
+});
+
+describe('The releases of every repository in the dashboard (R-SIG-074)', () => {
+  const image = signatureRelease({
+    repository: 'web/docker-local', format: 'oci', path: 'web/app/_tags/2.4.0', package: 'web/app', version: '2.4.0', sha256: 'a'.repeat(64),
+    releasedAt: '2026-11-22T08:00:00Z', refusedReason: 'untrusted',
+  });
+  const file = signatureRelease({ repository: 'ops/files', sha256: 'b'.repeat(64), path: null, releasedBy: 'user:olga' });
+  const releases = (api: FakeSignaturesApi): void => {
+    api.releaseList = { 'web/docker-local': [image], 'ops/files': [file] };
+    api.signedBy = { ['fingerprint:' + 'C0FFEE'.padEnd(40, '0')]: ['a'.repeat(64)] };
+    api.blockList = [signatureBlock({ id: 4, kind: 'fingerprint', value: 'C0FFEE'.padEnd(40, '0') })];
+  };
+  const rowsOf = (root: Element): string[][] => [...root.querySelectorAll('[data-testid="signature-releases"] tbody tr')].map((tr) => cells(tr));
+
+  it('R-SIG-074 the section lists every release the reader reads, newest first, an image by its tag and digest, a file without a stored item by its digest; withdraw asks first', async () => {
+    const page = await renderScreen(SignatureReleases, { capabilities: ['content:metadata-read', 'vulnerabilities:triage', 'settings:read'], setup: (get) => releases(get(SignaturesApi) as FakeSignaturesApi) });
+    const api = page.get(SignaturesApi) as FakeSignaturesApi;
+    // Closed, the section reads nothing.
+    expect(api.releaseQueries).toEqual([]);
+    buttonByText(page.root, 'Releases').click();
+    await settle(page.fixture);
+    const rows = rowsOf(page.root);
+    expect(rows.map((r) => r.slice(0, 2))).toEqual([
+      ['web/app 2.4.0sha256:aaaaaaaaaaaaaaaa…', 'web/docker-local'],
+      ['sha256:bbbbbbbbbbbbbbbb…', 'ops/files'],
+    ]);
+    expect(rows[0]?.[2]).toContain('Refused for: Signer not accepted');
+    expect(rows[1]?.[3]).toContain('olga');
+    buttonByText(page.root.querySelector('[data-testid="signature-releases"] tbody tr')!, 'Withdraw release').click();
+    await settle(page.fixture);
+    expect(text(overlay())).toContain('Withdraw the release of web/app 2.4.0?');
+    buttonByText(overlay(), 'Withdraw release').click();
+    await settle(page.fixture);
+    expect(api.calls.at(-1)).toEqual({ op: 'withdraw', body: { repository: 'web/docker-local', sha256: 'a'.repeat(64) } });
+    expect(rowsOf(page.root)).toHaveLength(1);
+    await expectAccessible(page.root);
+  });
+
+  it('R-SIG-074 a link with a signer opens the section filtered to that signer, as a chip; a reader without the triage right gets no action', async () => {
+    const page = await renderScreen(SignatureReleases, {
+      capabilities: ['content:metadata-read', 'settings:read'],
+      inputs: { signerKind: 'fingerprint', signer: 'C0FFEE'.padEnd(40, '0') },
+      setup: (get) => releases(get(SignaturesApi) as FakeSignaturesApi),
+    });
+    await settle(page.fixture);
+    const api = page.get(SignaturesApi) as FakeSignaturesApi;
+    expect(api.releaseQueries.at(-1)).toEqual({ repository: undefined, signerKind: 'fingerprint', signer: 'C0FFEE'.padEnd(40, '0'), signerIssuer: undefined });
+    expect(rowsOf(page.root).map((r) => r[1])).toEqual(['web/docker-local']);
+    expect(text(page.root)).toContain('Signer');
+    expect(text(page.root)).toContain('C0FFEE');
+    expect([...page.root.querySelectorAll('button')].map((b) => text(b))).not.toContain('Withdraw release');
   });
 });

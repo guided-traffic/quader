@@ -3451,6 +3451,8 @@ CREATE TABLE signature_releases (
 - **Where:** the security dashboard's view of signatures, at a refused download, and the banner of a refused version for the holder of
   these rights (R-SIG-074): a `security-admin` has no dashboard and triages on the projects' screens
   ([api-and-ui.md](api-and-ui.md) R-UI-158).
+- **A block of its signer** withdraws no release by itself: the block's impact lists the released artifacts apart and its dialog offers to
+  withdraw them in the same act (R-SIG-071, [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 - **Recorded:** `signature.release.granted`, not journaled (it widens); `signature.release.withdrawn`, journaled, which reaches the Bastions
   as a feed entry (R-SIG-075).
 
@@ -3463,7 +3465,9 @@ reason `pending` ([Q-SIG-197](#q-sig-197--a-pending-artifact-can-be-released)); 
 hold a stored file with the digest, else 404
 ([Q-SIG-198](#q-sig-198--a-release-names-a-stored-file-of-the-repository)); the second half of the permission (`read` or
 `content:metadata-read`) answers 404 without it, as for a repository that does not exist. A release is kept by the purge of a retired
-well-known repository ([Q-SIG-201](#q-sig-201--the-purge-of-a-retired-repository-keeps-its-releases)); it keeps passing its artifact after a later block of the signer ([H-1223](../security/artifact-signatures.md#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)).
+well-known repository ([Q-SIG-201](#q-sig-201--the-purge-of-a-retired-repository-keeps-its-releases)); a later block of the signer withdraws it only where the block's author chooses so ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
+A release names its artifact as its pages do: the path of a stored file that holds its bytes, an image's tag where one points at it, with the
+package and version its format gives that path ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 
 Acceptance criteria:
 
@@ -3484,14 +3488,17 @@ Priority: **P1** · Covers: quader-only
 - **The impact before saving** ([Q-SIG-90](#q-sig-90--a-preview-before-switching-on-and-an-impact-before-a-narrowing-both-bounded)).
   `POST /api/v1/signatures/impact` with the change, one of `{"anchor": <id>, "change": "remove" | "disable" | "narrow"}`,
   `{"block": {"kind", "value"}}` and `{"projectAnchors": false}`, answers how many artifacts of repositories whose gate is on would stop
-  passing: `{"artifacts", "repositories", "complete", "byRepository": [{"repository", "artifacts"}]}`, at most 20 repositories, the most
-  first. It reads the trust rows the change subtracts from (R-SIG-066), through the new index `signature_trust_anchors` on `anchor_ids` and
-  stage 1's `signatures_keys`, their signatures' attachments in gated repositories, and whether another counting signature or a release still
-  passes each artifact; at most `signatures.gate.preview_limit` rows (default 100,000), else `complete: false`, and the counts are then lower
+  passing: `{"artifacts", "repositories", "complete", "byRepository": [{"repository", "artifacts"}], "released", "releasedCount"}`, at most
+  20 repositories, the most first. It reads the trust rows the change subtracts from (R-SIG-066), through the new index
+  `signature_trust_anchors` on `anchor_ids` and stage 1's `signatures_keys`, their signatures' attachments in gated repositories, and whether
+  another counting signature still passes each artifact. An artifact a release passes is not counted: `released` lists it (R-SIG-073's
+  release, at most 1,000, in the repositories the caller reads) and `releasedCount` counts it, whether it passed before or was released
+  while its signer was unknown ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)); at most `signatures.gate.preview_limit` rows (default 100,000), else `complete: false`, and the counts are then lower
   bounds. A change of material counts as a removal, an upper bound, said so in the answer (`"bound": "upper"`). Permission: the change's own
   (`security-settings:write` for the installation's anchors, blocks and the switch; the project's Owner for its own anchors).
 - **The screens** ask with it before such a change is saved (R-SIG-074): "This change makes 132 artifacts in 3 repositories that serve only
-  verified artifacts refused: web/docker-local (120), …". Nothing is asked when the answer is 0.
+  verified artifacts refused: web/docker-local (120), …". Nothing is asked when the answer is 0. A block's dialog lists the released
+  artifacts too, with **Withdraw these releases**, not chosen.
 - Stage 1's table gains `CREATE INDEX signature_trust_anchors ON signature_trust USING gin (anchor_ids);`.
 
 Built (package 2 of stage 3): `POST /api/v1/signatures/impact` and `Gate.Impact` ([gate/impact.go](../../internal/signatures/gate/impact.go)):
@@ -3508,11 +3515,13 @@ switched-off anchor or project anchors switched off count from the anchors in fo
 
 Acceptance criteria:
 
-- Unit (`internal/signatures/gate`, milliseconds): removal, block, narrowing (an upper bound), project anchors off and the limit
-  (`TestR_SIG_071_TheImpactCountsWhatStopsPassing`).
+- Unit (`internal/signatures/gate`, milliseconds): removal, block, narrowing (an upper bound), project anchors off and the limit; a released
+  artifact listed apart, one released while its signer was unknown too (`TestR_SIG_071_TheImpactCountsWhatStopsPassing`).
 - Integration (area `signatures`, in `TestR_SIG_070_…`, about 1 s): with the gate on `files-internal` and on a second generic repository, the
   impact of removing the release key's anchor counts its two signed files; a file also signed by a second key (the company CA in the first
-  plan) and a released file are not counted; a block of the key's fingerprint counts the same two.
+  plan) and a released file are not counted; a block of the key's fingerprint counts the same two. About 2 s more: a block lists the
+  released files of its signer with their release; without the choice the release holds; with `withdrawReleases` the block withdraws it,
+  journaled with the block as its cause; the installation's list of releases by reader, repository, signer and anchor.
 
 ### R-SIG-072 · The repository's preview before the gate is switched on
 Priority: **P1** · Covers: quader-only
@@ -3562,6 +3571,11 @@ In `api/openapi.yaml` under the tag `signatures`:
 | GET | `/api/v1/signatures/refusals` | The downloads a gate refused in the last `signatures.gate.refusals_retention`, one row per repository and artifact: the repository, the path, the package and version, the digest, the reason, the first and the last refusal, the count, and the release if one was granted since; filters `repository`, `reason`; cursor paging (R-API-010) | `content:metadata-read`; a caller with `read` on some repositories sees those |
 | GET, POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases` | The releases of the repository; a release `{"sha256", "reason"}`, `201`, `409 nothing_to_release`, `409 already_released` | read: as the refusals; write: R-SIG-070 |
 | DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases/{sha256}` | Withdraws a release; `204` | R-SIG-070 |
+| GET | `/api/v1/signatures/releases` | Every repository's releases, newest first: filters `repository`, a signer (`signerKind` with `signer`, `signerIssuer`) or `anchor`; cursor paging ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)) | as the refusals |
+
+- **A release** names its artifact: `format`, and `path`, `package` and `version` of a stored file that holds its bytes, null when none does
+  ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)). **A block** (`POST /api/v1/signatures/blocks`, R-SIG-020) takes `withdrawReleases: [{"repository", "sha256"}]`, the
+  releases withdrawn in its transaction, each with R-SIG-070's right.
 
 - **The refused downloads** are rows of a table the gate writes, with the deduplication of its audit event (R-SIG-075), so the dashboard reads
   no audit log:
@@ -3589,7 +3603,8 @@ In `api/openapi.yaml` under the tag `signatures`:
 - **The repository document** carries the member of R-SIG-061, validated as the other members (R-REPO-004).
 
 Built (package 2 of stage 3): the six operations in `api/openapi.yaml` (`previewRepositorySignatureGate`, `countSignatureImpact`,
-`listSignatureRefusals`, `listSignatureReleases`, `createSignatureRelease`, `deleteSignatureRelease`;
+`listSignatureRefusals`, `listSignatureReleases`, `createSignatureRelease`, `deleteSignatureRelease`; the seventh, `listAllSignatureReleases`,
+[signatures_gate_releases.go](../../internal/api/v1/signatures_gate_releases.go), with [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself);
 [signatures_gate.go](../../internal/api/v1/signatures_gate.go), [signatures_gate_lists.go](../../internal/api/v1/signatures_gate_lists.go)) and
 the members ([signatures_gate_members.go](../../internal/api/v1/signatures_gate_members.go)). Where it deviates or adds: each member is what
 the repository's own gate decides now, a virtual repository's over the members that hold the version for the caller; a member's own gate is in
@@ -3645,10 +3660,13 @@ in the main view of a repository; a plain user sees why a download is refused wh
   says "Signed through its image index". A pending artifact shows nothing more than **Not checked yet**.
 - **Security dashboard › Signatures** (R-SIG-038) gains the list **Refused downloads** (`GET /api/v1/signatures/refusals`): repository,
   artifact, reason, last refusal, count; **Release for this repository** for the holder of R-SIG-070's rights, a dialog that names the one
-  repository and the reason it refuses and asks for a reason; "No refused downloads." when empty. A closed section **Releases** lists them
-  with **Withdraw release**, which asks first.
+  repository and the reason it refuses and asks for a reason; "No refused downloads." when empty. A closed section **Releases** lists every
+  release of the repositories the reader reads (artifact, repository, the release's reason and the gate's reason then, who, when), filtered
+  by the view's repository and by a signer, with **Withdraw release**, which asks first ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 - **Admin area › Settings › Signatures** (R-SIG-036) and a project's **Trust anchors** (R-SIG-037): removing or switching off an anchor,
-  narrowing its material, blocking a signer and switching project anchors off ask with the impact of R-SIG-071 when it is not 0.
+  narrowing its material, blocking a signer and switching project anchors off ask with the impact of R-SIG-071 when it is not 0. Blocking a
+  signer also lists the artifacts of the signer that releases keep serving, five and a link to the rest, with **Withdraw these releases**,
+  not chosen ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 - **The client setup dialog** of a gated repository ([api-and-ui.md](api-and-ui.md) R-API-030) says above the snippets "This repository serves
   only artifacts with a verified signature." and, for a reader of the full document, names the accepted anchors' titles; a reader of the
   reduced view of R-REPO-010 reads the sentence from its `signatureGate`, without the anchors (Q-SIG-228).
@@ -3673,7 +3691,9 @@ the anchors offered come from the project's list and, for `settings:read`, the i
 ([Q-SIG-225](#q-sig-225--the-anchors-offered-are-the-projects-list-and-for-settingsread-the-installations-own));
 an image index that passes on its own signature lists its platforms as signed through it, a refused one names no platform's decision
 ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it));
-the section **Releases** lists one repository's releases ([Q-SIG-227](#q-sig-227--the-section-releases-lists-one-repositorys-releases));
+the section **Releases** lists every repository's releases ([signature-releases.ts](../../web/src/app/features/vulnerabilities/signature-releases.ts),
+[Q-SIG-227](#q-sig-227--the-section-releases-lists-one-repositorys-releases) as [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself) amends it); a block lists its signer's releases
+([block-dialog.ts](../../web/src/app/shared/signatures/block-dialog.ts));
 the client setup's line comes from the full repository document ([Q-SIG-228](#q-sig-228--the-client-setups-line-is-read-from-the-full-repository-document));
 the gate's decision is a block of its own per repository ([Q-SIG-229](#q-sig-229--the-gates-decision-is-a-block-above-the-signatures-and-the-banner-names-the-version));
 a block's impact is a second step inside its dialog ([Q-SIG-230](#q-sig-230--the-impact-of-a-block-is-a-step-of-its-dialog-and-an-impact-that-cannot-be-read-asks-nothing-more));
@@ -3682,14 +3702,17 @@ the dashboard's two lists share the repository filter ([Q-SIG-232](#q-sig-232--t
 Rendered on 2026-11-22 (`repository-settings-signature-gate`, `setup-signature-gate`, `package-version-signature-refused`,
 `package-version-signature-gate-oci`, `files-signature-refused`, `security-signature-refusals`, the states `impact` and `block-impact` of
 `admin-settings-signatures`, and the Debian section in `repository-settings-deb`): the gate off is the profile's real answer, every other
-state its answers changed in the browser, since the profile gates no repository.
+state its answers changed in the browser, since the profile gates no repository. Rendered on 2026-12-02 for [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): `block-impact` with two
+released artifacts and `block-impact-no-releases` of `admin-settings-signatures`, `releases` and `releases-signer` of
+`security-signature-refusals`, in English and German.
 
 Acceptance criteria:
 
 - Web unit (Vitest, under a second): the section's states (off, any, chosen with a removed anchor, read-only for an Owner, Debian, checks
   switched off); the confirmation shows the preview's numbers; the banner for a refused file and none for a pending one; **Release for this
   repository** only for its holders. Built: [repository-signature-gate.spec.ts](../../web/src/app/features/repositories/repository-signature-gate.spec.ts)
-  (eleven cases, about 0.4 s), and the impact of a removal in [signature-settings.spec.ts](../../web/src/app/features/settings/signature-settings.spec.ts).
+  (thirteen cases, about 0.5 s, the dashboard's list of releases among them), and the impact of a removal and the block's released
+  artifacts with their choice in [signature-settings.spec.ts](../../web/src/app/features/settings/signature-settings.spec.ts).
 
 ### R-SIG-075 · Audit events, metrics, alerts and the Bastion's feed of stage 3
 Priority: **P1** · Covers: quader-only
@@ -3701,7 +3724,7 @@ Priority: **P1** · Covers: quader-only
 | `signature.download_refused` | A | — | a gate refused a download, at most once a minute per repository, path and client address on each replica | `repository`, `path`, `sha256`, `reason` |
 | `signature.download_by_writer` | A | — | a gate served a download without an accepted signature only because the caller may write to the repository (R-SIG-064, Q-SIG-211); outcome `warning`, at most once a minute per repository, path, caller and client address on each replica (Q-SIG-240) | `repository`, `path`, `artifact`, `sha256`, `reason` |
 | `signature.release.granted` | T | — | R-SIG-070 | `repository`, `sha256`, `refusedReason`, `reason` |
-| `signature.release.withdrawn` | T | yes | R-SIG-070 | `repository`, `sha256`, `reason` |
+| `signature.release.withdrawn` | T | yes | R-SIG-070 | `repository`, `sha256`, `reason`; `cause` (`signature.signer.blocked`) and `block` (its ID) when a block withdrew it ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)) |
 
 The setting is recorded as every repository setting: `repository.updated`, with `block: lifted` for a weakening, and `repository.narrowed`
 (R-SIG-061).
@@ -6580,7 +6603,8 @@ digest, not a path.
 | (b) A new operation that lists every release the caller reads | | One list | An operation more, which this package does not need to show a release where it acts |
 
 **Choice:** (a). A released row of the refused downloads also says by whom and when, and offers **Withdraw release**. **Applied in the spec:**
-R-SIG-074.
+R-SIG-074. **Amended by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself):** (b), for the review after a block: the section lists every release the reader reads, and a
+release names its artifact itself.
 
 ### Q-SIG-228 · The client setup's line is read from the full repository document
 
@@ -6834,6 +6858,57 @@ the owner objects.
 The gaps of the mechanisms are on [security/artifact-signatures.md](../security/artifact-signatures.md#what-this-does-not-cover). This page
 records those about a client's result.
 
+
+### Q-SIG-424 · A signer's block lists the releases of its artifacts for withdrawal and withdraws none by itself
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02**: a question whose answer follows from the product's purpose
+or a rule he already gave is decided, not presented.
+
+Context: a holder of the triage right releases an artifact a repository's gate refuses (R-SIG-070). A block of its signer as stolen left the
+release passing it, the block's impact subtracted it without a word, and releases were listed one repository at a time
+([H-1223](../security/artifact-signatures.md#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked),
+[H-1239](#h-1239--no-list-of-every-release-and-a-release-names-a-digest)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A block withdraws the releases of its signer's artifacts | | Nothing to decide | An urgent release goes without its granter knowing; an internal build breaks silently |
+| (b) The impact lists them apart; the block's dialog offers **Withdraw these releases**, not chosen; one list of every release in the dashboard (chosen) | | Whoever blocks decides, informed; reviewers have one list | One more step in the dialog |
+| (c) As (b), the withdrawal chosen in advance | | The safe outcome by default | Withdraws by default what the owner's rules keep |
+| (d) The count shows them, nothing more | | Visible | Served until someone acts in each repository |
+
+**Choice:** (b). A release by hand holds until it is withdrawn, as the malware release survives rescans (R-MAL-021, the owner's Q-MAL-5),
+and an internal build must not break silently (the owner's D11: "Der Sinn einer Pull-Through-Caches ist dass wir Artefakte vorhalten die
+Remote verschwinden worauf interne Prozesse scheitern"). No new setting.
+
+```mermaid
+flowchart LR
+  B[Block signer] --> I[Impact: refused artifacts counted,<br/>released ones listed apart]
+  I --> D{Withdraw these releases}
+  D -- not chosen --> K[Block saved; the releases keep passing]
+  D -- chosen --> W[Block saved and exactly the listed releases<br/>withdrawn in its transaction, each audited]
+  K --> L[Security audit › Signatures › Releases,<br/>filtered by the signer]
+```
+
+- **Found by the change's own candidates** (`Gate.Impact`, [gate/impact.go](../../internal/signatures/gate/impact.go)): a block of a key, a
+  fingerprint or a serial through `signatures_keys` (the signatures that carry one of the value's spellings), a block of an identity through
+  the signatures with an identity matched against its pattern and issuer, an anchor through `signature_trust_anchors`. A candidate the gate
+  of a repository refuses under the change and a release of that repository passes is listed, whether it passed before or not; it is not
+  counted in `artifacts`. The list names only repositories the caller reads; `releasedCount` counts every one.
+- **The dialog** lists five (artifact, repository, the release's reason, who, when), links to the rest in the dashboard in a new tab, and
+  says how many are in repositories the reader cannot read. The choice is offered to a holder of `vulnerabilities:triage`.
+- **The withdrawal** is `withdrawReleases` of the block's request: each needs R-SIG-070's right (`403` without the capability, `404` for a
+  repository the caller does not read, and then nothing is saved), all are withdrawn in the block's transaction, each recorded as
+  `signature.release.withdrawn` with `cause` and `block` and journaled; one withdrawn meanwhile is skipped.
+- **The list** `GET /api/v1/signatures/releases` (amends Q-SIG-227): every release of the repositories the caller reads, as the refusals'
+  scope, newest first, with cursor paging; filters by repository, by a signer in a block's form, or by an anchor, over at most
+  `signatures.gate.preview_limit` signatures. The section's filter offers the blocked signers and the installation's anchors to a reader of
+  the settings, and keeps a signer a link names.
+- **Every format with a gate** (all but Debian, R-SIG-061): the gate is the same for every format, and a release names its artifact through
+  the format's classification of a stored file with its bytes, so an image reads as its tag with the manifest digest, a package as its name
+  and version, a generic file as its path.
+
+**Applied in the spec:** R-SIG-070, R-SIG-071, R-SIG-073, R-SIG-074, R-SIG-075, Q-SIG-227, H-1239;
+[artifact-signatures.md](../security/artifact-signatures.md) H-1223.
 ### H-1176 · Through a virtual npm repository, `npm audit signatures` reports local packages as missing a registry signature
 
 Component: the keys endpoint of a virtual npm repository (R-SIG-028, Q-SIG-34). Subject: a project whose virtual npm repository lists a local
@@ -6957,5 +7032,6 @@ digest gets it (R-SIG-063). What makes it real: a publisher that signs platform 
 
 Component: the section **Releases** of the dashboard's view ([Q-SIG-227](#q-sig-227--the-section-releases-lists-one-repositorys-releases)).
 Subject: an auditor who reviews releases after blocking a signer ([H-1223](../security/artifact-signatures.md#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)).
-Live since package 3 of stage 3. The releases are listed per repository, one repository at a time, and a release whose bytes no refused download
-of the retention shows is named by its digest only. What makes it real: many gated repositories with releases.
+Closed by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): the section lists every release of the repositories the reader reads, filtered by repository and by a signer or an
+anchor, and a release names its artifact as its pages do. What remains: a release whose repository holds no stored file of its bytes any
+more is named by its digest alone.

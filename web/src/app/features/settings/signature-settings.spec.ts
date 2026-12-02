@@ -1,10 +1,10 @@
 import { SessionApi } from '../../api/session-api';
 import { SignaturesApi } from '../../api/signatures-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeSignaturesApi, signatureAnchor, signatureBlock, signatureSettings } from '../../api/testing/fakes-signatures';
+import { FakeSignaturesApi, signatureAnchor, signatureBlock, signatureRelease, signatureSettings } from '../../api/testing/fakes-signatures';
 import { Navigation, areaItems } from '../../core/navigation';
 import { ProjectSignatureAnchors } from '../projects/project-signature-anchors';
-import { button, buttonByText, expectAccessible, helpSigns, renderScreen, settle, text } from '../../testing/screen';
+import { button, buttonByText, expectAccessible, helpSigns, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { SignatureSettingsPage } from './signature-settings';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -98,7 +98,7 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
 
   it('R-SIG-074 R-SIG-071 removing an anchor that gated repositories rely on asks with the impact and its repositories', async () => {
     const { fixture, root, api } = await render(ADMIN, (fake) => {
-      fake.impactAnswer = { artifacts: 132, repositories: 3, complete: true, bound: 'exact', byRepository: [{ repository: 'web/docker-local', artifacts: 120 }, { repository: 'web/npm-local', artifacts: 10 }, { repository: 'ops/files', artifacts: 2 }] };
+      fake.impactAnswer = { artifacts: 132, repositories: 3, complete: true, bound: 'exact', byRepository: [{ repository: 'web/docker-local', artifacts: 120 }, { repository: 'web/npm-local', artifacts: 10 }, { repository: 'ops/files', artifacts: 2 }], released: [], releasedCount: 0 };
     });
     rowOf(root, 'Release key').querySelector<HTMLButtonElement>('td.actions button')!.click();
     await settle(fixture);
@@ -137,6 +137,92 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     const { get } = await render(AUDITOR);
     const routes = areaItems(get(Navigation).areas().find((a) => a.id === 'admin') ?? null).map((i) => i.route);
     expect(routes).toContain('/admin/settings/signatures');
+  });
+});
+
+describe('Block signer with released artifacts of the signer (R-SIG-071)', () => {
+  const TRIAGE = [...ADMIN, 'vulnerabilities:triage'];
+  const two = [
+    signatureRelease({ repository: 'web/docker-local', format: 'oci', path: 'web/app/_tags/2.4.0', package: 'web/app', version: '2.4.0', sha256: 'a'.repeat(64) }),
+    signatureRelease({ repository: 'web/files-internal', sha256: 'b'.repeat(64), releasedBy: 'user:olga' }),
+  ];
+  const fill = async (page: Awaited<ReturnType<typeof render>>): Promise<HTMLElement> => {
+    buttonByText(page.root, 'Block signer').click();
+    await settle(page.fixture);
+    const dialog = overlay().querySelector<HTMLElement>('quader-block-dialog')!;
+    typeInto(dialog, 'Value', 'ABCDEF0123456789');
+    typeInto(dialog, 'Reason', 'The release key was stolen.');
+    await settle(page.fixture);
+    button(dialog, 'Block signer').click();
+    await settle(page.fixture);
+    return dialog;
+  };
+  const withReleases = (fake: FakeSignaturesApi): void => {
+    fake.impactAnswer = { artifacts: 0, repositories: 0, complete: true, bound: 'exact', byRepository: [], released: two, releasedCount: 2 };
+  };
+
+  it('R-SIG-071 the dialog lists the released artifacts with their reason, who and when, and offers their withdrawal unchosen; blocking leaves them', async () => {
+    const page = await render(TRIAGE, withReleases);
+    const dialog = await fill(page);
+    const released = dialog.querySelector('[data-testid="block-released"]')!;
+    expect(text(released)).toContain('2 released artifacts of this signer stay served: a release passes them whatever their signatures say.');
+    const rows = [...released.querySelectorAll('li')].map((li) => text(li));
+    expect(rows[0]).toContain('web/app 2.4.0 web/docker-local');
+    expect(rows[0]).toContain('The vendor signs from the next release on');
+    expect(rows[1]).toContain('tools/hotfix-2.4.1.tar.gz web/files-internal');
+    expect(rows[1]).toContain('by olga');
+    expect(dialog.querySelector('[data-testid="block-impact"]')).toBeNull();
+    const choice = dialog.querySelector<HTMLInputElement>('[data-testid="block-withdraw"] input')!;
+    expect(choice.checked).toBe(false);
+    await expectAccessible(released);
+    button(dialog, 'Block signer').click();
+    await settle(page.fixture);
+    expect(page.api.calls.at(-1)).toEqual({ op: 'createBlock', body: { kind: 'fingerprint', value: 'ABCDEF0123456789', reason: 'The release key was stolen.' } });
+  });
+
+  it('R-SIG-071 choosing the withdrawal names exactly the listed releases in the block\'s request', async () => {
+    const page = await render(TRIAGE, withReleases);
+    const dialog = await fill(page);
+    dialog.querySelector<HTMLInputElement>('[data-testid="block-withdraw"] input')!.click();
+    await settle(page.fixture);
+    button(dialog, 'Block signer').click();
+    await settle(page.fixture);
+    expect(page.api.calls.at(-1)).toEqual({
+      op: 'createBlock',
+      body: {
+        kind: 'fingerprint',
+        value: 'ABCDEF0123456789',
+        reason: 'The release key was stolen.',
+        withdrawReleases: [
+          { repository: 'web/docker-local', sha256: 'a'.repeat(64) },
+          { repository: 'web/files-internal', sha256: 'b'.repeat(64) },
+        ],
+      },
+    });
+  });
+
+  it('R-SIG-071 a long list shows five and links to every release of the signer; without the triage right nothing is offered', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => signatureRelease({ sha256: String(i).repeat(64) }));
+    const page = await render(ADMIN, (fake) => {
+      fake.impactAnswer = { artifacts: 3, repositories: 1, complete: true, bound: 'exact', byRepository: [{ repository: 'web/files-internal', artifacts: 3 }], released: many, releasedCount: 9 };
+    });
+    const dialog = await fill(page);
+    expect(dialog.querySelectorAll('[data-testid="block-released"] li')).toHaveLength(5);
+    const link = [...dialog.querySelectorAll<HTMLAnchorElement>('a')].find((a) => text(a) === 'All 7 releases of this signer')!;
+    expect(link.getAttribute('href')).toBe('/security/signatures?signerKind=fingerprint&signer=ABCDEF0123456789#releases');
+    expect(text(dialog)).toContain('2 more in repositories you cannot read.');
+    expect(dialog.querySelector('[data-testid="block-withdraw"]')).toBeNull();
+    expect(text(dialog.querySelector('[data-testid="block-impact"]')!)).toContain('This change makes 3 artifacts');
+  });
+
+  it('R-SIG-071 without released artifacts the dialog stays as it was: no list and no choice', async () => {
+    const page = await render(TRIAGE, (fake) => {
+      fake.impactAnswer = { artifacts: 2, repositories: 1, complete: true, bound: 'exact', byRepository: [{ repository: 'web/files-internal', artifacts: 2 }], released: [], releasedCount: 0 };
+    });
+    const dialog = await fill(page);
+    expect(dialog.querySelector('[data-testid="block-impact"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-testid="block-released"]')).toBeNull();
+    expect(text(button(dialog, 'Block signer and refuse them'))).toBe('Block signer and refuse them');
   });
 });
 
