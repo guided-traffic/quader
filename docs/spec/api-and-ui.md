@@ -5258,7 +5258,9 @@ Priority: **MVP** · Covers: UI-030, REPO-007
   kurzer Hinweis, dass wir das Original Icon aktuell leider noch nicht verwenden können, aber dran sind."). Every list whose rows are
   repositories puts `<quader-format-mark>` ([format-icon.ts](../../web/src/app/shared/format-icon.ts)) before the key, where the
   visibility icon stood: 32 px, the size of a project's mark beside a name with a second line, in the icon's own column of the name cell
-  (R-UI-102), centred on the key and its description. It names no format in text: it is an image named by the format's display name,
+  (R-UI-102), its top flush with the top of the key's line, the top of every other cell's first line, whether a description follows or
+  not (the owner, 2026-12-02: "Format-Icons bitte bündig TOP"); a row of a key alone is as high as the icon, 32 px and the cell's
+  padding. It names no format in text: it is an image named by the format's display name,
   a stop of the keyboard, and its tooltip is that name; for a format whose original logo may not be used yet the tooltip adds "We cannot
   use the original icon yet; we are working on it." (Q-UI-225). The column **Format** is gone; the drawer still filters by format.
   **Visibility** follows the repository (and its project) as the level's icon and word (Private, Internal, Public), its help saying
@@ -8007,6 +8009,9 @@ line.
   **Projects** tab, the project switcher's lists, at 32 px beside a name with its key under it) and
   wherever a row names its project (the list of every project's repositories, the search's repositories and packages, the permission
   policies, the audit log, at 20 px), there as `<quader-project-link>`: the mark and the project's display name, linked to it.
+- **The mark that leads a row** (the 32 px project mark of a list of projects, the format's icon of a list of repositories, R-UI-020)
+  stands flush with the top of the name's first line (the owner, 2026-12-02: "Format-Icons bitte bündig TOP"), never centred on the
+  name's lines; the 20 px mark of a row's project is no leading mark and stays on its line.
 - **An icon before a name** ([Q-UI-425](#q-ui-425--an-icon-before-a-name-has-a-column-of-its-own-in-the-cell-and-a-long-name-breaks-inside-itself-beside-it)):
   the cell `.icon-name` gives the icon a column of its own and the name the rest, so the icon and the start of the name share the
   first line in every row; a name longer than its column breaks inside itself, after a hyphen where it has one. A description

@@ -859,6 +859,35 @@ const patterns: readonly { readonly name: string; readonly html: string }[] = [
   },
 ];
 
+/** A row's leading mark in the name cell of a list (R-UI-020): a 32 px box as the format's icon draws it, `style` on the mark. */
+const leadingMark = (style: string, description: boolean): string =>
+  `<span class="icon-name"><quader-format-mark class="quader-format-mark" style="display:inline-flex;${style}"><span role="img" aria-label="npm" style="display:block;inline-size:32px;block-size:32px;background:#888"></span></quader-format-mark><span class="icon-name-text"><a href="#">npm-internal</a>${description ? '<span class="secondary">Packages built by the web team.</span>' : ''}</span></span>`;
+
+test.describe('the mark that leads a row (R-UI-020, R-UI-102)', () => {
+  test('R-UI-020 the format icon and the project mark stand flush with the top of the name, beside one line and beside two', async ({
+    page,
+  }) => {
+    for (const description of [false, true]) {
+      const found = await check(page, leadingMark('', description), '', true);
+      expect(found, describe(found)).toEqual([]);
+    }
+    const project = await check(
+      page,
+      `<span class="icon-name"><quader-project-mark class="quader-project-mark medium" data-letter="P"></quader-project-mark><span class="icon-name-text"><a href="#">Platform engineering</a><span class="secondary">platform</span></span></span>`,
+      '',
+      true,
+    );
+    expect(project, describe(project)).toEqual([]);
+  });
+
+  test('R-UI-020 a leading mark below the top of its name is found, beside one line and beside two', async ({ page }) => {
+    for (const description of [false, true]) {
+      const found = await check(page, leadingMark('margin-block-start:6px', description), '', true);
+      expect(only(found, 'off-line'), describe(found)).toHaveLength(1);
+    }
+  });
+});
+
 test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => {
   for (const p of patterns) {
     test(`R-UI-176 ${p.name}`, async ({ page }) => {

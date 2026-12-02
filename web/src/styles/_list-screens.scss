@@ -242,13 +242,11 @@
     line-height: inherit;
   }
 
-  // The format's icon before a repository's key (R-UI-020) is 32 px, a project's mark beside a name with a second line: centred on
-  // the name's lines, so it fills a row of a key and its description, and on the middle of more. It takes one line's height of the
-  // grid's row and stands out of it by the rest, so beside a key alone it is centred on that line, in the cell's padding, and the row
-  // keeps the height of its text: taking its 32 px, it stood 8.5 px below the key's line (the renders, 2026-12-02).
-  > quader-format-mark {
-    align-self: center;
-    margin-block: calc((1lh - 2rem) / 2);
+  // The mark that leads a row, the format's icon before a repository's key (R-UI-020) and a project's 32 px mark before its name
+  // (R-UI-102), stands flush with the top of the name's first line, the top every other cell's first line has, whether a second line
+  // follows or not (the owner, 2026-12-02: "Format-Icons bitte bündig TOP"). Beside a key alone the row is as high as the mark.
+  > :is(quader-format-mark, quader-project-mark.medium) {
+    align-self: start;
   }
 
   // The same cell without an icon: the name takes the whole cell.

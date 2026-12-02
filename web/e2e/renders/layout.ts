@@ -193,6 +193,8 @@ export function layoutFindings(): LayoutFinding[] {
   const ATTACHED =
     '.material-icons, quader-format-icon, quader-format-mark, quader-visibility-icon, quader-project-mark, quader-avatar, quader-copy-button, quader-grade-shield, .picture, input[type="checkbox"], input[type="radio"], .help-sign';
   const PICTURE = 'quader-avatar, quader-project-mark, quader-format-mark, quader-grade-shield, .picture';
+  /** The marks that lead a list's row, flush with the top of their name (R-UI-020, R-UI-102). */
+  const TOP_FLUSH = '.icon-name > :is(quader-format-mark, quader-project-mark.medium)';
   const range = document.createRange();
 
   /** Shown for the search of a text: a box of `display: contents` has no box of its own, but its children do. */
@@ -431,6 +433,21 @@ export function layoutFindings(): LayoutFinding[] {
           unit,
           textName,
           `"${nameOf(unit)}" stands at y ${Math.round(box.top)}, its text's line at y ${Math.round(near.top)}`,
+        );
+      }
+      continue;
+    }
+    // The mark that leads a list's row stands flush with the top of its name's first line, beside one line or more (the owner,
+    // 2026-12-02: "Format-Icons bitte bündig TOP"; R-UI-020, R-UI-102): its top is the top of the text's box, never a middle.
+    if (unit.matches(TOP_FLUSH)) {
+      const textTop = nodeBox(found.node)?.top ?? firstBox.top;
+      const gap = box.top - textTop;
+      if (Math.abs(gap) > LINE_TOLERANCE) {
+        add(
+          'off-line',
+          unit,
+          textName,
+          `the top of "${nameOf(unit)}" is ${Math.abs(gap).toFixed(1)} px ${gap > 0 ? 'below' : 'above'} the top of its text's first line`,
         );
       }
       continue;
