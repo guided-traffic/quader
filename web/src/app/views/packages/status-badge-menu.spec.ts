@@ -51,15 +51,15 @@ async function render<T>(host: new () => T) {
 }
 
 describe('the panel Badge (R-API-087)', () => {
-  it("offers the marked repository's badges with the Bastion's host in the snippet, read when the panel opens", async () => {
+  it("offers the marked repository's badges with the Bastion's host in the snippet, read with the page", async () => {
     const r = await render(OnePublic);
     const trigger = r.root.querySelector<HTMLButtonElement>('quader-status-badge-menu button')!;
     expect(trigger.textContent).toContain('Badge');
-    expect(r.reads.mock.calls).toEqual([]);
+    // The one read of the chosen repository, before the panel opens (R-UI-217's exception); the unmarked one is never asked.
+    expect(r.reads.mock.calls.map((c) => c[0])).toEqual(['web/npm-local']);
     trigger.click();
     await settle(r.fixture);
     await settle(r.fixture);
-    // The one read of the chosen repository; the unmarked one is never asked.
     expect(r.reads.mock.calls.map((c) => c[0])).toEqual(['web/npm-local']);
     const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
     const previews = [...panel.querySelectorAll<HTMLImageElement>('img.badge-preview')].map((i) => i.getAttribute('src'));

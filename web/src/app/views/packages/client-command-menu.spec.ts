@@ -271,8 +271,13 @@ describe('The commands menu of a list\'s row', () => {
     expect(r.hold.calls()).toBe(0);
 
     await r.click();
-    // The spinner with its sentence while the version is read (R-UI-217); no command is asked yet.
-    expect(text(r.panel()!.querySelector('quader-loading')!)).toBe('Loading the commands.');
+    // While the version is read the panel stands in its final layout (R-UI-217's exception): the format's clients, a bar where each
+    // command and the line of the selects will stand, each saying what loads; no command is asked yet.
+    const waiting = r.panel()!;
+    expect([...waiting.querySelectorAll('[role="tab"]')].map((t) => text(t))).toEqual(['npm', 'pnpm', 'Yarn Berry', 'Yarn Classic']);
+    expect(waiting.querySelector('[aria-busy="true"] quader-skeleton.selects-waiting')).not.toBeNull();
+    expect(text(waiting.querySelector('[role="tabpanel"]:not([inert]) quader-skeleton')!)).toBe('Loading the command.');
+    expect(waiting.querySelector('quader-loading')).toBeNull();
     expect(r.hold.calls()).toBe(1);
     expect(setup.calls).toEqual([]);
     r.hold.release();
@@ -280,7 +285,7 @@ describe('The commands menu of a list\'s row', () => {
 
     // The head's rule: a virtual repository that holds it first, then the local one, the select above the clients.
     const panel = r.panel()!;
-    expect(panel.querySelector('quader-loading')).toBeNull();
+    expect(panel.querySelector('quader-skeleton')).toBeNull();
     expect([...panel.querySelectorAll<HTMLOptionElement>('.command-repository option')].map((o) => o.value)).toEqual(['web/npm-all', 'web/npm-local']);
     expect([...panel.querySelectorAll('[role="tab"]')].map((t) => text(t))).toEqual(['npm', 'pnpm', 'Yarn Berry', 'Yarn Classic']);
     expect(setup.calls.every((c) => c.repository === 'web/npm-all' && c.query.version === '1.4.0')).toBe(true);
@@ -361,5 +366,82 @@ describe('The commands menu of a list\'s row', () => {
     expect(r.panel()!.querySelector('.command-repository')).toBeNull();
     expect(setup.calls.length).toBeGreaterThan(0);
     expect(setup.calls.every((c) => c.repository === 'web/npm-all')).toBe(true);
+  });
+});
+
+/** Holds every read of a command until `release`; the reads made while held answer then. */
+function holdCommands(fake: FakeClientSetupReads): { release: () => void } {
+  const real = fake.get.bind(fake);
+  let held = true;
+  let waiting: (() => void)[] = [];
+  fake.get = (repository, query) => {
+    if (!held) return real(repository, query);
+    return new Promise<void>((done) => waiting.push(done)).then(() => real(repository, query));
+  };
+  return {
+    release: () => {
+      held = false;
+      waiting.forEach((w) => w());
+      waiting = [];
+    },
+  };
+}
+
+describe("The panel of a version's commands opens at its final size (R-UI-217's exception)", () => {
+  afterEach(() => document.querySelectorAll('quader-client-command-menu').forEach((e) => e.closest('[ng-version], div')?.remove()));
+
+  it('R-UI-217 the pointer over the button reads every command ahead, and the panel opens with them, without a bar', async () => {
+    const r = await renderScreen(AnImage);
+    document.body.appendChild(r.root);
+    const setup = r.get(ClientSetupReads) as FakeClientSetupReads;
+    const trigger = r.root.querySelector<HTMLButtonElement>('quader-client-command-menu button')!;
+    expect(setup.calls).toEqual([]);
+    trigger.dispatchEvent(new Event('pointerenter'));
+    await settle(r.fixture);
+    // Docker's and Podman's pull by the tag and by the digest.
+    expect(setup.calls.map((c) => `${c.query.client} ${c.query.version ?? 'digest'}`).sort()).toEqual([
+      'docker 1.2.0',
+      'docker digest',
+      'podman 1.2.0',
+      'podman digest',
+    ]);
+    trigger.click();
+    r.fixture.detectChanges();
+    const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    // The first frame of the panel holds the commands: the page's reads answer it, and nothing is asked again.
+    expect(panel.querySelector('quader-skeleton')).toBeNull();
+    expect([...panel.querySelectorAll<HTMLInputElement>('[role="tabpanel"]:not([inert]) quader-address-field input')].map((i) => i.value)).toEqual([
+      'docker pull quader.example.net/web/oci-local/team/app:1.2.0',
+      `docker pull quader.example.net/web/oci-local/team/app@${DIGEST}`,
+    ]);
+    await settle(r.fixture);
+    expect(setup.calls).toHaveLength(4);
+  });
+
+  it('R-UI-217 a command still read when the panel opens stands as a bar of its field in the final layout, and says what loads', async () => {
+    let hold!: { release: () => void };
+    const r = await renderScreen(AnImage, { setup: (get) => (hold = holdCommands(get(ClientSetupReads) as FakeClientSetupReads)) });
+    document.body.appendChild(r.root);
+    const trigger = r.root.querySelector<HTMLButtonElement>('quader-client-command-menu button')!;
+    trigger.click();
+    // Held reads keep the fixture unstable: its frames are drawn by hand until they answer.
+    for (let i = 0; i < 3; i++) {
+      r.fixture.detectChanges();
+      await new Promise((done) => setTimeout(done, 10));
+    }
+    const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    // The tabs and Set up client are known; each line of the chosen tab is a bar in a busy region, its sentence for a screen reader.
+    expect([...panel.querySelectorAll('[role="tab"]')].map((t) => text(t))).toEqual(['Docker', 'Podman']);
+    expect(panel.querySelector('a.setup-link')).not.toBeNull();
+    const bars = [...panel.querySelectorAll('[role="tabpanel"]:not([inert]) .command-waiting[aria-busy="true"] quader-skeleton')];
+    expect(bars).toHaveLength(2);
+    expect(text(bars[0]!)).toBe('Loading the command.');
+    expect(bars[0]!.querySelector('.visually-hidden[role="status"]')).not.toBeNull();
+    expect(panel.querySelector('quader-loading')).toBeNull();
+    await expectAccessible(panel);
+    hold.release();
+    await settle(r.fixture);
+    expect(panel.querySelector('quader-skeleton')).toBeNull();
+    expect(panel.querySelectorAll('[role="tabpanel"]:not([inert]) quader-address-field')).toHaveLength(2);
   });
 });

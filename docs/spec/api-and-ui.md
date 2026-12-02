@@ -4604,9 +4604,9 @@ repository's list and in the head of the version's page; no box of a command sta
   **Form** above its command, the server's first form by default
   ([Q-UI-1360](#q-ui-1360--many-forms-of-installing-a-package-the-clients-stay-the-tabs-a-select-form-stands-in-a-clients-tab)); the
   version's `kind` (a .NET tool, a template, an MSBuild SDK) decides which clients are tabs and which forms each answers.
-- Every client's command is in the panel, the ones not chosen hidden, so the panel is as wide as its longest command (24 to 48 rem,
-  never wider than the window less 16 px each side) and switching tabs moves nothing; a one-line command is read in full where there
-  is room (Q-UI-455, revisits Q-UI-320). Where the row has no room for the tabs and **Set up client** (npm's four at 390 px), the
+- Every client's command is in the panel, the ones not chosen hidden; the panel is 48 rem wide, never wider than the window less 16 px
+  each side, whatever its commands, so it opens at its final size while they are read (R-UI-217's exception, the owner, 2026-12-02), and
+  switching tabs moves nothing; a longer command scrolls inside its field (Q-UI-455, revisits Q-UI-320). Where the row has no room for the tabs and **Set up client** (npm's four at 390 px), the
   button goes to a line of its own under the tabs, at its end.
 - npm and NuGet install commands carry no credentials; **Set up client** opens the page of the chosen repository with the chosen
   client for configuring the client once.
@@ -4692,8 +4692,8 @@ opened item's versions, the ClamAV databases) are views of `views/repositories/`
   snippet of R-API-030 for this repository and that client (`credentials=none`, so it never holds a token), asked when the menu
   opens: `docker pull`/`podman pull` with this installation's real address for OCI, the install command of the format elsewhere.
   The menu is a non-modal dialog named by the verb, the item and the version; it takes the focus, keeps Tab inside, and Escape, a
-  click outside and the button close it with the focus back on the button; as wide as its longest command (24 to 48 rem, Q-UI-455) and never wider than the window less
-  16 px each side. A system repository that answers no client and a disabled repository have no such button (Q-UI-898, Q-UI-965).
+  click outside and the button close it with the focus back on the button; 48 rem wide (R-UI-217's exception) and never wider than the
+  window less 16 px each side. A system repository that answers no client and a disabled repository have no such button (Q-UI-898, Q-UI-965).
   The item's name links to the package's page (R-UI-007; for a format that leads with its documentation the page of its newest version,
   R-UI-218), a version's name to the version's page (R-UI-111). A long name wraps inside
   itself beside its chevron, and its row starts where its neighbours do (Q-UI-520).
@@ -10593,6 +10593,24 @@ sign in at UI development users." (the provider's display name; "You are being r
   a switch whose answer is open (in place of its word); the first paint before the app starts and until its first screen stands
   ([Q-UI-1236](#q-ui-1236--the-first-paint-holds-the-spinner-until-the-first-screen-stands)); the sign-in's redirect to the provider; the
   sign-out.
+- **The exception: a popover whose size must not jump shows skeleton bars** (the owner, 2026-12-02, at an image's **Pull** panel: "Beim
+  ausklappen von Pull, ist die ausklappende Maske für einen Sekundenbruchteil kleiner, bevor anscheinend 'lazy' Inhalte wie die
+  Quell-Instanz und der pull pfad nachgeladen werden. Können wir das nicht zunächst mit so einem grauen Platzhalter-Balken andeuten (habe
+  ich schon auf verschiedenen Webseiten gesehen) und dann bei fertig-laden ersetzen, so dass es nicht mehr zu diesem Phänomen kommt?").
+  Content inside a popover or menu that loads when it opens is read ahead where it can be, and what is still read when it opens stands as
+  a grey bar of its final size, `<quader-skeleton>` ([skeleton.ts](../../web/src/app/shared/ui/skeleton.ts)): the colour
+  `--quader-skeleton` of both schemes, a slow pulse that stands still under reduced motion, the region `aria-busy`, the sentence of what
+  loads for assistive technology only. Pages, lists and acts that wait keep the spinner; the lint rule admits a skeleton only in the
+  popovers it names (`SKELETON_PLACES`):
+
+  | Popover | What it reads | Before | Now |
+  |---|---|---|---|
+  | The commands of a version (**Pull**, **Install**, **Download**; an image's row and tag, a package's and a version's head, a file, a folder, both applications; `client-command-menu.ts`) | the repository's destinations (**From**, the main installation), each client's command and its second line (pull by digest, check of a download), a list's row's version (R-UI-269) | all on open; the panel grew as each answered, as wide as its longest command | the destinations with the page, once per repository and page; the commands and the row's version when the pointer is over the button, it is pressed or it takes the keyboard's focus, kept for the page (`command-reads.ts`, read again after 30 s, R-UI-213); the panel 48 rem wide whatever its commands; still read on open: a bar per command and one for the line of the selects |
+  | **Badge** of a package and a version (`status-badge-menu.ts`) | the chosen repository's destinations (the hosts of a snippet) | on open; the snippets' fields appeared under the pictures | with the page; still read on open: a bar per snippet's field |
+
+  What still moves: a repository no Bastion distributes loses the bar of the selects' line, a command of several lines or a select of forms
+  (NuGet) grows its tab, and a list's row's version may answer a note in place of the commands; each only where the panel opened before
+  the reads ahead answered.
 - **What shows none**: a live view's read again of what it shows (R-UI-213,
   [Q-UI-1238](#q-ui-1238--a-live-views-read-again-shows-no-spinner)); a count on a tab's label or a badge that appears when known; an
   avatar's image.
@@ -27458,8 +27476,8 @@ often is one click away without opening the row. Only in the versions' rows was 
 
 **What the panel is.** A non-modal dialog (`role="dialog"`, named "Pull library/ubuntu 26.10"), hung from the button by the CDK's
 connected overlay: below it with its end on the button's end, above it where the window has no room below, and pushed into the window
-16 px from every edge; as wide as its longest command, so that a command is read whole where there is room (Q-UI-455), from 24 to
-48 rem and never wider than the window less 32 px, so at 390 px it fits without a sideways scroll; it is placed again as it grows; a
+16 px from every edge; 48 rem wide and never wider than the window less 32 px, so at 390 px it fits without a sideways scroll (since the
+owner's word of 2026-12-02 in R-UI-217 no command sizes it: it opens at its final size); it is placed again as it grows; a
 command longer than its field scrolls inside the field from its start. It takes the focus as it opens and keeps Tab inside; Escape, a
 click outside it and the button close it, and the focus goes back to the button, unless the click outside landed on another control,
 which keeps its focus. A menu of the CDK (`role="menu"`) was not taken: a menu holds menu items, and this panel holds fields and copy

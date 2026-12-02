@@ -12,18 +12,16 @@
   margin-block: var(--quader-space-2) 0;
 }
 
-// In the panel of a version's commands (Q-UI-1066, Q-UI-1240) the field asks for its command's width, which sizes the panel, and then
-// takes the panel's width: a command longer than the panel scrolls inside its field, from its start. The sentence while it loads is
-// muted, as a note.
+// In the panel of a version's commands (Q-UI-1066, Q-UI-1240) the field takes the panel's width, which no command sizes (the panel opens
+// at its final size, R-UI-217's exception): a command longer than the panel scrolls inside its field, from its start.
 :host(.in-menu) .command-field {
-  inline-size: calc((var(--command-chars) + 2) * 1ch + 4.5rem);
-  min-inline-size: 100%;
+  inline-size: 100%;
   max-inline-size: 100%;
 }
 
-.command-loading {
-  margin: 0;
-  color: var(--quader-text-muted);
+// The command while it loads (R-UI-217's exception): the bar of its one-line field, the place's width.
+.command-waiting {
+  display: block;
 }
 
 // The select of the forms of installing the package (R-NUGET-037, Q-UI-1360): on one line with its word, as the panel's select of the

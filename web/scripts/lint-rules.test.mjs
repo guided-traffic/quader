@@ -487,6 +487,12 @@ test('R-UI-217 a loading sentence without the spinner, a list without its senten
   assert.deepEqual(good.flatMap((t) => busyFindings(file, t)), []);
 });
 
+test("R-UI-217 a skeleton with its sentence passes in a popover of SKELETON_PLACES and fails anywhere else", () => {
+  const bar = '<quader-skeleton i18n="@@probe.loading">Loading the command.</quader-skeleton>';
+  assert.deepEqual(busyFindings('src/app/views/packages/client-command.ts', bar), []);
+  assert.equal(busyFindings('src/app/features/probe/probe.ts', bar).length, 1);
+});
+
 test('R-UI-217 a held button that is no act passes in its own file only', () => {
   const add = '<button class="btn btn-default" type="button" [disabled]="loading() !== null" (click)="add(field)">Add</button>';
   assert.deepEqual(busyFindings('src/app/features/ci/name-picker.ts', add), []);

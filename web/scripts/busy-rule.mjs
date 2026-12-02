@@ -6,7 +6,9 @@
 // The rule refuses, in a template (Q-UI-1239):
 //  - a loading sentence that is not `<quader-loading>`: an element with an i18n ID whose text starts with "Loading", "Reading",
 //    "Searching", "Checking", "Testing", "Fetching" or "Redirecting" (an `<option>` excepted: a select's one option while its choices
-//    load, whose field draws the spinner itself);
+//    load, whose field draws the spinner itself; a `<quader-skeleton>` excepted in a popover of `SKELETON_PLACES`, the exception of
+//    R-UI-217 the owner made on 2026-12-02 for content whose popover's size must not jump);
+//  - a `<quader-skeleton>` anywhere else: pages, lists and acts keep the spinner;
 //  - a `<quader-data-table>` that binds `[loading]` without a `loadingText`, the sentence of what it loads;
 //  - a `<button>` whose `[disabled]` reads a flag of an act (`busy()`, `saving()`, `creating()`, `testing()`, `deleting()`, `running()`,
 //    `pending()`, `checking()`, `searching()`, `submitting()`, `sending()`, `working()`, `loading()`, and their longer names) without
@@ -64,6 +66,17 @@ export const allowed = [
   },
 ];
 
+/**
+ * The popovers that load their content as skeleton bars of its final size (R-UI-217's exception, the owner, 2026-12-02), by their file
+ * under web/: the panels of a version's commands and of its status badges, and the command each tab of the first shows.
+ * @type {readonly string[]}
+ */
+export const SKELETON_PLACES = [
+  'src/app/views/packages/client-command-menu.ts',
+  'src/app/views/packages/client-command.ts',
+  'src/app/views/packages/status-badge-menu.ts',
+];
+
 /** Where a tag ends, past the quoted attribute values. */
 function tagEnd(text, i) {
   let quote = null;
@@ -88,7 +101,7 @@ export function bareLoadingSentences(text) {
   const found = [];
   for (const m of text.matchAll(/<([a-z][\w-]*)\b([^>]*\bi18n="@@[^"]+"[^>]*)>\s*([^<]*)/g)) {
     const [, name, , content] = m;
-    if (name === 'quader-loading' || name === 'option') continue;
+    if (name === 'quader-loading' || name === 'option' || name === 'quader-skeleton') continue;
     if (LOAD_VERB.test(content.trim())) found.push({ line: lineOf(text, m.index), tag: `<${name}> ${content.trim()}` });
   }
   return found;
@@ -161,6 +174,11 @@ export function busyFindings(file, text) {
   }
   if (/\.(html|ts)$/.test(file)) {
     for (const f of bareLoadingSentences(text)) out.push({ ...f, problem: 'a loading sentence without the spinner; write it as <quader-loading i18n="@@…">…</quader-loading>' });
+    if (!SKELETON_PLACES.includes(file) && !file.endsWith('src/app/shared/ui/skeleton.ts')) {
+      for (const m of text.matchAll(/<quader-skeleton\b/g)) {
+        out.push({ line: lineOf(text, m.index), tag: '<quader-skeleton>', problem: 'a skeleton outside a popover of SKELETON_PLACES; a page, a list or an act shows the spinner (<quader-loading>)' });
+      }
+    }
     for (const f of tablesWithoutLoadingText(text)) out.push({ ...f, problem: 'a list that loads without its sentence; give it loadingText="Loading the …." with i18n-loadingText' });
     for (const f of actsWithoutSpinner(text)) {
       if (allowed.some((a) => a.file === file && f.tag.includes(a.tag))) continue;

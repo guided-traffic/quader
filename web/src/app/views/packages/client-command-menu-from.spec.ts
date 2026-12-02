@@ -40,11 +40,14 @@ class Rows {
 class AFile {}
 
 async function render<T>(host: new () => T, providers: unknown[] = []) {
+  let reads!: ReturnType<typeof vi.fn>;
   const r = await renderScreen(host, {
     providers: providers as never[],
     setup: (get) => {
       const repos = get(RepositoriesApi) as FakeRepositoriesApi;
       repos.repositories = [...OCI_REPOSITORIES, GENERIC_REPOSITORY].map((x) => ({ ...x, bastions: DISTRIBUTED }));
+      // The destinations are read with the page (R-UI-217's exception): the reads of the repository are counted from the start.
+      reads = vi.spyOn(repos, 'get') as unknown as ReturnType<typeof vi.fn>;
     },
   });
   document.body.appendChild(r.root);
@@ -52,11 +55,10 @@ async function render<T>(host: new () => T, providers: unknown[] = []) {
     const trigger = r.root.querySelector<HTMLButtonElement>(`quader-client-command-menu${which} button`)!;
     trigger.click();
     await settle(r.fixture);
-    // The destinations are read once the panel opened; the commands follow.
     await settle(r.fixture);
     return { trigger, panel: document.getElementById(trigger.getAttribute('aria-controls')!)! };
   };
-  return { ...r, open, setup: r.get(ClientSetupReads) as FakeClientSetupReads, repos: r.get(RepositoriesApi) as FakeRepositoriesApi };
+  return { ...r, open, setup: r.get(ClientSetupReads) as FakeClientSetupReads, repos: r.get(RepositoriesApi) as FakeRepositoriesApi, reads };
 }
 
 const from = (panel: HTMLElement) => panel.querySelector<HTMLSelectElement>('.command-from select');
@@ -97,9 +99,12 @@ describe('From in the panel of a version\'s commands (R-UI-271)', () => {
     expect(link.pathname).toBe('/projects/web/repositories/oci-local/setup');
     expect(Object.fromEntries(link.searchParams)).toEqual({ client: 'docker', bastion: 'partners', address: 'https://pkgs-eu.example.com' });
 
-    // Back to this installation: no bastion in the commands' read or the link.
+    // Back to this installation: its commands as the page read them first, no bastion in the link.
     await pick(panel, '', r);
-    expect(r.setup.calls.at(-1)?.query.bastion).toBeUndefined();
+    expect(shownCommand(panel)).toEqual([
+      'docker pull quader.example.net/web/oci-local/team/app:1.2.0',
+      `docker pull quader.example.net/web/oci-local/team/app@${DIGEST}`,
+    ]);
     expect(panel.querySelector('a.setup-link')!.getAttribute('href')).toBe('/projects/web/repositories/oci-local/setup?client=docker');
     trigger.click();
     await settle(r.fixture);
@@ -107,7 +112,7 @@ describe('From in the panel of a version\'s commands (R-UI-271)', () => {
 
   it('R-UI-271 the page keeps the choice: another panel of a repository that offers the same deployment opens on it, one that offers none has no From', async () => {
     const r = await render(Rows);
-    const get = vi.spyOn(r.repos, 'get');
+    const get = r.reads;
     const one = await r.open('.one');
     await pick(one.panel, '1', r);
     one.trigger.click();
@@ -136,7 +141,7 @@ describe('From in the panel of a version\'s commands (R-UI-271)', () => {
 
   it('R-UI-271 the Bastion\'s application binds no destinations: its panels have no From and read no repository', async () => {
     const r = await render(Rows, [{ provide: DESTINATIONS, useValue: null }]);
-    const get = vi.spyOn(r.repos, 'get');
+    const get = r.reads;
     const { panel } = await r.open('.one');
     expect(from(panel)).toBeNull();
     expect(get).not.toHaveBeenCalled();

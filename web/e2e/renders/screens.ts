@@ -130,7 +130,7 @@ import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './up
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
 import { sessionEndDialogWalk, sessionEndExpected, sessionEndWalk } from './session-end';
-import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk } from './loading';
+import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk, pullPanelWalk } from './loading';
 import {
   adminLists,
   debianKeys,
@@ -3459,6 +3459,8 @@ export const screens: readonly Screen[] = [
   // the link to all its tags; then the image of six with the signed 1.4.0 (its badge on the row), a main without a version and a tag of
   // 95 characters, in German too.
   { id: 'repository-oci', path: `${P}/repositories/images`, kinds: all, walk: imageOpened('portal/worker', true) },
+  // The Pull panel opens at its final size: held with its bars, then answered (R-UI-217's exception, the owner, 2026-12-02).
+  { id: 'repository-oci-pull', path: `${P}/repositories/images`, kinds: ['plain'], walk: pullPanelWalk, de: true },
   { id: 'repository-oci-signed', path: `${P}/repositories/images`, kinds: ['plain'], walk: imageOpened('portal/web', false), de: true },
   // Every state of a check by its cause in the list and the opened item (R-VULN-039, Q-UI-1120): a word beside the N/A shield, the
   // sentence as the tooltip; the German words in the narrow cell.

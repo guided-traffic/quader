@@ -101,6 +101,30 @@ export async function* pageLoadWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/**
+ * The Pull panel of an image's row (R-UI-217's exception, the owner, 2026-12-02): opened while its commands are held, with a bar where
+ * each command will stand, then with the commands answered. The panel's box is the same in both pictures (±0.5 px): it opens at its
+ * final size and nothing moves when the commands arrive. The row's From line is the page's read, made before the panel opens.
+ */
+export async function* pullPanelWalk(p: Page): AsyncGenerator<string> {
+  const release = await holdCalls(p, /\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/client-setup\?/);
+  // An image's row, whose panel has Docker's and Podman's tabs (the owner's screen), found by its name.
+  const row = p.locator('main tbody tr', { has: p.locator('.name-cell a', { hasText: /^portal\/worker$/ }) });
+  await row.locator('quader-client-command-menu button.command-trigger').click();
+  const panel = p.locator('.cdk-overlay-container .client-command-panel');
+  await expect(panel.locator('[role="tabpanel"]:not([inert]) quader-skeleton').first()).toBeVisible();
+  const held = await panel.boundingBox();
+  yield 'pull-held';
+  await release();
+  await expect(panel.locator('[role="tabpanel"]:not([inert]) quader-address-field input').first()).toBeVisible();
+  await expect(panel.locator('quader-skeleton')).toHaveCount(0);
+  const answered = await panel.boundingBox();
+  for (const k of ['x', 'y', 'width', 'height'] as const) {
+    expect(Math.abs((answered?.[k] ?? 0) - (held?.[k] ?? -1)), `the panel's ${k} while its commands load and once they answered`).toBeLessThanOrEqual(0.5);
+  }
+  yield 'pull-answered';
+}
+
 /** The answers the walk gives in the browser. */
 export const pageLoadExpected = [{ match: /^GET \/api\/v1\/users\/me answered 503$/, why: 'the walk answers the account with a 503 to picture the load below the error' }];
 /** The walk's notice is the state it renders. */

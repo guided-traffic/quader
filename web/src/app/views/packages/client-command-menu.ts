@@ -9,10 +9,11 @@ import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { AddressField } from '../../shared/address-field';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 import { TabGroup, TabPage } from '../../shared/ui/tabs';
 import { ClientChoice, clientsOfKind } from '../../features/setup/clients';
-import { ClientCommand } from './client-command';
+import { ClientCommand, commandRead } from './client-command';
+import { CommandReads } from './command-reads';
 import { DESTINATIONS, Destination, destinationLabel, mainDestinationLabel, onDestination, sameDestination } from './destinations';
 import { VersionCommandFacts, clamavInstallNote } from './version-command';
 import { ValueTextView } from '../../shared/value-list';
@@ -50,15 +51,19 @@ export const POSITIONS: ConnectedPosition[] = [
  * line of each tab (Q-UI-1332); a folder's path with a trailing slash and `section="publish"` gives the upload into it. Where the page
  * has a main act of its own (a file's download in the browser, a folder's upload dialog), it is projected as `[mainAct]` and the button
  * is the chevron joined after it (`split`, Q-UI-1330, Q-UI-1334). A row that knows its version but not the repository its command goes
- * through (the flat list of packages, a package's versions, R-UI-269) gives `resolve`: the panel says **Loading the commands.** while it
- * reads the version, then offers what the version's head offers (Q-UI-1634).
+ * through (the flat list of packages, a package's versions, R-UI-269) gives `resolve`: the panel shows the format's clients with a bar
+ * for each command while it reads the version, then offers what the version's head offers (Q-UI-1634).
  *
  * The panel is a non-modal dialog named by the verb, the package and the version: it takes the focus when it opens and keeps Tab
  * inside; Escape, a click outside it and the button close it, and the focus goes back to the button (a click outside on another control
- * keeps that control's focus). Every client's command is in the panel, the ones not chosen hidden, so it is as wide as its longest
- * command, from 24 to 48 rem, and never wider than the window less 16 px each side; switching tabs moves nothing. Where the row has no
- * room for the tabs and **Set up client** (npm's four at 390 px), the button goes to a line of its own under them. A command is asked
- * only when the panel opens, one request per client (`credentials=none`, R-API-030).
+ * keeps that control's focus). Every client's command is in the panel, the ones not chosen hidden; the panel is 48 rem wide and never
+ * wider than the window less 16 px each side; switching tabs moves nothing. Where the row has no room for the tabs and **Set up client**
+ * (npm's four at 390 px), the button goes to a line of its own under them.
+ *
+ * The panel opens at its final size (R-UI-217's exception, the owner, 2026-12-02): the repository's destinations are read with the page,
+ * once per repository; the commands, one request per client and line (`credentials=none`, R-API-030), are read ahead when the pointer is
+ * over the button, it is pressed or it takes the keyboard's focus, through the page's reads (`CommandReads`), so the panel finds them; what
+ * is still read when it opens stands as a skeleton bar of its size (`<quader-skeleton>`): a command's field, the line of the selects.
  */
 /**
  * 16 px from the window's edges. No margin at the end: the CDK pushes a panel that overflows at the end back to the end of the window
@@ -95,13 +100,13 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
   selector: 'quader-client-command-menu',
   imports: [
     AddressField,
+    Skeleton,
     ValueTextView,
     CdkOverlayOrigin,
     CdkConnectedOverlay,
     CdkTrapFocus,
     ClientCommand,
     ErrorNotice,
-    Loading,
     NgTemplateOutlet,
     RouterLink,
     TabGroup,
@@ -123,6 +128,9 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
         [attr.aria-expanded]="open()"
         [attr.aria-controls]="open() ? panelId : null"
         [attr.aria-label]="split() ? splitLabel() : null"
+        (pointerenter)="warm()"
+        (pointerdown)="warm()"
+        (focus)="warm()"
         (click)="toggle()"
       >
         @if (!split()) {
@@ -158,8 +166,10 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
         @if (failure(); as f) {
           <div class="command-state"><quader-error-notice [error]="f" (retry)="resolveNow()" /></div>
         } @else if (resolve() && !resolved()) {
-          <div class="command-state">
-            <quader-loading i18n="@@pkg.command-menu.loading">Loading the commands.</quader-loading>
+          <!-- The row's version is read (R-UI-269): the format's clients with a bar where each command will stand, in the panel's final
+               size (R-UI-217's exception); a screen reader hears what loads. -->
+          <div aria-busy="true">
+            <ng-container *ngTemplateOutlet="commands" />
           </div>
         } @else if (resolvedCommand(); as rc) {
           @if (rc.kind === 'note') {
@@ -184,7 +194,13 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
     </ng-template>
     <!-- The clients' commands through the chosen repository. -->
     <ng-template #commands>
-        @if ((repositoriesShown() && offered().length > 1) || destinations().length > 0) {
+        @if (destinationsPending()) {
+          <!-- Where the commands install from is read (R-UI-271): the line of the selects as a bar in its height, so the panel opens at its
+               final size (R-UI-217's exception). -->
+          <div class="command-selects" aria-busy="true">
+            <quader-skeleton class="selects-waiting" i18n="@@pkg.command-menu.loading-from">Loading where the commands install from.</quader-skeleton>
+          </div>
+        } @else if ((repositoriesShown() && offered().length > 1) || destinations().length > 0) {
           <!-- The panel's selects on one line where they fit, stacked where not: the repository, then where the command goes. -->
           <div class="command-selects">
             @if (repositoriesShown() && offered().length > 1) {
@@ -264,6 +280,7 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
           [tab]="section()"
           [commandLabel]="fieldLabel(c)"
           [copyLabel]="copyLabel(c)"
+          [pending]="resolving()"
         />
         <!-- An image pulled by its digest, the second line of Docker's and Podman's tab (R-OCI-041). -->
         @if (commandDigest(); as d) {
@@ -331,16 +348,14 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
     .command-trigger .material-icons {
       font-size: 1rem;
     }
-    /* The panel: the menu's fill, hairline, radius and shadow (_shell.scss), as wide as its longest command, so that a command is
-       read whole where there is room (Q-UI-455): at least 24 rem, at most 48 rem, and never wider than the window less its
-       margins, where a longer command scrolls inside its field from its start, not the page. The strip's fades stand on the
-       menu's fill. */
+    /* The panel: the menu's fill, hairline, radius and shadow (_shell.scss), 48 rem wide, never wider than the window less its margins:
+       one width, which no command that is still read sizes, so the panel opens at its final size (R-UI-217's exception, the owner,
+       2026-12-02); a command longer than it scrolls inside its field from its start, not the page (Q-UI-455). The strip's fades stand
+       on the menu's fill. */
     .client-command-panel {
       --quader-surface: var(--quader-menu-bg);
       box-sizing: border-box;
-      inline-size: max-content;
-      min-inline-size: min(24rem, calc(100vw - 2rem));
-      max-inline-size: min(48rem, calc(100vw - 2rem));
+      inline-size: min(48rem, calc(100vw - 2rem));
       max-block-size: calc(100vh - 2rem);
       overflow-y: auto;
       padding: var(--quader-space-1) var(--quader-space-3) var(--quader-space-3);
@@ -409,7 +424,11 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
       color: var(--quader-text-muted);
       font-size: 0.8125rem;
     }
-    /* The read of a list's row's version, and its failure, where the commands will stand (R-UI-269). */
+    /* The bar of the selects' line while it is read: the height of a select, the width of a label and its select. */
+    .selects-waiting {
+      inline-size: min(22rem, 100%);
+    }
+    /* The failure of the read of a list's row's version, where the commands will stand (R-UI-269). */
     .command-state {
       padding-block: var(--quader-space-3) var(--quader-space-1);
     }
@@ -530,19 +549,31 @@ export class ClientCommandMenu {
 
   /** The main installation's reads of a repository's destinations; null in the Bastion's application, which is the destination itself. */
   private readonly destinationReads = inject(DESTINATIONS);
-  /** Whether the panel has opened once: its repository's destinations are read from then on, never for a row nobody opens. */
-  private readonly wasOpened = signal(false);
   /**
-   * The destinations of the chosen repository: read once the panel opened, for the install commands only (a Bastion takes no upload),
-   * kept while the repository stays; a read that failed offers no choice, and the next open asks again.
+   * The destinations of the chosen repository: read with the page, before the panel first opens (R-UI-217's exception, the owner,
+   * 2026-12-02), for the install commands only (a Bastion takes no upload), once per repository and page (`RepositoryDestinationReads`:
+   * the rows of a repository's list share one read); a read that failed offers no choice, and the next panel asks again.
    */
   private readonly destinationsRead = resource({
     params: () => {
       const repository = this.chosenRepository();
-      return this.destinationReads && this.wasOpened() && repository && this.section() === 'install' ? { repository } : undefined;
+      return this.destinationReads && repository && this.section() === 'install' ? { repository } : undefined;
     },
     loader: ({ params }) => this.destinationReads!.of(params.repository).catch(() => null),
   });
+  /** The version of a list's row is read: the panel shows its clients with a bar where each command will stand (R-UI-269). */
+  protected readonly resolving = computed(() => !!this.resolve() && !this.resolved() && !this.failure());
+  /**
+   * Where the commands install from is not known yet at the main installation: the line of the selects stands as a bar of its height, so
+   * the panel does not grow when **From** arrives. A repository no Bastion distributes then loses the bar: the one change left, and only
+   * where the panel opened before the page's read answered.
+   */
+  protected readonly destinationsPending = computed(
+    () =>
+      this.destinationReads !== null &&
+      this.section() === 'install' &&
+      (this.resolving() || (!!this.chosenRepository() && this.destinationsRead.isLoading() && !this.destinationsRead.hasValue())),
+  );
   /** The deployments of the Bastions that distribute the chosen repository; none: the panel shows no **From**. */
   protected readonly destinations = computed(() => (this.destinationsRead.hasValue() ? (this.destinationsRead.value()?.bastions ?? []) : []));
   /** The page's choice where this panel offers it (the same entry of `destinations`), else null: this installation. */
@@ -584,6 +615,33 @@ export class ClientCommandMenu {
   protected readonly addressLabel = $localize`:@@files.download-address:Download address`;
   protected readonly copyAddressLabel = $localize`:@@files.copy-download-address:Copy download address`;
 
+  private readonly commands = inject(CommandReads);
+  /** The button was pointed at, pressed or focused: the panel's reads are made ahead of its opening. */
+  private readonly warmed = signal(false);
+  /** Every command the panel shows, as its `<quader-client-command>`s ask them: each client's, its pull by digest, its check. */
+  private readonly commandReads = computed(() => {
+    const base = {
+      repository: this.chosenRepository() || null,
+      destination: this.chosenDestination(),
+      version: this.version(),
+      kind: this.commandKind(),
+      name: this.commandName(),
+    };
+    const digest = this.commandDigest();
+    const path = this.path();
+    const sha256 = this.sha256();
+    return this.clients().flatMap((c) =>
+      [
+        commandRead({ ...base, client: c.id, path, sha256: null, digest: null }),
+        // The second lines ask without the kind, as their commands do.
+        digest ? commandRead({ ...base, kind: null, client: c.id, path: null, sha256: null, digest }) : undefined,
+        sha256 && path !== null && this.section() === 'install'
+          ? commandRead({ ...base, kind: null, client: c.id, path, sha256, digest: null })
+          : undefined,
+      ].filter((r) => r !== undefined),
+    );
+  });
+
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly overlay = viewChild(CdkConnectedOverlay);
@@ -594,6 +652,15 @@ export class ClientCommandMenu {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.resized?.disconnect());
+    // Once the button was pointed at, pressed or focused, the panel's commands are read ahead, and again whenever what they are asked
+    // by changes (the version read, the repository or the place picked): a read the page holds is not asked again.
+    effect(() => {
+      if (!this.warmed()) return;
+      const reads = this.commandReads();
+      untracked(() => {
+        for (const r of reads) this.commands.prefetch(r.repository, r.query);
+      });
+    });
     // The open panel of a row reads its version (R-UI-269): when it first opens, and again at once when the row's version changes while
     // it is open (the list read again in place, R-UI-213). An answer is kept for the next open; a failure waits for its Retry.
     effect(() => {
@@ -637,8 +704,18 @@ export class ClientCommandMenu {
       this.close(true);
       return;
     }
+    this.warm();
     this.open.set(true);
-    this.wasOpened.set(true);
+  }
+
+  /**
+   * Reads ahead what the panel shows, on the pointer over the button, its press and the keyboard's focus (R-UI-217's exception): a list's
+   * row's version, and every command of the panel through the page's reads (`CommandReads`), so that the panel opens with them.
+   */
+  protected warm(): void {
+    if (this.warmed()) return;
+    this.warmed.set(true);
+    if (this.resolve() && !this.resolved() && !this.failure()) this.resolveNow();
   }
 
   /** Reads the version's command through `resolve`, once per function at a time; the notice's Retry calls it again. */
@@ -662,8 +739,8 @@ export class ClientCommandMenu {
   }
 
   /**
-   * The panel takes the focus as it opens, so that a screen reader names it and Tab reaches its first field. It grows to its longest
-   * command as the commands arrive, and is placed again each time, so that it stays in the window.
+   * The panel takes the focus as it opens, so that a screen reader names it and Tab reaches its first field. It is placed again whenever
+   * its size changes (a command of several lines, a select of forms), so that it stays in the window.
    */
   protected opened(): void {
     queueMicrotask(() => {

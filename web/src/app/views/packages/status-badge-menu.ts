@@ -4,7 +4,7 @@ import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, resource, signal, viewChild } from '@angular/core';
 import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { AddressField } from '../../shared/address-field';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 import { TabGroup, TabPage } from '../../shared/ui/tabs';
 import { MARGIN, POSITIONS, placePanel } from './client-command-menu';
 import { DESTINATIONS } from './destinations';
@@ -22,13 +22,13 @@ let nextId = 0;
  * decision of the badge's address, so the page asks nothing of a repository whose badge reads "not found"), at a Bastion every one it
  * shows; for anything else there is no button. The snippet names the Bastion's host where a Bastion distributes the repository (the
  * internet-facing door another site reaches), else this installation's, from the chosen repository's one read of its destinations, made
- * when the panel opens; a select **Host** stands where several do, the first chosen, and a select **Repository** where several
+ * with the page, before the panel first opens; a select **Host** stands where several do, the first chosen, and a select **Repository** where several
  * repositories offer the badges. The preview loads each picture from the door that serves the page, which draws a state as every door
  * does.
  */
 @Component({
   selector: 'quader-status-badge-menu',
-  imports: [AddressField, CdkOverlayOrigin, CdkConnectedOverlay, CdkTrapFocus, Loading, TabGroup, TabPage],
+  imports: [AddressField, CdkOverlayOrigin, CdkConnectedOverlay, CdkTrapFocus, Skeleton, TabGroup, TabPage],
   template: `
     @if (chosen(); as c) {
       <span cdkOverlayOrigin #origin="cdkOverlayOrigin">
@@ -89,8 +89,10 @@ let nextId = 0;
           <quader-tab-group [(selectedIndex)]="chosenTab" [keepAll]="true" [compact]="true">
             @for (f of forms; track f.form) {
               <quader-tab [label]="f.label">
-                <ul class="badge-list">
-                  @for (check of checks; track check) {
+                <!-- While the hosts are read each snippet's field stands as a bar of its size, so the panel opens at its final size
+                     (R-UI-217's exception, the owner, 2026-12-02); the first bar says what loads. -->
+                <ul class="badge-list" [attr.aria-busy]="hosts() ? null : 'true'">
+                  @for (check of checks; track check; let first = $first) {
                     <li class="badge-row">
                       <img class="badge-preview" [src]="preview(c, check)" [alt]="checkLabel(check)" height="20" />
                       @if (hosts(); as hs) {
@@ -99,13 +101,14 @@ let nextId = 0;
                           [label]="fieldLabel(check, f.label)"
                           [copyLabel]="copyLabel(check, f.label)"
                         />
+                      } @else if (first) {
+                        <quader-skeleton i18n="@@pkg.status-badges.loading">Loading the snippets.</quader-skeleton>
+                      } @else {
+                        <quader-skeleton />
                       }
                     </li>
                   }
                 </ul>
-                @if (!hosts()) {
-                  <quader-loading i18n="@@pkg.status-badges.loading">Loading the snippets.</quader-loading>
-                }
               </quader-tab>
             }
           </quader-tab-group>
@@ -230,16 +233,15 @@ export class StatusBadgeMenu {
     const all = this.offered();
     return all.find((r) => r === this.pickedRepository()) ?? all[0] ?? null;
   });
-  /** Whether the panel has opened once: the chosen repository's destinations are read from then on, never with the page. */
-  private readonly wasOpened = signal(false);
   /**
-   * The hosts of the chosen repository at the main installation: its one read of the destinations (the read **From** shares), made once
-   * the panel opened. A read that failed names this installation, where the badge answers.
+   * The hosts of the chosen repository at the main installation: its one read of the destinations (the read **From** shares), made with
+   * the page, before the panel first opens (R-UI-217's exception, the owner, 2026-12-02). A read that failed names this installation,
+   * where the badge answers.
    */
   private readonly hostsRead = resource({
     params: () => {
       const repository = this.chosen();
-      return this.destinationReads && this.wasOpened() && repository ? { repository } : undefined;
+      return this.destinationReads && repository ? { repository } : undefined;
     },
     loader: ({ params }) =>
       this.destinationReads!.of(params.repository).then(
@@ -325,7 +327,6 @@ export class StatusBadgeMenu {
       this.close(true);
       return;
     }
-    this.wasOpened.set(true);
     this.open.set(true);
   }
 

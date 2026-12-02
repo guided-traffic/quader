@@ -1,12 +1,59 @@
 import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
-import { ClientSetupReads } from '../../api/package-reads';
 import { AddressField } from '../../shared/address-field';
 import { CodeWindow } from '../../shared/code/code-window';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
+import type { ClientSetupQuery } from '../../api/packages-api';
+import { CommandReads } from './command-reads';
 import { installFormLabel } from '../../features/setup/clients';
 import { Destination } from './destinations';
+
+/** What one command of a panel asks `client-setup` (R-API-030): the panel's command and its button's read ahead ask the same. */
+export interface CommandRead {
+  readonly repository: string;
+  readonly query: ClientSetupQuery;
+}
+
+/** The facts a command is asked by; see the inputs of `ClientCommand`. */
+export interface CommandFacts {
+  readonly repository: string | null;
+  readonly client: string | null;
+  readonly destination: Destination | null;
+  readonly path: string | null;
+  readonly sha256: string | null;
+  readonly digest: string | null;
+  readonly version: string | null;
+  readonly kind: string | null;
+  readonly name: string;
+}
+
+/**
+ * The read of one command (`credentials=none`, R-API-030): a file's download or upload by its path, else the package's install by its
+ * name, its version (none for a pull by digest, whose digest follows the reference) and its kind; on a Bastion's deployment with
+ * `bastion` and `address`. Undefined while the repository, the client or the version is not known.
+ */
+export function commandRead(f: CommandFacts): CommandRead | undefined {
+  if (!f.repository || !f.client) return undefined;
+  const d = f.destination;
+  const at = d ? { bastion: d.bastion, ...(d.address ? { address: d.address } : {}) } : {};
+  if (f.path !== null) {
+    return { repository: f.repository, query: { client: f.client, credentials: 'none', path: f.path, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...at } };
+  }
+  const version = f.digest ? '' : f.version;
+  if (version === null) return undefined;
+  return {
+    repository: f.repository,
+    query: {
+      client: f.client,
+      credentials: 'none',
+      package: f.name,
+      ...(version !== '' ? { version } : {}),
+      ...(f.kind ? { kind: f.kind } : {}),
+      ...at,
+    },
+  };
+}
 
 /** A command longer than this many lines is collapsed behind an expander (R-UI-009). */
 export const COLLAPSE_AFTER_LINES = 3;
@@ -30,12 +77,16 @@ export const COLLAPSE_AFTER_LINES = 3;
  */
 @Component({
   selector: 'quader-client-command',
-  imports: [Loading, AddressField, CodeWindow, ErrorNotice],
+  imports: [AddressField, CodeWindow, ErrorNotice, Skeleton],
   template: `
     @if (failure(); as f) {
       <quader-error-notice [error]="f" (retry)="failure.retry()" />
-    } @else if (answer.isLoading()) {
-      <quader-loading class="command-loading" i18n="@@pkg.install.loading">Loading the command.</quader-loading>
+    } @else if (waiting()) {
+      <!-- In a popover the command loads in its final size (R-UI-217's exception): a bar of a one-line command's field, the panel's
+           width, which a screen reader hears as the sentence of what loads. -->
+      <div class="command-waiting" aria-busy="true">
+        <quader-skeleton i18n="@@pkg.install.loading">Loading the command.</quader-skeleton>
+      </div>
     } @else if (command()) {
       @if (forms().length > 1) {
         <!-- Several forms of installing the package: one is shown, the select picks it (Q-UI-1360). -->
@@ -91,7 +142,7 @@ export const COLLAPSE_AFTER_LINES = 3;
   host: { class: 'client-command' },
 })
 export class ClientCommand {
-  private readonly setup = inject(ClientSetupReads);
+  private readonly commands = inject(CommandReads);
 
   readonly format = input.required<string>();
   readonly name = input.required<string>();
@@ -121,6 +172,8 @@ export class ClientCommand {
    * `address` of `client-setup`); null: this installation.
    */
   readonly destination = input<Destination | null>(null);
+  /** What the command is asked by is still read (a list's row's version, R-UI-269): the bar stands where the command will. */
+  readonly pending = input(false);
   /** The accessible name of the one-line field; the menu names the client in it. */
   readonly commandLabel = input($localize`:@@pkg.install.command:Install command`);
   /** The accessible name and title of the copy button. */
@@ -130,37 +183,38 @@ export class ClientCommand {
   /** The form picked in the select; null is the server's first. */
   private readonly picked = signal<string | null>(null);
 
+  /** The repository and the query of the command's read; undefined while there is nothing to ask. */
+  private readonly read = computed(
+    () =>
+      commandRead({
+        repository: this.repository(),
+        client: this.client(),
+        destination: this.destination(),
+        path: this.path(),
+        sha256: this.sha256(),
+        digest: this.digest(),
+        version: this.version(),
+        kind: this.kind(),
+        name: this.name(),
+      }),
+    { equal: (a, b) => a?.repository === b?.repository && JSON.stringify(a?.query) === JSON.stringify(b?.query) },
+  );
+
+  /** The command's read, through the page's reads of the panels' commands (`CommandReads`): one read per command and page. */
   protected readonly answer = resource({
-    params: () => {
-      const repository = this.repository();
-      const client = this.client();
-      if (!repository || !client) return undefined;
-      const d = this.destination();
-      const at = d ? { bastion: d.bastion, address: d.address } : null;
-      const path = this.path();
-      if (path !== null) return { repository, client, name: '', version: '', path, sha256: this.sha256(), kind: '', at };
-      // A pull by digest asks for the image without a version: the digest follows the reference.
-      const version = this.digest() ? '' : this.version();
-      const kind = this.kind() ?? '';
-      return version !== null ? { repository, client, name: this.name(), version, path: null, sha256: null, kind, at } : undefined;
-    },
-    loader: ({ params }) => {
-      const at = params.at ? { bastion: params.at.bastion, ...(params.at.address ? { address: params.at.address } : {}) } : {};
-      return this.setup.get(
-        params.repository,
-        params.path !== null
-          ? { client: params.client, credentials: 'none', path: params.path, ...(params.sha256 ? { sha256: params.sha256 } : {}), ...at }
-          : {
-              client: params.client,
-              credentials: 'none',
-              package: params.name,
-              ...(params.version !== '' ? { version: params.version } : {}),
-              ...(params.kind ? { kind: params.kind } : {}),
-              ...at,
-            },
-      );
-    },
+    params: () => this.read(),
+    loader: ({ params }) => this.commands.get(params.repository, params.query),
   });
+  /**
+   * The answer shown: the read's, or the page's last answer for the same command while the read runs, so that a panel whose button read
+   * its commands ahead opens with them (R-UI-217's exception).
+   */
+  private readonly shown = computed(() => {
+    const read = this.read();
+    return valueOf(this.answer) ?? (read ? this.commands.peek(read.repository, read.query) : null);
+  });
+  /** The command loads and nothing of it is known yet: the panel shows its skeleton bar where the command will stand. */
+  protected readonly waiting = computed(() => this.pending() || (this.shown() === null && this.answer.isLoading()));
 
   /**
    * The forms of the tab's command, in the server's order (R-NUGET-037): the tab's first snippet, and every further one the page names as
@@ -168,12 +222,12 @@ export class ClientCommand {
    * line.
    */
   private readonly installs = computed(() =>
-    (valueOf(this.answer)?.snippets.filter((s) => s.tab === this.tab()) ?? []).filter((s, i) => i === 0 || installFormLabel(s.id) !== null),
+    (this.shown()?.snippets.filter((s) => s.tab === this.tab()) ?? []).filter((s, i) => i === 0 || installFormLabel(s.id) !== null),
   );
   protected readonly forms = computed(() => (this.snippetId() ? [] : this.installs().map((s) => ({ id: s.id, label: installFormLabel(s.id) ?? s.id }))));
   protected readonly snippet = computed(() => {
     const id = this.snippetId();
-    if (id) return valueOf(this.answer)?.snippets.find((s) => s.id === id) ?? null;
+    if (id) return this.shown()?.snippets.find((s) => s.id === id) ?? null;
     const all = this.installs();
     return all.find((s) => s.id === this.picked()) ?? all[0] ?? null;
   });
