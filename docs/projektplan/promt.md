@@ -1326,6 +1326,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `oci`). Unrun: D10's changed e2e case `TestVuln_R_VULN_017_NPMAuditBody` (no kind cluster here). **Finding, open:**
   `TestR_ANS_053_AChangelogOfManyCategoriesConvertsInLinearTime` (`internal/formats/ansible/docgen`) fails as a timing ratio under a load
   average of about 45 and passes alone.
+  Released as 0.191.3 (with the annotate fix); the owner's installation runs 0.191.3 (api, bastion, malware scanner ready). The run
+  46964722798 green in every job, D10's unrun e2e case included.
+- **#35 landed** (`f59bf9193`, H-1107): no unsigned `.cud` from any source; Q-MAL-82 amended; the tests' small database reaches `clamd`
+  in the kind leg through the test image `test/e2e/clamav` (a wrapper links `.cvd` as `.cud` for `clamd` only), because a real `clamd`
+  loads unsigned signatures from a `.cud` only and a test CA cannot stand in for ClamAV's DSIG (measured on 1.5.5). Released as
+  0.191.4. **#35b building** (decided by the development agent from the builder's open points): a repository `daily.cld` is stored (an
+  air-gapped mirror copied from `freshclam`'s directory holds one and could not be stored), the repository source checks containers
+  itself (H-2474's residual), dead `.cud` handling and the label "Unsigned container" go.
+- **Built, waiting for the owner's look:** D8 (`6040f3b1e` on its branch; preview https://claude.ai/artifact/6ZzwwE2ZxqTbE5AinrX6aw;
+  the builder also stopped Quader's sentence from naming a refused redirect host, which would have undone the withholding) and D12
+  (`3437130fb`, Q-SIG-424; preview https://claude.ai/artifact/6tZRqfurZ1yUKuBCjMZT3h; a new `GET /api/v1/signatures/releases`; the
+  dialog names only readable repositories and counts the others). D11 (`eccce955c`, Q-REPO-494, ADR-324, kit check 24) back with its
+  builder: rebased to contract 19 and migration 00178, and NuGet's and Ansible's version lists keep a held version too (the builder's
+  open point: `dotnet restore` of an exact version the upstream dropped still failed through the list). Building: #13, #21.
+- **Findings, open:** the npm remote settings section ("Security audit", "Mode", "Provider URL" …) is English in the German UI, its
+  texts come from the schema (seen in D11's render, older than D11). The glossary (`web/src/locale/GLOSSARY.md`) says a gate's release is
+  "zulassen", every screen says "Freigabe" (D12 kept "Freigabe"; one wording pass later).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
