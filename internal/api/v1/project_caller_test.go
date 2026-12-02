@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
@@ -112,6 +113,20 @@ func TestR_AUTHZ_026_TheDeclarationOfAProjectRole(t *testing.T) {
 		}
 		if got := call(projectCaller{members: map[string]authz.ProjectRole{"shop": authz.ProjectRoleOwner}, owns: map[string]bool{"shop": true}}, path); got != 404 {
 			t.Errorf("owner of another project: %d, want 404: a project the caller is no member of answers like a missing one", got)
+		}
+	})
+	t.Run("R-AUTHZ-026 a Maintainer's PATCH of a repository's settings is refused, an Owner's reaches the handler", func(t *testing.T) {
+		// The repository service is not wired in this setup: an admitted caller reaches the handler, which answers 503.
+		patch := func(c projectCaller) int {
+			s := newSetup(t, func(o *Options) { o.Access = c }, authed)
+			return s.do(http.MethodPatch, "/api/v1/projects/web/repositories/npm-local", `{"visibility":{"artifacts":"public"}}`,
+				map[string]string{"Content-Type": "application/merge-patch+json", "If-Match": `"1"`}).Code
+		}
+		if got := patch(projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleMaintainer}}); got != 403 {
+			t.Errorf("maintainer: %d, want 403", got)
+		}
+		if got := patch(projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleOwner}, owns: map[string]bool{"web": true}}); got != 503 {
+			t.Errorf("owner: %d, want the handler's 503", got)
 		}
 	})
 	t.Run("R-API-082 the owner role without a project source admits an Owner of any project", func(t *testing.T) {
