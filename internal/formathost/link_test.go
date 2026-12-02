@@ -2,9 +2,11 @@ package formathost
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -203,6 +205,79 @@ func TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt(t *testing.T) {
 			t.Fatalf("err %v", err)
 		}
 	})
+}
+
+// scopeDecider decides as the decision point does about a token's scope (R-AUTH-024): a subject without a scope reads every
+// repository (the owner may), a subject whose scope names repositories reads only those. It records every subject it was asked about.
+type scopeDecider struct {
+	*fakeDecider
+	subjects []authz.Subject
+}
+
+func (d *scopeDecider) Begin(_ context.Context, s authz.Subject, _ ...qname.Repo) (*authz.Index, error) {
+	d.subjects = append(d.subjects, s)
+	return nil, nil
+}
+
+func (d *scopeDecider) DecideOn(_ context.Context, _ *authz.Index, s authz.Subject, c authz.Coordinate) authz.Decision {
+	d.subjects = append(d.subjects, s)
+	if s.Scope == nil {
+		return authz.Decision{Outcome: authz.Allow}
+	}
+	for _, g := range s.Scope.Repositories {
+		if slices.Contains(g.Repositories, c.Repository.String()) {
+			return authz.Decision{Outcome: authz.Allow}
+		}
+	}
+	return authz.Decision{Outcome: authz.DenyHidden}
+}
+
+func (d *scopeDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, _ authz.Subject, _ authz.Coordinate, _ authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+	return make([]bool, len(paths)), nil
+}
+
+// R-STOR-008, R-OCI-012: the read of a link's source is the caller's own, with the token's scope as its ceiling. The owner of a token
+// may read the source, the token's scope names only the target: the mount is the answer of a missing source and links nothing; the same
+// token with the source in its scope links. Every decision of the link is asked with the caller's subject, scope included. Unit, in
+// memory, under a millisecond.
+func TestR_STOR_008_ALinkReadsItsSourceWithinTheTokensScope(t *testing.T) {
+	src := repository.Repository{ID: "3", Name: qr("other"), Class: repository.Local, Format: "probe"}
+	const path = "base/_blobs/sha256:aa"
+	it := items.Item{ID: 5, Path: path, Kind: items.KindFile, Size: 42, ContentStatus: "ok", SHA1: make([]byte, 20), MD5: make([]byte, 16), SHA512: make([]byte, 64)}
+	repos := linkRepos{by: map[qname.Repo]repository.Repository{qr("other"): src}}
+	link := func(sc *scope.Scope) (*linkItems, *scopeDecider, error) {
+		li := &linkItems{live: map[string]items.Item{"it/other/" + path: it}}
+		d := &scopeDecider{fakeDecider: &fakeDecider{}}
+		h, err := New(Options{Runner: nopRunner{}, Decider: d, Items: li, Packages: mustPackages(t), Repos: repos, Deps: Deps{
+			Formats: func(string) (formats.Format, bool) { return classFormat{portFormat{id: "probe"}}, true },
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq := testRequest(formats.Upload)
+		rq.Subject.Scope = sc
+		defer h.Begin(rq)()
+		_, err = h.Ingest().Link(context.Background(), rq, formats.SourceRef{Repo: qr("other"), Path: path},
+			formats.Commit{Path: formats.Path{Path: "app/_blobs/sha256:aa"}, MediaType: "application/octet-stream", CreateOnly: true})
+		for _, s := range d.subjects {
+			if s.Scope != sc {
+				t.Errorf("a decision of the link was asked for a subject with the scope %v, the caller's is %v", s.Scope, sc)
+			}
+		}
+		return li, d, err
+	}
+	narrow := &scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/key"}, Actions: []string{"read", "deploy"}}}}
+	li, d, err := link(narrow)
+	if errs.KindOf(err) != errs.NotFound || li.commits != 0 {
+		t.Fatalf("a token whose scope excludes the source: err %v, %d commits; want not found and nothing linked", err, li.commits)
+	}
+	if len(d.subjects) == 0 {
+		t.Fatal("the source was never decided")
+	}
+	wide := &scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/key", "it/other"}, Actions: []string{"read", "deploy"}}}}
+	if li, _, err := link(wide); err != nil || li.commits != 1 {
+		t.Fatalf("a token whose scope names the source: err %v, %d commits; want the link", err, li.commits)
+	}
 }
 
 // gateStore is the signature gate's store of a link: no signature is attached anywhere and nothing is released, so a gated repository

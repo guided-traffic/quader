@@ -2,10 +2,12 @@ package oci
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -219,6 +221,59 @@ func TestAWriteThroughAVirtualRepositoryWithoutADeployTargetAnswers405(t *testin
 			resp := fx.request(tc.method, tc.path, manifest, ctImage, func(r *http.Request) { r.URL.RawQuery = tc.query })
 			fx.wantStatus(resp, http.StatusMethodNotAllowed, "UNSUPPORTED")
 		})
+	}
+}
+
+// localTarget is the resolution of a virtual repository whose deployment target is the local repository it/target (R-REPO-021).
+type localTarget struct{ proceedResolver }
+
+// deployTarget is the local repository it/target, the virtual repository's member a write goes to.
+func deployTarget() repository.Repository {
+	return repository.Repository{ID: "9", Name: qname.Repo{Project: "it", Key: "target"}, Class: repository.Local, Format: "oci"}
+}
+
+func (localTarget) DeployTarget(context.Context, *formats.Request) (*repository.Repository, error) {
+	r := deployTarget()
+	return &r, nil
+}
+
+// R-OCI-006, R-OCI-028: a tag moved by a push through a virtual repository needs overwrite on the deployment target, as a push to the
+// target itself does: without it the push answers 403 DENIED and the tag stays where it was; the decisions are the target's. Unit,
+// the kit's host in memory, manifests of bytes, under a millisecond.
+func TestR_OCI_006_ATagMovedThroughAVirtualRepositoryNeedsOverwriteOnTheTarget(t *testing.T) {
+	overwrite := false
+	fx := newFixture(t, formattest.HostOptions{Class: formats.Virtual, Resolver: localTarget{}, Members: []repository.Repository{deployTarget()}, Allow: func(tg formats.Target) error {
+		if slices.Contains(tg.Actions, formats.ActionOverwrite) && !overwrite {
+			return errs.E(errs.Forbidden, errs.CodeForbidden, "no overwrite")
+		}
+		return nil
+	}})
+	m1, d1 := fx.image("app", "1", "one")
+	tag := TagPath("app", "1")
+	if got := fx.h.LiveItems(tag); got[tag] != sha256.Sum256(m1) {
+		t.Fatalf("the first push through the virtual repository left the tag %v", got)
+	}
+	m2 := imageManifestBytes(fx.blob("app", []byte("{}")), fx.blob("app", []byte("two")))
+	fx.wantStatus(fx.put("app/manifests/1", m2, ctImage), http.StatusForbidden, "DENIED")
+	if got := fx.h.LiveItems(tag); got[tag] != sha256.Sum256(m1) {
+		t.Fatalf("the tag moved without overwrite: it holds %x, it held %s", got[tag], d1)
+	}
+	asked := false
+	for _, c := range fx.h.Authorizations() {
+		if slices.Contains(c.Target.Actions, formats.ActionOverwrite) {
+			asked = true
+			if c.Repo != "it/target" {
+				t.Errorf("the overwrite was decided on %s, want the deployment target it/target", c.Repo)
+			}
+		}
+	}
+	if !asked {
+		t.Fatal("the move was never decided as an overwrite")
+	}
+	overwrite = true
+	fx.wantStatus(fx.put("app/manifests/1", m2, ctImage), http.StatusCreated, "")
+	if got := fx.h.LiveItems(tag); got[tag] != sha256.Sum256(m2) {
+		t.Fatal("the tag did not move with overwrite")
 	}
 }
 

@@ -89,6 +89,9 @@ type HostOptions struct {
 	// Delivery are the delivery mode and rules of a remote repository (remote-curation.md R-CUR-001); nil is a remote that delivers
 	// everything. Check 23 sets it; the Host then refuses through its Remote what the rules do not deliver, as the remote engine does.
 	Delivery *DeliveryRules
+	// Members are the members of a virtual repository, its deployment target among them: the repositories below the addressed one
+	// that a request may name (formats.RepositoryAllowed). The items stay one store for every repository.
+	Members []repository.Repository
 }
 
 // Host is the in-memory implementation of formats.Host: an item store, the
@@ -252,6 +255,10 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 		vers:    map[formats.VersionID]*verRec{},
 		props:   map[int64]map[string]string{},
 		renders: map[formats.RenditionKey][]byte{},
+	}
+	if len(o.Members) > 0 {
+		r := repository.Assemble(*h.repo, o.Members, nil, 0)
+		h.repo = &r
 	}
 	h.ref = formats.RepoRef{ID: 1, Name: qname.Repo{Project: "it", Key: o.RepoKey}, Class: o.Class, Format: d.ID}
 	if m, ok := o.Remote.(*MemRemote); ok {
