@@ -1206,6 +1206,22 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       (below three levels).
     - On the merged tree: the gates with `make test`, the web gates, integration areas `api`, `login`, `identity`,
       `ansiblelocal`, `nuget`, `files`, `registry`, `malware`, `projects`, `transfer`.
+- **2026-12-02, the owner's screens of the day**, each shown to him as a preview before it landed:
+    - The legal footer (his words: "Stand: jetzt sieht scheiße aus, schreibe Datum, Uhrzeit (ohne Wochentag, ohne Sekunde) der
+      letzten Aktualisierung", the links "in einen zu unserem Design passenden Rahmen", imprint and privacy notice "in einem sich
+      von rechts aufklappenden Drawer", closed by a click beside it; then "Wenn das Datum der heutige Tag ist, dann soll dort
+      besser: Heute 8:49Uhr stehen"): a rounded bar at the end of every page of the main UI, the Bastion and the documentation
+      site, the pages in a drawer from the right; the Bastion's As of through the formatter's new `stamp` (today: "Heute 8:49 Uhr").
+      Approved after the preview. The render walk closes the drawer by its button where it takes the whole window.
+    - Tables alone share their columns by the group rule where their natural widths do not fit, and the renders keep the
+      scrollbar's room (the screens cramped by it).
+    - The repository lists (his words: "vorne das Format-Icon … so groß wie das Icon der Projekte … Bei einem Hover über das
+      Format-Icon soll der Format-Name angezeigt werden"; formats without permission "durch ein Custom-Format dargestellt", with a
+      hint; then "Format-Icons bitte bündig TOP"): the format's icon leads every repository row, flush with the first line;
+      Visibility is a column; npm, Ansible and ClamAV show our own box icon with the hint until their logos are cleared (ClamAV's
+      terms were never read). Approved after the preview.
+    - The installation's imprint and privacy notice, and the documentation site's, are ConfigMaps of the Flux repository read
+      through `valuesFrom`; all three cite § 5 DDG and § 18 Abs. 2 MStV.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
