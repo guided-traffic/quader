@@ -100,7 +100,7 @@ Every key is `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>...]`; channe
 [`limiter.go`](../../internal/cluster/limiter.go) and [`valkey_ratelimit.go`](../../internal/cluster/valkey_ratelimit.go) are the
 limiter of R-ARCH-034. It is the one mechanism that other packages use through a typed API: the management API's classes
 (`api_read`, `api_write`, `api_anonymous`, R-API-016) and, from the identity area, the brute-force counters of R-AUTH-038
-(`auth.credential_failures`, `auth.flow_starts`, `auth.token_revocations`, `auth.device_code_failures`), and the upstream tests' budget
+(`auth.credential_failures`, `auth.flow_starts`, `auth.flow_callbacks`, `auth.token_revocations`, `auth.device_code_failures`), and the upstream tests' budget
 per principal (`api.upstream_tests`, R-REPO-024).
 
 ```go

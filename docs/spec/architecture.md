@@ -4829,7 +4829,7 @@ The owning pages define the limit classes, their bucket keys and their values
   ```
 
   [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038 registers
-  `auth.credential_failures`, `auth.flow_starts`, `auth.token_revocations` and `auth.device_code_failures`, each with burst
+  `auth.credential_failures`, `auth.flow_starts`, `auth.flow_callbacks`, `auth.token_revocations` and `auth.device_code_failures`, each with burst
   = the configured value and a window of one minute, or `auth.cli_login.ttl` for wrong device
   codes; the first and the last use the count-only form.
 - **Fallback.** While Valkey is unavailable, a cluster-scoped limiter answers from an in-memory token

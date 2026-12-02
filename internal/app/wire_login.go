@@ -42,7 +42,8 @@ func (a *App) wireSessions(_ context.Context, in infra, id identityArea) (sessio
 // wireLogin builds the OIDC and break-glass login on the session store and the
 // handler of its browser routes, which every endpoint's router mounts.
 func (a *App) wireLogin(ctx context.Context, in infra, id identityArea, ss sessionsArea, lim limitsArea) (loginArea, error) {
-	if err := requireInputs(AreaLogin, given("provisioner", id.provisioner), given("session store", ss.store), given("flow-start limiter", lim.flowStarts)); err != nil {
+	if err := requireInputs(AreaLogin, given("provisioner", id.provisioner), given("session store", ss.store),
+		given("flow-start limiter", lim.flowStarts), given("callback limiter", lim.flowCallbacks)); err != nil {
 		return loginArea{}, err
 	}
 	cfg := a.cfg
@@ -53,7 +54,7 @@ func (a *App) wireLogin(ctx context.Context, in infra, id identityArea, ss sessi
 		},
 		Log: a.log, Metrics: id.metrics,
 		BaseURL: cfg.Server.BaseURL, Auth: cfg.Auth,
-		Limiter: takeLimiter{lim.flowStarts}, MaxPendingFlows: cfg.Auth.RateLimit.MaxPendingFlows,
+		Limiter: takeLimiter{lim.flowStarts}, CallbackLimiter: takeLimiter{lim.flowCallbacks}, MaxPendingFlows: cfg.Auth.RateLimit.MaxPendingFlows,
 	})
 	if err != nil {
 		return loginArea{}, err

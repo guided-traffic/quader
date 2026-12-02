@@ -264,7 +264,7 @@ func TestR_ARCH_024_AStepRefusesANilInput(t *testing.T) {
 			"coordination":       {second(a.wireCoordination(ctx, keysArea{}, postgresArea{}, valkeyArea{})), "coordination: no key ring, no database, no valkey client"},
 			"infra":              {second(a.wireInfra(ctx, keysArea{}, postgresArea{}, auditArea{}, blobArea{}, coordArea{})), "infra: no database"},
 			"authz":              {second(a.wireAuthz(ctx, infra{}, repositoryArea{}, identityArea{}, exposureArea{})), "authz: no repository reader, no principal store"},
-			"login":              {second(a.wireLogin(ctx, infra{}, identityArea{}, sessionsArea{}, limitsArea{})), "login: no provisioner, no session store, no flow-start limiter"},
+			"login":              {second(a.wireLogin(ctx, infra{}, identityArea{}, sessionsArea{}, limitsArea{})), "login: no provisioner, no session store, no flow-start limiter, no callback limiter"},
 			"auth":               {second(a.wireAuth(ctx, identityArea{}, limitsArea{}, sessionsArea{})), "auth: no token service, no failure limiter"},
 			"endpoints":          {second(a.wireEndpoints(ctx, exposureArea{}, limitsArea{})), "endpoints: no exposure rule service, no limiter set"},
 			"api":                {second(a.wireAPI(ctx, limitsArea{}, authzArea{}, downloadLimitsArea{})), "api: no limiter set, no authorizer"},

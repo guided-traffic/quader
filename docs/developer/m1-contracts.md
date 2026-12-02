@@ -203,7 +203,7 @@ constant. The list is the starting set from the spec pages; an owner adds more i
 
 | Kind | Name | Area | Where specified |
 |---|---|---|---|
-| Key family | `rl` v1 (`rl:v1:<limiter>:<b>:<window>`), expiry 2 x window | `api` (the limiter `cluster.LimiterSet.NewLimiter`, see [valkey.md](valkey.md#rate-limit-counters); also used by identity for `auth.credential_failures`, `auth.flow_starts`, `auth.device_code_failures`) | R-ARCH-034, R-AUTH-038 |
+| Key family | `rl` v1 (`rl:v1:<limiter>:<b>:<window>`), expiry 2 x window | `api` (the limiter `cluster.LimiterSet.NewLimiter`, see [valkey.md](valkey.md#rate-limit-counters); also used by identity for `auth.credential_failures`, `auth.flow_starts`, `auth.flow_callbacks`, `auth.token_revocations`, `auth.device_code_failures`) | R-ARCH-034, R-AUTH-038 |
 | Key family | `tokseen` v1 (`tokseen:v1:<t>`), expiry `auth.rate_limit.recent_token_window` | `identity` | R-ARCH-030, R-AUTH-038 |
 | Change area | `auth` (token, session, principal, group and settings changes; the caches `auth_tokens`, `auth_sessions`, `auth_principals`, `auth_settings`) | `identity` registers it, with `login` notifying it when a session ends: payload version 1, `principal.Change` (Q-AUTH-22), for a session `{"t":"session","s":[{"i":<id>,"h":<hex SHA-256 of the secret>}]}`. `auth_sessions` (login) evicts the named hashes, ignores `token`, `membership`, `group` and `settings` and flushes on any other payload; the identity caches ignore `session` ([login.md](login.md#seams-to-the-other-areas)) | R-AUTH-023, R-ARCH-018 |
 | Change area | `authz` (policies, role bindings, exposure rules, authorization settings) | `authz`; `endpoints` notifies it for exposure rules | R-AUTHZ-028 |

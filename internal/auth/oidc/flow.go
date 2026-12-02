@@ -174,11 +174,16 @@ func (f *LoginFailure) Error() string { return "login failed: " + f.Reason }
 
 // Callback runs R-AUTH-006 from the provider's redirect to the session. Any
 // failure is a [*LoginFailure], except an unknown provider, which is a 404
-// problem; no session is created then.
+// problem, and a callback over its address's auth.flow_callbacks budget, which
+// is a 429 problem before the flow row is read (R-AUTH-038); no session is
+// created then.
 func (s *Service) Callback(ctx context.Context, in CallbackInput) (CallbackOutput, error) {
 	p, ok := s.byID[in.ProviderID]
 	if !ok {
 		return CallbackOutput{}, errs.E(errs.NotFound, errs.CodeNotFound, "No login provider has this ID.")
+	}
+	if err := s.allowCallback(ctx, in.ClientAddr); err != nil {
+		return CallbackOutput{}, err
 	}
 	done, lerr := s.callback(ctx, in, p)
 	if lerr != nil {

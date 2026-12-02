@@ -3527,6 +3527,7 @@ the replica's own memory, as `server.max_in_flight` does.
 | `auth.credential_failures` | client address | rejected credentials (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
 | `auth.flow_starts` | client address; an IPv6 address counts as its `/64` (Q-AUTH-90) | every request to the endpoints listed below | `starts_per_address` per minute |
 | `auth.token_revocations` | client address, as `auth.flow_starts` | every `POST /api/v1/tokens/revoke`, apart from the sign-in's budget so a flood of revocations from a shared address never blocks its sign-ins | `starts_per_address` per minute |
+| `auth.flow_callbacks` | client address, as `auth.flow_starts` | every `GET /auth/oidc/*/callback` of a known provider, before its flow row is deleted; apart from the start's budget, so a sign-in whose start was admitted is never refused at its callback by that start's count | `starts_per_address` per minute |
 | `auth.device_code_failures` | principal ID | wrong user codes (count-only, R-AUTH-036) | `device_code_failures` per `auth.cli_login.ttl` |
 
 Each limiter is registered with the configured value as burst and that value divided by its window
@@ -3593,7 +3594,9 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
 - npm `-/v1/login`;
 - `/api/v1/auth/device/authorize`;
 - `POST /api/v1/tokens/revoke`, in its own limiter `auth.token_revocations`;
-- `POST /auth/local/login`, whose Argon2id verification runs for every attempt (R-AUTH-014).
+- `POST /auth/local/login`, whose Argon2id verification runs for every attempt (R-AUTH-014);
+- `/auth/oidc/*/callback`, whose `DELETE … RETURNING` of the flow row runs for every well-formed `state`, in its own
+  limiter `auth.flow_callbacks`. A callback over it answers 429 with `Retry-After` and leaves the flow row in place.
 
 In addition, more than `max_pending_flows` unexpired pending rows in `oidc_login_flow` and
 `cli_login` together answer 503. Each `web` replica reads that count from PostgreSQL at most every
@@ -3924,7 +3927,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
 - `quader_tokens_expiring{type}`
 - `quader_auth_cache_invalidations_total`
 - `quader_auth_cache_bypassed_total{reason}` (`changes_stale`, R-AUTH-023)
-- `quader_auth_ratelimited_total{limit}` (`credential_failures`, `flow_starts`,
+- `quader_auth_ratelimited_total{limit}` (`credential_failures`, `flow_starts`, `flow_callbacks`,
   `device_code_failures`, `break_glass_lockout`, `break_glass_verifications`, `pending_flows`)
 - `quader_auth_throttle_exempt_total{via}` (`cache`, `marker`; R-AUTH-038)
 - `quader_auth_session_touch_failures_total` (R-AUTH-010)

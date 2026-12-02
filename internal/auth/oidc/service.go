@@ -67,6 +67,9 @@ type Options struct {
 	Auth    config.Auth
 	// Limiter is auth.flow_starts; nil limits nothing.
 	Limiter Limiter
+	// CallbackLimiter is auth.flow_callbacks, the callback's own budget per address at the same rate, so a
+	// callback never spends the count its start took (R-AUTH-038); nil limits nothing.
+	CallbackLimiter Limiter
 	// MaxPendingFlows is auth.rate_limit.max_pending_flows; zero takes the default.
 	MaxPendingFlows int
 	// Getenv reads the variable of client_secret_env; nil is os.Getenv.
@@ -295,14 +298,26 @@ func SafeReturnTo(v string) string {
 // allow applies auth.flow_starts to the client address the chain resolved
 // (R-AUTH-038). Without a limiter every request proceeds.
 func (s *Service) allow(ctx context.Context, clientAddr string) error {
-	if s.o.Limiter == nil {
+	return s.take(ctx, s.o.Limiter, "flow_starts", clientAddr)
+}
+
+// allowCallback applies auth.flow_callbacks to the client address before the
+// callback's flow lookup (R-AUTH-038).
+func (s *Service) allowCallback(ctx context.Context, clientAddr string) error {
+	return s.take(ctx, s.o.CallbackLimiter, "flow_callbacks", clientAddr)
+}
+
+// take counts one request of the client address in lim, an IPv6 address as its
+// /64 (Q-AUTH-90), and answers 429 above it; a nil limiter admits every request.
+func (s *Service) take(ctx context.Context, lim Limiter, name, clientAddr string) error {
+	if lim == nil {
 		return nil
 	}
-	ok, retry := s.o.Limiter.Allow(ctx, auth.AddressBucket(clientAddr))
+	ok, retry := lim.Allow(ctx, auth.AddressBucket(clientAddr))
 	if ok {
 		return nil
 	}
-	s.m.RateLimited("flow_starts")
+	s.m.RateLimited(name)
 	return errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many login attempts from this address; retry later.", errs.WithRetryAfter(retry))
 }
 

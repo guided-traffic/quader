@@ -58,7 +58,9 @@ lock or a rotation reaches every replica.
   (`auth.rate_limit.starts_per_address` per minute) and answer 429 with `Retry-After` above it. The limiter is the cluster
   limiter set's, counted in Valkey and falling back to per-replica shares while Valkey is away
   (`wireLimits`, [wire_api.go](../../internal/app/wire_api.go)); a refused request still counts, so an address that keeps
-  sending stays refused. `auth.rate_limit.max_pending_flows` unexpired flow rows answer 503 `too_many_pending_logins`; the count
+  sending stays refused. `GET /auth/oidc/{providerId}/callback` takes one count of `auth.flow_callbacks`, the same rate in a
+  bucket of its own, before its flow row is deleted: made-up `state` values cost an address at most that many `DELETE`s a minute, and an admitted start
+  is never refused at its callback by its own count. `auth.rate_limit.max_pending_flows` unexpired flow rows answer 503 `too_many_pending_logins`; the count
   is read from PostgreSQL at most every 5 s per replica.
 - **Callback**, in the order of R-AUTH-006: the flow row is deleted and returned in one statement that commits before any
   outbound call, so a callback is single-use on every replica and holds no transaction while the IdP answers; the flow's

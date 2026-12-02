@@ -255,7 +255,7 @@ authentication stage is the auth area's (`wireAuth`, `authArea.stage`). What it 
 |---|---|---|
 | Audit recorder | `wire_api.go` `auditRecorder` | `infra.rec`, the audit area's recorder of step 4 ([audit.md](audit.md#the-source-of-an-event)), `audit.Nop{}` on a process without PostgreSQL |
 | `sessionsArea.store` (`session.Validator`) | `wire_login.go` `wireSessions` | login: `wireSessions` runs after `wireIdentity` and before `wireAuth`; a role without the sessions area (`packages`, `worker`) has no store, and `wireAuth` keeps the nil store a nil interface |
-| `limitsArea.failures`, `limitsArea.flowStarts`, `limitsArea.tokenRevocations` | `wire_api.go` `wireLimits` | `cluster.LimiterSet.NewLimiter("auth.credential_failures", …)`, `"auth.flow_starts"` and `"auth.token_revocations"` |
+| `limitsArea.failures`, `limitsArea.flowStarts`, `limitsArea.flowCallbacks`, `limitsArea.tokenRevocations` | `wire_api.go` `wireLimits` | `cluster.LimiterSet.NewLimiter("auth.credential_failures", …)`, `"auth.flow_starts"`, `"auth.flow_callbacks"` and `"auth.token_revocations"` |
 | `BreakGlassName` | `wire_identity.go` | `auth.break_glass.username`, the reserved username of the provisioner and the manager |
 | `Provisioner` | `identityArea.provisioner` | login: `wireLogin` hands it to the OIDC service, whose callback calls `SignIn` |
 | `principal.Metrics` | `wire_identity.go` `identityArea.metrics` | one instance per replica; the session store and the login count into the same families |

@@ -36,8 +36,9 @@ import (
 // = auth.rate_limit.failures_per_address in a one-minute window), which the
 // authentication stage takes, and auth.flow_starts in the take form (burst =
 // auth.rate_limit.starts_per_address per minute), which the login's start route
-// and local login take, and auth.token_revocations at the same rate for the
-// revocation by value. Only a replica with a client listener has it.
+// and local login take, and auth.token_revocations and auth.flow_callbacks at the
+// same rate for the revocation by value and the login's callback. Only a replica
+// with a client listener has it.
 func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) (limitsArea, error) {
 	count := &replicaCount{a: a}
 	if err := a.startComponent(ctx, count); err != nil {
@@ -65,6 +66,8 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 		flowStarts:    ls.NewLimiter("auth.flow_starts", cluster.ScopeCluster, float64(s)/60, s),
 		// the revocation by value counts at the same rate in a bucket of its own, so it never spends the sign-in's (R-AUTH-038)
 		tokenRevocations: ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, float64(s)/60, s),
+		// the login's callback counts in a bucket of its own, so it never spends the count its start took (R-AUTH-038)
+		flowCallbacks: ls.NewLimiter("auth.flow_callbacks", cluster.ScopeCluster, float64(s)/60, s),
 		upstreamTests: ls.NewLimiter(v1.LimiterUpstreamTests, cluster.ScopeCluster,
 			float64(v1.UpstreamTestsPerHour)/3600, v1.UpstreamTestsBurst),
 	}, nil
