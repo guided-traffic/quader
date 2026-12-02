@@ -1032,9 +1032,11 @@ jobs:
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       # Built as the kind legs deploy it (guidedtraffic/quader:dev, VERSION=dev): they load this image from the artifact quader-image
-      # instead of building the Containerfile again (Q-ARCH-522).
-      - name: make image
-        run: make image IMAGE=guidedtraffic/quader:dev VERSION=dev
+      # instead of building the Containerfile again (Q-ARCH-522). It is the image of the end-to-end legs, never pushed or released, so it
+      # carries the build tag e2etestkeys: the vuln case's database is signed with the tests' keys (docs/developer/e2e.md). Every kind leg
+      # shares it; the release image of build.yml is built without the tag.
+      - name: make image-e2e
+        run: make image-e2e IMAGE=guidedtraffic/quader:dev VERSION=dev
 
       - name: The image runs as a non-root user
         run: |

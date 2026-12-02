@@ -161,9 +161,10 @@ jobs:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
-      - name: make image
+      # The image of the end-to-end legs, with the build tag e2etestkeys as in release.yml's job image (docs/developer/e2e.md).
+      - name: make image-e2e
         if: steps.leg.outputs.run == 'true'
-        run: make image IMAGE=guidedtraffic/quader:dev VERSION=dev
+        run: make image-e2e IMAGE=guidedtraffic/quader:dev VERSION=dev
 
       - name: Save the image for the kind legs
         if: steps.leg.outputs.run == 'true'

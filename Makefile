@@ -227,6 +227,12 @@ docs-shots: ## Take the documentation's screenshots from the render seed into do
 # no other image of the machine, and none a container still uses. A prune that fails is reported and does not fail the build.
 IMAGE_BUILD_LABEL := quader.build=make-image
 
+# GO_TAGS are the build tags of the binary make image builds (the Containerfile's GO_TAGS), carried as the image's label quader.go-tags:
+# none by default, as in the release image. make image-e2e builds the image of the end-to-end legs with e2etestkeys, whose database task
+# trusts the tests' keys in place of ClamAV's (internal/malware/database/keys_e2etestkeys.go, docs/developer/e2e.md). build.yml and
+# make build never set it.
+GO_TAGS ?=
+
 .PHONY: image
 image: ## Build the release image (IMAGE, VERSION, IMAGE_ARCH) for linux/IMAGE_ARCH with the Containerfile, loaded into the local Docker; removes the untagged images earlier builds of this target left
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) \
@@ -237,6 +243,8 @@ image: ## Build the release image (IMAGE, VERSION, IMAGE_ARCH) for linux/IMAGE_A
 		--build-arg COMMIT=$(COMMIT) \
 		--build-arg DATE=$(DATE) \
 		--build-arg UI_BUNDLE_MARK=$(UI_BUNDLE_MARK) \
+		--build-arg GO_TAGS=$(GO_TAGS) \
+		--label quader.go-tags=$(GO_TAGS) \
 		--label $(IMAGE_BUILD_LABEL) \
 		-f Containerfile -t $(IMAGE) .
 	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
@@ -254,9 +262,13 @@ image-docs: ## Build the public documentation's image (IMAGE_DOCS, VERSION, IMAG
 		-f Containerfile -t $(IMAGE_DOCS) .
 	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
 
+.PHONY: image-e2e
+image-e2e: ## Build the image of the end-to-end legs (IMAGE): make image with GO_TAGS=e2etestkeys, so the vuln profile's database signed with the tests' keys is taken; never pushed or released
+	$(MAKE) image GO_TAGS=e2etestkeys
+
 .PHONY: image-marked
-image-marked: ## Build IMAGE_MARKED: make image with the second UI bundle (UI_BUNDLE_MARK=1), the same code under other hashed names, for the upgrade test across two bundles
-	$(MAKE) image IMAGE=$(IMAGE_MARKED) UI_BUNDLE_MARK=1
+image-marked: ## Build IMAGE_MARKED: make image-e2e with the second UI bundle (UI_BUNDLE_MARK=1), the same code under other hashed names, for the upgrade test across two bundles
+	$(MAKE) image IMAGE=$(IMAGE_MARKED) UI_BUNDLE_MARK=1 GO_TAGS=e2etestkeys
 
 ##@ Code generation
 

@@ -21,6 +21,8 @@
 # build argument fails the build instead of picking a second copy of the pin.
 # UI_BUNDLE_MARK=1 (make image-marked) builds the second UI bundle of the upgrade test across two bundles
 # (R-HA-020, Q-HA-124): the same code under other hashed names. Release builds leave it empty.
+# GO_TAGS=e2etestkeys (make image-e2e, make image-marked) builds the image of the end-to-end legs, whose database task trusts the tests'
+# keys in place of ClamAV's (R-MAL-033); release builds (build.yml) never pass it, so its default stays empty.
 ARG NODE_VERSION
 ARG GO_VERSION
 ARG RUNTIME_BASE_IMAGE
@@ -54,7 +56,8 @@ ARG TARGETARCH
 ARG VERSION=dev
 ARG COMMIT=unknown
 ARG DATE=unknown
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
+ARG GO_TAGS=
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false -tags "${GO_TAGS}" \
       -ldflags "-s -w \
         -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
         -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \

@@ -20,7 +20,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -146,19 +145,6 @@ func Header(db string, version int, o Options, archive []byte) []byte {
 	return out
 }
 
-// testKey is the key of the legacy check the tests sign with, made once per process.
-var testKey = sync.OnceValue(func() *rsa.PrivateKey {
-	k, err := rsa.GenerateKey(rand.Reader, 1024) //nolint:gosec // G403: the size of ClamAV's legacy key; it signs the tests' containers only
-	if err != nil {
-		panic(err)
-	}
-	return k
-})
-
-// Key is the tests' key of ClamAV's legacy check. Its public part (N and E) is what a test hands the database task's seam for ClamAV's
-// key (malware-scanning.md R-MAL-033); the containers Signed writes verify against it and against no key of ClamAV's.
-func Key() *rsa.PrivateKey { return testKey() }
-
 // sigAlphabet is the alphabet of the legacy signature's 6-bit digits, lowest digit first (libclamav/dsig.c cli_ndecode).
 const sigAlphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/"
 
@@ -192,19 +178,6 @@ func Signed(k *rsa.PrivateKey, db string, version int, o Options, members ...Mem
 	o.DSig = SignMD5(k, hex.EncodeToString(sum[:]))
 	return append(Header(db, version, o, archive), archive...)
 }
-
-// testIndexKey is the key of the index check the tests sign with, made once per process.
-var testIndexKey = sync.OnceValue(func() *rsa.PrivateKey {
-	k, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		panic(err)
-	}
-	return k
-})
-
-// IndexKey is the tests' key of ClamAV's index check (2048 bits, as cli_versig2 needs). Its public part is what a test hands the
-// database task's seam for ClamAV's key of the index; the indexes SignedLocal writes verify against it and against no key of ClamAV's.
-func IndexKey() *rsa.PrivateKey { return testIndexKey() }
 
 // SignIndex is the DSIG line's value for an index whose bytes before that line are idx, signed with k as ClamAV signs an index: RSA
 // with the padding EMSA-PSS (SHA-256, MGF1 with SHA-256, a salt of 32 bytes) over the SHA-256 of idx, written in 6-bit digits from the

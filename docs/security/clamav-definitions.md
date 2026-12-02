@@ -57,7 +57,9 @@ more, so it no longer stands in the network position of the pod that holds the i
 - **The files.** Only `main.cvd`, `daily.cvd`, `bytecode.cvd` and the `.cvd.sign` of their versions; the worker parses each header from the
   bytes it fetched, refuses a size above `malware.database.max_file_size`, a version lower than the set in use, a `.cld` and a `.cud`, an
   archive whose MD5 differs from the header's, and a header whose signature does not verify against ClamAV's public key carried in Quader's
-  code (R-MAL-033). The test seam for the key is a constructor option, never a configuration key.
+  code (R-MAL-033). The test seams for the keys are constructor options, never configuration keys; the one image that trusts other
+  keys, the tests', is the end-to-end legs' image built with the tag `e2etestkeys`, which is never pushed or released, and a CI test keeps
+  the tag out of every release build (`TestR_MAL_033_TheReleaseBuildsTrustOnlyClamAVsKeys`).
 - **The parsing.** Only the 512 bytes of a header are parsed before the signature verified; a container's tar is read for its member list
   after that, under bounds (1,000 entries, 2 GiB decompressed), inside the worker. The detached signature is stored as bytes and parsed by
   nobody in Quader.

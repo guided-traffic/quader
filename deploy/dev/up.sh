@@ -453,8 +453,18 @@ log "PostgreSQL primary: $(kn get cluster quader-db -o jsonpath='{.status.curren
 if [ "$SKIP_RELEASE" = "1" ]; then
   log "QUADER_SKIP_RELEASE=1: the quader release is not installed"
 else
+  # The vuln profile runs the image of the end-to-end legs, built with the tag e2etestkeys (make image-e2e, its label quader.go-tags):
+  # its malware database is signed with the tests' keys, which only that build trusts (docs/developer/e2e.md). CI loads that image from
+  # the job image; the checkout's own image without the tag is built here, any other is refused.
+  if [ "$PROFILE" = "vuln" ] && ! docker image inspect "$IMAGE" --format '{{index .Config.Labels "quader.go-tags"}}' 2>/dev/null \
+      | grep -qw e2etestkeys; then
+    [ "$IMAGE" = "$DEV_IMAGE" ] || die "the profile vuln needs an image built with the tag e2etestkeys (make image-e2e); $IMAGE is not"
+    log "building $IMAGE with the tag e2etestkeys for the profile vuln (make image-e2e)"
+    make -C "$REPO_ROOT" image-e2e IMAGE="$IMAGE" > "$LOGS/image-e2e.log" 2>&1 \
+      || { tail -20 "$LOGS/image-e2e.log" >&2; die "make image-e2e failed"; }
+  fi
   if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    die "the image $IMAGE is not in the local Docker; build it with 'make image' (or set QUADER_SKIP_RELEASE=1 for the dependencies only)"
+    die "the image $IMAGE is not in the local Docker; build it with 'make image-e2e' (or set QUADER_SKIP_RELEASE=1 for the dependencies only)"
   fi
   log "loading $IMAGE into the kind cluster"
   kind load docker-image "$IMAGE" --name "$CLUSTER" > "$LOGS/image-load.log" 2>&1 \
@@ -467,7 +477,7 @@ else
   # which fails on the first platform the archive lacks ("ctr: content digest ...: not found", nightlies 45008950010 and
   # 45393443385). So the image of the nodes' platform is saved by itself, its manifest the archive's target, and loaded as an archive.
   # ClamAV's image is not loaded as it is: the test image test/e2e/clamav adds, on top of the pin, the clamd that reads the end-to-end
-  # case's unsigned containers (Q-MAL-82); its build takes seconds and fetches nothing but the pin.
+  # case's containers, which ClamAV did not sign (Q-MAL-82); its build takes seconds and fetches nothing but the pin.
   if [ "$PROFILE" = "vuln" ]; then
     platform="linux/$(arch)"
     for tool in clamav trivy; do
