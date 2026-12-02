@@ -11358,8 +11358,8 @@ main installation", for anonymous visitors from the internet who want to know wh
   ([Q-UI-1445](#q-ui-1445--the-bastions-reads-keep-to-its-bounds-pages-of-at-most-100-and-no-retry-of-not_ready)).
 - **The footer** ends the panel's column: the legal bar of R-UI-226 with "Imprint" and "Privacy notice" while they have a text, each
   opening its drawer, and "As of <date> <time>" ("Stand: 26.11.2026 21:39"), the time of the state to the minute without weekday and
-  seconds in the installation's form (the formatter's part `stamp`, R-UI-250), the full time as its title; it changes in place when the
-  state is read again. The owner, 2026-12-02: "Stand: jetzt sieht scheiße aus, schreibe Datum, Uhrzeit (ohne Wochentag, ohne Sekunde)
+  seconds in the installation's form (the formatter's part `stamp`, R-UI-250), "Stand: Heute 8:49 Uhr" or "As of Today 8:49 AM" on the
+  visitor's day, the full time as its title; it changes in place when the state is read again and at the shell's tick after midnight. The owner, 2026-12-02: "Stand: jetzt sieht scheiße aus, schreibe Datum, Uhrzeit (ohne Wochentag, ohne Sekunde)
   der letzten Aktualisierung".
 
 *Built on 2026-11-26 (W-35's P9):* [app.ts](../../web/src/bastion/app.ts), [app.routes.ts](../../web/src/bastion/app.routes.ts),
@@ -11369,7 +11369,8 @@ addresses moved to [package-matchers.ts](../../web/src/app/features/packages/pac
 Acceptance criteria:
 
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts), under a second): an old state shows the band, the footer the imprint
-  and "As of" with the state's date and time to the minute (its full time as the title) and no privacy link without its text, the language link names the same address in German; a Bastion that is not ready
+  and "As of" with the state's date and time to the minute (its full time as the title) and no privacy link without its text; "As of
+  Today 23:58" turns into the date at the first live tick after midnight, also when its read fails, the language link names the same address in German; a Bastion that is not ready
   shows the sentence in place of the page; a fresh state shows the page and no band; the top bar draws the tower of `BASTION_MARK` and
   names "Bastion by Quader" in two untranslated lines (`R-UI-227 the top bar shows the Bastion's tower and the name Bastion by Quader,
   not Quader's wall`); a title ends in "Bastion by Quader" and the first paint says "Loading Bastion." in both languages
@@ -11641,7 +11642,11 @@ a slip for 2026: his example is that minute.)
   malware scan, a grade's sentence, an upstream's limit, the clock time of a retry). The usage history's buckets and its chart's axis keep
   hours and minutes: they lie five minutes apart. The Bastion's "As of" (R-UI-227) is the date and the time to the minute without the
   weekday, the part `stamp` (`26.11.2026 21:39`, `2026-11-26 21:39`, `11/26/2026 9:39 PM`), its full time in its title (the owner,
-  2026-12-02: "ohne Wochentag, ohne Sekunde").
+  2026-12-02: "ohne Wochentag, ohne Sekunde"). A `stamp` of the reader's today (the calendar day in the browser's zone) is "Today" and
+  the time (the owner, the same day: "Wenn das Datum der heutige Tag ist, dann soll dort besser: Heute 8:49Uhr stehen"): German
+  `Heute 8:49 Uhr` (the hour without its leading zero, a no-break space before "Uhr"), English `Today 08:49`, or `Today 8:49 AM` in a
+  form of 12 hours; any other day, yesterday too, keeps the date. A view passes the time of its live tick as `now`, so "Today" turns
+  into the date at the first tick after midnight, also when that tick's read fails, without a reload (R-UI-213).
 - **The zone** ([Q-UI-1564](#q-ui-1564--the-zone-stands-where-it-stood-and-a-copied-report-keeps-iso-8601-with-its-zone)) is written
   where it was: the audit log's event (its **Time** and the title of a row's time, `zoned`, in UTC when the log is switched to UTC). The
   error notice's **Time** row (R-UI-216) is in the reader's form without a zone, and its **Copy report**, which is pasted into tickets,

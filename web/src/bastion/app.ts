@@ -13,6 +13,7 @@ import { QuaderMark } from '../app/shared/brand/quader-mark';
 import { ErrorNotice } from '../app/shared/error-notice';
 import { LegalBar } from '../app/shared/legal-bar';
 import { Notices } from '../app/shared/notices';
+import { formatTime } from '../app/shared/time-format';
 import { Loading } from '../app/shared/ui/loading';
 import { BastionStateStore } from './data/state';
 import { BastionTrail } from './data/trail';
@@ -143,7 +144,7 @@ const THEME_KEY = 'quader.theme';
                          letzten Aktualisierung"), its full form in the title; read again with the state, so it changes in place. -->
                     <p class="as-of" data-nosnippet>
                       <ng-container i18n="@@bastion.as-of">As of</ng-container>&ngsp;<time [attr.datetime]="at" [attr.title]="at | time"
-                        >{{ at | time: 'stamp' }}</time
+                        >{{ asOf() }}</time
                       >
                     </p>
                   }
@@ -253,6 +254,10 @@ export class BastionApp {
   ];
   protected readonly theme = signal<Theme | null>(null);
   protected readonly confirmedAt = computed(() => this.store.state()?.confirmedAt ?? null);
+  /** The time of the shell's last live tick (R-UI-213): what "Today" of the "As of" compares, so it turns into the date after midnight. */
+  private readonly now = signal(Date.now());
+  /** "As of": the state's time to the minute, "Today 8:49 AM" on the reader's today (the formatter's `stamp`). */
+  protected readonly asOf = computed(() => formatTime(this.confirmedAt(), { part: 'stamp', now: this.now() }));
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -268,7 +273,14 @@ export class BastionApp {
     const stored = this.storage.get('local', THEME_KEY);
     this.applyTheme(stored === 'light' || stored === 'dark' ? stored : null);
     void this.store.refresh();
-    live({ reload: () => this.store.refresh(), every: () => (this.store.notReady() ? LIVE_SLOW_MS : LIVE_IDLE_MS) });
+    // Every tick moves the clock of "As of" first, so a failed read turns "Today" into the date after midnight as well.
+    live({
+      reload: () => {
+        this.now.set(Date.now());
+        return this.store.refresh();
+      },
+      every: () => (this.store.notReady() ? LIVE_SLOW_MS : LIVE_IDLE_MS),
+    });
   }
 
   protected setTheme(theme: Theme | null): void {

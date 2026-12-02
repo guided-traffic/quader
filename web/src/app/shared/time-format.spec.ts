@@ -55,6 +55,37 @@ describe('R-UI-250 one formatter writes every time in the form the reader chose'
     expect(de('locale', 'stamp')).toBe('26.11.2026, 21:39');
   });
 
+  it("writes a time of the reader's today as Today and its time, by the language and the form's 12 or 24 hours", () => {
+    // 08:49 in Berlin on 2 December 2026, read at noon of the same day (a fixed clock, the zone of the reader).
+    const at = '2026-12-02T07:49:00Z';
+    const noon = Date.parse('2026-12-02T11:00:00Z');
+    const stamp = (format: TimeFormat, locale: string): string => formatTime(at, { part: 'stamp', format, locale, zone: BERLIN, now: noon });
+    // German writes the hour without its leading zero and "Uhr" after a no-break space.
+    expect(stamp('dmy-weekday', 'de')).toBe('Heute 8:49 Uhr');
+    expect(stamp('iso', 'de')).toBe('Heute 8:49 Uhr');
+    expect(stamp('locale', 'de')).toBe('Heute 8:49 Uhr');
+    expect(stamp('dmy-weekday', 'en-US')).toBe('Today 08:49');
+    expect(stamp('dmy-slash', 'en-US')).toBe('Today 08:49');
+    expect(stamp('mdy', 'en-US')).toBe('Today 8:49 AM');
+    expect(stamp('locale', 'en-US')).toBe('Today 8:49 AM');
+    expect(stamp('mdy', 'de')).toBe('Heute 8:49 AM');
+    // The full time stays the title's: the datetime part knows no "Today".
+    expect(formatTime(at, { zone: BERLIN, locale: 'de', now: noon })).toBe('02.12.2026 08:49:00 (Mi.)');
+  });
+
+  it("turns Today into the date when the reader's day ends, and a time after midnight is today only from midnight on", () => {
+    const stamp = (at: string, now: string, locale = 'de'): string =>
+      formatTime(at, { part: 'stamp', format: 'dmy-weekday', locale, zone: BERLIN, now: Date.parse(now) });
+    // 23:59 in Berlin on 2 December; Berlin's midnight is 23:00 UTC.
+    expect(stamp('2026-12-02T22:59:00Z', '2026-12-02T22:59:30Z')).toBe('Heute 23:59 Uhr');
+    expect(stamp('2026-12-02T22:59:00Z', '2026-12-02T23:00:30Z')).toBe('02.12.2026 23:59');
+    expect(stamp('2026-12-02T22:59:00Z', '2026-12-02T23:00:30Z', 'en-US')).toBe('02.12.2026 23:59');
+    // 00:01 on 3 December: the next day before midnight, today after it.
+    expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T22:59:30Z')).toBe('03.12.2026 00:01');
+    expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T23:02:00Z')).toBe('Heute 0:01 Uhr');
+    expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T23:02:00Z', 'en-US')).toBe('Today 00:01');
+  });
+
   it('writes midnight and noon in the American form as 12 AM and 12 PM', () => {
     const us = (iso: string): string => formatTime(iso, { format: 'mdy', zone: 'UTC', locale: 'en-US' });
     expect(us('2026-11-26T00:00:00Z')).toBe('11/26/2026 12:00:00 AM');

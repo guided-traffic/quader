@@ -29,7 +29,9 @@ export const FACTORY_TIME_FORMAT: TimeFormat = 'dmy-weekday';
  *    (the audit log);
  *  - `minutes`: the time of day without seconds, `21:39`: the axis of a chart, whose ticks lie minutes apart (Q-UI-1563);
  *  - `stamp`: the date and the time of day to the minute, no weekday, `26.11.2026 21:39`: a time that stands as a short label in a
- *    line of its own, the "As of" of the Bastion's footer (owner, 2026-12-02: "ohne Wochentag, ohne Sekunde").
+ *    line of its own, the "As of" of the Bastion's footer (owner, 2026-12-02: "ohne Wochentag, ohne Sekunde"). A time of the reader's
+ *    today is "Today" and the time instead (owner, the same day: "Wenn das Datum der heutige Tag ist, dann soll dort besser: Heute
+ *    8:49Uhr stehen"): `Heute 8:49 Uhr`, `Today 08:49`, `Today 8:49 AM` ([stampOf]).
  */
 export type TimePart = 'datetime' | 'date' | 'time' | 'zoned' | 'minutes' | 'stamp';
 
@@ -131,6 +133,41 @@ export interface TimeOptions {
   readonly format?: TimeFormat;
   /** The reader's language; the build's by default. */
   readonly locale?: string;
+  /**
+   * The time it is now, in milliseconds, for `stamp`'s "Today"; the clock's by default. A view that shows a `stamp` while the day may
+   * change passes the `now` its live reads set (R-UI-213), so that "Today" turns into the date after midnight without a reload.
+   */
+  readonly now?: number;
+}
+
+/** The calendar day of a time in the zone, `2026-11-26`: what "today" compares. */
+function dayOf(at: Date, zone: string | undefined): string {
+  const f = fields(at, zone);
+  return `${f.year}-${f.month}-${f.day}`;
+}
+
+/** Whether a form writes the time of day in 12 hours: the American one, and the language's own where its language does. */
+function twelveHours(format: TimeFormat, locale: string, zone: string | undefined): boolean {
+  if (format === 'mdy') return true;
+  return format === 'locale' && intl(locale, zone, { hour: 'numeric' }).resolvedOptions().hourCycle?.startsWith('h1') === true;
+}
+
+/**
+ * The `stamp` of a time: on the reader's today (the calendar day in the zone, the browser's by default) the language's word for today
+ * with a capital and the time of day, in German with "Uhr" after a no-break space and the hour without its leading zero ("Heute
+ * 8:49 Uhr", as German writes a time of day in running text), in 12 hours where the form writes them ("Today 8:49 AM"), else as the form
+ * writes it ("Today 08:49"); any other day the date and the time to the minute.
+ */
+function stampOf(at: Date, f: Fields, format: TimeFormat, locale: string, zone: string | undefined, now: number): string {
+  if (dayOf(at, zone) !== dayOf(new Date(now), zone)) {
+    if (format === 'locale') return intl(locale, zone, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+    return `${dateOf(format, f, at, zone, locale)} ${timeOf(format, f, at, zone, locale, false)}`;
+  }
+  const word = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day');
+  const today = word.charAt(0).toLocaleUpperCase(locale) + word.slice(1);
+  if (twelveHours(format, locale, zone)) return `${today} ${americanTime(f, false)}`;
+  if (locale.toLowerCase().startsWith('de')) return `${today} ${Number(f.hour)}:${f.minute}\u00a0Uhr`;
+  return `${today} ${f.hour}:${f.minute}`;
 }
 
 /**
@@ -147,10 +184,7 @@ export function formatTime(value: string | number | Date | null | undefined, opt
   const zone = options.zone;
   const f = fields(at, zone);
   if (part === 'time' || part === 'minutes') return timeOf(format, f, at, zone, locale, part === 'time');
-  if (part === 'stamp') {
-    if (format === 'locale') return intl(locale, zone, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
-    return `${dateOf(format, f, at, zone, locale)} ${timeOf(format, f, at, zone, locale, false)}`;
-  }
+  if (part === 'stamp') return stampOf(at, f, format, locale, zone, options.now ?? Date.now());
   if (format === 'locale' && part !== 'date') {
     const text = intl(locale, zone, { dateStyle: 'medium', timeStyle: 'medium' }).format(at);
     return part === 'zoned' ? `${text} ${zoneName(at, zone, locale)}` : text;

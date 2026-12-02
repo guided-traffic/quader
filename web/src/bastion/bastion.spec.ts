@@ -7,6 +7,7 @@ import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { ClientSetupReads, PackageReads } from '../app/api/package-reads';
 import { ApiError } from '../app/api/problem';
 import { DOCS_SERVED } from '../app/core/help-topics';
+import { LIVE_IDLE_MS } from '../app/core/live-refresh';
 import { QuaderTitleStrategy, TITLE_SUFFIX } from '../app/core/title-strategy';
 import { BASTION_MARK } from '../app/shared/brand/mark-geometry';
 import { formatTime } from '../app/shared/time-format';
@@ -266,6 +267,34 @@ describe('The Bastion shell (R-UI-227)', () => {
     expect(root.querySelector('.bastion-footer a')?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(root.textContent?.toLowerCase()).not.toContain('main installation');
     expect(root.querySelector('.language-link')?.getAttribute('href')).toBe('/ui/de/');
+  });
+
+  it('R-UI-227 As of says Today and the time on the visitor’s day, and the date once midnight passed, at the next tick even when the read fails', async () => {
+    // A fixed clock in the browser's zone: 23:59:30 on 2 December, the state confirmed at 23:58.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 2, 23, 59, 30));
+      const confirmed = new Date(2026, 11, 2, 23, 58, 0).toISOString();
+      const http = setup();
+      const fixture = TestBed.createComponent(BastionApp);
+      fixture.detectChanges();
+      http.expectOne((r) => r.url === '/ui/data/v1/legal').flush({ imprint: null, privacy: null });
+      http.expectOne('/ui/data/v1/state').flush({ confirmedAt: confirmed, staleAfterSeconds: 3600, stale: false, docs: false });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const asOf = () => (fixture.nativeElement as HTMLElement).querySelector('.bastion-footer .as-of time')?.textContent?.trim();
+      expect(asOf()).toBe('Today 23:58');
+
+      // The shell's next live tick, one idle interval later, past midnight; the read fails and the time turns into the date all the same.
+      await vi.advanceTimersByTimeAsync(LIVE_IDLE_MS);
+      http.expectOne((r) => r.url === '/ui/data/v1/legal').flush(null, { status: 503, statusText: 'Service Unavailable' });
+      http.expectOne('/ui/data/v1/state').flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(asOf()).toBe('02.12.2026 23:58');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('R-UI-227 a Bastion without a catalogue to show says so in place of the page, and a fresh state shows no band', async () => {

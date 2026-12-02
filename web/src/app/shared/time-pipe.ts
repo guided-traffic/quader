@@ -14,7 +14,9 @@ export class TimePipe implements PipeTransform {
   transform(value: string | number | Date | null | undefined, part: TimePart = 'datetime', zone?: string): string {
     const format = timeFormat();
     const l = this.last;
-    if (l && l.value === value && l.part === part && l.zone === zone && l.format === format) return l.text;
+    // A `stamp` says "Today" by the clock, which no input of the pipe carries: it is written anew at every check (a short label, never a
+    // list's hundred rows).
+    if (l && l.value === value && l.part === part && l.zone === zone && l.format === format && part !== 'stamp') return l.text;
     const text = formatTime(value, { part, zone, format });
     this.last = { value, part, zone, format, text };
     return text;
