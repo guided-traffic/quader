@@ -586,6 +586,17 @@ quader-root {
     flex: 1 1 auto;
     min-block-size: 0;
     overflow: auto;
+    // The panel keeps its scrollbar's room whether it scrolls or not, so nothing in it moves when it starts or stops scrolling (R-UI-215;
+    // the owner, 2026-12-02: a list's headers moved 15 px left when a row opened and the page began to scroll). Where scrollbars lie over
+    // the content (a phone, macOS by default) the room is none.
+    scrollbar-gutter: stable;
+  }
+
+  // A bare screen is one column in the middle of the window, and the first paint stands where `index.html` drew it: neither keeps a room
+  // its column would stand beside.
+  main.bare,
+  main.booting {
+    scrollbar-gutter: auto;
   }
 
   // The panel's content is a column, so the line of the legal pages (R-UI-226) stands at the panel's end on a short screen and after

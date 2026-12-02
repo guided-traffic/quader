@@ -10437,8 +10437,29 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
 - **Held** by the render check `inner-scroll` of [layout.ts](../../web/e2e/renders/layout.ts)
   ([Q-UI-1113](#q-ui-1113--the-render-check-inner-scroll-measures-every-box-that-scrolls-by-itself-in-the-windows-first-height)),
   measured in the window's first height, before the render grows it.
+- **The page keeps its scrollbar's room.** The owner, 2026-12-02, at a list of images whose first row he opened: "Beim aufklappen,
+  rutscht der Tabellen-header ein kleines Stück nach links. Das stört mich." The page had fitted the window; the opened row made it
+  scroll, the scrollbar took 15 px from the panel, and the image column, which takes what the others leave (R-UI-275), gave them up:
+  every column right of it moved 15 px left (measured at 1,440 px, in the main installation's list and the Bastion's alike; the opened
+  row's content changes no column's width). So the page's panel reserves its scrollbar's room whether it scrolls or not
+  (`scrollbar-gutter: stable` on `main`): opening or closing a row, or anything that makes the page start or stop scrolling, moves
+  nothing in it, at any width. Where scrollbars lie over the content (a phone, macOS by default) the room is none.
 
-Acceptance criteria: the render run names no `inner-scroll` finding. `make ui-layout-test`, the describe "one scrollbar per page
+  | Page | Before | Now |
+  |---|---|---|
+  | fits the window | the whole width | the width less the scrollbar's room, its strip empty |
+  | scrolls | the width less the scrollbar | the same |
+  | starts to scroll (a row opens) | the content 15 px narrower, columns move | nothing moves |
+
+  What stands centred in the page (a page's load, an empty list, the legal line) stands in the middle of the content, as on a page that
+  scrolls: on a short page with a scrollbar that takes room, half its room (7.5 px) left of the panel's middle. Centred in the panel it
+  would move by that half when the page starts to scroll. Not reserved: a bare screen (the sign-in, a legal page alone), one column in
+  the middle of the window, and the first paint, which stands where `index.html` drew it (R-UI-252).
+
+Acceptance criteria: the render run names no `inner-scroll` finding. Rendered (rule 11): `repository-oci-cache-expand` and
+`bastion-repository-images-expand` ([expand-holds.ts](../../web/e2e/renders/expand-holds.ts)) make the window as high as the page,
+open the list's first row, and fail where the page does not start to scroll by it or a column of the list starts more than 0.5 px from
+where it started, at 1,440 and 390 px. `make ui-layout-test`, the describe "one scrollbar per page
 (R-UI-215)" of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), six fixtures in three engines, each under a second:
 the owner's picture is found twice (the list's region and the opened image's region inside it); the same lists with the app's
 stylesheet pass; a framed box of 18 rem passes and is found at 30 rem, without its frame and inside another box that scrolls; a
@@ -12917,24 +12938,23 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   table had when the group's share reached it (a rest counted in pixels at that moment stayed in one list of Settings › Storage after the
   page's scrollbar went, and the browser spread the 15 px over its columns: Connection 3 px off the other's on the CI runner). So every
   column but the first starts at the same x on the page. No page sets a width in pixels for this.
-- **Shared in the room with the page's scrollbar.** A group shares its lines in the room its tables have with the page's scrollbar,
-  whether the page shows it or not; a table with more room gives the rest to its last column, and one that lays out its columns alone
-  (`data-lines-own`) has the room it has. Shared by the room each table had, a group that fit at one room and not at a room a scrollbar
-  narrower changed the page's height, and at a window as high as the page the scrollbar came and went every few frames, the lines with
-  it: in one CI run of several the check measured one table 5 px (Settings › Storage) and 14 px (System status) off the other.
+- **Shared in the room the page keeps.** The page's panel reserves its scrollbar's room whether it scrolls or not (R-UI-215, since
+  2026-12-02), so a table's room does not change when the page starts or stops scrolling, and a group shares its lines in the rooms its
+  tables have; a table with more room gives the rest to its last column. Shared by a room that changed with the scrollbar, a group that
+  fit at one room and not at the other changed the page's height, and at a window as high as the page the scrollbar came and went every
+  few frames, the lines with it (one CI run measured Settings › Storage 5 px and System status 14 px off). From 2026-12-01 to the reserved
+  room the tables counted a scrollbar to come (`scrollbarToCome`), which the reserved room made needless.
 
-  | Settings › Storage at 1,440 px, side bar open | Need | Scrollbar shown (1,113 px) | Not shown (1,128 px) |
-  |---|---|---|---|
-  | Before, room by each table's region | 1,120 px | each list its own | shared, so the page grew a scrollbar |
-  | Room with the scrollbar | 1,120 px | each list its own | each list its own, as with it |
-  | Now, When and Connection of one width in both lists (`periodColumns`) | 1,084 px | shared | shared |
+  | Settings › Storage at 1,440 px, side bar open | Need | Room |
+  |---|---|---|
+  | Before, When and Connection by each list's values | 1,120 px | 1,113 px: each list its own lines |
+  | Now, of one width in both lists (`periodColumns`) | 1,084 px | 1,113 px: shared |
 
   The 1,120 px were the damaged copies' 1,084 and the problems' wider least widths of When and Connection (12 and 7 rem against 11
   and 5.5) for the same values.
 - **A table of no group shares by the same rule.** Without a column that `prefer`s the room, where its natural widths do not fit, a table
   gives its columns their widths by the rule above in the room it has, its last column the rest; where they fit, the browser shares the
-  room as before. It has no lines to keep: a scrollbar that comes makes it wrap more, which keeps the scrollbar, so it does not count the
-  scrollbar to come (counted, the last column of the users at 1,024 px took 15 px no row used while an origin broke beside it). The browser gives each column the same part of what it lacks, so a short value a few px short
+  room as before. The browser gives each column the same part of what it lacks, so a short value a few px short
   stayed in two lines beside a column of long text that left room unused (Security audit › Malware at 1,024 px: a file's name 15 px
   short beside its verdict; the audit log at 1,280 px: "Maintenance task started" 8 px short beside the actor), seen once the renders
   kept the scrollbar's room.
@@ -12967,18 +12987,17 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
 ([role-replicas.ts](../../web/e2e/renders/role-replicas.ts): three roles of several replicas, answered in the browser). *Shared in the room
 with the scrollbar, built on 2026-12-01:* `scrollbarToCome` of data-table.ts and `own` of table-group.ts; `column-lines` fails tables
 of the same leading columns that name no group, or two, whatever their widths. The last column left to the browser (`take`) and
-`periodColumns` of [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts) followed the same day. *A table of no group shares by the rule, built on 2026-12-02:* `measure` of data-table.ts; the renders keep the
-scrollbar's room of a page that scrolls (`keepScrollbarRoom` of [render.spec.ts](../../web/e2e/renders/render.spec.ts)).
+`periodColumns` of [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts) followed the same day. *A table of no group shares by the rule, built on 2026-12-02:* `measure` of data-table.ts. *The room the page keeps, built on
+2026-12-02:* `scrollbar-gutter` of `main` in [_shell.scss](../../web/src/styles/_shell.scss) (R-UI-215); `scrollbarToCome` and `own`
+went.
 
 Acceptance criteria:
 
 - Unit ([table-group.spec.ts](../../web/src/app/shared/ui/table-group.spec.ts), milliseconds, no layout): the shared widths with and
   without room for the natural widths, the preferring column, a group that stacks, a hidden column, the groups' reports and leaving,
-  the leading columns shared, a shared preferring column, the fall back to each set's lines, and the room with the page's scrollbar
-  (`R-UI-277 …`, twelve tests);
+  the leading columns shared, a shared preferring column and the fall back to each set's lines (`R-UI-277 …`, eleven tests);
   ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), jsdom with the browser's widths given): `R-UI-277 tables of one
-  group and the same columns share their column widths; a table of other columns keeps its own` and `R-UI-277 a group shares its lines
-  in the room with the page's scrollbar while the page shows none; each table's last column takes the rest` and `R-UI-277 the widths a
+  group and the same columns share their column widths; a table of other columns keeps its own` and `R-UI-277 the widths a
   table of a group takes do not depend on its room at the moment of the share: its last column is the browser's` and `R-UI-277 a table
   of no group whose natural widths do not fit gives the column that lacks least its widest in full; where they fit it leaves the room to
   the browser`.

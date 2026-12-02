@@ -52,10 +52,13 @@
   gap: var(--quader-space-3);
   min-inline-size: 0;
 
+  // The chips (28 px) on the middle of the line of **+N more** (a button of 32 px): stretched to the row, they stood at its top, 2 px off
+  // their line (the audit log at 1,280 px with two filters set, 2026-12-02).
   > .chip-row {
     position: relative;
     flex: 1 1 0;
     flex-wrap: nowrap;
+    align-items: center;
     min-inline-size: 0;
     margin: 0;
     overflow: hidden;

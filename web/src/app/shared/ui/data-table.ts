@@ -74,29 +74,6 @@ function frameOf(cell: HTMLElement): number {
   return edges.reduce((sum, p) => sum + (parseFloat(style[p]) || 0), 0);
 }
 
-/**
- * The room the page's scrollbar takes from a table's room when the page is longer than its panel, while it is not (R-UI-277): 0 where
- * the panel shows its scrollbar or reserves its gutter (the renders' grown window, render.spec.ts), or where scrollbars lie over the
- * content and take no room. A group shares its lines in the room its
- * tables have with the scrollbar, whether it shows or not: shared at one room and not at a room a scrollbar narrower, the lines changed
- * the page's height, and at a window as high as the page the scrollbar came and went every few frames, the lines with it (Settings ›
- * Storage, System status, 2026-12-01).
- */
-function scrollbarToCome(host: HTMLElement): number {
-  const panel = host.closest('main');
-  if (!panel) return 0;
-  // The room is taken already where the panel shows its scrollbar or reserves its gutter.
-  const style = getComputedStyle(panel);
-  const taken = panel.offsetWidth - panel.clientWidth - (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0);
-  if (taken >= 1) return 0;
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;overflow-y:scroll;inline-size:100px;block-size:10px';
-  panel.appendChild(probe);
-  const room = Math.max(0, probe.offsetWidth - probe.clientWidth);
-  probe.remove();
-  return room;
-}
-
 /** The active sort: one column and a direction. */
 export interface TableSort {
   readonly column: string;
@@ -421,9 +398,6 @@ export class DataTable {
     if (!prefer && !stacked && heads.length > 1) {
       table.style.inlineSize = 'max-content';
       const columns = leastOf.map((min, i) => ({ min, max: Math.max(min, heads[i]!.getBoundingClientRect().width) }));
-      // The room it has: a table alone has no lines to keep, and narrower by a scrollbar that comes it only wraps more, which keeps the
-      // scrollbar. Counted with the scrollbar to come, its last column took 15 px no row used while a value beside it broke (the users at
-      // 1,024 px).
       const room = region.clientWidth;
       if (columns.reduce((a, c) => a + c.max, 0) > room + 0.5) shared = groupWidths([{ columns, room }]);
     }
@@ -483,9 +457,8 @@ export class DataTable {
         ids: columns.map((c) => c.id),
         extents: {
           columns: least.map((min, i) => ({ min, max: widest[i] ?? min })),
-          // The room with the page's scrollbar (`scrollbarToCome`); a table that has more takes the rest in its last column (`take`).
-          room: region.clientWidth - scrollbarToCome(host),
-          own: region.clientWidth,
+          // The page's panel keeps its scrollbar's room whether it scrolls or not (R-UI-215): the room does not change when it starts to.
+          room: region.clientWidth,
           start: region.getBoundingClientRect().left,
           // A table stacks by its own columns (R-UI-174), never because another table of its group needs more room.
           stacks: this.stack() && need > region.clientWidth + 0.5,

@@ -574,11 +574,8 @@ running and stops only what it started: Quader with the sign-in provider (`serve
    the chips beside **Filters**, at 390 px more than fit); a list whose only filter is the name is taken with a text in its search
    (`<screen>-search-…`, the walk `searched`). The scrollbars are shown, as on a desktop with a mouse (below 600 px they take no
    room, as on a phone, on every load of the page, a walk's own too), and before the window grows each picture's regions are measured once more, sideways (a boxed list taller
-   than its box has its scrollbar beside its rows then, which takes their width) and for `inner-scroll`. A page that scrolls in the
-   window's first height keeps its scrollbar's room in the grown window, where nothing scrolls (`keepScrollbarRoom`: `scrollbar-gutter:
-   stable` on the panel for that picture), so picture and checks see it as wide as a person's window with the scrollbar has it; a page
-   that fits the window has no scrollbar and none is reserved. Without it the pictures were 15 px wider than such a window, and four
-   screens whose widths were tuned to a few px were off at a real one (2026-12-01). It costs no picture: two calls in the page per picture.
+   than its box has its scrollbar beside its rows then, which takes their width) and for `inner-scroll`. The page's panel keeps its
+   scrollbar's room whether it scrolls or not (R-UI-215), so the grown window of a picture has the width a person's window has.
 4. **A failure is loud.** A screen fails when it shows an error notice, when a call of the app's own API (`/api/`, `/auth/`)
    answers 4xx or 5xx, when the console reports an error or a warning of Angular's or `@angular/aria`'s own development checks (an
    `NG0…` code, and aria's `Violations found on element` with the violations that follow it; other warnings are no failure), when its

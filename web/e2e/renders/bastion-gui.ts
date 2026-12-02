@@ -8,6 +8,7 @@ import { bastionEdge, locale } from './paths';
 import { legalDrawers } from './states';
 import { fileCommands } from './file-commands';
 import { descriptionOpened, repositoryItems } from './descriptions';
+import { expandHoldsColumns } from './expand-holds';
 import { badgeHead, rowCommandFromList } from './version-heads';
 import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource } from './seed';
 import type { Screen } from './screens';
@@ -245,6 +246,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-project-repositories', path: `${P}/repositories`, kinds: ['anonymous'], walk: filterRepositories, de: true },
   // Without the side bar the list of images is a table from 1,024 px, npm's from 1,440 px in German too (Q-UI-1666).
   { id: 'bastion-repository-images', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: repositoryOpened, de: true, tables: repositoryItems },
+  // A row opened on a page that starts to scroll by it (R-UI-215, the owner's list of 2026-12-02): no column of the list moves.
+  { id: 'bastion-repository-images-expand', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: expandHoldsColumns('quader-repository-items'), only: [1440, 390] },
   {
     id: 'bastion-repository-npm',
     path: `${P}/repositories/npm-open-source`,

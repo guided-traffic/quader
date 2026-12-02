@@ -1,4 +1,5 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
+import { expandHoldsColumns } from './expand-holds';
 import {
   Kind,
   kinds,
@@ -3489,6 +3490,8 @@ export const screens: readonly Screen[] = [
   // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known. Its list of
   // eight columns is a table at 1,440 px (Q-UI-1666), in German too (repository-oci-cache-description).
   { id: 'repository-oci-cache', path: `${O}/repositories/${remoteCache.key}`, kinds: all, walk: rowOpened, tables: repositoryItems, tablesFrom: 1440 },
+  // A row opened on a page that starts to scroll by it (R-UI-215, the owner's list of 2026-12-02): no column of the list moves.
+  { id: 'repository-oci-cache-expand', path: `${O}/repositories/${remoteCache.key}`, kinds: ['plain'], walk: expandHoldsColumns('quader-repository-items'), only: [1440, 390] },
   // A remote whose tag arrived by a background download after a HEAD of its manifest (W-25, R-REPO-065): listed, the size of the two
   // platforms of its list, partial, and no client download.
   { id: 'repository-oci-probed', path: `${O}/repositories/${probedCache.key}`, kinds: all, walk: rowOpened },
