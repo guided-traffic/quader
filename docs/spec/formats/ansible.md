@@ -3067,8 +3067,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). **Rationale:** (b) cannot work: the engine records a URL-map row only when the document and the archive classify under the
 same non-empty package. The name has no slash-free form, so it cannot collide with a collection (`<ns>.<name>`). The lookup document has no
-package; each role of its answer is decided by its package, as a search hit is. Include and exclude patterns of a remote match `role/<id>` (the format's pattern subject is the name), so an
-operator who limits a remote to `acme.*` also hides every role ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)). Revisit when
+package; each role of its answer is decided by its package, as a search hit is. Include and exclude patterns and delivery rules of a remote
+match `role/<id>` (the format's pattern subject is the name), so an operator who limits a remote to `acme.*` also hides every role ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)). Revisit when
 an operator needs to select roles by owner and name: the lookup then has to be stored per role.
 
 **Revised on 2026-11-25** (R-ANS-056, [Q-ANS-110](#q-ans-110--roles-are-readable-through-a-remote-and-published-inside-a-collection)): the

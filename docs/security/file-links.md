@@ -102,3 +102,16 @@ feed. Live while the Bastion is cut off. The revoke ends the link at the main in
 Bastion only with its next feed poll; a Bastion cut off from the main installation keeps serving the link from its cache for as long as a
 token's answer would be served, at most `bastion.answers.grace_period` (15 minutes by default) past the answer's period. What makes it
 real: a link revoked because it leaked while the Bastion is cut off; the operator who must end it at once stops the Bastion's replicas.
+
+### H-2513 · A link outlives the token and the access of whoever created it
+
+Component: `CreateFileLink` and `GetFileLink` ([file_links_api.go](../../internal/api/v1/file_links_api.go)), `ResolveLink` in
+[filelinks.go](../../internal/filelinks/filelinks.go). Subject: every stored file of a local repository. Live in a default installation.
+Who can use it: every holder of `deploy` on the file's path, a CI token, a narrow or short-lived token and a member about to be removed
+among them; creating a link asks for no recent sign-in. The link row keeps `created_by` only, with no expiry and no token: it stays valid
+after the creating token expires or is revoked, the CI job ends, or its creator is removed from the project, disabled or deleted, and it
+follows the file through every overwrite in place, so its holder reads later versions too. The same `deploy` lists every live link of the
+repository and shows each one again, so one token collects the links other publishers made. Where an administrator restricted the level
+`public`, creating a link needs `security-settings:write` too; showing one again does not. A repair has to decide what ends a link (its
+creator's access, the end of the token that made it, an expiry), who may create one (a session only, or every token), and who may see one
+again (its creator and the project's Owners, or every holder of `deploy`).

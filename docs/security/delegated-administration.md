@@ -234,7 +234,7 @@ The gaps of these mechanisms recorded on the spec pages are linked here; the one
   groups lists the username and the display name of every active user and the name of every active group by prefix to every Owner;
   since 2026-11-18 with the display name and the avatar's path (see [What an Owner reads of the installation's people](#what-an-owner-reads-of-the-installations-people)).
 - [H-393](../spec/authorization.md#h-393--a-project-administrator-with-managerepositories-probes-the-addresses-the-outbound-rules-allow):
-  the upstream test of a project's remote repository (it extends [H-282](egress.md#h-282--the-upstream-test-tells-a-holder-of-repositorieswrite-config-what-it-sees-of-an-address)).
+  the upstream test of a project's remote repository (it extends [H-282](egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address)).
 - [H-394](../spec/authorization.md#h-394--whoever-controls-a-project-administrator-group-administers-the-project): whoever controls
   the identity provider's group holds the group's role, Owner included.
 - [H-398](../spec/authorization.md#h-398--a-failed-project-delete-can-leave-the-project-without-some-of-its-policies): a project

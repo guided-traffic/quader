@@ -4589,6 +4589,12 @@ the database (`api_token.secret_sha256`) or from a registry token issued for it,
 registry root mounts `/v2/` (the token service and the verification are built); real for an operator or attacker with read access to
 the key ring Secret and to one of those hashes, who already opens every sealed upstream credential with the ring.
 
+A scan token of an image and a blob token of the malware scan name no Quader token: their subject is a fixed system subject
+([scan.go](../../../internal/auth/scan.go)). A key file of the ring alone forges one that reads any image's manifests and blobs, or any one
+blob a named repository holds, whatever the repository's level and gates, for at most `vulnerabilities.images.pull_timeout` or
+`malware.read_timeout`. What bounds it is the scan listener, which the chart's network policy (on by default) opens to the scanner pods
+only, and for a blob token on a listener with TLS the malware scanner's client certificate.
+
 ### H-580 · Untagged manifests accumulate until a retention policy removes them
 
 A tag moved by a push leaves the earlier manifest stored (R-OCI-018), which keeps digest pulls of running workloads working; nothing

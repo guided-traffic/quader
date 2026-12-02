@@ -326,7 +326,7 @@ failed answer, these facts come from the server, which knows the repository's cr
 Who sees it: whoever may run the test, a holder of `repositories:write-config` or the project's Owner (R-AUTHZ-026), the same who may
 point the repository at that address. An egress refusal names the refused address and the rule (`egress_denied`), and an internal
 service's error page is shown to them and to nobody else; what that adds to the test's channel is
-[H-282](egress.md#h-282--the-upstream-test-tells-a-holder-of-repositorieswrite-config-what-it-sees-of-an-address).
+[H-282](egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
 **Copy report** puts the facts into a text that travels, as [H-1960](#h-1960--a-failures-report-carries-what-the-answer-named) says of a
 failure; a credential the upstream returned in another form is [H-2000](#h-2000--a-credential-an-upstream-returns-in-a-form-not-foreseen-is-shown).
 
@@ -612,6 +612,34 @@ the fill asks it. Subject: a credential in that address's query.
   reader of the database or of a backup sees it. The public registries name their tarballs without a query.
 - What makes it real: a private registry that signs the tarball addresses in its documents. The stored document itself holds the same
   address, as the upstream sent it.
+
+### H-2515 · A stored upstream credential follows a change of only the remote's URL
+
+Stage: `restrictedRemote` in [delegated.go](../../internal/repository/delegated.go), which holds only an Owner's write to the rule that a
+change of where the credential goes needs the value again; for any other writer `{"set": true}` keeps the sealed value
+([validate_remote.go](../../internal/repository/validate_remote.go)), and the next fetch or the saved upstream test sends it to the new
+origin ([Q-REPO-127](../spec/repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts)
+states this as its choice). Subject: the sealed credential of every remote repository, a partner token an Owner entered for its project
+included. Who can use it: a holder of `repositories:write-config` (the roles `admin` and `repository-admin`, a token whose scope carries the
+capability), who never reads the value itself (`{"set": true}`) and gets it at a host it controls; the same through a new `extraHosts` entry
+with `sendCredentials`, `forwardAuthOnRedirect` switched on, or a move from `https` to `http`. Live in a default installation for every
+remote with a stored password. An account on a well-known repository ([above](#an-account-on-a-well-known-repository)) and a mounted reference
+([Q-REPO-493](../spec/repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it)) already hold
+every writer to the rule. An Owner, held to it for `url`, can still change the path of `ansible.authUrl` without giving the stored refresh token
+again: the check of that member compares its host only ([validate_ansible.go](../../internal/repository/validate_ansible.go)), and
+`credentialHostsWiden` does not count it; the realm request follows no redirect, so the token reaches only another path of a host that may
+already receive it. A repair has to decide whether a stored credential survives a change of the URL for every writer, and whether a change
+of `ansible.authUrl` counts as such a change.
+
+### H-2519 · A credential in the query of a remote's URL is shown to every reader of the configuration
+
+Stage: `NormalizeUpstreamURL` in [validate_remote.go](../../internal/repository/validate_remote.go), which refuses user information and a
+fragment and keeps a query. Subject: a credential an administrator puts into that query, which the full document of
+`GET /api/v1/projects/{projectKey}/repositories/{repoKey}` returns as written to every holder of `repositories:read-config` (the roles
+`admin`, `security-admin`, `auditor`, `repository-admin`) and to the Owners of the repository's project (`readsConfig` in
+[repositories_api.go](../../internal/api/v1/repositories_api.go)), while logs and stored addresses drop its value by rule 7. Dormant: no address Quader writes carries a query;
+live where an administrator writes one for an upstream that takes its token there. npm's `providerURL` refuses a query for
+that reason. A repair has to decide whether `remote.url` refuses a query, or keeps it and treats it as a secret.
 
 ### H-325 · A moved action tag runs in a job that holds release secrets
 

@@ -6876,7 +6876,9 @@ new origin, as an `extraHosts` entry with `sendCredentials` or `forwardAuthOnRed
 included, because a reverse proxy can route paths to different operators), a `sendCredentials` pattern counts unless the same
 pattern was stored with `sendCredentials`, and `forwardAuthOnRedirect` counts when it turns on; narrowing never needs a value.
 A kept credential is refused whatever `authMode` says, so a later change of the mode cannot send it either. The rule binds the
-project administrator only (`Write.Delegate`); a holder of `repositories:write-config` keeps references, bound to their domain since
+project administrator only (`Write.Delegate`), so a holder of `repositories:write-config` who changes only the url sends the stored
+credential to the new host ([H-2515](../security/data-and-secret-flow.md#h-2515--a-stored-upstream-credential-follows-a-change-of-only-the-remotes-url));
+it keeps references, bound to their domain since
 [Q-REPO-493](#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it).
 
 **Rationale:** a reference and a stored credential are the installation's, given to one upstream by an administrator; a
@@ -10814,7 +10816,7 @@ token service only, so a registry's ordinary challenge stays quiet.
 
 **Rationale:** the caller is one who may already point the repository at that address (`repositories:write-config`, or the Owner within
 Q-REPO-127 and Q-REPO-128) and read its successful answers through the cache (H-6); the error page adds what the cache never shows, and
-[H-282](../security/egress.md#h-282--the-upstream-test-tells-a-holder-of-repositorieswrite-config-what-it-sees-of-an-address) says so.
+[H-282](../security/egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address) says so.
 
 **Applied in the spec:** R-REPO-024, R-REPO-064; [api-and-ui.md](api-and-ui.md)
 [Q-UI-1226](api-and-ui.md#q-ui-1226--a-tests-result-shows-what-it-learned-in-one-shared-component-with-copy-report);
@@ -10960,11 +10962,13 @@ by hand. Copies that clients downloaded earlier are never recalled.
 
 ### H-6 · Remote repositories reach private networks
 
-The egress rules permit private ranges by default, because internal registries are common. A holder
-of `repositories:write-config` can point a remote repository or the upstream test at an internal
-HTTP service and read its responses through the cache. With an outbound proxy, Quader checks the
-target name's resolution, but the proxy connects on its own. The mitigations are the egress
-`NetworkPolicy` and narrowed `deny_cidrs`; there is no per-repository egress scope.
+The egress rules permit private ranges by default, because internal registries are common
+([egress.md](../security/egress.md#the-default-deny-list) lists what the default denies). A holder
+of `repositories:write-config`, or the Owner of any project (Q-AUTHZ-173, Q-AUTHZ-184), can point a remote repository or the
+upstream test at an internal HTTP service and read its responses through the cache. With an outbound proxy, Quader checks the
+target name's resolution, but the proxy connects on its own. The mitigations are narrowed `deny_cidrs` and an egress
+`NetworkPolicy` the cluster's operator writes: the chart renders none
+([H-516](../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)). There is no per-repository egress scope.
 
 ### H-7 · Claimed names are observable
 

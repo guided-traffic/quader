@@ -75,6 +75,10 @@ lock or a rotation reaches every replica.
   against the pattern and the reserved names (the break-glass username among them); `require_verified_email`;
   `login_requires_groups`; the group rules, whose results outside the group-name rule are dropped. All of this runs before the
   provisioner sees the login, so a gated identity creates no user (Q-AUTH-36).
+- **The user of the login** (`resolveUser` in [provisioner.go](../../internal/auth/principal/provisioner.go)): the user linked to
+  (`iss`, `sub`); else a pending link of the provider, which an administrator created before the user's first sign-in, by the user's
+  name alone ([H-2516](#h-2516--a-pending-account-is-claimed-by-its-username-alone)); else `username_taken` for a name that is
+  taken, a new user under `jit`, and no user without it.
 - **Re-authentication**: the ID token's (`iss`, `sub`) must be linked to the session's user before anything is provisioned, and
   the provisioner's principal must be that user again (R-AUTH-011).
 
@@ -217,8 +221,9 @@ it real is a deployment without an edge rate limit in front of the client listen
 ### H-210 · Anyone who reaches the local login can keep the break-glass account locked
 
 Stage: `POST /auth/local/login` ([login.go](../../internal/api/login/login.go), [breakglass.go](../../internal/auth/oidc/breakglass.go)). Subject: the recovery path. Live
-whenever the break-glass account is enabled. The lockout counts every failure, from any address, because it guards the one
-password in the system (R-AUTH-038); five wrong passwords lock the account for `lockout.duration`, and during the lock the right
+whenever the break-glass account is enabled. The lockout counts every failure, from any address and with any username, because it
+guards the one password in the system (R-AUTH-038; `login` in [breakglass.go](../../internal/auth/oidc/breakglass.go) counts the attempt
+before it compares name and password), so the attacker needs no account name; five failed attempts lock the account for `lockout.duration`, and during the lock the right
 password gets `429` as well. Someone who sends five guesses every 15 minutes keeps the account locked for as long as they like;
 five requests per lock stay far below the `starts_per_address` budget of one address. Locks expire on their own, and an administrator or
 `quader admin break-glass unlock` clears one, but an operator who needs the break-glass account because no administrator can sign
@@ -250,3 +255,16 @@ when a page of the UI loads (`authGuard`); every other route leaves the cookies 
 every `session_expired`. The outcome is one more sign-in, never a session of another user and never access. What makes it real: a
 browser that kept an ended session's cookie in which the user opens Quader in two tabs at once and signs in in one of them while
 the other is still loading.
+
+### H-2516 · A pending account is claimed by its username alone
+
+Stage: `resolveUser` in [provisioner.go](../../internal/auth/principal/provisioner.go) and the statement `IdentityClaimPendingLink` of
+[identity.sql](../../internal/meta/postgres/queries/identity.sql), which matches the provider and the user's name and nothing else.
+Subject: a user an administrator created ahead with an identity of a provider and no subject, with the role bindings, groups and project
+memberships it was given before its first sign-in. Who can use it: whoever signs in first at that provider with the matching username
+claim (`preferred_username` by default), whatever its subject and e-mail address; the login then replaces the stored address with its own.
+Not live in a default installation (no provider is configured); live where an administrator pre-provisions users at a provider whose users
+choose or change their usernames, or at a public issuer with `jit: false`, which the start-up check admits without `login_requires_groups`
+([login.go](../../internal/config/login.go) refuses only `jit: true` without it). Low where only the provider's administrators assign
+usernames. A repair has to decide what a pending link is bound to besides the name (the subject when the administrator knows it, a verified
+address the administrator entered), and whether a public issuer may run with pending links as its only gate.

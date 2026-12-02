@@ -144,8 +144,11 @@ never throttled.
 Names are validated by the application and by `CHECK` constraints and triggers of migration 00007 (the built-in principal
 `anonymous` cannot be changed or deleted and no grant, role, membership or owner record can name it; the principal `authenticated` is gone with migration 00075; a membership, token or binding naming a principal of the wrong
 kind is refused). The provisioner trusts the login flow for the identity (`iss`, `sub`), the mapped username and the
-group names; it never matches by username or e-mail: a taken username is `username_taken`, a pending link is completed once
-by a conditional update, two first logins on two replicas end with one user. A user disabled for any reason but dormancy is
+group names. It never matches an existing linked user by username or e-mail (a taken username is `username_taken`), but a pending link,
+which an administrator created for a user before its first sign-in, is completed by the first login of its provider whose mapped
+username is the user's name, whatever its subject and e-mail
+([H-2516](login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone)); it is completed once by a conditional update,
+and two first logins on two replicas end with one user. A user disabled for any reason but dormancy is
 refused; deleting a user ends sessions and deletes tokens and memberships, and a later login of the same identity is a new
 principal. Group membership is resolved when a request is authenticated, not when a token was issued.
 
@@ -328,7 +331,9 @@ A project service account has no group, no role and only its project's policies,
 ([Q-AUTHZ-175](../spec/authorization.md#q-authz-175--a-project-service-account-is-granted-by-its-projects-policies-only)).
 A repository's service account has no group, no role and no policy: its rights are the actions stored with it on its own
 repository (R-AUTHZ-039), so its token reaches that repository and nothing else, whatever the token's scope names; the scope
-narrows those actions as it narrows every grant. [permissions.md](permissions.md#account-grants) holds the source.
+narrows those actions as it narrows every grant. [permissions.md](permissions.md#account-grants) holds the source. An account's token is
+internal whoever issued it, an external Owner included
+([H-2514](visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository)).
 
 ## CI tokens
 
@@ -419,6 +424,8 @@ account, as every service account's is; there is no limit per project, no approv
 beyond the `technicaltoken.created` and `token.created` events (which carry `project`). A project Owner can therefore keep an
 account's credentials alive for the full maximum by issuing a new secret when the old one ends, and can create a repository's
 account and its tokens without an administrator, as long as it is an Owner. What makes it real: a project whose Owner is not trusted
-to renew credentials. Taking the Owner role away stops the issue; an account of a project or a repository is deleted or disabled by
-an Owner or by an administrator of Quader.
+to renew credentials. Taking the Owner role away, or disabling or deleting the Owner, stops further issue and ends nothing issued: a secret
+the Owner issued, and saw once, stays valid until its expiry with the account's full rights, because it belongs to the account, not to its
+issuer (`RemoveMember` in [members.go](../../internal/project/members.go) removes the membership only). The lever is to revoke the
+account's secrets or to delete or disable the account, which an Owner or an administrator of Quader does.
 

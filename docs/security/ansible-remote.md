@@ -121,8 +121,10 @@ the same exchange as a fetch (`Engine.Get`), so a mirror of a hub lists with the
 
 ### H-856 · The patterns of a remote see a role by its id and not by owner and name
 
-Stage: the include and exclude patterns of a remote repository (R-REPO-005) and the grants, which decide a role by the package name `role/<id>`
-([Q-ANS-36](../spec/formats/ansible.md#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)).
+Stage: the include and exclude patterns of a remote repository (R-REPO-005), its delivery rules and the caller's grants, which decide a role
+by the package name `role/<id>`: its versions and archive, and each role of a lookup and a search (`roleSearchKeep` in
+[role_search.go](../../internal/formats/ansible/role_search.go);
+[Q-ANS-36](../spec/formats/ansible.md#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)).
 
 Live today for every remote of the format. An operator who limits a remote to `acme.*` hides every role, because no role is named `acme.…`; an
 operator who wants to hide one role writes `role/16`, the upstream's id. What makes it real: a repository that must serve roles of some owners

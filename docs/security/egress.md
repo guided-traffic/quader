@@ -72,10 +72,12 @@ without naming the address in the answer.
 | `224.0.0.0/4`, `ff00::/8` | multicast |
 | `255.255.255.255/32` | broadcast |
 
-The default list does **not** contain the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` or the unique-local `fc00::/7`.
-An upstream that resolves to a private address is therefore reached by default. That is recorded as
-[H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks), which also names an egress
-`NetworkPolicy` as the mitigation; the chart renders none ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
+The default list does **not** contain the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` or the unique-local `fc00::/7`,
+nor the shared address space `100.64.0.0/10`, in which some clusters place pods or services, nor the benchmarking range `198.18.0.0/15`.
+An upstream that resolves to such an address is therefore reached by default, by every caller who may point a remote at it: a holder of
+`repositories:write-config` or the Owner of any project. That is recorded as
+[H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks); an egress `NetworkPolicy` would narrow it, and
+the chart renders none ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
 
 `proxy.outbound.address_policy.allow_cidrs` (default empty) permits a range, and an allowed range wins over the deny list. Zoned
 IPv6 addresses are refused before it is consulted, so an allow entry cannot open them.
@@ -86,7 +88,7 @@ IPv6 addresses are refused before it is consulted, so an allow entry cannot open
 - The object store and the backup target, by design ([H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy)).
 - The OTLP span export ([H-53](../spec/operations-and-observability.md#h-53--span-export-bypasses-the-egress-address-policy)).
 - The connection a proxy makes after Quader checked the target ([H-40](../spec/operations-and-observability.md#h-40--outbound-address-checks-are-weaker-through-an-outbound-proxy)).
-- The private ranges, which the default list does not deny ([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)).
+- The private ranges, `100.64.0.0/10` and `198.18.0.0/15`, which the default list does not deny ([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)).
 - The pod's other outbound paths: database, Valkey and Sentinel connections have their own addresses from configuration and are not
   checked by this policy. Their egress is the one of the pod network ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
 
@@ -268,17 +270,20 @@ Dormant: `address_policy.nat64_prefixes` takes `/96` prefixes, whose IPv4 addres
 and internal addresses that the deny list protects, reached through a translated address. What makes it real: such a prefix together
 with an upstream name that resolves to an internal IPv4 address through it.
 
-### H-282 · The upstream test tells a holder of `repositories:write-config` what it sees of an address
+### H-282 · The upstream test tells its caller what it sees of an address
 
-Stage: the result of the upstream test ([repository/upstream.go](../../internal/repository/upstream.go), `UpstreamTestResult`).
+Stage: the result of the upstream test ([repository/upstream.go](../../internal/repository/upstream.go), `UpstreamTestResult`), which a holder
+of `repositories:write-config` and the Owner of any project run (`testRepositoryUpstream`, `testUpstream` in
+[openapi.yaml](../../api/openapi.yaml); the Owner's side is
+[H-393](../spec/authorization.md#h-393--a-project-administrator-with-managerepositories-probes-the-addresses-the-outbound-rules-allow)).
 
 Live: the address check refuses the denied ranges, but the private ranges are reachable by default
-([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). For a URL the holder names, the result reports the
+([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). For a URL the caller names, the result reports the
 HTTP status, the subject and expiry of the certificate, the duration and a code that tells a refused connection from a timeout and an
 unknown name. Subject: hosts and ports of the internal networks that the pods can reach, probed one request at a time by a principal who
 may already configure a remote repository.
 
-What makes it real: a principal with the capability and an installation whose cluster restricts no egress of Quader's pods
+What makes it real: such a caller and an installation whose cluster restricts no egress of Quader's pods
 ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)). The body of
 a successful response is never returned, at most 64 KiB are read, and the messages never repeat the URL; the status and the timing are the
 channel, and since [Q-REPO-489](../spec/repositories-and-proxy.md#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back)

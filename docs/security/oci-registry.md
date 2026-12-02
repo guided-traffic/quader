@@ -229,9 +229,9 @@ service; the scanner, which holds no key, receives it with the call and pulls th
 | Logs | never the value; the scan ID `sid` joins the worker's, the scanner's and the scan listener's log lines | a scan can be followed across the three pods without the credential in any of them |
 
 A scan token cannot be revoked one by one; it ends with its lifetime or with its key's removal from the ring
-([H-1041](#h-1041--a-scan-token-is-a-bearer-credential-for-one-image-until-it-runs-out)). Only a holder of the key ring can sign one, which is
-[H-579](../spec/formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens) for this kind as for the other; the
-scanner is not such a holder.
+([H-1041](#h-1041--a-scan-token-is-a-bearer-credential-for-one-image-until-it-runs-out)). Only a holder of the key ring can sign one, and unlike a client's registry token it names no Quader token, so the key ring alone is
+enough ([H-579](../spec/formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens)); the scanner is not such a
+holder.
 
 ## Audit and metrics
 
@@ -263,7 +263,7 @@ the pattern stops at the dot, so the 43 characters of the MAC stay in the line. 
 
 The gaps of the spec pages whose mechanism this page describes:
 
-- [H-579](../spec/formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens): a holder of the stored-secret key ring and of a live Quader token's hash can mint registry tokens.
+- [H-579](../spec/formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens): a holder of the stored-secret key ring and of a live Quader token's hash can mint registry tokens; scan and blob tokens need the key ring alone.
 
 ### H-595 · A registry token is a bearer credential for its whole lifetime
 
@@ -354,3 +354,14 @@ Live. Every scope entry names a repository, and one the index does not hold is a
 ([H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not)). Bounded by the
 anonymous rate-limit class and the address's bucket ([H-650](#h-650--token-requests-count-in-the-bucket-of-the-client-address-whatever-the-principals-rate-limit-class)).
 What makes it real: an anonymous client that sends token requests with random names from many addresses.
+
+### H-2517 · A registry token is valid on a second installation that holds the same key ring and token row
+
+Stage: step 1 and the token-cache step of the verification ([token.go](../../internal/auth/registrytoken/token.go) `Verify`,
+[stage.go](../../internal/auth/stage.go)): the MAC key comes from the key ring and the binding names an endpoint and a Quader token, never an
+installation. Subject: every registry token of the installation. Who can use it: whoever holds a registry token issued by one installation
+and reaches another that runs with the same key ring and still holds the named Quader token: a staging copy restored from production's
+backup with production's key ring accepts production's registry tokens for their lifetime (`oci.token_lifetime`), within the grants the
+copy decides. Not live in a default installation, which has one; live where a copy shares the ring ([The registry token](#the-registry-token)
+says so in its text). A repair has to decide whether a token names its installation, or whether a restored copy is expected to run with a
+key ring of its own.

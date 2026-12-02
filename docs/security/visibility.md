@@ -308,3 +308,16 @@ until an administrator adds them again or sets their own flag; the journal holds
 additions that were lost. What bounds it: a person whose identity provider's group sync puts them into the marked group is external
 again at their next sign-in, and their personal tokens follow within the revocation bound after it. What makes it real: a restore on an installation whose partners are
 marked through a local group, followed by a partner's read of `internal` content before an administrator repairs the membership.
+
+### H-2514 · An external project Owner issues a credential that reads every `internal` repository
+
+Component: the delegated issue of technical tokens (`technicalIssuer` in [technical_tokens_api.go](../../internal/api/v1/technical_tokens_api.go)
+asks whether the caller owns the project, never whether it is external) and the internal subject (`Subject.Internal` in
+[visibility.go](../../internal/authz/visibility.go), true for every service account). Subject: every `internal` repository of the installation.
+Who can use it: a user flagged external, by its own flag or a marked group, whom an administrator or another Owner made Owner of a project;
+nothing refuses an external user that role. Through a session it creates an account of its project or of one of its repositories and a
+technical token of it with the default scope `inherit: true`; that token reads every `internal` repository, which the Owner's own session and
+tokens do not, and so does a CI token of a project-tier mapping it writes where an issuer lets its own pipeline match (H-1052). Not live in a
+default installation, which has no external user; live where an external Owner and `internal` content exist. A repair has to decide what an
+external user's delegated credentials read: whether an external caller may issue technical tokens, create accounts and write CI mappings at
+all, or whether what it issues carries its external mark.

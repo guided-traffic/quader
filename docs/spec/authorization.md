@@ -7882,7 +7882,7 @@ creates a project.
 
 ### H-393 · A project administrator with `manageRepositories` probes the addresses the outbound rules allow
 
-This is [H-282](../security/egress.md#h-282--the-upstream-test-tells-a-holder-of-repositorieswrite-config-what-it-sees-of-an-address) for a second kind of caller. An Owner of a project creates remote repositories (Q-AUTHZ-173) and tests saved and unsaved upstream configurations
+This is [H-282](../security/egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address) for a second kind of caller. An Owner of a project creates remote repositories (Q-AUTHZ-173) and tests saved and unsaved upstream configurations
 (`POST /repositories/{key}/upstream-test`, `POST /upstream-tests`). The result names why a probe failed (`dns_error`,
 `connection_refused`, `timeout`, `egress_denied`, …), so the caller learns, one probe at a time, which hosts and ports
 the installation's network reaches among those the address rules allow. The rules ([security/egress.md](../security/egress.md))
