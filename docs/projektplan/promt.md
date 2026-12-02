@@ -1287,6 +1287,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   signer's block does not withdraw releases by itself. The block's impact counts the released artifacts of that signer separately, its
   dialog lists them with "withdraw these releases" offered and not preselected, and the security dashboard gets one installation-wide list
   of releases (H-1239). The queue's (b) without the preselection. Queued for the next free builder slot; the dialog is shown as a preview.
+  **Positions #13 to #53 screened by a planner on `0d2c0e794` (`.dev/decisions-13-plus.md`):** 41 positions, no question left for the
+  owner. 28 decided by his rules (16 to build: #13 NuGet search counts for row-level readers, #14 `Restricted` in OCI's and Debian's
+  virtual merges and a kit case for every format, #15 row-level reads compiled into SQL, #16 a Bastion's first read without a shape
+  answer, #19 the resolved S3 credential provider logged, #20 a revoked credential's upload refused at commit, #21 a CI token outlives its
+  owner's mapping and a mapping's end in the 2 s bound, #23 break-glass sessions carry their password's fingerprint, #26 `audit.read`
+  events deduplicated, #28 a declared account's Secret rotation in the trail, #35 unsigned `.cud` refused, #36 shadowing checked at
+  configuration changes with a confirmation dialog, #39 a Debian member's release date shown, #40 H-1018's probe fix, #41 Java archives
+  said to be not analysed, #42 an older clamd adds scan pressure, #51 charts pin their images by digest, #53 the release download's
+  header and the cloudnative-pg key; 12 kept or not built with a docs line each: #17, #18, #22, #24, #27, #30, #38, #44, #45, #46, #52 and
+  the signing half of #51). 13 large features **parked** by "quality before quantity", not presented (#25 H-17, #29 H-46, #31 H-22,
+  #32 H-21, #33 H-2, #34 H-1, #37 H-35, the Java database of #41 H-810, #43 H-982, #47 H-1188, #48 H-1215, #49 H-1189, #50 H-1192); the
+  owner pulls one by naming it. Built in the planner's order as builder slots free up, after D12.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
