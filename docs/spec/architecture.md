@@ -1462,8 +1462,10 @@ package formats
 // is the download unit's (ADR-295, operations-and-observability.md R-OPS-049, R-OPS-053): a format with the class remote declares what
 // one download from an upstream is for it (Descriptor.DownloadUnit). Version 16 is the package-level path patterns' (ADR-174,
 // authorization.md Q-AUTHZ-255): VersionPather, ReadScope.VersionsByPath and the caller's version view go, and the catalog's entry
-// carries the test of a path pattern inside a package (catalog.Entry.InPackage). A format declares the literal it was written against.
-const ContractVersion = 16
+// carries the test of a path pattern inside a package (catalog.Entry.InPackage). Version 17 is the audit's reach (ADR-150,
+// vulnerability-scanning.md R-VULN-010, Q-VULN-301): VulnerabilityData.InternalNames and PageKey take the audited repository. A format
+// declares the literal it was written against.
+const ContractVersion = 17
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -2161,8 +2163,9 @@ type VulnerabilityData interface {
 	ForNames(ctx context.Context, ecosystem string, names []string) (map[string][]advisory.Advisory, error)
 	// All returns every non-withdrawn advisory of the ecosystem (the NuGet page).
 	All(ctx context.Context, ecosystem string) ([]advisory.Advisory, error)
-	// InternalNames reports which names are internal names of the format (R-VULN-010), which an audit withholds.
-	InternalNames(ctx context.Context, format ID, names []string) (map[string]bool, error)
+	// InternalNames reports which names are internal for an audit through the repository (R-VULN-010): covered by a claim of
+	// a local repository the audit reaches, the repository itself or a local member of a virtual one. The audit withholds them.
+	InternalNames(ctx context.Context, format ID, repo qname.Repo, names []string) (map[string]bool, error)
 	// CountAudit counts one audit in quader_vuln_audit_requests_total (R-VULN-024), so that a format imports no metric package.
 	CountAudit(format ID, mode, outcome string)
 	// Enabled reports whether the installation's vulnerabilities.enabled is true, which an audit mode local needs (R-VULN-017).
@@ -2174,9 +2177,10 @@ type VulnerabilityData interface {
 	// LocalByDefault reports whether the audit mode of a repository whose document does not set one is local: Enabled and the
 	// OSV source is not off (R-VULN-017, R-VULN-018, Q-VULN-44).
 	LocalByDefault() bool
-	// PageKey is the data epoch of the ecosystem and the applied epochs of the claims and repo_config areas as text: the
-	// input of the weak ETag of the NuGet vulnerability page (R-VULN-018, Q-VULN-45).
-	PageKey(ecosystem string) string
+	// PageKey is the data epoch of the ecosystem, the applied epochs of the claims and repo_config areas and the claim holders
+	// the repository reaches, as text: the key and the input of the weak ETag of the NuGet vulnerability page (R-VULN-018,
+	// Q-VULN-45, Q-VULN-301).
+	PageKey(ctx context.Context, ecosystem string, format ID, repo qname.Repo) (string, error)
 	// Page returns the page cached under the key in the replica's cache vuln_nuget_page, or renders and caches it.
 	Page(ctx context.Context, key string, render func(context.Context) ([]byte, error)) ([]byte, error)
 }

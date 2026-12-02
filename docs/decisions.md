@@ -8517,7 +8517,11 @@ and an ADR of its own.
 
 ### ADR-150 · The format contract gains the optional vulnerability adapter
 
-**Status:** Decided by the development agent — it stands until the owner objects.
+**Status:** Decided by the development agent — it stands until the owner objects. **Revised by the owner's answer of 2026-12-02**
+([Q-VULN-301](spec/vulnerability-scanning.md#q-vuln-301--a-claimed-name-is-withheld-only-from-the-audits-that-reach-the-claiming-repository),
+option (a)): a claim withholds a name only from the audits that reach the claiming repository, so `VulnerabilityData.InternalNames`
+takes the audited repository and `PageKey` takes the context, the format and the repository and answers an error; a changed
+signature, so `ContractVersion` is 17. The text below is the record of the first decision.
 
 **Context.** Vulnerability scanning (M4b, [ADR-131](#adr-131--own-vulnerability-scanning-with-a-dashboard-in-the-beta)) matches
 the stored versions of a format against OSV advisories with the format's own version order and name normalization
@@ -14669,10 +14673,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-212 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+213 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 212 questions</summary>
+<summary>Q-VULN: 213 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14888,6 +14892,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-298](spec/vulnerability-scanning.md#q-vuln-298--the-image-scanning-has-its-own-page-in-the-admin-area-and-no-database-is-said-only-while-none-is-in-use) | The image scanning has its own page in the admin area, and No database is said only while none is in use | Decided by the owner on 2026-11-27 | (a) A page **Settings › Vulnerability scanning** beside **Malware scanning**, built as it: the blocker at the top, **Scanning** with the counts, reasons, the last failure and the scanners, **Vulnerability database** with **Import now**; one new read, the rest from the reads that exist; (a) A page **Settings › Vulnerability scanning** beside **Malware scanning**, built as it: the blocker at the top, **Scanning** with the counts, reasons, the last failure and the scanners, **Vulnerability database** with **Import now**; one new read, the rest from the reads that exist | — |
 | [Q-VULN-299](spec/vulnerability-scanning.md#q-vuln-299--the-loader-says-once-why-it-detects-nothing) | The loader says once why it detects nothing | Decided by the owner on 2026-11-27 | (a), at level info: nothing is wrong with the pod. | — |
 | [Q-VULN-300](spec/vulnerability-scanning.md#q-vuln-300--the-status-badges-picture-is-the-owners-design-b-drawn-from-the-products-own-drawings) | The status badge's picture is the owner's design B, drawn from the product's own drawings | Decided by the owner on 2026-12-01 after he saw the sheets of four designs ("Die Wappen passen jetzt. kann so in die Umsetzung.") | (a) The outlines generated from the workspace's fonts into a committed table, placed in Go with the drawing script's own arithmetic; the words and symbols one table that the web's tests hold to the web | — |
+| [Q-VULN-301](spec/vulnerability-scanning.md#q-vuln-301--a-claimed-name-is-withheld-only-from-the-audits-that-reach-the-claiming-repository) | A claimed name is withheld only from the audits that reach the claiming repository | Decided by the owner on 2026-12-02 | (a) A name is internal for an audit only when a local repository the audited repository reaches claims it | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 
 </details>
 <!-- coverage-gen:end decisions -->

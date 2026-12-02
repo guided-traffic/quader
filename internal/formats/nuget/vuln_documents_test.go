@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
 
@@ -25,9 +26,12 @@ type scanning struct {
 	advs      []advisory.Advisory
 	internal  map[string]bool
 	pageKey   string
-	pages     map[string][]byte
-	renders   int
-	counted   []string
+	// reach stands for the claim holders the audited repository reaches; through records the repositories asked about.
+	reach   string
+	through []qname.Repo
+	pages   map[string][]byte
+	renders int
+	counted []string
 }
 
 func newScanning(advs ...advisory.Advisory) *scanning {
@@ -46,15 +50,17 @@ func (s *scanning) CountAudit(id formats.ID, mode, outcome string) {
 	s.counted = append(s.counted, string(id)+"/"+mode+"/"+outcome)
 }
 
-func (s *scanning) PageKey(string) string {
-	return strconv.FormatInt(s.state.Epoch, 10) + "." + s.pageKey
+func (s *scanning) PageKey(_ context.Context, _ string, _ formats.ID, repo qname.Repo) (string, error) {
+	s.through = append(s.through, repo)
+	return strconv.FormatInt(s.state.Epoch, 10) + "." + s.pageKey + "/" + s.reach, nil
 }
 
 func (s *scanning) All(context.Context, string) ([]advisory.Advisory, error) {
 	return s.advs, nil
 }
 
-func (s *scanning) InternalNames(_ context.Context, _ formats.ID, names []string) (map[string]bool, error) {
+func (s *scanning) InternalNames(_ context.Context, _ formats.ID, repo qname.Repo, names []string) (map[string]bool, error) {
+	s.through = append(s.through, repo)
 	out := map[string]bool{}
 	for _, n := range names {
 		if s.internal[n] {
@@ -288,10 +294,14 @@ func TestR_VULN_018_ThePageIsCachedAndValidated(t *testing.T) {
 		t.Errorf("HEAD: %d", head.Code)
 	}
 
-	// The page is one per installation: another repository of another class has the same validator.
-	other := get(t, vulnHost(t, formats.Local, `{}`, data), http.MethodGet, "v3/vulnerabilities/quader.json")
-	if other.Header().Get("ETag") != etag {
-		t.Error("two repositories have two validators for one page")
+	// The page is one per set of claim holders the repository reaches (R-VULN-010): another repository that reaches the same
+	// holders has the same validator, and the key is asked for the repository the request addresses.
+	other := vulnHost(t, formats.Local, `{}`, data)
+	if get(t, other, http.MethodGet, "v3/vulnerabilities/quader.json").Header().Get("ETag") != etag {
+		t.Error("two repositories that reach the same holders have two validators for one page")
+	}
+	if n := len(data.through); n == 0 || data.through[n-1] != other.Repo().Name {
+		t.Errorf("the page key was asked through %v, want %s", data.through, other.Repo().Name)
 	}
 
 	for _, change := range []struct {
@@ -300,6 +310,7 @@ func TestR_VULN_018_ThePageIsCachedAndValidated(t *testing.T) {
 	}{
 		{"a data epoch", func() { data.state.Epoch++ }},
 		{"a claims or repo_config epoch", func() { data.pageKey = "2.1" }},
+		{"the holders the repository reaches", func() { data.reach = "7" }},
 	} {
 		prev := get(t, h, http.MethodGet, "v3/vulnerabilities/quader.json").Header().Get("ETag")
 		change.do()
@@ -311,7 +322,7 @@ func TestR_VULN_018_ThePageIsCachedAndValidated(t *testing.T) {
 			t.Errorf("%s: the old validator got %d", change.name, again.Code)
 		}
 	}
-	if data.renders != 3 {
+	if data.renders != 4 {
 		t.Errorf("rendered %d times, want one per page key", data.renders)
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // restorable is a format with the optional restore hook.
@@ -95,9 +96,12 @@ func TestNoVulnerabilityDataIsNotCompleteAndRefusesReads(t *testing.T) {
 	}
 	ctx := context.Background()
 	for name, err := range map[string]error{
-		"ForNames":      func() error { _, err := d.ForNames(ctx, "npm", []string{"a"}); return err }(),
-		"All":           func() error { _, err := d.All(ctx, "npm"); return err }(),
-		"InternalNames": func() error { _, err := d.InternalNames(ctx, "npm", []string{"a"}); return err }(),
+		"ForNames": func() error { _, err := d.ForNames(ctx, "npm", []string{"a"}); return err }(),
+		"All":      func() error { _, err := d.All(ctx, "npm"); return err }(),
+		"InternalNames": func() error {
+			_, err := d.InternalNames(ctx, "npm", qname.Repo{Project: "it", Key: "npm-local"}, []string{"a"})
+			return err
+		}(),
 	} {
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeVulnerabilityDataUnavailable || e.Kind != errs.Unavailable {
 			t.Errorf("%s: %v", name, err)

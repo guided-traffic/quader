@@ -56,15 +56,16 @@ func parse(t *testing.T, a testenv.Answer) answer {
 
 const body = `{"quader-test-vuln":["1.0.0","1.0.1"],"left-pad":["1.3.0"],"quader-test-mal":["1.0.0"],"@acme/ui":["1.0.0"],"@vendored/lib":["2.0.0"],"lodash":["4.17.21"]}`
 
-// TestR_VULN_017_TheAuditIsAnsweredFromQuadersDataOnEveryClass: local, remote and virtual repositories answer in mode local
-// with the same bytes, on two replicas; withdrawn advisories and advisories of other versions are not listed; an internal
-// name is withheld, a name of a repository that declares public packages is not.
+// TestR_VULN_017_TheAuditIsAnsweredFromQuadersDataOnEveryClass: the claiming local repository and the virtual repository that
+// holds it answer in mode local with the same bytes, on two replicas; withdrawn advisories and advisories of other versions
+// are not listed; the name the local member claims is withheld, a name of a repository that declares public packages is not.
+// The remote's answer is TestR_VULN_017_AClaimIsWithheldOnlyWhereTheAuditReachesIt.
 func TestR_VULN_017_TheAuditIsAnsweredFromQuadersDataOnEveryClass(t *testing.T) {
 	e := newEnv(t)
 	e.seedNPM()
 	a, b := e.replica("web-a"), e.replica("web-b")
 
-	first := e.post(a, npmRemote, bulk, e.tokReader, body)
+	first := e.post(a, npmLocal, bulk, e.tokReader, body)
 	got := parse(t, first)
 	if len(got) != 4 {
 		t.Fatalf("names %v: %s", got, first.Body)
@@ -98,7 +99,7 @@ func TestR_VULN_017_TheAuditIsAnsweredFromQuadersDataOnEveryClass(t *testing.T) 
 		name string
 		rep  *testenv.Replica
 		repo string
-	}{{"npm-local", a, npmLocal}, {"npm-all", a, npmAll}, {"npm-all on the other replica", b, npmAll}, {"npm-remote on the other replica", b, npmRemote}} {
+	}{{"npm-all", a, npmAll}, {"npm-all on the other replica", b, npmAll}, {"npm-local on the other replica", b, npmLocal}} {
 		other := e.post(c.rep, c.repo, bulk, e.tokReader, body)
 		if other.Status != 200 || string(other.Body) != string(first.Body) || other.Header.Get("npm-notice") != first.Header.Get("npm-notice") {
 			t.Errorf("%s: %d, the answer differs:\n%s\n%s", c.name, other.Status, first.Body, other.Body)
@@ -107,6 +108,29 @@ func TestR_VULN_017_TheAuditIsAnsweredFromQuadersDataOnEveryClass(t *testing.T) 
 	// A body of names without an advisory is {}.
 	if none := e.post(a, npmRemote, bulk, e.tokReader, `{"lodash":["4.17.21"]}`); none.Status != 200 || strings.TrimSpace(string(none.Body)) != "{}" {
 		t.Errorf("%d %s", none.Status, none.Body)
+	}
+}
+
+// TestR_VULN_017_AClaimIsWithheldOnlyWhereTheAuditReachesIt (R-VULN-010, Q-VULN-301): through a remote, which reaches no
+// claiming repository, the public malicious advisory of a name that npm-local claims is reported and nothing is counted as
+// withheld, on both replicas; the virtual repository that holds npm-local still withholds it.
+func TestR_VULN_017_AClaimIsWithheldOnlyWhereTheAuditReachesIt(t *testing.T) {
+	e := newEnv(t)
+	e.seedNPM()
+	a, b := e.replica("web-a"), e.replica("web-b")
+	ask := `{"@acme/ui":["1.0.0"],"quader-test-mal":["1.0.0"]}`
+	for _, r := range []*testenv.Replica{a, b} {
+		x := e.post(r, npmRemote, bulk, e.tokReader, ask)
+		got := parse(t, x)
+		if ui := got["@acme/ui"]; len(ui) != 1 || ui[0].Severity != "critical" || ui[0].URL != "https://osv.dev/vulnerability/MAL-2026-1235" {
+			t.Errorf("the claimed name through the remote: %s", x.Body)
+		}
+		if len(got["quader-test-mal"]) != 1 || x.Header.Get("npm-notice") != "" {
+			t.Errorf("answer %s, notice %q", x.Body, x.Header.Get("npm-notice"))
+		}
+	}
+	if got := parse(t, e.post(a, npmAll, bulk, e.tokReader, ask)); len(got["@acme/ui"]) != 0 {
+		t.Errorf("the virtual repository that holds the claiming member reports the claimed name: %+v", got)
 	}
 }
 

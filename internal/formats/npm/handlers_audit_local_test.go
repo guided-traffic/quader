@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
 
@@ -25,8 +26,10 @@ type scanning struct {
 	byDef    bool
 	advs     map[string][]advisory.Advisory
 	internal map[string]bool
-	asked    [][]string
-	counted  []string
+	// through records the repositories the internal names were asked for.
+	through []qname.Repo
+	asked   [][]string
+	counted []string
 }
 
 func newScanning(advs ...advisory.Advisory) *scanning {
@@ -59,7 +62,8 @@ func (s *scanning) ForNames(_ context.Context, _ string, names []string) (map[st
 	return out, nil
 }
 
-func (s *scanning) InternalNames(_ context.Context, _ formats.ID, names []string) (map[string]bool, error) {
+func (s *scanning) InternalNames(_ context.Context, _ formats.ID, repo qname.Repo, names []string) (map[string]bool, error) {
+	s.through = append(s.through, repo)
 	out := map[string]bool{}
 	for _, n := range names {
 		if s.internal[n] {
@@ -292,6 +296,10 @@ func TestR_VULN_017_InternalNamesAreWithheld(t *testing.T) {
 	}
 	if len(data.asked) != 1 || slices.Contains(data.asked[0], "@acme/ui") {
 		t.Errorf("the internal name was read: %v", data.asked)
+	}
+	// What is internal is asked for the repository the audit goes through (R-VULN-010).
+	if len(data.through) != 1 || data.through[0] != h.Repo().Name {
+		t.Errorf("internal names asked through %v, want %s", data.through, h.Repo().Name)
 	}
 
 	data.state.Stale, data.state.SyncedAt = true, time.Now().Add(-50*time.Hour)

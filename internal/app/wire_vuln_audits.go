@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"errors"
 
 	"github.com/guided-traffic/quader/internal/formathost"
@@ -22,13 +21,9 @@ func (a *App) wireAudits(in infra, repo repositoryArea, vir virtualArea, out *vu
 	if repo.reader == nil || vir.routing == nil {
 		return errors.New("vuln: the client audits need the repository reader and the claim routing")
 	}
-	// The internal-names rule is the evaluation's (R-VULN-010), so the audits withhold exactly the names the evaluation does
-	// not match against public advisories.
+	// The internal-names rule is the evaluation's (R-VULN-010), scoped to the claim holders the audited repository reaches.
 	rule := evaluate.ClaimRule{Claims: vir.routing, Repos: repo.reader}
-	adv, err := store.NewAudits(in.db, func(ctx context.Context, format, name string) (bool, error) {
-		_, internal, err := rule.Claim(ctx, format, name)
-		return internal, err
-	})
+	adv, err := store.NewAudits(in.db, rule)
 	if err != nil {
 		return err
 	}

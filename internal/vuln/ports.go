@@ -68,8 +68,12 @@ type Advisories interface {
 	ForNames(ctx context.Context, ecosystem string, names []string) (map[string][]advisory.Advisory, error)
 	// All returns every non-withdrawn advisory of an ecosystem (the NuGet page).
 	All(ctx context.Context, ecosystem string) ([]advisory.Advisory, error)
-	// InternalNames reports which of the names are internal names of the format (R-VULN-010): covered by a namespace
-	// claim of a local repository of the format that does not set matchPublicAdvisories always. Client audits withhold
-	// them. Claims are read from the replica's claim index, so the call costs no query.
-	InternalNames(ctx context.Context, format string, names []string) (map[string]bool, error)
+	// InternalNames reports which of the names are internal for a client audit through the repository (R-VULN-010): covered
+	// by a namespace claim of a local repository the audit reaches (the repository itself when local, a local member of a
+	// virtual one) that does not set matchPublicAdvisories always. The audit withholds them. Claims and members are read from
+	// the replica's claim index and snapshot, so the call costs no query.
+	InternalNames(ctx context.Context, format string, repo qname.Repo, names []string) (map[string]bool, error)
+	// ReachKey is the text of the holders an audit through the repository honours: two repositories with the same key
+	// withhold the same names, so it keys a cached audit answer (the NuGet page, R-VULN-018).
+	ReachKey(ctx context.Context, format string, repo qname.Repo) (string, error)
 }

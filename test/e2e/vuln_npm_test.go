@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/osvstub"
 )
 
 // The reasons a row's audit is not applicable (R-NPM-045, Q-NPM-65): the matrix's own, so the two reports say the same.
@@ -203,8 +205,10 @@ type bulkAdvisory struct {
 }
 
 // TestVuln_R_VULN_017_NPMAuditBody reads the audit endpoint's answers off the wire: a tree with a claimed name and a malicious
-// version answers the malicious advisory as critical with CWE-506, omits the internal name and says so in the notice; the same
-// request through two replicas gives the same bytes, on every kind of repository; the legacy endpoints stay 501.
+// version answers the malicious advisory as critical with CWE-506; the audit through the claiming repository omits the claimed
+// name and says so in the notice, an audit through a repository that does not reach it (npm-local, npm-remote, npm-all, none
+// of which holds npm-vuln-internal) reports its public malicious advisory (R-VULN-010); the same request through two replicas
+// gives the same bytes, on every kind of repository; the legacy endpoints stay 501.
 func TestVuln_R_VULN_017_NPMAuditBody(t *testing.T) {
 	e := vulnFx(t)
 	e.seedAuditContent(t)
@@ -214,7 +218,8 @@ func TestVuln_R_VULN_017_NPMAuditBody(t *testing.T) {
 	req := bulkRequest(t, tree)
 	stub(t).reset(t)
 	osvStub(t).send(t, http.MethodPost, "/-/stub/reset", nil)
-	for _, key := range []string{npmLocalKey, npmRemoteKey, npmAllKey} {
+	for _, key := range []string{npmLocalKey, npmRemoteKey, npmAllKey, vulnNPMInternal} {
+		claiming := key == vulnNPMInternal
 		var bodies [][]byte
 		for i, addr := range addrs[:2] {
 			a := apiAtPod(t, addr, e.npm.token)
@@ -226,8 +231,10 @@ func TestVuln_R_VULN_017_NPMAuditBody(t *testing.T) {
 			}
 			var got map[string][]bulkAdvisory
 			r.JSON(t, &got)
-			if _, ok := got[vulnAcme]; ok {
+			if acme, ok := got[vulnAcme]; claiming && ok {
 				t.Errorf("%s: the answer reports the internal name %s", key, vulnAcme)
+			} else if !claiming && (len(acme) != 1 || !strings.HasSuffix(acme[0].URL, "/"+osvstub.IDAcmeMal)) {
+				t.Errorf("%s: the public malicious advisory of %s = %+v, want %s", key, vulnAcme, acme, osvstub.IDAcmeMal)
 			}
 			mal := got[vulnNPMMal]
 			if len(mal) != 1 || mal[0].Severity != "critical" || !contains(mal[0].CWE, "CWE-506") || mal[0].ID <= 0 {
@@ -237,8 +244,8 @@ func TestVuln_R_VULN_017_NPMAuditBody(t *testing.T) {
 			if len(vuln) != 1 || vuln[0].Severity != "high" || !strings.HasSuffix(vuln[0].URL, "/GHSA-aaaa-aaaa-0001") || vuln[0].VulnerableVersions == "" {
 				t.Errorf("%s: the advisory of %s = %+v, want one, high, the GHSA url", key, vulnNPMVuln, vuln)
 			}
-			if n := r.Header.Get("npm-notice"); !strings.Contains(n, "1 internal name") {
-				t.Errorf("%s: npm-notice %q does not name the withheld internal name", key, n)
+			if n := r.Header.Get("npm-notice"); claiming != strings.Contains(n, "1 internal name") {
+				t.Errorf("%s: npm-notice %q (withheld through the claiming repository only)", key, n)
 			}
 		}
 		if !bytes.Equal(bodies[0], bodies[1]) {

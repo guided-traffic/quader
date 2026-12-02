@@ -10,6 +10,7 @@ package evaluate
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -73,7 +74,8 @@ type HolderIndex interface {
 // ClaimRule is the internal-names rule of R-VULN-010, in one place for the evaluation and the client audits: a package name
 // is internal when a namespace claim of either scope covers it, held by a local repository of the format that does not set
 // matchPublicAdvisories always. A repository with always declares that it holds public packages, so its claims serve routing
-// only. Claims come from the claim index and the repository setting from the snapshot: the rule costs no query. A [HolderIndex]
+// only. The evaluation asks [ClaimRule.Claim], which counts every holder of the installation; a client audit asks
+// [ClaimRule.InternalNames], which counts only the holders the audited repository reaches. Claims come from the claim index and the repository setting from the snapshot: the rule costs no query. A [HolderIndex]
 // brings the holders itself; the commit's evaluation uses one read in its transaction.
 type ClaimRule struct {
 	Claims ClaimIndex
@@ -125,17 +127,91 @@ func (r ClaimRule) Claim(ctx context.Context, format, name string) (claimRepo st
 	return "", false, nil
 }
 
-// InternalNames reports which of the names are internal names of the format: the client audits withhold them (R-VULN-017,
-// R-VULN-018). It is the implementation of vuln.Advisories.InternalNames; the map holds the internal names only.
-func (r ClaimRule) InternalNames(ctx context.Context, format string, names []string) (map[string]bool, error) {
+// Reach is what a client audit through one repository honours of the claims (R-VULN-010, Q-VULN-301): the local repositories
+// whose claims make a name internal for that audit. It holds the audited repository when it is local, the local members of a
+// virtual one, and nothing for a remote; a holder that sets matchPublicAdvisories always is left out, as for [ClaimRule.Claim].
+// Through a remote, or a virtual repository without the claiming member, a name means the public package a client fetches
+// there, so the public advisories apply.
+type Reach struct {
+	holders map[string]bool
+	ids     []int64
+}
+
+// Key is the text of the reach: the ids of its holders in order, "" for none. Two repositories with the same key withhold the
+// same names, so a cached answer is shared by them and by no other.
+func (h Reach) Key() string {
+	parts := make([]string, len(h.ids))
+	for i, id := range h.ids {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(parts, ",")
+}
+
+// Reach resolves the reach of an audit through the repository from the replica's snapshot: one read, no query. A repository the
+// snapshot does not hold (removed a moment ago) reaches nothing.
+func (r ClaimRule) Reach(ctx context.Context, format string, through qname.Repo) (Reach, error) {
+	if r.Repos == nil {
+		return Reach{}, nil
+	}
+	repo, err := r.Repos.ByName(ctx, through)
+	if err != nil {
+		if errs.KindOf(err) == errs.NotFound {
+			return Reach{}, nil
+		}
+		return Reach{}, err
+	}
+	var candidates []repository.Repository
+	switch repo.Class {
+	case repository.Local:
+		candidates = []repository.Repository{repo}
+	case repository.Virtual:
+		// Members are local or remote: a virtual repository is no member until nesting (R-REPO-018) is built.
+		candidates = repo.Members()
+	}
+	out := Reach{holders: map[string]bool{}}
+	for _, m := range candidates {
+		h := ClaimHolder{Key: m.Name.String(), Format: m.Format, Class: m.Class, Settings: m.VulnerabilitySettings()}
+		if h.counts(format) && !out.holders[h.Key] {
+			out.holders[h.Key] = true
+			out.ids = append(out.ids, m.NumericID())
+		}
+	}
+	slices.Sort(out.ids)
+	return out, nil
+}
+
+// ReachKey is the [Reach.Key] of an audit through the repository: what keys a cached audit answer (the NuGet page).
+func (r ClaimRule) ReachKey(ctx context.Context, format string, through qname.Repo) (string, error) {
+	h, err := r.Reach(ctx, format, through)
+	if err != nil {
+		return "", err
+	}
+	return h.Key(), nil
+}
+
+// InternalNames reports which of the names are internal for a client audit through the repository (R-VULN-010, R-VULN-017,
+// R-VULN-018): a claim of a holder in the audit's [Reach] covers the name. A claim whose holder the snapshot does not name is
+// in no reach. It is the implementation of vuln.Advisories.InternalNames; the map holds the internal names only. The claims
+// come from the replica's claim index and the reach from its snapshot, so a call costs no query.
+func (r ClaimRule) InternalNames(ctx context.Context, format string, through qname.Repo, names []string) (map[string]bool, error) {
 	out := map[string]bool{}
+	if r.Claims == nil || len(names) == 0 {
+		return out, nil
+	}
+	reach, err := r.Reach(ctx, format, through)
+	if err != nil || len(reach.holders) == 0 {
+		return out, err
+	}
 	for _, n := range names {
-		_, internal, err := r.Claim(ctx, format, n)
+		matches, err := r.Claims.ClaimsFor(ctx, format, n)
 		if err != nil {
 			return nil, err
 		}
-		if internal {
-			out[n] = true
+		for _, m := range matches {
+			if reach.holders[m.Repository] {
+				out[n] = true
+				break
+			}
 		}
 	}
 	return out, nil

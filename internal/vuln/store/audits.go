@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
@@ -46,10 +47,14 @@ func NewAudits(run meta.Runner, names InternalNameRule) (*Audits, error) {
 	return &Audits{run: run, names: names}, nil
 }
 
-// InternalNameRule reports whether a normalized name of a format is an internal name (R-VULN-010): covered by a namespace
-// claim of a local repository of the format that does not set matchPublicAdvisories always. It reads the replica's claim
-// index and the repository snapshot, so a call costs no query.
-type InternalNameRule func(ctx context.Context, format, name string) (bool, error)
+// InternalNameRule is the rule of the internal names of a client audit (R-VULN-010): evaluate.ClaimRule implements it. It reads
+// the replica's claim index and the repository snapshot, so a call costs no query.
+type InternalNameRule interface {
+	// InternalNames reports which normalized names of the format are internal for an audit through the repository.
+	InternalNames(ctx context.Context, format string, repo qname.Repo, names []string) (map[string]bool, error)
+	// ReachKey is the text of the claim holders an audit through the repository honours.
+	ReachKey(ctx context.Context, format string, repo qname.Repo) (string, error)
+}
 
 func queriesOf(tx meta.Tx) (*q.Queries, error) {
 	ptx, ok := postgres.Unwrap(tx)
@@ -149,19 +154,23 @@ func (a *Audits) All(ctx context.Context, ecosystem string) ([]advisory.Advisory
 	return out, nil
 }
 
-// InternalNames implements [vuln.Advisories]: the rule of R-VULN-010 per name; only the internal ones are keys.
-func (a *Audits) InternalNames(ctx context.Context, format string, names []string) (map[string]bool, error) {
-	out := make(map[string]bool, len(names))
-	for _, n := range names {
-		internal, err := a.names(ctx, format, n)
-		if err != nil {
-			return nil, fmt.Errorf("vuln store: internal name of %q: %w", n, err)
-		}
-		if internal {
-			out[n] = true
-		}
+// InternalNames implements [vuln.Advisories]: the rule of R-VULN-010 for an audit through the repository; only the internal
+// names are keys.
+func (a *Audits) InternalNames(ctx context.Context, format string, repo qname.Repo, names []string) (map[string]bool, error) {
+	out, err := a.names.InternalNames(ctx, format, repo, names)
+	if err != nil {
+		return nil, fmt.Errorf("vuln store: internal names through %s: %w", repo, err)
 	}
 	return out, nil
+}
+
+// ReachKey implements [vuln.Advisories].
+func (a *Audits) ReachKey(ctx context.Context, format string, repo qname.Repo) (string, error) {
+	key, err := a.names.ReachKey(ctx, format, repo)
+	if err != nil {
+		return "", fmt.Errorf("vuln store: claim holders reached through %s: %w", repo, err)
+	}
+	return key, nil
 }
 
 // groupRow adds the row's affected entry to the advisory of its identifier; the rows of one name list an advisory in a run.

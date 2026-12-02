@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
 
@@ -125,11 +126,10 @@ func vulnIndexETag(feed string, st advisory.DataState) string {
 		strconv.FormatInt(st.Epoch, 10), strconv.FormatInt(st.SyncedAt.Unix(), 10))
 }
 
-// vulnPageETag covers the render version and the page's inputs: the data epoch and the applied epochs of the claims and
-// repo_config areas (formats.VulnerabilityData.PageKey). The page is the same for every repository, so the repository is no
-// input.
-func vulnPageETag(d formats.VulnerabilityData) string {
-	return etagOf("nuget-vulnerability-page", strconv.Itoa(RenderVersion), strconv.FormatInt(d.State(vulnEcosystem).Epoch, 10), d.PageKey(vulnEcosystem))
+// vulnPageETag covers the render version and the page's inputs: the data epoch, the applied epochs of the claims and
+// repo_config areas, and the claim holders the repository reaches (key, formats.VulnerabilityData.PageKey).
+func vulnPageETag(d formats.VulnerabilityData, key string) string {
+	return etagOf("nuget-vulnerability-page", strconv.Itoa(RenderVersion), strconv.FormatInt(d.State(vulnEcosystem).Epoch, 10), key)
 }
 
 // replyVuln sends a document of the resource, or its 304.
@@ -185,9 +185,15 @@ func (f *Format) handleVulnPage(ctx context.Context, rq *formats.Request, w http
 	if err != nil {
 		return err
 	}
-	return replyVuln(rq, w, vulnPageETag(d), func() ([]byte, error) {
-		key := strconv.Itoa(RenderVersion) + "/" + d.PageKey(vulnEcosystem)
-		return d.Page(ctx, key, func(ctx context.Context) ([]byte, error) { return renderVulnPage(ctx, d) })
+	// The page withholds the names that the claims of the local repositories this one reaches cover (R-VULN-010), so it is
+	// one per set of those holders, and its key and ETag name the set.
+	repo := rq.Repo.Name
+	key, err := d.PageKey(ctx, vulnEcosystem, ID, repo)
+	if err != nil {
+		return err
+	}
+	return replyVuln(rq, w, vulnPageETag(d, key), func() ([]byte, error) {
+		return d.Page(ctx, strconv.Itoa(RenderVersion)+"/"+key, func(ctx context.Context) ([]byte, error) { return renderVulnPage(ctx, d, repo) })
 	})
 }
 
@@ -216,9 +222,10 @@ type vulnEntry struct {
 	Versions string `json:"versions"`
 }
 
-// renderVulnPage renders the page: every non-withdrawn advisory of the NuGet data that is not about an internal name
-// (R-VULN-010), keyed by the lower-case package ID, one entry per affected range or explicit version.
-func renderVulnPage(ctx context.Context, d formats.VulnerabilityData) ([]byte, error) {
+// renderVulnPage renders the page of the repository: every non-withdrawn advisory of the NuGet data that is not about a name
+// internal for an audit through it (R-VULN-010), keyed by the lower-case package ID, one entry per affected range or explicit
+// version.
+func renderVulnPage(ctx context.Context, d formats.VulnerabilityData, repo qname.Repo) ([]byte, error) {
 	list, err := d.All(ctx, vulnEcosystem)
 	if err != nil {
 		return nil, err
@@ -234,7 +241,7 @@ func renderVulnPage(ctx context.Context, d formats.VulnerabilityData) ([]byte, e
 		}
 	}
 	sort.Strings(names)
-	internal, err := d.InternalNames(ctx, ID, names)
+	internal, err := d.InternalNames(ctx, ID, repo, names)
 	if err != nil {
 		return nil, err
 	}

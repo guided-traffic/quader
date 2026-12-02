@@ -2820,7 +2820,7 @@ document and before compression:
   ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-017) contacts no upstream, so
   an endpoint with `cache_fill: false` answers audits in that mode; an endpoint with exposure rules
   keeps the 501 in every mode, because in mode `local` the withheld names tell which names the
-  installation treats as internal, which a hidden package must not reveal (Q-VULN-19).
+  claims the repository reaches cover (R-VULN-010), which a hidden package must not reveal (Q-VULN-19).
 - **Validators.** The ETag of R-NPM-013 includes the endpoint and its exposure fingerprint, so a
   rule change makes every cached copy of the document fail revalidation.
 - **Version ranges** in rules use node-semver range syntax; `ValidateRange` refuses what npm's own

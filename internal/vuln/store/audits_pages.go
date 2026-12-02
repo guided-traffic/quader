@@ -16,8 +16,10 @@ import (
 // unreachable as soon as the replica's applied epochs move, and a page of the current key is correct.
 const PagesSafetyTTL = 15 * time.Minute
 
-// pagesMaxEntries bounds the cache: one page per ecosystem that has one, with room for a second render version.
-const pagesMaxEntries = 4
+// PagesMaxBytes bounds the cache by the size of its pages (Q-VULN-301): a page is kept per set of claim holders an audit
+// reaches (R-VULN-010), so the number of pages follows the repositories, and a bound in bytes keeps the replica's memory
+// whatever that number. A page of every NuGet advisory is a few hundred kilobytes, so the bound holds dozens of them.
+const PagesMaxBytes = 32 << 20
 
 // Epochs gives the applied epoch of a change area (cluster.Changes implements it).
 type Epochs interface {
@@ -25,10 +27,11 @@ type Epochs interface {
 }
 
 // Pages is the cache vuln_nuget_page (vuln.CacheNuGetPage): the rendered NuGet vulnerability page of R-VULN-018, kept per
-// replica under a key made of the ecosystem's data epoch and the applied epochs of the claims and repo_config areas, which
-// are the page's inputs (the advisories, the claims that make a name internal, and the repository settings that make a
-// claim count). A change of any of the three areas flushes the cache, and a fill that raced a change is not inserted
-// (the fill rule of R-ARCH-018, cache.Cache.Load). It implements formathost.PageCache.
+// replica under a key made of the ecosystem's data epoch, the applied epochs of the claims and repo_config areas, and the
+// claim holders the audited repository reaches, which are the page's inputs (the advisories, the claims that make a name
+// internal, the repository settings that make a claim count and the members that make it reached). The Host puts the
+// holders behind the epochs of [Pages.Key]. A change of any of the three areas flushes the cache, and a fill that raced a
+// change is not inserted (the fill rule of R-ARCH-018, cache.Cache.Load). It implements formathost.PageCache.
 type Pages struct {
 	c      *cache.Cache[string, []byte]
 	states vuln.States
@@ -41,7 +44,7 @@ func NewPages(reg *cache.Registry, states vuln.States, epochs Epochs) (*Pages, e
 		return nil, errors.New("vuln store: the page cache needs a cache registry and the change epochs")
 	}
 	c := cache.Register(reg, vuln.CacheNuGetPage, cache.Options[string, []byte]{
-		MaxEntries: pagesMaxEntries, SafetyTTL: PagesSafetyTTL,
+		MaxBytes: PagesMaxBytes, Weigh: func(k string, v []byte) int64 { return int64(len(k) + len(v)) }, SafetyTTL: PagesSafetyTTL,
 		Areas: []string{cluster.AreaVulnData, cluster.AreaClaims, cluster.AreaRepoConfig},
 	})
 	return &Pages{c: c, states: states, epochs: epochs}, nil

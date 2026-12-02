@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/items"
@@ -265,12 +266,87 @@ func TestR_VULN_010_ClaimRule(t *testing.T) {
 			t.Errorf("Claim(%q) = %q, %v, nil; want an error", name, repo, internal)
 		}
 	}
-	got, err := rule.InternalNames(context.Background(), "npm", []string{"@acme/ui", "free", "two"})
-	if err != nil || len(got) != 2 || !got["@acme/ui"] || !got["two"] {
-		t.Errorf("InternalNames = %v, %v", got, err)
-	}
-	if got, err := (ClaimRule{}).InternalNames(context.Background(), "npm", []string{"x"}); err != nil || len(got) != 0 {
+	if got, err := (ClaimRule{}).InternalNames(context.Background(), "npm", qr("npm-local"), []string{"x"}); err != nil || len(got) != 0 {
 		t.Errorf("a rule without an index: %v, %v", got, err)
+	}
+}
+
+// R-VULN-010, Q-VULN-301: a client audit withholds a name only when a claim of a local repository the audited repository
+// reaches covers it: the repository itself when local, a local member when virtual. Through a remote, or a virtual repository
+// without the claiming member, the public advisories apply; a holder with matchPublicAdvisories always withholds nowhere.
+func TestR_VULN_010_AnAuditWithholdsOnlyTheClaimsItReaches(t *testing.T) {
+	// A catalog in which npm has the vulnerability adapter, so that the model reads the member vulnerabilities.
+	cat := catalog.NewRegistry()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "npm", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "plain", ProtocolBasePath: "/api/npm/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath,
+	}, Ecosystem: "npm"})
+	build := func(id int64, key string, class repository.Class, config string) repository.Repository {
+		t.Helper()
+		r, err := repository.Build(id, 1, qr(key), class, "npm", []byte(config), cat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	holder := build(1, "npm-local", repository.Local, `{}`)
+	other := build(2, "npm-other", repository.Local, `{}`)
+	vendored := build(3, "npm-vendored", repository.Local, `{"vulnerabilities":{"matchPublicAdvisories":"always"}}`)
+	remote := build(4, "npm-remote", repository.Remote, `{"remote":{"url":"https://registry.npmjs.org/"}}`)
+	virtual := build(5, "npm-all", repository.Virtual, `{}`)
+	repos := fakeRepos{
+		"npm-local": holder, "npm-other": other, "npm-vendored": vendored, "npm-remote": remote,
+		"npm-all":      repository.Assemble(virtual, []repository.Repository{holder, remote}, nil, 60),
+		"npm-public":   repository.Assemble(build(6, "npm-public", repository.Virtual, `{}`), []repository.Repository{other, remote}, nil, 60),
+		"npm-vendors":  repository.Assemble(build(7, "npm-vendors", repository.Virtual, `{}`), []repository.Repository{vendored, remote}, nil, 60),
+		"npm-together": repository.Assemble(build(8, "npm-together", repository.Virtual, `{}`), []repository.Repository{vendored, holder, other}, nil, 60),
+	}
+	claims := fakeClaims{
+		"npm/@acme/ui":       {{Repository: "it/npm-local", Pattern: "@acme/*"}},
+		"npm/@vendored/lib":  {{Repository: "it/npm-vendored", Pattern: "@vendored/*"}},
+		"npm/both":           {{Repository: "it/npm-vendored", Pattern: "both"}, {Repository: "it/npm-local", Pattern: "b*"}},
+		"npm/unknown-holder": {{Repository: ""}},
+	}
+	rule := ClaimRule{Claims: claims, Repos: repos}
+	names := []string{"@acme/ui", "@vendored/lib", "both", "unknown-holder", "free"}
+	for _, c := range []struct {
+		name    string
+		through string
+		want    []string
+		key     string
+	}{
+		{"the local holder audited directly", "npm-local", []string{"@acme/ui", "both"}, "1"},
+		{"another local repository", "npm-other", nil, "2"},
+		{"a remote", "npm-remote", nil, ""},
+		{"a virtual repository with the claiming member", "npm-all", []string{"@acme/ui", "both"}, "1"},
+		{"a virtual repository without it", "npm-public", nil, "2"},
+		{"the holder that sets always, directly", "npm-vendored", nil, ""},
+		{"a virtual repository whose only claiming member sets always", "npm-vendors", nil, ""},
+		{"a virtual repository with several local members", "npm-together", []string{"@acme/ui", "both"}, "1,2"},
+		{"a repository the snapshot does not hold", "gone", nil, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := rule.InternalNames(context.Background(), "npm", qr(c.through), names)
+			if err != nil || len(got) != len(c.want) {
+				t.Fatalf("InternalNames = %v, %v; want %v", got, err, c.want)
+			}
+			for _, n := range c.want {
+				if !got[n] {
+					t.Errorf("%s is not withheld: %v", n, got)
+				}
+			}
+			if key, err := rule.ReachKey(context.Background(), "npm", qr(c.through)); err != nil || key != c.key {
+				t.Errorf("ReachKey = %q, %v; want %q", key, err, c.key)
+			}
+		})
+	}
+	// A snapshot that cannot be read is an error, never an answer.
+	if got, err := rule.InternalNames(context.Background(), "npm", qr("broken"), names); err == nil {
+		t.Errorf("an unreadable snapshot: %v, nil", got)
+	}
+	// The claim of another format's holder is reached by no audit of the format.
+	if got, err := rule.InternalNames(context.Background(), "nuget", qr("npm-local"), names); err != nil || len(got) != 0 {
+		t.Errorf("another format: %v, %v", got, err)
 	}
 }
 

@@ -26,7 +26,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | CI issuers other than GitLab (`422 kind_not_available`), the `CI_JOB_TOKEN` fallback, webhooks | A narrow service-account token in a masked CI variable |
 | Checking Debian packages and Ansible collections for vulnerabilities; npm and NuGet packages match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
 | Telling ClamAV's false alarm on Go programs from content made to pass a scan limit: both are **Not checkable** | Release it with a reason ([Malware scanning](../security/malware-scanning.md#could-not-be-checked)) |
-| Advisories for internal names: an audit reports names a namespace claim covers as clean | Watch `quader_npm_audit_names_withheld_total` |
+| Advisories for internal names: an audit through the claiming repository, or a virtual repository that holds it, reports the names its claims cover as clean | Watch `quader_npm_audit_names_withheld_total` |
 | A search over files from the top bar, a warning before a session ends, a trash can | A repository's file pages; deleted files cannot be restored |
 | A search takes no `ss` for `ß`: `strasse` does not find `Straße` | Type `ß` |
 | Binding a token to an endpoint on the token screens | `quader admin token` or the API ([Endpoints](endpoints.md#bind-a-token-to-an-endpoint)) |

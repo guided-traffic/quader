@@ -69,7 +69,7 @@ replica that has not wired the scanning, and every consumer reads it that way.
 |---|---|---|---|
 | `States` | A (`sync/states.go`) | the Host, C (the block check), D, G | `State(ecosystem) DataState{Complete, Stale, SyncedAt, Epoch}` from the per-replica cache `vuln_source_state` (area `vuln_data`, safety TTL 60 s); no query per call; an unknown ecosystem is the zero value (not complete) |
 | `Evaluator` | B (`evaluate`) | the item store's commit hook, C (remote miss) | `OnVersionCommitted(ctx, tx, CommittedVersion{RepoID, Format, ItemID, Trigger})` in the commit transaction after the format's `OnCommit` linked the item to its version (the version is the item's `items.version_id`); `OnVersionsRemoved(ctx, tx, versionIDs)`; `EvaluateMiss(ctx, Miss{RepoKey, Format, Name, Version}) (Block, error)` before a fetch, reading the repository's snapshot itself |
-| `Advisories` | D (store plus evaluate helpers) | the Host, hence the formats | `ForNames` (one query, non-withdrawn), `All` (the NuGet page), `InternalNames` (the claims rule of R-VULN-010 from the claim index) |
+| `Advisories` | D (store plus evaluate helpers) | the Host, hence the formats | `ForNames` (one query, non-withdrawn), `All` (the NuGet page), `InternalNames(ctx, format, repo, names)` (the claims rule of R-VULN-010 for an audit through `repo`, from the claim index and the snapshot), `ReachKey` (the ids of the holders that audit reaches, for the NuGet page's key) |
 
 The seam of the commit hook is `items.Hooks`: B writes a decorator (`evaluate.Hooks(inner, evaluator)`) and enables it in `vulnArea.hooks`, which `wireFormats` already calls.
 The seam of the repository's settings change is `repository.Hooks.OnUpdated(ctx, tx, caller, before, after)`: `after.VulnerabilitySettings()` and `before.VulnerabilitySettings()`
@@ -290,8 +290,10 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
 - **Jobs.** `vuln-evaluate` (coalescing) serves each full-evaluation request in `vuln_source_state.full_evaluation_requested_at` in batches of 1,000 package names with a checkpoint, clears the request in the
   last batch only when it still holds the value read at the start, then works off `vuln_pending_evaluation` in batches of 1,000 advisories; `vuln-rescan` (exclusive per repository, arguments `{"repository": key, "repositoryId": n}`, the field names of the rescan endpoint) reads the
   repository row at its start and its end and runs again when the inputs differ; `vuln-findings-retention` deletes resolved findings past `resolved_retention`.
-- **The claims rule** is one exported value for the client audits: `evaluate.ClaimRule{Claims, Repos}.InternalNames(ctx, format string, names []string) (map[string]bool, error)` (and `Claim` for the
-  holder). `Service.Claims()` returns it over the replica's claim index. The audits (work package D) implement `Advisories.InternalNames` with it.
+- **The claims rule** is one exported value: `evaluate.ClaimRule{Claims, Repos}`. `Claim(ctx, format, name)` counts every holder of the installation
+  and serves the evaluation, the download gate and the report; `InternalNames(ctx, format, repo, names)` and `ReachKey` count only the holders an audit
+  through `repo` reaches (`Reach`: `repo` when local, its local members when virtual, none for a remote; Q-VULN-301) and serve the client audits through
+  `store.Audits`. `Service.Claims()` returns it over the replica's claim index.
 - **A claim change re-evaluates.** `repository.Service.reevaluateClaimed` ([claims.go](../../internal/repository/claims.go)) queues the advisories of
   the names an added or removed manual claim covers (`QueueAdvisoriesOfClaimedNames` in [claims.sql](../../internal/meta/postgres/queries/claims.sql))
   and enqueues `vuln-evaluate` with a delay of 5 s, so the worker's claim index has the claim when the run decides the scope.
@@ -598,9 +600,9 @@ collection; one inside the window of an autoanalyze that the two snapshots brack
 lines are in the `go test -json` stream (`test-vuln-perf.json`); both files are in the artifact `vuln-perf`.
 
 | [queries/vuln_audits.sql](../../internal/meta/postgres/queries/vuln_audits.sql) | `AuditAdvisoriesForNames` (one query for a body of names, over `vuln_affected_name`) and `AuditAllAdvisories`; one row per affected entry, times as epoch microseconds, so that no driver type leaves the store |
-| [vuln/store/audits.go](../../internal/vuln/store/audits.go) | `Audits` implements `vuln.Advisories`: `ForNames` (per name, the advisories with that name's entries), `All`, `InternalNames` over an `InternalNameRule` |
-| [vuln/store/audits_pages.go](../../internal/vuln/store/audits_pages.go) | `Pages`, the cache `vuln_nuget_page`: `Key(ecosystem)` (the data epoch and the applied epochs of `claims` and `repo_config`), `Page(ctx, key, render)` over `cache.Cache.Load` (the fill rule of R-ARCH-018); areas `vuln_data`, `claims`, `repo_config`; four entries, safety TTL 15 minutes |
-| [app/wire_vuln_audits.go](../../internal/app/wire_vuln_audits.go) | `internalNameRule`, the rule of R-VULN-010 over the claim index (`Routing.ClaimsFor`) and the snapshot (a claim of a local repository of the format counts unless that repository sets `matchPublicAdvisories: always`); `wireAudits`, called from the `WP-D` block; `vulnArea.hostPorts()` |
+| [vuln/store/audits.go](../../internal/vuln/store/audits.go) | `Audits` implements `vuln.Advisories`: `ForNames` (per name, the advisories with that name's entries), `All`, `InternalNames` and `ReachKey` over an `InternalNameRule` (`evaluate.ClaimRule`) |
+| [vuln/store/audits_pages.go](../../internal/vuln/store/audits_pages.go) | `Pages`, the cache `vuln_nuget_page`: `Key(ecosystem)` (the data epoch and the applied epochs of `claims` and `repo_config`), `Page(ctx, key, render)` over `cache.Cache.Load` (the fill rule of R-ARCH-018); areas `vuln_data`, `claims`, `repo_config`; 32 MiB of pages (`PagesMaxBytes`, one page per set of reached holders), safety TTL 15 minutes. The Host's `PageKey` puts `ReachKey` behind `Key` |
+| [app/wire_vuln_audits.go](../../internal/app/wire_vuln_audits.go) | `wireAudits`, called from the `WP-D` block: the audits get `evaluate.ClaimRule` over the claim index (`Routing.ClaimsFor`) and the snapshot; `vulnArea.hostPorts()` |
 | [npm/handlers_audit.go](../../internal/formats/npm/handlers_audit.go) | the dispatch by mode and the count of every answer (`quader_vuln_audit_requests_total`); the forwarder reads the effective mode |
 | [npm/handlers_audit_local.go](../../internal/formats/npm/handlers_audit_local.go) | mode resolution (`auditModeOf`), the local handler, the answer's members, the notice |
 | [npm/handlers_audit_ranges.go](../../internal/formats/npm/handlers_audit_ranges.go) | `vulnerable_versions` text with the `\|\| =V` completion; `auditAdapter`, npm's face for the matcher |
@@ -617,12 +619,12 @@ requested version in one of its entries; its `vulnerable_versions` is the ranges
 text, evaluated without pre-release inclusion, does not match. Ids are assigned over the whole answer (`NPMAuditIDs`). Everything is a function of
 the stored rows and the request, so two replicas answer the same bytes.
 **The NuGet documents.** Both are `Computed` routes (the same for every caller that may read the repository). The index ETag covers the feed the `@id`
-names and the data state (epoch, time of the last sync); the page ETag covers the render version, the data epoch and `PageKey`. The service index lists
+names and the data state (epoch, time of the last sync); the page ETag and cache key cover the render version, the data epoch and `PageKey`, which names the claim
+holders the repository reaches, so two repositories share a page exactly when they withhold the same names. The service index lists
 the resource while the mode is `local` and the data is complete, and its ETag covers that flag, so that a client's cached index gains the entry.
 **What the other packages rely on.** `Advisories` is complete; B's matcher and adapters are used by the audit through `match.Affects` with
 an adapter of the audit's own (`auditAdapter`, below), which the development agent folds into the adapter of B (`internal/formats/npm/vuln.go`) at the
-merge. The internal-name rule exists twice by design until then: `app.internalNameRule` (this package, R-VULN-010 as the audits read it) and the
-evaluation's own (B); the two must say the same.
+merge. The audits and the evaluation share `evaluate.ClaimRule`; the audits ask it through the audited repository.
 **Contract changes**
 - `formats.VulnerabilityData` gains `Enabled()`, `LocalByDefault()`, `PageKey(ecosystem)` and `Page(ctx, key, render)` (Q-VULN-44, Q-VULN-45), with
   [formathost/vulnerability.go](../../internal/formathost/vulnerability.go) (`VulnPorts.LocalDefault`, `VulnPorts.Pages`, `PageCache`), the spec block of

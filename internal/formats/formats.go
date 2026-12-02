@@ -51,9 +51,11 @@ import (
 // declares what one download from an upstream is for it ([Descriptor.DownloadUnit]), and Register refuses one that does not. Version 16
 // is the package-level path patterns' (authorization.md Q-AUTHZ-255, ADR-174): VersionPather, the read scope's VersionsByPath and the
 // caller's version view go, since no grant decides one version apart from its package, and the catalog's entry carries the test of a
-// path pattern inside a package (catalog.Entry.InPackage). A format declares the literal it was written against in
+// path pattern inside a package (catalog.Entry.InPackage). Version 17 is the audit's reach (vulnerability-scanning.md R-VULN-010,
+// Q-VULN-301, ADR-150): VulnerabilityData.InternalNames and PageKey take the audited repository, since a claim withholds a name only
+// from the audits that reach the claiming repository. A format declares the literal it was written against in
 // [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 16
+const ContractVersion = 17
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

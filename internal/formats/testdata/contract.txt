@@ -1,4 +1,4 @@
-contract version 16
+contract version 17
 formats.Action: alias authz.Action
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
@@ -710,10 +710,10 @@ formats.VulnerabilityData: method All(context.Context, string) ([]advisory.Advis
 formats.VulnerabilityData: method CountAudit(ID, string, string)
 formats.VulnerabilityData: method Enabled() bool
 formats.VulnerabilityData: method ForNames(context.Context, string, []string) (map[string][]advisory.Advisory, error)
-formats.VulnerabilityData: method InternalNames(context.Context, ID, []string) (map[string]bool, error)
+formats.VulnerabilityData: method InternalNames(context.Context, ID, qname.Repo, []string) (map[string]bool, error)
 formats.VulnerabilityData: method LocalByDefault() bool
 formats.VulnerabilityData: method Page(context.Context, string, func(context.Context) ([]byte, error)) ([]byte, error)
-formats.VulnerabilityData: method PageKey(string) string
+formats.VulnerabilityData: method PageKey(context.Context, string, ID, qname.Repo) (string, error)
 formats.VulnerabilityData: method RefuseImage(context.Context, *Request, RepoRef, string, [32]byte) error
 formats.VulnerabilityData: method State(string) advisory.DataState
 formats.AttestNoneFor: func([]AttestationItem) []AttestationSubject
@@ -767,7 +767,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 16
+formats.ContractVersion: value = 17
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

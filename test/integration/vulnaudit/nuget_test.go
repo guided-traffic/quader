@@ -81,8 +81,8 @@ func TestR_VULN_018_TheServiceIndexListsTheResourceOnEveryClass(t *testing.T) {
 	}
 }
 
-// TestR_VULN_018_TheDocuments: the index, the page with its intervals, severities and urls, the withheld internal name, the
-// headers, the 304, the ETag that follows an epoch and that two replicas share.
+// TestR_VULN_018_TheDocuments: the index, the page with its intervals, severities and urls, the name the local member claims
+// withheld through the virtual repository, the headers, the 304, the ETag that follows an epoch and that two replicas share.
 func TestR_VULN_018_TheDocuments(t *testing.T) {
 	e := newEnv(t)
 	e.seedNuGet()
@@ -99,7 +99,7 @@ func TestR_VULN_018_TheDocuments(t *testing.T) {
 		t.Fatalf("index: %v %s", err, idx.Body)
 	}
 
-	page := e.get(a, nugetRemote, "v3/vulnerabilities/quader.json", e.tokReader)
+	page := e.get(a, nugetAll, "v3/vulnerabilities/quader.json", e.tokReader)
 	if page.Status != 200 {
 		t.Fatalf("page: %d %s", page.Status, page.Body)
 	}
@@ -130,7 +130,7 @@ func TestR_VULN_018_TheDocuments(t *testing.T) {
 	}
 	etag := page.Header.Get("ETag")
 	if c := e.get(a, nugetLocal, "v3/vulnerabilities/quader.json", e.tokReader, "If-None-Match", etag); c.Status != http.StatusNotModified {
-		t.Errorf("the same page through another repository: %d, want 304", c.Status)
+		t.Errorf("the same page through the claiming member: %d, want 304", c.Status)
 	}
 	if other := e.get(b, nugetAll, "v3/vulnerabilities/quader.json", e.tokReader); other.Header.Get("ETag") != etag || string(other.Body) != string(page.Body) {
 		t.Errorf("the other replica: ETag %q, want %q", other.Header.Get("ETag"), etag)
@@ -156,6 +156,25 @@ func TestR_VULN_018_TheDocuments(t *testing.T) {
 		x := e.get(r, nugetAll, "v3/vulnerabilities/quader.json", e.tokReader)
 		if x.Header.Get("ETag") == etag || strings.Contains(string(x.Body), "newtonsoft.json") {
 			t.Errorf("after the claim: ETag %q, %s", x.Header.Get("ETag"), x.Body)
+		}
+	}
+}
+
+// TestR_VULN_018_AClaimIsWithheldOnlyWhereThePageReachesIt (R-VULN-010, Q-VULN-301): the page of a remote, which reaches no
+// claiming repository, lists the advisory of the name nuget-local claims, under a validator of its own, on both replicas.
+func TestR_VULN_018_AClaimIsWithheldOnlyWhereThePageReachesIt(t *testing.T) {
+	e := newEnv(t)
+	e.seedNuGet()
+	a, b := e.replica("web-a"), e.replica("web-b")
+	local := e.get(a, nugetLocal, "v3/vulnerabilities/quader.json", e.tokReader)
+	if local.Status != 200 || strings.Contains(string(local.Body), "contoso.util") {
+		t.Fatalf("the claiming repository's page: %d %s", local.Status, local.Body)
+	}
+	want := `"contoso.util":[{"severity":1,"url":"https://github.com/advisories/GHSA-aaaa-aaaa-0102","versions":"[2.0.0]"}]`
+	for _, r := range []*testenv.Replica{a, b} {
+		x := e.get(r, nugetRemote, "v3/vulnerabilities/quader.json", e.tokReader, "If-None-Match", local.Header.Get("ETag"))
+		if x.Status != 200 || x.Header.Get("ETag") == local.Header.Get("ETag") || !strings.Contains(string(x.Body), want) {
+			t.Errorf("the remote's page: %d, ETag %q, %s", x.Status, x.Header.Get("ETag"), x.Body)
 		}
 	}
 }

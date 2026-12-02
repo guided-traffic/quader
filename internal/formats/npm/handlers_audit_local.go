@@ -104,7 +104,7 @@ func (f *Format) handleAuditLocal(ctx context.Context, rq *formats.Request, w ht
 		}
 	}
 	sort.Strings(names)
-	internal, err := data.InternalNames(ctx, ID, names)
+	internal, err := data.InternalNames(ctx, ID, rq.Repo.Name, names)
 	if err != nil {
 		return err
 	}
