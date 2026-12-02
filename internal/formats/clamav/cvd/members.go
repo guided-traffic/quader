@@ -1,6 +1,7 @@
 package cvd
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -37,8 +38,9 @@ type Bounds struct {
 // DefaultBounds are the bounds of R-MAL-033: 1,000 entries and 2 GiB decompressed.
 func DefaultBounds() Bounds { return Bounds{Entries: 1000, Bytes: 2 << 30, Deadline: 5 * time.Minute} }
 
-// ReadMembers reads the member list of a container from its archive: the bytes after the 512 of the header, a gzip-compressed tar. It
-// reads every member once, for its line count and, where the index does not list it, its size and digest; the list is sorted by name.
+// ReadMembers reads the member list of a container from its archive: the bytes after the 512 of the header, a gzip-compressed tar, or
+// a plain one where they start with the name COPYING, as libclamav tells them apart (the .cld freshclam writes without
+// CompressLocalDatabase is one; its tar has no end blocks, which a tar reader takes as the end). It reads every member once, for its line count and, where the index does not list it, its size and digest; the list is sorted by name.
 // read is false and the list nil when the archive crosses a bound: the container is stored all the same (R-CLAMAV-003). An archive
 // that is no tar.gz, or one the bounded reader refuses (a link, a name twice), is an error.
 //
@@ -51,7 +53,12 @@ func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (members []Me
 	l := untrusted.Limits{Entries: b.Entries, StreamBytes: b.Bytes, UncompressedBytes: 1 << 20, ManifestEntryBytes: 1 << 20, Deadline: b.Deadline}
 	ctx, cancel := untrusted.DefaultLimits().Tighten(l).Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, archive, l)
+	br := bufio.NewReader(archive)
+	var opts []untrusted.TarOption
+	if head, _ := br.Peek(len(plainTarStart)); string(head) == plainTarStart {
+		opts = append(opts, untrusted.Uncompressed())
+	}
+	tr := untrusted.NewTarGz(ctx, br, l, opts...)
 	walked := map[string]Member{}
 	var index []Member
 	for {
@@ -100,6 +107,9 @@ func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (members []Me
 	sort.Slice(members, func(i, j int) bool { return members[i].Name < members[j].Name })
 	return members, true, nil
 }
+
+// plainTarStart is how libclamav (cli_tgzload) tells a plain tar from a gzip: its first entry is COPYING, whose name opens the archive.
+const plainTarStart = "COPYING"
 
 // infoMember is the index itself, which the index does not list.
 func infoMember(walked map[string]Member) *Member {

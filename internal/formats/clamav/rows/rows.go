@@ -16,13 +16,11 @@ const (
 	// VerificationRepository: a container copied from an installation's own repository (R-MAL-012), checked for its header and size
 	// only; Container.Source names that repository.
 	VerificationRepository Verification = "not_verified_repository"
-	// VerificationUnsigned: an unsigned container (.cud), which no source supplies since the task refuses it (Q-MAL-82).
-	VerificationUnsigned Verification = "unsigned"
 )
 
 // Valid reports whether v is one of the verifications.
 func (v Verification) Valid() bool {
-	return v == VerificationSignature || v == VerificationRepository || v == VerificationUnsigned
+	return v == VerificationSignature || v == VerificationRepository
 }
 
 // Member is one file of a container's archive: its name, size and SHA-256 as the container's index lists them, and the number of its
@@ -34,7 +32,7 @@ type Member struct {
 	Lines  int    `json:"lines"`
 }
 
-// Container is the payload of the commit of a container (<db>/<version>/<db>.cvd or .cud): every piece of its header, how it was
+// Container is the payload of the commit of a container (<db>/<version>/<db>.cvd or .cld): every piece of its header, how it was
 // verified, the MD5 the task computed over the archive and the member list. The format's OnCommit writes it as the side row of the
 // version, and refuses the commit of a container without it.
 type Container struct {
@@ -52,8 +50,8 @@ type Container struct {
 	// hex, ComputedMD5 empty where the task computed none.
 	HeaderMD5   string
 	ComputedMD5 string
-	// Verification is how the container was checked; Source the repository a container of VerificationRepository or
-	// VerificationUnsigned was copied from ("ops/clamav-db"), empty otherwise.
+	// Verification is how the container was checked; Source the repository a container of VerificationRepository was copied from
+	// ("ops/clamav-db"), empty otherwise.
 	Verification Verification
 	Source       string
 	// Members are the member files, sorted by name; MembersRead is false when the bounds of R-MAL-033 cut the read short, and
@@ -96,7 +94,7 @@ type Version struct {
 	VersionID int64
 	DB        string
 	Version   int
-	// File is the container's file name: main.cvd or main.cud.
+	// File is the container's file name: main.cvd or main.cld.
 	File      string
 	Container Container
 	// SignName is the detached signature's file name, "" while none was stored; SignSize its size and SignSignatures its count.

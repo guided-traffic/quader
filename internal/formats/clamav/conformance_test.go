@@ -21,7 +21,8 @@ func conformance() formattest.Fixture {
 		Rejects: []string{"safebrowsing.cld", "safebrowsing.cvd", "daily-0.cvd.sign", "daily/1/daily.cvd", "../daily.cvd", "daily.cvd%00"},
 		Paths: []formattest.PathCase{
 			{Path: "daily/28190/daily.cvd", Want: formats.PathInfo{Kind: formats.Content, Package: "daily", Version: "28190"}},
-			{Path: "main/63/main.cud", Want: formats.PathInfo{Kind: formats.Content, Package: "main", Version: "63"}},
+			{Path: "main/63/main.cld", Want: formats.PathInfo{Kind: formats.Content, Package: "main", Version: "63"}},
+			{Path: "main/63/main.cud", Want: formats.PathInfo{Kind: formats.Content}},
 			{Path: "daily/28190/daily-28190.cvd.sign", Want: formats.PathInfo{Kind: formats.Content, Package: "daily", Version: "28190"}},
 			{Path: "daily/28190/main.cvd", Want: formats.PathInfo{Kind: formats.Content}},
 			{Path: "daily/", Want: formats.PathInfo{Kind: formats.PathComputed, Package: "daily"}},

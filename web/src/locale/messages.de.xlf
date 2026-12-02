@@ -66579,18 +66579,9 @@
         <target>Nicht geprüft: aus dem Repository <ph id="0" equiv="repository" disp="source"/></target>
       </segment>
     </unit>
-    <unit id="clamav.verification.unsigned">
-      <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:188</note>
-      </notes>
-      <segment>
-        <source>Unsigned container</source>
-        <target>Unsignierter Container</target>
-      </segment>
-    </unit>
     <unit id="clamav.verification.unknown">
       <notes>
-        <note category="location">src/app/views/packages/clamav-definitions.ts:190</note>
+        <note category="location">src/app/views/packages/clamav-definitions.ts:188</note>
       </notes>
       <segment>
         <source>Not recorded</source>

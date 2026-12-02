@@ -29,7 +29,7 @@ const DAY_MS = 86_400_000;
 export type ClamavState = 'in_use' | 'previous' | 'superseded' | 'files_removed';
 
 /** How the database task checked a container before it stored it (R-MAL-033). */
-export type ClamavVerification = 'signature_verified' | 'not_verified_repository' | 'unsigned';
+export type ClamavVerification = 'signature_verified' | 'not_verified_repository';
 
 /** One member file of a container's archive, as its index lists it, with its lines that are neither empty nor a comment. */
 export interface ClamavMember {
@@ -69,7 +69,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 const STATES: readonly string[] = ['in_use', 'previous', 'superseded', 'files_removed'];
-const VERIFICATIONS: readonly string[] = ['signature_verified', 'not_verified_repository', 'unsigned'];
+const VERIFICATIONS: readonly string[] = ['signature_verified', 'not_verified_repository'];
 
 /** A state the screens know, or null. */
 export function clamavState(v: unknown): ClamavState | null {
@@ -184,8 +184,6 @@ export function verificationText(f: Pick<ClamavFacts, 'verification' | 'source'>
       return valueText(() => $localize`:@@clamav.verification.signature:ClamAV's signature verified`);
     case 'not_verified_repository':
       return valueText((source) => $localize`:@@clamav.verification.repository:Not verified: from the repository ${source}:repository:`, f.source || '–');
-    case 'unsigned':
-      return valueText(() => $localize`:@@clamav.verification.unsigned:Unsigned container`);
     default:
       return valueText(() => $localize`:@@clamav.verification.unknown:Not recorded`);
   }

@@ -16,7 +16,7 @@ import (
 func (Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	s, ok := ParsePath(c.Path.Path)
 	if !ok {
-		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The path is no path of ClamAV's definitions: <db>/<version>/<db>.cvd or its .cvd.sign.")
+		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The path is no path of ClamAV's definitions: <db>/<version>/<db>.cvd, <db>.cld or <db>-<version>.cvd.sign.")
 	}
 	port, err := portOf(c.Data)
 	if err != nil {

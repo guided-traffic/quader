@@ -3,7 +3,7 @@
 // declares and the malware scanning's database task writes in process (R-REPO-075, R-MAL-010); the format is system only
 // (catalog.Facts.SystemOnly), so no caller creates a repository of it.
 //
-// A package is a database, a version one version of its container. The stored layout is <db>/<version>/<db>.cvd (or .cud) with
+// A package is a database, a version one version of its container. The stored layout is <db>/<version>/<db>.cvd (or .cld) with
 // the detached signature <db>/<version>/<db>-<version>.cvd.sign beside it; the side table clamav_version keeps every piece of a
 // version's metadata through the data port (internal/formatdata/clamav). The endpoint below /api/clamav/{project}/{key}/ answers
 // the two requests a stock freshclam with PrivateMirror makes, <db>.cvd and <db>-<version>.cvd.sign, with the version the set in
@@ -140,7 +140,7 @@ type Kind uint8
 
 // The kinds of a stored path.
 const (
-	// KindContainer is <db>/<version>/<db>.cvd or <db>/<version>/<db>.cud.
+	// KindContainer is <db>/<version>/<db>.cvd or <db>/<version>/<db>.cld.
 	KindContainer Kind = iota + 1
 	// KindSignature is <db>/<version>/<db>-<version>.cvd.sign.
 	KindSignature
@@ -151,7 +151,7 @@ type Stored struct {
 	Kind    Kind
 	DB      string
 	Version int
-	// File is the last segment: daily.cvd, daily.cud or daily-28190.cvd.sign.
+	// File is the last segment: daily.cvd, daily.cld or daily-28190.cvd.sign.
 	File string
 }
 
@@ -165,7 +165,7 @@ func ParsePath(p string) (Stored, bool) {
 	if err != nil || v < 1 || strconv.Itoa(v) != seg[1] {
 		return Stored{}, false
 	}
-	if db, ext, ok := cvd.Container(seg[2]); ok && db == seg[0] && (ext == cvd.ExtCVD || ext == cvd.ExtCUD) {
+	if db, ext, ok := cvd.Container(seg[2]); ok && db == seg[0] && (ext == cvd.ExtCVD || ext == cvd.ExtCLD) {
 		return Stored{Kind: KindContainer, DB: db, Version: v, File: seg[2]}, true
 	}
 	if seg[2] == cvd.SignName(seg[0], v) {
@@ -174,7 +174,7 @@ func ParsePath(p string) (Stored, bool) {
 	return Stored{}, false
 }
 
-// ContainerPath is the stored path of a container: daily/28190/daily.cvd; file is daily.cvd or daily.cud.
+// ContainerPath is the stored path of a container: daily/28190/daily.cvd; file is daily.cvd or daily.cld.
 func ContainerPath(db string, version int, file string) string {
 	return db + "/" + strconv.Itoa(version) + "/" + file
 }

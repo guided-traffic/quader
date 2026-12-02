@@ -40,7 +40,7 @@ describe('The ClamAV definitions on the package screens (R-UI-194, R-CLAMAV-003)
     expect(f.detachedSignature).toEqual({ present: true, name: 'daily-28190.cvd.sign', size: 1284, signatures: 2 });
     expect(plainText(verificationText(f))).toBe("ClamAV's signature verified");
     expect(plainText(verificationText({ verification: 'not_verified_repository', source: 'ops/clamav-db' }))).toBe('Not verified: from the repository ops/clamav-db');
-    expect(plainText(verificationText({ verification: 'unsigned', source: 'ops/clamav-db' }))).toBe('Unsigned container');
+    expect(clamavFacts({ database: 'daily', verification: { outcome: 'unsigned' } })!.verification).toBeNull();
     expect(clamavFacts({ name: 'left-pad' })).toBeNull();
   });
 

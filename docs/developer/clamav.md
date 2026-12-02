@@ -18,9 +18,9 @@ product declares and the malware scanning's database task writes in process. The
   instead of **Local** (Q-UI-1203), `classFilterQuery` maps a list's filter Local or System onto the API's `class` and `format`
   (Q-UI-1202). No code compares the name `clamav` for any of it; `CLAMAV_DEFINITIONS_FORMAT` of
   [fakes-catalog.ts](../../web/src/app/api/testing/fakes-catalog.ts) is in the fake's catalog by default.
-- **A package is a database, a version one version of its container.** The stored layout is `<db>/<version>/<db>.cvd` (or `.cud`) with
-  `<db>/<version>/<db>-<version>.cvd.sign` beside it ([format.go](../../internal/formats/clamav/format.go) `ParsePath`,
-  `ContainerPath`, `SignaturePath`). Nothing but the database task commits into the repository.
+- **A package is a database, a version one version of its container.** The stored layout is `<db>/<version>/<db>.cvd` (or the `.cld`
+  of an installation's repository) with `<db>/<version>/<db>-<version>.cvd.sign` beside it
+  ([format.go](../../internal/formats/clamav/format.go) `ParsePath`, `ContainerPath`, `SignaturePath`). Nothing but the database task commits into the repository.
 - **A commit carries the version's metadata.** `OnCommit` ([hooks.go](../../internal/formats/clamav/hooks.go)) refuses a commit at any
   other path and a commit without the payload of its kind: `rows.Container` for a container, `rows.Signature` for a detached signature
   ([Q-CLAMAV-17](../spec/formats/clamav.md#q-clamav-17--a-commit-without-its-metadata-is-refused)).
@@ -59,7 +59,7 @@ R-MAL-033, R-MAL-034) writes and reads the format's rows through these, all deci
 
 | What | Where | Use |
 |---|---|---|
-| `rows.Container` | [rows.go](../../internal/formats/clamav/rows/rows.go) | the payload of the commit of a container at `ContainerPath(db, v, file)`: `DB` and `Version` (must agree with the path), `BuildTimeText`, `BuiltAt`, `Signatures`, `FunctionalityLevel`, `Builder`, `HeaderMD5`, `ComputedMD5`, `Verification` (`signature_verified`, `not_verified_repository`, `unsigned`), `Source` (the repository a copied container came from), `Members`, `MembersRead` |
+| `rows.Container` | [rows.go](../../internal/formats/clamav/rows/rows.go) | the payload of the commit of a container at `ContainerPath(db, v, file)`: `DB` and `Version` (must agree with the path), `BuildTimeText`, `BuiltAt`, `Signatures`, `FunctionalityLevel`, `Builder`, `HeaderMD5`, `ComputedMD5`, `Verification` (`signature_verified`, `not_verified_repository`), `Source` (the repository a copied container came from), `Members`, `MembersRead` |
 | `rows.Signature` | rows.go | the payload of the commit of a detached signature at `SignaturePath(db, v)`: `DB`, `Version`, `Signatures` (`cvd.SignatureCount`) |
 | `(*clamav.Store).MarkSets(ctx, tx, repoID, inUse, previous []rows.DBVersion)` | [store.go](../../internal/formatdata/clamav/store.go) | in the transaction that records the set in use and in a put-back: marks the versions each set names, clears every other mark |
 | `(*clamav.Store).List(ctx, tx, repoID)` | store.go | every side row of the repository (`rows.Version` with `State()`), for the cleanup |
@@ -78,7 +78,8 @@ The task `malware-sync-db` ([task.go](../../internal/malware/database/task.go), 
 1. **The source.** With `malware.database.source: updater` (the default) it reads the listing of the updater `malware-updater-freshclam`
    over mutual TLS ([updater.Client](../../internal/malware/updater/client.go)); without `malware.updater.url` it does nothing. With
    `repository` it reads the root of the repository `malware.database.repository` names. A listing that names a `.cld`, a `.cud` or any
-   other file is `database_invalid`, and so is a `.cud` at the repository's root (Q-MAL-82); one without `main` and `daily` waits while no set was ever in use and fails `database_missing` after
+   other file is `database_invalid`, and so is a `.cud` at the repository's root (Q-MAL-82); of a `.cvd` and a `.cld` there the higher version
+   counts. One without `main` and `daily` waits while no set was ever in use and fails `database_missing` after
    (`missing`, Q-MAL-98); an updater that does not answer the same with `updater_unavailable`.
 2. **Only what is new.** Each file whose path `<db>/<version>/<file>` `upstream/clamav` holds already is taken as it is (an unchanged
    `main.cvd`); every other one is fetched into the spool and checked: the header names the listed version (else the updater replaced it,

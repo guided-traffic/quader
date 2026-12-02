@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/clamav/cvd/cvdtest"
 	"github.com/guided-traffic/quader/internal/formats/clamav/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
@@ -226,8 +227,8 @@ func TestR_CLAMAV_007_TheViewOrdersAsIntegersAndListsTheHistoryLast(t *testing.T
 	}
 }
 
-// TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused: OnCommit refuses a commit at a path that is no path of the layout and a container
-// without its metadata or with metadata of another version (R-CLAMAV-002). Milliseconds.
+// TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused: OnCommit refuses a commit at a path that is no path of the layout (an unsigned
+// container .cud among them) and a container without its metadata or with metadata of another version (R-CLAMAV-002). Milliseconds.
 func TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused(t *testing.T) {
 	ctx := context.Background()
 	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem()})
@@ -235,6 +236,7 @@ func TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused(t *testing.T) {
 	b := container("daily", 5)
 	for name, c := range map[string]formats.Commit{
 		"a path outside the layout": {Path: formats.Path{Path: "daily.cvd"}, Payload: metadataOf("daily", 5, b)},
+		"an unsigned container":     {Path: formats.Path{Path: ContainerPath("daily", 5, "daily.cud")}, Payload: metadataOf("daily", 5, b)},
 		"no metadata":               {Path: formats.Path{Path: ContainerPath("daily", 5, "daily.cvd")}},
 		"another version":           {Path: formats.Path{Path: ContainerPath("daily", 5, "daily.cvd")}, Payload: metadataOf("daily", 6, b)},
 		"a signature without facts": {Path: formats.Path{Path: SignaturePath("daily", 5)}, Payload: rows.Container{DB: "daily", Version: 5}},
@@ -243,6 +245,29 @@ func TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused(t *testing.T) {
 		if _, err := h.Ingest().Commit(ctx, rq, sp, c); err == nil {
 			t.Errorf("%s was committed", name)
 		}
+	}
+}
+
+// TestR_CLAMAV_002_ALocalContainerIsStored: a .cld, which an installation's own repository supplies after freshclam's differences, is
+// committed at <db>/<version>/<db>.cld with its metadata and is a version of its database; while it is in use, <db>.cvd answers 404
+// (R-CLAMAV-002, R-CLAMAV-004). Milliseconds, one container of hundreds of bytes.
+func TestR_CLAMAV_002_ALocalContainerIsStored(t *testing.T) {
+	ctx := context.Background()
+	mem := newMem()
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: mem})
+	rq, _ := h.NewRequest(ctx, http.MethodGet, "daily.cvd", nil)
+	b := cvdtest.Local("daily", 7, cvdtest.Options{Signatures: 1}, false, "", cvdtest.Member{Name: "daily.ndb", Body: []byte("Sig.A:0:*:41\n")})
+	sp, _ := h.Ingest().Spool(ctx, rq, bytes.NewReader(b), formats.IngestOptions{})
+	c := formats.Commit{Path: formats.Path{Path: ContainerPath("daily", 7, "daily.cld")}, MediaType: "application/octet-stream", Payload: metadataOf("daily", 7, b)}
+	if _, err := h.Ingest().Commit(ctx, rq, sp, c); err != nil {
+		t.Fatal(err)
+	}
+	mem.markInUse("daily", 7)
+	if served, ok, err := mem.Served(ctx, h.Ref().ID, "daily"); err != nil || !ok || served.File != "daily.cld" || served.Version != 7 {
+		t.Fatalf("served %+v %v %v", served, ok, err)
+	}
+	if res, err := h.Serve(ctx, http.MethodGet, "daily.cvd", nil, false); err != nil || res.Code != http.StatusNotFound {
+		t.Fatalf("daily.cvd while a .cld is in use: %v %+v", err, res)
 	}
 }
 

@@ -63,7 +63,8 @@ func TestR_CLAMAV_003_TheLevelTableNamesTheOldestReleaseThatLoadsAContainer(t *t
 
 // TestR_CLAMAV_003_TheMembersComeFromTheContainersIndex: the member list of a container is its index's (name, size, SHA-256), with the
 // lines of each member that are neither empty nor a comment, sorted by name, the index itself among them; without an index the walk's
-// own sizes and digests stand. Milliseconds, containers of hundreds of bytes.
+// own sizes and digests stand. The .cld freshclam writes is read alike, as a plain tar in libclamav's shape and gzip-compressed.
+// Milliseconds, containers of hundreds of bytes.
 func TestR_CLAMAV_003_TheMembersComeFromTheContainersIndex(t *testing.T) {
 	ndb := []byte("Sig.One:0:*:414243\n# a comment\n\nSig.Two:0:*:444546\n")
 	hdb := []byte("d41d8cd98f00b204e9800998ecf8427e:0:Empty.File")
@@ -81,6 +82,13 @@ func TestR_CLAMAV_003_TheMembersComeFromTheContainersIndex(t *testing.T) {
 	members, read, err = cvd.ReadMembers(context.Background(), bytes.NewReader(plain[cvd.HeaderSize:]), cvd.DefaultBounds())
 	if err != nil || !read || len(members) != 1 || members[0].Lines != 2 || members[0].SHA256 != hex.EncodeToString(sum[:]) {
 		t.Fatalf("without an index: %+v, %v, %v", members, read, err)
+	}
+	for _, compressed := range []bool{false, true} {
+		cld := cvdtest.Local("daily", 3, cvdtest.Options{}, compressed, "", cvdtest.Member{Name: "daily.ndb", Body: ndb})
+		members, read, err = cvd.ReadMembers(context.Background(), bytes.NewReader(cld[cvd.HeaderSize:]), cvd.DefaultBounds())
+		if err != nil || !read || len(members) != 2 || members[1].Name != "daily.ndb" || members[1].Lines != 2 || members[1].SHA256 != hex.EncodeToString(sum[:]) {
+			t.Fatalf("a .cld freshclam wrote, gzip %v: %+v, %v, %v", compressed, members, read, err)
+		}
 	}
 }
 

@@ -58,6 +58,10 @@ type TarOption func(*TarReader)
 // hands the entry out with its [Entry.Target], and a link counts against Limits.Entries like any entry.
 func ContainedSymlinks() TarOption { return func(t *TarReader) { t.symlinks = true } }
 
+// Uncompressed reads a plain tar instead of a gzip-compressed one, with every other rule and bound alike: the uncompressed database
+// freshclam keeps (a ClamAV .cld, formats/clamav.md R-CLAMAV-003) is one.
+func Uncompressed() TarOption { return func(t *TarReader) { t.plain = true } }
+
 // SourceSize names the length of the source, as its store recorded it: a source that ends before that many bytes broke off, and the
 // reader answers that failure instead of a refusal of the archive. Without it only an error other than io.EOF counts as one.
 func SourceSize(n int64) TarOption { return func(t *TarReader) { t.src.size = n } }
@@ -79,7 +83,7 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 	return "", false
 }
 
-// TarReader reads a gzip-compressed tar archive within the limits of R-ARCH-028.
+// TarReader reads a gzip-compressed tar archive (a plain one with [Uncompressed]) within the limits of R-ARCH-028.
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), a device, a sparse file
@@ -99,6 +103,7 @@ type TarReader struct {
 	started  bool
 	done     bool
 	symlinks bool
+	plain    bool
 	entries  int
 	regular  int
 	names    map[string]struct{}
@@ -159,14 +164,20 @@ func (t *TarReader) start() error {
 	t.started = true
 	t.br = bufio.NewReaderSize(t.src, 32<<10)
 	t.cr = &countReader{br: t.br, st: t.st, guard: maxGzipHeaderBytes}
-	zr, err := gzip.NewReader(t.cr)
-	if err != nil {
-		return t.classify(err)
+	var r io.Reader = t.cr
+	if t.plain {
+		t.cr.guard = 0
+	} else {
+		zr, err := gzip.NewReader(t.cr)
+		if err != nil {
+			return t.classify(err)
+		}
+		t.cr.guard = 0
+		zr.Multistream(false)
+		r = zr
 	}
-	t.cr.guard = 0
-	zr.Multistream(false)
 	limit := t.l.StreamBytes + int64(t.l.Entries)*entryOverhead + 1<<20
-	t.inf = &inflatedReader{r: zr, st: t.st, limit: limit}
+	t.inf = &inflatedReader{r: r, st: t.st, limit: limit}
 	t.tr = tar.NewReader(t.inf)
 	return nil
 }
@@ -370,6 +381,9 @@ func (t *TarReader) classify(err error) error {
 	}
 	if _, ok := errs.As(err); ok {
 		return err
+	}
+	if t.plain {
+		return Refused("the content is not a valid tar archive", errs.WithCause(err))
 	}
 	return Refused("the content is not a valid gzip-compressed tar archive", errs.WithCause(err))
 }

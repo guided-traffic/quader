@@ -11,7 +11,8 @@ import (
 )
 
 // container serves <db>.cvd: the container of the version of db that the set in use names (R-CLAMAV-004, Q-MAL-99), with the
-// conditionals and Range of every stored file. A set in use without a .cvd of db (none yet) answers 404.
+// conditionals and Range of every stored file. A set in use without a .cvd of db (none yet, or a .cld of an installation's repository)
+// answers 404.
 func (Format) container(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	db := rq.Params.Get(paramDB)
 	port, err := hostPort(rq.Host)
@@ -23,7 +24,7 @@ func (Format) container(ctx context.Context, rq *formats.Request, w http.Respons
 		return err
 	}
 	if !ok || served.File != db+".cvd" {
-		return notFound("No signed container of " + db + " is in use.")
+		return notFound("No " + db + ".cvd is in use.")
 	}
 	return serveStored(ctx, rq, w, db, served.Version, ContainerPath(db, served.Version, served.File))
 }
