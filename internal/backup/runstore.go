@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // DB is what the run store needs of the database: transactions for the writes and reads with the failover retry for the
@@ -272,6 +273,10 @@ func (s *PGStore) Finish(ctx context.Context, id string, state State, result, ru
 	if state.Active() {
 		return fmt.Errorf("backup: Finish with the active state %s", state)
 	}
+	result, runErr, err := scrubbedRecord(result, runErr)
+	if err != nil {
+		return err
+	}
 	return s.write(ctx, func(qs *q.Queries) error {
 		n, err := qs.FinishBackupRun(ctx, q.FinishBackupRunParams{ID: id, State: string(state), Result: string(result), Error: string(runErr)})
 		if err != nil {
@@ -429,4 +434,18 @@ func toRun(r q.BackupRun) Run {
 	}
 	_ = json.Unmarshal(r.Progress, &run.Progress)
 	return run
+}
+
+// scrubbedRecord passes the report and the error of a run through the log scrubber (R-OPS-013) before they are stored: both carry the
+// object store's error texts (a run's message, a verification's findings), and the backup screens show them.
+func scrubbedRecord(result, runErr json.RawMessage) (json.RawMessage, json.RawMessage, error) {
+	r, err := observability.ScrubJSON(result)
+	if err != nil {
+		return nil, nil, fmt.Errorf("backup: the run's report: %w", err)
+	}
+	e, err := observability.ScrubJSON(runErr)
+	if err != nil {
+		return nil, nil, fmt.Errorf("backup: the run's error: %w", err)
+	}
+	return r, e, nil
 }

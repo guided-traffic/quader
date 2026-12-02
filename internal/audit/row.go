@@ -125,64 +125,16 @@ func object(raw json.RawMessage) (json.RawMessage, error) {
 	if raw[0] != '{' || !json.Valid(raw) {
 		return nil, errors.New("not a JSON object")
 	}
-	if !scrubTriggered(raw) {
-		return raw, nil
-	}
-	return scrubObject(raw)
-}
-
-// scrubTriggers are the substrings, lower-cased, without which the log scrubber changes nothing (observability.Scrub): a Quader
-// token, an Authorization value, the user information or query of an address, the path and query of a login.
-var scrubTriggers = [][]byte{[]byte("qdr_"), []byte("bearer"), []byte("basic"), []byte("@"), []byte("?"), []byte("/auth/cli/"), []byte("id_token_hint"), []byte("andover"), []byte("eyjsaw5rijoi")}
-
-// scrubTriggered reports whether raw holds a substring the scrubber acts on; details without one are stored as written.
-func scrubTriggered(raw []byte) bool {
-	lower := bytes.ToLower(raw)
-	for _, t := range scrubTriggers {
-		if bytes.Contains(lower, t) {
-			return true
-		}
-	}
-	return false
-}
-
-// scrubObject runs the log scrubber over every string value of a JSON object, at any depth, and encodes it again: a secret a
-// producer put into an event's details or journal entry never reaches audit_event, its export or revocation_outbox (R-OPS-013).
-// Numbers keep their text; keys are left as written; the encoding sorts the keys.
-func scrubObject(raw []byte) (json.RawMessage, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil {
+	// A secret a producer put into an event's details or journal entry never reaches audit_event, its export or revocation_outbox
+	// (R-OPS-013).
+	out, err := observability.ScrubJSON(raw)
+	if err != nil {
 		return nil, err
 	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(scrubValue(v)); err != nil {
-		return nil, err
-	}
-	out := bytes.TrimSpace(buf.Bytes())
 	if len(out) > maxDetails {
 		return nil, fmt.Errorf("%d bytes exceed the limit of %d once scrubbed", len(out), maxDetails)
 	}
 	return out, nil
-}
-
-func scrubValue(v any) any {
-	switch x := v.(type) {
-	case string:
-		return observability.Scrub(x)
-	case map[string]any:
-		for k, e := range x {
-			x[k] = scrubValue(e)
-		}
-	case []any:
-		for i, e := range x {
-			x[i] = scrubValue(e)
-		}
-	}
-	return v
 }
 
 // actorType is the actor_type column: the contract's kind, with the break-glass

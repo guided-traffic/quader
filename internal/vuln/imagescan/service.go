@@ -29,6 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
@@ -407,7 +408,8 @@ func (s *Service) record(ctx context.Context, d store.ImageDue, err error) error
 // recordFailure records a scan that did not finish. A failure that may pass is due again after a doubling back-off, up to MaxAttempts; a
 // terminal one is not retried after a time: it names what it was judged under and is due again when that changes (Q-VULN-270).
 func (s *Service) recordFailure(ctx context.Context, d store.ImageDue, code, detail string, terminal bool) error {
-	f := store.ImageFailure{Code: code, Detail: detail, Backoff: min(retryBackoff<<min(d.Attempts, 10), maxBackoff)}
+	// The detail holds the scanner's and the analyser's text, which the image's page shows: it passes the log scrubber (R-OPS-013).
+	f := store.ImageFailure{Code: code, Detail: observability.Scrub(detail), Backoff: min(retryBackoff<<min(d.Attempts, 10), maxBackoff)}
 	if terminal {
 		f.Backoff, f.Judged = 0, s.o.Judges.judgedUnder(code)
 	}
@@ -424,7 +426,7 @@ func (s *Service) retry() store.Retry {
 // says why, stays pending and is due again after the wait, with its attempts untouched, because nothing about the image failed.
 func (s *Service) recordDeferred(ctx context.Context, d store.ImageDue, se *ScanError) error {
 	s.log.WarnContext(ctx, "an image scan was put off for a reason of the installation", "repository", d.Repo.String(), "name", d.Name, "code", se.Code, "detail", se.Detail)
-	return s.o.Images.Deferred(ctx, d.RepoID, d.Name, d.Digest, se.Code, se.Detail, se.Defer)
+	return s.o.Images.Deferred(ctx, d.RepoID, d.Name, d.Digest, se.Code, observability.Scrub(se.Detail), se.Defer)
 }
 
 func (s *Service) count(result string) {

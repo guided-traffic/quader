@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // The queue step of a run (R-STOR-056): the due rows of blob_copy_queue for the connections the worker reaches, oldest first,
@@ -264,13 +265,7 @@ func (rn *run) fail(ctx context.Context, conn string, d blob.Digest, reason stri
 	if cut := ctx.Err(); cut != nil {
 		return cut
 	}
-	msg := reason
-	if cause != nil {
-		msg += ": " + cause.Error()
-	}
-	if len(msg) > lastErrorBytes {
-		msg = msg[:lastErrorBytes]
-	}
+	msg := failureText(reason, cause)
 	rn.o.Metrics.failure(conn, reason)
 	rn.add(func(r *Result) { r.Failed++ })
 	rn.log.Warn("a copy of the reconciliation failed; it is tried again after its back-off", "sha256", d.Hex(), "connection", conn,
@@ -382,4 +377,17 @@ func digestOf(b []byte) blob.Digest {
 	var d blob.Digest
 	copy(d[:], b)
 	return d
+}
+
+// failureText is what a failed copy keeps in last_error: the reason and the object store's error, scrubbed (R-OPS-013) before it is
+// cut to lastErrorBytes, so that no address's user information or signed query reaches the row and no cut splits a secret.
+func failureText(reason string, cause error) string {
+	msg := reason
+	if cause != nil {
+		msg += ": " + observability.Scrub(cause.Error())
+	}
+	if len(msg) > lastErrorBytes {
+		msg = msg[:lastErrorBytes]
+	}
+	return msg
 }

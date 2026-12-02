@@ -2125,6 +2125,10 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
 8. **Audit details.** The audit writer runs the same scrubber over every string value of an event's details and journal entry before it stores them
    (`object` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
    ([H-121](../security/audit.md#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
+9. **Stored failure texts.** A record that keeps the error text of another system's answer or of a transport passes the scrubber where
+   the row is written, whichever producer made the text: a job's error (the worker), the signature database's failure, an image
+   scan's failure detail, a blob copy's last error, a backup run's error and report (`ScrubJSON` for a JSON record). A producer that
+   names an address in a stricter form (rule 7) still does so itself.
 
 **Acceptance criteria:** a test suite logs in, publishes with `npm publish` and with
 `dotnet nuget push --api-key "$TOKEN"`, creates a templated webhook with a secret, and creates a

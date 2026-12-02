@@ -2,6 +2,7 @@ package imagescan
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -66,5 +67,31 @@ func TestR_VULN_015_TheGateReadsTheClassOfAFailureFromItsJudge(t *testing.T) {
 	}
 	if got := vuln.ImageMissingCause(true, true, ""); got != vuln.MissingImageScanRetried || got.Terminal() {
 		t.Errorf("a failure that may pass: %s", got)
+	}
+}
+
+// R-VULN-034, R-OPS-013: the detail a failed or a put-off scan keeps is the scanner's and the analyser's text, which the image's page
+// shows; it passes the log scrubber before the row is written, so no token and no address's user information reaches it. Unit,
+// milliseconds.
+func TestR_VULN_034_AScansFailureDetailIsScrubbed(t *testing.T) {
+	const leak = `Get "https://u:s3cr3t@scan.example/v2/": Bearer eyJhbGciOiJFUzI1NiJ9.e30.sig`
+	for _, se := range []*ScanError{
+		{Code: CodeAnalyserFailed, Detail: leak},
+		{Code: CodeScannerUnavailable, Detail: "no scanner answered: " + leak, Defer: time.Minute},
+	} {
+		t.Run(se.Code, func(t *testing.T) {
+			r := newJobRig(t, "")
+			r.scanner.analyse = func() (Analysis, error) { return Analysis{}, se }
+			if err := r.svc.RunScan(t.Context(), &fakeRun{}); err != nil {
+				t.Fatal(err)
+			}
+			details := r.rows.deferredDetails
+			for _, f := range r.rows.failures {
+				details = append(details, f.Detail)
+			}
+			if len(details) != 1 || strings.Contains(details[0], "s3cr3t") || strings.Contains(details[0], "eyJhbGci") {
+				t.Fatalf("stored details %q", details)
+			}
+		})
 	}
 }

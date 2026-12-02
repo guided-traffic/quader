@@ -218,6 +218,8 @@ type fakeRows struct {
 	failed   []string
 	failures []store.ImageFailure
 	deferred []string
+	// deferredDetails are the details of the deferred rows.
+	deferredDetails []string
 	// started are the rows the job marked as taken for a call before it (Q-VULN-276).
 	started []string
 	deletes int
@@ -295,10 +297,11 @@ func (f *fakeRows) Failed(_ context.Context, _ int64, _ string, _ [32]byte, fl s
 	return nil
 }
 
-func (f *fakeRows) Deferred(_ context.Context, _ int64, _ string, _ [32]byte, code, _ string, wait time.Duration) error {
+func (f *fakeRows) Deferred(_ context.Context, _ int64, _ string, _ [32]byte, code, detail string, wait time.Duration) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.deferred = append(f.deferred, code+" "+wait.String())
+	f.deferredDetails = append(f.deferredDetails, detail)
 	return nil
 }
 
