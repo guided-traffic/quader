@@ -246,6 +246,22 @@ test.describe('a text cut with room beside it (R-UI-173)', () => {
     const free = await check(page, digest(''));
     expect(only(free, 'clipped'), describe(free)).toHaveLength(1);
   });
+
+  // An npm tag in the version's cell of an upstream's versions at 1,024 px: its badge as wide as its box, the name cut by fewer px
+  // than the badge's padding (6 px of it cut, 6 px of padding counted as free, 2026-12-02); here a padding of 30 px.
+  const tag = (cell: number, badge: string): string =>
+    `<div style="inline-size: ${cell}px">` +
+    `<span style="display: inline-grid; grid-template-columns: minmax(0, max-content); padding: 0 30px; ${badge}">` +
+    '<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">canary-x</span></span></div>';
+
+  test("R-UI-173 a name cut by its badge at its box's edge passes: the badge's padding is no room beside it; a badge narrower than its box is found", async ({
+    page,
+  }) => {
+    const edge = await check(page, tag(100, 'max-inline-size: 100%; box-sizing: border-box'));
+    expect(only(edge, 'clipped'), describe(edge)).toEqual([]);
+    const narrow = await check(page, tag(400, 'max-inline-size: 80px; box-sizing: border-box'));
+    expect(only(narrow, 'clipped'), describe(narrow)).toHaveLength(1);
+  });
 });
 
 test.describe('a button joined to a field (R-UI-175)', () => {

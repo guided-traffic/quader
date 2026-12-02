@@ -1065,7 +1065,17 @@ export function layoutFindings(): LayoutFinding[] {
         break;
       }
     }
-    return right - own.right;
+    // The padding and border of a box the text fills to its end (a badge whose name is cut at the cell's edge) are that box's, not room
+    // beside the text: the room starts where the outermost such box ends.
+    let end = own.right;
+    for (let up = el.parentElement; up && up !== box; up = up.parentElement) {
+      const r = up.getBoundingClientRect();
+      if (r.width === 0) continue;
+      const u = getComputedStyle(up);
+      if (Math.abs(r.right - parseFloat(u.paddingRight) - parseFloat(u.borderRightWidth) - end) > 1) break;
+      end = r.right;
+    }
+    return right - end;
   };
   for (const el of Array.from(
     document.querySelectorAll<HTMLElement>('main *, [role="dialog"] *'),

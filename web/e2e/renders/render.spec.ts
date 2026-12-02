@@ -193,6 +193,9 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
       return r.width > 1 && r.height > 1 && /\S/.test(p.textContent ?? '');
     }),
   );
+  // A page that scrolls in the person's window keeps its scrollbar's room in the grown one, where nothing scrolls: picture and checks
+  // see the page as wide as a window with the scrollbar has it (15 px less at 1,440 px than the bare window).
+  const gutter = !overlaid && view.height <= heightOf(width) ? await page.evaluate(keepScrollbarRoom) : false;
   for (let round = 0; !overlaid && round < 4; round++) {
     const { hidden, by } = await page.evaluate(() => {
       const vertical = (el: Element | null): number => (el ? Math.max(0, el.scrollHeight - el.clientHeight) : 0);
@@ -304,6 +307,15 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
     await page.setViewportSize(view);
     await settle(page);
   }
+  // Back in the person's window the page scrolls and its scrollbar takes the room: the reserve goes without a change of layout.
+  if (gutter) {
+    await page.evaluate(() =>
+      document.querySelectorAll<HTMLElement>('[data-render-gutter]').forEach((el) => {
+        el.style.removeProperty('scrollbar-gutter');
+        el.removeAttribute('data-render-gutter');
+      }),
+    );
+  }
   return {
     kind,
     screen: screen.id,
@@ -317,6 +329,26 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
     findings: judged.defects,
     allowedFindings: judged.allowed,
   };
+}
+
+/**
+ * Reserves the scrollbar's room of the page's scroller (the shell's panel `main.content`, else the document) when it scrolls in the
+ * window as it is and its scrollbar takes room there (run in the page, before the render grows the window). A setting of the render run,
+ * not of the product: the product's panel with a reserved gutter moved the boot spinner off its middle and narrowed pages that do not
+ * scroll (2026-12-01). True when it reserved one.
+ */
+function keepScrollbarRoom(): boolean {
+  const main = document.querySelector<HTMLElement>('main.content');
+  const scroller = main ?? (document.scrollingElement as HTMLElement | null);
+  if (!scroller || scroller.scrollHeight <= scroller.clientHeight) return false;
+  const style = getComputedStyle(scroller);
+  const bar = scroller === main
+    ? scroller.offsetWidth - scroller.clientWidth - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)
+    : window.innerWidth - scroller.clientWidth;
+  if (bar < 1) return false;
+  scroller.style.setProperty('scrollbar-gutter', 'stable');
+  scroller.setAttribute('data-render-gutter', '');
+  return true;
 }
 
 /** The regions inside the content panel that scroll sideways, with how far (run in the page). */
