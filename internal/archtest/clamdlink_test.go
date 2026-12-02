@@ -42,11 +42,7 @@ func TestR_MAL_007_TheProductReachesClamdByTheSocketOfThePodOnly(t *testing.T) {
 		}
 	})
 	t.Run("the current tree", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckClamdLink(module, pkgs))
 	})
 }

@@ -5982,6 +5982,9 @@ Acceptance criteria:
   a read of a NuGet registration page is the request's internal error.
 - The architecture test names a bare `go` statement added to a tree that serves requests, and an
   allowance that names no `go` statement any more.
+- The architecture test names a package of the binary that creates, writes or moves a file (package
+  `os`, `*os.Root`) and is not listed with the names it writes under, and a listed package that writes
+  none any more (`TestR_ARCH_028_FilesAreWrittenOnlyWhereTheirNamesAreTheProductsOwn`).
 
 ## Deferred
 

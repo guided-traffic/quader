@@ -37,11 +37,7 @@ func TestR_OPS_009_NoFormatLogsThroughTheDefaultLogger(t *testing.T) {
 		}
 	})
 	t.Run("the current tree", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckDefaultLogger(module, pkgs))
 	})
 }

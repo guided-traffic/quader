@@ -1931,6 +1931,9 @@ Acceptance criteria:
   `npm install 'a(b)@1.0.0'`.
 - The OCI answer without a package names `myapp:1.0` in the pull and in the push, each with the mark `value`; `credentials=env` names
   `${QUADER_TOKEN}` as the mark `token`, `credentials=none` no token mark (`setup_marks_test.go`).
+- The architecture test names a template parsed from anything but a constant, an embedded file or a template field of the format
+  contract, a template read from a file at run time, and a write of a template field outside a format's code
+  (`TestR_API_030_TemplatesAreParsedFromTheCodesOwnTextOnly`).
 
 ### R-API-065 · When a client last downloaded a version
 Priority: **P1** · Covers: quader-only

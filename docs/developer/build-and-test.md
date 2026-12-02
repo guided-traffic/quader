@@ -292,6 +292,12 @@ synthetic violation and asserts that the offending edge is named.
 | Nothing below `internal/blob` imports the Valkey client or uses a session-level advisory lock | R-STOR-046 | `CheckStorageValkey`, `CheckSourceBans` |
 | `internal/proxy` and `internal/virtual` use no `pg_advisory*` call | R-ARCH-033 | `CheckSourceBans` |
 | No bare `go` statement in the trees that serve requests or run a format's code (`GoroutineTrees`): a goroutine starts through `panics.Go`; a loop of the replica's life or a pure wait stays bare only with its reason in `GoroutineAllowed`, and an allowance that names nothing fails | R-ARCH-028 | `CheckBareGoroutines` ([goroutines.go](../../internal/archtest/goroutines.go)) |
+| A file is created, written or moved only in the packages of `FileWritesAllowed`, each listed with the names it writes under; never under a name from an archive or a client | R-ARCH-028 | `CheckFileWrites` ([filewrites.go](../../internal/archtest/filewrites.go)) |
+| A value named like a secret is never compared with `==`, `!=`, `bytes.Equal` or a like function; `ConstantTimeAllowed` lists the names that hold no secret | R-AUTH-023 | `CheckConstantTime` ([consttime.go](../../internal/archtest/consttime.go)) |
+| Only `internal/vuln/imagescan` starts a process | R-VULN-036 | `CheckProcesses` ([processes.go](../../internal/archtest/processes.go)) |
+| A template is parsed from a constant, an embedded file or a template field of the format contract, which only a format writes | R-API-030 | `CheckTemplates` ([templates.go](../../internal/archtest/templates.go)) |
+
+The checks that need types share one typed load of the tree per test process (`realTyped`), a load of some seconds.
 
 To add a package: give it a layer in `layerTable`. A package under `internal/` without a layer fails the
 test and says so. The trees `internal/archtest`, `internal/tools`, `test`, `tools`, `perf`, `web`,

@@ -677,35 +677,19 @@ func TestRealTree(t *testing.T) {
 		wantClean(t, vs)
 	})
 	t.Run("R-EP-002 only internal/app builds an endpoint or a chain", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckEndpointConstruction(module, pkgs))
 	})
 	t.Run("R-HA-041 only internal/api/registry registers an uncleaned prefix below /v2/", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckRegistryUncleaned(module, pkgs))
 	})
 	t.Run("R-EP-013 only internal/authz and internal/api/edge build an authz.Subject", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckSubjectConstruction(module, pkgs))
 	})
 	t.Run("R-ARCH-008 no type assertion to an interface of internal/formats outside CapabilitiesOf", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckContractAssertions(module, pkgs))
 	})
 	t.Run("R-ARCH-018 no LISTEN or NOTIFY, no change-log write outside internal/cluster, no session-level SQL, no assembled SQL", func(t *testing.T) {
@@ -725,19 +709,11 @@ func TestRealTree(t *testing.T) {
 		wantClean(t, vs)
 	})
 	t.Run("R-ARCH-032 no package-level map, slice, pointer or sync.Map outside the allowed packages", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckPackageState(module, pkgs))
 	})
 	t.Run("R-ARCH-024 a component that holds a type that quiesces first in a field carries the marker itself", func(t *testing.T) {
-		root, module, _ := realTree(t)
-		pkgs, err := LoadTyped(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		module, pkgs := realTyped(t)
 		wantClean(t, CheckQuiesceMarkers(module, pkgs))
 	})
 	t.Run("R-ARCH-024 the marker rule names the holder in a named field and passes the marked and the embedding one", func(t *testing.T) {

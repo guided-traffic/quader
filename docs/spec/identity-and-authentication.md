@@ -2387,6 +2387,9 @@ Acceptance criteria:
   both keys.
 - A database dump contains no token value. `SELECT count(*) FROM api_token WHERE
   encode(secret_sha256, 'hex') = '<sha256 of a live token>'` returns 1.
+- The architecture test names a comparison of a value named like a secret (a token, a password, a MAC, a nonce, a CSRF value, a
+  derived key, a browser binding) with `==`, `!=`, `bytes.Equal` or a like function instead of a constant-time one
+  (`TestR_AUTH_023_EverySecretIsComparedInConstantTime`).
 
 ### R-AUTH-024 · Token scopes
 Priority: **MVP** · Covers: TOK-005, TOK-007, TOK-008, TOK-009, TOK-012, ADMAPI-040
