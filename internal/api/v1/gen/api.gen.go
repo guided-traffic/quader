@@ -24608,7 +24608,7 @@ type ListChildrenParams struct {
 	Path      *string `form:"path,omitempty" json:"path,omitempty"`
 	Recursive *bool   `form:"recursive,omitempty" json:"recursive,omitempty"`
 
-	// MaxDepth With `recursive`, the deepest level below the folder to list; 0 is no bound.
+	// MaxDepth With `recursive`, the deepest level below the folder to list; 0 is no bound. At most 2048, the depth no path of 4,096 bytes exceeds; a larger value is a 400.
 	MaxDepth *int `form:"maxDepth,omitempty" json:"maxDepth,omitempty"`
 
 	// Folders Include folder entries.

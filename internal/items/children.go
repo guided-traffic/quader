@@ -8,7 +8,12 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repository"
 )
+
+// MaxListDepth is the largest MaxDepth a listing takes (R-STOR-017). A path holds at most repository.MaxPathBytes bytes, so no
+// entry lies more than half that many levels below the root, and a deeper bound would list what 0 lists.
+const MaxListDepth = repository.MaxPathBytes / 2
 
 // ChildrenQuery selects a page of the children of a folder (R-STOR-017).
 type ChildrenQuery struct {
@@ -201,10 +206,11 @@ func (s *Store) childRows(ctx context.Context, rid int64, cq ChildrenQuery, afte
 		slashes := int32(-1)
 		if cq.MaxDepth > 0 {
 			// An entry D levels below a folder with k slashes has k+D slashes; below the
-			// root, D-1.
-			slashes = int32(cq.MaxDepth) - 1 //nolint:gosec // bounded by the API
+			// root, D-1. A bound beyond MaxListDepth lists what MaxListDepth lists.
+			depth := int32(min(cq.MaxDepth, MaxListDepth)) //nolint:gosec // at most MaxListDepth
+			slashes = depth - 1
 			if cq.Path != "" {
-				slashes = int32(strings.Count(cq.Path, "/")) + int32(cq.MaxDepth) //nolint:gosec // a path has at most 4096 bytes
+				slashes = int32(strings.Count(cq.Path, "/")) + depth //nolint:gosec // a path has at most 4096 bytes
 			}
 		}
 		rows, err := qs.ListChildrenRecursive(ctx, q.ListChildrenRecursiveParams{

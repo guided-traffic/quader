@@ -10522,10 +10522,12 @@ paths:
             default: false
         - name: maxDepth
           in: query
-          description: With `recursive`, the deepest level below the folder to list; 0 is no bound.
+          description: With `recursive`, the deepest level below the folder to list; 0 is no bound. At most 2048, the
+            depth no path of 4,096 bytes exceeds; a larger value is a 400.
           schema:
             type: integer
             minimum: 0
+            maximum: 2048
             default: 0
         - name: folders
           in: query

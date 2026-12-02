@@ -144,6 +144,37 @@ func childrenListSpec() ListSpec {
 	return ListSpec{Filters: []string{"path", "recursive", "maxDepth", "folders"}}
 }
 
+// childrenQuery is the listing a children request asks for. maxDepth runs from 0 (no bound) to items.MaxListDepth, the depth no
+// stored path exceeds; a larger value is refused with 400 rather than taken as another depth (R-STOR-017).
+func childrenQuery(lq ListQuery) (files.ChildrenQuery, error) {
+	cq := files.ChildrenQuery{Limit: lq.Limit}
+	var err error
+	if cq.Path, err = itemPath(optional(lq.Filter["path"])); err != nil {
+		return cq, err
+	}
+	if cq.Recursive, err = boolParam(lq, "recursive", false); err != nil {
+		return cq, err
+	}
+	if cq.Folders, err = boolParam(lq, "folders", true); err != nil {
+		return cq, err
+	}
+	if v := lq.First("maxDepth"); v != "" {
+		n, perr := strconv.Atoi(v)
+		if perr != nil || n < 0 || n > items.MaxListDepth {
+			return cq, badParam("maxDepth", "must be an integer from 0 to "+strconv.Itoa(items.MaxListDepth))
+		}
+		cq.MaxDepth = n
+	}
+	switch len(lq.After) {
+	case 0:
+	case 1:
+		cq.After = lq.After[0]
+	default:
+		return cq, invalidCursor()
+	}
+	return cq, nil
+}
+
 func boolParam(lq ListQuery, name string, def bool) (bool, error) {
 	switch lq.First(name) {
 	case "":
@@ -171,32 +202,10 @@ func (s *Server) ListChildren(w http.ResponseWriter, r *http.Request, projectKey
 		httpserver.Problem(w, r, err)
 		return
 	}
-	cq := files.ChildrenQuery{Limit: lq.Limit}
-	if cq.Path, err = itemPath(optional(lq.Filter["path"])); err != nil {
-		httpserver.Problem(w, r, err)
-		return
-	}
-	if cq.Recursive, err = boolParam(lq, "recursive", false); err == nil {
-		cq.Folders, err = boolParam(lq, "folders", true)
-	}
-	if err == nil {
-		if v := lq.First("maxDepth"); v != "" {
-			n, perr := strconv.Atoi(v)
-			if perr != nil || n < 0 {
-				err = badParam("maxDepth", "must be an integer of 0 or more")
-			}
-			cq.MaxDepth = n
-		}
-	}
-	if err == nil && len(lq.After) > 1 {
-		err = invalidCursor()
-	}
+	cq, err := childrenQuery(lq)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
-	}
-	if len(lq.After) == 1 {
-		cq.After = lq.After[0]
 	}
 	caller, err := s.filesCaller(r, repoKey)
 	if err != nil {

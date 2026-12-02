@@ -29871,7 +29871,7 @@ export interface operations {
                 /** @description The folder; empty or absent is the root of the repository. */
                 path?: string;
                 recursive?: boolean;
-                /** @description With `recursive`, the deepest level below the folder to list; 0 is no bound. */
+                /** @description With `recursive`, the deepest level below the folder to list; 0 is no bound. At most 2048, the depth no path of 4,096 bytes exceeds; a larger value is a 400. */
                 maxDepth?: number;
                 /** @description Include folder entries. */
                 folders?: boolean;

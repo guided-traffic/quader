@@ -2120,7 +2120,7 @@ Priority: **P1** · Covers: ART-028, ART-042
 - `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/children?path=&recursive=false&maxDepth=&folders=true&cursor=&limit=`
   lists the untrashed children of a folder in byte order of their path, with cursor pagination
   (`limit` default 1,000, maximum 10,000). `recursive=true` walks the subtree, optionally bounded
-  by `maxDepth`.
+  by `maxDepth`: 0 (the default) is no bound, at most 2,048, the depth no path of 4,096 bytes exceeds; a larger value is a 400.
 - Entry: `{"path": "<relative>", "kind": "file", "size": 48213, "modifiedAt": "…", "sha256": "…", "sha1": "…"}`;
   folders carry no size or digests.
 - `GET /files/{projectKey}/{repoKey}/{folder}/` answers with a directory index: HTML for `Accept: text/html`
