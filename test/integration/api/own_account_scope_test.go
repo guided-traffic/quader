@@ -100,6 +100,24 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-010 the own sessions: another user's session ID is not found, and that session goes on", func(t *testing.T) {
+		victim, victimBrowser := e.browserSession(gina)
+		_, browser := e.browserSession(erin)
+		token := e.stack.Token(erin, scope.Default())
+		if got := e.stack.Do(r, "DELETE", "/api/v1/users/me/sessions/"+victim, "", nil, browser...); got.Status != http.StatusNotFound {
+			t.Fatalf("erin's session ends gina's: %d %s, want 404", got.Status, got.Body)
+		}
+		if got := e.stack.Do(r, "DELETE", "/api/v1/users/me/sessions/"+victim, token, nil); got.Status != http.StatusNotFound {
+			t.Fatalf("erin's token ends gina's session: %d %s, want 404", got.Status, got.Body)
+		}
+		if n := e.liveSessions(gina); n != 1 {
+			t.Fatalf("gina has %d live sessions after erin's calls, want 1", n)
+		}
+		if got := e.stack.Do(r, "GET", "/api/v1/users/me/sessions", "", nil, victimBrowser...); got.Status != http.StatusOK {
+			t.Fatalf("gina's session after erin's calls: %d %s", got.Status, got.Body)
+		}
+	})
+
 	t.Run("R-API-021 the own sessions: a narrowed token neither lists nor ends them", func(t *testing.T) {
 		inherit := e.stack.Token(frank, scope.Default())
 		first, _ := e.browserSession(frank)
