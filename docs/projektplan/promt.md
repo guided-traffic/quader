@@ -1222,6 +1222,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       terms were never read). Approved after the preview.
     - The installation's imprint and privacy notice, and the documentation site's, are ConfigMaps of the Flux repository read
       through `valuesFrom`; all three cite § 5 DDG and § 18 Abs. 2 MStV.
+    - The support note (his words: "Das brauchen wir auch bei Quader (nicht Bastion, nicht die Docs)", "Auf keinen Fall brechen
+      wir zwischen Impressum und Datenschutzhinweise um. Mir wäre es lieb, wenn alles auf einer Zeile steht. Wenn das nicht geht
+      wird aber zwischen der Werbung und Impressum umgebrochen", "Jeder muss die kleine Werbung ertragen"): "Professional support
+      for Quader: guided-traffic.com" left of the imprint in the main UI's bar, one line down to 560 px, below that the note
+      above the legal links, which never part (layout check `legal-apart`); always shown, the support token he will issue
+      later is recorded in R-UI-226 as intent only. The sign-in screen's bar takes the window's width. Approved after the
+      preview ("Support Hinweis freigegeben").
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
