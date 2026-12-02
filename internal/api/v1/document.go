@@ -70,6 +70,9 @@ type Operation struct {
 	// carries: the authentication stage reads no token, cookie or certificate on it (a status badge, R-API-087), so that another site's
 	// page that embeds it learns nothing of who views it. Only a public GET declares it.
 	CredentialsIgnored bool
+	// bodies are the bounds of the strings of the operation's request body per media type (R-API-017), which the body reader
+	// enforces; nil for an operation without a body of members.
+	bodies map[string]*stringBounds
 }
 
 // PartWiki is the value of x-quader-part for an operation that serves the wiki part of a repository (Q-API-260).
@@ -92,6 +95,9 @@ type Document struct {
 	// /api/v1/projects/{projectKey}/repositories/{repoKey}/content/ (R-API-025, Q-UI-106): in the document, left out of the generated
 	// interface (a path of several segments is no generated route) and decided by the files handler like /files/.
 	content map[string]Operation
+	// unbounded holds the document pointer of every string schema a request body reaches without a bound, with the first request
+	// that reaches it. The embedded document has none (TestR_API_017_every_request_string_is_bounded).
+	unbounded map[string]string
 }
 
 // httpMethods are the operation keys of a path item.
@@ -124,6 +130,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 		return nil, fmt.Errorf("openapi document: openapi is %q, want 3.1.x", v)
 	}
 	paths, _ := tree["paths"].(map[string]any)
+	bounds := newBoundsBuilder(tree)
 	var problems []error
 	for path, item := range paths {
 		methods, _ := item.(map[string]any)
@@ -181,7 +188,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 			o := Operation{
 				ID: id, Pattern: pattern, Permission: perm, Requirement: req, RecentAuth: recent, OwnerRights: ownerRights,
 				IfMatchRequired: op["x-quader-if-match"] == "required", CIAdmitted: admitted, MaintenanceAllowed: allowed,
-				BastionInterface: bastionVersion, Part: part, CredentialsIgnored: ignored,
+				BastionInterface: bastionVersion, Part: part, CredentialsIgnored: ignored, bodies: bounds.requestBodies(op, pattern),
 			}
 			if isFilesPattern(pattern) {
 				d.files[pattern] = o
@@ -195,6 +202,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 	if err := errors.Join(problems...); err != nil {
 		return nil, fmt.Errorf("openapi document: %w", err)
 	}
+	d.unbounded = bounds.unbounded
 	return d, nil
 }
 

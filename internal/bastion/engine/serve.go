@@ -272,11 +272,32 @@ func (e *engine) downloadEvent(q *rq, repo, sha string) {
 	}
 	ev := iface.DownloadEvent{
 		At: e.now(), TokenID: q.subject.TokenID, PrincipalID: q.subject.PrincipalID, ClientAddress: q.clientText,
-		Repository: repo, Path: q.r.URL.Path, SHA256: sha, UserAgent: q.r.UserAgent(), Replica: e.d.Replica,
+		Repository: repo, Path: q.r.URL.Path, SHA256: sha, UserAgent: clipText(q.r.UserAgent()), Replica: e.d.Replica,
 	}
 	if q.fam == familyLink {
 		// The link never leaves the Bastion: the event names the link by its ID and the route by the file's name (R-BAS-139).
 		ev.TokenID, ev.PrincipalID, ev.LinkID, ev.Path = "", "", q.subject.TokenID, linkDownloadPath(q.r)
 	}
+	ev.Path = clipText(ev.Path)
 	e.d.Downloads.Add(ev)
+}
+
+// maxEventText is the bound of the request path and the user agent of a download event in the interface's document (api-and-ui.md
+// R-API-017). A client's request line and header may be longer, and one longer value would have the whole batch refused, so the
+// Bastion clips them as the main installation's audit table does.
+const maxEventText = 4096
+
+// clipText cuts s to at most maxEventText characters, never inside one.
+func clipText(s string) string {
+	if len(s) <= maxEventText {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if n == maxEventText {
+			return s[:i]
+		}
+		n++
+	}
+	return s
 }

@@ -104,6 +104,9 @@ func readOptionalBody(w http.ResponseWriter, r *http.Request, limit int64) ([]by
 	if len(bytes.TrimSpace(b)) == 0 {
 		return nil, nil
 	}
+	if err := checkBodyBounds(r, b); err != nil {
+		return nil, err
+	}
 	return b, nil
 }
 

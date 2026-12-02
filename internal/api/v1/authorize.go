@@ -266,7 +266,7 @@ func (s *Server) authorize(pattern string, next http.Handler) http.Handler {
 				return
 			}
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withBodyBounds(r, op.bodies))
 	})
 }
 

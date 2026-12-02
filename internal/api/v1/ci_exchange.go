@@ -200,7 +200,28 @@ func decodeExchange(w http.ResponseWriter, r *http.Request, maxBytes int) (ci.Ex
 			values[k] = vs[0]
 		}
 	}
+	if err := exchangeBounds(r, values); err != nil {
+		return ci.ExchangeRequest{}, err
+	}
 	return exchangeRequestOf(values)
+}
+
+// exchangeBounds refuses a parameter longer than the document's bound for it (R-API-017), in the exchange's own error shape:
+// the token endpoint answers OAuth errors, not problems (R-API-009).
+func exchangeBounds(r *http.Request, values map[string]string) *ci.ExchangeError {
+	n := bodyBoundsFor(r)
+	if n == nil {
+		return nil
+	}
+	doc := make(map[string]any, len(values))
+	for k, v := range values {
+		doc[k] = v
+	}
+	fields := violations(n, doc)
+	if len(fields) == 0 {
+		return nil
+	}
+	return exRefuse(reason.MalformedRequest, "the parameter "+strconv.Quote(strings.TrimPrefix(fields[0].Pointer, "/"))+" has "+fields[0].Detail)
 }
 
 // exchangeRequestOf fills the request from the decoded parameters. A parameter without a value counts as

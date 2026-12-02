@@ -27038,6 +27038,7 @@ components:
       properties:
         provider:
           type: string
+          maxLength: 128
           description: A provider ID of `auth.oidc.providers`.
         subject:
           type: "null"
@@ -27048,11 +27049,14 @@ components:
       properties:
         username:
           type: string
+          maxLength: 128
           description: Matches `^[a-z0-9][a-z0-9._@+-]{0,127}$` and is not reserved (R-AUTH-007).
         email:
           type: [string, "null"]
+          maxLength: 254
         displayName:
           type: [string, "null"]
+          maxLength: 256
         external:
           type: boolean
           description: The user's own external flag (R-AUTH-044); absent is `false`.
@@ -27071,8 +27075,10 @@ components:
       properties:
         email:
           type: [string, "null"]
+          maxLength: 254
         displayName:
           type: [string, "null"]
+          maxLength: 256
         external:
           type: boolean
           description: The user's own external flag (R-AUTH-044); a change needs recent authentication.
@@ -27099,11 +27105,13 @@ components:
           maxItems: 100
           items:
             type: string
+            maxLength: 128
         remove:
           type: array
           maxItems: 100
           items:
             type: string
+            maxLength: 128
       example:
         add: [team-web]
         remove: [old]
@@ -27190,9 +27198,11 @@ components:
       properties:
         name:
           type: string
+          maxLength: 128
           description: Matches `^[a-z0-9][a-z0-9._-]{0,127}$`.
         description:
           type: string
+          maxLength: 1024
         autoJoin:
           type: boolean
         members:
@@ -27201,6 +27211,7 @@ components:
           description: Usernames and `sa:<name>`.
           items:
             type: string
+            maxLength: 128
       example:
         name: team-web
         description: Web team
@@ -27212,8 +27223,10 @@ components:
       properties:
         name:
           type: string
+          maxLength: 128
         description:
           type: string
+          maxLength: 1024
         autoJoin:
           type: boolean
         membersExternal:
@@ -27270,11 +27283,13 @@ components:
           maxItems: 1000
           items:
             type: string
+            maxLength: 128
         remove:
           type: array
           maxItems: 1000
           items:
             type: string
+            maxLength: 128
         source:
           type: string
           enum: [manual, auto]
@@ -27373,6 +27388,7 @@ components:
           description: On create, the references (`user:<name>`, `group:<name>`) that become the first Owners of the project in the transaction of the create (Q-AUTHZ-229); a reference that is no user or group answers `422 principal_not_allowed`, one that does not exist `404`. Ignored on replace.
           items:
             type: string
+            maxLength: 256
         members:
           type: integer
           readOnly: true
@@ -27398,6 +27414,7 @@ components:
           readOnly: true
         createdBy:
           type: string
+          maxLength: 256
           readOnly: true
         updatedAt:
           type: string
@@ -27405,6 +27422,7 @@ components:
           readOnly: true
         updatedBy:
           type: string
+          maxLength: 256
           readOnly: true
     ProjectList:
       type: object
@@ -27465,15 +27483,19 @@ components:
           $ref: "#/components/schemas/ProjectRole"
         project:
           type: string
+          maxLength: 32
           readOnly: true
         principal:
           type: string
+          maxLength: 256
           readOnly: true
         kind:
           type: string
+          maxLength: 32
           readOnly: true
         name:
           type: string
+          maxLength: 256
           readOnly: true
     MemberList:
       type: object
@@ -27560,30 +27582,30 @@ components:
       properties:
         name: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
         kind: {type: string, enum: [gitlab, github, generic], description: "`github` and `generic` answer `422 kind_not_available` in this release."}
-        issuer: {type: string, pattern: "^https://", description: "The expected `iss`, compared exactly."}
-        description: {type: string}
+        issuer: {type: string, pattern: "^https://", description: "The expected `iss`, compared exactly.", maxLength: 2048}
+        description: {type: string, maxLength: 1024}
         enabled: {type: boolean, default: true}
-        discoveryUrl: {type: [string, "null"], description: "`null`: `<issuer>/.well-known/openid-configuration`."}
-        jwksUri: {type: [string, "null"], description: "`null`: the `jwks_uri` of the discovery document."}
-        allowedAudiences: {type: array, minItems: 1, items: {type: string}, description: "Omitted on create: the base URL and `npm:<host name>`."}
+        discoveryUrl: {type: [string, "null"], description: "`null`: `<issuer>/.well-known/openid-configuration`.", maxLength: 2048}
+        jwksUri: {type: [string, "null"], description: "`null`: the `jwks_uri` of the discovery document.", maxLength: 2048}
+        allowedAudiences: {type: array, minItems: 1, items: {type: string, maxLength: 2048}, description: "Omitted on create: the base URL and `npm:<host name>`."}
         exclusiveAudience: {type: boolean, default: true}
         allowedAlgorithms: {type: array, items: {type: string, enum: [RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, EdDSA]}, default: [RS256]}
-        allowedTyp: {type: array, items: {type: string}, default: [JWT]}
+        allowedTyp: {type: array, items: {type: string, maxLength: 256}, default: [JWT]}
         allowMissingTyp: {type: boolean, default: true}
         clockSkewSeconds: {type: integer, minimum: 0, maximum: 300, default: 60}
-        requiredClaims: {type: array, items: {type: string}, description: "Omitted: the preset of the kind."}
+        requiredClaims: {type: array, items: {type: string, maxLength: 256}, description: "Omitted: the preset of the kind."}
         publicIssuer: {type: boolean, default: true}
-        pinClaims: {type: array, items: {type: string}, description: "Omitted: the immutable ID claims of the kind."}
+        pinClaims: {type: array, items: {type: string, maxLength: 256}, description: "Omitted: the immutable ID claims of the kind."}
         singleUseSubjectTokens: {type: boolean, description: "Omitted: `false` for `gitlab`."}
         maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47)."}
-        caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material."}
+        caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material.", maxLength: 1024}
         useOutboundProxy: {type: boolean, default: false}
         jobTokenFallback:
           type: object
           additionalProperties: false
           properties:
             enabled: {type: boolean, default: false, description: "`true` answers `422 job_token_fallback_not_available` in this release."}
-        source: {type: string, readOnly: true}
+        source: {type: string, readOnly: true, maxLength: 64}
         removedFromConfiguration: {type: boolean, readOnly: true}
         mappingCount: {type: integer, readOnly: true}
         keys: {$ref: "#/components/schemas/CiKeySummary"}
@@ -27658,7 +27680,7 @@ components:
         usable: {type: integer}
         ignored: {type: integer}
         fetchedAt: {type: [string, "null"], format: date-time}
-        lastError: {type: [string, "null"], description: "The failure class, the HTTP status and the host; never bytes of a response body."}
+        lastError: {type: [string, "null"], description: "The failure class, the HTTP status and the host; never bytes of a response body.", maxLength: 1024}
         lastErrorAt: {type: [string, "null"], format: date-time}
     CiKeyStatus:
       type: object
@@ -27693,11 +27715,11 @@ components:
         all: {type: array, items: {$ref: "#/components/schemas/CiCondition"}}
         any: {type: array, items: {$ref: "#/components/schemas/CiCondition"}}
         not: {$ref: "#/components/schemas/CiCondition"}
-        claim: {type: string, description: A top-level claim of the issuer's spelling.}
-        path: {type: array, items: {type: string}, description: Member names of a nested value; dots are never interpreted.}
-        equals: {description: "A string, number or boolean literal."}
-        in: {type: array, items: {}, description: "String, number or boolean literals."}
-        glob: {type: string}
+        claim: {type: string, description: A top-level claim of the issuer's spelling., maxLength: 256}
+        path: {type: array, items: {type: string, maxLength: 256}, description: Member names of a nested value; dots are never interpreted.}
+        equals: {description: "A string, number or boolean literal; a string has at most 1024 characters (`condition_invalid`)."}
+        in: {type: array, items: {}, description: "String, number or boolean literals; a string has at most 1024 characters (`condition_invalid`)."}
+        glob: {type: string, maxLength: 1024}
         regex: {type: string, maxLength: 512}
         present: {type: boolean}
         ignoreCase: {type: boolean}
@@ -27705,15 +27727,15 @@ components:
       type: object
       additionalProperties: false
       properties:
-        include: {type: array, items: {type: string}}
-        exclude: {type: array, items: {type: string}}
+        include: {type: array, items: {type: string, maxLength: 1024}}
+        exclude: {type: array, items: {type: string, maxLength: 1024}}
     CiInlineGrant:
       type: object
       description: One inline grant (R-CI-013); patterns may be templates (R-CI-014). Exactly one of `packages` or `paths`.
       additionalProperties: false
       required: [repositories, actions]
       properties:
-        repositories: {type: array, items: {type: string}}
+        repositories: {type: array, items: {type: string, maxLength: 256}}
         packages: {$ref: "#/components/schemas/CiPatternSet"}
         paths: {$ref: "#/components/schemas/CiPatternSet"}
         actions: {type: array, items: {type: string, enum: [read, annotate, deploy, overwrite, delete]}}
@@ -27726,8 +27748,8 @@ components:
       description: The grant specification of a mapping (R-CI-013). `manage` is never grantable.
       additionalProperties: false
       properties:
-        policies: {type: array, items: {type: string}}
-        groups: {type: array, items: {type: string}}
+        policies: {type: array, items: {type: string, maxLength: 128}}
+        groups: {type: array, items: {type: string, maxLength: 128}}
         inline: {type: array, items: {$ref: "#/components/schemas/CiInlineGrant"}}
     CiMappingInput:
       type: object
@@ -27736,7 +27758,7 @@ components:
       required: [name, priority, match, grants]
       properties:
         name: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
-        description: {type: string}
+        description: {type: string, maxLength: 1024}
         priority: {type: integer, minimum: 1, maximum: 1000000, description: Unique within the issuer's tier.}
         enabled: {type: boolean, default: true}
         subjectKinds: {type: array, items: {type: string, enum: [id_token]}, default: [id_token], description: "`job_token` is P2 (R-CI-022)."}
@@ -27749,11 +27771,11 @@ components:
           properties:
             crossProjectSource: {type: string, enum: [deny, read_only], default: deny}
             allowUnprotectedRefs: {type: boolean, default: false}
-        tier: {type: string, readOnly: true}
-        project: {type: string, readOnly: true}
-        issuer: {type: string, description: "Required to create a project mapping; the issuer routes take it from the path."}
+        tier: {type: string, readOnly: true, maxLength: 64}
+        project: {type: string, readOnly: true, maxLength: 32}
+        issuer: {type: string, description: "Required to create a project mapping; the issuer routes take it from the path.", maxLength: 64}
         version: {type: integer, format: int64, readOnly: true}
-        createdBy: {type: string, readOnly: true}
+        createdBy: {type: string, readOnly: true, maxLength: 256}
         createdAt: {type: string, format: date-time, readOnly: true}
         updatedAt: {type: string, format: date-time, readOnly: true}
         warnings: {type: array, readOnly: true, items: {$ref: "#/components/schemas/CiWarning"}}
@@ -27816,15 +27838,15 @@ components:
             - unprotected_refs_allowed
             - cross_project_read_only
             - scope_policy_grants_not_checked
-        pointer: {type: string}
+        pointer: {type: string, maxLength: 1024}
         names:
           type: array
-          items: {type: string}
+          items: {type: string, maxLength: 256}
           description: >-
             The claims or the scope items the sentence names: the issuer's pin claims (`unpinned_condition`), the claim
             (`mutable_user_claim`, `unguarded_template_claim`), the scope items no policy was read for
             (`scope_policy_grants_not_checked`); absent for the other codes.
-        detail: {type: string}
+        detail: {type: string, maxLength: 1024}
     CiEvaluateRequest:
       type: object
       description: A claim set, never a token (R-CI-019).
@@ -27833,7 +27855,7 @@ components:
       properties:
         subjectKind: {type: string, enum: [id_token], default: id_token}
         claims: {type: object, additionalProperties: true}
-        scope: {type: string, description: The `scope` request parameter of the exchange to narrow with.}
+        scope: {type: string, description: The `scope` request parameter of the exchange to narrow with., maxLength: 8192}
         now: {type: integer, format: int64, description: "Unix seconds; when set, `exp`, `nbf` and `iat` are checked against it."}
     CiLeafResult:
       type: object
@@ -27953,11 +27975,11 @@ components:
       additionalProperties: false
       required: [issuer]
       properties:
-        issuer: {type: string}
-        projectId: {type: string}
-        pipelineId: {type: string}
-        jobId: {type: string}
-        mapping: {type: string}
+        issuer: {type: string, maxLength: 64}
+        projectId: {type: string, maxLength: 256}
+        pipelineId: {type: string, maxLength: 256}
+        jobId: {type: string, maxLength: 256}
+        mapping: {type: string, maxLength: 128}
     CiRevokeResult:
       type: object
       additionalProperties: false
@@ -27973,15 +27995,15 @@ components:
       required: [grant_type, subject_token, subject_token_type]
       properties:
         grant_type: {type: string, enum: ["urn:ietf:params:oauth:grant-type:token-exchange"]}
-        subject_token: {type: string, description: The GitLab ID token. A credential; never logged.}
+        subject_token: {type: string, description: The GitLab ID token. A credential; never logged., maxLength: 65536}
         subject_token_type: {type: string, enum: ["urn:ietf:params:oauth:token-type:id_token", "urn:ietf:params:oauth:token-type:jwt"]}
         requested_token_type: {type: string, enum: ["urn:ietf:params:oauth:token-type:access_token"]}
-        scope: {type: string, description: "Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2)."}
-        audience: {type: string, description: Must equal the configured base URL.}
-        resource: {type: string, description: Must equal the configured base URL.}
-        actor_token: {type: string, description: Not supported; answers `actor_token_not_supported`.}
-        actor_token_type: {type: string}
-        ci_issuer: {type: string, description: Must match the issuer selected by `iss`.}
+        scope: {type: string, description: "Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2).", maxLength: 8192}
+        audience: {type: string, description: Must equal the configured base URL., maxLength: 2048}
+        resource: {type: string, description: Must equal the configured base URL., maxLength: 2048}
+        actor_token: {type: string, description: Not supported; answers `actor_token_not_supported`., maxLength: 65536}
+        actor_token_type: {type: string, maxLength: 256}
+        ci_issuer: {type: string, description: Must match the issuer selected by `iss`., maxLength: 64}
         ttl: {type: integer, format: int64, description: "Requested lifetime in whole seconds; a form body sends it as digits and a JSON body as a number or a string of digits; can only shorten, and one below `ci.token.min_ttl` answers `ttl_below_minimum` (R-CI-016, Q-CI-41)."}
     CiExchangeResponse:
       type: object
@@ -28114,9 +28136,11 @@ components:
       properties:
         name:
           type: string
+          maxLength: 63
           description: Matches `^[a-z0-9][a-z0-9-]{1,62}$`, unique within the project of the route (or among the instance-wide accounts).
         description:
           type: string
+          maxLength: 1024
       example:
         name: ci-bot
         description: Deploy jobs
@@ -28126,15 +28150,18 @@ components:
       properties:
         description:
           type: string
+          maxLength: 1024
     NewRepositoryServiceAccount:
       type: object
       required: [name]
       properties:
         name:
           type: string
+          maxLength: 63
           description: Matches `^[a-z0-9][a-z0-9-]{1,62}$`, unique among the accounts of the repository.
         description:
           type: string
+          maxLength: 1024
         actions:
           type: array
           description: The actions the account holds on the repository (R-AUTHZ-039); at least one; `[read]` when absent.
@@ -28153,6 +28180,7 @@ components:
       properties:
         description:
           type: string
+          maxLength: 1024
         actions:
           type: array
           items:
@@ -28279,6 +28307,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 63
           description: The system that uses the token, `^[a-z0-9][a-z0-9-]{0,62}$`; unique among the account's technical tokens and immutable.
         description:
           type: string
@@ -28368,10 +28397,12 @@ components:
           type: array
           items:
             type: string
+            maxLength: 1024
         exclude:
           type: array
           items:
             type: string
+            maxLength: 1024
     TokenScopeGrant:
       type: object
       required: [repositories, actions]
@@ -28380,6 +28411,7 @@ components:
           type: array
           items:
             type: string
+            maxLength: 256
         packages:
           $ref: "#/components/schemas/TokenScopePatterns"
         paths:
@@ -28409,6 +28441,7 @@ components:
           description: System capabilities (R-AUTHZ-010), from the closed list of R-AUTH-025.
           items:
             type: string
+            maxLength: 64
         endpoints:
           type: array
           description: |
@@ -28418,6 +28451,7 @@ components:
             everywhere else by its binding.
           items:
             type: string
+            maxLength: 20
       example:
         inherit: true
         admin: false
@@ -28454,6 +28488,7 @@ components:
           default: false
         owner:
           type: string
+          maxLength: 256
           description: Only the caller's own name is accepted; there is no impersonation (Q-AUTH-7).
       example:
         description: laptop npm
@@ -28626,6 +28661,7 @@ components:
       properties:
         token:
           type: string
+          maxLength: 4096
           description: The token value, `qdr_…`.
     RevokedToken:
       type: object
@@ -28963,12 +28999,15 @@ components:
       properties:
         locale:
           type: [string, "null"]
+          maxLength: 16
           description: "`en`, `de` or `null`."
         theme:
           type: [string, "null"]
+          maxLength: 16
           description: "`light`, `dark` or `null`."
         timeFormat:
           type: [string, "null"]
+          maxLength: 64
           description: "A value of `TimeFormat`, or `null` for the installation's default."
         keyboardShortcuts:
           type: [boolean, "null"]
@@ -28989,11 +29028,13 @@ components:
           maxItems: 256
           items:
             type: string
+            maxLength: 1024
         exclude:
           type: array
           maxItems: 256
           items:
             type: string
+            maxLength: 1024
     PolicyResources:
       type: object
       description: The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
@@ -29005,6 +29046,7 @@ components:
           maxItems: 256
           items:
             type: string
+            maxLength: 256
         packages:
           $ref: "#/components/schemas/PatternLists"
         paths:
@@ -29017,6 +29059,7 @@ components:
       properties:
         principal:
           type: string
+          maxLength: 256
           description: "`user:<name>`, `group:<name>`, `sa:<name>`, `sa:<project>/<name>` or `ci:<issuer>/<mapping>`."
           examples: ["group:team-web"]
         actions:
@@ -29024,6 +29067,7 @@ components:
           description: Actions or presets (`read`, `write`, `maintain`, `full`) on input; the expanded, alphabetical list of actions on output.
           items:
             type: string
+            maxLength: 64
     PermissionPolicyInput:
       type: object
       description: What a client writes. The read-only members of the representation (`inert`, `warnings`, `version`, `createdAt`, `createdBy`, `updatedAt`, `updatedBy`) are accepted and ignored, so a body obtained by GET can be sent back.
@@ -29041,6 +29085,7 @@ components:
           default: repository
         project:
           type: [string, "null"]
+          maxLength: 32
           readOnly: true
           description: The key of the project the policy belongs to, `null` for an instance-wide policy; the route decides, and a different value in a body answers `422`. A project policy selects repositories of its project only, by bare key (`422 repository_outside_project`), and grants to users, groups, instance-wide service accounts, CI mappings and the project's own service accounts (`422 principal_outside_project` for another's).
         resources:
@@ -29058,6 +29103,7 @@ components:
           readOnly: true
           items:
             type: string
+            maxLength: 1024
         version:
           type: integer
           format: int64
@@ -29068,6 +29114,7 @@ components:
           readOnly: true
         createdBy:
           type: string
+          maxLength: 256
           readOnly: true
         updatedAt:
           type: string
@@ -29075,6 +29122,7 @@ components:
           readOnly: true
         updatedBy:
           type: string
+          maxLength: 256
           readOnly: true
     PermissionPolicy:
       type: object
@@ -29294,11 +29342,14 @@ components:
       properties:
         repository:
           type: string
+          maxLength: 97
         package:
           type: string
+          maxLength: 1024
           description: The package name of an item, as the format spells it.
         path:
           type: string
+          maxLength: 4096
           description: The canonical path of an item inside the repository.
         action:
           type: string
@@ -29520,6 +29571,7 @@ components:
       properties:
         pattern:
           type: string
+          maxLength: 253
           description: A host name pattern of `remote.extraHosts` (R-REPO-024).
         sendCredentials:
           type: boolean
@@ -29581,6 +29633,7 @@ components:
       properties:
         format:
           type: string
+          maxLength: 64
           description: A format of `GET /api/v1/formats` with the remote class.
         displayName:
           type: string
@@ -30047,11 +30100,13 @@ components:
           type: array
           items:
             type: string
+            maxLength: 32
         repositories:
           type: array
           description: Qualified names, `<project>/<key>`.
           items:
             type: string
+            maxLength: 97
         truncated:
           type: boolean
           description: There are more than 100 of one of the lists.
@@ -30180,8 +30235,10 @@ components:
             - public_not_allowed_lowered
         pointer:
           type: string
+          maxLength: 1024
         detail:
           type: string
+          maxLength: 1024
     Repository:
       type: object
       description: |
@@ -30204,12 +30261,15 @@ components:
           description: Fixed at creation.
         format:
           type: string
+          maxLength: 64
           description: Fixed at creation; the names of `GET /api/v1/formats`.
         layout:
           type: string
+          maxLength: 64
           readOnly: true
         project:
           type: string
+          maxLength: 32
           readOnly: true
           description: |
             The key of the project the repository belongs to (Q-AUTHZ-206). Read on every answer; the path names the
@@ -30445,6 +30505,7 @@ components:
             every platform; left out, `linux/amd64` and `linux/arm64` (the owner, 2026-11-19).
           items:
             type: string
+            maxLength: 128
             pattern: "^[a-z0-9]+/[a-z0-9]+(?:/[a-z0-9]+)?$"
     RepositoryConsumerView:
       type: object
@@ -30854,11 +30915,13 @@ components:
           maxItems: 256
           items:
             type: string
+            maxLength: 256
         exclude:
           type: array
           maxItems: 256
           items:
             type: string
+            maxLength: 256
         range:
           type: [string, "null"]
           maxLength: 256
@@ -30881,6 +30944,7 @@ components:
           default: ""
         repository:
           type: string
+          maxLength: 97
           description: The key of the repository the rule exposes; the rule is stored by the repository's ID (Q-EP-8).
         enabled:
           type: boolean
@@ -30898,6 +30962,7 @@ components:
           $ref: "#/components/schemas/ExposurePatterns"
         endpoint:
           type: string
+          maxLength: 20
           readOnly: true
         inert:
           type: boolean
@@ -30909,6 +30974,7 @@ components:
           description: "`path_patterns_on_package_format`, `endpoint_not_in_rules_mode`."
           items:
             type: string
+            maxLength: 1024
         revision:
           type: integer
           format: int64
@@ -30919,6 +30985,7 @@ components:
           readOnly: true
         createdBy:
           type: [string, "null"]
+          maxLength: 256
           readOnly: true
         updatedAt:
           type: string
@@ -30926,6 +30993,7 @@ components:
           readOnly: true
         updatedBy:
           type: [string, "null"]
+          maxLength: 256
           readOnly: true
       example:
         name: acme-sdk
@@ -30954,8 +31022,10 @@ components:
       properties:
         repository:
           type: string
+          maxLength: 97
         package:
           type: string
+          maxLength: 1024
           description: The package to check; absent checks the repository.
         versions:
           type: array
@@ -30963,12 +31033,14 @@ components:
           description: Versions of the package. For a format with versions, an absent or empty list means the versions the repository stores of the package that the caller may read, newest first (Q-EP-61, Q-EP-62, Q-EP-63).
           items:
             type: string
+            maxLength: 256
         paths:
           type: array
           maxItems: 1000
           description: Paths to check, the dimension of generic repositories.
           items:
             type: string
+            maxLength: 4096
         rule:
           $ref: "#/components/schemas/ExposureRule"
     ExposureCheckVersion:
@@ -31259,6 +31331,7 @@ components:
       properties:
         version:
           type: string
+          maxLength: 256
           description: The version, required for npm and NuGet.
         message:
           type: string
@@ -31270,6 +31343,7 @@ components:
           description: NuGet only, at least one of `Legacy`, `CriticalBugs`, `Other`, each once.
           items:
             type: string
+            maxLength: 32
         alternatePackage:
           $ref: "#/components/schemas/PackageDeprecationAlternateInput"
     PackageDeprecationAlternateInput:
@@ -32452,6 +32526,7 @@ components:
           description: The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password.
         clientCertificate:
           type: [string, "null"]
+          maxLength: 128
           description: A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built.
         headers:
           type: array
@@ -32478,6 +32553,7 @@ components:
               default: default
             name:
               type: string
+              maxLength: 128
         connectTimeoutMs:
           type: integer
           minimum: 1000
@@ -32490,6 +32566,7 @@ components:
           default: 15000
         sourceNetwork:
           type: [string, "null"]
+          maxLength: 49
           description: |
             An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its
             own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a
@@ -32552,6 +32629,7 @@ components:
               maxItems: 20
               items:
                 type: string
+                maxLength: 255
         availability:
           type: object
           additionalProperties: false
@@ -32666,6 +32744,7 @@ components:
       properties:
         format:
           type: string
+          maxLength: 64
           description: The format of the repository the section is for; its defaults and probe resource apply.
         remote:
           $ref: "#/components/schemas/RemoteSettings"
@@ -32827,8 +32906,10 @@ components:
             Virtual members arrive with nested virtual repositories (R-REPO-018).
           items:
             type: string
+            maxLength: 97
         deployTarget:
           type: [string, "null"]
+          maxLength: 64
           description: The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only.
         mergedMetadataTtlSeconds:
           type: integer
@@ -32863,6 +32944,7 @@ components:
           type: array
           items:
             type: string
+            maxLength: 97
     RepositoryClaim:
       type: object
       required: [pattern, source, scope, createdAt]
@@ -33049,6 +33131,7 @@ components:
       properties:
         owner:
           type: string
+          maxLength: 256
           description: The owner identity to add.
     OwnedPackage:
       type: object
@@ -33717,6 +33800,7 @@ components:
           properties:
             name:
               type: string
+              maxLength: 128
             addresses:
               type: array
               readOnly: true
@@ -33724,6 +33808,7 @@ components:
                 The base URLs its deployments reported within the last 24 hours that are entries of `server.additional_base_urls`.
               items:
                 type: string
+                maxLength: 2048
             disabled:
               type: boolean
               readOnly: true
@@ -34043,13 +34128,16 @@ components:
       properties:
         credential:
           type: [string, "null"]
+          maxLength: 4096
           description: The token string the caller presented, or `null` for an anonymous caller.
         clientAddress:
           type: string
+          maxLength: 64
         repositories:
           type: array
           items:
             type: string
+            maxLength: 97
         packages:
           type: array
           description: >-
@@ -34064,9 +34152,11 @@ components:
       properties:
         repository:
           type: string
+          maxLength: 97
           example: web/docker
         package:
           type: string
+          maxLength: 512
           minLength: 1
           description: The package name, decoded, as the format's coordinates carry it; 1 to 512 bytes of UTF-8 without a control character.
           example: library/nginx
@@ -34217,10 +34307,10 @@ components:
                 required: [bucketStart, subject, credential, repository, rule, requests, refused, cachedBytes, uncachedBytes, upstreamRequests, limited, wouldLimit]
                 properties:
                   bucketStart: {type: string, format: date-time}
-                  subject: {type: string}
-                  credential: {type: string}
-                  repository: {type: string}
-                  rule: {type: string}
+                  subject: {type: string, maxLength: 512}
+                  credential: {type: string, maxLength: 128}
+                  repository: {type: string, maxLength: 97}
+                  rule: {type: string, maxLength: 256}
                   requests: {type: integer, format: int64, minimum: 0}
                   refused: {type: integer, format: int64, minimum: 0}
                   cachedBytes: {type: integer, format: int64, minimum: 0}
@@ -34236,8 +34326,8 @@ components:
                 required: [bucketStart, subjectKind, repository, subjects, requests, refused, cachedBytes, uncachedBytes, upstreamRequests]
                 properties:
                   bucketStart: {type: string, format: date-time}
-                  subjectKind: {type: string}
-                  repository: {type: string}
+                  subjectKind: {type: string, maxLength: 64}
+                  repository: {type: string, maxLength: 97}
                   subjects: {type: integer, format: int64, minimum: 0}
                   requests: {type: integer, format: int64, minimum: 0}
                   refused: {type: integer, format: int64, minimum: 0}
@@ -34250,7 +34340,7 @@ components:
           description: The sending replica's state (R-UI-240); at most 100 blocks, the newest.
           required: [replica, at, cache, throughput, limited, blocked, blocks, operation]
           properties:
-            replica: {type: string}
+            replica: {type: string, maxLength: 253}
             at: {type: string, format: date-time}
             operation:
               $ref: "#/components/schemas/BastionOperation"
@@ -34294,9 +34384,9 @@ components:
                 additionalProperties: false
                 required: [address, until, reason]
                 properties:
-                  address: {type: string, example: 203.0.113.0/24}
+                  address: {type: string, example: 203.0.113.0/24, maxLength: 49}
                   until: {type: string, format: date-time}
-                  reason: {type: string}
+                  reason: {type: string, maxLength: 256}
     BastionDownloadEvent:
       type: object
       additionalProperties: false
@@ -34313,17 +34403,22 @@ components:
           format: uuid
         clientAddress:
           type: string
+          maxLength: 64
         repository:
           type: string
+          maxLength: 97
         path:
           type: string
+          maxLength: 4096
         sha256:
           type: string
           pattern: "^[0-9a-f]{64}$"
         userAgent:
           type: string
+          maxLength: 4096
         replica:
           type: string
+          maxLength: 253
         linkId:
           type: string
           format: uuid
@@ -35475,6 +35570,7 @@ components:
       properties:
         repository:
           type: string
+          maxLength: 97
           description: "`<project>/<key>`: only the blobs an item of this repository holds."
     MalwareRescanResult:
       type: object
@@ -35665,6 +35761,7 @@ components:
           description: Per connection an https origin; null returns the connection to its endpoint.
           additionalProperties:
             type: [string, "null"]
+            maxLength: 2048
     DownloadLinkTestRequest:
       type: object
       additionalProperties: false
@@ -35672,9 +35769,11 @@ components:
       properties:
         connection:
           type: string
+          maxLength: 64
           description: The connection's id.
         publicAddress:
           type: string
+          maxLength: 2048
           description: The address as typed, saved or not; an https origin.
     DownloadLinkTest:
       type: object
@@ -36682,6 +36781,7 @@ components:
       properties:
         certificates:
           type: string
+          maxLength: 65536
           description: 1 to 16 PEM certificates - CA certificates, or a pinned end-entity certificate that is the signer itself.
         use:
           type: string
@@ -36692,14 +36792,14 @@ components:
           description: Attributes of the leaf's subject that must match exactly.
           additionalProperties: false
           properties:
-            O: {type: string}
-            OU: {type: string}
-            CN: {type: string}
-            C: {type: string}
+            O: {type: string, maxLength: 256}
+            OU: {type: string, maxLength: 256}
+            CN: {type: string, maxLength: 256}
+            C: {type: string, maxLength: 256}
         subjectAltNames:
           type: array
           description: RE2 patterns, anchored; one of the leaf's alternative names must match one.
-          items: {type: string}
+          items: {type: string, maxLength: 512}
     SignatureAnchorOpenpgp:
       type: object
       additionalProperties: false
@@ -36707,6 +36807,7 @@ components:
       properties:
         keys:
           type: string
+          maxLength: 262144
           description: 1 to 32 armored public certificates.
     SignatureAnchorPublicKeyEntry:
       type: object
@@ -36715,8 +36816,10 @@ components:
       properties:
         pem:
           type: string
+          maxLength: 16384
         keyid:
           type: string
+          maxLength: 64
           description: "npm's keyid, `SHA256:<base64>`."
         expires:
           type: string
@@ -36740,9 +36843,11 @@ components:
       properties:
         issuer:
           type: string
+          maxLength: 1024
           description: The OIDC issuer, exact, an HTTPS URL.
         identity:
           type: string
+          maxLength: 1024
         identityPattern:
           type: string
           maxLength: 512
@@ -39376,6 +39481,7 @@ components:
               description: Languages of `i18n/Translation-<language>` kept.
               items:
                 type: string
+                maxLength: 64
                 pattern: "^[a-z]{2,3}([_@][A-Za-z0-9]+)?$"
             sources:
               type: boolean
@@ -39952,10 +40058,10 @@ components:
         builtin: {type: boolean, readOnly: true}
         usedBy: {type: object, readOnly: true}
         version: {type: integer, readOnly: true}
-        createdAt: {type: string, readOnly: true}
-        createdBy: {type: [string, "null"], readOnly: true}
-        updatedAt: {type: string, readOnly: true}
-        updatedBy: {type: [string, "null"], readOnly: true}
+        createdAt: {type: string, readOnly: true, maxLength: 64}
+        createdBy: {type: [string, "null"], readOnly: true, maxLength: 256}
+        updatedAt: {type: string, readOnly: true, maxLength: 64}
+        updatedBy: {type: [string, "null"], readOnly: true, maxLength: 256}
     LimitProfileList:
       type: object
       required: [items, nextCursor]
@@ -39999,8 +40105,8 @@ components:
       required: [kind, user]
       properties:
         kind: {type: string, enum: [user]}
-        user: {type: string, description: The username.}
-        displayName: {type: string, readOnly: true}
+        user: {type: string, description: The username., maxLength: 128}
+        displayName: {type: string, readOnly: true, maxLength: 256}
         deleted: {type: boolean, readOnly: true}
     LimitWhoTechnicalToken:
       type: object
@@ -40008,31 +40114,31 @@ components:
       properties:
         kind: {type: string, enum: [technicalToken]}
         technicalToken: {type: string, format: uuid, description: The technical token's ID.}
-        name: {type: string, readOnly: true}
-        account: {type: string, readOnly: true, description: "The account's reference, `sa:web/partner`."}
+        name: {type: string, readOnly: true, maxLength: 63}
+        account: {type: string, readOnly: true, description: "The account's reference, `sa:web/partner`.", maxLength: 256}
         deleted: {type: boolean, readOnly: true}
     LimitWhoCIProject:
       type: object
       required: [kind, issuer, projectId]
       properties:
         kind: {type: string, enum: [ciProject]}
-        issuer: {type: string, description: The CI issuer's name.}
-        projectId: {type: string}
-        projectPath: {type: string, readOnly: true, description: The path the issuer's tokens named last; absent when none is known.}
+        issuer: {type: string, description: The CI issuer's name., maxLength: 64}
+        projectId: {type: string, maxLength: 256}
+        projectPath: {type: string, readOnly: true, description: The path the issuer's tokens named last; absent when none is known., maxLength: 1024}
         deleted: {type: boolean, readOnly: true}
     LimitWhoAddress:
       type: object
       required: [kind, prefix]
       properties:
         kind: {type: string, enum: [address]}
-        prefix: {type: string, description: "An address or a prefix, stored canonical."}
+        prefix: {type: string, description: "An address or a prefix, stored canonical.", maxLength: 49}
     LimitWhoGroup:
       type: object
       required: [kind, group]
       properties:
         kind: {type: string, enum: [group]}
-        group: {type: string, description: The group's name.}
-        displayName: {type: string, readOnly: true}
+        group: {type: string, description: The group's name., maxLength: 128}
+        displayName: {type: string, readOnly: true, maxLength: 256}
         deleted: {type: boolean, readOnly: true}
     LimitWhoEvery:
       type: object
@@ -40075,20 +40181,20 @@ components:
       description: A rule's write; `who` on create, immutable after (a different one on replace answers 409 `assignment_builtin`).
       properties:
         who: {$ref: "#/components/schemas/LimitWho"}
-        profile: {type: string}
+        profile: {type: string, maxLength: 64}
         overrides: {$ref: "#/components/schemas/LimitFigureOverrides"}
         note: {type: string, maxLength: 512}
-        id: {type: string, readOnly: true}
+        id: {type: string, readOnly: true, maxLength: 64}
         place: {type: object, readOnly: true}
         effective: {type: object, readOnly: true}
         clamped: {type: object, readOnly: true}
         capped: {type: boolean, readOnly: true}
         builtin: {type: boolean, readOnly: true}
         version: {type: integer, readOnly: true}
-        createdAt: {type: string, readOnly: true}
-        createdBy: {type: [string, "null"], readOnly: true}
-        updatedAt: {type: string, readOnly: true}
-        updatedBy: {type: [string, "null"], readOnly: true}
+        createdAt: {type: string, readOnly: true, maxLength: 64}
+        createdBy: {type: [string, "null"], readOnly: true, maxLength: 256}
+        updatedAt: {type: string, readOnly: true, maxLength: 64}
+        updatedBy: {type: [string, "null"], readOnly: true, maxLength: 256}
     LimitAssignmentList:
       type: object
       required: [items, nextCursor]
@@ -40119,10 +40225,10 @@ components:
       properties:
         anonymous: {$ref: "#/components/schemas/LimitCeiling"}
         signedIn: {$ref: "#/components/schemas/LimitCeiling"}
-        repository: {type: string, readOnly: true}
+        repository: {type: string, readOnly: true, maxLength: 97}
         version: {type: integer, readOnly: true}
-        updatedAt: {type: [string, "null"], readOnly: true}
-        updatedBy: {type: [string, "null"], readOnly: true}
+        updatedAt: {type: [string, "null"], readOnly: true, maxLength: 64}
+        updatedBy: {type: [string, "null"], readOnly: true, maxLength: 256}
     LimitMode:
       type: string
       enum: [audit, enforce]
@@ -40200,13 +40306,13 @@ components:
       type: object
       required: [profile]
       properties:
-        profile: {type: string}
+        profile: {type: string, maxLength: 64}
         overrides: {$ref: "#/components/schemas/LimitFigureOverrides"}
-        project: {type: string, readOnly: true}
+        project: {type: string, readOnly: true, maxLength: 32}
         effective: {type: object, readOnly: true}
         version: {type: integer, readOnly: true}
-        updatedAt: {type: string, readOnly: true}
-        updatedBy: {type: [string, "null"], readOnly: true}
+        updatedAt: {type: string, readOnly: true, maxLength: 64}
+        updatedBy: {type: [string, "null"], readOnly: true, maxLength: 256}
     UsageSubjectUser:
       type: object
       required: [kind, id, name, displayName, deleted]

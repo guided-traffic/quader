@@ -72,6 +72,13 @@ it reports, and so does the unknown-member walk. Without the bound, one anonymou
 held a frame and a pointer string per level, memory in proportion to the square of the body's length (Q-API-75;
 `TestR_API_017_BodyNesting` refuses that body with less than 1 MiB allocated).
 
+Every string member of a request body has a bound in the document, and a test fails on one without
+([request_bounds.go](../../internal/api/v1/request_bounds.go), R-API-017). The body reader refuses, for every operation before the
+handler decodes, a string of more than twice its bound: whatever a handler forgets to check, no free text, pattern or key reaches it
+longer than that. The exact bound is the handler's validation, which answers it with its own code beside the request's other
+violations. Query and path parameters are not part of this: they are bounded by the request line and the header limit
+(`server.max_header_bytes`), and a parameter's grammar is its handler's.
+
 ## Stored outcomes of idempotent requests
 
 `api_idempotency_keys` holds, for `api.idempotency_retention`, the status, a small set of headers and the JSON body of each

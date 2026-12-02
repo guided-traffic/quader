@@ -11761,9 +11761,9 @@ export interface components {
             claim?: string;
             /** @description Member names of a nested value; dots are never interpreted. */
             path?: string[];
-            /** @description A string, number or boolean literal. */
+            /** @description A string, number or boolean literal; a string has at most 1024 characters (`condition_invalid`). */
             equals?: unknown;
-            /** @description String, number or boolean literals. */
+            /** @description String, number or boolean literals; a string has at most 1024 characters (`condition_invalid`). */
             in?: unknown[];
             glob?: string;
             regex?: string;

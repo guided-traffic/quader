@@ -11848,12 +11848,12 @@ type CiCondition struct {
 	// Claim A top-level claim of the issuer's spelling.
 	Claim *string `json:"claim,omitempty"`
 
-	// Equals A string, number or boolean literal.
+	// Equals A string, number or boolean literal; a string has at most 1024 characters (`condition_invalid`).
 	Equals     interface{} `json:"equals,omitempty"`
 	Glob       *string     `json:"glob,omitempty"`
 	IgnoreCase *bool       `json:"ignoreCase,omitempty"`
 
-	// In String, number or boolean literals.
+	// In String, number or boolean literals; a string has at most 1024 characters (`condition_invalid`).
 	In *[]interface{} `json:"in,omitempty"`
 
 	// Not A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`

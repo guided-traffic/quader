@@ -996,6 +996,28 @@ Priority: **MVP** · Covers: quader-only
 - A JSON body nests objects and arrays at most 64 levels deep; a deeper one answers 400
   `malformed_request` with `errors[0].code` `depth` and the pointer of the container that went one
   level too deep (Q-API-75).
+- Every string member of a request body carries a bound in the document: `maxLength`, an `enum` or `const`, a `pattern` anchored at
+  both ends without an unbounded repetition, or a format of fixed length (`date-time`, `date`, `time`, `uuid`, `ipv4`, `ipv6`).
+  Lengths are characters. Two places apply it:
+
+  | Where | What it refuses | Answer |
+  |---|---|---|
+  | The handler's validation | a value over the bound, beside every other violation of the request (R-REPO-009) | its own code (`invalid_display_name`, `out_of_range`, `invalid_key`) |
+  | The body reader, for every operation before its handler decodes, from the table the document loads into at start-up (JSON, JSON Merge Patch, the CI exchange's form) | a value of more than twice its bound, at least 256 characters | 422 `validation_failed`, one entry per member at its pointer, code `too_long`, detail "at most <bound> characters" (at most 20); the CI exchange's OAuth error (R-API-009) |
+
+  The reader is the backstop: no member is bounded by the size of the body alone, whatever a handler leaves unchecked.
+
+  | Kind of member | Bound |
+  |---|---|
+  | A name or key with a grammar | the grammar's longest: a project key 32, a repository key 64, a qualified repository name 97, a user or group name 128, an account or technical token name 63 |
+  | A label: a display name, a subject attribute, a claim name, a reason | 256 |
+  | A description, a warning's detail | 1,024 |
+  | A pattern of packages or paths, a glob | 1,024 |
+  | A URL | 2,048 |
+  | A path in a repository | 4,096 |
+  | Key material | the material's own bound: a CA bundle 64 KiB, OpenPGP certificates 256 KiB, one PEM key 16 KiB, a CI subject token 64 KiB |
+
+  `TestR_API_017_every_request_string_is_bounded` walks every request body of the document and fails on a string member without one.
 - A synchronous `/api/v1/` handler MUST finish within 30 seconds; work that can take longer is a
   job (R-API-015). Server-wide timeouts are owned by [architecture.md](architecture.md). The bound
   is far below the `web` shutdown timeout the chart derives from the grace period (110 s with the
@@ -1027,6 +1049,9 @@ Acceptance criteria:
 - `curl -sD - -o /dev/null -H "Authorization: Bearer $QUADER_TOKEN" "$QUADER_URL/api/v1/auth/whoami"`
   shows the four security headers and `X-Request-Id`.
 - A 2 MiB JSON body answers 413 `payload_too_large`.
+- A trust anchor whose `ca.subject.CN` has 513 characters (twice its bound of 256, and one) is refused by the body reader: 422
+  `validation_failed` with `errors[0]` at `/ca/subject/CN`, code `too_long`
+  (`TestR_API_017_a_string_over_its_bound_answers_422_at_its_pointer`).
 
 ### R-API-018 · Cross-origin access
 Priority: **MVP** · Covers: quader-only
