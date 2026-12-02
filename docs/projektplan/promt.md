@@ -1266,6 +1266,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   **his answer: "a".** For a name that carries a tombstone, a blob is served only while a manifest of that name that is not withheld names
   it; each replica keeps the set of names with a tombstone in memory, refreshed through the change log, so every other name's blob route
   pays nothing. Building; no screen changes.
+  **D10 (H-499) presented** (re-checked: npm's default audit mode `local` answers through remote and virtual repositories too, so the
+  gap is live under the default; both the npm audit and NuGet's documents know their repository); **his answer: "a".** A name is internal
+  for an audit only when a local repository reachable through the audited repository (itself, or a member of the virtual one) claims it;
+  through a remote, or a virtual repository without the claiming member, the public advisories apply. npm and NuGet, and every format
+  that adds a client audit, through the shared claim rule. Building; no screen changes.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
