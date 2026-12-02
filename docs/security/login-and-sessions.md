@@ -103,7 +103,9 @@ lock or a rotation reaches every replica.
   [store.go](../../internal/auth/session/store.go)); `quader migrate` ends and withdraws them and deletes the provider's
   `oidc:<provider>` memberships in one transaction with the change of the area `auth` (`endRemovedLoginProviders` in
   [migrate_declared.go](../../internal/app/migrate_declared.go)). Its personal tokens lose those groups' rights with it. A replica
-  refuses but never ends, so the older replicas of a rolling update that adds a provider cannot end its sessions.
+  refuses but never ends, so the older replicas of a rolling update that adds a provider cannot end its sessions. What an older
+  replica syncs during the rollout that removes a provider stays until the next migration
+  ([H-2521](#h-2521--a-sign-in-through-an-older-replica-during-the-rollout-that-removes-a-provider-keeps-its-synchronized-groups)).
 - **The cookie of an ended session** ([stage.go](../../internal/auth/stage.go), `endedSessionAnswer`, Q-AUTH-410 to Q-AUTH-414):
   the browser keeps the `HttpOnly` cookie after a session ends without a sign-out, and every route that accepts it answers
   `401 session_expired`, never as a request without a credential. Only `GET`/`HEAD /api/v1/auth/whoami`, which the UI asks at
@@ -278,3 +280,15 @@ choose or change their usernames, or at a public issuer with `jit: false`, which
 ([login.go](../../internal/config/login.go) refuses only `jit: true` without it). Low where only the provider's administrators assign
 usernames. A repair has to decide what a pending link is bound to besides the name (the subject when the administrator knows it, a verified
 address the administrator entered), and whether a public issuer may run with pending links as its only gate.
+
+### H-2521 · A sign-in through an older replica during the rollout that removes a provider keeps its synchronized groups
+
+Stage: `endRemovedLoginProviders` in [migrate_declared.go](../../internal/app/migrate_declared.go) runs in `quader migrate`, the chart's
+`pre-install,pre-upgrade` hook ([migrate.yaml](../../deploy/helm/quader/templates/migrate.yaml)), before the replicas roll. Subject: the
+older replicas of that rollout, which still list the provider. Who can use it: a user of the removed provider who signs in while an older
+replica still serves; that replica syncs the user's `oidc:<provider>` group memberships again after the migration deleted them. The
+session itself ends at the rollout (a newer replica refuses a session of an unlisted provider, `unlisted` in
+[store.go](../../internal/auth/session/store.go)), but the memberships stay until the next `quader migrate`, and the user's personal
+tokens keep those groups' rights. Live only in the minutes of a rollout that removes a provider, and only for a user the provider still
+signs in; nothing of it reaches an installation that disables the provider at the provider first. A repair has to make the replicas'
+sync refuse a provider the stored configuration no longer lists, or run the removal again once the last older replica is gone.
