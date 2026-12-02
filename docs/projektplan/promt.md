@@ -1148,6 +1148,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       token sometimes already ended in; the case now always changes the letter. On the merged tree: the gates and the
       integration areas `ansibleremote`, `importer`, `login`, `proxy`.
     - The session's sign-in ended at 23:40 and two builders with it; work went on at 04:55.
+    - Red by the development agent's bundle (`4a63d9682`, the unit job): the new linear-time test of the Ansible converters
+      held a bound of 100 ms that the job's race detector exceeded (140 ms for the same linear work). The test now compares a
+      quarter of the input with the whole: linear work takes about 4 times as long, quadratic 16; against the old converters
+      it failed at 16 to 21, against the repaired ones it passes at about 4, with and without the race detector.
+    - 11, the OCI mirror plan read a child once per entry naming it: a set by digest reads it once per tag.
+    - 12, a remote fill stored and served the upstream's Content-Type without comparing it with the manifest's own type: a
+      mismatch is refused, as at a push. Integration areas `ociremote`, `ocivirtual`, `mirror` run on the merged tree.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
