@@ -1277,6 +1277,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   npm already breaks his rule today (`npm.serveRemovedVersions: false` by default, the documents leave a removed version out), and so
   does the engine for every other format: a package whose document the upstream answers 404 or 410 is marked gone and its cached files
   are no longer served (`packageGone` in `Engine.Cached`, `internal/proxy/artifact.go:293`, R-REPO-029). D11 re-cut and presented again.
+  **His answer: "A, und wehe ich bekomme so ein KACK Frage nochmal die meine Zeit verschwendet".** Every format: what the cache holds
+  stays served and listed when the upstream deletes the version or the whole package; npm keeps a removed version in the served
+  document and `npm.serveRemovedVersions` goes; the gone rule answers 404 only for what is not cached. Dangerous content stays the
+  malware gate's and the vulnerability block's. Building. **For the series:** a question whose answer follows from the product's purpose
+  or a rule he already gave is not presented; the development agent decides it, records it here and names it in one line.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
