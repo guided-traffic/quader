@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The reference matcher below is the allocating implementation the decision
@@ -196,4 +197,54 @@ func FuzzPatternMatch(f *testing.F) {
 			}
 		}
 	})
+}
+
+// TestR_AUTHZ_015_PatternMatchGrowsLinearlyWithTheInput holds the matcher to time linear in the input for a fixed pattern: the
+// longest pattern the rules admit (1,024 characters) of the worst shape, a run of stars each followed by a literal and a last literal
+// the input never holds, against inputs that hold the literals everywhere. A backtracking matcher takes time exponential in the stars,
+// one that scans the input again per segment time quadratic in it. Only the growth is asserted, never a time: the same match on an
+// input four times as long takes less than ten times as long (four expected, sixteen for a quadratic matcher). Each figure is the
+// fastest of seven runs, so a pause of the machine does not count. Under 0.1 s, 1.5 s under the race detector, inputs of 2 KiB at most.
+func TestR_AUTHZ_015_PatternMatchGrowsLinearlyWithTheInput(t *testing.T) {
+	stars := strings.Repeat("*a", 509) + "*b"
+	cases := []struct {
+		subject PatternSubject
+		pattern string
+		input   func(n int) string
+	}{
+		{SubjectPath, "**/" + stars, func(n int) string { return strings.Repeat("aaaaaaa/", n/8) + "aaaaaaa" }},
+		{SubjectPath, "**/" + stars, func(n int) string { return strings.Repeat("a", n) }},
+		{SubjectName, stars, func(n int) string { return strings.Repeat("a", n) }},
+	}
+	for _, c := range cases {
+		if len(c.pattern) > 1024 {
+			t.Fatalf("the pattern holds %d characters, more than the rules admit", len(c.pattern))
+		}
+		p, err := CompilePattern(c.subject, c.pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// fastest times k matches of in, seven times, and keeps the fastest
+		fastest := func(in string, k int) time.Duration {
+			best := time.Duration(1 << 62)
+			for range 7 {
+				start := time.Now()
+				for range k {
+					if p.Match(in) {
+						t.Fatalf("%v: the pattern matched an input without its last literal", c.subject)
+					}
+				}
+				best = min(best, time.Since(start))
+			}
+			return best
+		}
+		short, long := c.input(1<<9), c.input(4<<9)
+		// as many matches per run as make the short input's run last 200 µs, so a figure is far above the clock's resolution
+		k := int(200*time.Microsecond/max(fastest(short, 1), time.Microsecond)) + 1
+		ts, tl := fastest(short, k), fastest(long, k)
+		t.Logf("%v, %d characters: %s; %d characters: %s", c.subject, len(short), ts, len(long), tl)
+		if tl > 10*ts {
+			t.Errorf("%v: four times the input takes %.1f times as long, want linear growth", c.subject, float64(tl)/float64(ts))
+		}
+	}
 }
