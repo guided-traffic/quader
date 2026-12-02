@@ -777,7 +777,8 @@ JSON member that appears twice or is not a string. A parameter the exchange does
 section). A parameter sent without a value counts as omitted
 ([RFC 6749 §3.1](https://www.rfc-editor.org/rfc/rfc6749#section-3.1)), so an empty `subject_token` is a missing
 required parameter, 400 [`malformed_request`] ([Q-CI-41](#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters)).
-A body larger than `ci.exchange.max_body_bytes` answers 400 [`malformed_request`].
+A body larger than `ci.exchange.max_body_bytes` answers 400 [`malformed_request`] once that many bytes are read, before anything
+parses it (`TestR_CI_007_TheBodyOfAnExchange`: a body of 1 GiB is refused after 1,025 bytes).
 
 | Parameter | Required | Accepted values |
 |---|---|---|

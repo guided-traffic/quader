@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -57,12 +58,40 @@ func TestR_CI_007_TheBodyOfAnExchange(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-CI-007 an unauthenticated body of 1 GiB is refused after the limit's bytes, before anything parses it", func(t *testing.T) {
+		body := &countingReader{left: 1 << 30}
+		r := httptest.NewRequest("POST", ExchangePath, body)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		_, ee := decodeExchange(httptest.NewRecorder(), r, 1024)
+		if ee == nil || ee.Reason != reason.MalformedRequest || !strings.Contains(ee.Description, "larger than") {
+			t.Fatalf("refusal %+v, want malformed_request for the size", ee)
+		}
+		if body.read > 1025 {
+			t.Fatalf("%d bytes read of a body whose limit is 1,024", body.read)
+		}
+	})
 	t.Run("R-CI-008 an unknown member is ignored and never quoted", func(t *testing.T) {
 		_, _, _, err := decode("application/json", `{"eyJhbGciOiJSUzI1NiJ9":5,"grant_type":"g"}`, 1024)
 		if err != "" {
 			t.Errorf("an unknown member is refused: %q", err)
 		}
 	})
+}
+
+// countingReader is a body of left bytes of a form value that is made as it is read, and counts what was read.
+type countingReader struct{ left, read int64 }
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	if c.left == 0 {
+		return 0, io.EOF
+	}
+	n := min(int64(len(p)), c.left)
+	for i := range n {
+		p[i] = 'a'
+	}
+	c.left -= n
+	c.read += n
+	return int(n), nil
 }
 
 // R-CI-021: the exchange spends its own limiters, never the general API rate limit.

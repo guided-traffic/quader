@@ -3,6 +3,7 @@ package registrytoken
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -222,6 +223,28 @@ func TestRegistryTokenClaimsRules(t *testing.T) {
 		}
 		if _, err := short.Verify(tok, "default", t0); err != nil {
 			t.Fatalf("a token issued by a replica whose clock runs 30 s ahead: %v", err)
+		}
+	})
+	t.Run("H-579 a token the ring signed without an issue time is refused: its issue time is the epoch, and its span passes the longest lifetime", func(t *testing.T) {
+		var claims map[string]any
+		tok := forge(t, s, patClaims())
+		payload, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(tok[:strings.LastIndex(tok, ".")], Prefix))
+		if err != nil {
+			t.Fatal(err)
+		}
+		head := payload[:len(payloadV1+":k1:")]
+		if err := json.Unmarshal(payload[len(head):], &claims); err != nil || claims["iat"] == nil {
+			t.Fatalf("the forged claims: %v %v", claims, err)
+		}
+		delete(claims, "iat")
+		body, err := json.Marshal(claims)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, key := s.keys.Active()
+		signed := Prefix + b64(append(head, body...))
+		if _, err := s.Verify(signed+"."+b64(mac(key, signed)), "default", t0.Add(time.Second)); !errors.Is(err, ErrMalformed) {
+			t.Fatalf("a MAC-valid token without iat: %v, want malformed", err)
 		}
 	})
 	t.Run("the lifetime of a signer lies between 1 s and 1 h", func(t *testing.T) {
