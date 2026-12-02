@@ -12,6 +12,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
@@ -19,7 +20,7 @@ import (
 // maxGroupValues is how many values of the group claim are read (R-AUTH-008).
 const maxGroupValues = 1000
 
-// maxDisplayName bounds the display name (R-AUTH-007).
+// maxDisplayName bounds the display name (R-AUTH-007), counted after its bidirectional controls are taken out.
 const maxDisplayName = 256
 
 // Reasons a group claim is unusable (R-AUTH-008).
@@ -86,7 +87,9 @@ func (p *Provider) mapClaims(v validated, userinfo claims, breakGlass string) (m
 	m.claims.EmailVerified = emailVerified(v.claims, userinfo)
 	if d, ok := merged(v.claims, userinfo, cfg.Claims.DisplayName); ok {
 		s, _ := d.(string)
-		m.claims.DisplayName = truncateRunes(s, maxDisplayName)
+		// A login is not refused for its display name; the bidirectional controls, which would show the person under a name in another
+		// order than its characters spell, are taken out (R-AUTH-007).
+		m.claims.DisplayName = truncateRunes(bidi.Strip(s), maxDisplayName)
 	}
 
 	groups, missing := readGroups(v.claims, userinfo, cfg.Claims.Groups)

@@ -92,7 +92,7 @@ implicitly from the paths of deployed files or explicitly (R-STOR-007).
 - A canonical path is what `repository.CleanPath` returns for the request path (R-ARCH-005): the
   percent-escapes are decoded exactly once, the segments are separated by `/`, and the result has
   no leading slash. A request path with an empty segment, a `.` or `..` segment, a NUL, a backslash
-  or any control character (U+0000 to U+001F, U+007F) after decoding answers 400 `invalid_path`
+  any control character (U+0000 to U+001F, U+007F) or a bidirectional control (R-ARCH-005) after decoding answers 400 `invalid_path`
   before authorization runs. A trailing `/` is not part of the path: it marks a folder (R-STOR-007,
   R-STOR-017) and `CleanPath` reports it separately.
 - Further limits of the generic format: a canonical path is at most 4096 bytes and a segment at most

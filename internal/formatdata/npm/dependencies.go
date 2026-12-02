@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 )
@@ -51,10 +52,10 @@ func Dependencies(manifest []byte) []dependents.Dependency {
 }
 
 // validName is the lookup rule of an npm name (R-NPM-002, the edge's name.Parse, which this domain package may not import): at most one
-// "/", which then separates a scope starting with "@" from the name; no empty, "." or ".." segment; no control character, backslash or
-// "%"; valid UTF-8; at most 512 bytes. Case is kept.
+// "/", which then separates a scope starting with "@" from the name; no empty, "." or ".." segment; no control character, bidirectional
+// control, backslash or "%"; valid UTF-8; at most 512 bytes. Case is kept.
 func validName(s string) bool {
-	if s == "" || len(s) > 512 || !utf8.ValidString(s) || strings.ContainsAny(s, "\\%") {
+	if s == "" || len(s) > 512 || !utf8.ValidString(s) || strings.ContainsAny(s, "\\%") || bidi.Contains(s) {
 		return false
 	}
 	for _, r := range s {

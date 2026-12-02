@@ -53,6 +53,7 @@ func TestR_REPO_076_TheListIsRefusedAtThePointerOfEachProblem(t *testing.T) {
 			[]RegistryPreset{{Format: "generic", DisplayName: "x", URL: "https://x.example/"}}, "/presets/0/format", errs.CodeUnsupportedClass,
 		},
 		"an empty name":      {[]RegistryPreset{{Format: "twopreset", DisplayName: "  ", URL: "https://x.example/"}}, "/presets/0/displayName", codeInvalidValue},
+		"a reordered name":   {[]RegistryPreset{{Format: "twopreset", DisplayName: "Mirror \u202erorrim", URL: "https://x.example/"}}, "/presets/0/displayName", codeInvalidValue},
 		"a name too long":    {[]RegistryPreset{{Format: "twopreset", DisplayName: strings.Repeat("n", 65), URL: "https://x.example/"}}, "/presets/0/displayName", codeInvalidValue},
 		"a URL with a user":  {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://u:p@x.example/"}}, "/presets/0/url", codeInvalidUpstreamURL},
 		"a relative URL":     {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "registry.example"}}, "/presets/0/url", codeInvalidUpstreamURL},

@@ -205,7 +205,7 @@ The tables below are the storage core. Other pages add tables and columns throug
 
 Path rules enforced on every write (protocol plug-ins may be stricter): valid UTF-8 in Unicode
 NFC; at most 1,024 bytes; segments separated by `/`, each 1–255 bytes; no empty, `.` or `..`
-segment; no control characters (U+0000–U+001F, U+007F) and no backslash. Violations answer `400`.
+segment; no control characters (U+0000–U+001F, U+007F), no bidirectional control ([architecture.md](architecture.md) R-ARCH-005) and no backslash. Violations answer `400`.
 
 <details>
 <summary>DDL sketch: core storage tables</summary>

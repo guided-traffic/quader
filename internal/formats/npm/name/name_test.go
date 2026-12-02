@@ -56,6 +56,8 @@ func TestParseEscaped(t *testing.T) {
 		{"invalid escape", "a%zzb", ""},
 		{"control character", "a%0ab", ""},
 		{"DEL", "a%7fb", ""},
+		{"right-to-left override", "invoice%E2%80%AEfdp", ""},
+		{"literal isolate", "a\u2067b", ""},
 		{"invalid UTF-8", "a%ffb", ""},
 		{"protocol operation prefix", "-", ""},
 		{"too long", strings.Repeat("a", MaxLookupLength+1), ""},

@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestMapFill is the table of docs/developer/mirror.md "What the host maps": which error of the engine's fill is a permanent
@@ -107,4 +109,17 @@ func TestMirrorHostReady(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// R-ARCH-005, R-REPO-065: a path a pass takes from the upstream's index is held to the rules of a client's path before anything is
+// asked; one with a traversal or a bidirectional control is refused as not admitted. Microseconds, no data.
+func TestR_ARCH_005_AMirrorPathKeepsTheRulesOfAClientsPath(t *testing.T) {
+	m := &MirrorHost{}
+	for _, p := range []string{"pool/main/a/invoice\u202efdp.deb", "pool/../secret", "pool/a\u2067b.deb", ""} {
+		var r *mirror.RefusedError
+		if _, err := m.fillPath(context.Background(), repository.Repository{}, mirror.Pass{}, formats.Path{Path: p}); !errors.As(err, &r) ||
+			r.Reason != mirror.RefusedPatterns {
+			t.Errorf("fill of %q: %v, want a refusal as not admitted", p, err)
+		}
+	}
 }

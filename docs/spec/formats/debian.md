@@ -1751,8 +1751,9 @@ format reads it through `internal/formats/untrusted` with these bounds, which on
   cannot hold a blank line (which would start a new paragraph), a computed field (`Filename`, `Size`, the digests) is never taken
   from the input, and field names follow R-DEB-007. A virtual merge validates each remote paragraph the same way and leaves one that
   fails out, counted.
-- Paths in an upstream's `Filename` that are absolute, hold `..` or a backslash are skipped by the parse (R-DEB-023), so a remote
-  never fills a path outside its repository.
+- Paths in an upstream's `Filename` that are absolute, hold `..`, a backslash, a control character or a bidirectional control are
+  skipped by the parse (R-DEB-023, [architecture.md](../architecture.md) R-ARCH-005), so a remote never fills a path outside its
+  repository or one that lists in another order than its characters have.
 - The conformance kit's crafted inputs (R-ARCH-010) gain a `.deb` whose control archive expands to 10 GiB, a control file with
   100,000 fields, an `ar` archive with a duplicate `control.tar.gz`, and an `InRelease` with 200 signatures; each is refused within
   5 s with 413 or 422.

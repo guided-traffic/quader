@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -80,6 +81,8 @@ func checkRegistryPreset(cat *catalog.Registry, v *validation, at string, p Regi
 	p.DisplayName = strings.TrimSpace(p.DisplayName)
 	if n := utf8.RuneCountInString(p.DisplayName); n == 0 || n > maxPresetName {
 		v.add(at+"/displayName", codeInvalidValue, fmt.Sprintf("1 to %d characters", maxPresetName))
+	} else if bidi.Contains(p.DisplayName) {
+		v.add(at+"/displayName", codeInvalidValue, "no bidirectional control, which would show the label in another order than its characters have")
 	}
 	if norm, why := NormalizeUpstreamURL(strings.TrimSpace(p.URL)); why != "" {
 		v.add(at+"/url", codeInvalidUpstreamURL, why)

@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
@@ -237,11 +238,16 @@ const (
 
 // checkDescription refuses a description of more than 1024 characters, and an empty one except for a token the server makes for a
 // purpose of its own, which has none: the token of an upload from the screen and the tokens of the npm web login and of the device
-// login, which the screen words from created_via (R-UI-214, Q-UI-1653).
+// login, which the screen words from created_via (R-UI-214, Q-UI-1653). The description is what a token list names the token by, so it
+// holds no bidirectional control, which would show it in another order than its characters have (R-AUTH-022).
 func checkDescription(r CreateRequest) error {
 	n := utf8.RuneCountInString(r.Description)
 	if (n < 1 && r.Via != ViaUpload && r.Via != ViaNpmWebLogin && r.Via != ViaDeviceLogin) || n > 1024 {
 		return errs.E(errs.Invalid, errs.CodeDescriptionRequired, "A description of 1 to 1024 characters is required.")
+	}
+	if bidi.Contains(r.Description) {
+		return errs.E(errs.Invalid, errs.CodeValidation, "The description holds a bidirectional control, which shows it in another order than its characters have.",
+			errs.WithFields(errs.FieldError{Pointer: "/description", Code: "invalid_value", Detail: "no bidirectional control"}))
 	}
 	return nil
 }

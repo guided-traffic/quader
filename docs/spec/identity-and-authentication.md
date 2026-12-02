@@ -614,7 +614,8 @@ it.
 
 **Every login.** On each login Quader:
 
-- updates email, `email_verified` and display name from the claims;
+- updates email, `email_verified` and display name from the claims; the display name loses its bidirectional controls
+  ([architecture.md](architecture.md) R-ARCH-005) and is cut to 256 characters;
 - renames the user to a changed mapped username if `sync_username` is true and the new name is
   free; otherwise it keeps the old name and emits `user.rename_conflict`. A user that `authz.role_bindings` binds
   ([authorization.md](authorization.md) R-AUTHZ-010) keeps the name the values file declares, and the event carries the reason
@@ -1430,7 +1431,7 @@ three switches; the table fixes the behavior that replaces each:
 |---|---|
 | UI access disabled | No per-user switch. Every human user has UI access. API-only automation uses a service account (R-AUTH-020), which has no login, session or UI access. |
 | Internal password disabled | Not applicable: no user has an internal password, so there is nothing to fall back to. |
-| Profile updatable | No per-user switch. Users cannot edit their profile data in Quader: email and display name come from the IdP and are overwritten at every login (R-AUTH-007). An administrator can correct them through `PATCH /api/v1/users/{username}` until the next login. |
+| Profile updatable | No per-user switch. Users cannot edit their profile data in Quader: email and display name come from the IdP and are overwritten at every login (R-AUTH-007). An administrator can correct them through `PATCH /api/v1/users/{username}` until the next login; a display name with a bidirectional control (R-ARCH-005) answers 400. |
 | Password change (the catalog's open point under "profile updatable") | Not applicable: users have no password to change. The only password, the break-glass password, changes only by rotating its Kubernetes Secret (R-AUTH-014). No API changes it. |
 
 **Disable.** `POST /api/v1/users/{username}/disable` does the following:
@@ -2071,7 +2072,8 @@ matched by the scanner pattern above. Consequences for the Quader tokens:
 
 **Attributes.** Every token carries the attributes of TOK-002, adapted:
 
-- ID (UUIDv7), type, owner principal, description: what the token's creator wrote; a token the server makes for a purpose of its own
+- ID (UUIDv7), type, owner principal, description: what the token's creator wrote, the name the token lists show, without a
+  bidirectional control ([architecture.md](architecture.md) R-ARCH-005, 400 `validation_failed`); a token the server makes for a purpose of its own
   has none, and the screen words it from `createdVia` (the token of an upload from the screen, `upload`; a Bastion's declared token,
   `configuration`; the token of the npm web login, `npm-web-login`, and of the device login, `device-login`, with its creation time),
   as the server stores no phrase it makes up

@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -519,7 +520,8 @@ func decompress(file string, body []byte) (io.Reader, error) {
 }
 
 // cleanFilename admits the Filename of an entry: relative to the archive root, without an empty, "." or ".." segment after a leading
-// "./", and without a control character (R-DEB-034).
+// "./", and without a control character (R-DEB-034) or a bidirectional control, which would list the file in another order than its
+// name has and which no client's path may hold (R-ARCH-005).
 func cleanFilename(f string) (string, bool) {
 	f = strings.TrimPrefix(f, "./")
 	if f == "" || strings.HasPrefix(f, "/") || len(f) > 1024 {
@@ -531,7 +533,7 @@ func cleanFilename(f string) (string, bool) {
 		}
 	}
 	for _, r := range f {
-		if r < 0x20 || r == 0x7f {
+		if r < 0x20 || r == 0x7f || bidi.IsControl(r) {
 			return "", false
 		}
 	}

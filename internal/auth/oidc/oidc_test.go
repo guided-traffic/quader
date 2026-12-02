@@ -122,6 +122,13 @@ func TestR_AUTH_007_ClaimMapping(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-007 the display name loses its bidirectional controls and keeps its joiners", func(t *testing.T) {
+		m, lerr := p.mapClaims(base(func(c claims) { c[p.cfg.Claims.DisplayName] = "Alice \u202eecilA 👩\u200d💻" }), nil, "admin")
+		if lerr != nil || m.claims.DisplayName != "Alice ecilA 👩\u200d💻" {
+			t.Fatalf("%q %v", m.claims.DisplayName, lerr)
+		}
+	})
+
 	t.Run("R-AUTH-007 a name outside the ASCII pattern after NFC is username_invalid", func(t *testing.T) {
 		// "Ame" plus a combining acute composes to an e with acute under NFC, which the pattern refuses.
 		if _, lerr := p.mapClaims(base(func(c claims) { c["preferred_username"] = "Ame\u0301lie" }), nil, "admin"); lerr == nil || lerr.reason != ReasonUsernameInvalid {

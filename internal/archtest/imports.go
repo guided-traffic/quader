@@ -226,6 +226,8 @@ func formatAllowed() []string {
 		// The one way to start a goroutine in a format, a leaf: a panic there is the request's 500, not the end of the process
 		// (R-ARCH-028).
 		"internal/panics",
+		// The bidirectional controls, a leaf: a name a format looks up holds none, as no client's path does (R-ARCH-005).
+		"internal/bidi",
 	}
 }
 

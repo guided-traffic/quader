@@ -2774,8 +2774,8 @@ token service again.
   ([Q-REPO-417](#q-repo-417--a-registry-preset-holds-a-name-an-address-and-its-hosts-and-no-credential)):
   - `format`: a registered format with the remote class (`unknown_format`, `unsupported_class` otherwise). A format without the remote
     class has no presets.
-  - `displayName`: the button's label, shown as typed and not translated; 1 to 64 characters after trimming, unique among the
-    format's presets compared without case (`invalid_value`).
+  - `displayName`: the button's label, shown as typed and not translated; 1 to 64 characters after trimming, no bidirectional
+    control ([architecture.md](architecture.md) R-ARCH-005), unique among the format's presets compared without case (`invalid_value`).
   - `url`: an upstream URL of R-REPO-024, checked and stored as R-REPO-024 normalizes it (`invalid_upstream_url` with its reason);
     unique among the format's presets, and none of the format's upstream presets of R-REPO-062 (`invalid_value`: that registry has
     its button already).
@@ -4498,6 +4498,8 @@ Priority: **MVP** · Covers: API-082, API-083
   generic members is the format's member `<format>.mirror` (`oci.mirror`, [formats/oci.md](formats/oci.md) R-OCI-026; `deb.mirror`, [formats/debian.md](formats/debian.md) R-DEB-024): an
   Owner keeps it as stored, in either mode, like `remote.mirror` (the format's defaults on a create), and a write that changes
   it answers 422 `mirror_restricted` at `/<format>/mirror` (Q-OCI-22, Q-REPO-295).
+- A path a pass takes from the upstream's index keeps the rules of a client's path ([architecture.md](architecture.md) R-ARCH-005)
+  before anything is fetched; one that breaks them is refused as `not_admitted` and stored nowhere.
 - The well-known upstream of a format needs a bound before a mirror of it is accepted (R-REPO-052, 422 `mirror_unbounded`). The
   url of a mirror carries no query (422 `invalid_value` at `/remote/url`, Q-REPO-195).
 

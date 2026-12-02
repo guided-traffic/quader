@@ -11,7 +11,7 @@ import (
 // no string is no dependency. Unit, a manifest of a few hundred bytes, microseconds.
 func TestR_API_086_AnNPMVersionDependsOnTheNamesOfItsManifestsFields(t *testing.T) {
 	got := Dependencies([]byte(`{"name":"app","version":"1.0.0",
-		"dependencies":{"@acme/ui":"^1.2.0","left-pad":"1.x","old":"npm:@acme/new@^2.0.0","a/b/c":"1","x%2f":"1","num":5},
+		"dependencies":{"@acme/ui":"^1.2.0","left-pad":"1.x","old":"npm:@acme/new@^2.0.0","a/b/c":"1","x%2f":"1","evil\u202eui":"1","num":5},
 		"peerDependencies":{"react":">=18"},
 		"optionalDependencies":{"fsevents":"*"},
 		"devDependencies":{"jest":"^29"},

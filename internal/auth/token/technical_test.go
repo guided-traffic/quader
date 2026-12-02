@@ -106,3 +106,13 @@ func TestR_UI_214_TheTokenOfAnUploadFromTheScreenHasNoDescription(t *testing.T) 
 		}
 	}
 }
+
+// R-AUTH-022: a token's description is the name a token list shows it by, so a bidirectional control that would show it in another
+// order than its characters have is refused; a joiner is not one. Microseconds, no data.
+func TestR_AUTH_022_ATokensDescriptionHoldsNoBidirectionalControl(t *testing.T) {
+	for desc, ok := range map[string]bool{"laptop\u202epot": false, "\u2067ci\u2069": false, "build 👩\u200d💻": true, "שרת בנייה": true} {
+		if err := checkDescription(CreateRequest{Type: TypePAT, Via: "ui", Description: desc}); (err == nil) != ok {
+			t.Errorf("%q: %v", desc, err)
+		}
+	}
+}

@@ -68,6 +68,13 @@ func TestR_AUTHZ_026_ValidationOfTheFields(t *testing.T) {
 			t.Errorf("128 characters: %v", err)
 		}
 	})
+	t.Run("R-AUTHZ-026 the display name holds no bidirectional control", func(t *testing.T) {
+		in := ok
+		in.DisplayName = "Web \u202emroftalp"
+		if got := fieldsOf(t, problems(in, true)); got["/displayName"] != "invalid_display_name" {
+			t.Errorf("%v", got)
+		}
+	})
 	t.Run("R-AUTHZ-026 the description has at most 1024 characters", func(t *testing.T) {
 		in := ok
 		in.Description = strings.Repeat("x", 1025)

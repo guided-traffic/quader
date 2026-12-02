@@ -2515,8 +2515,8 @@ of its partners without a system administrator. Delegation per policy (`manage`,
 **The project.**
 
 - A project has a key matching `^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` with 2 to 32 characters, a path component of every image reference
-  ([Q-OCI-3](formats/oci.md#q-oci-3--repository-and-project-keys-follow-the-oci-component-grammar-for-every-format)) (unique and immutable), a display name (1 to 128 characters) and a
-  description (at most 1024). It has no switches: what its Owner may do is fixed by the role (Q-AUTHZ-208).
+  ([Q-OCI-3](formats/oci.md#q-oci-3--repository-and-project-keys-follow-the-oci-component-grammar-for-every-format)) (unique and immutable), a display name (1 to 128 characters, not blank, no bidirectional
+  control of [architecture.md](architecture.md) R-ARCH-005) and a description (at most 1024). It has no switches: what its Owner may do is fixed by the role (Q-AUTHZ-208).
 - An administrator of Quader (`projects:write`) creates and deletes projects; the Owner changes the display name and the
   description.
 - Every repository belongs to exactly one project. The project is named in the address of the create request and of

@@ -2,7 +2,7 @@ Every error answer below `/files/` is a JSON problem (`application/problem+json`
 
 | Status | Code | What it means in Quader | What to do |
 |---|---|---|---|
-| 400 | `invalid_path` | The path has an empty, `.` or `..` segment, a NUL, a backslash or a control character, is not valid UTF-8, or is longer than 4096 bytes or has a segment longer than 255 bytes; or the request uploads to or deletes the root of the repository | Correct the path; encode a space as `%20` |
+| 400 | `invalid_path` | The path has an empty, `.` or `..` segment, a NUL, a backslash, a control character or a bidirectional control (a character such as U+202E that displays the name in another order), is not valid UTF-8, or is longer than 4096 bytes or has a segment longer than 255 bytes; or the request uploads to or deletes the root of the repository | Correct the path; encode a space as `%20` |
 | 400 | `invalid_header` | `Content-Type` is not a media type or is longer than 255 bytes, or `Repr-Digest` is not of the form `sha-256=:<base64>:` | Correct the header |
 | 400 | `malformed_request` | The body is shorter or longer than its `Content-Length`, a folder is created with a body, or the `limit` of a listing is not a number of 1 or more | Upload the file again; create a folder without a body |
 | 400 | `invalid_cursor` | The `cursor` of a listing is not one Quader issued | Start the listing again |

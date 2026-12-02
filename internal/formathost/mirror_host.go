@@ -220,6 +220,11 @@ type filled struct {
 // fillPath stores the artifact at a path of the repository through the format's gate and the remote engine as a background request of
 // the pass. An error is as mirror.Host documents it: mapFill's and mapGate's.
 func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, pass mirror.Pass, p formats.Path) (filled, error) {
+	// The path comes from the upstream's index, not from a client: it is held to the rules of a client's path (R-ARCH-005), so no
+	// traversal and no name that displays in another order than its characters have is stored.
+	if err := repository.CheckPath(p.Path); err != nil {
+		return filled{}, refused(mirror.RefusedPatterns, err)
+	}
 	bf, ok := backgroundFrom(ctx)
 	if !ok || bf.h != m.h {
 		bf = &backgroundFacts{h: m.h, jobID: pass.JobID, ceiling: pass.Ceiling}

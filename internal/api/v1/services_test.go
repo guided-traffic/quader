@@ -72,6 +72,9 @@ func TestItemPaths(t *testing.T) {
 		{"a\nb", PathOptions{}, false},
 		{"a\xffb", PathOptions{}, false},
 		{"ä/ö", PathOptions{}, true},
+		{"invoice\u202efdp.exe", PathOptions{}, false},
+		{"a\u2066b/c", PathOptions{}, false},
+		{"a\u200db.txt", PathOptions{}, true},
 	}
 	for _, c := range cases {
 		t.Run("R-API-004 "+strings.ReplaceAll(c.path, "\x00", "NUL"), func(t *testing.T) {

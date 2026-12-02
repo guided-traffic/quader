@@ -245,7 +245,7 @@ Priority: **MVP** · Covers: API-001, ADMAPI-002
 - Item paths inside a repository are passed as the query parameter `path` on `/api/v1/` routes
   (`/api/v1/projects/{projectKey}/repositories/{repoKey}/items?path=…`, [storage.md](storage.md)) and as the path tail
   on `/files/{projectKey}/{repoKey}/{path}`. Both forms follow the same rules once decoded (no empty, `.` or
-  `..` segment, no NUL, backslash or control character, at most 4096 bytes and 255 bytes per
+  `..` segment, no NUL, backslash, control character or bidirectional control, at most 4096 bytes and 255 bytes per
   segment, [formats/generic.md](formats/generic.md) R-GENERIC-002); an empty segment right after
   the key (`/files/{projectKey}/{repoKey}//x`) is one too. A `%` in the project or repository segment of
   `/files/` is refused with 400 `invalid_path`, and `/files/{projectKey}` without a repository segment answers 404.

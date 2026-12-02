@@ -1017,8 +1017,9 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
   same escaped and unescaped.
 - Every repository-relative path passes `repository.CleanPath` before authorization runs.
   `CleanPath` decodes percent-escapes exactly once and answers `400` with code `invalid_path` when a
-  segment is `.`, `..` or empty, or contains NUL, `\` or a control character
-  ([authorization.md](authorization.md)). ServeMux's own cleaning does not cover escaped dots
+  segment is `.`, `..` or empty, or contains NUL, `\`, a control character or a bidirectional control
+  (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069: they display a name in another order than its characters
+  have, so `invoice<U+202E>fdp.exe` would list as `invoiceexe.pdf`) ([authorization.md](authorization.md)). ServeMux's own cleaning does not cover escaped dots
   (`%2e%2e`), so Quader does not rely on it.
 
 Middleware, outermost first:

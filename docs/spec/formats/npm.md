@@ -165,7 +165,7 @@ Priority: **MVP** · Covers: PKG-NPM-003, PKG-NPM-004
   name (scoped as `@scope/name`) is the package name of the request descriptor
   ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-003) and the coordinate of
   [authorization.md](../authorization.md) R-AUTHZ-005.
-- A decoded name with an empty, `.` or `..` segment, a NUL byte or another control character,
+- A decoded name with an empty, `.` or `..` segment, a NUL byte or another control character, a bidirectional control,
   a backslash, a `%`, more than one `/`, bytes that are not valid UTF-8, more than 512 bytes, or
   the single character `-` MUST be rejected with 400 before any lookup (Q-NPM-14). No npm name contains `%`; a name that still
   carries one after the single decoding step is a second layer of escapes aimed at an upstream

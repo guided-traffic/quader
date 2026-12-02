@@ -143,7 +143,7 @@ const (
 	// RefusedPopulate: the populate check refuses the fill (R-AUTHZ-008).
 	RefusedPopulate = "populate_denied"
 	// RefusedPatterns: the repository's include and exclude patterns do not admit the artifact's package or path (R-REPO-005): a
-	// background fill keeps them as a client's fetch does (R-REPO-065).
+	// background fill keeps them as a client's fetch does (R-REPO-065); or the path breaks the rules of a client's path (R-ARCH-005).
 	RefusedPatterns = "not_admitted"
 )
 

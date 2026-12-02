@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -37,6 +38,11 @@ func problems(in Input, create bool) error {
 		fields = append(fields, errs.FieldError{
 			Pointer: "/displayName", Code: fieldInvalidDisplayName,
 			Detail: fmt.Sprintf("The display name has 1 to %d characters and is not blank.", MaxDisplayName),
+		})
+	} else if bidi.Contains(in.DisplayName) {
+		fields = append(fields, errs.FieldError{
+			Pointer: "/displayName", Code: fieldInvalidDisplayName,
+			Detail: "The display name holds a bidirectional control, which shows it in another order than its characters have.",
 		})
 	}
 	if utf8.RuneCountInString(in.Description) > MaxDescription {

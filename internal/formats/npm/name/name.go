@@ -8,7 +8,7 @@
 // identity of the request descriptor, of include and exclude patterns and of
 // permission and claim coordinates.
 //
-// The package is a leaf: it imports the standard library and internal/errs.
+// The package is a leaf: it imports the standard library, internal/bidi and internal/errs.
 package name
 
 import (
@@ -16,6 +16,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -41,7 +42,8 @@ type Name struct {
 
 // Parse validates an already decoded name for lookup (R-NPM-002): at most one
 // "/", which then separates a scope starting with "@" from the name; no empty,
-// "." or ".." segment; no NUL or other control character, backslash or "%";
+// "." or ".." segment; no NUL or other control character, bidirectional control
+// (internal/bidi), backslash or "%";
 // valid UTF-8; at most MaxLookupLength bytes. Case is kept, so legacy upstream
 // names are served unchanged.
 func Parse(decoded string) (Name, error) {
@@ -53,6 +55,9 @@ func Parse(decoded string) (Name, error) {
 	}
 	if !utf8.ValidString(decoded) {
 		return Name{}, invalid(decoded, "the name is not valid UTF-8")
+	}
+	if bidi.Contains(decoded) {
+		return Name{}, invalid(decoded, "the name contains a bidirectional control, which displays it in another order than its characters have")
 	}
 	for i := 0; i < len(decoded); i++ {
 		switch c := decoded[i]; {

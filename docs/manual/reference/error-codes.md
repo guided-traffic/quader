@@ -43,7 +43,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_header` | **Invalid header.** A Quader request header has an invalid value; the detail names the header. |
 | `invalid_key` | **Invalid repository key.** A key is 2 to 64 characters matching the OCI component grammar ^\[a-z0-9\]+(?:(?:\[.\_\]\|\_\_\|-+)\[a-z0-9\]+)\*$: lower-case letters and digits separated by a dot, an underscore, a double underscore or hyphens, starting and ending with a letter or digit. |
 | `invalid_member` | **Invalid member.** A virtual repository member is missing, being deleted, of another format, duplicated or the repository itself. |
-| `invalid_path` | **Invalid path.** The path has an empty, "." or ".." segment, a NUL, a backslash or a control character, is not valid UTF-8, or exceeds the length limits. |
+| `invalid_path` | **Invalid path.** The path has an empty, "." or ".." segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits. |
 | `invalid_pattern` | **Invalid pattern or selector.** A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005. |
 | `invalid_scope` | **Invalid scope.** The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits. |
 | `invalid_ttl` | **Invalid lifetime.** Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead. |

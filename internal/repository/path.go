@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -35,7 +36,9 @@ type Cleaned struct {
 //
 //   - an escape is malformed, or the decoded bytes are not valid UTF-8;
 //   - a segment is empty, "." or "..";
-//   - the path contains NUL, a backslash or any control character;
+//   - the path contains NUL, a backslash, any control character or a
+//     bidirectional control (internal/bidi), which would display the name in
+//     another order than its characters have;
 //   - the path exceeds MaxPathBytes or a segment exceeds MaxSegmentBytes.
 //
 // One trailing slash is not part of the path; it is reported as Folder.
@@ -55,26 +58,42 @@ func CleanPath(escaped string) (Cleaned, error) {
 	if folder {
 		dec = dec[:len(dec)-1]
 	}
+	if err := CheckPath(dec); err != nil {
+		return Cleaned{}, err
+	}
+	return Cleaned{Path: dec, Folder: folder}, nil
+}
+
+// CheckPath applies the rules of CleanPath to a path that is already decoded
+// and has no trailing slash: the path a background fill of a remote takes from
+// its upstream's index, which no client sent (R-ARCH-005, R-REPO-065).
+func CheckPath(dec string) error {
+	if !utf8.ValidString(dec) {
+		return invalidPath("the path is not valid UTF-8")
+	}
 	if len(dec) > MaxPathBytes {
-		return Cleaned{}, invalidPath("the path is longer than 4096 bytes")
+		return invalidPath("the path is longer than 4096 bytes")
 	}
 	for _, r := range dec {
 		if r == '\\' || unicode.IsControl(r) {
-			return Cleaned{}, invalidPath("the path contains a backslash or a control character")
+			return invalidPath("the path contains a backslash or a control character")
+		}
+		if bidi.IsControl(r) {
+			return invalidPath("the path contains a bidirectional control, which displays the name in another order than its characters have")
 		}
 	}
 	for seg := range strings.SplitSeq(dec, "/") {
 		switch seg {
 		case "":
-			return Cleaned{}, invalidPath("the path has an empty segment")
+			return invalidPath("the path has an empty segment")
 		case ".", "..":
-			return Cleaned{}, invalidPath("the path has a . or .. segment")
+			return invalidPath("the path has a . or .. segment")
 		}
 		if len(seg) > MaxSegmentBytes {
-			return Cleaned{}, invalidPath("a path segment is longer than 255 bytes")
+			return invalidPath("a path segment is longer than 255 bytes")
 		}
 	}
-	return Cleaned{Path: dec, Folder: folder}, nil
+	return nil
 }
 
 func invalidPath(detail string) error {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -276,6 +277,16 @@ func (m *Manager) checkNewUser(in NewUser) error {
 	}
 	if !ValidUserName(in.Name, m.reserved...) {
 		return errs.E(errs.Invalid, errs.CodeUsernameInvalid, "The username does not match ^[a-z0-9][a-z0-9._@+-]{0,127}$.")
+	}
+	return checkDisplayName(in.DisplayName)
+}
+
+// checkDisplayName refuses a display name an administrator sets that holds a bidirectional control, which would show the person by
+// another name than its characters spell (R-AUTH-016); the name an identity provider sends loses them instead (oidc claims).
+func checkDisplayName(s string) error {
+	if bidi.Contains(s) {
+		return errs.E(errs.Invalid, errs.CodeValidation, "The display name holds a bidirectional control, which shows it in another order than its characters have.",
+			errs.WithFields(errs.FieldError{Pointer: "/displayName", Code: "invalid_value", Detail: "no bidirectional control"}))
 	}
 	return nil
 }
@@ -598,6 +609,11 @@ type UserPatch struct {
 
 // UpdateUser changes the profile data an administrator may correct (R-AUTH-016).
 func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserPatch) (User, error) {
+	if p.DisplayName != nil {
+		if err := checkDisplayName(*p.DisplayName); err != nil {
+			return User{}, err
+		}
+	}
 	err := m.db.InTx(ctx, func(tx meta.Tx) error {
 		qs := Queries(tx)
 		pr, err := qs.IdentityPrincipalByName(ctx, q.IdentityPrincipalByNameParams{Kind: string(KindUser), Name: name})

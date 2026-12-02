@@ -32,6 +32,7 @@ func TestBinaryEntryReadsOneRowAndSkipsAParagraphThatBreaksTheRules(t *testing.T
 		"no SHA256":        strings.Replace(good, "SHA256: "+sha+"\n", "", 1),
 		"a short SHA256":   strings.Replace(good, sha, "abcd", 1),
 		"a path above":     strings.Replace(good, "./pool", "../pool", 1),
+		"a reordered name": strings.Replace(good, "hello_2.10-3_amd64.deb", "hello\u202ebed.exe", 1),
 		"an absolute path": strings.Replace(good, "./pool", "/pool", 1),
 		"a bad name":       strings.Replace(good, "Package: hello", "Package: Hello", 1),
 		"a bad version":    strings.Replace(good, "1:2.10-3", "!", 1),

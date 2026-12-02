@@ -37,6 +37,24 @@ func TestR_AUTH_016_UserNames(t *testing.T) {
 	}
 }
 
+// R-AUTH-016: a display name an administrator sets holds no bidirectional control; a joiner and a right-to-left script pass.
+// Microseconds, no data.
+func TestR_AUTH_016_ADisplayNameHoldsNoBidirectionalControl(t *testing.T) {
+	m := &Manager{}
+	for name, ok := range map[string]bool{"Alice \u202eecilA": false, "\u2066Bob\u2069": false, "דנה כהן": true, "Kim 👩\u200d💻": true, "": true} {
+		err := m.checkNewUser(NewUser{Name: "alice", DisplayName: name})
+		if (err == nil) != ok {
+			t.Errorf("create with %q: %v", name, err)
+		}
+		if ok {
+			continue // a valid name goes on to the database, which this test has not
+		}
+		if _, err := m.UpdateUser(context.Background(), Caller{}, "alice", UserPatch{DisplayName: &name}); err == nil {
+			t.Errorf("update with %q was accepted", name)
+		}
+	}
+}
+
 func TestR_AUTH_018_AndR_AUTH_020_Names(t *testing.T) {
 	for n, want := range map[string]bool{"team-web": true, "a.b_c-d": true, "Team": false, "": false, "-x": false} {
 		if ValidGroupName(n) != want {
