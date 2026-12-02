@@ -1229,7 +1229,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       above the legal links, which never part (layout check `legal-apart`); always shown, the support token he will issue
       later is recorded in R-UI-226 as intent only. The sign-in screen's bar takes the window's width. Approved after the
       preview ("Support Hinweis freigegeben").
-    - The panels that read on open (his words: "Beim ausklappen von Pull, ist die ausklappende Maske für einen Sekundenbruchteil
+    - The panels that read on open (his words: "Beim ausklappen von Pull, ist die ausklappende Maske für einen Sekundenbrucjteil
       kleiner, bevor anscheinend "lazy" Inhalte wie die Quell-Instanz und der pull pfad nachgeladen werden. Können wir das nicht
       zunächst mit so einem grauen Platzhalter-Balken andeuten … und dann bei fertig-laden ersetzen"): the Pull, Install,
       Download and Badge panels read their sources with the page and their commands ahead on hover, focus or press; what is
@@ -1237,6 +1237,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       commands panel has one fixed width of 48 rem. The render walk `repository-oci-pull` holds the panel's box within
       0.5 px held and answered. A cold open before the read ahead answers can still move (no Bastion, a command of several
       lines). Approved after the preview ("Pull-Platzhalter akzeptiert").
+    - Opening a row moved the columns (his words: "Beim aufklappen, rutscht der Tabellen-header ein kleines Stück nach links.
+      Das stört mich."): measured, the opened row made the page scroll, the scrollbar took 15 px and the first column gave
+      them up. The page now keeps its scrollbar's room (`scrollbar-gutter: stable` on `main`, not on bare screens or the
+      first paint); a page that fits is 15 px narrower, centred content stands 7.5 px left of the panel's middle as on every
+      page that scrolls. The render walks `repository-oci-cache-expand` and `bastion-repository-images-expand` fail a
+      column that moves more than 0.5 px. Chips of the audit log's filters stand on their line. Released without his
+      approval of the screenshots, by his word: "kann ich mit Screenshots allein nicht beurteilen. Release erstmal und wenn
+      es live ist, lass mich nochmal schauen"; his look at the installation is open.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
