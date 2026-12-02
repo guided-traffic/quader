@@ -3122,8 +3122,9 @@ API:
 A job's `error` is `null` until an attempt failed or the job was cancelled, and then an object with the stable `code`
 (`job_failed`, `job_timeout`, `attempts_exhausted`, `cancelled`, `superseded`), the `detail` when the writer has one, and the
 `attempt` the detail belongs to when a worker wrote it (Q-OPS-186). The `detail` is the text of the failed attempt's error as the
-handler returned it, cut to 2,000 bytes: a handler whose error could carry a secret or a full URL reduces it before it returns, as
-the mirror's does. The first problem of R-API-009 (an `errs.Error`) in the error's chain shows its `code` and its `detail` only,
+handler returned it, passed through the log scrubber of R-OPS-013 by the worker for every job kind and then cut to 2,000 bytes, so
+user information, a signed address's query values and a Quader token never reach the row; a handler that names an upstream still
+reduces its URLs to hosts itself, as the mirror's does. The first problem of R-API-009 (an `errs.Error`) in the error's chain shows its `code` and its `detail` only,
 never the operation or the cause behind it, which can hold a database's text; a wrapper's own words before it stay, and the cause is
 in the replica's log ([storage.md](storage.md) Q-STOR-193). A job that returns to `queued` for another attempt keeps the `error` of the attempt that failed, also while
 the next attempt runs, so its `attempt` member and the job's `attempt` differ then.

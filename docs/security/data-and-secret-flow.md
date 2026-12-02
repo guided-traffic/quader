@@ -265,6 +265,7 @@ Where an address of an upstream is held, and in which form:
 | The `upstream_url` of an item and of a cache entry ([metadata.go](../../internal/proxy/metadata.go) `finalAddress`, [commit.go](../../internal/items/commit.go) `upstreamAddress`), and so the event `artifact.cached`, the item's and the cache's API answers, the signature origin and Quader's provenance statement | rule 7 of the address the bytes came from; a redirected download's keeps no value |
 | The failure of a download (its address and target, [failure.go](../../internal/proxy/failure.go)), the connection test's probe address and realm ([probe.go](../../internal/proxy/upstream/probe.go)), the importer's messages | without the query (`ScrubURLPath`), as their screens say |
 | The excerpt of an upstream's error answer and the detail of a failure inside Quader, the catalogue's error detail, the trust root's refresh failure | free text |
+| A job's error (`job.error`'s `detail`, [worker.go](../../internal/jobs/worker.go) `jobDetail`) | free text, scrubbed by the worker when it writes the row, whatever the job kind |
 | The mirror's failure text (`mirror_state.last_error`, a package's last error) | a host for every address ([end.go](../../internal/mirror/end.go) `sanitize`, [H-530](#h-530--the-mirror-status-shows-the-engines-failure-text-as-stored)) |
 | The download overview's rows (`upstream_download_finished`) and metrics labels | no address: a repository path, a class and a code; labels hold the purpose and the status |
 

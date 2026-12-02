@@ -32,6 +32,10 @@ func TestJobDetail(t *testing.T) {
 		{"a code without a detail shows the code", errs.E(errs.Forbidden, errs.CodeForbidden, ""), "forbidden"},
 		{"an error written for a caller without a cause shows as it is", fmt.Errorf("x: %w", errs.E(errs.Forbidden, errs.CodeForbidden, "no")), "x: forbidden: no"},
 		{"any other error shows its text as its producer wrote it", fmt.Errorf("archive: %w", errors.New("not a zip archive")), "archive: not a zip archive"},
+		{"a URL's user information is redacted", errors.New(`Get "https://ci:s3cr3t@upstream.example/v2/": EOF`), `Get "https://ci:[REDACTED]@upstream.example/v2/": EOF`},
+		{"a signed address keeps no value of its query", fmt.Errorf("fetch: %w", errors.New(`Get "https://cdn.example/blob?X-Amz-Signature=abc&q=x": EOF`)), `fetch: Get "https://cdn.example/blob?X-Amz-Signature=[REDACTED]&q=x": EOF`},
+		{"a Quader token is redacted", errors.New("refused qdr_pat_abcdefghijkl"), "refused qdr_pat_[REDACTED]"},
+		{"a detail written for a caller is scrubbed too", errs.E(errs.Unavailable, errs.CodeUpstreamUnreachable, "https://u:p@upstream.example/ is down"), "upstream_unreachable: https://u:[REDACTED]@upstream.example/ is down"},
 	} {
 		t.Run("R-OPS-019 "+tc.name, func(t *testing.T) {
 			if got := jobDetail(tc.err); got != tc.want {

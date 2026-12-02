@@ -626,8 +626,13 @@ func (w *Worker) settle(rj *runningJob, err error, cause error, took time.Durati
 // jobDetail is what a failed job tells the readers of GET /api/v1/system/jobs/{id} (Q-STOR-193): the error's text as its producer
 // wrote it, except that the first *errs.Error in the chain, wherever it is, shows its code and its detail, which are written for a
 // caller, and never its operation or its cause, which can hold a database's text. A wrapper's own words before it stay. The whole
-// chain goes to the log.
-func jobDetail(err error) string {
+// chain goes to the log. The text passes the log scrubber (R-OPS-013) here, where every job kind's error is written, so that a URL
+// with user information, a signed address's query or a Quader token that a handler left in its error never reaches the stored row
+// that the job API and the UI show.
+func jobDetail(err error) string { return observability.Scrub(callerDetail(err)) }
+
+// callerDetail is the text of err with the first *errs.Error in its chain reduced to its code and detail.
+func callerDetail(err error) string {
 	full := err.Error()
 	var e *errs.Error
 	if !errors.As(err, &e) {
