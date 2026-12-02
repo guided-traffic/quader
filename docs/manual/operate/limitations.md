@@ -88,7 +88,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | A separate migration login by default: the runtime login owns the schema | Set `secrets.databaseMigration` |
 | A Valkey user of its own by default (`default` holds every right) | An ACL user with the key, counter, sorted-set, Pub/Sub, `EVAL` and `EVALSHA` commands |
 | Refusing Sentinels without a password, or Valkey certificates checked against the system roots (only logged) | `secrets.valkeySentinel`, `secrets.valkeyCA` |
-| Keeping the cloud SDK's default chain off the node's metadata service | `credentials_source: static` or `webIdentity` |
+| Keeping the cloud SDK's default chain off the node's metadata service (the log names the provider it used, once per connection) | `credentials_source: static` or `webIdentity` |
 | Revocation checks of client certificates (no CRL, OCSP); reloading stored-secret key files without a restart | — |
 | A sign-in on the ops listener | The chart's NetworkPolicy; optionally `metrics.auth: static` |
 | Container images, Debian and Ansible on an endpoint with `exposure: rules` | An endpoint with `exposure: all` |

@@ -114,8 +114,8 @@ command runs.
 ## What this does not cover
 
 - What a record and a segment withstand once their keys are safe: [stored-content-format.md](stored-content-format.md).
-- [H-74](privilege-footprint.md#h-74--the-default-object-store-credential-chain-can-reach-node-metadata): the object-store credential chain;
-  a bucket's credential is not a key of its content, and an encrypted connection's credential reads ciphertext only.
+- The object-store credential and its chain: [privilege-footprint.md](privilege-footprint.md#object-store); a bucket's credential is
+  not a key of its content, and an encrypted connection's credential reads ciphertext only.
 
 ### H-1328 · The refusal over a used location sees current objects only
 

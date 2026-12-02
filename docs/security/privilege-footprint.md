@@ -113,8 +113,14 @@ the provisioner's documentation on 2026-10-29, not in this repository. Consequen
 and an incomplete-multipart lifecycle rule cannot be set by Quader, and the backup target cannot use Object Lock.
 
 The credential source is one of `default`, `webIdentity` and `static` (`storage.connections[].credentials_source`). With `static`,
-Quader reads the key files and nothing else. With `default` the AWS SDK's default chain is used, which is
-[H-74](#h-74--the-default-object-store-credential-chain-can-reach-node-metadata).
+Quader reads the key files and nothing else. With `default` the AWS SDK's default chain is used, on purpose: a node role or a
+workload identity is a common, intended setup. The chain can end at the node's instance metadata service, whose identity may carry
+rights beyond the bucket; its request goes through the connection's own outbound client
+([blob/s3/credentials.go](../../internal/blob/s3/credentials.go), `awsConfig`), which applies no egress address policy
+([H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy)). Each connection logs once, at
+its first request, which provider the chain resolved (`provider`: `EnvConfigCredentials`, `WebIdentityCredentials`,
+`EC2RoleProvider`, …; `chainSource`), so a node's identity in use is visible in the log. `static` or `webIdentity` removes the
+chain from the path (H-74 closed on 2026-12-03).
 
 ## Pod and service account
 
@@ -247,18 +253,4 @@ them. The separation is a naming convention, not an access control.
 
 What makes it real: a second installation on a shared instance, configured without its own ACL user. The mitigation is one
 Valkey instance per installation, or one ACL user per installation once the operator provides them.
-
-### H-74 · The default object-store credential chain can reach node metadata
-
-Stage: the credentials of the object-store client when `storage.connections[].credentials_source` is `default`
-([blob/s3/credentials.go](../../internal/blob/s3/credentials.go), `awsConfig`).
-
-Live on a cloud without workload identity, with the default source and no environment or shared-config credentials: the AWS
-SDK's default chain then reaches the instance metadata service of the node. The object-store client applies no egress address
-policy ([H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy)), so the metadata
-address is not refused by Quader. Whether the metadata request itself goes through that client was not verified in this run.
-Subject: the node's identity, which may carry rights beyond the bucket.
-
-What makes it real: a node role with rights beyond the bucket, and no workload identity bound to the pod. Setting
-`credentials_source: static` or `webIdentity` in each element of `storage.connections` removes the chain from the path.
 

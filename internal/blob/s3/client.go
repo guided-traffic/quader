@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -65,12 +66,12 @@ var _ blob.ObjectStore = (*Client)(nil)
 // can re-read; a proxy_credentials_file is refused rather than ignored: until
 // the outbound layer takes a proxy credential, use a proxy that authenticates by
 // address.
-func NewFromFactory(ctx context.Context, cfg config.StorageS3, f *outbound.Factory) (*Client, error) {
+func NewFromFactory(ctx context.Context, cfg config.StorageS3, f *outbound.Factory, opts ...Option) (*Client, error) {
 	hc, err := factoryClient(cfg, f)
 	if err != nil {
 		return nil, err
 	}
-	c, err := New(ctx, cfg, hc)
+	c, err := New(ctx, cfg, hc, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -80,10 +81,12 @@ func NewFromFactory(ctx context.Context, cfg config.StorageS3, f *outbound.Facto
 	if err != nil {
 		return nil, err
 	}
-	awsCfg, err := awsConfig(ctx, c.cfg, hc2)
+	awsCfg, err := awsConfig(ctx, c.cfg, hc2, discard())
 	if err != nil {
 		return nil, err
 	}
+	// one credential provider per client: the copy requests sign with the credentials the main client resolved and cached
+	awsCfg.Credentials = c.api.Options().Credentials
 	c.copyAPI = awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
 		o.UsePathStyle = c.cfg.ForcePathStyle
 		if c.cfg.Endpoint != "" {
@@ -127,9 +130,25 @@ func factoryClient(cfg config.StorageS3, f *outbound.Factory) (*http.Client, err
 	return f.Client(outbound.PurposeObjectStore, opts...), nil
 }
 
+// Option configures a Client.
+type Option func(*options)
+
+type options struct{ log *slog.Logger }
+
+// discard returns the logger of a client built without WithLogger.
+func discard() *slog.Logger { return slog.New(slog.DiscardHandler) }
+
+// WithLogger sets the logger of the client's one line about its credentials: with credentials_source default, the
+// provider the SDK's chain resolved, logged once at the first request (H-74).
+func WithLogger(l *slog.Logger) Option { return func(o *options) { o.log = l } }
+
 // New builds a client that sends its requests with hc, which must come from
 // internal/outbound.
-func New(ctx context.Context, cfg config.StorageS3, hc *http.Client) (*Client, error) {
+func New(ctx context.Context, cfg config.StorageS3, hc *http.Client, opts ...Option) (*Client, error) {
+	o := options{log: discard()}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	if cfg.Bucket == "" {
 		return nil, fmt.Errorf("%s is required", cfg.Setting("bucket"))
 	}
@@ -138,7 +157,7 @@ func New(ctx context.Context, cfg config.StorageS3, hc *http.Client) (*Client, e
 	if err := checkEndpoint(cfg); err != nil {
 		return nil, err
 	}
-	awsCfg, err := awsConfig(ctx, cfg, hc)
+	awsCfg, err := awsConfig(ctx, cfg, hc, o.log)
 	if err != nil {
 		return nil, err
 	}

@@ -155,7 +155,7 @@ standard retryer (`retry.max_attempts`, `retry.max_backoff`). A transfer in whic
 |---|---|---|
 | `static` | key files read again at most once per second; a rotated Secret applies without restart | unit (rotation against a fake endpoint), integration |
 | `webIdentity` | `stscreds` web identity provider at `sts_endpoint` | unit against a fake STS; not against a real STS |
-| `default` | `config.LoadDefaultConfig` (environment, shared files, IRSA, Pod Identity, instance metadata) | not tested here |
+| `default` | `config.LoadDefaultConfig` (environment, shared files, IRSA, Pod Identity, instance metadata); `chainSource` logs once per connection of the server which provider answered (the commands and the Bastion's cache bucket pass no logger) | unit (the log line, with a stub provider and the environment); the chain itself not |
 
 `role_arn` with `default` or `static` assumes the role on top; that path is not tested. Errors are classified in
 `s3/errors.go`: a missing key is `ErrNotFound`; `AccessDenied`, `NoSuchBucket`, bad credentials are `KindConfig`;

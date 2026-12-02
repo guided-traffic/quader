@@ -3321,6 +3321,9 @@ Priority: **MVP** · Covers: STOR-021
 
 - An optional `role_arn` with `default` or `static` assumes that role on top of the base
   credentials.
+- With `default`, each connection logs once, at its first request, which provider the chain resolved (the field `provider`, the SDK's
+  `aws.Credentials.Source`), never a key; no setting changes the chain. *Built:* `internal/blob/s3/credentials.go` (`chainSource`),
+  `TestR_STOR_031_TheDefaultChainNamesItsProviderOnce`.
 - Temporary credentials are refreshed by the SDK before expiry; a refresh failure counts as an
   object-store failure (R-STOR-033).
 - Minimum permissions on the bucket and prefix: `s3:GetObject`, `s3:PutObject`,

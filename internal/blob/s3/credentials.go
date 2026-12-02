@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -27,8 +28,9 @@ const fileReread = time.Second
 var errNoRegion = errors.New("no region in the environment either")
 
 // awsConfig builds the SDK configuration: region, HTTP client, retryer,
-// checksum behaviour and the credential source of R-STOR-031.
-func awsConfig(ctx context.Context, cfg quader.StorageS3, hc *http.Client) (aws.Config, error) {
+// checksum behaviour and the credential source of R-STOR-031. With the source default, log receives the one line that names
+// the provider the SDK's chain resolved.
+func awsConfig(ctx context.Context, cfg quader.StorageS3, hc *http.Client, log *slog.Logger) (aws.Config, error) {
 	reqCalc, respVal := aws.RequestChecksumCalculationWhenSupported, aws.ResponseChecksumValidationWhenSupported
 	if cfg.Checksums.RequestCalculation == "when_required" {
 		reqCalc = aws.RequestChecksumCalculationWhenRequired
@@ -50,6 +52,7 @@ func awsConfig(ctx context.Context, cfg quader.StorageS3, hc *http.Client) (aws.
 			return aws.Config{}, fmt.Errorf("load the default AWS configuration: %w", err)
 		}
 		ac = loaded
+		ac.Credentials = &chainSource{inner: ac.Credentials, log: log, client: cfg.Names.Settings}
 	}
 	ac.HTTPClient = hc
 	ac.Retryer = retryer(cfg.Retry)
@@ -84,6 +87,35 @@ func awsConfig(ctx context.Context, cfg quader.StorageS3, hc *http.Client) (aws.
 		ac.Credentials = aws.NewCredentialsCache(stscreds.NewAssumeRoleProvider(stsc, cfg.Credentials.RoleARN))
 	}
 	return ac, nil
+}
+
+// chainSource passes the SDK's default chain through and logs once, at the first credential it resolves, which provider
+// answered (aws.Credentials.Source: environment, shared config, web identity, container or node metadata), so that an
+// operator sees a node's identity in use (H-74). The line names the provider, never a key.
+type chainSource struct {
+	inner  aws.CredentialsProvider
+	log    *slog.Logger
+	client string
+	once   sync.Once
+}
+
+// Retrieve implements aws.CredentialsProvider.
+func (c *chainSource) Retrieve(ctx context.Context) (aws.Credentials, error) {
+	creds, err := c.inner.Retrieve(ctx)
+	if err == nil {
+		c.once.Do(func() {
+			c.log.Info("the object store's default credential chain resolved a provider", "client", c.client, "provider", creds.Source)
+		})
+	}
+	return creds, err
+}
+
+// ProviderSources passes the chain's sources on to the SDK's user agent.
+func (c *chainSource) ProviderSources() []aws.CredentialSource {
+	if s, ok := c.inner.(aws.CredentialProviderSource); ok {
+		return s.ProviderSources()
+	}
+	return nil
 }
 
 // fileCredentials serves static credentials from files and reads them again

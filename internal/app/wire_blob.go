@@ -66,7 +66,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 	clients := map[string]*s3.Client{}
 	var list []*blob.Connection
 	for i, el := range resolved {
-		client, err := s3.NewFromFactory(ctx, config.ClientConfig(i, el, cfg.ObjectStore), out)
+		client, err := s3.NewFromFactory(ctx, config.ClientConfig(i, el, cfg.ObjectStore), out, s3.WithLogger(log))
 		if err != nil {
 			return blobArea{}, err // the error names the connection and its key: storage.connections[i] (id): ca_file
 		}
