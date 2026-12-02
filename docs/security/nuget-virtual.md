@@ -63,8 +63,9 @@ pattern, claim or pin rule to a search) and merges their answers.
   waits for a slot asks no further member.
 - **Count.** `totalHits` is the sum of the members' counts minus the duplicates and removals seen in the merge window (R-NUGET-018 step 6). A local
   member's count, and the count of a remote member that answers from its cache, is exact for the caller: its scan applied the read scope and the
-  patterns before it counted. A remote member's forwarded count is the upstream's less what the page removed
-  ([H-347](nuget-remote.md#h-347--the-count-of-a-forwarded-search-tells-a-caller-with-row-level-reads-how-many-upstream-matches-it-may-not-see)).
+  patterns before it counted. A remote member's forwarded count is the upstream's less what the page removed for a caller who reads
+  every package, and for a row-level caller what the member's page supports, one client page ahead, also beyond the merge window
+  (Q-NUGET-163).
 
 ## Writes: the deployment target
 

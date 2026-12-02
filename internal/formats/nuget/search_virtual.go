@@ -113,7 +113,7 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 				results[i].hits, results[i].total, results[i].err = searchRepo(ctx, st, scope, t, mp, budget)
 				return
 			}
-			results[i].hits, results[i].total, results[i].err = f.searchRemote(ctx, rq, st, m, mp, admits[m.Member.Name.String()], budget)
+			results[i].hits, results[i].total, results[i].err = f.searchRemote(ctx, rq, st, m, mp, p.Take, admits[m.Member.Name.String()], budget)
 		}, func(err error) {
 			if err != nil {
 				results[i].err = errs.Wrap(err, "nuget.search")
@@ -234,10 +234,12 @@ func exposedHit(view formats.ExposureView, h rows.SearchHit) (rows.SearchHit, bo
 // searchRemote is the search of a remote member: its forwarded search of R-NUGET-016 with the
 // withheld-query rule of this virtual repository, or its cache-only search (search_remote.go).
 // The cache-only search scans with the member's and the virtual repository's patterns (admits)
-// on the request's budget, as a local member does, so its count is exact; a forwarded count is
-// the upstream's less what the page removed (H-347).
-func (f *Format) searchRemote(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, admits func(string) bool, budget *scanBudget) ([]rows.SearchHit, int, error) {
-	return f.searchRemoteMember(ctx, rq, st, m, p, admits, budget)
+// on the request's budget, as a local member does, so its count is exact. A forwarded count is
+// the upstream's less what the page removed for an unrestricted caller; for a row-level caller it
+// is what the member's page supports, one client page (take) ahead while the upstream reports
+// more, also when the member is asked to count only (Q-NUGET-163).
+func (f *Format) searchRemote(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, take int, admits func(string) bool, budget *scanBudget) ([]rows.SearchHit, int, error) {
+	return f.searchRemoteMember(ctx, rq, st, m, p, take, admits, budget)
 }
 
 // exactIDs are the values of the terms that name an ID whole: a free-text word or an id: /

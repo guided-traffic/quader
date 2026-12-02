@@ -61,24 +61,36 @@ type searchSource struct {
 	// budget is the scan budget of the request; the members of a virtual repository share one
 	// (Q-NUGET-76).
 	budget *scanBudget
+	// page is the take of the client's request, the default take for take=0: the page by which a
+	// row-level caller's count of a forwarded answer looks ahead (rowLevelCount, Q-NUGET-163).
+	page int
 }
 
 // runRemoteSearch is runSearch for a remote repository addressed directly.
 func (f *Format) runRemoteSearch(ctx context.Context, rq *formats.Request, st Store, p search.Params) ([]rows.SearchHit, int, error) {
-	s := searchSource{rq: rq, call: rq, ref: rq.RepoRef(), admits: patternsOf(rq.Repo), budget: newScanBudget()}
+	s := searchSource{rq: rq, call: rq, ref: rq.RepoRef(), admits: patternsOf(rq.Repo), budget: newScanBudget(), page: f.pageOf(rq.Host, p.Take)}
 	return f.remoteSearch(ctx, s, st, p)
+}
+
+// pageOf is the page of a request whose take is take: the take itself, the default take for 0.
+func (f *Format) pageOf(h formats.Host, take int) int {
+	if take > 0 {
+		return take
+	}
+	return max(f.replicaOf(h).cfg.Search.DefaultTake, 1)
 }
 
 // searchRemoteMember is the search of a remote member of a virtual repository: the forwarded
 // search of the member with the virtual repository's claims and pin rules, or its cache-only
-// search (R-NUGET-018 step 1) with the patterns the merge applies to the member (admits) and the
-// request's scan budget.
-func (f *Format) searchRemoteMember(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, admits func(string) bool, budget *scanBudget) ([]rows.SearchHit, int, error) {
+// search (R-NUGET-018 step 1) with the patterns the merge applies to the member (admits), the
+// request's scan budget, and the take of the client's request (take), which p, asked for the merge
+// window, does not carry.
+func (f *Format) searchRemoteMember(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, take int, admits func(string) bool, budget *scanBudget) ([]rows.SearchHit, int, error) {
 	call, err := memberRequest(rq, m.Member.Name)
 	if err != nil {
 		return nil, 0, err
 	}
-	s := searchSource{rq: rq, call: call, ref: m.Member, merged: true, admits: admits, budget: budget}
+	s := searchSource{rq: rq, call: call, ref: m.Member, merged: true, admits: admits, budget: budget, page: f.pageOf(rq.Host, take)}
 	return f.remoteSearch(ctx, s, st, p)
 }
 
@@ -165,20 +177,19 @@ func notIDRune(r rune) bool {
 // answer. answered is false when the remote answers from its cache instead: it may not contact
 // its upstream for this caller and holds no copy (formats.ErrOffline), or the upstream failed,
 // has no search resource or answered with something that is no search result; a failure is
-// counted.
+// counted. A caller whose read is decided per package or version is answered from the page
+// countedPage asks for, an unrestricted one from the page of the request.
 func (f *Format) forwardSearch(ctx context.Context, s searchSource, scope formats.ReadScope, p search.Params) (hits []rows.SearchHit, total int, answered bool, err error) {
-	rep := f.replicaOf(s.rq.Host)
-	params := forwardParams(p)
-	res, err := s.rq.Host.Remote().Query(ctx, s.call, formats.Query{
-		Path: formats.Path{Path: FeedSegment + "/" + resSearch}, Params: params, TTL: rep.cfg.Search.RemoteResultTTL,
-	})
+	asked := p
 	var up upstreamSearch
-	if err == nil {
-		up, err = parseUpstreamSearch(res.Body)
+	if rowLevel(scope, s.ref) {
+		asked, up, err = f.countedPage(ctx, s, p)
+	} else {
+		up, err = f.askUpstream(ctx, s, p)
 	}
 	switch {
 	case err == nil:
-		hits, total, err = f.keepForCaller(ctx, s, scope, p, up)
+		hits, total, err = f.keepForCaller(ctx, s, scope, p, asked, up)
 		return hits, total, err == nil, err
 	case ctx.Err() != nil:
 		return nil, 0, false, ctx.Err()
@@ -187,10 +198,45 @@ func (f *Format) forwardSearch(ctx context.Context, s searchSource, scope format
 	case isInternalFault(err):
 		return nil, 0, false, err
 	}
-	rep.search.forwardFailed(s.ref.Name.String())
+	f.replicaOf(s.rq.Host).search.forwardFailed(s.ref.Name.String())
 	logOf(s.rq).Info("the forwarded search of a NuGet remote failed; the remote answers from its cache",
 		"repo", s.ref.Name, "error", err)
 	return nil, 0, false, nil
+}
+
+// askUpstream sends one page of a query to the upstream through the engine's pass-through and
+// reads the answer.
+func (f *Format) askUpstream(ctx context.Context, s searchSource, p search.Params) (upstreamSearch, error) {
+	res, err := s.rq.Host.Remote().Query(ctx, s.call, formats.Query{
+		Path: formats.Path{Path: FeedSegment + "/" + resSearch}, Params: forwardParams(p), TTL: f.replicaOf(s.rq.Host).cfg.Search.RemoteResultTTL,
+	})
+	if err != nil {
+		return upstreamSearch{}, err
+	}
+	return parseUpstreamSearch(res.Body)
+}
+
+// rowLevel reports whether the caller's read of the remote is decided per package or version: its
+// count of a forwarded answer is then what the pages seen support (Q-NUGET-163).
+func rowLevel(scope formats.ReadScope, ref formats.RepoRef) bool {
+	return scope.Shape(ref.Name) != formats.ReadAll
+}
+
+// countedPage asks the upstream for the page a row-level caller's count is taken from (R-NUGET-016,
+// Q-NUGET-163): the request's page; for take=0 a page of s.page at the same skip, because a count
+// needs results to rest on; and when that page is empty at a skip past the upstream's results, the
+// last page before the end the upstream reported. asked is the page whose answer up is.
+func (f *Format) countedPage(ctx context.Context, s searchSource, p search.Params) (asked search.Params, up upstreamSearch, err error) {
+	asked = p
+	if asked.Take == 0 {
+		asked.Take = s.page
+	}
+	if up, err = f.askUpstream(ctx, s, asked); err != nil || len(up.Data) > 0 || asked.Skip == 0 {
+		return asked, up, err
+	}
+	asked.Skip = max(min(upstreamTotal(up), asked.Skip)-asked.Take, 0)
+	up, err = f.askUpstream(ctx, s, asked)
+	return asked, up, err
 }
 
 // isInternalFault reports an error the host or the format raised as a fault of quader's own (an
@@ -313,11 +359,13 @@ type upstreamResult struct {
 	} `json:"versions"`
 }
 
-// keepForCaller turns the upstream's page into the hits this caller may see and reduces the
-// upstream's count by the results removed from the page (R-NUGET-016). The page is cut to the
-// take that was asked for, whatever the upstream returned.
-func (f *Format) keepForCaller(ctx context.Context, s searchSource, scope formats.ReadScope, p search.Params, up upstreamSearch) ([]rows.SearchHit, int, error) {
-	data := up.Data[:min(len(up.Data), p.Take)]
+// keepForCaller turns the upstream's answer to the page asked into the hits this caller may see
+// of the page p and their count (R-NUGET-016). The page is cut to the take that was asked for,
+// whatever the upstream returned. An unrestricted caller's count is the upstream's less the
+// results removed from the page. A row-level caller's count is rowLevelCount, and it sees hits
+// only when asked is the page of the request.
+func (f *Format) keepForCaller(ctx context.Context, s searchSource, scope formats.ReadScope, p, asked search.Params, up upstreamSearch) ([]rows.SearchHit, int, error) {
+	data := up.Data[:min(len(up.Data), asked.Take)]
 	hits := make([]rows.SearchHit, 0, len(data))
 	removed := 0
 	for _, raw := range data {
@@ -334,8 +382,31 @@ func (f *Format) keepForCaller(ctx context.Context, s searchSource, scope format
 		}
 		hits = append(hits, h)
 	}
-	upTotal := int(min(max(up.TotalHits, 0), math.MaxInt32))
-	return hits, max(upTotal-removed, p.Skip+len(hits)), nil
+	if !rowLevel(scope, s.ref) {
+		return hits, max(upstreamTotal(up)-removed, p.Skip+len(hits)), nil
+	}
+	total := rowLevelCount(asked.Skip, len(hits), upstreamTotal(up) > asked.Skip+len(data), s.page)
+	if asked.Skip != p.Skip || asked.Take != p.Take {
+		return nil, total, nil
+	}
+	return hits, total, nil
+}
+
+// rowLevelCount is the count of a forwarded answer for a caller whose read is decided per package
+// or version (R-NUGET-034, Q-NUGET-163): what the pages seen support, the results before the page
+// and the results kept of it, and one page more while the upstream reports more. No count of the
+// upstream's reaches the caller, so it learns nothing of what it may not read beyond what paging
+// would show it.
+func rowLevelCount(skip, kept int, more bool, page int) int {
+	if more {
+		return skip + kept + page
+	}
+	return skip + kept
+}
+
+// upstreamTotal is the upstream's totalHits within 0 and the largest int32.
+func upstreamTotal(up upstreamSearch) int {
+	return int(min(max(up.TotalHits, 0), math.MaxInt32))
 }
 
 // forwardedHit is one upstream result as this caller may see it; ok is false for a result that

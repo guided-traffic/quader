@@ -114,7 +114,10 @@ request that ends stops the filter (Q-NUGET-90). The answer is kept as received 
 `nuget.search.remote_result_ttl`; never in Valkey or PostgreSQL). It is filtered on every use, so a claim or a grant change applies to a cached answer as soon as the replica has applied it:
 
 - a result whose ID the remote's include and exclude patterns do not admit, that a claim or a pin rule keeps away, that is no NuGet ID, or of which the
-  caller may read no version is removed, and `totalHits` is reduced by the results removed from the page (H-347);
+  caller may read no version is removed. `totalHits` is the upstream's less the results removed from the page for a caller who may read every
+  package of the remote; a caller whose read is decided per package or version gets what the pages seen support: `skip`, the results kept, and one
+  page more while the upstream reports more. `take=0` and a `skip` past the upstream's results ask for one page and count from it, so no count of
+  the upstream's reaches that caller, through a virtual repository and beyond its merge window too (Q-NUGET-163);
 - a version the caller may not read is removed; when it is the upstream's latest, the result shows none of the description, links, `deprecation` and
   `vulnerabilities` that describe it (Q-NUGET-78);
 - for a caller whose read is decided per version, a result the upstream may have matched on a hidden version is removed and counted as removed: a
@@ -165,29 +168,6 @@ What makes it real: a client resolves its dependency graph from the registration
 that serves a graph in its registration that differs from its packages decides which packages a restore selects. That is the upstream's own authority over its
 feed, which a remote repository accepts by being configured; the gap is that Quader cannot tell the two apart for a version it has not cached, and shows the
 registration of a version that it has cached unchanged. The cached rows of origin `cache` come from the package and are what search shows.
-
-### H-347 · The count of a forwarded search tells a caller with row-level reads how many upstream matches it may not see
-
-Stage: the filter of a forwarded answer ([search_remote.go](../../internal/formats/nuget/search_remote.go) `keepForCaller`), for a remote addressed directly
-and for a remote member of a virtual repository, and the count of the merged search through a virtual repository
-([search_virtual.go](../../internal/formats/nuget/search_virtual.go) `runVirtualSearch`).
-
-Subject: a caller whose read of a remote is decided per package or version (a grant with package patterns, a token scope, an endpoint with exposure rules)
-searching a remote whose upstream holds packages that caller may not read; also the packages an exclude pattern or a claim keeps away from the remote,
-and through a virtual repository the packages its exposure view and its own patterns keep out, when the query itself names none of them.
-
-Live today, as R-NUGET-016 and R-NUGET-034 specify it: `totalHits` is the upstream's count less the results removed from the returned page. The upstream's
-matches beyond the page are counted whatever the caller may read. Through a virtual repository the merge narrows the results it holds by the view, the
-patterns and the claims and subtracts what it removed, but only within the merge window (`nuget.search.virtual_merge_window`); beyond it a remote member's
-forwarded count is added as reported. A remote member that answers from its cache scans with the read scope and every pattern and counts exactly
-(`TestR_REPO_005_TheCacheSearchOfARemoteMemberAppliesTheVirtualRepositorysPatterns`). Three requests return the upstream's count with nothing subtracted:
-`take=0`; a `skip` past the upstream's results, so the page the upstream returns is empty; and through a virtual repository a `skip` at or beyond the
-merge window, where the members are asked to count only. So `q=packageid:<name>&take=0` tells whether a package of a guessed name exists upstream, and a
-free-text query how many match. The names themselves stay hidden.
-
-What makes it real: an upstream that holds packages the caller may not read and that the remote's credential reads, such as another installation or a
-private feed. For nuget.org the count is public anyway. Closing it gives a caller with row-level reads a count of what the pages seen so far support (the
-results kept, and one page more while the upstream reports more), which changes the count R-NUGET-034 promises and needs a decision of its own.
 
 ### H-348 · A remote member whose registration page cannot be read fails the merged registration, not only itself
 

@@ -338,14 +338,15 @@ func TestR_NUGET_016_AnUpstreamThatCannotBeAskedOrFailsLeavesTheCacheSearch(t *t
 // decided per version, a forwarded result lists the readable versions, its version is the latest
 // of them and its total downloads their sum; the metadata, the deprecation and the vulnerabilities
 // of a hidden latest version are left out; a result without a readable version is removed and
-// totalHits reduced. The query has no term, so no match rests on the hidden version.
+// totalHits is what the page supports: the two results kept and one page of 20 more, because the
+// upstream reports 7 (Q-NUGET-163). The query has no term, so no match rests on the hidden version.
 func TestR_NUGET_034_AForwardedResultShowsOnlyTheVersionsTheCallerMayRead(t *testing.T) {
 	fw := newForwarding(t, authz.Subject{})
 	fw.res.scope = scopeFake{shape: formats.ReadRows, may: func(pkg, version string) bool {
 		return pkg == "newtonsoft.json" && version == "13.0.1" || pkg == "semver.two"
 	}}
 	d := forwardedOf(t, doSearch(t, fw.h, "semVerLevel=2.0.0"))
-	if !slices.Equal(namesOf(d), []string{"Newtonsoft.Json", "Semver.Two"}) || d.TotalHits != 6 {
+	if !slices.Equal(namesOf(d), []string{"Newtonsoft.Json", "Semver.Two"}) || d.TotalHits != 2+20 {
 		t.Fatalf("results %v, totalHits %d", namesOf(d), d.TotalHits)
 	}
 	n := d.Data[0]

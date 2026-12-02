@@ -1504,8 +1504,11 @@ Priority: **MVP** · Covers: PKG-NUGET-024, PKG-NUGET-028
   `packageTypes` are kept, `deprecation` and `vulnerabilities` without the upstream's addresses as
   in R-NUGET-015 (Q-NUGET-85). Results whose ID the remote's delivery rules do not deliver (R-NUGET-035; a remote has no patterns,
   [remote-curation.md](../remote-curation.md) R-CUR-002), refused by remote
-  refusal (a `global` claim, R-REPO-023), or not readable by the caller are removed, versions the rules refuse are removed from a result, and
-  `totalHits` is reduced by the number removed from the returned page. Through a virtual
+  refusal (a `global` claim, R-REPO-023), or not readable by the caller are removed, and versions the rules refuse are removed from a result.
+  `totalHits` is the upstream's less the results removed from the returned page for a caller who may read every package of the remote. For a
+  caller whose read is decided per package or version it is what the pages seen support, never the upstream's count: `skip` plus the
+  results kept, plus one page more while the upstream reports more; `take=0` asks the upstream for one page at the same `skip`, and a
+  `skip` past the upstream's results for the last page before its end, and counts from it (Q-NUGET-163). Through a virtual
   repository, R-NUGET-018 step 2 also removes IDs that its claims and pin rules keep away from this
   remote. A result is converted into the shape of a local result and rendered by the same code: a
   version that is no NuGet version and a result without a version are dropped, a caller whose read is
@@ -1730,8 +1733,9 @@ R-REPO-019's filtering:
    window, and never less than the packages the merge found. It is an estimate; clients use it only to
    decide whether to load more. A remote member contributes through the forwarded search of
    R-NUGET-016, which joins the merge at one seam (`Format.searchRemote`): the member is asked for the
-   window like every member, its `totalHits` is the upstream's less the results R-NUGET-016 removed
-   from it, and its results keep the members R-NUGET-016 keeps (download counts, owners, `verified`,
+   window like every member, its `totalHits` is the count R-NUGET-016 gives the caller, for a caller whose
+   read is decided per package or version one client page ahead of the member's page, also at or beyond the
+   window where the member is asked to count only (Q-NUGET-163), and its results keep the members R-NUGET-016 keeps (download counts, owners, `verified`,
    `deprecation`, `vulnerabilities`), which a package of several members takes from the member that
    holds its latest version (Q-NUGET-81). A withheld query, an upstream failure, and a caller who
    may not fill the member when no answer is cached, make the member contribute its cache-only
@@ -2688,8 +2692,8 @@ document:
   tested on the latest exposed version (Q-NUGET-74). Through a virtual repository the rules of the
   virtual repository decide, as they do for its documents (Q-NUGET-75). On an
   endpoint with `cache_fill: false` a remote answers with its cache-only search (R-EP-019); with
-  `cache_fill: true`, forwarded results are filtered per item and `totalHits` is reduced as
-  R-NUGET-016 reduces it for removed results.
+  `cache_fill: true`, forwarded results are filtered per item and `totalHits` is what the pages seen
+  support, never the upstream's count (R-NUGET-016, Q-NUGET-163).
 - **Package content.** `.nupkg`, `.nuspec` and embedded files of hidden versions answer the 404 of
   R-EP-013.
 - **Pre-releases.** `prereleases: false` hides every version with a pre-release label, whatever the
@@ -2977,9 +2981,8 @@ Acceptance criteria:
   the upstream (R-NUGET-016), except queries with a term that an exclude pattern, a claim or a pin
   rule protects, also when punctuation surrounds it (Q-NUGET-80). Free-text terms that no such
   pattern covers (`payments`, a project code name) still leave; installations for which those are
-  sensitive turn forwarding off per remote. The count a forwarded answer reports for a caller whose
-  read is decided per package is the upstream's less what the returned page removed
-  ([nuget-remote.md](../../security/nuget-remote.md#h-347--the-count-of-a-forwarded-search-tells-a-caller-with-row-level-reads-how-many-upstream-matches-it-may-not-see) H-347).
+  sensitive turn forwarding off per remote. A caller whose read is decided per package or version
+  learns no count of the upstream's (Q-NUGET-163).
 - **Symbol probes leave the network.** Debuggers request a PDB for every loaded module. A symbol
   request whose routing name (the file name in the key) no exclude pattern, claim or pin rule
   covers, and that no local member answers, goes to the upstream symbol server and discloses the
@@ -6071,6 +6074,34 @@ an operation of the Ansible format, and NuGet's push answers an empty `201`, so 
 **Choice:** (a), [ADR-293](../../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens).
 A `.snupkg` goes after its package with the same token; one refused after a stored package leaves the package published and says why. **Revisit**
 when a format's upload needs more than its publish route (a task to follow, as Ansible's import has).
+
+### Q-NUGET-163 · A row-level caller's count of a forwarded search is what the pages seen support
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #13, H-347 closed): a question whose
+answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
+
+Context: R-NUGET-016, R-NUGET-018 step 6, R-NUGET-034. `totalHits` of a forwarded search was the upstream's less the page's removals. A
+caller whose read is decided per package or version (a grant with package patterns, a token scope, an endpoint with exposure rules) learned
+how many upstream matches it may not read, and with `take=0`, a `skip` past the upstream's results, or through a virtual repository a `skip`
+at or beyond the merge window, the upstream's count with nothing subtracted: `q=packageid:<name>&take=0` told whether a guessed name
+exists upstream. R-NUGET-034 promises that `totalHits` counts exposed packages only.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) For a row-level caller, the count the pages seen support; an unrestricted caller keeps the upstream's (chosen) | `skip` plus the results kept, plus one page more while the upstream reports more | No upstream count reaches a caller who may not read every package; NuGet clients page until a short page, so restores and browsing are unchanged | The count grows as the client pages; `take=0` and a `skip` past the end cost one more upstream page |
+| (b) The upstream's count less the page's removals for everyone | As before | Exact for nuget.org | Tells a row-level caller what it may not read |
+| (c) No count for a row-level caller (`totalHits` = results shown) | The page alone | Nothing leaks | A client stops after the first page |
+
+**Choice:** (a), no new setting.
+
+| Request of a row-level caller | Page asked of the upstream | `totalHits` |
+|---|---|---|
+| `skip`, `take` > 0, the page holds results | the request's | `skip` + kept + (`take` while the upstream reports more) |
+| `take=0` | `skip`, the default take | the same, from that page; no results are shown |
+| `skip` past the upstream's results | the last page before the upstream's end | the same, from that page; no results are shown |
+| through a virtual repository | each remote member's window page, or one client page at `skip=0` when the members only count | the member's count, one client page ahead |
+
+An unrestricted caller's count stays the upstream's less the page's removals, also with `take=0`.
 
 ## What this does not cover
 
