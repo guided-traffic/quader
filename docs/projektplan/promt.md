@@ -1244,7 +1244,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       page that scrolls. The render walks `repository-oci-cache-expand` and `bastion-repository-images-expand` fail a
       column that moves more than 0.5 px. Chips of the audit log's filters stand on their line. Released without his
       approval of the screenshots, by his word: "kann ich mit Screenshots allein nicht beurteilen. Release erstmal und wenn
-      es live ist, lass mich nochmal schauen"; his look at the installation is open.
+      es live ist, lass mich nochmal schauen"; approved on the installation (0.191.1): "Spalten-Fix passt."
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
