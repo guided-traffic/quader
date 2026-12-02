@@ -69,8 +69,16 @@ func (e *tierEnv) alive(r *testenv.Replica, token string) int {
 	return e.stack.Do(r, "GET", "/api/v1/tokens/current", token, nil).Status
 }
 
-// setEnabled replaces a project mapping with enabled set as bob.
+// setEnabled replaces a project mapping with enabled set as bob and waits for every replica's index.
 func (e *tierEnv) setEnabled(project, name string, enabled bool) {
+	e.t.Helper()
+	e.putEnabled(project, name, enabled)
+	e.settled()
+}
+
+// putEnabled replaces a project mapping with enabled set as bob and returns when the PUT answered, without waiting for
+// any index, so a caller can time what follows against the revocation bound.
+func (e *tierEnv) putEnabled(project, name string, enabled bool) {
 	e.t.Helper()
 	path := projectMappings(project) + "/" + xIssuer + "/" + name
 	m := e.bob("GET", path, nil)
@@ -78,7 +86,21 @@ func (e *tierEnv) setEnabled(project, name string, enabled bool) {
 	body := m.JSON(e.t)
 	body["enabled"] = enabled
 	wantStatus(e.t, e.bob("PUT", path, body, "If-Match", etag(m)), 200, "")
-	e.settled()
+}
+
+// endedWithin waits until every replica no longer reads repo with the token while the token stays valid, and fails
+// when that took longer than the revocation bound after start (R-CI-017, Q-CI-70).
+func (e *tierEnv) endedWithin(t *testing.T, start time.Time, token, repo string) {
+	t.Helper()
+	for _, r := range []*testenv.Replica{e.a, e.b} {
+		within(t, r.Name+" dropping the contribution to "+repo, revocationBound+3*time.Second, func() bool { return !e.reads(r, token, repo) })
+		if s := e.alive(r, token); s != 200 {
+			t.Errorf("%s answered %d: the token was revoked", r.Name, s)
+		}
+	}
+	if took := time.Since(start); took > revocationBound {
+		t.Errorf("the contribution ended on every replica after %s, bound %s", took, revocationBound)
+	}
 }
 
 func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
@@ -127,19 +149,17 @@ func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
 			t.Error("the dropped tier's repository is readable")
 		}
 	})
-	t.Run("R-CI-017 disabling a project mapping leaves the system tier's token alive and ends the contribution", func(t *testing.T) {
+	t.Run("R-CI-017 disabling a project mapping leaves the system tier's token alive and ends the contribution within 2 s", func(t *testing.T) {
 		start := time.Now()
-		e.setEnabled("web", "web-reader", false)
+		e.putEnabled("web", "web-reader", false)
+		e.endedWithin(t, start, g.Token, "web/web-npm")
+		t.Logf("dropped on both replicas after %s", time.Since(start))
 		for _, r := range []*testenv.Replica{a, b} {
-			within(t, r.Name+" dropping web-reader's contribution", 10*time.Second, func() bool { return !e.reads(r, g.Token, "web/web-npm") })
-			if s := e.alive(r, g.Token); s != 200 {
-				t.Errorf("%s answered %d: the token of the system tier was revoked", r.Name, s)
-			}
 			if !e.reads(r, g.Token, "npm-internal") {
 				t.Errorf("%s: the system tier's grants went with the project's mapping", r.Name)
 			}
 		}
-		t.Logf("dropped on both replicas after %s", time.Since(start))
+		e.settled()
 		if n := e.number(`SELECT count(*) FROM api_token WHERE type = 'cit' AND revoked_at IS NOT NULL`); n != 0 {
 			t.Errorf("%d CI tokens revoked by a project mapping that owns none", n)
 		}
@@ -150,18 +170,56 @@ func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
 		if !e.reads(b, g2.Token, "web/web-npm") {
 			t.Fatal("the new token does not read web-npm")
 		}
+		start := time.Now()
 		wantStatus(t, e.bob("DELETE", projectMappings("web")+"/"+xIssuer+"/web-reader", nil), 204, "")
-		e.settled()
+		e.endedWithin(t, start, g2.Token, "web/web-npm")
 		for _, r := range []*testenv.Replica{a, b} {
-			within(t, r.Name+" dropping the deleted mapping's contribution", 10*time.Second, func() bool { return !e.reads(r, g2.Token, "web/web-npm") })
-			if s := e.alive(r, g2.Token); s != 200 || !e.reads(r, g2.Token, "npm-internal") {
-				t.Errorf("%s answered %d: the system tier's token went with the project's mapping", r.Name, s)
+			if !e.reads(r, g2.Token, "npm-internal") {
+				t.Errorf("%s: the system tier's grants went with the project's mapping", r.Name)
 			}
 		}
 	})
 }
 
-// Q-CI-47: a token in which no system mapping contributes belongs to its project mapping, whose disable revokes it.
+// H-424, Q-CI-70: a token of two projects' mappings belongs to the longer-lived one; its disable does not revoke the token,
+// which passes to the other project's mapping with the expiry capped at that contribution's window, and the disabled
+// mapping's contribution ends on every replica within the revocation bound.
+func TestR_CI_017_TheOwnersEndPassesATwoProjectTokenToTheOtherProject(t *testing.T) {
+	e := newTierEnv(t)
+	e.addProjectMapping("web", projectReader("web", "web-reader"))
+	e.addProjectMapping("data", projectReader("data", "data-reader", map[string]any{"maxTtlSeconds": 600}))
+	// An unprotected ref: the system mapping does not match, both projects' do.
+	g := wantToken(t, e.exchange(e.a, e.mint(oidcstub.MintOptions{Claims: map[string]any{"ref_protected": "false"}})))
+	if len(g.Mappings) != 2 || g.ExpiresIn < 890 {
+		t.Fatalf("mappings %v, expires_in %d", g.Mappings, g.ExpiresIn)
+	}
+	ownerOf := func() string {
+		return e.text(`SELECT p.name FROM api_token t JOIN principal p ON p.id = t.principal_id WHERE t.type = 'cit' AND t.revoked_at IS NULL`)
+	}
+	if o := ownerOf(); o != xIssuer+"/web/web-reader" {
+		t.Fatalf("the token belongs to %s, not to the longer-lived contribution", o)
+	}
+	start := time.Now()
+	e.putEnabled("web", "web-reader", false)
+	e.endedWithin(t, start, g.Token, "web/web-npm")
+	for _, r := range []*testenv.Replica{e.a, e.b} {
+		if !e.reads(r, g.Token, "data/data-npm") {
+			t.Errorf("%s: the other project's grants went with the owner's mapping", r.Name)
+		}
+	}
+	if o := ownerOf(); o != xIssuer+"/data/data-reader" {
+		t.Errorf("the token belongs to %s after its owner's disable", o)
+	}
+	if n := e.number(`SELECT count(*) FROM api_token t JOIN ci_token_issuances s ON s.token_id = t.id
+	                   WHERE t.type = 'cit' AND t.expires_at <= t.created_at + interval '601 seconds' AND s.expires_at = t.expires_at`); n != 1 {
+		t.Error("the expiry is not capped at the new owner's window, or the issuance record disagrees with the token")
+	}
+	if n := e.number(`SELECT count(*) FROM audit_event WHERE action = 'ci.token.revoked' AND details->>'cause' = 'contribution' AND details->>'mapping' = 'web/web-reader'`); n != 1 {
+		t.Errorf("%d contribution events", n)
+	}
+}
+
+// Q-CI-47, Q-CI-70: a token whose only contribution is its project mapping's belongs to that mapping, whose disable revokes it.
 func TestR_CI_009_AProjectMappingThatOwnsATokenRevokesIt(t *testing.T) {
 	e := newTierEnv(t)
 	e.addProjectMapping("web", projectReader("web", "web-reader"))

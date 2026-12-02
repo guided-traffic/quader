@@ -31,7 +31,8 @@ func newNarrowEnv(t *testing.T) *tierEnv {
 }
 
 // R-CI-017: every edit of a mapping but a pure widening ends what the tokens already issued hold of it, the way a disable
-// does: a system mapping's tokens are revoked, a project mapping's share in a token the system tier owns ends at use time.
+// does: the mapping's share leaves every token that carries it, and a token whose owner it was passes to the remaining
+// contribution (Q-CI-70); only a token left with no live contribution is revoked.
 func TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold(t *testing.T) {
 	e := newNarrowEnv(t)
 	a := e.a
@@ -58,7 +59,7 @@ func TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold(t *testing.T) {
 		}
 	})
 	var g2 granted
-	t.Run("R-CI-017 a narrowed project mapping's share ends at use time, and nothing is revoked", func(t *testing.T) {
+	t.Run("R-CI-017 a narrowed project mapping's share ends, and nothing is revoked", func(t *testing.T) {
 		edit(project, e.bob, func(b map[string]any) { b["match"] = all(eq("project_id", "1234"), eq("ref_protected", true)) })
 		within(t, "the end of web-reader's share in the token issued before", 10*time.Second, func() bool { return !e.reads(a, g.Token, "web/web-npm") })
 		if s := e.alive(a, g.Token); s != 200 || !e.reads(a, g.Token, "npm-internal") {
@@ -72,12 +73,17 @@ func TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold(t *testing.T) {
 			t.Fatal("a token issued after the narrowing lacks the mapping's share")
 		}
 	})
-	t.Run("R-CI-017 a narrowed system mapping's tokens are revoked", func(t *testing.T) {
-		start := time.Now()
+	t.Run("R-CI-017 a narrowed system mapping's share ends, and the token passes to the project's mapping", func(t *testing.T) {
 		edit(mappingsOf(xIssuer)+"/acme-release-publish", func(method, path string, body any, hdr ...string) testenv.Answer {
 			return e.do(a, method, path, body, hdr...)
 		}, func(b map[string]any) { b["maxTtlSeconds"] = 600 })
-		ciEnvOf(e.env, xIssuer).refusedEverywhere(t, start, g2.Token, a)
+		if s := e.alive(a, g2.Token); s != 200 || e.reads(a, g2.Token, "npm-internal") || !e.reads(a, g2.Token, "web/web-npm") {
+			t.Fatalf("answered %d: the token was revoked, or kept the system tier's share, or lost the project's", s)
+		}
+		owner := e.text(`SELECT p.name FROM ci_token_issuances s JOIN api_token t ON t.id = s.token_id JOIN principal p ON p.id = t.principal_id ORDER BY s.issued_at DESC LIMIT 1`)
+		if owner != xIssuer+"/web/web-reader" {
+			t.Fatalf("the token belongs to %q", owner)
+		}
 	})
 }
 

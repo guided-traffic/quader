@@ -84,7 +84,8 @@ type Lifetime struct {
 // tokenOwner is the contribution that owns a token (Q-CI-47): the system tier's when it contributes, the
 // administrators' mapping, so no project's mapping decides the token of a job the system tier gives grants to;
 // otherwise the project contribution whose own bound is the longest (none is longest; a tie goes to the first in
-// evaluation order), so the token never outlives its owner's contribution.
+// evaluation order), so the token never outlives its owner's contribution. When the owner's contribution ends while
+// another is live, ownership passes by the same rule over the remaining windows (endContribution, Q-CI-70).
 func tokenOwner(cs []Contribution) int {
 	owner := -1
 	for i, c := range cs {

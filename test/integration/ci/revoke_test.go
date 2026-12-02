@@ -79,9 +79,9 @@ func TestR_CI_017_ARevocationThroughOneReplicaIsRefusedOnTheOthersWithin2s(t *te
 				}
 			})
 
-			// A system mapping (Q-CI-47): its disable ends the tokens it owns and those it contributes to; a project mapping's
-			// ends only the tokens it owns (tiers_test.go).
-			t.Run("R-CI-017 disabling a system mapping ends its tokens and those it contributes to", func(t *testing.T) {
+			// A mapping's end (Q-CI-70): a token whose only contribution it was is revoked; a token another mapping owns loses the
+			// contribution and lives on (the tiers' cases are tiers_test.go's).
+			t.Run("R-CI-017 disabling a mapping revokes its own tokens and ends its contribution to the others", func(t *testing.T) {
 				owned, contributed, other := use(read, job{"800", "3"}), use(rel, job{"801", "4"}, read.contribution(nil)), use(rel, job{"802", "5"})
 				start := time.Now()
 				_, db := a.App.CITokenIssuer()
@@ -92,13 +92,20 @@ func TestR_CI_017_ARevocationThroughOneReplicaIsRefusedOnTheOthersWithin2s(t *te
 						ci.Mapping{ID: read.id, PrincipalID: read.principalID, IssuerID: e.issuerID, Issuer: ciIssuerName, Name: read.name, Tier: ci.TierSystem}, ci.CauseMapping)
 					return err
 				})
-				if err != nil || len(done.TokenIDs) != 2 {
-					t.Fatalf("revoked %v, %v", done.TokenIDs, err)
+				if err != nil || len(done.TokenIDs) != 1 || done.TokenIDs[0] != owned.id || len(done.Ended) != 1 || done.Ended[0] != contributed.id {
+					t.Fatalf("revoked %v, ended %v, %v", done.TokenIDs, done.Ended, err)
 				}
 				e.refusedEverywhere(t, start, owned.secret, b, c)
-				e.refusedEverywhere(t, start, contributed.secret, b, c)
-				if e.alive(c, other.secret) != 200 {
-					t.Error("a token the mapping does not contribute to was revoked")
+				for _, tok := range []ciToken{contributed, other} {
+					if e.alive(c, tok.secret) != 200 {
+						t.Error("a token with another live contribution was revoked")
+					}
+				}
+				if got := e.text(`SELECT ci_context->>'mappingIds' FROM api_token WHERE id = $1::uuid`, contributed.id); got != `["`+rel.id+`"]` {
+					t.Errorf("the token's bundle lists %s after acme-read's end", got)
+				}
+				if n := e.number(`SELECT count(*) FROM audit_event WHERE action = 'ci.token.revoked' AND details->>'cause' = 'contribution' AND details->'tokenIds' ? $1`, contributed.id); n != 1 {
+					t.Errorf("%d contribution events name the token", n)
 				}
 				if got := e.text(`SELECT revocation_reason FROM api_token WHERE id = $1::uuid`, owned.id); got != "mapping_deleted" {
 					t.Errorf("reason %q", got)

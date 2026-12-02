@@ -160,9 +160,8 @@ A project's mapping reaches its own contribution to a token and nothing else of 
 ([Q-CI-47](../spec/gitlab-ci-oidc.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)): a token belongs to the
 system tier's mapping whenever it contributes ([ttl.go](../../internal/ci/ttl.go) `tokenOwner`), so the token's lifetime is the system
 tier's and the global bounds; the project's `maxTtlSeconds` ends its own contribution (`expiresAt` in the bundle); its render failure
-drops its contribution; its disable or delete revokes only the tokens it owns and ends its contribution to the others at use time
-([H-424](#h-424--a-project-mapping-that-owns-a-token-ends-the-other-projects-contributions-with-it),
-[H-425](#h-425--a-project-mappings-end-reaches-the-tokens-of-other-tiers-within-the-index-bound-not-the-revocation-bound)).
+drops its contribution; its disable, delete or narrowing ends its contribution in every token within the revocation bound and revokes
+only a token left without another live contribution ([Revocation](#revocation)).
 
 **The principal** of a mapping mirrors `enabled`: disabling it sets the principal `disabled` in the transaction and notifies the
 change area `auth`, which is the status token validation reads ([R-CI-017](../spec/gitlab-ci-oidc.md), R-AUTH-023), and the exchange
@@ -296,7 +295,8 @@ project that later takes over a released path gains nothing.
 
 | Cause | Who | Row reason | Events |
 |---|---|---|---|
-| a mapping disabled, deleted, or edited in any way but a pure widening: the tokens it owns, for a system mapping also those whose record lists it | `ci:write`, the project's administrators | `mapping_deleted` | `ci.token.revoked` cause `mapping` |
+| a mapping disabled, deleted, or edited in any way but a pure widening: the tokens whose only live contribution it was | `ci:write`, the project's administrators | `mapping_deleted` | `ci.token.revoked` cause `mapping` |
+| the same, in a token with another live contribution: not revoked, the contribution leaves the bundle, an ended owner passes the token on | the same | none | `ci.token.revoked` cause `contribution` |
 | an issuer disabled, deleted, or removed from `ci.issuers` | `ci:write`, `quader migrate` | `admin` | `ci.token.revoked` cause `issuer` |
 | `POST /api/v1/ci/issuances/revoke` | `tokens:revoke` | `admin` | `ci.token.revoked` cause `bulk`, with the filter |
 | `DELETE /api/v1/tokens/{id}` | `tokens:revoke` | `admin` | `token.revoked`, `ci.token.revoked` cause `single` |
@@ -305,12 +305,30 @@ project that later takes over a released path gains nothing.
 Every cause ends its tokens in the transaction that decides it ([revoke.go](../../internal/ci/revoke.go)), records the change of the area
 `auth` with the token IDs and hashes, and writes `ci.token.revoked` with at most 1,000 IDs per event and its journal entry
 ([Q-CI-38](../spec/gitlab-ci-oidc.md)). The change-log poll applies it on every replica within `auth.revocation_bound` (2 s) whatever
-Valkey does; the integration tests measure it on three replicas with Valkey running and stopped. A system mapping's revocation also
-finds, through their issuance records, the tokens it contributed to (it owns each of them). A project mapping's revocation ends only
-the tokens it owns; its contribution to a token of another tier is not revoked but ignored by the evaluator once the grant index no
-longer holds the mapping as active, or holds it at a newer grant version, within the index's bound
-([H-425](#h-425--a-project-mappings-end-reaches-the-tokens-of-other-tiers-within-the-index-bound-not-the-revocation-bound)). The
-statements read the unexpired issuance records only, through the expiry index, so a revocation under the issuer row's `FOR UPDATE`
+Valkey does; the integration tests measure it on three replicas with Valkey running and stopped.
+
+A mapping's end, of either tier, reaches its own contribution only
+([Q-CI-70](../spec/gitlab-ci-oidc.md#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one)).
+The revoker finds every unexpired token that carries the contribution through the issuance records and rewrites it by what stays live:
+
+```mermaid
+flowchart LR
+  E[mapping disabled, deleted or narrowed] --> L{another contribution live?}
+  L -- no --> R[revoke the token]
+  L -- yes --> O{was it the owner's?}
+  O -- no --> B[contribution leaves the bundle]
+  O -- yes --> P[owner = longest remaining contribution, expiry capped at its window; contribution leaves the bundle]
+  R --> A[change of the area auth names the token: every replica re-reads it within 2 s]
+  B --> A
+  P --> A
+```
+
+So a project administrator who disables a mapping ends its grants within the revocation bound, and another project's grants in the
+same token survive it, because the job would get them again by a new exchange. The evaluator's check against the grant index (a
+contribution whose mapping the index no longer holds active at the token's grant version gives nothing) stays as the second line, for a
+bundle a restore brings back before the journal's replay ends the contribution again.
+
+The statements read the unexpired issuance records only, through the expiry index, so a revocation under the issuer row's `FOR UPDATE`
 costs the tokens of the last `ci.token.max_ttl`, not the records of the retention. An issuance record outlives its token
 (Q-CI-20); once the token row is gone it reads as `expired` after the record's expiry and as `removed` before it (the row went with the
 principal of a deleted mapping), and in both cases as not active ([Q-CI-52](../spec/gitlab-ci-oidc.md)). A project Owner's view of a
@@ -386,32 +404,6 @@ validly signed token of a public issuer. With `ci.exchange.expose_reason: true`,
 does not trust from one it does (`signature_invalid`, `unknown_signing_key`), and for a token of gitlab.com `no_matching_mapping` tells
 whether a mapping matches its claims. Live with the default. What bounds it: the per-address budget; `expose_reason: false` answers every
 400 with `invalid_request` and keeps the reason in the log and the audit trail, at the cost of the diagnosis a pipeline prints.
-
-### H-424 · A project mapping that owns a token ends the other projects' contributions with it
-
-Component: the owner of a CI token ([ttl.go](../../internal/ci/ttl.go) `tokenOwner`, R-CI-009 step 4, Q-CI-47). Subject: a job that no
-system mapping matches and the mappings of two or more projects do. The token belongs to one principal: the system tier's mapping when
-it contributes, otherwise the project contribution that lives longest. Disabling or deleting that project's mapping revokes the token,
-and with it the contributions of the other projects, because the token row belongs to the owner's principal (its status refuses the
-token, its deletion deletes the row). Live today. What makes it real: two projects whose mappings match the same pipelines, and an
-administrator of the owning project who toggles its mapping; the job loses its token mid-run and exchanges again, which gives it the
-other projects' grants under a new owner. Nothing a project grants reaches another project's repositories either way (Q-CI-26), so the
-cost is availability, not access.
-
-### H-425 · A project mapping's end reaches the tokens of other tiers within the index bound, not the revocation bound
-
-Component: the contributions of a CI token at use time ([internal/authz/ci.go](../../internal/authz/ci.go) `ciContributes`,
-R-CI-017, Q-CI-47). Subject: a token another tier owns, to which a project mapping contributed, after that mapping was disabled,
-deleted or edited in any way but a pure widening. The token is not revoked; the evaluator ignores the contribution once the replica's
-grant index, rebuilt from the change area `authz` that the mapping write notified, no longer holds the mapping as active or holds it at
-a newer grant version. That takes effect within the bound of
-[R-AUTHZ-028](../spec/authorization.md) (typically 100 ms plus a build, at most `cluster.epoch_poll_interval` plus a build with a working
-poll, never more than `authz.cache.max_staleness` plus a build, about 10.5 s), not within `auth.revocation_bound` (2 s), and no
-`ci.token.revoked` names those tokens. After a point-in-time restore the mapping's `.disabled`, `.deleted` or narrowing `.updated`
-journal entry is replayed, which disables the principal or moves the grant version again, and the next index drops the contribution. Live today for every token in which a project mapping
-contributes beside another tier. What makes it real: a project Owner who disables a mapping to stop a leaked token's project
-grants and expects the 2-second bound; the bulk revoke by `mapping` (R-CI-020) ends such tokens at once, the other tier's grants with
-them.
 
 ### H-426 · Several projects together can fill an issuer's mapping limit
 

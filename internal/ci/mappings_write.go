@@ -271,10 +271,9 @@ func widens(before, after Mapping) bool {
 }
 
 // endGrants ends what the tokens already issued through a mapping hold of it, the way a disable does (R-CI-013,
-// R-CI-017): it revokes the unexpired tokens the mapping owns and, for a system mapping, those whose issuance
-// record lists it; it moves the mapping's grant version, so the evaluator ignores the mapping's contribution to a
-// token another tier owns (a project mapping's share) once the grant index knows the new version; and it notifies
-// the change area authz in the transaction, so every replica's index learns it within the bound of R-AUTHZ-028.
+// R-CI-017): it ends the mapping's contribution in every unexpired token that carries it, within the revocation bound
+// (revokeTokens); it moves the mapping's grant version and notifies the change area authz in the transaction, so a
+// grant index that knows the new version drops the old contribution too (the second line after a restore).
 // m is the mapping as it was before the write: its IDs and tier are immutable.
 func (s *MappingService) endGrants(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, m Mapping) error {
 	if err := s.revokeTokens(ctx, tx, qs, caller, m); err != nil {
@@ -286,9 +285,10 @@ func (s *MappingService) endGrants(ctx context.Context, tx meta.Tx, qs *q.Querie
 	return s.notifyMappingState(tx, m.ID)
 }
 
-// revokeTokens ends the unexpired tokens issued through a mapping, in the caller's transaction. A mapping
-// through which no token was ever issued has no issuance record and nothing to revoke; the revoker is asked
-// only otherwise, so the service does not depend on it before the first exchange can happen.
+// revokeTokens ends the mapping's contribution in the unexpired tokens issued through it, in the caller's transaction:
+// a token without another live contribution is revoked, the others live on without it (TokenRevoker.RevokeMappingTx,
+// Q-CI-70). A mapping through which no token was ever issued has no issuance record and nothing to end; the revoker is
+// asked only otherwise, so the service does not depend on it before the first exchange can happen.
 func (s *MappingService) revokeTokens(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, m Mapping) error {
 	rows, err := qs.CiMappingHasIssuances(ctx, q.CiMappingHasIssuancesParams{IssuerID: m.IssuerID, ID: m.ID})
 	if err != nil {

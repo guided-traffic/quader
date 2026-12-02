@@ -201,7 +201,8 @@ type Mappings interface {
 // caller's transaction: the writes of W1 and W3 must not leave a window in which a token of a
 // disabled or deleted object is usable.
 type Revoker interface {
-	// RevokeMappingTx revokes the unexpired tokens issued through a mapping (disable, delete).
+	// RevokeMappingTx ends a mapping's contribution in the unexpired tokens issued through it (disable, delete, an edit
+	// that is not a pure widening): a token without another live contribution is revoked (Q-CI-70).
 	RevokeMappingTx(ctx context.Context, tx meta.Tx, actor Actor, mapping Mapping, cause RevokeCause) (Revoked, error)
 	// RevokeIssuerTx revokes every unexpired token issued through an issuer (disable, delete).
 	RevokeIssuerTx(ctx context.Context, tx meta.Tx, actor Actor, issuerID, issuerName string, cause RevokeCause) (Revoked, error)

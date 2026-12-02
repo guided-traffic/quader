@@ -531,21 +531,20 @@ func (q *Queries) CiIssuanceTokensOfIssuer(ctx context.Context, issuerID string)
 }
 
 const ciIssuanceTokensOfMapping = `-- name: CiIssuanceTokensOfMapping :many
-SELECT t.id::text AS id, t.secret_sha256
+SELECT t.id::text AS id, t.secret_sha256, t.principal_id::text AS principal_id, t.ci_context, t.expires_at::timestamptz AS expires_at,
+       now()::timestamptz AS db_now
   FROM api_token t
  WHERE t.type = 'cit' AND t.revoked_at IS NULL AND t.expires_at > now()
    AND (t.principal_id = $1::text::uuid
-        OR ($2::boolean
-            AND t.id IN (SELECT s.token_id FROM ci_token_issuances s
-                          WHERE s.expires_at > now() AND s.issuer_id = $3::text::uuid
-                            AND $4::text::uuid = ANY(s.mapping_ids))))
+        OR t.id IN (SELECT s.token_id FROM ci_token_issuances s
+                     WHERE s.expires_at > now() AND s.issuer_id = $2::text::uuid
+                       AND $3::text::uuid = ANY(s.mapping_ids)))
  ORDER BY t.id
  FOR UPDATE OF t
 `
 
 type CiIssuanceTokensOfMappingParams struct {
 	PrincipalID string
-	Contributed bool
 	IssuerID    string
 	MappingID   string
 }
@@ -553,21 +552,20 @@ type CiIssuanceTokensOfMappingParams struct {
 type CiIssuanceTokensOfMappingRow struct {
 	ID           string
 	SecretSha256 []byte
+	PrincipalID  string
+	CiContext    json.RawMessage
+	ExpiresAt    pgtype.Timestamptz
+	DbNow        pgtype.Timestamptz
 }
 
-// The unexpired tokens a mapping's disable or delete ends, in the same transaction (R-CI-017, Q-CI-47): those it
-// owns (its principal), and with contributed those whose issuance record lists it among the contributing mappings
-// (the system tier, whose disable ends every token that carries its grants). A project tier's mapping ends only the
-// tokens it owns; the evaluator drops its contribution to the others. Both branches read unexpired rows only: the
-// records through the expiry index (expires_at > now(), the token row's expiry), so the caller, who holds the
-// issuer row FOR UPDATE, scans the tokens of the last ci.token.max_ttl, not the retention.
+// The unexpired tokens whose contribution a mapping's disable, delete or narrowing ends, in the same transaction
+// (R-CI-017, Q-CI-47, Q-CI-70): those it owns (its principal) and those whose issuance record lists it among the
+// contributing mappings, with what the revoker needs to end the contribution or to pass the token's ownership on:
+// the owner, the bundle and the expiry, and the database clock that the bundle's windows count on. Both branches read
+// unexpired rows only: the records through the expiry index (expires_at > now(), the token row's expiry), so the
+// caller, who holds the issuer row FOR UPDATE, scans the tokens of the last ci.token.max_ttl, not the retention.
 func (q *Queries) CiIssuanceTokensOfMapping(ctx context.Context, arg CiIssuanceTokensOfMappingParams) ([]CiIssuanceTokensOfMappingRow, error) {
-	rows, err := q.db.Query(ctx, ciIssuanceTokensOfMapping,
-		arg.PrincipalID,
-		arg.Contributed,
-		arg.IssuerID,
-		arg.MappingID,
-	)
+	rows, err := q.db.Query(ctx, ciIssuanceTokensOfMapping, arg.PrincipalID, arg.IssuerID, arg.MappingID)
 	if err != nil {
 		return nil, err
 	}
@@ -575,7 +573,14 @@ func (q *Queries) CiIssuanceTokensOfMapping(ctx context.Context, arg CiIssuanceT
 	items := []CiIssuanceTokensOfMappingRow{}
 	for rows.Next() {
 		var i CiIssuanceTokensOfMappingRow
-		if err := rows.Scan(&i.ID, &i.SecretSha256); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.SecretSha256,
+			&i.PrincipalID,
+			&i.CiContext,
+			&i.ExpiresAt,
+			&i.DbNow,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -717,6 +722,41 @@ func (q *Queries) CiMappingPrincipalsByName(ctx context.Context, names []string)
 	for rows.Next() {
 		var i CiMappingPrincipalsByNameRow
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ciMappingsLive = `-- name: CiMappingsLive :many
+SELECT m.id::text AS id, m.principal_id::text AS principal_id, m.grant_version
+  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
+ WHERE m.id = ANY($1::text[]::uuid[]) AND m.enabled AND p.status = 'active'
+ ORDER BY m.id
+`
+
+type CiMappingsLiveRow struct {
+	ID           string
+	PrincipalID  string
+	GrantVersion int64
+}
+
+// The mappings among the given IDs whose contributions still count (R-CI-017, Q-CI-70): enabled, with an active
+// principal, and their principal and grant version, so the revoker passes a token only to a contribution that is live.
+func (q *Queries) CiMappingsLive(ctx context.Context, ids []string) ([]CiMappingsLiveRow, error) {
+	rows, err := q.db.Query(ctx, ciMappingsLive, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiMappingsLiveRow{}
+	for rows.Next() {
+		var i CiMappingsLiveRow
+		if err := rows.Scan(&i.ID, &i.PrincipalID, &i.GrantVersion); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -964,6 +1004,59 @@ func (q *Queries) CiRevokeTokens(ctx context.Context, arg CiRevokeTokensParams) 
 	items := []CiRevokeTokensRow{}
 	for rows.Next() {
 		var i CiRevokeTokensRow
+		if err := rows.Scan(&i.ID, &i.SecretSha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ciTokenEndContribution = `-- name: CiTokenEndContribution :many
+WITH t AS (
+    UPDATE api_token SET principal_id = $1::text::uuid, ci_context = $2::jsonb,
+                         expires_at = LEAST(expires_at, to_timestamp($3::bigint / 1000000.0))
+     WHERE id = $4::text::uuid AND type = 'cit' AND revoked_at IS NULL
+    RETURNING id, secret_sha256, expires_at
+), s AS (
+    UPDATE ci_token_issuances r SET expires_at = LEAST(r.expires_at, t.expires_at) FROM t WHERE r.token_id = t.id
+)
+SELECT t.id::text AS id, t.secret_sha256 FROM t
+`
+
+type CiTokenEndContributionParams struct {
+	OwnerID   string
+	CiContext json.RawMessage
+	ExpiresUs int64
+	ID        string
+}
+
+type CiTokenEndContributionRow struct {
+	ID           string
+	SecretSha256 []byte
+}
+
+// Ends a contribution of a CI token without revoking it (R-CI-017, Q-CI-70): the bundle without the ended contribution,
+// the owner (the same, or the remaining contribution the ownership passes to) and the expiry, never later than before.
+// The issuance record takes the same expiry, so its state reads as the token's. Returns the ID and the hash for the
+// cache invalidation; a token revoked meanwhile is left alone.
+func (q *Queries) CiTokenEndContribution(ctx context.Context, arg CiTokenEndContributionParams) ([]CiTokenEndContributionRow, error) {
+	rows, err := q.db.Query(ctx, ciTokenEndContribution,
+		arg.OwnerID,
+		arg.CiContext,
+		arg.ExpiresUs,
+		arg.ID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiTokenEndContributionRow{}
+	for rows.Next() {
+		var i CiTokenEndContributionRow
 		if err := rows.Scan(&i.ID, &i.SecretSha256); err != nil {
 			return nil, err
 		}

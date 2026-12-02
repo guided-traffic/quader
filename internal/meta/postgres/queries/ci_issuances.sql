@@ -70,22 +70,45 @@ UPDATE api_token SET revoked_at = now(), revoked_by = NULLIF(sqlc.arg(revoked_by
 RETURNING id::text AS id, secret_sha256;
 
 -- name: CiIssuanceTokensOfMapping :many
--- The unexpired tokens a mapping's disable or delete ends, in the same transaction (R-CI-017, Q-CI-47): those it
--- owns (its principal), and with contributed those whose issuance record lists it among the contributing mappings
--- (the system tier, whose disable ends every token that carries its grants). A project tier's mapping ends only the
--- tokens it owns; the evaluator drops its contribution to the others. Both branches read unexpired rows only: the
--- records through the expiry index (expires_at > now(), the token row's expiry), so the caller, who holds the
--- issuer row FOR UPDATE, scans the tokens of the last ci.token.max_ttl, not the retention.
-SELECT t.id::text AS id, t.secret_sha256
+-- The unexpired tokens whose contribution a mapping's disable, delete or narrowing ends, in the same transaction
+-- (R-CI-017, Q-CI-47, Q-CI-70): those it owns (its principal) and those whose issuance record lists it among the
+-- contributing mappings, with what the revoker needs to end the contribution or to pass the token's ownership on:
+-- the owner, the bundle and the expiry, and the database clock that the bundle's windows count on. Both branches read
+-- unexpired rows only: the records through the expiry index (expires_at > now(), the token row's expiry), so the
+-- caller, who holds the issuer row FOR UPDATE, scans the tokens of the last ci.token.max_ttl, not the retention.
+SELECT t.id::text AS id, t.secret_sha256, t.principal_id::text AS principal_id, t.ci_context, t.expires_at::timestamptz AS expires_at,
+       now()::timestamptz AS db_now
   FROM api_token t
  WHERE t.type = 'cit' AND t.revoked_at IS NULL AND t.expires_at > now()
    AND (t.principal_id = sqlc.arg(principal_id)::text::uuid
-        OR (sqlc.arg(contributed)::boolean
-            AND t.id IN (SELECT s.token_id FROM ci_token_issuances s
-                          WHERE s.expires_at > now() AND s.issuer_id = sqlc.arg(issuer_id)::text::uuid
-                            AND sqlc.arg(mapping_id)::text::uuid = ANY(s.mapping_ids))))
+        OR t.id IN (SELECT s.token_id FROM ci_token_issuances s
+                     WHERE s.expires_at > now() AND s.issuer_id = sqlc.arg(issuer_id)::text::uuid
+                       AND sqlc.arg(mapping_id)::text::uuid = ANY(s.mapping_ids)))
  ORDER BY t.id
  FOR UPDATE OF t;
+
+-- name: CiMappingsLive :many
+-- The mappings among the given IDs whose contributions still count (R-CI-017, Q-CI-70): enabled, with an active
+-- principal, and their principal and grant version, so the revoker passes a token only to a contribution that is live.
+SELECT m.id::text AS id, m.principal_id::text AS principal_id, m.grant_version
+  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
+ WHERE m.id = ANY(sqlc.arg(ids)::text[]::uuid[]) AND m.enabled AND p.status = 'active'
+ ORDER BY m.id;
+
+-- name: CiTokenEndContribution :many
+-- Ends a contribution of a CI token without revoking it (R-CI-017, Q-CI-70): the bundle without the ended contribution,
+-- the owner (the same, or the remaining contribution the ownership passes to) and the expiry, never later than before.
+-- The issuance record takes the same expiry, so its state reads as the token's. Returns the ID and the hash for the
+-- cache invalidation; a token revoked meanwhile is left alone.
+WITH t AS (
+    UPDATE api_token SET principal_id = sqlc.arg(owner_id)::text::uuid, ci_context = sqlc.arg(ci_context)::jsonb,
+                         expires_at = LEAST(expires_at, to_timestamp(sqlc.arg(expires_us)::bigint / 1000000.0))
+     WHERE id = sqlc.arg(id)::text::uuid AND type = 'cit' AND revoked_at IS NULL
+    RETURNING id, secret_sha256, expires_at
+), s AS (
+    UPDATE ci_token_issuances r SET expires_at = LEAST(r.expires_at, t.expires_at) FROM t WHERE r.token_id = t.id
+)
+SELECT t.id::text AS id, t.secret_sha256 FROM t;
 
 -- name: CiIssuanceTokensOfIssuer :many
 -- The unexpired tokens issued through an issuer (disable, delete), found through the unexpired records only (the

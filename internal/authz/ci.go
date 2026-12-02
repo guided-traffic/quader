@@ -24,9 +24,10 @@ import (
 //	⋃ over the contributions m of (policy grants of m.Ref ∪ group grants of m.Groups ∪ m.Inline) ∩ m.Caps
 //
 // then the token scope as the ceiling it is for every token (R-AUTHZ-013). Only the contributions that still count
-// are in the union (ciContributes, Q-CI-47, R-CI-017): not one after its own ExpiresAt, and not one whose mapping an index
-// at least as fresh as the bundle's AuthzEpoch no longer holds as enabled with an active principal at the contribution's
-// grant version. Further,
+// are in the union (ciContributes, Q-CI-47, R-CI-017): those the bundle still carries (a mapping's end takes its
+// contribution out, Q-CI-70), not one after its own ExpiresAt, and not one whose mapping an index at least as fresh as
+// the bundle's AuthzEpoch no longer holds as enabled with an active principal at the contribution's grant version.
+// Further,
 //
 //   - the policy grants of m are those of the policies whose entries name the mapping principal
 //     "ci:<issuer>/<mapping>" (Index.ci resolves the name); for a project tier only the project's own policies
@@ -102,14 +103,15 @@ func activeCIMappings(rows []q.CiMappingsActiveRow) map[string]int64 {
 
 // ciContributes reports whether a contribution of the bundle still gives its grants (Q-CI-47, R-CI-017): not after its
 // own expiry (claims.FrozenMapping.ExpiresAt, a project tier's maxTtlSeconds), and not once its mapping is no longer
-// active or was narrowed since the exchange, which an index at least as fresh as the token's exchange decides. Every
-// write that creates, enables, disables, deletes or narrows a mapping notifies the area authz in its transaction, and
-// the exchange read the epoch after the issuer row FOR SHARE, so an index at the bundle's epoch or later holds every
-// contributing mapping that is still enabled with an active principal, at its current grant version. An older index
-// cannot know a mapping created just before the exchange: the token's issuance is the newer evidence, and the
-// contribution stays until the index catches up, within the bound of R-AUTHZ-028. Disabling, deleting or narrowing a
-// project mapping thus ends its contribution to the tokens other tiers own within that bound, without revoking them
-// (R-CI-017).
+// active or was narrowed since the exchange, which an index at least as fresh as the token's exchange decides. The
+// first line is the bundle itself: a mapping's disable, delete or narrowing takes the contribution out of every token
+// that carries it and the token cache reads the token again, within the revocation bound (internal/ci RevokeMappingTx,
+// Q-CI-70). This check is the second line, for a bundle the restored database still holds until the journal's replay
+// ends the contribution again: every such write also notifies the area authz, and the exchange read the epoch after the
+// issuer row FOR SHARE, so an index at the bundle's epoch or later holds every contributing mapping that is still
+// enabled with an active principal, at its current grant version. An older index cannot know a mapping created just
+// before the exchange: the token's issuance is the newer evidence, and the contribution stays until the index catches
+// up, within the bound of R-AUTHZ-028.
 func (x *Index) ciContributes(f *claims.Frozen, m claims.FrozenMapping, now time.Time) bool {
 	if m.ExpiredAt(now) {
 		return false

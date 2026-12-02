@@ -91,3 +91,15 @@ func TestR_AUTH_041_SettingsEntriesAreReadPartByPart(t *testing.T) {
 		}
 	}
 }
+
+// R-CI-017, Q-CI-70: a ci.token.revoked entry of the cause contribution names tokens that live on with their other
+// contributions; its replay revokes none of them and touches no row (the mapping's own entry ends the contribution again).
+func TestR_CI_017_AContributionEntryRevokesNothingOnReplay(t *testing.T) {
+	const id = "0190a4c2-0000-7000-8000-000000000001"
+	o := journal.Object{ID: "e1", Event: audit.EventCITokenRevoked, Entry: json.RawMessage(`{"tokenIds":["` + id + `"],"cause":"contribution"}`)}
+	// A nil transaction: a statement would panic.
+	r, err := replayCIRevoked(context.Background(), nil, journal.Env{}, o)
+	if err != nil || r.Outcome != journal.Skipped {
+		t.Fatalf("outcome %q, %v: want skipped", r.Outcome, err)
+	}
+}

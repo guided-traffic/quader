@@ -154,12 +154,12 @@ its ID.
 |---|---|
 | A job's own token | Its last step calls `DELETE /api/v1/tokens/current` ([the pipeline](../use/gitlab-ci-pipelines.md#revoke-the-token-as-the-last-step)) |
 | A pipeline's, job's, project's or mapping's tokens | **Revoke matching tokens** in **Issued tokens** |
-| A mapping's tokens and its matching | Disable or delete the mapping |
+| A mapping's grants and its matching | Disable or delete the mapping |
 | An instance's tokens | Disable or delete the issuer |
 
 > [!WARNING]
 > Disabling a mapping lets its jobs fall through to the next mapping of the tier, which may grant more: test the tier first. Every
-> edit but an added grant, a longer lifetime or a description ends its issued tokens: rerun its jobs.
+> edit but an added grant, a longer lifetime or a description ends its issued grants: rerun its jobs.
 
 A job that fails before its last step keeps its token until it expires, 15 minutes by default.
 

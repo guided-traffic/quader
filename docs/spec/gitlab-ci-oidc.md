@@ -1027,6 +1027,8 @@ Evaluation per exchange:
    its render failure (step 6), its `max_ttl_seconds` (R-CI-016) and its disable or delete (R-CI-017) reach its own
    contribution only. The token belongs to the system tier's contributing mapping; without one, to the project
    contribution whose `max_ttl_seconds` is the longest (none is longest; a tie goes to the first in evaluation order).
+   When the owner's contribution ends, ownership passes to the longest remaining one (R-CI-017,
+   [Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one)).
 5. No match in any tier → 400 [`no_matching_mapping`].
 6. If rendering the grants of a matched mapping fails (R-CI-014), evaluation does not fall through to the tier's next
    mapping, because a silent fall-through would hand out a different, unintended grant. A failure of the system tier's
@@ -1741,9 +1743,8 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   transaction. The token cache entry of R-AUTH-023 carries it to the request, so the evaluator reads no row of
   PostgreSQL for it (R-AUTHZ-015, Q-CI-17). The issuance record holds the same bundle for the administrator.
 - Revocation is immediate (INV-8) and happens:
-  - when a mapping is disabled, deleted, or edited in any way but a pure widening (below): the unexpired tokens it owns,
-    and for a system mapping every unexpired token whose issuance record lists it (R-CI-009 step 4 makes it the owner of
-    each);
+  - when a mapping is disabled, deleted, or edited in any way but a pure widening (below): its contribution ends in
+    every unexpired token that carries it, and a token left without a live contribution is revoked (the table below);
   - when a CI issuer is disabled or deleted (all of its unexpired tokens);
   - through the bulk revoke operation (R-CI-020);
   - by an administrator revoking one token by ID (identity-and-authentication.md);
@@ -1752,7 +1753,7 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
     so the token of a job that succeeds dies with the job (Q-CI-7).
 
   **An edit ends the old grant the way a disable does** (the owner's choice of 2026-11-30, decision D5 (c)). Every
-  replacement of a mapping, through the API or a replayed journal entry, that is not a pure widening revokes as above and
+  replacement of a mapping, through the API or a replayed journal entry, that is not a pure widening ends as above and
   moves the mapping's `grant_version`; an edit that widens keeps the tokens already issued. Which edit widens is decided by
   the comparator of R-CI-020 read in reverse (`mappingNarrower.Narrows(after, before)`): equal enabled state, priority,
   subject kinds and condition, policies and groups a superset, every inline grant of before narrowed by one of after, a
@@ -1766,16 +1767,27 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   restore point stays revoked. The token row carries a reason of the token table: `mapping_deleted` for a
   mapping disabled, deleted or narrowed, `admin` for an issuer and the bulk revoke, the token API's reasons for one
   token by ID and for `DELETE /api/v1/tokens/current` (`owner`); the event's cause names which of the five it
-  was ([Q-CI-38](#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation)). A
-  project mapping's disable or delete ends only the tokens it owns, because a token another tier owns carries that
-  tier's grants too ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)). In such a
-  token the project's contribution ends at use time instead: the evaluator ignores a contribution whose own window has
-  ended, and the contribution of a mapping that a grant index at least as fresh as the token's exchange does not hold as
-  enabled with an active principal at the contribution's grant version. Every write that creates, enables, disables,
-  deletes or narrows a mapping notifies the change area `authz` in its transaction, so the contribution ends on every
-  replica within the bound of
-  [authorization.md](authorization.md) R-AUTHZ-028 ([ci-federation.md](../security/ci-federation.md) H-425 keeps what
-  that bound means next to the revocation bound).
+  was ([Q-CI-38](#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation)).
+
+  **A mapping's end reaches its own contribution only** ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token),
+  [Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one)).
+  In the transaction of the disable, delete or narrowing, each unexpired token that carries the contribution is changed
+  by what remains live (another mapping's contribution, within its window, whose mapping is enabled at the grant version
+  the token carries):
+
+  | The ended contribution was | Another contribution is live | Then the token |
+  |---|---|---|
+  | its only live one | — | is revoked (`mapping_deleted`, cause `mapping`) |
+  | the owner's | yes | passes to the longest remaining contribution, its expiry capped at that contribution's window (R-CI-016); the ended contribution leaves the bundle |
+  | another's | yes | keeps owner and expiry; the ended contribution leaves the bundle |
+
+  The bundle on the token row and the token's owner are rewritten, and the change of the area `auth` names the token,
+  so every replica reads it again within the revocation bound below, as for a revocation; `ci.token.revoked` names the
+  tokens that live on with the cause `contribution`. Its journal entry revokes nothing on replay: the replay of the
+  mapping's own entry ends the contribution again against the restored tokens. As a second line, the evaluator ignores a
+  contribution whose own window has ended, and the contribution of a mapping that a grant index at least as fresh as the
+  token's exchange does not hold as enabled with an active principal at the contribution's grant version (a bundle a
+  restore brought back before the replay ended it).
 - A revocation is a change of the area `auth` ([architecture.md](architecture.md) R-ARCH-018) and
   takes effect on every `web` replica within the bound of
   [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023, whether Valkey is
@@ -1787,8 +1799,7 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   transaction, and enabling it sets it back. Token validation (R-AUTH-023) then rejects every CI token a disabled
   mapping owns with `principal_disabled`, including one that escaped the revocation sweep. Together
   with the re-check of R-CI-007, no token a disabled mapping owns is usable beyond the revocation
-  latency bound, and the grant index, which reads the same status, drops the mapping's contribution to the tokens other
-  tiers own (above).
+  latency bound.
 
 **Acceptance criteria**
 
@@ -1798,11 +1809,15 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   C within 2 s, with Valkey running and with Valkey stopped.
 - A job matches a system mapping and a project's mapping: disabling or deleting the project's mapping leaves the token
   valid (`GET /api/v1/tokens/current` 200) with the system mapping's grants, and the project's grants end on every
-  replica within the bound of R-AUTHZ-028; a token the project's mapping owns (no system mapping matched) is revoked
+  replica within 2 s; a token whose only contribution is the project mapping's (no system mapping matched) is revoked
   (Q-CI-47).
+- A job matches the mappings of two projects and no system mapping: disabling the owner's mapping leaves the token valid,
+  owned by the other project's mapping with the expiry capped at that contribution's window, and the disabled mapping's
+  grants end on every replica within 2 s (Q-CI-70).
 - The same token after an edit of the project's mapping: a new description keeps the project's grants; a changed
-  condition ends them within the bound of R-AUTHZ-028 and revokes nothing, and a token exchanged after it reads the
-  project's repository again; a shorter lifetime bound of the system mapping revokes the token within 2 s.
+  condition ends them and revokes nothing, and a token exchanged after it reads the project's repository again; a
+  shorter lifetime bound of the system mapping ends the system's share, and the token lives on, owned by the project's
+  mapping.
 - `DELETE /api/v1/tokens/current` with a CI token answers 204, and the token gets 401 on the next
   `npm view`.
 
@@ -2153,7 +2168,7 @@ ownership conflict through the buffer (Q-CI-22):
 | `ci.exchange.succeeded` | Token issued | `token_id`, CI issuer, mappings, claim snapshot, granted scope, TTL |
 | `ci.exchange.denied` | Any 400/429 | `reason`, and the CI issuer if one was resolved. Before the signature is verified, only the unverified `iss` and `kid` are logged and no other claims, so forged tokens cannot inject log content. After verification, the claim snapshot is logged. |
 | `ci.exchange.replayed`, `ci.exchange.repeated` | R-CI-018 | `jti`, count |
-| `ci.token.revoked` | Any revocation of a CI token | the revoked token IDs, at most 1,000 per event (R-OPS-014; a larger revocation writes several events), and the cause (mapping, issuer, bulk, single, self through `DELETE /api/v1/tokens/current`); the revocations of the token API (single, self) write `token.revoked` per token as well (Q-CI-38) |
+| `ci.token.revoked` | Any revocation of a CI token, and a mapping's end in tokens that live on with another contribution | the token IDs, at most 1,000 per event (R-OPS-014; a larger revocation writes several events), and the cause (mapping, issuer, bulk, single, self through `DELETE /api/v1/tokens/current`; contribution for the tokens a mapping's end did not revoke, R-CI-017); the revocations of the token API (single, self) write `token.revoked` per token as well (Q-CI-38) |
 | `ci.issuer.created`, `ci.issuer.updated`, `ci.issuer.disabled`, `ci.issuer.enabled`, `ci.issuer.deleted` | Create; `PUT` (below); delete | before and after record |
 | `ci.mapping.created`, `ci.mapping.updated`, `ci.mapping.disabled`, `ci.mapping.enabled`, `ci.mapping.deleted` | Create; `PUT` (below); delete, including the cascades of an issuer or delegation deletion | before and after record |
 | `ci.keys.refreshed`, `ci.keys.refresh_failed` | R-CI-003 | `kid` list, error |
@@ -2181,7 +2196,7 @@ reference to a PEM bundle, not key material.
 
 | Event | The journal entry carries | Replay (R-HA-054) |
 |---|---|---|
-| `ci.token.revoked` | The revoked token IDs and the cause | Revoke each token as R-AUTH-029 does |
+| `ci.token.revoked` | The token IDs and the cause | Revoke each token as R-AUTH-029 does; the cause `contribution` revokes nothing and is skipped, because the replay of the mapping's own entry ends the contribution again (Q-CI-70) |
 | `ci.issuer.disabled`, `ci.issuer.deleted` | The issuer's ID and name, and its record before the change | Disable the issuer as R-CI-002 does, which revokes its unexpired tokens. A deleted issuer is disabled, never deleted |
 | `ci.mapping.disabled`, `ci.mapping.deleted` | The mapping's ID, CI issuer, name, tier and priority, and its record before the change | Disable the mapping as R-CI-019 does (tokens revoked, principal `disabled`, R-CI-017), never delete it, and suspend the later mappings of its tier (below) |
 | `ci.issuer.updated`, `ci.mapping.updated` | The record before and after the change | Update rule of R-HA-054 with the comparators below |
@@ -4097,8 +4112,9 @@ scopes, the person and the claim snapshot is Q-CI-52).
 **Amended 2026-11-03 by [Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token) and
 [Q-CI-49](#q-ci-49--what-bounds-the-cost-of-an-exchange):** the project tier is bounded in what it reaches of a token as well as in what
 it grants. Its render failure drops its own contribution, its `max_ttl_seconds` ends its own contribution, and its disable or delete
-revokes only the tokens it owns (a job no system mapping matched) and ends its contribution to the others at use time; it never owns
-a token the system tier contributes to. Its tier holds at most `ci.mappings.max_per_project` mappings of an issuer, and its
+ends its own contribution in every token, which revokes only a token left without another live contribution
+([Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one));
+it never owns a token the system tier contributes to. Its tier holds at most `ci.mappings.max_per_project` mappings of an issuer, and its
 administrator's create checks the prefix before the name is looked up ([Q-CI-51](#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer)).
 
 ### Q-CI-27 · The reason of a missing or malformed time claim
@@ -4641,10 +4657,15 @@ revocation per tier, the contribution dropped at use time, the principal mirror,
 `tokenOwner`), `internal/ci/exchange_tx.go` (`mint`), `internal/ci/revoke.go`, `internal/ci/mappings_write.go`
 (`notifyMappingState`), `internal/ci/claims/grants.go` (version 2), `internal/authz/ci.go` (`ciContributes`),
 `internal/authz/index.go` and `source.go` (`Snapshot.CIMappings`), `queries/ci_exchange.sql` (`CiExchangeClock`),
-`queries/ci_mappings.sql` (`CiMappingsActive`), `queries/ci_issuances.sql` (`CiIssuanceTokensOfMapping`'s `contributed`). Tests:
+`queries/ci_mappings.sql` (`CiMappingsActive`), `queries/ci_issuances.sql` (`CiIssuanceTokensOfMapping`). Tests:
 `TestR_CI_009_*` (`test/integration/ci/tiers_test.go`, `internal/authz/ci_test.go`, `internal/ci/exchange_service_test.go`,
 `internal/ci/claims/bounds_test.go`), `TestR_CI_009_AProjectTiersRenderFailureDropsOnlyItsContribution`,
 `TestR_CI_016_AMappingsBoundEndsOnlyItsOwnContribution`, `TestR_CI_016_ABoundBelowTheFloorIsRefusedAtTheSave`.
+
+**Amended 2026-12-02 by [Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one):**
+the revocation above is replaced. A mapping's end, of either tier, takes its contribution out of every token that carries it within the
+revocation bound; a token whose owner it was passes to the longest remaining contribution; only a token left without a live
+contribution is revoked. The evaluator's check of the index stays as the second line.
 
 ### Q-CI-48 · A declared issuer's issuer URL and kind never change under its name
 
@@ -4914,6 +4935,41 @@ refuse a negative skew and a bound below one second, and the write paths store a
 **Rationale:** the readers of R-CI-018 and R-CI-016 rely on both bounds; a constraint is the one place no path can skip. The
 development agent would revisit this with a third unbounded encoding of a lifetime, which there is none of.
 **Applied:** R-CI-001 and R-CI-009 (the data models); the migration `ci_bounds` in `internal/meta/postgres/migrations`; `TestCIMigration`.
+
+### Q-CI-70 · A mapping's end ends its contribution within the revocation bound, and the token passes to the longest remaining one
+
+Status: Decided by the development agent under the owner's rule of 2026-12-02 (a question whose answer follows from the product's
+purpose or a rule he gave is decided, not presented); the rules are D5 (c), a narrowing holds at once, and D11, a job must not break
+because of a change that does not concern it.
+
+Context: under Q-CI-47 a token belonged to one mapping, and that mapping's disable, delete or narrowing revoked it, with the
+contributions of the other projects that matched the job (H-424). A contribution beside the owner's ended only when the replica's grant
+index learned the change, within the bound of R-AUTHZ-028 (about 10.5 s at most), not within `auth.revocation_bound` (2 s), and no
+`ci.token.revoked` named those tokens (H-425).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep | Owner's end revokes; others' end at the index | No write to tokens | Both gaps stay |
+| (b) Rewrite the token in the mapping's transaction (chosen) | The ended contribution leaves `api_token.ci_context`; an ended owner passes the token to the longest remaining contribution, the expiry capped at its window; the change of the area `auth` names the token, as a revocation does | The token row stays the one truth the cache reads; the feed's existing `token` entry carries it, so neither the schema nor the change payload changes; every replica re-reads within the revocation bound | One write per affected token under the issuer's lock, which the mapping write holds already |
+| (c) A (mapping, grant version) entry in the area `auth` | Each replica keeps a set of ended contributions until its index catches up | No write to tokens | A second state beside the token row and the index, kept per replica, and lost by a replica that starts later |
+
+**Choice:** (b), for every tier: the end of a system mapping's contribution passes the token to the projects' contributions as well,
+because a new exchange of the same job would give exactly those. A token left without a live contribution is revoked as before. The
+tokens that live on are named by `ci.token.revoked` with the cause `contribution`; the journal entry of that cause revokes nothing on
+replay, and the replay of the mapping's own entry ends the contribution again. The issuance record keeps the bundle as issued and takes
+the token's new expiry. The grant index's check of the grant version stays as the second line for a bundle a restore brings back.
+
+**Rationale:** a contribution is its tier's (Q-CI-47); ownership is only who carries the token row, so it follows the contributions
+instead of deciding them. Rewriting the row reuses the revocation path's cache invalidation and its bound, where (c) would build a
+third copy of the state. The development agent would revisit (b) if the rewrite of many tokens under one mapping's write shows up as
+load (thousands of live tokens of one issuer).
+
+**Applied in the spec:** R-CI-009 step 4, R-CI-017 (the table of a mapping's end, the acceptance criteria), R-CI-020 (the cause and the
+replay). Code: `internal/ci/revoke.go` (`RevokeMappingTx`, `endContribution`), `internal/meta/postgres/queries/ci_issuances.sql`
+(`CiIssuanceTokensOfMapping`, `CiMappingsLive`, `CiTokenEndContribution`), `internal/auth/token/journal_replay.go`
+(`replayCIRevoked`), `internal/authz/ci.go` (`ciContributes`). Tests: `TestR_CI_017_AMappingsEndRevokesOnlyATokenWithoutAnotherLiveContribution`,
+`TestR_CI_017_AnEndedContributionIsRefusedBeforeTheIndexKnowsTheEnd`, `TestR_CI_017_AContributionEntryRevokesNothingOnReplay`,
+`TestR_CI_017_TheOwnersEndPassesATwoProjectTokenToTheOtherProject` (`test/integration/ci/tiers_test.go`).
 
 ## What this does not cover
 

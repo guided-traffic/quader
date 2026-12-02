@@ -85,14 +85,27 @@ func replayRevoked(ctx context.Context, tx meta.Tx, env journal.Env, o journal.O
 	return tokenOutcome(o, e.TokenID, exists, ended), err
 }
 
+// ciCauseContribution is the cause of a ci.token.revoked event that names tokens a mapping's end left alive with their
+// other contributions (R-CI-017, Q-CI-70): the token is not revoked, and the replay of the mapping's own entry
+// (ci.mapping.disabled, .deleted or a narrowing .updated, internal/ci) ends the contribution again against the
+// restored tokens, so this entry is skipped.
+const ciCauseContribution = "contribution"
+
 // replayCIRevoked revokes the CI tokens of one event. The outcome is applied when any of them ended, already in effect when
-// all are revoked, and subject unknown when the restored database holds none.
+// all are revoked, and subject unknown when the restored database holds none. An event of the cause contribution revokes
+// nothing (ciCauseContribution).
 func replayCIRevoked(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	var e struct {
 		TokenIDs []string `json:"tokenIds"`
+		Cause    string   `json:"cause"`
 	}
 	if !o.Into(&e) || len(e.TokenIDs) == 0 || len(e.TokenIDs) > MaxCIRevokedIDs {
 		return o.Malformed("tokenIds is not a list of IDs"), nil
+	}
+	if e.Cause == ciCauseContribution {
+		r := o.Result(journal.Skipped, "")
+		r.Detail, _ = json.Marshal(map[string]string{"contribution": "the replay of the mapping's own entry ends it"})
+		return r, nil
 	}
 	known, any := 0, false
 	for _, id := range e.TokenIDs {

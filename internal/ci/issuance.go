@@ -123,9 +123,14 @@ const (
 	CauseBulk    RevokeCause = "bulk"
 	CauseSingle  RevokeCause = "single"
 	CauseSelf    RevokeCause = "self"
+	// CauseContribution names the tokens in which a mapping's disable, delete or narrowing ended that mapping's
+	// contribution without revoking the token, because another contribution of the token is live (R-CI-017, Q-CI-70).
+	CauseContribution RevokeCause = "contribution"
 )
 
-// Revoked is the result of a revocation: the IDs of the tokens it ended.
+// Revoked is the result of a revocation: the IDs of the tokens it ended, and of the tokens that lost a contribution
+// and live on with the others (Ended).
 type Revoked struct {
 	TokenIDs []string
+	Ended    []string
 }

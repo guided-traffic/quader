@@ -3,11 +3,15 @@ package ci
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"slices"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -21,7 +25,9 @@ import (
 // Valkey does, so every replica refuses the tokens within auth.revocation_bound), and writes ci.token.revoked
 // with the cause, at most 1,000 token IDs per event, each with its journal entry (R-HA-054 revokes each again on
 // replay). One token by ID and the token itself (DELETE /api/v1/tokens/current) are revoked by the token service
-// (internal/auth/token), which writes the same event with the causes single and self.
+// (internal/auth/token), which writes the same event with the causes single and self. A mapping's end revokes only the
+// tokens left without a live contribution; in the others it ends the mapping's contribution through the same path
+// (RevokeMappingTx, Q-CI-70), with the cause contribution, which a replay leaves to the mapping's own entry.
 //
 // The reason on the token row is one of the token table's (Q-CI-38): mapping_deleted for a mapping disabled or
 // deleted, admin for an issuer and for the bulk revoke; the event's cause tells them apart.
@@ -64,14 +70,13 @@ type victim struct {
 	hash []byte
 }
 
-// RevokeMappingTx revokes the unexpired tokens issued through a mapping, in the caller's transaction (R-CI-017,
-// Q-CI-47): the tokens its principal owns, and for a mapping of the system tier also those whose issuance record
-// lists it as a contributing mapping. A project tier's mapping ends only the tokens it owns (those of a job no system
-// mapping matched): a token another tier owns keeps that tier's grants, and the evaluator drops the project's
-// contribution once the grant index no longer holds the mapping as active (internal/authz, ciContributes). The
-// exchange makes the system tier's mapping the owner of every token it contributes to, so for that tier the second
-// branch keeps the sweep of R-CI-017 as it was: it would find a token whose record and owner disagree, which the
-// exchange never writes.
+// RevokeMappingTx ends a mapping's contribution in every unexpired token that carries it, in the caller's transaction
+// (R-CI-017, Q-CI-47, Q-CI-70): a disable, a delete or an edit that is not a pure widening. A token in which no other
+// contribution is live is revoked. A token with another live contribution is not: the ended contribution leaves its
+// bundle, and when the mapping owned the token its ownership passes to the longest remaining contribution, the expiry
+// capped at that contribution's window (endContribution). Both are changes of the area auth, so every replica reads
+// the token again within auth.revocation_bound, and both write ci.token.revoked: the revoked tokens with the caller's
+// cause, the others with the cause contribution.
 func (r *TokenRevoker) RevokeMappingTx(ctx context.Context, tx meta.Tx, actor Actor, m Mapping, cause RevokeCause) (Revoked, error) {
 	if m.ID == "" || m.PrincipalID == "" || m.IssuerID == "" {
 		return Revoked{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("ci.revoke_mapping"), errs.WithCause(errors.New("a mapping without its IDs")))
@@ -80,17 +85,160 @@ func (r *TokenRevoker) RevokeMappingTx(ctx context.Context, tx meta.Tx, actor Ac
 	if err != nil {
 		return Revoked{}, err
 	}
-	rows, err := qs.CiIssuanceTokensOfMapping(ctx, q.CiIssuanceTokensOfMappingParams{
-		PrincipalID: m.PrincipalID, Contributed: m.Tier == TierSystem, IssuerID: m.IssuerID, MappingID: m.ID,
-	})
+	rows, err := qs.CiIssuanceTokensOfMapping(ctx, q.CiIssuanceTokensOfMappingParams{PrincipalID: m.PrincipalID, IssuerID: m.IssuerID, MappingID: m.ID})
 	if err != nil {
 		return Revoked{}, err
 	}
-	vs := make([]victim, 0, len(rows))
-	for _, row := range rows {
-		vs = append(vs, victim{id: row.ID, hash: row.SecretSha256})
+	bundles := make([]*claims.Frozen, len(rows))
+	var ids []string
+	for i, row := range rows {
+		// A bundle that does not decode is refused at every use (Q-CI-17); it stays nil and the token is revoked.
+		if f, err := claims.DecodeFrozen(row.CiContext); err == nil {
+			bundles[i] = f
+			ids = append(ids, f.MappingIDs...)
+		}
 	}
-	return r.end(ctx, tx, qs, actor, vs, reasonMapping, revocationEvent{issuer: m.Issuer, mapping: m.ShortName(), cause: cause})
+	live, err := liveMappings(ctx, qs, ids)
+	if err != nil {
+		return Revoked{}, err
+	}
+	var vs []victim
+	var ends []passing
+	for i, row := range rows {
+		e := contributionEnd{revoke: true}
+		if bundles[i] != nil {
+			e = endContribution(*bundles[i], m.ID, row.PrincipalID, row.ExpiresAt.Time, row.DbNow.Time, live)
+		}
+		switch {
+		case e.revoke:
+			vs = append(vs, victim{id: row.ID, hash: row.SecretSha256})
+		case e.changed:
+			ends = append(ends, passing{id: row.ID, end: e})
+		}
+	}
+	out, err := r.end(ctx, tx, qs, actor, vs, reasonMapping, revocationEvent{issuer: m.Issuer, mapping: m.ShortName(), cause: cause})
+	if err != nil {
+		return Revoked{}, err
+	}
+	out.Ended, err = r.endContributions(ctx, tx, qs, actor, ends, revocationEvent{issuer: m.Issuer, mapping: m.ShortName(), cause: CauseContribution})
+	return out, err
+}
+
+// liveMapping is a mapping whose contributions still count: enabled, with an active principal (CiMappingsLive).
+type liveMapping struct {
+	principalID  string
+	grantVersion int64
+}
+
+// liveMappings reads which of the mappings are live, by ID.
+func liveMappings(ctx context.Context, qs *q.Queries, ids []string) (map[string]liveMapping, error) {
+	out := map[string]liveMapping{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	slices.Sort(ids)
+	rows, err := qs.CiMappingsLive(ctx, slices.Compact(ids))
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.ID] = liveMapping{principalID: row.PrincipalID, grantVersion: row.GrantVersion}
+	}
+	return out, nil
+}
+
+// contributionEnd is what the end of one mapping's contribution does to one token (R-CI-017, Q-CI-70): revoke it, or
+// keep it with bundle, owner (a mapping's principal ID) and expiresAt, or leave it as it is (neither).
+type contributionEnd struct {
+	revoke, changed bool
+	bundle          claims.Frozen
+	owner           string
+	expiresAt       time.Time
+}
+
+// passing is a token whose contribution ends while it lives on.
+type passing struct {
+	id  string
+	end contributionEnd
+}
+
+// endContribution ends the contribution of the mapping mappingID in a token with the bundle f, the owner principal owner
+// and the expiry expiresAt, at now on the database clock that the bundle's windows count on (Q-CI-47). The token keeps
+// the contributions that still count: another mapping's, within its window, whose mapping live holds at the grant
+// version the contribution carries. None left: the token is revoked. The owner's contribution among them: the owner
+// and the expiry stay. Otherwise ownership passes to the longest remaining contribution (the one whose window ends
+// last; one without a window of its own lasts as long as the token; a tie goes to the first in evaluation order, as at
+// the exchange), and the expiry is capped at its window, so the token never outlives its owner's contribution
+// (H-424). A token that does not carry the mapping's contribution and whose owner's counts is left as it is.
+func endContribution(f claims.Frozen, mappingID, owner string, expiresAt, now time.Time, live map[string]liveMapping) contributionEnd {
+	kept := f
+	kept.Contributions, kept.Mappings, kept.MappingIDs = nil, nil, nil
+	ownerKept := false
+	for _, c := range f.Contributions {
+		l, ok := live[c.ID]
+		if c.ID == mappingID || c.ExpiredAt(now) || !ok || l.grantVersion != c.GrantVersion {
+			continue
+		}
+		kept.Add(c)
+		ownerKept = ownerKept || l.principalID == owner
+	}
+	switch {
+	case len(kept.Contributions) == 0:
+		return contributionEnd{revoke: true}
+	case ownerKept && !slices.Contains(f.MappingIDs, mappingID):
+		return contributionEnd{}
+	}
+	out := contributionEnd{changed: true, bundle: kept, owner: owner, expiresAt: expiresAt}
+	if !ownerKept {
+		next := kept.Contributions[0]
+		for _, c := range kept.Contributions[1:] {
+			if windowEnd(c, expiresAt).After(windowEnd(next, expiresAt)) {
+				next = c
+			}
+		}
+		out.owner = live[next.ID].principalID
+		out.expiresAt = windowEnd(next, expiresAt)
+	}
+	return out
+}
+
+// windowEnd is when a contribution ends in a token that expires at expiresAt.
+func windowEnd(c claims.FrozenMapping, expiresAt time.Time) time.Time {
+	if c.ExpiresAt != nil && c.ExpiresAt.Before(expiresAt) {
+		return *c.ExpiresAt
+	}
+	return expiresAt
+}
+
+// endContributions writes the tokens that lost a contribution and live on: their bundle, owner and expiry (the issuance
+// record's expiry with it), the change of the area auth, so every replica reads them again within
+// auth.revocation_bound, and ci.token.revoked with the cause contribution. A token revoked meanwhile is left alone.
+func (r *TokenRevoker) endContributions(ctx context.Context, tx meta.Tx, qs *q.Queries, actor Actor, ps []passing, ev revocationEvent) ([]string, error) {
+	var refs []principal.TokenRef
+	var ids []string
+	for _, p := range ps {
+		bundle, err := json.Marshal(p.end.bundle)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := qs.CiTokenEndContribution(ctx, q.CiTokenEndContributionParams{
+			ID: p.id, OwnerID: p.end.owner, CiContext: bundle, ExpiresUs: p.end.expiresAt.UnixMicro(),
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			refs = append(refs, principal.TokenRef{ID: row.ID, Hash: hex.EncodeToString(row.SecretSha256)})
+			ids = append(ids, row.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if err := principal.NotifyTokens(r.o.Changes, tx, refs...); err != nil {
+		return nil, err
+	}
+	return ids, token.RecordCIRevoked(ctx, r.o.Recorder, tx, actorOf(actor), audit.Source{}, ev.issuer, ev.mapping, string(ev.cause), ids, ev.filter)
 }
 
 // RevokeIssuerTx revokes every unexpired token issued through an issuer, in the caller's transaction (disable,

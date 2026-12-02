@@ -347,6 +347,40 @@ func TestR_CI_009_AContributionEndsWithoutTheOthers(t *testing.T) {
 	})
 }
 
+// R-CI-017, Q-CI-70 (H-424, H-425): a mapping's end takes its contribution out of the token's bundle (internal/ci
+// RevokeMappingTx), and the token cache reads the token again within the revocation bound. The evaluator then refuses
+// what the contribution gave on an index that still holds the mapping as active at its grant version, so the end does
+// not wait for the grant index; the other project's contribution, now the owner, keeps its grants.
+func TestR_CI_017_AnEndedContributionIsRefusedBeforeTheIndexKnowsTheEnd(t *testing.T) {
+	f := ciFixture()
+	// The index is from before web-reader's disable: it still holds both project mappings as active.
+	f.s.CIMappings = []q.CiMappingsActiveRow{{ID: "m-gitlab-internal/web-reader", GrantVersion: 1}, {ID: "m-gitlab-internal/shop-reader", GrantVersion: 1}}
+	e := newTestEngine(t, f, nil)
+	idx, err := e.Begin(t.Context(), aliceSub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := projectTier("gitlab-internal/web-reader", "web", idProjWeb, inline([]string{"@any"}, []string{"*"}, "", claims.Read))
+	shop := projectTier("gitlab-internal/shop-reader", "shop", idProjShop, inline([]string{"@any"}, []string{"*"}, "", claims.Read))
+	at := func(ms ...claims.FrozenMapping) Subject {
+		b := frozenOf("101", ms...)
+		b.AuthzEpoch = idx.Epoch()
+		return ciSubject(b)
+	}
+	webRead, shopRead := npmRead("npm-web", "x"), npmRead("npm-shop", "x")
+	if sub := at(web, shop); !ciAllows(e, idx, sub, webRead) || !ciAllows(e, idx, sub, shopRead) {
+		t.Fatal("the two-project token does not read both projects' repositories before the end")
+	}
+	// The bundle as the revoker writes it after web-reader, the owner, was disabled: shop-reader's contribution alone.
+	sub := at(shop)
+	if ciAllows(e, idx, sub, webRead) {
+		t.Error("the ended contribution still reads on an index that has not learned the end")
+	}
+	if !ciAllows(e, idx, sub, shopRead) {
+		t.Error("the other project's contribution went with the owner's mapping")
+	}
+}
+
 // R-AUTHZ-013, R-CI-007: the token's scope is the ceiling of its CI grants.
 func TestR_AUTHZ_013_TheScopeIsTheCeilingOfACIToken(t *testing.T) {
 	e, idx := ciEngine(t)

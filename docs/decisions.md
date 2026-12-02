@@ -11474,10 +11474,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-54 questions on [spec/gitlab-ci-oidc.md](spec/gitlab-ci-oidc.md).
+55 questions on [spec/gitlab-ci-oidc.md](spec/gitlab-ci-oidc.md).
 
 <details>
-<summary>Q-CI: 54 questions</summary>
+<summary>Q-CI: 55 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11535,6 +11535,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-67](spec/gitlab-ci-oidc.md#q-ci-67--a-project-mapping-writes-bare-keys-the-token-carries-instance-selectors) | A project mapping writes bare keys, the token carries instance selectors | Decided by the development agent | (a) The token carries every inline selector in its instance form, written when the contribution is frozen | — |
 | [Q-CI-68](spec/gitlab-ci-oidc.md#q-ci-68--a-comparator-judges-the-record-the-replay-would-write-and-the-apis-validation-runs-on-it) | A comparator judges the record the replay would write, and the API's validation runs on it | Decided by the development agent | (b), with the constraints of [Q-CI-69](spec/gitlab-ci-oidc.md#q-ci-69--the-schema-refuses-a-negative-clock-skew-and-a-lifetime-bound-of-zero) beside it. | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
 | [Q-CI-69](spec/gitlab-ci-oidc.md#q-ci-69--the-schema-refuses-a-negative-clock-skew-and-a-lifetime-bound-of-zero) | The schema refuses a negative clock skew and a lifetime bound of zero | Decided by the development agent | (b) `CHECK (clock_skew >= interval '0 seconds')` and `CHECK (max_ttl > interval '0 seconds')`, `NULL` the unbounded value | — |
+| [Q-CI-70](spec/gitlab-ci-oidc.md#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one) | A mapping's end ends its contribution within the revocation bound, and the token passes to the longest remaining one | Decided by the development agent under the owner's rule of 2026-12-02 (a question whose answer follows from the product's purpose or a rule he gave is decided, not presented); the rules are D5 (c), a narrowing holds at once, and D11, a job must not break because of a change that does not concern it | (b), for every tier: the end of a system mapping's contribution passes the token to the projects' contributions as well, because a new exchange of the same job would give exactly those. | — |
 
 </details>
 

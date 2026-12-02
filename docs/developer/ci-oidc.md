@@ -485,7 +485,7 @@ and the events of a revocation), [Q-CI-39](../spec/gitlab-ci-oidc.md#q-ci-39--a-
 | [authz/ownership.go](../../internal/authz/ownership.go) | the hooks: `keyFor`, `ciResolveClaimers` in `CheckTx` and `PrecheckWrite`, the CI owner in `judge`, `ownerOfRow`, `ClaimTx`, `recordClaim`, `AddOwnerTx`, `RemoveOwnerTx`'s journal entry, `ownedRows` |
 | [authz/index.go](../../internal/authz/index.go), [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go) | `Index.groupNames` (a group's name for a claim's display), `grant.project`; `evalState.isCI` and `ci`; the CI branch of `allowedAction` and `readShape` |
 | [auth/token/cit.go](../../internal/auth/token/cit.go) | `IssueCITx`, `checkCIT`, `decodeCIContext` (with `claims.DecodeFrozen`), `RecordCIRevoked` (at most 1,000 IDs per event, the journal entry), `recordCIRevoked` (called by `revokeTree`: causes `single` and `self`) |
-| [ci/revoke.go](../../internal/ci/revoke.go) | `TokenRevoker`: `RevokeMappingTx` (the tokens the mapping owns, for a system mapping also those it contributes to, Q-CI-47), `RevokeIssuerTx`, `RevokeMatching` (422 without `issuer` or a filter, 404 for an unknown issuer) |
+| [ci/revoke.go](../../internal/ci/revoke.go) | `TokenRevoker`: `RevokeMappingTx` (ends the mapping's contribution in every token that carries it, revokes a token left without another live one, passes an ended owner's token on, Q-CI-70), `RevokeIssuerTx`, `RevokeMatching` (422 without `issuer` or a filter, 404 for an unknown issuer) |
 | [ci/issuances.go](../../internal/ci/issuances.go) | `IssuanceStore`: `List`, `ListForProject` (found through the bundle's contributions, shown with the project's mappings only and without the scope strings, the person and the client, `onlyProject`, Q-CI-52), `Get` with the usage summary, `CleanupReplay`, `RetainIssuances` (single-statement batches of 1,000), `ActiveTokens`, `IssuanceSortKey` |
 | [ci_issuances_api.go](../../internal/api/v1/ci_issuances_api.go), [ci_project_api.go](../../internal/api/v1/ci_project_api.go) | the three issuance operations and `listProjectCiIssuances`; `issuanceBody` renders `state` and `active` from the database's value |
 | [queries/ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql) | the statements above; `OwnershipOwners` of [ownership.sql](../../internal/meta/postgres/queries/ownership.sql) joins the issuer's name |
@@ -496,9 +496,10 @@ and the events of a revocation), [Q-CI-39](../spec/gitlab-ci-oidc.md#q-ci-39--a-
 - **W3, the mapping store.** `Revoker.RevokeMappingTx(ctx, tx, actor, mapping, CauseMapping)` needs `Mapping.ID`, `PrincipalID`, `IssuerID`,
   `Issuer` and `Name`. Call it before the principal is deleted: `api_token.principal_id` cascades, so a principal deleted first takes
   its token rows with it and the revocation finds nothing to record. Disabling sets the principal's status in the same transaction; the
-  token validator then refuses a token of the disabled owner with `principal_disabled`. A project mapping's revocation ends only the
-  tokens it owns; its contribution to a token another tier owns ends in the evaluator once the index, rebuilt from the `authz`
-  notification of the write, no longer holds the mapping as active (Q-CI-47).
+  token validator then refuses a token of the disabled owner with `principal_disabled`. A mapping's end revokes only a token left
+  without another live contribution; in the others `endContribution` takes the contribution out of `ci_context` and, when the mapping
+  owned the token, passes it to the longest remaining contribution (`CiTokenEndContribution`), named in the change of the area `auth`
+  and in `ci.token.revoked` with the cause `contribution` (Q-CI-70). The evaluator's index check is the second line.
 - **W4, the exchange.** `IssueCITx` refuses a bundle that fails `Frozen.Check`, a `TTL` outside 1 s to `auth.tokens.cit.max_ttl` and an
   owner that is not an active `ci_mapping`; pass the allowlisted claim snapshot as `Claims`. The issuance record's `expires_us` is
   `CITIssued.ExpiresAt`, the token row's expiry, so the record and the row agree. A record must exist for every token: the revoker of an
@@ -548,7 +549,7 @@ its own contribution),
 identity), [Q-CI-49](../spec/gitlab-ci-oidc.md#q-ci-49--what-bounds-the-cost-of-an-exchange) (the cost bounds),
 [Q-CI-50](../spec/gitlab-ci-oidc.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) (key location and pin
 changes), [Q-CI-51](../spec/gitlab-ci-oidc.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) (the scope
-answer, the prefix order, the replay margin, the issuer re-read). The gaps are H-424 to H-427 of
+answer, the prefix order, the replay margin, the issuer re-read). The gaps are H-426 and H-427 of
 [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover); H-413 is corrected there, H-418 closed.
 
 ### What the other packages rely on
@@ -587,7 +588,7 @@ answer, the prefix order, the replay margin, the issuer re-read). The gaps are H
 
 | Test | What it proves |
 |---|---|
-| [tiers_test.go](../../test/integration/ci/tiers_test.go) | Q-CI-47 over HTTP on two replicas: a project's bound of 1 s ends its contribution and not the token, a project's render failure drops its tier only, disabling and deleting a project mapping keeps the system tier's token and ends the contribution on both replicas, a token a project mapping owns is revoked |
+| [tiers_test.go](../../test/integration/ci/tiers_test.go) | Q-CI-47 over HTTP on two replicas: a project's bound of 1 s ends its contribution and not the token, a project's render failure drops its tier only, disabling and deleting a project mapping keeps the system tier's token and ends the contribution on both replicas within 2 s, a token whose only contribution a project mapping gave is revoked, a two-project token passes to the other project when its owner's mapping is disabled (Q-CI-70) |
 | [bounds_test.go](../../test/integration/ci/bounds_test.go) | the floor of `maxTtlSeconds` for mappings and issuers, the project quota beside the system tier, a literal over its bound, the prefix before the lookup and the key overlap of Q-AUTHZ-176 |
 | [issuer_changes_test.go](../../test/integration/ci/issuer_changes_test.go) | a changed key location fails closed until its set is fetched, a public switch and a narrowed `pinClaims` refused with the unpinned mappings, a lagging replica serving a new and a re-enabled issuer within the poll interval |
 | [revoke_bound_test.go](../../test/integration/ci/revoke_bound_test.go) | the revocations of a mapping and an issuer read the unexpired issuance records only (3,000 expired records beside 20,000 live tokens of other kinds) |
@@ -643,4 +644,5 @@ The reference pipeline of R-CI-028 with the real npm and .NET clients against th
 
 The issuer and mapping entries of R-CI-020 are replayed by [journal_replay.go](../../internal/ci/journal_replay.go) (the backup lane's
 package E); [backup.md](backup.md#exposure-and-ci-in-the-journal-package-e) describes the handler, the comparators and their tests.
-`ci.token.revoked` is replayed by `internal/auth/token`.
+`ci.token.revoked` is replayed by `internal/auth/token`; its cause `contribution` is skipped, because the mapping's own entry ends the
+contribution again (Q-CI-70).
