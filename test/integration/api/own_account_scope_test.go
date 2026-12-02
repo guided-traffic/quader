@@ -28,19 +28,16 @@ var narrowScopes = map[string]scope.Scope{
 // revocationBound is auth.revocation_bound at its default: a revoked token is refused on every replica within it (R-AUTH-023).
 const revocationBound = 2 * time.Second
 
-// browserOrigin is the origin of the default endpoint's base URL, which a session write must send (R-AUTH-012).
-const browserOrigin = "http://" + testenv.DefaultHost
+// browserOrigin is the origin of the default endpoint's base URL on a stack with a login provider (newSignInEnv), which a
+// session write must send (R-AUTH-012).
+const browserOrigin = testenv.BrowserOrigin
 
-// browserSession inserts a live session of the user as a sign-in leaves it, and returns its ID and the headers of a request
-// of that browser: the session cookie, the CSRF token and the origin.
+// browserSession opens a live session of the user as a sign-in leaves it (testenv.Stack.BrowserSession), and returns its ID and
+// the headers of a request of that browser: the session cookie, the CSRF token and the origin.
 func (e *env) browserSession(u testenv.Person) (string, []string) {
 	e.t.Helper()
-	id, secret, csrf := session.NewID(), session.NewSecret(), session.NewSecret()
-	e.exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, authenticated_at, idle_timeout,
-	                                absolute_expires_at, created_addr, user_agent)
-	        VALUES ($1::uuid, $2, $3, $4::uuid, 'oidc', now(), interval '1 hour', now() + interval '12 hours', '192.0.2.7', 'it-browser')`,
-		id, session.Hash(secret), session.Hash(csrf), u.ID)
-	return id, []string{"Cookie", session.CookieSession + "=" + secret, "X-CSRF-Token", csrf, "Origin", browserOrigin}
+	b := e.stack.BrowserSession(u)
+	return b.ID, b.Headers()
 }
 
 // liveSessions counts the sessions of a user that have not ended.
@@ -59,7 +56,7 @@ func refused(t *testing.T, what string, a testenv.Answer) {
 
 func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	const password = "correct horse battery staple 1"
-	e := newEnv(t, true)
+	e := newSignInEnv(t, true)
 	erin, frank, gina := e.stack.User("erin"), e.stack.User("frank"), e.stack.User("gina")
 	bot := e.stack.ServiceAccount("deploy-bot")
 	file := testenv.WriteFile(t, t.TempDir(), "break-glass", password)

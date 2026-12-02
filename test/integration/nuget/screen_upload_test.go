@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -16,17 +15,12 @@ import (
 // of the role packages, whose 201 names the version in Quader-Package and Quader-Version; the dialog revokes the token. A client's
 // token gets no upload token, nor does a remote repository. Integration, two archives under a kilobyte, about 2 s with the stack's start.
 func TestR_NUGET_006_APackageUploadedOnTheScreenIsPushedOnTheRolesTheChartRuns(t *testing.T) {
-	e := newWriteEnv(t)
+	e := newWriteEnvOpts(t, testenv.StackOptions{SignIn: true})
 	e.st.Repository("nuget-remote", "remote", "nuget", `{"remote":{"upstreamUrl":"https://nuget.example.invalid/v3/index.json"}}`)
 	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
 	pkg := e.st.Start(t, testenv.ReplicaOptions{Name: "packages-a", Role: "packages"})
 
-	id, secret, csrf := session.NewID(), session.NewSecret(), session.NewSecret()
-	e.st.Exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, authenticated_at, idle_timeout,
-	                                   absolute_expires_at, created_addr, user_agent)
-	           VALUES ($1::uuid, $2, $3, $4::uuid, 'oidc', now(), interval '1 hour', now() + interval '12 hours', '192.0.2.7', 'it-browser')`,
-		id, session.Hash(secret), session.Hash(csrf), e.devID)
-	browser := []string{"Cookie", session.CookieSession + "=" + secret, "Origin", "http://" + testenv.DefaultHost, "X-CSRF-Token", csrf}
+	browser := e.st.BrowserSession(testenv.Person{ID: e.devID}).Headers()
 	tokens := func(repo string, hdr ...string) testenv.Answer {
 		return e.st.Do(api, "POST", "/api/v1/projects/it/repositories/"+repo+"/upload-tokens", "", nil, hdr...)
 	}

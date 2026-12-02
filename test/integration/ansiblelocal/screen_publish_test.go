@@ -63,7 +63,7 @@ func (e *env) browser(u testenv.Person) screenUpload {
 // token reads and publishes nothing else, mints no token, and is gone once revoked; a client's token gets no upload token; a reader and
 // a generic repository get none either. Integration, archives under a kilobyte, about 3 s with the stack's start.
 func TestR_ANS_061_TheScreensPublishRunsOnTheRolesTheChartRuns(t *testing.T) {
-	e := newEnvOpts(t, envOpts{split: true, seed: func(e *env) {
+	e := newEnvOpts(t, envOpts{split: true, signIn: true, seed: func(e *env) {
 		e.st.Repository("files-local", "local", "generic", "")
 		e.st.Repository("ansible-other", "local", "ansible", `{"local":{"packageOwnership":"off"}}`)
 		e.st.Policy("other-deployers", []string{"read", "deploy"}, []string{"ansible-other", "files-local"}, e.bob)

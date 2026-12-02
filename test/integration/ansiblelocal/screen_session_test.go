@@ -8,23 +8,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// browserOrigin is the origin of the default endpoint's base URL, which a session's write must send (R-AUTH-012).
-const browserOrigin = "http://" + testenv.DefaultHost
+// browserOrigin is the origin of the default endpoint's base URL on a stack with a login provider, which a session's write must
+// send (R-AUTH-012).
+const browserOrigin = testenv.BrowserOrigin
 
-// browserSession inserts a live session of the user as a sign-in leaves it and returns the cookie and the CSRF token of that browser.
+// browserSession opens a live session of the user as a sign-in leaves it (testenv.Stack.BrowserSession; the env needs signIn) and
+// returns the cookie and the CSRF token of that browser.
 func (e *env) browserSession(u testenv.Person) (cookie, csrf string) {
 	e.t.Helper()
-	id, secret, token := session.NewID(), session.NewSecret(), session.NewSecret()
-	e.st.Exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, authenticated_at, idle_timeout,
-	                                   absolute_expires_at, created_addr, user_agent)
-	           VALUES ($1::uuid, $2, $3, $4::uuid, 'oidc', now(), interval '1 hour', now() + interval '12 hours', '192.0.2.7', 'it-browser')`,
-		id, session.Hash(secret), session.Hash(token), u.ID)
-	return session.CookieSession + "=" + secret, token
+	b := e.st.BrowserSession(u)
+	return b.Cookie, b.CSRF
 }
 
 // TestR_ANS_061_TheScreensUploadWithASessionIsGuardedAsEveryManagementWrite: the browser's road on an installation with split roles
@@ -35,7 +32,7 @@ func (e *env) browserSession(u testenv.Person) (cookie, csrf string) {
 // the browser's road as on the client's. Integration, archives under a kilobyte and one body of 1 MiB and one byte (the bound is what
 // is tested), about 4 s with the stack's start.
 func TestR_ANS_061_TheScreensUploadWithASessionIsGuardedAsEveryManagementWrite(t *testing.T) {
-	e := newEnvOpts(t, envOpts{split: true, env: []string{"QUADER_ANSIBLE_MAX_ARCHIVE_BYTES=1MiB"}})
+	e := newEnvOpts(t, envOpts{split: true, signIn: true, env: []string{"QUADER_ANSIBLE_MAX_ARCHIVE_BYTES=1MiB"}})
 	cookie, csrf := e.browserSession(e.bob)
 	browser := screenUpload{e: e, api: e.api, pkg: e.pkg, hdr: []string{"Cookie", cookie, "Origin", browserOrigin, "X-CSRF-Token", csrf}}
 	archive := collectiontest.Build(spec("1.0.0"))

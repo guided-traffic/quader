@@ -72,7 +72,19 @@ type env struct {
 // replica at a Sentinel that never answers.
 func newEnv(t *testing.T, valkey bool, envs ...string) *env {
 	t.Helper()
-	e := &env{t: t, stack: testenv.NewStack(t, testenv.StackOptions{Valkey: valkey, Name: "api", Env: envs})}
+	return newEnvOpts(t, testenv.StackOptions{Valkey: valkey, Env: envs})
+}
+
+// newSignInEnv is newEnv on a stack with a login provider, for a test that opens browser sessions (browserSession).
+func newSignInEnv(t *testing.T, valkey bool) *env {
+	t.Helper()
+	return newEnvOpts(t, testenv.StackOptions{Valkey: valkey, SignIn: true})
+}
+
+func newEnvOpts(t *testing.T, o testenv.StackOptions) *env {
+	t.Helper()
+	o.Name = "api"
+	e := &env{t: t, stack: testenv.NewStack(t, o)}
 	// The sealed column the key-ring tests register exists in every database,
 	// because the registry is process-wide.
 	e.exec("CREATE TABLE quader.vault_items (id text PRIMARY KEY, secret text)")

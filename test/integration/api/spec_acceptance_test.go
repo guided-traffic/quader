@@ -45,13 +45,23 @@ func without(hdr []string, name string) []string {
 
 func newTwoReplicas(t *testing.T) (*env, *webCluster) {
 	t.Helper()
-	e := newEnv(t, false)
+	return twoReplicasOf(newEnv(t, false))
+}
+
+// newTwoSignInReplicas is newTwoReplicas on a stack with a login provider, for a test that opens browser sessions.
+func newTwoSignInReplicas(t *testing.T) (*env, *webCluster) {
+	t.Helper()
+	return twoReplicasOf(newSignInEnv(t, false))
+}
+
+func twoReplicasOf(e *env) (*env, *webCluster) {
+	e.t.Helper()
 	return e, e.cluster(e.newNode("web-1", nodeOpts{}), e.newNode("web-2", nodeOpts{}))
 }
 
 // R-API-005: the credentials of the management API, and the challenge a browser never answers with a dialog.
 func TestR_API_005_CallerAuthenticationOnTheManagementAPI(t *testing.T) {
-	e, c := newTwoReplicas(t)
+	e, c := newTwoSignInReplicas(t)
 	whoami := "/api/v1/auth/whoami"
 
 	check401 := func(t *testing.T, what string, a answer) {
@@ -90,7 +100,7 @@ func TestR_API_005_CallerAuthenticationOnTheManagementAPI(t *testing.T) {
 
 // R-API-006: the CSRF protection applies to a session and to nothing else.
 func TestR_API_006_CSRFProtectionOnTheManagementAPI(t *testing.T) {
-	e, c := newTwoReplicas(t)
+	e, c := newTwoSignInReplicas(t)
 	_, browser := e.browserSession(e.alice.Person)
 	body := map[string]any{"description": "t", "ttlSeconds": 3600}
 	tokens := func() int64 {

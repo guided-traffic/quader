@@ -484,8 +484,8 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 	t.Run("disable ends sessions and makes tokens fail with principal_disabled, on every replica", func(t *testing.T) {
 		u := a.user("alice")
 		pat := a.pat(u)
-		e.exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, authenticated_at, idle_timeout, absolute_expires_at)
-		        VALUES (gen_random_uuid(), sha256('s'), sha256('c'), $1::uuid, 'oidc', now(), interval '1 hour', now() + interval '12 hours')`, u.ID)
+		e.exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, provider_id, authenticated_at, idle_timeout, absolute_expires_at)
+		        VALUES (gen_random_uuid(), sha256('s'), sha256('c'), $1::uuid, 'oidc', 'it-sso', now(), interval '1 hour', now() + interval '12 hours')`, u.ID)
 		for _, r := range []*replica{a, b} {
 			if _, err := r.bearer(pat.Secret, "/x"); err != nil {
 				t.Fatal(err)

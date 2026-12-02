@@ -52,6 +52,9 @@ type StackOptions struct {
 	// scanning are then mutual TLS with the checks of the chart (Q-ARCH-553). The
 	// harness's requests go over https and verify against the stack's CA.
 	TLS bool
+	// SignIn lists one login provider (LoginProvider) on every replica, with the https base URL a provider needs, so a test can
+	// open a browser session with BrowserSession.
+	SignIn bool
 }
 
 // Stack is one installation under test.
@@ -65,6 +68,8 @@ type Stack struct {
 	valkey bool
 	// tls is StackOptions.TLS: the replicas serve https and the harness verifies against the stack's CA.
 	tls bool
+	// signIn is StackOptions.SignIn.
+	signIn bool
 	// pairs are the files of the pair of each role on a stack with TLS (rolePairs): role -> cert and key file.
 	pairs   map[string][2]string
 	adminMu sync.Mutex // the admin connection is not safe for concurrent use
@@ -174,6 +179,10 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 			"QUADER_MALWARE_SCAN_LISTENER_SERVER_NAME="+KindName("packages"), "QUADER_MALWARE_SCAN_LISTENER_CLIENT_NAME="+KindName("malware-scanner-clamav"),
 			"QUADER_MALWARE_SCAN_LISTENER_UPDATER_CLIENT_NAME="+KindName("malware-updater-freshclam"),
 			"QUADER_MALWARE_UPDATER_SERVER_NAME="+KindName("malware-updater-freshclam"), "QUADER_MALWARE_UPDATER_CLIENT_NAME="+KindName("worker"))
+	}
+	if o.SignIn {
+		s.signIn = true
+		s.base = append(s.base, signInEnv(tb, dir)...)
 	}
 	s.base = append(s.base, o.Env...)
 	s.Project(DefaultProject)

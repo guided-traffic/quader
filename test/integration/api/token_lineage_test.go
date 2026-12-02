@@ -90,7 +90,7 @@ func (e *env) listed(r *testenv.Replica, query, value string, hdr ...string) map
 }
 
 func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T) {
-	e := newEnv(t, true)
+	e := newSignInEnv(t, true)
 	kim, lena := e.stack.User("kim"), e.stack.User("lena")
 	e.stack.Bind("auditor", lena)
 	r := e.stack.Start(t, testenv.ReplicaOptions{Name: "token-lineage-see", Role: "api"})
@@ -197,7 +197,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 }
 
 func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testing.T) {
-	e := newEnv(t, true)
+	e := newSignInEnv(t, true)
 	hank, ivy := e.stack.User("hank"), e.stack.User("ivy")
 	e.stack.Bind("admin", ivy)
 	bot := e.stack.ServiceAccount("deploy-bot")
@@ -274,7 +274,7 @@ func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testin
 }
 
 func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testing.T) {
-	e := newEnv(t, true)
+	e := newSignInEnv(t, true)
 	jack, mona := e.stack.User("jack"), e.stack.User("mona")
 	e.stack.Bind("auditor", mona)
 	bot, watcherBot, adminBot := e.stack.ServiceAccount("deploy-bot"), e.stack.ServiceAccount("watch-bot"), e.stack.ServiceAccount("admin-bot")

@@ -30,7 +30,14 @@ type wenv struct {
 
 func newWriteEnv(t *testing.T) *wenv {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetw"})
+	return newWriteEnvOpts(t, testenv.StackOptions{})
+}
+
+// newWriteEnvOpts is newWriteEnv on a stack with the options given (SignIn for a test that opens browser sessions).
+func newWriteEnvOpts(t *testing.T, o testenv.StackOptions) *wenv {
+	t.Helper()
+	o.Name = "nugetw"
+	st := testenv.NewStack(t, o)
 	e := &wenv{t: t, st: st}
 	rita, dev, peer, reader, nobody := st.User("rita"), st.User("dev"), st.User("peer"), st.User("reader"), st.User("nobody")
 	st.Bind("admin", rita)

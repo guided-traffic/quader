@@ -59,6 +59,8 @@ type envOpts struct {
 	// split starts a replica of the role api (e.api) and one of the role packages (e.pkg) beside the others: the roles the chart
 	// serves the management API and the package protocols by (R-ARCH-001).
 	split bool
+	// signIn lists a login provider, so the test can open browser sessions (browserSession).
+	signIn bool
 }
 
 func newEnv(t *testing.T) *env { return newEnvOpts(t, envOpts{}) }
@@ -71,7 +73,7 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 	if o.replicas == 0 {
 		o.replicas = 1
 	}
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "ansiblelocal", Valkey: o.valkey, Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, o.env...)})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "ansiblelocal", Valkey: o.valkey, SignIn: o.signIn, Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, o.env...)})
 	e := &env{t: t, st: st}
 	e.alice, e.bob, e.carol = st.User("alice"), st.User("bob"), st.User("carol")
 	st.Repository(repo, "local", "ansible", o.cfg)

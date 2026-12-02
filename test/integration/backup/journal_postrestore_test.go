@@ -39,8 +39,8 @@ func TestR_HA_025_PostRestoreRunsTheStepsAndReplaysTheJournal(t *testing.T) {
 	e.unrevoke(id)
 	e.stack.Exec(`INSERT INTO replica (instance_uid, name, version, revision, roles, state, secret_key_ids, active_secret_key_id, started_at, heartbeat_at)
 		VALUES (gen_random_uuid(), 'gone', '0', '0', '{web}', 'ready', '{k}', 'k', now(), now())`)
-	e.stack.Exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, authenticated_at, idle_timeout, absolute_expires_at)
-		VALUES (gen_random_uuid(), decode(repeat('01', 32), 'hex'), decode(repeat('02', 32), 'hex'), $1::uuid, 'oidc', now(), interval '1 hour', now() + interval '1 day')`, alice.ID)
+	e.stack.Exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, provider_id, authenticated_at, idle_timeout, absolute_expires_at)
+		VALUES (gen_random_uuid(), decode(repeat('01', 32), 'hex'), decode(repeat('02', 32), 'hex'), $1::uuid, 'oidc', 'it-sso', now(), interval '1 hour', now() + interval '1 day')`, alice.ID)
 
 	var ran []string
 	fx := func(name string, order int) fixup.Fixup {
@@ -101,8 +101,8 @@ func TestR_HA_025_PostRestoreRunsTheStepsAndReplaysTheJournal(t *testing.T) {
 	}
 
 	// A repeat for the same restore point changes nothing (audit finding L3).
-	e.stack.Exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, authenticated_at, idle_timeout, absolute_expires_at)
-		VALUES (gen_random_uuid(), decode(repeat('03', 32), 'hex'), decode(repeat('04', 32), 'hex'), $1::uuid, 'oidc', now(), interval '1 hour', now() + interval '1 day')`, alice.ID)
+	e.stack.Exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, provider_id, authenticated_at, idle_timeout, absolute_expires_at)
+		VALUES (gen_random_uuid(), decode(repeat('03', 32), 'hex'), decode(repeat('04', 32), 'hex'), $1::uuid, 'oidc', 'it-sso', now(), interval '1 hour', now() + interval '1 day')`, alice.ID)
 	ranBefore := len(ran)
 	again, err := pr.PostRestore(ctx, backup.PostRestoreOptions{RestoredTo: restorePoint})
 	if err != nil || !strings.Contains(strings.Join(again.Steps, "\n"), "nothing changed") {

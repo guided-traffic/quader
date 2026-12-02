@@ -15,7 +15,7 @@ import (
 // it through a session or a token that inherits its rights; a token whose scope does not inherit them is refused with 403
 // and the job keeps running, unless the scope holds settings:write. Reading the job stays open to it.
 func TestR_API_015_ANarrowedTokenCancelsItsOwnersJobsOnlyWithSettingsWrite(t *testing.T) {
-	e := newEnv(t, true)
+	e := newSignInEnv(t, true)
 	nora, owen := e.stack.User("nora"), e.stack.User("owen")
 	e.stack.Bind("admin", owen)
 	r := e.stack.Start(t, testenv.ReplicaOptions{Name: "job-cancel", Role: "api"})

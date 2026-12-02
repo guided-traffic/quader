@@ -61,6 +61,8 @@ type options struct {
 	// levels sets the visibility of repositories before the replica starts: the artifacts level and the wiki level by key (R-AUTHZ-033);
 	// the project is internal then.
 	levels map[string][2]string
+	// signIn lists a login provider, so the test can open browser sessions (testenv.Stack.BrowserSession).
+	signIn bool
 }
 
 func newEnv(t *testing.T, o options) *venv {
@@ -78,7 +80,7 @@ func newEnv(t *testing.T, o options) *venv {
 	}
 	t.Cleanup(func() { _ = e.run.Close() })
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
-	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "ansiblevirtual", Env: []string{
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "ansiblevirtual", SignIn: o.signIn, Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",

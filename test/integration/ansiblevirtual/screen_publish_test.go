@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -19,7 +18,7 @@ import (
 // client's is (R-REPO-048); a virtual repository without a target issues no token (R-ANS-061, R-ANS-024). Integration, archives under
 // a kilobyte, about two seconds with the stub.
 func TestR_ANS_061_TheScreensUploadThroughAVirtualRepositoryIsItsTargetsAndItsRefusalsAreTheClients(t *testing.T) {
-	e := newEnv(t, options{})
+	e := newEnv(t, options{signIn: true})
 	api := func(repo, sub string) string {
 		return "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + repo + "/ansible/" + sub
 	}
@@ -28,14 +27,7 @@ func TestR_ANS_061_TheScreensUploadThroughAVirtualRepositoryIsItsTargetsAndItsRe
 		return "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + repo + "/upload-tokens"
 	}
 	// The browser of a person: a live session as a sign-in leaves it, its cookie, its CSRF token and the endpoint's origin.
-	browser := func(u testenv.Person) []string {
-		id, secret, csrf := session.NewID(), session.NewSecret(), session.NewSecret()
-		e.st.Exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, authenticated_at, idle_timeout,
-		                                   absolute_expires_at, created_addr, user_agent)
-		           VALUES ($1::uuid, $2, $3, $4::uuid, 'oidc', now(), interval '1 hour', now() + interval '12 hours', '192.0.2.7', 'it-browser')`,
-			id, session.Hash(secret), session.Hash(csrf), u.ID)
-		return []string{"Cookie", session.CookieSession + "=" + secret, "X-CSRF-Token", csrf, "Origin", "http://" + testenv.DefaultHost}
-	}
+	browser := func(u testenv.Person) []string { return e.st.BrowserSession(u).Headers() }
 	writer, plain := browser(e.writerP), browser(e.plainP)
 	upload := func(repo string, hdr []string, s collectiontest.Spec) testenv.Answer {
 		m := e.st.Do(e.rep, http.MethodPost, tokens(repo), "", nil, hdr...)
