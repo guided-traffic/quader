@@ -24,7 +24,7 @@ func init() {
 	tables.Register("revocation_outbox", tables.Data, tables.Options{})
 	// the connections that hold an outbox row's journal object (00106, storage.md R-STOR-059): they describe the source's connections
 	tables.Register("revocation_outbox_shipped", tables.Transient, tables.Options{})
-	// the open windows of the reads of the trail (00178, R-OPS-017): a restore starts without them, so the next read writes its event
+	// the open windows of the reads of the trail (00179, R-OPS-017): a restore starts without them, so the next read writes its event
 	tables.Register("audit_read_mark", tables.Transient, tables.Options{})
 
 	// Identity (00007_identity, R-AUTH-016 to R-AUTH-023, R-AUTH-040). A principal

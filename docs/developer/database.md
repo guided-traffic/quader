@@ -400,6 +400,7 @@ are the `job` table of 00004: `created_by` is the starter, `created_at` the enqu
 | `audit_event` | Audit events (R-OPS-015, R-OPS-016), range-partitioned by month (UTC) on `occurred_at`; append-only for the runtime role | `PRIMARY KEY (occurred_at, id)`; `id` is the event's UUIDv7 and the `id` of its `revocation_outbox` row; `action`, `category`, `outcome`, `actor_type`, `actor_id`, `token_id`, `repository`, `resource_type`, `resource_id`, `trace_id`, `details jsonb`. No foreign keys: an event outlives what it names | data |
 | `audit_policy` | One row (`id = 1`): `retention_days`, owner-written, seeded with 365 | `retention_days` | data |
 | `revocation_outbox` | The revocation journal (R-HA-054): written in the transaction of the change, shipped and deleted by a worker job | `id` (= event id), `at` (= `occurred_at`), `event`, `entry jsonb` | data |
+| `audit_read_mark` (00179) | The open window of a read of the trail: a claim inserts or takes over an ended one and writes `audit.read` in its transaction (R-OPS-017, Q-OPS-474) | `key` (SHA-256 of the principal and the query), `until` | transient |
 
 Functions (owner-run `SECURITY DEFINER`, fixed `search_path` set by the migration): `audit_maintain_partitions()`
 creates the partitions of the current and the next three months and drops those past `retention_days`, serialised

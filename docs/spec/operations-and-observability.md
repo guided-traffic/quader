@@ -8082,7 +8082,7 @@ restore. What the screen shows from the list it holds (an event or a row opened 
 
 **Applied in the spec:** R-OPS-016's table (`audit.read`), R-OPS-017 (**Reads are audited**), Q-OPS-50's row on reading the trail.
 Code: [reads.go](../../internal/audit/reads.go), [events_audit.go](../../internal/audit/events_audit.go),
-[00178_audit_read_marks.sql](../../internal/meta/postgres/migrations/00178_audit_read_marks.sql), `recordRead` in
+[00179_audit_read_marks.sql](../../internal/meta/postgres/migrations/00179_audit_read_marks.sql), `recordRead` in
 [audit_api.go](../../internal/api/v1/audit_api.go).
 
 ### Q-OPS-473 · The recheck of a blob is an event of the registry
