@@ -4,7 +4,8 @@
 # The URL must be https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>. With GITHUB_TOKEN (the job's token in
 # CI) or GH_TOKEN set, the request to github.com carries it in an Authorization header. github.com does not validate the
 # header on this route (measured on 2026-11-08 during an incident: a fake token and a bearer header were answered like the
-# real one); the real token is sent anyway, as actions/setup-go sends it, so the request keeps working if GitHub starts to check.
+# real one). A job whose token only reads sends it, as actions/setup-go does; a job whose token can write passes a placeholder
+# (install-buildx's input job-token), so its token is in no download step's environment.
 #
 # The request does not follow redirects. The redirect target (the storage host, a signed URL that lives 300 s) is fetched in a
 # second request without the token, so the token reaches github.com and no other host, whatever curl does with redirects. If

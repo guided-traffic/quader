@@ -77,11 +77,13 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/zstd
 
+      # The token of this job can write: the download sends a placeholder in its place (H-589 closed).
       - name: Install the pinned Docker Buildx
         timeout-minutes: 16
         uses: ./.github/actions/install-buildx
         with:
           version: ${{ env.BUILDX_VERSION }}
+          job-token: 'false'
 
       - name: Set up Docker Buildx
         id: buildx

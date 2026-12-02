@@ -19,6 +19,13 @@ inputs:
     description: Seconds the download of the archive may take in all (tools/github-download.sh); a job with a short timeout passes less
     required: false
     default: '900'
+  job-token:
+    description: >-
+      'true' sends the job's token with the download, as every job whose token only reads; 'false' sends a placeholder, for a
+      job whose token can write (github.com answers the request on the header's presence, Q-ARCH-356), so the token is not in
+      the step's environment
+    required: false
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -67,8 +74,8 @@ runs:
         WANT: ${{ inputs.version }}
         ARCH: ${{ steps.probe.outputs.arch }}
         DIGEST: ${{ steps.probe.outputs.digest }}
-        # Read by tools/github-download.sh, which sends it to github.com only.
-        GITHUB_TOKEN: ${{ github.token }}
+        # Read by tools/github-download.sh, which sends it to github.com only; a placeholder in a job whose token can write.
+        GITHUB_TOKEN: ${{ inputs.job-token == 'false' && 'placeholder' || github.token }}
         QUADER_DOWNLOAD_BUDGET: ${{ inputs.download-budget }}
       run: |
         set -euo pipefail

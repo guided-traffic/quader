@@ -180,9 +180,37 @@ haproxy_chart_tgz() {
   chart_release_tgz "https://github.com/n42-gateway/charts/releases/download/$DEV_HAPROXY_INGRESS_CHART_VERSION/haproxy-ingress-$DEV_HAPROXY_INGRESS_CHART_VERSION.tgz" \
     haproxy-ingress "$DEV_HAPROXY_INGRESS_CHART_VERSION" "$DEV_HAPROXY_INGRESS_CHART_SHA256"
 }
+# The cloudnative-pg archive is also checked against its helm provenance file, signed by the publisher's key that
+# deploy/dev/keys/cloudnative-pg-charts.asc holds and CNPG_CHART_SIGNING_KEY pins (H-589 closed); haproxy-ingress publishes none.
 cnpg_chart_tgz() {
-  chart_release_tgz "https://github.com/cloudnative-pg/charts/releases/download/cloudnative-pg-v$CNPG_CHART_VERSION/cloudnative-pg-$CNPG_CHART_VERSION.tgz" \
-    cloudnative-pg "$CNPG_CHART_VERSION" "$CNPG_CHART_SHA256"
+  local url="https://github.com/cloudnative-pg/charts/releases/download/cloudnative-pg-v$CNPG_CHART_VERSION/cloudnative-pg-$CNPG_CHART_VERSION.tgz" file
+  file="$(chart_release_tgz "$url" cloudnative-pg "$CNPG_CHART_VERSION" "$CNPG_CHART_SHA256")" || return 1
+  chart_verify "$file" "$url.prov" "$DEV_DIR/keys/cloudnative-pg-charts.asc" "$CNPG_CHART_SIGNING_KEY" || return 1
+  printf '%s\n' "$file"
+}
+
+# chart_verify FILE PROV_URL KEYRING FINGERPRINT runs helm verify on the archive FILE with its provenance file FILE.prov (fetched
+# once from PROV_URL with tools/github-download.sh) and the keys of KEYRING, and checks that helm names the key FINGERPRINT. helm
+# verify checks the signature and that the provenance file names the archive's SHA-256. It runs on every use, as the digest check;
+# a failure removes the archive and its provenance file.
+chart_verify() {
+  local file="$1" url="$2" keyring="$3" want="$4" out got
+  if [ ! -s "$file.prov" ]; then
+    if ! "$REPO_ROOT/tools/github-download.sh" "$url" "$file.prov.part" >&2; then
+      echo "error: the provenance file $url could not be downloaded" >&2
+      rm -f "$file.prov.part"; return 1
+    fi
+    mv "$file.prov.part" "$file.prov"
+  fi
+  if ! out="$(helm verify --keyring "$keyring" "$file" 2>&1)"; then
+    echo "error: helm verify of $file failed: $out" >&2
+    rm -f "$file" "$file.prov"; return 1
+  fi
+  got="$(awk -F': ' '/^Using Key With Fingerprint:/ { print $2 }' <<<"$out")"
+  if [ "$got" != "$want" ]; then
+    echo "error: $file is signed by the key ${got:-<none>}, tools/versions.env pins $want" >&2
+    rm -f "$file" "$file.prov"; return 1
+  fi
 }
 
 # barman_plugin_manifest prints the manifest of the Barman Cloud plugin of CloudNativePG (DEV_BARMAN_PLUGIN_VERSION) with both of its images

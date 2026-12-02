@@ -290,8 +290,11 @@ The others go through `chart_tgz`, which runs `helm pull`
 ([deploy/dev/lib.sh](../../deploy/dev/lib.sh)). A failed pull is retried, 20 s apart, up to seven attempts and until 600 s have passed since the first
 (`CHART_PULL_ATTEMPTS`, `CHART_PULL_SECONDS`); a version the repository does not list is not retried. The deadline is checked between attempts, so an attempt that is running may end after it. The haproxy-ingress and cloudnative-pg chart archives are
 GitHub release assets (the chart indexes point there); in run 42465102401 their pulls got 504 (haproxy after about a minute,
-cloudnative-pg after about 5 minutes). Their digests are pinned ([Q-ARCH-356](../spec/architecture.md#q-arch-356--how-do-ci-jobs-download-github-release-assets-while-the-release-host-is-degraded),
-[H-589](../security/data-and-secret-flow.md#h-589--release-downloads-send-the-job-token-to-githubcom-two-residuals) for the cloudnative-pg one). The cache of those archives in CI is not in place yet
+cloudnative-pg after about 5 minutes). Their digests are pinned ([Q-ARCH-356](../spec/architecture.md#q-arch-356--how-do-ci-jobs-download-github-release-assets-while-the-release-host-is-degraded)),
+and the cloudnative-pg archive is also checked with `helm verify` against its provenance file and the publisher's key
+([deploy/dev/keys/cloudnative-pg-charts.asc](../../deploy/dev/keys/cloudnative-pg-charts.asc), its fingerprint `CNPG_CHART_SIGNING_KEY`
+in [tools/versions.env](../../tools/versions.env), `chart_verify` of [deploy/dev/lib.sh](../../deploy/dev/lib.sh)); haproxy-ingress
+publishes no provenance file. The cache of those archives in CI is not in place yet
 ([Q-ARCH-355](../spec/architecture.md#q-arch-355--how-do-the-ci-jobs-get-their-pinned-tools-without-a-live-release-asset-download-per-job)).
 
 ### Accepted findings of the container scan
