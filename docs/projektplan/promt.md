@@ -1299,6 +1299,10 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the signing half of #51). 13 large features **parked** by "quality before quantity", not presented (#25 H-17, #29 H-46, #31 H-22,
   #32 H-21, #33 H-2, #34 H-1, #37 H-35, the Java database of #41 H-810, #43 H-982, #47 H-1188, #48 H-1215, #49 H-1189, #50 H-1192); the
   owner pulls one by naming it. Built in the planner's order as builder slots free up, after D12.
+  **The owner, about 21:30: "Nightly lassen wir weg bis alle diese Aufgaben abgearbeitet sind. Der Nightly kostet in diesem Fall zu viel
+  Zeit. Lass und Meter machen."** The workflow "HA and Performance (nightly)" is disabled on GitHub (`gh workflow disable`, no commit; its
+  cron of 02:17 UTC does not fire) and is enabled again with `gh workflow enable 401928269` once D8 to D12, #13 to #53 and the positions
+  from #54 that are decided are built and landed. No dispatch meanwhile.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
