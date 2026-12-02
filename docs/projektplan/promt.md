@@ -1254,6 +1254,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       security dashboard: route data `sessionOnly`), on the start page; without public content "Not now" leaves the calm
       line. R-UI-004; render walks `session-ended-system`, `session-ended-dialog`, `session-ended-visitor`,
       `session-ended-visitor-same`. Approved after the preview ("Situngsende freigeben").
+- **2026-12-02, about 20:20, the design decisions resumed at D8** (the owner's prompt named D5; D5 to D7 had been answered and built on
+  2026-11-30). D8 re-checked against `0aa0a8195`: the queue's option (c), scrubbing known secret shapes from the excerpt, was already built
+  (`a8a62778f`, `observability.Scrub` in `cleanExcerpt`), so (c) and (d) fell away and a new (c), keeping no excerpt at all, was offered.
+  **D8 (H-1728) presented; his answer: "b".** What the upstream wrote (the excerpt, the limit's headers, the redirect target) only to
+  holders of `manage` on the repository and to the person who started the row; every other reader sees what Quader knows (class, step,
+  code, status, the address without its query, the time, Quader's sentence). The same line the view draws for the starter's name; every
+  format with a remote, the queue is one. H-1883 narrows with it. Building; the screen is shown as a preview before it lands.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
