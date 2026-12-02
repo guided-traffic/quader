@@ -4932,6 +4932,8 @@ Acceptance criteria (unit, `internal/uploads`, two in-memory stores, parts of 64
   object carries the record and reads back; no staging object or tail contains a run of 16 bytes of the input.
 - On a connection whose capabilities say `copyReplacesMetadata: false`, the finalize streams and the copy row is verified.
 - A request whose session's counter would pass the bound (the counter set near it) answers `409 session_exhausted`.
+- A request whose tail the store refuses after it was sealed is sent again at the same offset: no two segments of the session's staging
+  writes carry the same nonce (`TestR_STOR_081_UploadSessionsOnAnEncryptedConnection`).
 
 ### R-STOR-082 · Reading from an encrypted connection
 Priority: **P1** · Covers: STOR-022

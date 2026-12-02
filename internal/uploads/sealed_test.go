@@ -366,6 +366,52 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 			t.Errorf("the counter is %d after one request with a tail of one segment, want %d", got, reserve(sealedPart)+1)
 		}
 	})
+	t.Run("R-STOR-081 every segment the session seals under its one data key carries a nonce of its own, also when a request is sent again at the same offset", func(t *testing.T) {
+		x := newSealedSessions(t, blob.Capabilities{Metadata: true, CopyReplacesMetadata: true})
+		s := x.service()
+		sess, err := s.Start(ctx, 3, x.sc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		same := random(1 << 10)
+		data := append(append(bytes.Clone(same), same...), same...)
+		// the first request's tail is sealed and sent, and the store fails it: the client sends the same bytes at the same offset again
+		failed := false
+		x.archive.SetFault(func(op, _ string) error {
+			if op == "put" && !failed {
+				failed = true
+				return errors.New("the store is gone for a moment")
+			}
+			return nil
+		})
+		if _, err := x.append(s, sess.ID, 0, same); err == nil {
+			t.Fatal("the request whose tail the store refused succeeded")
+		}
+		for i := range 2 {
+			if _, err := x.append(s, sess.ID, int64(i<<10), same); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.Finalize(ctx, sess.ID, x.sc, 2<<10, sha256.Sum256(data), bytes.NewReader(same), 0, x.commit); err != nil {
+			t.Fatal(err)
+		}
+		seen := map[string]int{}
+		segments := 0
+		for i, b := range x.sent.sent {
+			// each write is a run of segments, each a nonce, its ciphertext and its tag; every one but the last is full
+			for off := 0; off < len(b); off += blobcrypt.FullSegmentSize {
+				n := string(b[off : off+blobcrypt.NonceSize])
+				if w, dup := seen[n]; dup {
+					t.Fatalf("staging writes %d and %d seal a segment under one nonce", w, i)
+				}
+				seen[n] = i
+				segments++
+			}
+		}
+		if segments < 2 {
+			t.Fatalf("%d segments sealed, want the two tails at least", segments)
+		}
+	})
 }
 
 // plaintextIn reports whether a run of 16 bytes of plain appears anywhere in stored.
