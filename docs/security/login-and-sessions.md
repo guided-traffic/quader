@@ -76,7 +76,10 @@ lock or a rotation reaches every replica.
 - **Claims and gates** ([claims.go](../../internal/auth/oidc/claims.go)): the username in NFC, lower case, with the prefix,
   against the pattern and the reserved names (the break-glass username among them); `require_verified_email`;
   `login_requires_groups`; the group rules, whose results outside the group-name rule are dropped. All of this runs before the
-  provisioner sees the login, so a gated identity creates no user (Q-AUTH-36).
+  provisioner sees the login, so a gated identity creates no user (Q-AUTH-36). Without `require_verified_email` an account may
+  claim any address: no decision reads it, and the administrators' user list and user page mark an address the provider did not
+  verify **Not verified**, so a lookup by address cannot pass such an account off as the owner (R-UI-024). An address an
+  administrator changes loses the flag.
 - **The user of the login** (`resolveUser` in [provisioner.go](../../internal/auth/principal/provisioner.go)): the user linked to
   (`iss`, `sub`); else a pending link of the provider, which an administrator created before the user's first sign-in, by the user's
   name alone ([H-2516](#h-2516--a-pending-account-is-claimed-by-its-username-alone)); else `username_taken` for a name that is

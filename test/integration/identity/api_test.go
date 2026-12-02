@@ -3,6 +3,7 @@
 package identity
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -187,6 +188,26 @@ func TestAPIOperations(t *testing.T) {
 			want(t, next().call(patch, "/api/v1/users/nobody", admin, map[string]any{"displayName": "x"}, "If-Match", "*"), 404, "")
 			rp = next().call(patch, "/api/v1/users/carol", admin, map[string]any{"identities": []any{}}, "If-Match", "*")
 			want(t, rp, 200, "")
+		})
+		t.Run("R-AUTH-007 an address the administrator changes is no longer marked verified", func(t *testing.T) {
+			if _, err := e.admin.Exec(context.Background(), `UPDATE app_user SET email = 'carol@corp.example', email_verified = true
+			                                                  WHERE principal_id = (SELECT id FROM principal WHERE kind = 'user' AND name = 'carol')`); err != nil {
+				t.Fatal(err)
+			}
+			verified := func(body map[string]any) any {
+				rp := next().call(patch, "/api/v1/users/carol", admin, body, "If-Match", "*")
+				want(t, rp, 200, "")
+				return rp.json(t)["emailVerified"]
+			}
+			if v := verified(map[string]any{"displayName": "Carol"}); v != true {
+				t.Fatalf("a patch of the name cleared the flag: %v", v)
+			}
+			if v := verified(map[string]any{"email": "carol@corp.example"}); v != true {
+				t.Fatalf("the same address cleared the flag: %v", v)
+			}
+			if v := verified(map[string]any{"email": "carol@elsewhere.example"}); v != false {
+				t.Fatalf("a changed address kept the flag: %v", v)
+			}
 		})
 		t.Run("R-API-012 a user has an ETag; a missing If-Match is 428, a stale one 412 with the current tag", func(t *testing.T) {
 			g := next().call(get, "/api/v1/users/carol", admin, nil)

@@ -18,7 +18,13 @@
     }
     <div class="row">
       <quader-text-field width="name" i18n-label="@@user.display-name" label="Display name" name="displayName" [(value)]="displayName" [readonly]="!canEdit()" [error]="fieldError('/displayName')" />
-      <quader-text-field width="name" i18n-label="@@user.email" label="Email" name="email" type="email" [(value)]="email" [readonly]="!canEdit()" [error]="fieldError('/email')" />
+      <div>
+        <quader-text-field width="name" i18n-label="@@user.email" label="Email" name="email" type="email" [(value)]="email" [readonly]="!canEdit()" [error]="fieldError('/email')" />
+        @if (u.email && !u.emailVerified) {
+          <!-- Under its field; the stored address, not the one being typed: the identity provider's verdict is about it (R-AUTH-007). -->
+          <p class="email-state"><quader-email-unverified-mark /></p>
+        }
+      </div>
     </div>
     <p class="muted" i18n="@@user.attributes-note">
       Name and email come from the identity provider and are replaced at the user's next sign-in.

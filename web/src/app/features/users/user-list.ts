@@ -13,6 +13,7 @@ import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { UserCreateDialog } from './user-create-dialog';
+import { EmailUnverifiedMark } from './email-unverified-mark';
 import { externalReason, originLabel } from './user-labels';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
@@ -20,7 +21,8 @@ import { QuaderAvatar } from '../../shared/ui/avatar';
 import { Tooltip } from '../../shared/ui/tooltip';
 
 /**
- * Users (R-UI-024): username, display name, email, origin, status and last sign-in; the search by name or email above the list,
+ * Users (R-UI-024): username, display name, email (marked when the identity provider did not verify it, R-AUTH-007), origin,
+ * status and last sign-in; the search by name or email above the list,
  * the filters status, origin, group, administrator and external in the drawer, the ones that are set as chips (Q-UI-420), and the badge External next to the name of an external user,
  * whose tooltip says why (R-UI-056, R-AUTH-044); the user name column sorts through
  * the API's `sort` parameter; cursor paging with "Load more". "Add user"
@@ -41,14 +43,17 @@ import { Tooltip } from '../../shared/ui/tooltip';
     NoValue,
     TimeAgo,
     Tooltip,
+    EmailUnverifiedMark,
   ],
   templateUrl: './user-list.html',
   styleUrl: '../../shared/access/access.scss',
   // An e-mail address is one identifier: it broke at its hyphen ("priya@ui-" / "dev.invalid") at 1,024 px (the check cramped, Q-UI-1060).
+  // The mark of an unverified address (R-AUTH-007) follows the address and wraps below it in a narrow column.
   styles: `
-    .email {
+    .address {
       white-space: nowrap;
     }
+    .email-line,
     .name-line {
       display: flex;
       flex-wrap: wrap;

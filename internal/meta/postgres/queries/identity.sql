@@ -188,7 +188,11 @@ SELECT p.name AS group_name, m.source
  ORDER BY p.name, m.source;
 
 -- name: IdentityUpdateUserFields :exec
+-- An address an administrator changes is not one the identity provider verified (R-AUTH-007): its flag is cleared unless the address
+-- stays the same.
 UPDATE app_user SET email = CASE WHEN sqlc.arg(set_email)::boolean THEN NULLIF(sqlc.arg(email)::text, '') ELSE email END,
+                    email_verified = email_verified AND (NOT sqlc.arg(set_email)::boolean
+                                                         OR email IS NOT DISTINCT FROM NULLIF(sqlc.arg(email)::text, '')),
                     display_name = CASE WHEN sqlc.arg(set_display_name)::boolean THEN NULLIF(sqlc.arg(display_name)::text, '') ELSE display_name END
  WHERE principal_id = sqlc.arg(id)::text::uuid;
 

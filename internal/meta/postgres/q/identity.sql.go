@@ -3930,6 +3930,8 @@ func (q *Queries) IdentityUpdateTechnicalToken(ctx context.Context, arg Identity
 
 const identityUpdateUserFields = `-- name: IdentityUpdateUserFields :exec
 UPDATE app_user SET email = CASE WHEN $1::boolean THEN NULLIF($2::text, '') ELSE email END,
+                    email_verified = email_verified AND (NOT $1::boolean
+                                                         OR email IS NOT DISTINCT FROM NULLIF($2::text, '')),
                     display_name = CASE WHEN $3::boolean THEN NULLIF($4::text, '') ELSE display_name END
  WHERE principal_id = $5::text::uuid
 `
@@ -3942,6 +3944,8 @@ type IdentityUpdateUserFieldsParams struct {
 	ID             string
 }
 
+// An address an administrator changes is not one the identity provider verified (R-AUTH-007): its flag is cleared unless the address
+// stays the same.
 func (q *Queries) IdentityUpdateUserFields(ctx context.Context, arg IdentityUpdateUserFieldsParams) error {
 	_, err := q.db.Exec(ctx, identityUpdateUserFields,
 		arg.SetEmail,

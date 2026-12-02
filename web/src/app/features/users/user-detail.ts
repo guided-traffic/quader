@@ -21,6 +21,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { TokenManager, TokenOwnerScope } from '../tokens/token-manager';
 import { externalGroups, isLocked, originLabel } from './user-labels';
+import { EmailUnverifiedMark } from './email-unverified-mark';
 import { PageHeader } from '../../shared/ui/page-header';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
@@ -36,7 +37,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-user-detail',
-  imports: [Loading, Busy, Unavailable, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar],
+  imports: [Loading, Busy, Unavailable, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar, EmailUnverifiedMark],
   templateUrl: './user-detail.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -53,6 +54,9 @@ import { Loading } from '../../shared/ui/loading';
     }
     .ids {
       margin-block-start: var(--quader-space-5);
+    }
+    .email-state {
+      margin-block: var(--quader-space-2) 0;
     }
     .agent {
       overflow-wrap: anywhere;

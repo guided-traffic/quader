@@ -5428,6 +5428,9 @@ Priority: **MVP** · Covers: UI-035, UI-036
   break-glass), status, the badge External (R-UI-056), last sign-in (relative, R-UI-103); the search by name or email in the
   list's head, the filters status, origin, group, administrator and external in its drawer (R-UI-100, R-UI-101); the user name
   column sorts (`sort=username`, `-username`).
+- An address with `emailVerified: false` carries the warning badge **Not verified** in the list and on the user page, its
+  tooltip saying that the identity provider did not confirm the user owns it (R-AUTH-007). The search still finds it: providers that
+  never send `email_verified` would otherwise leave every address unsearchable, and the badge is what tells the account apart.
 - Detail ([Q-UI-223](#q-ui-223--the-user-the-endpoint-and-the-service-account-and-group-lists-follow-the-guide)): display name and email edited in place with "Save changes" (an administrator's correction lasts until the next login), ID and origin as
   read-only fields; identities (provider and subject, read-only and copyable); attributes from the identity
   provider, read-only and labelled as such; status with "Disable" (choice to revoke tokens) and

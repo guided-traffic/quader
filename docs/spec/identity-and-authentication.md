@@ -568,7 +568,7 @@ Two provider entries with the same issuer resolve to the same user.
 | Quader attribute | Default claim | Rule |
 |---|---|---|
 | Username | `preferred_username` | The value goes through Unicode NFC; a value that then holds a character outside ASCII is refused, so no other letter becomes an ASCII one (`ſam` is no `sam`, `İsmail` no `ismail`); then it is folded to lower case (the one fold of [ha-and-helm.md](ha-and-helm.md) Q-HA-511) and `username_prefix` is prepended. The result must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be reserved (`anonymous`, `authenticated`, `system`, `me`, the break-glass username; see below). Otherwise the login fails with `username_invalid`. |
-| Email | `email` | Stored together with `email_verified`. It is never used for matching. |
+| Email | `email` | Stored together with `email_verified`. It never links an identity and grants nothing; the administrators' user search finds it and marks an unverified one (R-UI-024). An address an administrator changes loses the flag. |
 | Display name | `name` | Free text, at most 256 characters. |
 | Groups | `groups` | See R-AUTH-008. |
 

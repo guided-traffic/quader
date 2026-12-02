@@ -186,7 +186,7 @@ is in a group with **Members are external**. Tick it on the provider's partners 
 
 | Screen | What you do |
 |---|---|
-| **Users** | **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions**, and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
+| **Users** | An address the provider did not verify shows **Not verified**. **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions**, and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
 | **Groups** | **New group**; **Add a member** from a search. A group with **Every user joins this group automatically** holds no role and joins no project |
 | **Service accounts** | Accounts of no project, `sa:<name>`, with their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)); project accounts are their Owners' ([Projects](projects.md#policies-and-service-accounts-of-a-project)) |
 

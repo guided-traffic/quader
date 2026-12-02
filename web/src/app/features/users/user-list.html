@@ -59,9 +59,15 @@
           <span class="secondary" translate="no">&#64;{{ u.username }}</span>
         </span>
       </th>
-      <td class="email" translate="no">
+      <!-- The address is the identifier and stays on its line; the mark of an unverified one may wrap below it (R-AUTH-007). -->
+      <td class="email">
         @if (u.email) {
-          {{ u.email }}
+          <span class="email-line">
+            <span class="address" translate="no">{{ u.email }}</span>
+            @if (!u.emailVerified) {
+              <quader-email-unverified-mark />
+            }
+          </span>
         } @else {
           <quader-no-value />
         }
