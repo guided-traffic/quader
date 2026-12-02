@@ -619,6 +619,9 @@ const (
 	CodeInsecureRedirect           = "insecure_redirect"
 	CodeFetchQueueTimeout          = "fetch_queue_timeout"
 	CodeNotCachedOnlyIfCached      = "not_cached_only_if_cached"
+	// CodeUpstreamLoop: a request carries the installation's own loop mark (R-REPO-025): it left this installation for a remote's
+	// upstream and came back.
+	CodeUpstreamLoop = "upstream_loop"
 )
 
 // <<< M2 proxy
@@ -1162,6 +1165,7 @@ var registry = []CodeInfo{
 	{CodeUpstreamDigestMissing, UpstreamFailed, "Upstream digest missing", "The repository requires an announced SHA-256 or stronger digest (integrity.checksumPolicy: require) and the upstream's metadata announces none."},
 	{CodeUpstreamContentTypeBlocked, UpstreamFailed, "Upstream content type blocked", "The upstream answered with a media type that integrity.blockUnexpectedContentTypes refuses, usually an HTML error page or a captive portal in place of a package."},
 	{CodeTLSUntrusted, UpstreamFailed, "Upstream certificate not trusted", "The upstream's certificate is not signed by a CA in proxy.outbound.tls or does not match the host name. A security event is written; the circuit is not counted."},
+	{CodeUpstreamLoop, UpstreamFailed, "Upstream loop", "The request came back to the installation that sent it: the url of a remote repository names this installation, directly or through other installations. Nothing is fetched; the repository's administrator corrects the url."},
 	{CodeTooManyRedirects, UpstreamFailed, "Too many redirects", "The upstream redirected more often than proxy.max_redirects allows."},
 	{CodeInsecureRedirect, UpstreamFailed, "Insecure redirect", "The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses."},
 	{CodeFetchQueueTimeout, Unavailable, "Fetch queue timeout", "All upstream fetch slots (proxy.max_concurrent_fetches, limits.maxConcurrentFetches) stayed busy for proxy.queue_timeout_seconds. Retry-After is 5 s."},

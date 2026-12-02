@@ -2959,6 +2959,24 @@ execute these steps in order:
   A canonical path is never concatenated into an upstream URL as it is. It has been decoded
   once (Terms), so a client that sent `%252e%252e` would otherwise make Quader request `..` from
   the upstream, with the upstream credentials of R-REPO-033.
+- **The loop mark.** Every request of a remote to its upstream (fetch, revalidation, search, discovery, token service, upstream
+  test) carries `Via: 1.1 quader-<16 hex>`, the installation's pseudonym (a hash of its incarnation, `internal/hopmark`), after
+  the marks of the client request that caused it. The edge refuses a request that carries the installation's own mark, or more
+  than 8 marks, with `502 upstream_loop` before it admits it ([architecture.md](architecture.md) R-ARCH-005, stage 3b). A remote
+  whose `url` is the installation itself, or leads back to it through other installations, so ends at its second hop: its
+  client gets the remote's `502 upstream_error` instead of waiting for the read timeout while the inner request waits for the
+  outer one's flight. No `url` is refused for naming the installation: its host names are not all known to it, and the mark
+  also finds a loop through another installation.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant Q as Installation (remote R)
+  C->>Q: GET /api/npm/p/R/x
+  Q->>Q: GET x, Via: 1.1 quader-ab12… (R's url is Q itself)
+  Q-->>Q: 502 upstream_loop (own mark, refused at the edge)
+  Q-->>C: 502 upstream_error
+```
 - Fetched content is committed through the upload pipeline of [storage.md](storage.md) (spool,
   hashing, deduplication, R-STOR-004 and R-STOR-005). Artifacts become items of R (with the item's
   `upstream_url` set): they can be browsed, annotated, copied and deleted. Metadata documents are

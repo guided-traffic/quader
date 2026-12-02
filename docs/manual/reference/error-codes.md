@@ -446,7 +446,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>30 codes</summary>
+<summary>31 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -476,6 +476,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `upstream_failed` | **Upstream failed.** The upstream registry answered with an error or could not be reached. |
 | `upstream_integrity_mismatch` | **Upstream integrity mismatch.** The fetched artifact does not match the digest the upstream announced. Nothing is stored; a security event is written. |
 | `upstream_item_too_large` | **Upstream item too large.** The upstream item is larger than the effective maxArtifactBytes or maxMetadataBytes. Nothing is stored and nothing is negatively cached, so raising the limit takes effect at once. |
+| `upstream_loop` | **Upstream loop.** The request came back to the installation that sent it: the url of a remote repository names this installation, directly or through other installations. Nothing is fetched; the repository's administrator corrects the url. |
 | `upstream_package_mismatch` | **Upstream served another package.** The upstream answered a package request with a package file that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), or a Debian package file whose control data names another package or version than the signed index that lists it. Nothing is stored. |
 | `upstream_secret_unavailable` | **Upstream secret unavailable.** A secret of the remote repository's upstream configuration cannot be unsealed or resolved on this replica, for example a reference to a file that is missing or a sealed value that was copied from another row. Other repositories are unaffected; the repository's administrator re-enters the secret or fixes the reference. |
 | `upstream_unexpected_status` | **Unexpected upstream status.** The upstream answered with a status Quader does not act on (another 4xx, or a 3xx without a followable target). Nothing is cached and the circuit is not counted. |

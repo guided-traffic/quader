@@ -23,7 +23,7 @@ func (a *App) wireKeys(context.Context) (keysArea, error) {
 	opts := []outbound.Option{
 		outbound.WithTracer(a.tele.tracer), outbound.WithMetrics(outbound.NewMetrics(a.tele.metrics)),
 		outbound.WithUpstreamLog(a.log), outbound.WithVersion(a.versionString()),
-		outbound.WithLogger(a.log), outbound.WithTLSMetrics(a.tele.tls),
+		outbound.WithLogger(a.log), outbound.WithTLSMetrics(a.tele.tls), outbound.WithHopMark(&a.hop),
 	}
 	if len(a.o.DialOverride) > 0 {
 		opts = append(opts, outbound.WithDialOverride(a.o.DialOverride))

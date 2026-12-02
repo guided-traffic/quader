@@ -95,6 +95,7 @@ func layerTable() []layerRule {
 		// The one builder of an upstream address below a remote's URL (repositories-and-proxy.md R-REPO-025): errs and the standard
 		// library only, a leaf so that the remote engine and every format's adapter encode each path segment the same way.
 		{"internal/upstreamurl", layerLeaf},
+		{"internal/hopmark", layerLeaf},
 		// The one way to run code off a request's goroutine (R-ARCH-028): the standard library only, a leaf so that the engines, the
 		// formats, the Bastion and the documentation site start their goroutines through it and a panic there is a request's 500, not
 		// the end of the process.

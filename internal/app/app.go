@@ -36,6 +36,7 @@ import (
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -121,6 +122,9 @@ type App struct {
 
 	health    *health.Health
 	startedAt time.Time
+	// hop is the installation's loop mark, set from the incarnation once system_state is read (setSystemFacts): the remote
+	// clients send it and the client endpoints refuse a request that carries it (R-REPO-025).
+	hop hopmark.Self
 
 	ops    *httpserver.Server
 	client *httpserver.Server
@@ -334,7 +338,14 @@ func (a *App) setValkey(v *cluster.Valkey, since time.Time) {
 	a.vk, a.vkSince = v, since
 	a.mu.Unlock()
 }
-func (a *App) setSystemFacts(f postgres.SystemFacts) { a.mu.Lock(); a.sysf = &f; a.mu.Unlock() }
+
+func (a *App) setSystemFacts(f postgres.SystemFacts) {
+	a.mu.Lock()
+	a.sysf = &f
+	a.mu.Unlock()
+	a.hop.Set(hopmark.Of(f.Incarnation))
+}
+
 func (a *App) systemFacts() (postgres.SystemFacts, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

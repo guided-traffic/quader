@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/hopmark"
 )
 
 // roundTripper wraps the transport of one client with the User-Agent, trace
@@ -47,6 +49,10 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if out.Header.Get("User-Agent") == "" {
 		out.Header.Set("User-Agent", rt.f.userAgent())
+	}
+	if own := rt.f.hop.Get(); own != "" && rt.purpose == PurposeRemote {
+		// The loop mark (R-REPO-025): the installation refuses this request if it comes back to it.
+		out.Header.Set(hopmark.Header, hopmark.Value(hopmark.Received(ctx), own))
 	}
 	endSpan := func(int, error) {}
 	if rt.f.tracer != nil {

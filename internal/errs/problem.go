@@ -91,7 +91,7 @@ func neutralDetail(code string) (string, bool) {
 		CodeForeignHostDenied, CodeNotCachedOffline, CodeUpstreamAssumedOffline, CodeUpstreamRateLimited, CodeUpstreamAuthFailed,
 		CodeUpstreamError, CodeUpstreamUnreachable, CodeUpstreamUnexpectedStatus, CodeUpstreamItemTooLarge,
 		CodeUpstreamIntegrityMismatch, CodeUpstreamDigestMissing, CodeUpstreamContentTypeBlocked, CodeTLSUntrusted,
-		CodeTooManyRedirects, CodeInsecureRedirect, CodeContentUnavailable:
+		CodeTooManyRedirects, CodeInsecureRedirect, CodeContentUnavailable, CodeUpstreamLoop:
 		return DetailNotFetched, true
 	case CodePopulateNotPermitted:
 		return "The caller may not bring new content into the cache of this repository.", true

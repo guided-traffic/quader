@@ -49,6 +49,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -410,6 +411,8 @@ type replicaOpts struct {
 	accounts repository.ConfiguredAccounts
 	// downloads sees the replica's downloads from the upstream (R-OPS-049); nil sees none.
 	downloads proxy.DownloadTracker
+	// hop is the installation's loop mark the replica's remote clients send (R-REPO-025); nil sends none.
+	hop *hopmark.Self
 }
 
 // ringOf is the key ring a secret source seals under: a bearerSource's, nil for any other.
@@ -510,7 +513,8 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if o.upstreamLog != nil {
 		upLog = o.upstreamLog
 	}
-	factory := proxytest.FactoryWithLog(t, slog.New(slog.NewJSONHandler(upLog, nil)), append(append([]*proxytest.Upstream(nil), e.ups...), o.ups...)...)
+	factory := proxytest.FactoryWith(t, slog.New(slog.NewJSONHandler(upLog, nil)), []outbound.Option{outbound.WithHopMark(o.hop)},
+		append(append([]*proxytest.Upstream(nil), e.ups...), o.ups...)...)
 	pcfg := proxyConfig(t)
 	if o.proxy != nil {
 		o.proxy(&pcfg)

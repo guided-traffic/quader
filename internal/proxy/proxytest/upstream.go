@@ -275,6 +275,12 @@ func Factory(t testing.TB, ups ...*Upstream) *outbound.Factory {
 // FactoryWithLog is Factory with the upstream log (R-OPS-011) written to log.
 func FactoryWithLog(t testing.TB, log *slog.Logger, ups ...*Upstream) *outbound.Factory {
 	t.Helper()
+	return FactoryWith(t, log, nil, ups...)
+}
+
+// FactoryWith is FactoryWithLog with further options of the factory (the loop mark of R-REPO-025).
+func FactoryWith(t testing.TB, log *slog.Logger, extra []outbound.Option, ups ...*Upstream) *outbound.Factory {
+	t.Helper()
 	cfg := config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true, MinVersion: "1.2"}}
 	for _, k := range config.MustDescribe().Keys {
 		if k.Path == "proxy.outbound.address_policy.deny_cidrs" {
@@ -307,7 +313,7 @@ func FactoryWithLog(t testing.TB, log *slog.Logger, ups ...*Upstream) *outbound.
 	if log != nil {
 		opts = append(opts, outbound.WithUpstreamLog(log))
 	}
-	return outbound.New(cfg, opts...)
+	return outbound.New(cfg, append(opts, extra...)...)
 }
 
 // SHA256 is the SHA-256 of a body, for the digests a test announces.

@@ -82,6 +82,7 @@ entry, so no fill exists without its event; a request that joined another reques
 | The first URL's host is the upstream's or an `extraHosts` entry, and an `https` upstream is never left for `http` | [upstream/client.go](../../internal/proxy/upstream/client.go) `Allowed` | `502 foreign_host_denied`, `502 insecure_redirect`; nothing is sent |
 | Redirects: at most `proxy.max_redirects` hops, none from `https` to `http`, each hop through the address policy and the TLS verification | [outbound/factory.go](../../internal/outbound/factory.go) `CheckRedirect` | `502 too_many_redirects`, `502 insecure_redirect`; a redirect may lead to any host the address policy admits, and the credential follows it only with `forwardAuthOnRedirect` ([egress.md](egress.md#which-hosts-receive-credentials)) |
 | The caller's `Authorization` is removed and the body is asked for without content coding | [fetch.go](../../internal/proxy/fetch.go) `request` | the client's hop policy alone adds the repository's credential; the caller's identity reaches the upstream log only |
+| Every request carries the installation's loop mark in `Via`, after the marks of the client request that caused it; the edge refuses a request that carries its own mark or more than 8 | [roundtripper.go](../../internal/outbound/roundtripper.go), [chain.go](../../internal/httpserver/chain.go) `RefuseLoops`, [hopmark.go](../../internal/hopmark/hopmark.go) | a remote whose `url` leads back to the installation, directly or through other installations, ends at its second hop with `502 upstream_loop` and costs one refused request, not a slot held until the read timeout (`TestR_REPO_025_ARemoteWhoseUpstreamIsItsOwnRouteEndsAtTheSecondHop`); the mark is a hash of the incarnation and names nothing an upstream could look up ([H-2511](#h-2511--a-loop-through-a-hop-that-drops-via-ends-only-at-the-timeouts), [H-2512](#h-2512--a-caller-can-hand-a-fetch-the-mark-of-the-installation-it-goes-to)) |
 | One retry, 250 ms later, of a connection failure that happened before a request byte was written; no other retry inside a request | [fetch.go](../../internal/proxy/fetch.go) `send`, [classify.go](../../internal/proxy/classify.go) `retryable` | |
 
 **How long a fetch can run.** The clients of remote repositories have no overall timeout ([outbound/factory.go](../../internal/outbound/factory.go)
@@ -463,3 +464,30 @@ are the same case: a form copies an administrator's preset into the repository i
 `sendCredentials` host the administrator corrects later stays in the repositories made from it until each project edits its own. What
 makes it real there: an administrator who names a host that is not the company registry's token service; the project member sees the
 host before the create, in the line that names where the credential goes.
+
+### H-2511 · A loop through a hop that drops `Via` ends only at the timeouts
+
+Component: the loop mark of [R-REPO-025](../spec/repositories-and-proxy.md#r-repo-025--remote-request-path)
+([hopmark.go](../../internal/hopmark/hopmark.go), [chain.go](../../internal/httpserver/chain.go) `RefuseLoops`).
+
+Subject: the fetch slots and the request slots of the replicas a loop passes, and the client of its first miss.
+
+Live when a remote's `url` leads back to the installation through something that does not pass `Via` on: another repository
+manager, a caching proxy that sends its own request, a script. Quader's own hops pass it on; a reverse proxy in front of the
+installation that adds its own entry does not hide the mark. Without the mark the inner request joins the outer one's flight on the
+same replica, or waits for its lock on another, and the client's miss ends at the remote's `readTimeoutMs`; the detached fetch of
+each hop can outlive its client and send the next. What makes it real: a project Owner who configures such a chain, by mistake or
+to hold slots, which is the cost class of [H-582](#h-582--one-remote-repository-can-hold-every-fetch-slot-of-a-replica).
+
+### H-2512 · A caller can hand a fetch the mark of the installation it goes to
+
+Component: the marks a client request carries into its context ([chain.go](../../internal/httpserver/chain.go) `RefuseLoops`) and the
+flight that sends them on ([roundtripper.go](../../internal/outbound/roundtripper.go)).
+
+Subject: the other callers of the same flight, and the circuit of the remote.
+
+Live today. The marks of the request that leads a flight are passed on, and a mark is a pseudonym, not a proof: a caller who knows the
+mark of the installation a remote fetches from (its operator, or a party that sees that installation's requests) can send it in its
+own request; the upstream installation then answers the fetch `502 upstream_loop`, which every request joined to the flight gets, and
+the circuit counts it as a failure. That is the reach of [H-583](#h-583--a-caller-who-may-populate-can-open-the-circuit-of-a-remote-for-every-caller),
+by a second path; the caller gains no read and no write.

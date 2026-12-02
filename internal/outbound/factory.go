@@ -20,6 +20,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/tlsfiles"
 )
@@ -99,8 +100,14 @@ func WithDialOverride(to map[string]string) Option {
 	return func(f *Factory) { f.dialAs = to }
 }
 
+// WithHopMark makes every request of the clients of purpose remote carry the installation's loop mark in Via, after the marks
+// of the client request in its context (hopmark, repositories-and-proxy.md R-REPO-025), so that the installation refuses the
+// request when a remote's upstream leads back to it. Nil, or a Self without a mark, sends none.
+func WithHopMark(s *hopmark.Self) Option { return func(f *Factory) { f.hop = s } }
+
 // Factory builds the outbound clients of the process.
 type Factory struct {
+	hop        *hopmark.Self     // WithHopMark
 	dialAs     map[string]string // WithDialOverride
 	cfg        config.Outbound
 	trust      *tlsfiles.Reloader // system roots plus proxy.outbound.tls.ca_files
