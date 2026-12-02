@@ -1229,6 +1229,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       above the legal links, which never part (layout check `legal-apart`); always shown, the support token he will issue
       later is recorded in R-UI-226 as intent only. The sign-in screen's bar takes the window's width. Approved after the
       preview ("Support Hinweis freigegeben").
+    - The panels that read on open (his words: "Beim ausklappen von Pull, ist die ausklappende Maske für einen Sekundenbruchteil
+      kleiner, bevor anscheinend "lazy" Inhalte wie die Quell-Instanz und der pull pfad nachgeladen werden. Können wir das nicht
+      zunächst mit so einem grauen Platzhalter-Balken andeuten … und dann bei fertig-laden ersetzen"): the Pull, Install,
+      Download and Badge panels read their sources with the page and their commands ahead on hover, focus or press; what is
+      still loading shows as grey bars of its final size (`<quader-skeleton>`, an exception of R-UI-217 for panels only); the
+      commands panel has one fixed width of 48 rem. The render walk `repository-oci-pull` holds the panel's box within
+      0.5 px held and answered. A cold open before the read ahead answers can still move (no Bastion, a command of several
+      lines). Approved after the preview ("Pull-Platzhalter akzeptiert").
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
