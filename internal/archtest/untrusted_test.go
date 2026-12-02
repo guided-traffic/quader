@@ -156,6 +156,30 @@ func fileWritesOf(t *testing.T, rel string) string {
 	return strings.Join(out, " ")
 }
 
+// R-MAL-013: no download gate reads a header the client sends. The packages that decide the malware gate, the signature gate, the
+// vulnerability block and the delivery rules import neither net/http nor the server's request helpers, so their inputs are the values
+// the serve point builds from the item and the caller's subject. The package graph of go list, shared; under a millisecond.
+func TestR_MAL_013_NoGateReadsTheClientsRequest(t *testing.T) {
+	t.Run("R-MAL-013 the fixture: net/http and the server's helpers in a gate are named, a gate that is gone too", func(t *testing.T) {
+		vs := CheckGateImports(mod, []Package{
+			pkg("internal/malware/gate", "net/http", "internal/errs"),
+			pkg("internal/signatures/gate/store", "internal/httpserver"),
+			pkg("internal/vuln/enforce", "internal/api/edge"),
+			pkg("internal/formathost", "net/http"), // a serve point, no gate
+		}, []string{"internal/malware/gate", "internal/signatures/gate", "internal/vuln/enforce", "internal/remotecuration/rules"})
+		wantNamed(t, vs,
+			"internal/malware/gate net/http",
+			"internal/signatures/gate/store "+mod+"/internal/httpserver",
+			"internal/vuln/enforce "+mod+"/internal/api/edge",
+			"internal/remotecuration/rules",
+		)
+	})
+	t.Run("R-MAL-013 the current tree", func(t *testing.T) {
+		_, module, pkgs := realTree(t)
+		wantClean(t, CheckGateImports(module, pkgs, GatePackages))
+	})
+}
+
 // R-API-030: a template is the code's own text; stored and package content only ever enters one as data. The check names every Parse of
 // anything but a constant, an embedded file or a template field of the format contract, every ParseFiles, ParseGlob and ParseFS of a
 // file system that is not embedded, and every write of a template field outside the formats. Source parse with types, shared; a fixture
