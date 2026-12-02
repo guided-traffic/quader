@@ -1303,6 +1303,16 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   Zeit. Lass und Meter machen."** The workflow "HA and Performance (nightly)" is disabled on GitHub (`gh workflow disable`, no commit; its
   cron of 02:17 UTC does not fire) and is enabled again with `gh workflow enable 401928269` once D8 to D12, #13 to #53 and the positions
   from #54 that are decided are built and landed. No dispatch meanwhile.
+  **Positions #54 to #131 screened by a second planner on `25c0b73ec` (`.dev/decisions-54-plus.md`):** 78 positions, no question for
+  the owner. 61 decided by his rules (46 to build, 13 kept or not built with a docs line, 2 split), 14 large features parked (#68 quotas,
+  #76, #79, #82 the sweep of unused local files, #99, #101, #110, #111, #113, #118, #120, #125, #126, #127), 3 closed since the queue
+  (#81 H-2459 by `ba561db5e`, #100 H-798, #115 narrowed, its rest #131). Changed by the development agent: #54's per-address cap
+  (H-322) is kept, not built — an enterprise's build agents can all reach Quader through one proxy address, and the main installation is
+  internal; the listener cap (H-324) is built. Built in the planner's order after #13–#53; 14 of them change a screen and wait for the
+  owner's look.
+  **Found at 21:5x: the annotate fix was not released.** The five plan commits of 20:2x–21:3x went out while its run (46948270847) was
+  testing; its Semantic Release answered "The local branch main is behind the remote one". The release workflow has no dispatch, so the
+  next code landing releases it; the owner's installation stays on 0.191.2 until then.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
