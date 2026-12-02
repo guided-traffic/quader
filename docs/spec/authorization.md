@@ -925,7 +925,7 @@ Priority: **MVP** · Covers: IAM-022
 | Action | Local repository | Remote repository | Virtual repository |
 |---|---|---|---|
 | `read` | Download files; read package metadata and version lists; appear in search results and listings; read item details | Serve cached content; fetch uncached content when `cacheFillAction` is `read` (R-AUTHZ-008) | Use the repository as an endpoint (R-AUTHZ-009) |
-| `annotate` | Change descriptive metadata that does not change what a client resolves or installs: item properties (P1, [storage.md](storage.md)), descriptions | Item properties on cached content | No effect |
+| `annotate` | Reserved for descriptive metadata that does not change what a client resolves or installs: item properties ([storage.md](storage.md) R-STOR-020, not built). No operation requires it yet | Reserved for item properties on cached content | No effect |
 | `deploy` | Create content that does not exist yet (a new file, a new package version), and change metadata that steers resolution: npm dist-tags and deprecation, NuGet relist | Fetch uncached content when `cacheFillAction` is `deploy` (R-AUTHZ-008) | No effect (writes are checked on the target, R-AUTHZ-009) |
 | `overwrite` | Replace an existing file with different bytes; needed together with `deploy` | No effect | No effect |
 | `delete` | Delete files, versions and whole packages (npm unpublish, NuGet delete) | Evict cached content | No effect |

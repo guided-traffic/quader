@@ -21,7 +21,7 @@
 - term: read
 - definition: Download and list.
 - term: annotate
-- definition: Change metadata such as tags and deprecation.
+- definition: Reserved for file properties; has no effect yet.
 - term: deploy
 - definition: Publish new files and versions.
 - term: overwrite

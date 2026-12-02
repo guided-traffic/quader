@@ -18,7 +18,7 @@ export function actionHelp(action: string): string {
     case 'read':
       return $localize`:@@policy.action.read:Download and list.`;
     case 'annotate':
-      return $localize`:@@policy.action.annotate:Change metadata such as tags and deprecation.`;
+      return $localize`:@@policy.action.annotate:Reserved for file properties; has no effect yet.`;
     case 'deploy':
       return $localize`:@@policy.action.deploy:Publish new files and versions.`;
     case 'overwrite':

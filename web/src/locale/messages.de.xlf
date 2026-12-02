@@ -21854,8 +21854,8 @@
         <note category="location">src/app/features/permissions/policy-model.ts:21</note>
       </notes>
       <segment>
-        <source>Change metadata such as tags and deprecation.</source>
-        <target>Metadaten wie Tags und Veraltet-Markierungen ändern.</target>
+        <source>Reserved for file properties; has no effect yet.</source>
+        <target>Reserviert für Dateieigenschaften; hat noch keine Wirkung.</target>
       </segment>
     </unit>
     <unit id="policy.action.deploy">
