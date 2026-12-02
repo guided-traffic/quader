@@ -1688,7 +1688,7 @@ remain as their owners define them.)
   R-VULN-038, R-VULN-039), in a fixed number of statements per page; a caller who is anonymous or a failure to read the grades leaves the
   member absent and the list is answered anyway. The details and the README answer carry a strong `ETag`
   and honour `If-None-Match`; the README tag covers the README source, the renderer version and the hash of
-  the image origin list.
+  the rendering libraries' versions and the image origin list (R-UI-008).
 - The visibility filter is decided per repository by the decision point and passed into the statements that
   count (Q-API-165): a caller who may read only some versions of a package sees a `versionCount`,
   `downloadCount`, `createdAt`, `updatedAt`, `repositories` and `latestVersion` computed from those, in the list, in
@@ -1770,7 +1770,7 @@ remain as their owners define them.)
 - The package summary, the version details and the README carry a strong `ETag` (a hash of the representation sent
   for the details and the summary, so two callers who see different versions never share one) and answer `304`
   for `If-None-Match`. The README tag is computed from its source, the renderer version and the hash of the
-  origin list before the rendering, so a request that holds it costs no rendering; each replica keeps the rendering by the same inputs
+  libraries' versions and the origin list before the rendering, so a request that holds it costs no rendering; each replica keeps the rendering by the same inputs
   (R-UI-008), so a request without it renders only on a miss (Q-API-167).
 - README answer: `{"contentType": "text/markdown", "html": "<h1>…</h1>", "truncated": false, "externalImagesBlocked": 2}`;
   `contentType` is `text/html` for a README that is an upstream's HTML (an Ansible role's, [ansible.md](formats/ansible.md) R-ANS-056,
@@ -4490,6 +4490,10 @@ client.
     80 ms at the 1 MiB bound in the deepest nesting tried), and the result is kept in the same cache; HTML
     whose relative links go through the caller's rule is kept only when the caller names the rule, and the
     name is part of the key.
+  - `PolicyHash` names the renderer version (Quader's own code, raised by hand beside it), the versions of the rendering
+    libraries (goldmark, bluemonday and its CSS parser, golang.org/x/net) and of Go, read from the binary's build information, and
+    the image origins: a library upgrade changes every README tag, every key of the cache and a Bastion's catalogue salt without
+    anyone raising a constant. A test holds the list of libraries to the renderer's dependencies.
 - The client binds the HTML with `[innerHTML]`, so Angular's sanitizer runs a second time; the
   Trusted Types CSP of R-UI-001 is the third layer. That second layer removes every `id` and `name`
   and does not know `vbscript:`; the component therefore finishes the job after binding: it drops a link

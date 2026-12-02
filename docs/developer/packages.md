@@ -287,8 +287,9 @@ the `user-content-<slug>` heading anchors. Every renderer of a replica shares on
 
 A caller who waits past the time limit gets the escaped text (`truncated`). The rendering runs on in its slot, its fallback is kept until
 its own result replaces it. `SanitizeHTML` and `RenderHTML` are kept in the same cache and need no slot. The README operation's ETag is
-computed from the source, `readme.Version` and `PolicyHash()` before rendering. Raise `Version` whenever a change makes a source render
-differently. `HeadingSlug` implements JavaScript's `trim`, `\s` and `toLowerCase` on purpose (Q-UI-76). What the renderer does against
+computed from the source, `readme.Version` and `PolicyHash()` before rendering. Raise `Version` whenever a change of Quader's own code makes a source render
+differently; a library upgrade changes `PolicyHash` by itself (the versions of `renderingModules` from the build information, held to the
+package's dependencies by `TestR_UI_008_EveryLibraryOfTheRendererIsInTheKey`). `HeadingSlug` implements JavaScript's `trim`, `\s` and `toLowerCase` on purpose (Q-UI-76). What the renderer does against
 hostile input is on [untrusted-markup.md](../security/untrusted-markup.md).
 
 ## Client setup

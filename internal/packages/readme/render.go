@@ -8,9 +8,12 @@ import (
 	"html"
 	"net/url"
 	"regexp"
+	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -24,8 +27,9 @@ import (
 )
 
 // Version is the renderer version. It is part of the ETag of a README answer
-// (R-API-029) and is raised whenever the renderer or the sanitizer policy changes
-// what a source renders to.
+// (R-API-029) and is raised whenever Quader's own renderer code or the sanitizer
+// policy changes what a source renders to; a library upgrade changes PolicyHash
+// by itself.
 const Version = 3
 
 // The limits of R-UI-008 that are not configuration.
@@ -109,7 +113,7 @@ func New(o Options) (*Renderer, error) {
 		origins = append(origins, k)
 	}
 	sort.Strings(origins)
-	sum := sha256.Sum256([]byte(fmt.Sprintf("renderer %d\norigins\n", Version) + strings.Join(origins, "\n")))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("renderer %d\nlibraries\n%s\norigins\n", Version, libraries()) + strings.Join(origins, "\n")))
 	r.hash = hex.EncodeToString(sum[:8])
 	return r, nil
 }
@@ -144,10 +148,52 @@ func originOf(u *url.URL) string {
 }
 
 // PolicyHash identifies what, besides the source, decides the rendered HTML: the
-// renderer version and the list of external image origins. It is part of the ETag
-// of a README answer, and a Bastion's catalogue renders every document again when
-// it changes.
+// renderer version (Quader's own code), the versions of the libraries that parse,
+// render and sanitize and of the Go toolchain, read from the binary's build
+// information so that an upgrade changes it without anyone raising Version, and
+// the list of external image origins. It is part of the ETag of a README answer
+// and of the key of the replica's renderings, and a Bastion's catalogue renders
+// every document again when it changes.
 func (r *Renderer) PolicyHash() string { return r.hash }
+
+// renderingModules are the modules whose code decides what a source renders to: the Markdown parser, the sanitizer, the CSS
+// parser the sanitizer reads style values with, and the HTML tokenizer of the finisher. A test holds the list to the package's
+// dependencies, so a library that enters the renderer enters the key.
+func renderingModules() []string {
+	return []string{
+		"github.com/aymerick/douceur",
+		"github.com/gorilla/css",
+		"github.com/microcosm-cc/bluemonday",
+		"github.com/yuin/goldmark",
+		"golang.org/x/net",
+	}
+}
+
+// libraries is one line per rendering module, "path version sum" as the binary was built with it (the replacement where one is
+// set), "path unknown" for a module the build information does not name, and the Go version, whose standard library escapes and
+// parses URLs.
+var libraries = sync.OnceValue(func() string {
+	deps := map[string]*debug.Module{}
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, d := range bi.Deps {
+			if d.Replace != nil {
+				deps[d.Path] = d.Replace
+			} else {
+				deps[d.Path] = d
+			}
+		}
+	}
+	mods := renderingModules()
+	lines := make([]string, 0, len(mods)+1)
+	for _, p := range mods {
+		if d := deps[p]; d != nil {
+			lines = append(lines, p+" "+d.Path+"@"+d.Version+" "+d.Sum)
+		} else {
+			lines = append(lines, p+" unknown")
+		}
+	}
+	return strings.Join(append(lines, runtime.Version()), "\n")
+})
 
 // Result is a rendered README.
 type Result struct {

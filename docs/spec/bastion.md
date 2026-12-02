@@ -7519,7 +7519,8 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   the catalogue's alone; the main installation's answer has none. A tree that the words would take above `cataloguebounds.DocumentMaxBytes`
   is kept without them, and its search finds by the names alone.
 - **What renders it again** ([Q-BAS-419](#q-bas-419--what-else-decides-the-documentations-html-is-in-the-salt-and-the-fingerprint-reads-the-documentation-built)).
-  The salt of every unit (R-BAS-105) holds, besides the README renderer's policy hash, the renderer's version and the Ansible markup
+  The salt of every unit (R-BAS-105) holds, besides the README renderer's policy hash (which names the rendering libraries' versions
+  from the build information, [api-and-ui.md](api-and-ui.md) R-UI-008, so a library upgrade renders every unit again), the renderer's version and the Ansible markup
   converter's (`docgen.MarkupVersion`): the main installation converts on every read, so no stored fact changes with them, and a change
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again. The builder's revision is

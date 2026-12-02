@@ -1403,7 +1403,8 @@ remote, whose README, documentation or changelog the Bastion's pages show. The H
 the page's Trusted Types policy (R-BAS-117), so a script, a handler or a frame does not run. Dormant: it takes a flaw in all three layers.
 A tightened server allowlist reaches the catalogue only when the builder renders the document again: the policy's hash, the README
 renderer's version and the Ansible markup converter's version are in the salt of every unit, so a change of any of them renders every
-document at the builder's next run (R-BAS-124, Q-BAS-419); the converter's version is raised by hand with its output. What makes it real:
+document at the builder's next run (R-BAS-124, Q-BAS-419). The policy's hash names the rendering libraries' versions from the build
+information, so their upgrade renders again by itself; the two versions of Quader's own code are raised by hand with their output. What makes it real:
 the same origin serves the package API (H-2325), so a script that ran would act with what the browser holds for the origin.
 
 ### H-2338 · A search of the documentation across packages for a common word reads every entry that holds it
