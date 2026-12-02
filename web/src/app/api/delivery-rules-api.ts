@@ -2,6 +2,7 @@ import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { Schema } from './types';
 import { repositoryBase } from './upstream-catalogue-api';
+import { seg } from './query';
 
 /** A delivery rule of a remote repository as stored (R-CUR-001, R-CUR-006). */
 export type DeliveryRule = Schema<'DeliveryRule'>;
@@ -68,7 +69,7 @@ export class HttpDeliveryRulesApi extends DeliveryRulesApi {
   }
 
   async remove(repository: string, id: string): Promise<void> {
-    await this.client.delete(`${repositoryBase(repository)}/delivery-rules/${encodeURIComponent(id)}`);
+    await this.client.delete(`${repositoryBase(repository)}/delivery-rules/${seg(id)}`);
   }
 
   async switch(repository: string, input: DeliverySwitchInput, idempotencyKey: string): Promise<DeliverySwitchResult> {

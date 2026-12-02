@@ -1,6 +1,7 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { Schema } from './types';
+import { seg } from './query';
 
 /** What a person can see of a remote repository's upstream, with the mode, the counts and the caller's right (R-CUR-007, R-CUR-009). */
 export type UpstreamCatalogue = Schema<'UpstreamCatalogue'>;
@@ -50,7 +51,7 @@ export function levelParam(path: readonly string[]): string {
 /** `/api/v1/projects/{project}/repositories/{key}` of a qualified name `<project>/<key>`. */
 export function repositoryBase(repository: string): string {
   const slash = repository.indexOf('/');
-  return `/api/v1/projects/${encodeURIComponent(repository.slice(0, slash))}/repositories/${encodeURIComponent(repository.slice(slash + 1))}`;
+  return `/api/v1/projects/${seg(repository.slice(0, slash))}/repositories/${seg(repository.slice(slash + 1))}`;
 }
 
 /**

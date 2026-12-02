@@ -40,7 +40,8 @@ import { FormatCatalog, withFormatWords } from '../../app/core/format-names';
 import { SIGNED_IN } from '../../app/core/signed-in';
 import { SystemClients } from '../../app/core/system-clients';
 import { narrowDocTree } from '../../app/views/packages/docs-model';
-import { BastionData, DATA_ROOT, seg } from './http';
+import { seg } from '../../app/api/query';
+import { BastionData, DATA_ROOT } from './http';
 import { BASTION_FORMATS } from './formats';
 import { VersionTimes } from './times';
 

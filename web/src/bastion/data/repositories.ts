@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiError } from '../../app/api/problem';
-import { BastionData, seg } from './http';
+import { seg } from '../../app/api/query';
+import { BastionData } from './http';
 
 /**
  * A public repository as `/ui/data/v1/repositories` and `/ui/data/v1/repositories/<project>/<key>` name it (bastion.md R-BAS-129,

@@ -195,15 +195,15 @@ export class HttpSignaturesApi extends SignaturesApi {
   }
 
   override async projectAnchors(project: string): Promise<ProjectSignatureAnchorList> {
-    return (await this.client.getJson<ProjectSignatureAnchorList>(`/api/v1/projects/${encodeURIComponent(project)}/signatures/anchors`)).body;
+    return (await this.client.getJson<ProjectSignatureAnchorList>(`/api/v1/projects/${seg(project)}/signatures/anchors`)).body;
   }
 
   override async createProjectAnchor(project: string, anchor: NewSignatureAnchor): Promise<SignatureAnchor> {
-    return (await this.client.post<SignatureAnchor>(`/api/v1/projects/${encodeURIComponent(project)}/signatures/anchors`, anchor)).body;
+    return (await this.client.post<SignatureAnchor>(`/api/v1/projects/${seg(project)}/signatures/anchors`, anchor)).body;
   }
 
   override async deleteProjectAnchor(project: string, id: number): Promise<void> {
-    await this.client.delete(`/api/v1/projects/${encodeURIComponent(project)}/signatures/anchors/${id}`);
+    await this.client.delete(`/api/v1/projects/${seg(project)}/signatures/anchors/${id}`);
   }
 
   override async blocks(): Promise<readonly SignatureBlock[]> {
@@ -251,6 +251,6 @@ export class HttpSignaturesApi extends SignaturesApi {
   }
 
   override async withdraw(repository: string, sha256: string): Promise<void> {
-    await this.client.delete(`${repositoryUrl(repository)}/signatures/releases/${encodeURIComponent(sha256)}`);
+    await this.client.delete(`${repositoryUrl(repository)}/signatures/releases/${seg(sha256)}`);
   }
 }

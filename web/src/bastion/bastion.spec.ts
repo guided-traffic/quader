@@ -25,7 +25,8 @@ import { PackageName } from '../app/views/packages/package-name';
 import { BastionApp } from './app';
 import { bastionConfig } from './app.config';
 import { BASTION_FORMATS } from './data/formats';
-import { bastionDataInterceptor, seg } from './data/http';
+import { seg } from '../app/api/query';
+import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
 import indexHtml from './index.html' with { loader: 'text' };
 

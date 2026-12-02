@@ -28,15 +28,6 @@ function toParams(params: DataParams | undefined): HttpParams {
 }
 
 /**
- * One segment of a document's path, escaped as the catalogue's grammar spells it (R-BAS-103): every byte but the unreserved characters
- * as `%XX`. The Bastion writes a path in that spelling itself (R-BAS-118); escaping it here keeps the address a person copies equal to
- * the one the server reads.
- */
-export function seg(value: string): string {
-  return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-}
-
-/**
  * The read client of the Bastion's application: GET only, JSON only, below {@link DATA_ROOT}. It has no method that writes, no
  * session and no credential: the Bastion's data are the public catalogue (R-UI-228).
  */

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiError } from '../../app/api/problem';
-import { BastionData, seg } from './http';
+import { seg } from '../../app/api/query';
+import { BastionData } from './http';
 
 /** The times of a version's documents as the catalogue keeps them (bastion.md R-BAS-103): per kind of document, by JSON pointer. */
 interface VersionState {

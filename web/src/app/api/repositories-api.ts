@@ -4,6 +4,7 @@ import { ApiClient, QueryParams } from './client';
 import { PageFetcher, collectAll } from './pagination';
 import { Schema } from './types';
 import { withFormatWords } from '../core/format-names';
+import { seg } from './query';
 
 export type Repository = Schema<'Repository'>;
 export type RepositoryConsumerView = Schema<'RepositoryConsumerView'>;
@@ -177,7 +178,7 @@ export class HttpRepositoriesApi extends RepositoriesApi {
 
   async create(project: string, doc: Repository, idempotencyKey: string): Promise<Versioned<Repository>> {
     const r = await this.client.post<Repository>(
-      `/api/v1/projects/${encodeURIComponent(project)}/repositories`,
+      `/api/v1/projects/${seg(project)}/repositories`,
       doc,
       { idempotencyKey },
     );
@@ -230,7 +231,7 @@ export class HttpRepositoriesApi extends RepositoriesApi {
   async testUpstream(project: string, body: UpstreamTestBody): Promise<UpstreamTestResult> {
     return (
       await this.client.post<UpstreamTestResult>(
-        `/api/v1/projects/${encodeURIComponent(project)}/upstream-tests`,
+        `/api/v1/projects/${seg(project)}/upstream-tests`,
         body,
       )
     ).body;
@@ -239,7 +240,7 @@ export class HttpRepositoriesApi extends RepositoriesApi {
   async defaults(project: string, format: string, cls: RepositoryClass): Promise<RepositoryDefaults> {
     return (
       await this.client.getJson<RepositoryDefaults>(
-        `/api/v1/projects/${encodeURIComponent(project)}/repository-defaults`,
+        `/api/v1/projects/${seg(project)}/repository-defaults`,
         { params: { format, class: cls } },
       )
     ).body;

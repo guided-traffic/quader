@@ -3,6 +3,7 @@ import { ApiClient } from './client';
 import { UpstreamTestResult } from './repositories-api';
 import { Schema } from './types';
 import { UPSTREAM_PROJECT, wellKnownName } from '../core/upstream-project';
+import { seg } from './query';
 
 /** A well-known repository of the project `upstream` as the admin page shows it (R-REPO-073). */
 export type UpstreamRepository = Schema<'UpstreamRepository'>;
@@ -80,7 +81,7 @@ export abstract class UpstreamApi {
 
 const BASE = '/api/v1/upstream-repositories';
 const PRESETS = '/api/v1/settings/registry-presets';
-const item = (key: string): string => `${BASE}/${encodeURIComponent(key)}`;
+const item = (key: string): string => `${BASE}/${seg(key)}`;
 
 /**
  * A well-known repository with its name in the UI's words (R-UI-272): the server sends the preset's English name, the UI names a
@@ -112,7 +113,7 @@ export class HttpUpstreamApi extends UpstreamApi {
   }
 
   override async listForFormat(format: string): Promise<readonly UpstreamRepositorySummary[]> {
-    const url = `/api/v1/formats/${encodeURIComponent(format)}/upstream-repositories`;
+    const url = `/api/v1/formats/${seg(format)}/upstream-repositories`;
     return (await this.client.getJson<Schema<'UpstreamRepositorySummaryList'>>(url)).body.items.map(worded);
   }
 
@@ -163,7 +164,7 @@ export class HttpUpstreamApi extends UpstreamApi {
   }
 
   override async testSaved(key: string): Promise<UpstreamTestResult> {
-    const url = `/api/v1/projects/${UPSTREAM_PROJECT}/repositories/${encodeURIComponent(key)}/upstream-test`;
+    const url = `/api/v1/projects/${UPSTREAM_PROJECT}/repositories/${seg(key)}/upstream-test`;
     return (await this.client.post<UpstreamTestResult>(url)).body;
   }
 

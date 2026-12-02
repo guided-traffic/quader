@@ -2,6 +2,7 @@ import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient, QueryParams } from './client';
 import { PageFetcher } from './pagination';
 import { Schema } from './types';
+import { seg } from './query';
 
 export type AuditEvent = Schema<'AuditEvent'>;
 /** A row of the audit log (R-OPS-055, R-OPS-056): an event, and where it begins a group of one act, the group. */
@@ -84,11 +85,11 @@ export class HttpAuditApi extends AuditApi {
   }
 
   rowEvents(id: string): PageFetcher<AuditEvent> {
-    return this.client.page<AuditEvent>(`/api/v1/audit/rows/${encodeURIComponent(id)}/events`);
+    return this.client.page<AuditEvent>(`/api/v1/audit/rows/${seg(id)}/events`);
   }
 
   async event(id: string): Promise<AuditEvent> {
-    return (await this.client.getJson<AuditEvent>(`/api/v1/audit/events/${encodeURIComponent(id)}`))
+    return (await this.client.getJson<AuditEvent>(`/api/v1/audit/events/${seg(id)}`))
       .body;
   }
 

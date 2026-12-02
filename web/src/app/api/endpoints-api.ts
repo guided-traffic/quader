@@ -3,6 +3,7 @@ import { ApiClient, QueryParams } from './client';
 import { collectAll } from './pagination';
 import { Versioned } from './repositories-api';
 import { Schema } from './types';
+import { seg } from './query';
 
 export type Endpoint = Schema<'Endpoint'>;
 export type EndpointConfiguration = Schema<'EndpointConfiguration'>;
@@ -21,11 +22,11 @@ export function ruleEtag(rule: ExposureRule): string {
 }
 
 function endpointUrl(name: string): string {
-  return `/api/v1/endpoints/${encodeURIComponent(name)}`;
+  return `/api/v1/endpoints/${seg(name)}`;
 }
 
 function ruleUrl(endpoint: string, name: string): string {
-  return `${endpointUrl(endpoint)}/exposure-rules/${encodeURIComponent(name)}`;
+  return `${endpointUrl(endpoint)}/exposure-rules/${seg(name)}`;
 }
 
 /** Endpoints, exposure rules and the dry run: R-EP-016, R-EP-017. */

@@ -2,6 +2,7 @@ import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { Schema } from './types';
 import { repositoryBase } from './upstream-catalogue-api';
+import { seg } from './query';
 
 /** A request entry of a remote repository: one per subject, with its askers, its client refusals, its examination (R-CUR-015). */
 export type DeliveryRequest = Schema<'DeliveryRequest'>;
@@ -64,17 +65,17 @@ export class HttpDeliveryRequestsApi extends DeliveryRequestsApi {
   }
 
   async allow(repository: string, id: string, allow: DeliveryRequestAllow, idempotencyKey: string): Promise<DeliveryRequestAllowed> {
-    const url = `${repositoryBase(repository)}/delivery-requests/${encodeURIComponent(id)}/allow`;
+    const url = `${repositoryBase(repository)}/delivery-requests/${seg(id)}/allow`;
     return (await this.client.post<DeliveryRequestAllowed>(url, allow, { idempotencyKey })).body;
   }
 
   async decline(repository: string, id: string, decline: { readonly reason: string; readonly discard: boolean }, idempotencyKey: string): Promise<DeliveryRequestDeclined> {
-    const url = `${repositoryBase(repository)}/delivery-requests/${encodeURIComponent(id)}/decline`;
+    const url = `${repositoryBase(repository)}/delivery-requests/${seg(id)}/decline`;
     return (await this.client.post<DeliveryRequestDeclined>(url, decline, { idempotencyKey })).body;
   }
 
   async withdraw(repository: string, id: string, idempotencyKey: string): Promise<DeliveryRequest> {
-    const url = `${repositoryBase(repository)}/delivery-requests/${encodeURIComponent(id)}/withdraw`;
+    const url = `${repositoryBase(repository)}/delivery-requests/${seg(id)}/withdraw`;
     return (await this.client.post<DeliveryRequest>(url, undefined, { idempotencyKey })).body;
   }
 

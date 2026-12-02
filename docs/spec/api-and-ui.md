@@ -156,7 +156,11 @@ document spec-first (Q-API-1):
 - **TypeScript.** [openapi-typescript](https://openapi-ts.dev/) (7.x, pinned in the lockfile)
   generates types into `web/src/app/api/generated/`. Thin hand-written clients per resource family
   in `web/src/app/api/` build `HttpClient` calls and `httpResource()` request descriptors with them
-  (R-UI-046). No generated Angular service layer is used.
+  (R-UI-046). No generated Angular service layer is used. Every value they put into a path is one segment of `seg`
+  ([query.ts](../../web/src/app/api/query.ts)), which the Bastion's application uses too: every byte but the unreserved characters
+  as `%XX`, and a value `.` or `..` is refused before a request is made, because the browser's URL parser removes a dot segment,
+  escaped as `%2E` too, and the request would address another resource. The server reads an escaped dot as a literal segment
+  (`net/http.ServeMux`, go1.27.4), where the name's grammar refuses it.
 - **Authorization declarations.** At start-up the server reads `x-quader-permission`,
   `x-quader-recent-auth`, `x-quader-owner-rights` and `x-quader-if-match` from the embedded document
   into a table keyed by route pattern. The shared step of R-API-008 looks up the matched pattern

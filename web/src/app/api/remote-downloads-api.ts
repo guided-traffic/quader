@@ -1,6 +1,7 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { Schema } from './types';
+import { seg } from './query';
 
 /** A row of a remote repository's download queue (remote-curation.md R-CUR-011, R-CUR-012). */
 export type RemoteDownload = Schema<'RemoteDownload'>;
@@ -135,7 +136,7 @@ function base(repository: string): string {
   const slash = repository.indexOf('/');
   const project = repository.slice(0, slash);
   const key = repository.slice(slash + 1);
-  return `/api/v1/projects/${encodeURIComponent(project)}/repositories/${encodeURIComponent(key)}`;
+  return `/api/v1/projects/${seg(project)}/repositories/${seg(key)}`;
 }
 
 @Injectable()
@@ -150,7 +151,7 @@ export class HttpRemoteDownloadsApi extends RemoteDownloadsApi {
   }
 
   async retry(repository: string, id: string, idempotencyKey: string): Promise<RemoteDownload> {
-    return (await this.client.post<RemoteDownload>(`${base(repository)}/downloads/${encodeURIComponent(id)}/retry`, undefined, { idempotencyKey })).body;
+    return (await this.client.post<RemoteDownload>(`${base(repository)}/downloads/${seg(id)}/retry`, undefined, { idempotencyKey })).body;
   }
 
   async retryFailed(
@@ -165,7 +166,7 @@ export class HttpRemoteDownloadsApi extends RemoteDownloadsApi {
   }
 
   async cancel(repository: string, id: string, idempotencyKey: string): Promise<RemoteDownload> {
-    return (await this.client.post<RemoteDownload>(`${base(repository)}/downloads/${encodeURIComponent(id)}/cancel`, undefined, { idempotencyKey })).body;
+    return (await this.client.post<RemoteDownload>(`${base(repository)}/downloads/${seg(id)}/cancel`, undefined, { idempotencyKey })).body;
   }
 
   async listBulks(repository: string, cursor: string | null, limit: number): Promise<RemoteDownloadBulkPage> {
@@ -175,11 +176,11 @@ export class HttpRemoteDownloadsApi extends RemoteDownloadsApi {
   }
 
   async bulk(repository: string, id: string): Promise<RemoteDownloadBulk> {
-    return (await this.client.getJson<RemoteDownloadBulk>(`${base(repository)}/download-bulks/${encodeURIComponent(id)}`)).body;
+    return (await this.client.getJson<RemoteDownloadBulk>(`${base(repository)}/download-bulks/${seg(id)}`)).body;
   }
 
   async cancelBulk(repository: string, id: string, idempotencyKey: string): Promise<RemoteDownloadBulk> {
-    return (await this.client.post<RemoteDownloadBulk>(`${base(repository)}/download-bulks/${encodeURIComponent(id)}/cancel`, undefined, { idempotencyKey })).body;
+    return (await this.client.post<RemoteDownloadBulk>(`${base(repository)}/download-bulks/${seg(id)}/cancel`, undefined, { idempotencyKey })).body;
   }
 
   async preview(repository: string, request: RemoteDownloadRequest): Promise<RemoteDownloadPreview> {
@@ -201,15 +202,15 @@ export class HttpRemoteDownloadsApi extends RemoteDownloadsApi {
   }
 
   async runSync(repository: string, id: string, idempotencyKey: string): Promise<RemoteDownloadSyncRun> {
-    return (await this.client.post<RemoteDownloadSyncRun>(`${base(repository)}/download-syncs/${encodeURIComponent(id)}/run`, undefined, { idempotencyKey })).body;
+    return (await this.client.post<RemoteDownloadSyncRun>(`${base(repository)}/download-syncs/${seg(id)}/run`, undefined, { idempotencyKey })).body;
   }
 
   async pauseSync(repository: string, id: string, paused: boolean, idempotencyKey: string): Promise<RemoteDownloadSync> {
     const act = paused ? 'pause' : 'resume';
-    return (await this.client.post<RemoteDownloadSync>(`${base(repository)}/download-syncs/${encodeURIComponent(id)}/${act}`, undefined, { idempotencyKey })).body;
+    return (await this.client.post<RemoteDownloadSync>(`${base(repository)}/download-syncs/${seg(id)}/${act}`, undefined, { idempotencyKey })).body;
   }
 
   async removeSync(repository: string, id: string, idempotencyKey: string): Promise<void> {
-    await this.client.delete(`${base(repository)}/download-syncs/${encodeURIComponent(id)}`, { idempotencyKey });
+    await this.client.delete(`${base(repository)}/download-syncs/${seg(id)}`, { idempotencyKey });
   }
 }

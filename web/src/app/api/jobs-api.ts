@@ -2,6 +2,7 @@ import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient, QueryParams } from './client';
 import { PageFetcher, collectAll } from './pagination';
 import { Schema } from './types';
+import { seg } from './query';
 
 export type Job = Schema<'Job'>;
 export type JobState = Schema<'JobState'>;
@@ -51,11 +52,11 @@ export class HttpJobsApi extends JobsApi {
   }
 
   async job(id: string): Promise<Job> {
-    return (await this.client.getJson<Job>(`/api/v1/system/jobs/${encodeURIComponent(id)}`)).body;
+    return (await this.client.getJson<Job>(`/api/v1/system/jobs/${seg(id)}`)).body;
   }
 
   async cancel(id: string): Promise<Job> {
-    return (await this.client.post<Job>(`/api/v1/system/jobs/${encodeURIComponent(id)}/cancel`))
+    return (await this.client.post<Job>(`/api/v1/system/jobs/${seg(id)}/cancel`))
       .body;
   }
 
@@ -69,7 +70,7 @@ export class HttpJobsApi extends JobsApi {
     idempotencyKey: string,
   ): Promise<JobReference> {
     const r = await this.client.post<{ job: JobReference }>(
-      `/api/v1/system/tasks/${encodeURIComponent(name)}/run`,
+      `/api/v1/system/tasks/${seg(name)}/run`,
       parameters,
       { idempotencyKey },
     );

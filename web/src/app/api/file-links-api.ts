@@ -2,6 +2,7 @@ import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
 import { repositoryUrl } from './refs';
 import { Schema } from './types';
+import { seg } from './query';
 
 /**
  * A link to one stored file (storage.md R-STOR-112, api-and-ui.md R-API-088): opens the file to whoever holds it until it is revoked or
@@ -40,10 +41,10 @@ export class HttpFileLinksApi extends FileLinksApi {
   }
 
   override async get(repository: string, id: string): Promise<FileLink> {
-    return (await this.client.getJson<FileLink>(`${repositoryUrl(repository)}/links/${encodeURIComponent(id)}`)).body;
+    return (await this.client.getJson<FileLink>(`${repositoryUrl(repository)}/links/${seg(id)}`)).body;
   }
 
   override async revoke(repository: string, id: string): Promise<void> {
-    await this.client.delete(`${repositoryUrl(repository)}/links/${encodeURIComponent(id)}`);
+    await this.client.delete(`${repositoryUrl(repository)}/links/${seg(id)}`);
   }
 }

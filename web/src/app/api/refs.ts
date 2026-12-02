@@ -1,3 +1,5 @@
+import { seg } from './query';
+
 /*
  * The names and addresses of a repository, without a client: what a view computes from a name (R-UI-223). A module of functions alone,
  * so that the Bastion's application, which has no management API, imports them without the HTTP classes of repositories-api.ts
@@ -13,7 +15,7 @@ export function splitRef(ref: string): { readonly project: string; readonly key:
 /** `/api/v1/projects/{projectKey}/repositories/{repoKey}` of a qualified repository name. */
 export function repositoryUrl(ref: string): string {
   const { project, key } = splitRef(ref);
-  return `/api/v1/projects/${encodeURIComponent(project)}/repositories/${encodeURIComponent(key)}`;
+  return `/api/v1/projects/${seg(project)}/repositories/${seg(key)}`;
 }
 
 /** True for a client address template of the raw files family (`protocolBasePath` of a format). */
@@ -28,12 +30,12 @@ export function isFilesAddress(template: string): boolean {
  */
 export function filesAddress(origin: string, ref: string): string {
   const { project, key } = splitRef(ref);
-  return `${origin.replace(/(?<!\/)\/+$/, '')}/files/${encodeURIComponent(project)}/${encodeURIComponent(key)}`;
+  return `${origin.replace(/(?<!\/)\/+$/, '')}/files/${seg(project)}/${seg(key)}`;
 }
 
 /** Percent-encodes every segment of a repository path and keeps the slashes. */
 export function encodePath(path: string): string {
-  return path.split('/').map(encodeURIComponent).join('/');
+  return path.split('/').map(seg).join('/');
 }
 
 /**
