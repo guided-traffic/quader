@@ -1,4 +1,4 @@
-- paragraph: What this repository downloads ahead of its clients, and the fetches of clients that failed, with the cause in the upstream's own words.
+- paragraph: What this repository downloads ahead of its clients, and the fetches of clients that failed, with their cause.
 - region "Bulk downloads":
   - heading "Bulk downloads" [level=2]
   - table "Bulk downloads of this repository, newest first":

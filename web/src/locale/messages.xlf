@@ -25261,7 +25261,7 @@
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:1,4</note>
       </notes>
       <segment>
-        <source>What this repository downloads ahead of its clients, and the fetches of clients that failed, with the cause in the upstream&apos;s own words.</source>
+        <source>What this repository downloads ahead of its clients, and the fetches of clients that failed, with their cause.</source>
       </segment>
     </unit>
     <unit id="downloads.bulks.title">
