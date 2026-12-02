@@ -8,6 +8,7 @@ import (
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/oidc"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/scrub"
@@ -253,7 +254,8 @@ type resealDeps struct {
 // rings of the live replicas are incompatible (internal/api/v1). The job reseals
 // every value of the sealed-column registry that is not under the active key. The
 // sealed columns are the repository secrets, the private keys of the Debian signing keys, the uploaded keys of the signing identity, the links to
-// stored files (storage.md R-STOR-112), and the storage keys with the open upload sessions' data keys (wire_storage_keys.go): the job walks each in batches
+// stored files (storage.md R-STOR-112), the key of the break-glass password fingerprints (Q-AUTH-610), and the storage keys with the open upload
+// sessions' data keys (wire_storage_keys.go): the job walks each in batches
 // of one transaction each and fails when a value could not be opened (a key the
 // ring lacks, a moved or damaged value); a column registered later without a walk
 // of its own fails the job permanently and names it. The handler finds the
@@ -265,7 +267,7 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 		Handler: a.reseal.handler("key ring", func(ctx context.Context, d resealDeps, run *jobs.Run) error {
 			for _, col := range secrets.Columns() {
 				if c := col.String(); c != repository.RepositorySecrets.String() && c != debdata.SigningKeys.String() && c != signingkey.Column().String() &&
-					c != filelinks.SealedColumn().String() && !slices.Contains(storageKeyColumns(), c) {
+					c != filelinks.SealedColumn().String() && c != oidc.FingerprintKeyColumn().String() && !slices.Contains(storageKeyColumns(), c) {
 					return jobs.Permanent(fmt.Errorf("re-encryption of %s is not implemented yet", col))
 				}
 			}
@@ -296,6 +298,14 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 			res.Resealed += links.Resealed
 			res.Current += links.Current
 			res.Failed += links.Failed
+			// The key of the break-glass password fingerprints (identity-and-authentication.md Q-AUTH-610).
+			fpKey, err := oidc.ResealFingerprintKey(ctx, d.db, d.ring)
+			if err != nil {
+				return err
+			}
+			res.Resealed += fpKey.Resealed
+			res.Current += fpKey.Current
+			res.Failed += fpKey.Failed
 			// The storage keys and the open sessions' data keys (storage.md R-STOR-084 step 3).
 			skeys, err := resealStorageKeys(ctx, d)
 			if err != nil {

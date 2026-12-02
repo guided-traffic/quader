@@ -493,7 +493,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 |---|---|
 | `authz_stale` | **Authorization state not confirmed.** The replica could not confirm that its grant index is current within the wait of R-AUTHZ-028; retry after the Retry-After period, the request can succeed on another replica. |
 | `bastion_disabled` | **Bastion disabled.** An administrator has disabled the Bastion's registration: the main installation answers none of its forwards, checks and catalogue reads until it is enabled again. It concerns the Bastion, not the caller, and the Bastion never passes it on. |
-| `break_glass_rotating` | **Break-glass password rotation in progress.** The break-glass password was rotated a moment ago; local login resumes after the Retry-After period. |
+| `break_glass_rotating` | **Break-glass password rotation in progress.** The break-glass password was rotated a moment ago, or the server that answered does not hold the new one yet; local login resumes after the Retry-After period. |
 | `busy` | **Busy.** A Bastion's budget of concurrent requests behind it is used up; retry after the Retry-After. |
 | `content_unavailable` | **Content unavailable.** The stored object of the file is missing (503, retry: it can come back through a restore or a replication) or failed verification (500). |
 | `database_timeout` | **Database timeout.** A statement exceeded its time limit (statement\_timeout or lock\_timeout); retry after the Retry-After period. |

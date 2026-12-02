@@ -5982,8 +5982,9 @@ the caches, pays no Valkey round trip. A failover that loses markers costs colle
 throttled address some `429`s, and only while an attack throttles it. The lockout survives any loss
 of Valkey's data, and the end of old break-glass sessions no longer depends on the noticing replica
 surviving. Break-glass login is unavailable for 2 minutes after a rotation. A kubelet slower than
-the hold, or a rollout that replaces every pod before any of them notices, escapes the hold; the
-identity page records that as [H-52](spec/identity-and-authentication.md#h-52--a-break-glass-rotation-that-no-running-replica-notices), with a manual end of the sessions as the fallback.
+the hold, or a rollout that replaces every pod before any of them notices, escaped the hold (H-52);
+[Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)
+closes that with a ledger of keyed password fingerprints that every replica, a starting one included, records.
 
 **Alternatives considered.** Per-replica counters, the earlier rule: a budget that multiplies and a
 fresh throttle per replica. Cluster counters with the local cache as the only exemption: the
@@ -5994,8 +5995,8 @@ prevent; a verifier fingerprint in PostgreSQL, which puts a guessable verifier i
 ties it to the key ring's rotation; no automatic end, a step forgotten in the incident that needs
 it.
 
-**Spec:** [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--break-glass-administrator), [R-AUTH-036](spec/identity-and-authentication.md#r-auth-036--browser-login-handoff-for-other-command-line-tools), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-AUTH-042](spec/identity-and-authentication.md#r-auth-042--authentication-across-replicas-and-roles), [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters),
-[H-52](spec/identity-and-authentication.md#h-52--a-break-glass-rotation-that-no-running-replica-notices); decided: [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--break-glass-password-rotation-across-replicas).
+**Spec:** [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--break-glass-administrator), [R-AUTH-036](spec/identity-and-authentication.md#r-auth-036--browser-login-handoff-for-other-command-line-tools), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-AUTH-042](spec/identity-and-authentication.md#r-auth-042--authentication-across-replicas-and-roles), [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters);
+decided: [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--break-glass-password-rotation-across-replicas), [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password).
 
 ## Authorization
 
@@ -10640,10 +10641,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-105 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+106 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 105 questions</summary>
+<summary>Q-AUTH: 106 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10752,6 +10753,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-423](spec/identity-and-authentication.md#q-auth-423--the-break-glass-events-are-warnings-the-audit-model-has-no-severity) | The break-glass events are warnings; the audit model has no severity | Decided by the development agent | (a) The specification follows the model: none of the three events is a `success`; a sign-in, a lock and an unlock have the outcome `warning`, a refused sign-in keeps `failure`; the constant detail goes | — |
 | [Q-AUTH-428](spec/identity-and-authentication.md#q-auth-428--the-administrator-role-of-a-token-owner-or-a-service-account-is-shown-only-to-a-holder-of-identitiesread-and-to-the-owner-itself) | The administrator role of a token owner or a service account is shown only to a holder of `identities:read` and to the owner itself | Decided by the development agent | (a) Both fields only for a holder of `identities:read`; `ownerIsAdmin` also on the caller's own tokens | — |
 | [Q-AUTH-609](spec/identity-and-authentication.md#q-auth-609--a-system-scope-item-is-declared-as-the-permission-of-x-quader-permission-not-in-an-extension-of-its-own) | A system scope item is declared as the permission of `x-quader-permission`, not in an extension of its own | Decided by the development agent | (a) The item is the `permission` of `x-quader-permission`; the specification drops `x-quader-system-scope` | — |
+| [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password) | A break-glass session carries the generation of its password | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A ledger of keyed fingerprints; the session carries its password's generation | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) |
 
 </details>
 

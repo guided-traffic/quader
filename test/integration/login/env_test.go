@@ -13,6 +13,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 	"github.com/guided-traffic/quader/test/integration/idapi"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -90,10 +92,12 @@ type env struct {
 	extend func(c *idapi.Components, p replicaParts)
 
 	secretFile string
-	edge       *httptest.Server
-	baseURL    string
-	replicas   []*replica
-	next       atomic.Uint64
+	// ring is the key ring every replica shares; it seals the key of the break-glass password fingerprints (Q-AUTH-610).
+	ring     *secrets.KeyRing
+	edge     *httptest.Server
+	baseURL  string
+	replicas []*replica
+	next     atomic.Uint64
 
 	mu     sync.Mutex
 	served []string // replica of each request, in order
@@ -148,6 +152,15 @@ func newEnv(t *testing.T) *env {
 	e.caPEM = e.ca.WriteCA(t, dir, "ca.crt")
 	e.secretFile = filepath.Join(dir, "client-secret")
 	writeFile(t, e.secretFile, "s3cret-one\n")
+	key := make([]byte, 32)
+	_, _ = rand.Read(key)
+	keyFile := filepath.Join(dir, "k1.key")
+	writeFile(t, keyFile, base64.StdEncoding.EncodeToString(key))
+	ring, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{keyFile}, ActiveKeyID: "k1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.ring = ring
 	e.idp = newFakeIDP(t, e.ca, "s3cret-one")
 	e.edge = httptest.NewUnstartedServer(http.HandlerFunc(e.dispatch))
 	e.edge.TLS = &tls.Config{Certificates: []tls.Certificate{e.ca.Issue(t, tlstest.Options{}).TLS}, MinVersion: tls.VersionTLS12}
@@ -290,7 +303,7 @@ func (e *env) newReplica(name string, auth config.Auth, wait bool) *replica {
 	svc, err := oidc.New(ctx, oidc.Options{
 		DB: db, Sessions: store, Provisioner: e.prov, Audit: e.audit, Log: quiet, Metrics: authMetrics,
 		Clients: func(purpose string) *http.Client { return out.Client(purpose, outbound.WithTimeout(10*time.Second)) },
-		BaseURL: e.baseURL, Auth: auth,
+		BaseURL: e.baseURL, Auth: auth, KeyRing: e.ring,
 	})
 	if err != nil {
 		t.Fatalf("oidc.New(%s): %v", name, err)

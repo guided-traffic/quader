@@ -214,6 +214,81 @@ func TestR_AUTH_014_RotationHold(t *testing.T) {
 	})
 }
 
+// TestR_AUTH_014_ARotationNoRunningReplicaNotices: a rollout replaces the replica of the old Secret before it looks at its file
+// (Q-AUTH-610). The replica that starts with the new file records it, which ends the session of the old password; a replica that
+// still mounts the old file refuses the local login, also one that starts later. The hold is 0 here, so every 503 is the
+// replica's own refusal. Two to three replicas, two 30-byte password files.
+func TestR_AUTH_014_ARotationNoRunningReplicaNotices(t *testing.T) {
+	e, auth, _ := breakGlassEnv(t, 1, func(b *config.AuthBreakGlass) { b.RotationHold = 0 })
+	old := e.browser()
+	if resp, body := old.localLogin("admin", bgPassword); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("login: %d %s", resp.StatusCode, body)
+	}
+	rotated := auth
+	rotated.BreakGlass.PasswordFile = filepath.Join(t.TempDir(), "password")
+	writeFile(t, rotated.BreakGlass.PasswordFile, bgRotated+"\n")
+	e.addReplica("web-rotated", rotated) // the second replica; the first never looks at its file again (check_interval 1 h)
+
+	t.Run("R-AUTH-014 the replica that starts with the new file ends the session of the old password on every replica", func(t *testing.T) {
+		if !eventually(t, 2*time.Second, func() bool {
+			for i := range 2 {
+				e.next.Store(uint64(i))
+				if code, _ := old.whoami(); code != http.StatusUnauthorized {
+					return false
+				}
+			}
+			return true
+		}) {
+			t.Fatal("the session opened with the old password survived the rollout")
+		}
+		var reason string
+		if err := e.admin.QueryRow(context.Background(),
+			`SELECT end_reason FROM ui_session WHERE auth_method = 'break_glass' AND break_glass_generation = 1`).Scan(&reason); err != nil || reason != session.EndPasswordChanged {
+			t.Fatalf("end reason %q, %v", reason, err)
+		}
+	})
+
+	t.Run("R-AUTH-014 the replica with the old file refuses the local login with 503 break_glass_rotating", func(t *testing.T) {
+		for _, pw := range []string{bgPassword, bgRotated} {
+			e.next.Store(0)
+			resp, body := e.browser().localLogin("admin", pw)
+			if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "break_glass_rotating") || resp.Header.Get("Retry-After") != "3600" {
+				t.Fatalf("%d %s (Retry-After %q, want check_interval)", resp.StatusCode, body, resp.Header.Get("Retry-After"))
+			}
+		}
+	})
+
+	fresh := e.browser()
+	t.Run("R-AUTH-014 the replica with the new file signs in with the new password only", func(t *testing.T) {
+		e.next.Store(1)
+		if resp, body := fresh.localLogin("admin", bgRotated); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("new password: %d %s", resp.StatusCode, body)
+		}
+		e.next.Store(1)
+		if resp, body := e.browser().localLogin("admin", bgPassword); resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("old password: %d %s", resp.StatusCode, body)
+		}
+	})
+
+	t.Run("R-AUTH-014 a replica that starts later with the old file refuses too and ends nothing; the new session holds on every replica", func(t *testing.T) {
+		e.addReplica("web-late", auth) // the third replica, on a node whose kubelet still delivers the old Secret
+		e.next.Store(2)
+		if resp, body := e.browser().localLogin("admin", bgPassword); resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "break_glass_rotating") {
+			t.Fatalf("late replica: %d %s", resp.StatusCode, body)
+		}
+		for i := range 3 {
+			e.next.Store(uint64(i))
+			if code, m := fresh.whoami(); code != http.StatusOK || m["kind"] != "break_glass" {
+				t.Fatalf("replica %d: whoami %d %v", i, code, m)
+			}
+		}
+		var n, newest int64
+		if err := e.admin.QueryRow(context.Background(), `SELECT count(*), max(generation) FROM break_glass_password`).Scan(&n, &newest); err != nil || n != 2 || newest != 2 {
+			t.Fatalf("recorded passwords %d, newest %d, %v", n, newest, err)
+		}
+	})
+}
+
 func TestR_AUTH_014_DisabledAccount(t *testing.T) {
 	e, auth, _ := breakGlassEnv(t, 1, nil)
 	b := e.browser()

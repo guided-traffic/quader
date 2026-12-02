@@ -11,6 +11,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const breakGlassFingerprintKey = `-- name: BreakGlassFingerprintKey :many
+SELECT sealed_key FROM break_glass_fingerprint_key
+`
+
+// The sealed key of the break-glass password fingerprints (Q-AUTH-610); no row before the first replica records a password.
+func (q *Queries) BreakGlassFingerprintKey(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, breakGlassFingerprintKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var sealed_key string
+		if err := rows.Scan(&sealed_key); err != nil {
+			return nil, err
+		}
+		items = append(items, sealed_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const breakGlassPasswordGeneration = `-- name: BreakGlassPasswordGeneration :one
+SELECT generation FROM break_glass_password WHERE fingerprint = $1::bytea
+`
+
+func (q *Queries) BreakGlassPasswordGeneration(ctx context.Context, fingerprint []byte) (int64, error) {
+	row := q.db.QueryRow(ctx, breakGlassPasswordGeneration, fingerprint)
+	var generation int64
+	err := row.Scan(&generation)
+	return generation, err
+}
+
 const breakGlassUser = `-- name: BreakGlassUser :many
 SELECT p.id::text AS id, p.name, p.status
   FROM app_user u JOIN principal p ON p.id = u.principal_id
@@ -538,14 +574,16 @@ func (q *Queries) EndSessionsOfRemovedProviders(ctx context.Context, providers [
 }
 
 const getLockout = `-- name: GetLockout :many
-SELECT failures,
-       CASE WHEN locked_until > now() THEN extract(epoch FROM locked_until - now()) ELSE 0 END::float8 AS locked_for_s,
-       CASE WHEN password_changed_at > now() - make_interval(secs => $1::float8)
-            THEN extract(epoch FROM password_changed_at + make_interval(secs => $1::float8) - now())
+SELECT coalesce(l.failures, 0)::int AS failures,
+       CASE WHEN l.locked_until > now() THEN extract(epoch FROM l.locked_until - now()) ELSE 0 END::float8 AS locked_for_s,
+       CASE WHEN l.password_changed_at > now() - make_interval(secs => $1::float8)
+            THEN extract(epoch FROM l.password_changed_at + make_interval(secs => $1::float8) - now())
             ELSE 0 END::float8 AS hold_for_s,
-       locked_until, password_changed_at
-  FROM auth_lockout
- WHERE account_key = $2::text
+       l.locked_until, l.password_changed_at,
+       coalesce(p.generation, 0)::bigint AS newest_generation, p.first_seen_at AS newest_first_seen_at
+  FROM (SELECT 1) AS one
+  LEFT JOIN auth_lockout l ON l.account_key = $2::text
+  LEFT JOIN LATERAL (SELECT generation, first_seen_at FROM break_glass_password ORDER BY generation DESC LIMIT 1) p ON true
 `
 
 type GetLockoutParams struct {
@@ -559,10 +597,13 @@ type GetLockoutRow struct {
 	HoldForS          float64
 	LockedUntil       pgtype.Timestamptz
 	PasswordChangedAt pgtype.Timestamptz
+	NewestGeneration  int64
+	NewestFirstSeenAt pgtype.Timestamptz
 }
 
-// Every local-login attempt reads the row; no replica caches it (R-AUTH-038).
-// locked_for_s and hold_for_s are the seconds left, 0 when not in force.
+// Every local-login attempt reads the row; no replica caches it (R-AUTH-038). One row, also before the lockout row exists.
+// locked_for_s and hold_for_s are the seconds left, 0 when not in force. newest_generation is the newest break-glass password
+// any replica has recorded (Q-AUTH-610), 0 before the first; a replica that holds another one refuses the local login.
 func (q *Queries) GetLockout(ctx context.Context, arg GetLockoutParams) ([]GetLockoutRow, error) {
 	rows, err := q.db.Query(ctx, getLockout, arg.HoldS, arg.AccountKey)
 	if err != nil {
@@ -578,10 +619,51 @@ func (q *Queries) GetLockout(ctx context.Context, arg GetLockoutParams) ([]GetLo
 			&i.HoldForS,
 			&i.LockedUntil,
 			&i.PasswordChangedAt,
+			&i.NewestGeneration,
+			&i.NewestFirstSeenAt,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertBreakGlassFingerprintKey = `-- name: InsertBreakGlassFingerprintKey :exec
+INSERT INTO break_glass_fingerprint_key (sealed_key) VALUES ($1::text) ON CONFLICT (singleton) DO NOTHING
+`
+
+// The first replica that records a password writes the key; a concurrent one keeps the key that committed first.
+func (q *Queries) InsertBreakGlassFingerprintKey(ctx context.Context, sealedKey string) error {
+	_, err := q.db.Exec(ctx, insertBreakGlassFingerprintKey, sealedKey)
+	return err
+}
+
+const insertBreakGlassPassword = `-- name: InsertBreakGlassPassword :many
+INSERT INTO break_glass_password (fingerprint) VALUES ($1::bytea)
+ON CONFLICT (fingerprint) DO NOTHING
+RETURNING generation
+`
+
+// A replica records the fingerprint of its password file (Q-AUTH-610). A row back means no replica had recorded it: it is the
+// newest password now. The caller holds the break-glass principal's row lock, so records and sign-ins are serialized and the
+// generations follow the order of their commits.
+func (q *Queries) InsertBreakGlassPassword(ctx context.Context, fingerprint []byte) ([]int64, error) {
+	rows, err := q.db.Query(ctx, insertBreakGlassPassword, fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var generation int64
+		if err := rows.Scan(&generation); err != nil {
+			return nil, err
+		}
+		items = append(items, generation)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -672,27 +754,29 @@ func (q *Queries) InsertLoginFlow(ctx context.Context, arg InsertLoginFlowParams
 
 const insertSession = `-- name: InsertSession :exec
 INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, provider_id, idp_sid, id_token,
-                        authenticated_at, idle_timeout, absolute_expires_at, created_addr, user_agent)
+                        authenticated_at, idle_timeout, absolute_expires_at, created_addr, user_agent, break_glass_generation)
 VALUES ($1::text::uuid, $2::bytea, $3::bytea,
         $4::text::uuid, $5::text,
         NULLIF($6::text, ''), NULLIF($7::text, ''), NULLIF($8::text, ''),
         now(), make_interval(secs => $9::float8), now() + make_interval(secs => $10::float8),
-        NULLIF($11::text, '')::inet, NULLIF($12::text, ''))
+        NULLIF($11::text, '')::inet, NULLIF($12::text, ''),
+        NULLIF($13::bigint, 0))
 `
 
 type InsertSessionParams struct {
-	ID           string
-	SecretSha256 []byte
-	CsrfSha256   []byte
-	PrincipalID  string
-	AuthMethod   string
-	ProviderID   string
-	IdpSid       string
-	IDToken      string
-	IdleS        float64
-	AbsoluteS    float64
-	CreatedAddr  string
-	UserAgent    string
+	ID                   string
+	SecretSha256         []byte
+	CsrfSha256           []byte
+	PrincipalID          string
+	AuthMethod           string
+	ProviderID           string
+	IdpSid               string
+	IDToken              string
+	IdleS                float64
+	AbsoluteS            float64
+	CreatedAddr          string
+	UserAgent            string
+	BreakGlassGeneration int64
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
@@ -709,6 +793,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 		arg.AbsoluteS,
 		arg.CreatedAddr,
 		arg.UserAgent,
+		arg.BreakGlassGeneration,
 	)
 	return err
 }
@@ -906,6 +991,18 @@ func (q *Queries) LockPrincipal(ctx context.Context, id string) ([]LockPrincipal
 	return items, nil
 }
 
+const newestBreakGlassGeneration = `-- name: NewestBreakGlassGeneration :one
+SELECT coalesce(max(generation), 0)::bigint AS generation FROM break_glass_password
+`
+
+// The newest break-glass password any replica has recorded, 0 before the first (Q-AUTH-610).
+func (q *Queries) NewestBreakGlassGeneration(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, newestBreakGlassGeneration)
+	var generation int64
+	err := row.Scan(&generation)
+	return generation, err
+}
+
 const openRotationHold = `-- name: OpenRotationHold :many
 INSERT INTO auth_lockout AS l (account_key, failures, window_started_at, password_changed_at)
 VALUES ($1::text, 0, now(), now())
@@ -1071,7 +1168,9 @@ SELECT s.id::text AS id, s.csrf_sha256, s.principal_id::text AS principal_id,
        extract(epoch FROM now() - s.last_seen_at)::float8 AS seen_ago_s,
        extract(epoch FROM s.idle_timeout)::float8 AS idle_s,
        extract(epoch FROM s.absolute_expires_at - now())::float8 AS absolute_left_s,
-       extract(epoch FROM now() - s.authenticated_at)::float8 AS authenticated_ago_s
+       extract(epoch FROM now() - s.authenticated_at)::float8 AS authenticated_ago_s,
+       (s.auth_method <> 'break_glass'
+        OR coalesce(s.break_glass_generation = (SELECT max(generation) FROM break_glass_password), false))::bool AS password_current
   FROM ui_session s
   JOIN principal p ON p.id = s.principal_id
   LEFT JOIN app_user u ON u.principal_id = s.principal_id
@@ -1094,10 +1193,12 @@ type SessionBySecretRow struct {
 	IdleS             float64
 	AbsoluteLeftS     float64
 	AuthenticatedAgoS float64
+	PasswordCurrent   bool
 }
 
 // The validation read of R-AUTH-010 with the principal's status. Ages are in
-// seconds against the database clock.
+// seconds against the database clock. password_current is false for a break-glass
+// session opened with a password that is not the newest (Q-AUTH-610).
 func (q *Queries) SessionBySecret(ctx context.Context, secretSha256 []byte) ([]SessionBySecretRow, error) {
 	rows, err := q.db.Query(ctx, sessionBySecret, secretSha256)
 	if err != nil {
@@ -1123,6 +1224,7 @@ func (q *Queries) SessionBySecret(ctx context.Context, secretSha256 []byte) ([]S
 			&i.IdleS,
 			&i.AbsoluteLeftS,
 			&i.AuthenticatedAgoS,
+			&i.PasswordCurrent,
 		); err != nil {
 			return nil, err
 		}
@@ -1382,6 +1484,16 @@ func (q *Queries) Unlock(ctx context.Context, accountKey string) ([]bool, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateBreakGlassFingerprintKey = `-- name: UpdateBreakGlassFingerprintKey :exec
+UPDATE break_glass_fingerprint_key SET sealed_key = $1::text WHERE singleton
+`
+
+// secrets-reencrypt seals the same key under the active key of the ring (R-ARCH-021 rotation step 3).
+func (q *Queries) UpdateBreakGlassFingerprintKey(ctx context.Context, sealedKey string) error {
+	_, err := q.db.Exec(ctx, updateBreakGlassFingerprintKey, sealedKey)
+	return err
 }
 
 const userByIdentity = `-- name: UserByIdentity :many

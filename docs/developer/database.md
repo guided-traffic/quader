@@ -437,6 +437,7 @@ long reader).
 | `oidc_login_flow` | The state of a browser login; deleted with `DELETE ... RETURNING` on the callback | `state_sha256` (PK), `provider_id`, `browser_binding_sha256`, `code_verifier`, `purpose`, `reauth_session_id`, `expires_at` | transient |
 | `cli_login` | Command-line logins (R-AUTH-034, R-AUTH-036; P1, created now for the pending count, Q-AUTH-17) | `id`, `public_id_sha256`, `poll_secret_sha256`, `status`, `decided_by`, `expires_at` | transient |
 | `auth_lockout` | The break-glass lockout and rotation hold, the only limiter counted in PostgreSQL (R-AUTH-038); one row `account_key = 'break-glass'` | `failures`, `window_started_at`, `locked_until`, `password_changed_at` | data |
+| `break_glass_password` (00178) | The break-glass passwords the replicas mounted, as HMAC-SHA-256 under the sealed key of `break_glass_fingerprint_key`; the highest `generation` is the newest; `ui_session.break_glass_generation` names a session's (Q-AUTH-610) | `generation`, `fingerprint` (unique), `first_seen_at` | data |
 
 Provider configuration, the break-glass password and the other limiters (credential failures, flow starts, wrong
 device codes) have no table: the first two are YAML and mounted files (R-AUTH-004, R-AUTH-014), the limiters are

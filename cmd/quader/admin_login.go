@@ -142,7 +142,9 @@ type BreakGlassStatus struct {
 	Failures          int32      `json:"failures"`
 	LockedUntil       *time.Time `json:"lockedUntil"`
 	RotationHoldUntil *time.Time `json:"rotationHoldUntil"`
-	LiveSessions      int64      `json:"liveSessions"`
+	// PasswordFirstSeenAt is when a replica first mounted the newest password (Q-AUTH-610); null before the first.
+	PasswordFirstSeenAt *time.Time `json:"passwordFirstSeenAt"`
+	LiveSessions        int64      `json:"liveSessions"`
 }
 
 func breakGlassStatus(ctx context.Context, env *adminEnv, s streams) error {
@@ -167,6 +169,10 @@ func breakGlassStatus(ctx context.Context, env *adminEnv, s streams) error {
 		if r.HoldForS > 0 {
 			t := now.Add(time.Duration(r.HoldForS * float64(time.Second))).Truncate(time.Second)
 			st.RotationHoldUntil = &t
+		}
+		if r.NewestFirstSeenAt.Valid {
+			t := r.NewestFirstSeenAt.Time.UTC().Truncate(time.Second)
+			st.PasswordFirstSeenAt = &t
 		}
 	}
 	n, err := env.sessions.LiveBreakGlassSessions(ctx)

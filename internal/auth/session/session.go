@@ -55,6 +55,11 @@ var ErrInvalid = errors.New("session: invalid")
 // before the session could be written (R-AUTH-016): no session is created.
 var ErrPrincipalNotActive = errors.New("session: the principal is not active")
 
+// ErrPasswordReplaced is returned by Create when a break-glass session would carry
+// a password that is no longer the newest one any replica has recorded
+// (Q-AUTH-610): no session is created.
+var ErrPasswordReplaced = errors.New("session: the break-glass password was replaced")
+
 // ErrCSRF is returned when the CSRF rules of R-AUTH-012 refuse a request.
 var ErrCSRF = errors.New("session: csrf check failed")
 

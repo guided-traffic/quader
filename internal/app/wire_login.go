@@ -57,6 +57,7 @@ func (a *App) wireLogin(ctx context.Context, in infra, id identityArea, ss sessi
 		Log: a.log, Metrics: id.metrics,
 		BaseURL: cfg.Server.BaseURL, Auth: cfg.Auth,
 		Limiter: takeLimiter{lim.flowStarts}, CallbackLimiter: takeLimiter{lim.flowCallbacks}, MaxPendingFlows: cfg.Auth.RateLimit.MaxPendingFlows,
+		KeyRing: in.ring,
 	})
 	if err != nil {
 		return loginArea{}, err

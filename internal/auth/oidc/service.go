@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/secrets"
 )
 
 // LoggedOutPath is where every logout ends; the post-logout redirect URI is the
@@ -74,6 +75,9 @@ type Options struct {
 	MaxPendingFlows int
 	// Getenv reads the variable of client_secret_env; nil is os.Getenv.
 	Getenv func(string) string
+	// KeyRing seals the key of the break-glass password fingerprints (Q-AUTH-610); required when the
+	// break-glass account has a password file.
+	KeyRing *secrets.KeyRing
 }
 
 // Service is the login of one replica that serves the client listener: the

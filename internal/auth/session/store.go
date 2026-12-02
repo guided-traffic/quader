@@ -205,8 +205,11 @@ func (e *entry) info() Info {
 // principal that is not an active user. The cache never stores it.
 var errGone = errors.New("session: not live")
 
+// A break-glass session opened with a password that is not the newest one any
+// replica has recorded does not authenticate either (Q-AUTH-610): the record of
+// the newer password ended it, and a row that escaped that end is refused here.
 func entryFrom(r q.SessionBySecretRow, at time.Time) (*entry, error) {
-	if r.Ended || r.PrincipalStatus != string(principal.StatusActive) || r.PrincipalKind != string(principal.KindUser) {
+	if r.Ended || r.PrincipalStatus != string(principal.StatusActive) || r.PrincipalKind != string(principal.KindUser) || !r.PasswordCurrent {
 		return nil, errGone
 	}
 	return &entry{
@@ -520,7 +523,10 @@ type NewSession struct {
 	// BreakGlass selects the auth method break_glass and the shorter timeouts of
 	// auth.break_glass (R-AUTH-014).
 	BreakGlass bool
-	ProviderID string
+	// BreakGlassGeneration is the generation of the password a break-glass session
+	// is opened with (Q-AUTH-610); Create refuses it unless it is the newest.
+	BreakGlassGeneration int64
+	ProviderID           string
 	// IDPSID is the sid claim; IDToken the raw ID token kept for id_token_hint
 	// (R-AUTH-013). Neither is ever returned by an API.
 	IDPSID  string
@@ -575,6 +581,18 @@ func (s *Store) Create(ctx context.Context, n NewSession) (Created, error) {
 		if locked[0].Status != "active" {
 			return ErrPrincipalNotActive
 		}
+		// A record of a newer break-glass password takes the same lock: checked
+		// under it, the session either exists before that record ends it or is
+		// never written (Q-AUTH-610).
+		if n.BreakGlass {
+			newest, err := qs.NewestBreakGlassGeneration(ctx)
+			if err != nil {
+				return err
+			}
+			if newest != n.BreakGlassGeneration {
+				return ErrPasswordReplaced
+			}
+		}
 		var ended []endedSession
 		// The session a re-authentication replaces is usually the presented
 		// cookie's: it ends first, with its own reason, so the cookie's end below
@@ -611,6 +629,7 @@ func (s *Store) Create(ctx context.Context, n NewSession) (Created, error) {
 			ID: c.ID, SecretSha256: Hash(c.Secret), CsrfSha256: Hash(c.CSRF), PrincipalID: n.PrincipalID,
 			AuthMethod: method, ProviderID: n.ProviderID, IdpSid: n.IDPSID, IDToken: n.IDToken,
 			IdleS: idle.Seconds(), AbsoluteS: absolute.Seconds(), CreatedAddr: n.ClientAddr, UserAgent: truncate(n.UserAgent, 512),
+			BreakGlassGeneration: breakGlassGeneration(n),
 		}); err != nil {
 			return err
 		}
@@ -673,6 +692,15 @@ func (s *Store) evict(ctx context.Context, tx meta.Tx, qs *q.Queries, principalI
 		}
 	}
 	return out, nil
+}
+
+// breakGlassGeneration is the generation a session row stores: 0 (NULL) for an
+// OIDC session.
+func breakGlassGeneration(n NewSession) int64 {
+	if !n.BreakGlass {
+		return 0
+	}
+	return n.BreakGlassGeneration
 }
 
 func truncate(s string, n int) string {

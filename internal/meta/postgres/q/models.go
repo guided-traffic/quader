@@ -481,6 +481,17 @@ type BlobGcQueue struct {
 	EnqueuedAt time.Time
 }
 
+type BreakGlassFingerprintKey struct {
+	Singleton bool
+	SealedKey string
+}
+
+type BreakGlassPassword struct {
+	Generation  int64
+	Fingerprint []byte
+	FirstSeenAt pgtype.Timestamptz
+}
+
 type CiIssuer struct {
 	ID                       pgtype.UUID
 	Name                     string
@@ -2077,25 +2088,26 @@ type UiAsset struct {
 }
 
 type UiSession struct {
-	ID                pgtype.UUID
-	SecretSha256      []byte
-	CsrfSha256        []byte
-	PrincipalID       pgtype.UUID
-	AuthMethod        string
-	ProviderID        pgtype.Text
-	IdpSid            pgtype.Text
-	IDToken           pgtype.Text
-	AuthenticatedAt   pgtype.Timestamptz
-	CreatedAt         pgtype.Timestamptz
-	LastSeenAt        pgtype.Timestamptz
-	IdleTimeout       pgtype.Interval
-	AbsoluteExpiresAt pgtype.Timestamptz
-	CreatedAddr       *netip.Addr
-	UserAgent         pgtype.Text
-	EndedAt           pgtype.Timestamptz
-	EndReason         pgtype.Text
-	WithdrawnAt       pgtype.Timestamptz
-	SuccessorID       pgtype.UUID
+	ID                   pgtype.UUID
+	SecretSha256         []byte
+	CsrfSha256           []byte
+	PrincipalID          pgtype.UUID
+	AuthMethod           string
+	ProviderID           pgtype.Text
+	IdpSid               pgtype.Text
+	IDToken              pgtype.Text
+	AuthenticatedAt      pgtype.Timestamptz
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	IdleTimeout          pgtype.Interval
+	AbsoluteExpiresAt    pgtype.Timestamptz
+	CreatedAddr          *netip.Addr
+	UserAgent            pgtype.Text
+	EndedAt              pgtype.Timestamptz
+	EndReason            pgtype.Text
+	WithdrawnAt          pgtype.Timestamptz
+	SuccessorID          pgtype.UUID
+	BreakGlassGeneration pgtype.Int8
 }
 
 type UploadSession struct {

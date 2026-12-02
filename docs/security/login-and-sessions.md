@@ -30,7 +30,7 @@ lock or a rotation reaches every replica.
 |---|---|---|
 | The IdP | the identity (`iss`, `sub`), the mapped claims, through group rules possibly administrator rights | the redirect target (Quader derives every URL from `server.base_url`), the algorithm (`allowed_signing_algs`, never `none` or `HS*`) |
 | The browser | holding the three `__Host-` cookies | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
-| PostgreSQL | every login state: flows, sessions, lockout, rotation hold | — |
+| PostgreSQL | every login state: flows, sessions, lockout, rotation hold, the order of the break-glass passwords | — |
 | Valkey | nothing of the login: it carries the change messages of the area `auth` as early evictions | sessions, flows, locks; a lost or forged message neither hides nor delays an end |
 | A sibling subdomain | nothing | planting or shadowing a cookie: the `__Host-` prefix refuses `Domain` and a path other than `/` (Q-AUTH-2) |
 
@@ -46,7 +46,7 @@ lock or a rotation reaches every replica.
 | The provider's ID token | `ui_session.id_token`, the `id_token_hint` of RP-initiated logout (R-AUTH-013) | every API answer; backups (`transient`) |
 | The provider's access and refresh token | the callback's memory until userinfo has answered | anywhere afterwards (INV-8) |
 | OIDC client secret | a mounted file, read again when its modification time or size changes ([provider.go](../../internal/auth/oidc/provider.go), `secretSource`), or one environment variable | PostgreSQL, the configuration file |
-| Break-glass password | a mounted file on `api` replicas; the replica keeps the Argon2id salt and key and the SHA-256 of the file, never the plaintext ([argon.go](../../internal/auth/oidc/argon.go)) | PostgreSQL, `packages` and `worker` pods, logs and events (an event records whether the presented username was the account's, never the value, so a password typed into the username field stays out; `TestR_AUTH_014_TheBreakGlassEventDoesNotKeepThePresentedUsername`) |
+| Break-glass password | a mounted file on `api` replicas; the replica keeps the Argon2id salt and key and the SHA-256 of the file, never the plaintext ([argon.go](../../internal/auth/oidc/argon.go)); PostgreSQL keeps the file's HMAC-SHA-256 under a random key the key ring seals (`break_glass_password`, Q-AUTH-610), which without the ring gives no offline guess | the password or an unkeyed hash of it in PostgreSQL, `packages` and `worker` pods, logs and events (an event records whether the presented username was the account's, never the value, so a password typed into the username field stays out; `TestR_AUTH_014_TheBreakGlassEventDoesNotKeepThePresentedUsername`) |
 
 ## Checks a login passes
 
@@ -152,9 +152,13 @@ decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
   `TestR_AUTH_016_ASessionIsNotCreatedForADisabledUser`).
 - One Argon2id verification per attempt, for unknown usernames too, at least `m=65536,t=3,p=4`, in one of
   `max_concurrent_verifications` slots of the replica; no slot within 1 s gives 503 `server_busy`.
-- A changed password file opens the rotation hold in the same transaction that ends every break-glass session; only after that
-  commit does the replica switch to the new file. A rotated file that holds no usable password refuses every local login instead
-  of keeping the old one (Q-AUTH-14).
+- A replica records its file at start and on every change ([breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)). The
+  record of a password no replica had recorded ends every break-glass session and opens the rotation hold in one transaction, before
+  the replica switches to the file, so a pod of a rollout that starts with the new Secret ends them as a running replica does. A replica
+  whose file holds an older password than the newest recorded answers 503 `break_glass_rotating`, and a session carries its password's
+  generation, checked under the principal row lock at the sign-in and refused on every replica once it is not the newest (Q-AUTH-14,
+  Q-AUTH-610, `TestR_AUTH_014_ARotationNoRunningReplicaNotices`). A rotated file that holds no usable password refuses every local
+  login instead of keeping the old one.
 - A replica with the account disabled ends the remaining break-glass sessions at start and every break-glass session presented
   to it.
 - Every login decision is recorded: `auth.login.succeeded` and `auth.login.failed`, `auth.breakglass.login` and
@@ -163,8 +167,7 @@ decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
   sign-in with it, a lock and an unlock have the outcome `warning`, which the audit log marks and its outcome filter finds, and a
   refused sign-in `failure` ([R-AUTH-041](../spec/identity-and-authentication.md#r-auth-041--authentication-audit-events)); the `quader admin` commands write their events (actor `admin-cli`,
   pod and OS user) through an audit writer of their own, in the transaction of the change.
-- The single factor, the IdP's authentication strength and a rotation that no running replica notices are gaps of the spec, linked
-  at the end of this page.
+- The single factor and the IdP's authentication strength are gaps of the spec, linked at the end of this page.
 
 ## Sessions and the break-glass lock through the API
 
@@ -191,7 +194,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader without SCIM; open sessions run until their timeout.
 - [H-17](../spec/identity-and-authentication.md#h-17--break-glass-account-is-single-factor): the break-glass account is single-factor.
 - [H-18](../spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked): the authentication strength at the IdP is not checked.
-- [H-52](../spec/identity-and-authentication.md#h-52--a-break-glass-rotation-that-no-running-replica-notices): a break-glass rotation that no running replica notices.
 
 ### H-91 · Provisioning and the session commit in two transactions
 

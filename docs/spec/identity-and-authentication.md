@@ -1249,22 +1249,32 @@ period plus the cache propagation delay
 so replicas switch to the new password at different moments, within the Secret propagation time
 of [ha-and-helm.md](ha-and-helm.md) R-HA-030 (2 minutes). A changed password ends all break-glass
 sessions (reason `password_changed`). The change is coordinated in PostgreSQL, so it does not
-depend on the replica that noticed it staying alive:
-- A `web` replica whose file content changes upserts the `break-glass` row of `auth_lockout`
-  (R-AUTH-038) with `password_changed_at = now()`, unless a rotation hold opened less than
-  `rotation_hold` ago. If it opened a hold, the same transaction ends every break-glass session
-  created before it and records the ends in the change area `auth` (R-AUTH-023). Concurrent
-  detections serialize on the row, so one rotation opens one hold.
-- For `rotation_hold` after `password_changed_at`, the local login answers 503
-  `break_glass_rotating` with `Retry-After` on every replica, whichever file the replica holds.
-  Every attempt reads that row anyway (R-AUTH-038), so this costs no query. Neither the old nor the
-  new password opens a session while the replicas disagree.
-- After the hold, every replica holds the new file within the propagation time, so only the new
-  password works. A replica that notices the change later than the hold opens a new hold, which
-  ends every break-glass session again; a session opened with the new password before that has to
-  sign in again.
-- The ends are one committed transaction, so they hold when the replica that noticed the change is
-  drained right afterwards. A rotation that no running replica notices is H-52.
+depend on any replica staying alive (Q-AUTH-14,
+[Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):
+- **The ledger.** A `web` replica records its file at start and whenever the content changes, in
+  `break_glass_password`: the HMAC-SHA-256 of the content under a random key that the key ring seals
+  (R-ARCH-021), never the password or an unkeyed hash of it. A content no replica had recorded gets the next
+  generation; the highest generation is the newest password. The order is the order of the
+  records' commits, so no replica's clock decides it.
+- **A new password.** The transaction that records it ends every break-glass session and records the
+  ends in the change area `auth` (R-AUTH-023). When it replaced another password, it also sets
+  `password_changed_at` in the `break-glass` row of `auth_lockout` (R-AUTH-038), unless a hold opened
+  less than `rotation_hold` ago. It does so whether a running replica noticed the change or a replica
+  of a rollout started with the new file.
+- **The hold.** For `rotation_hold` after `password_changed_at`, the local login answers 503
+  `break_glass_rotating` with `Retry-After` on every replica.
+- **A replaced password.** A replica whose file holds an older generation than the newest answers 503
+  `break_glass_rotating` with `Retry-After: check_interval` until its file changes. A password once
+  replaced never becomes the newest again: a rotation back to it needs a new password.
+- **The sessions.** A break-glass session stores the generation it was opened with. The sign-in
+  checks it against the newest under the break-glass principal's row lock, which the record takes
+  too, and every replica refuses a session of an older generation with 401 `session_expired`.
+
+| Replica's file | Local login | Sessions of the old password |
+|---|---|---|
+| New, and no replica had recorded it | Records it; 503 during the hold, then the new password | Ended by the record |
+| New, recorded by another replica | The new password (after the hold) | Already ended |
+| Old (replaced) | 503 `break_glass_rotating`, `Retry-After: check_interval` | Already ended |
 
 **Disabled account.** If `enabled` is false, the local login is refused with 403
 `local_login_disabled`, and a replica rejects every break-glass session presented to it with 401
@@ -1333,6 +1343,10 @@ Acceptance criteria:
   succeeds and the old one gets 401 on every replica, and both earlier sessions get 401
   `session_expired` on every replica. The same holds when the replica that noticed the change
   first is deleted with `--grace-period=0 --force` right after it noticed.
+- A break-glass session is open, and the Secret changes together with a rollout that replaces every
+  `web` pod before one looks at its file. The first pod that starts with the new file ends the
+  session; a pod that still mounts the old file answers 503 `break_glass_rotating` to the local
+  login, with either password.
 - A break-glass session is open, and `enabled: false` is rolled out. After the rollout, the
   session's next request gets 401 `session_expired` on every replica.
 - 20 concurrent local-login attempts against one replica run at most 2 Argon2id verifications at
@@ -1361,7 +1375,7 @@ a revocation, a disable or a session end commits through the change log
 | `quader admin service-account create <name> [--description …] [--admin]` | Creates a service account. `--admin` binds the system role `admin` ([authorization.md](authorization.md) R-AUTHZ-010) in the transaction that creates the account, and that transaction calls `cluster.Notify("authz", …)` exactly as the role-binding API does (R-AUTHZ-022, R-AUTHZ-028), so every replica rebuilds its grant index. The command is one of the writes of R-AUTHZ-028's completeness test. |
 | `quader admin token create --service-account <name\|project/name\|project/repository/name> [--name admin-cli] [--ttl 15m] [--scope-file scope.json]` | Creates a secret of the account's technical token `--name` (R-AUTH-045) and prints it once to stdout: a new technical token, or a new secret of the one of that name while it has no live secret (`409 technical_token_active` otherwise, [Q-AUTH-418](#q-auth-418--the-command-issues-a-secret-of-a-named-technical-token-and-the-migration-deletes-the-stored-sats)). A bare name is an instance-wide account, `<project>/<name>` (also `sa:<project>/<name>`) the account of a project (R-AUTHZ-026), `<project>/<repository>/<name>` the account of a repository (R-AUTH-046). The TTL defaults to 15 min; the maximum is the SAT maximum (R-AUTH-026). |
 | `quader admin token revoke --id <uuid>` or `--value-stdin` | Revokes a token (R-AUTH-029). |
-| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, the rotation hold (R-AUTH-014) and the sessions, clears a lockout, or ends every break-glass session (reason `revoked`). |
+| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, the rotation hold, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014) and the sessions, clears a lockout, or ends every break-glass session (reason `revoked`). |
 | `quader admin user disable <username> [--keep-tokens]` | Disables a user (R-AUTH-016). |
 | `quader admin sessions end --user <username>` or `--all` | Ends sessions. |
 
@@ -4189,8 +4203,8 @@ Handed to other pages, not deferred:
   disabled by configuration in normal operation, restricted (no tokens), loud in the audit
   trail, and locked out cluster-wide on guessing (R-AUTH-014, R-AUTH-038). Its Secret is mounted
   into `web` pods only (R-AUTH-042). A password rotation ends its sessions through PostgreSQL, so a
-  drain of the replica that noticed it does not undo the end (R-AUTH-014, Q-AUTH-14). Residual
-  risks: H-17, H-52.
+  drain of the replica that noticed it does not undo the end, and a replica of a rollout that starts with
+  the new password ends them as well (R-AUTH-014, Q-AUTH-14, Q-AUTH-610). Residual risk: H-17.
 - **Credential-minting needs a recent IdP round trip** (R-AUTH-011), and token-authenticated
   minting is bounded by the derivation rule (R-AUTH-027). Rotation counts as minting: it follows
   the same rules, and nobody but the owner can rotate a PAT (R-AUTH-030). A hijacked session or a
@@ -4734,7 +4748,8 @@ replica refuses the local login with 503 `break_glass_rotating` until the hold e
   H-52.
 - Revisit if the chart starts rolling the pods on Secret changes, which makes the case of H-52 the
   normal one; then (c) with a fingerprint keyed by a dedicated key, not the key ring, would be
-  weighed.
+  weighed. Done in [Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password), which closes
+  H-52 and keeps the hold.
 
 **Applied in the spec:** R-AUTH-014 (rotation coordinated in PostgreSQL, the 503 during the hold,
 `rotation_hold`, acceptance criteria with the noticing replica force-deleted; also the per-request
@@ -6831,6 +6846,33 @@ the role `admin`).
 **Applied in the spec:** R-AUTH-025 (**Declaring items**), [api-and-ui.md](api-and-ui.md) R-API-002 (the table of declarations, the
 authorization declarations). Code: unchanged.
 
+### Q-AUTH-610 · A break-glass session carries the generation of its password
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the
+product's purpose or a rule he already gave is decided, not presented). The rule here is his D5, "whether a revocation holds": a
+narrowing holds at once, and a rotation of the break-glass password is a revocation. Closes H-52: the rotation hold of
+[Q-AUTH-14](#q-auth-14--break-glass-password-rotation-across-replicas) opened only when a running replica saw its file change, so
+a rollout that replaced every pod first, or a kubelet slower than the hold, left the sessions of the old password running until
+their absolute timeout and let a late replica accept the old password.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A ledger of keyed fingerprints; the session carries its password's generation (chosen) | Every replica records its file at start and on change; a content first recorded later is newer; a replica holding an older one refuses, and only sessions of the newest generation are valid | Catches the rotation whoever sees it first, a starting pod included; no clock decides the order; nothing about the password becomes editable (D7) and no setting is added | A password once replaced never works again; two rotations within the propagation time can leave the earlier one newest if its kubelet is slower, until the operator rotates once more |
+| (b) Keep the hold alone | As Q-AUTH-14 | Nothing to build | The case of H-52 stays, and a rollout started with the Secret change, the usual way, is that case |
+| (c) Order by the mounted file's modification time | No ledger order | No counter | The time is the node's write time, not the Secret's; a replica's clock would decide what is revoked |
+
+**Choice:** (a). The key of the HMAC is 32 random bytes in `break_glass_fingerprint_key`, sealed by the key ring and resealed by
+`secrets-reencrypt`; it is not derived from the ring, so a rotation of the ring changes no fingerprint, and the database alone does
+not give an offline guess of a plaintext password. The session stores the generation (the row of its fingerprint), not a second
+copy of the fingerprint. The hold stays: a new password still opens it.
+
+**Applied in the spec:** R-AUTH-014 (password rotation, acceptance criteria), R-AUTH-015 (`status` shows `passwordFirstSeenAt`),
+[architecture.md](architecture.md) R-ARCH-021 (the sealed column). Code: [breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)
+and `CheckRotation` in [breakglass.go](../../internal/auth/oidc/breakglass.go), `Create` and `entryFrom` in
+[store.go](../../internal/auth/session/store.go), migration `00178_break_glass_password`. Tests:
+`TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses`, `TestR_AUTH_014_ASessionOfAReplacedBreakGlassPasswordDoesNotAuthenticate`
+(unit), `TestR_AUTH_014_ARotationNoRunningReplicaNotices` (integration area `login`).
+
 ## What this does not cover
 
 ### H-15 · Consent phishing of command-line browser login
@@ -6895,23 +6937,3 @@ who polls through the same proxy instance, because every poll then carries the p
 (R-AUTH-034 rules, R-AUTH-040 warning). What makes it real: access logs that record request
 paths and that people other than the user can read while the 10-minute flow is open, for
 example through log streaming or shared dashboards.
-
-### H-52 · A break-glass rotation that no running replica notices
-
-Component: break-glass password rotation (R-AUTH-014, Q-AUTH-14). Subject: break-glass sessions
-opened with the old password, and the old password itself. Live in the MVP whenever the break-glass
-account is enabled. The rotation hold opens when a running `web` replica sees its mounted file
-change. Two cases escape it:
-
-- Every `web` pod that held the old file is replaced before any of them sees the new one, for
-  example by a rollout started together with the Secret change. No hold opens, and sessions opened
-  before the rotation run until their absolute timeout (1 h by default).
-- A node's kubelet delivers the Secret later than `rotation_hold`. The replica on that node accepts
-  the old password after the hold, until it notices the change itself and opens a new hold. If it
-  is drained before that, the sessions it opened with the old password run until their absolute
-  timeout.
-
-What makes it real: someone who knows the old password, which is usually why it was rotated, and
-reaches the login page during one of these windows. An operator who rotates because of a suspected
-leak runs `quader admin break-glass end-sessions` after the rotation has reached every pod
-(R-AUTH-015); it ends every break-glass session whatever file the replicas hold.

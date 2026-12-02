@@ -229,7 +229,8 @@ Go duration plus a `d` suffix, overwrites the field when the interval has passed
 ([README of the operator](https://github.com/guided-traffic/internal-secrets-operator#automatic-rotation)). Each rotation
 reaches the pods through the kubelet (a directory mount, no `subPath`); Quader notices the new file within
 `auth.break_glass.check_interval` (10 s), then answers the local login with 503 `break_glass_rotating` for the 2-minute
-`rotation_hold` and ends the break-glass sessions (Q-AUTH-14). That is acceptable in the dev profile, and it is why the interval is
+`rotation_hold` and ends the break-glass sessions (Q-AUTH-14); a pod that still has the old file answers the same until it has the new
+one (Q-AUTH-610). That is acceptable in the dev profile, and it is why the interval is
 24 h and not minutes. A rotation that falls into an e2e run (E1.1, E1.11) does not fail it: the local sign-ins of the suite
 wait for the `Retry-After` of the 503, at most 3 minutes ([Q-AUTH-194](../spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-break-glass-rotation-hold),
 [e2e.md](e2e.md#the-break-glass-rotation-hold)); a hand-made client has to do the same. To trigger a

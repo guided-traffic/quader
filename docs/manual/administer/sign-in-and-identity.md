@@ -154,16 +154,17 @@ entered. An ended session holds on all replicas within `auth.revocation_bound` (
 
 ## The break-glass administrator
 
-The one local account, `admin` by default, holds the `admin` role for the first setup and outages of the provider.
+The one local account (`admin` by default) holds the `admin` role for setup and provider outages.
 
 1. Put a password of 20 characters or more, or an Argon2id hash, in a Kubernetes Secret and name it in `secrets.breakGlass.existingSecret`;
    without it the account is disabled.
 2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
-3. Remove the Secret once an administrator signs in through the provider.
+3. Remove the Secret once a provider administrator signs in.
 
-- Five failed attempts in 15 minutes lock it for 15 minutes, from any address; **Unlock** on its user page or
+- Five failed attempts in 15 minutes lock it for 15 minutes from any address; **Unlock** (user page) or
   `quader admin break-glass unlock` ends that. Keep it disabled outside recovery.
-- Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`). A rotated password ends its sessions.
+- Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`).
+- A rotation ends its sessions; a server with the old file refuses, and a replaced password never works again.
 - **Authentication settings** shows whether the account can verify a password; an enabled account without a file refuses every sign-in.
 
 ## Public content and requests without a credential

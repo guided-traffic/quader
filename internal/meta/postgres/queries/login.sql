@@ -20,7 +20,8 @@ SELECT id::text AS id, status FROM principal WHERE id = sqlc.arg(id)::text::uuid
 
 -- name: SessionBySecret :many
 -- The validation read of R-AUTH-010 with the principal's status. Ages are in
--- seconds against the database clock.
+-- seconds against the database clock. password_current is false for a break-glass
+-- session opened with a password that is not the newest (Q-AUTH-610).
 SELECT s.id::text AS id, s.csrf_sha256, s.principal_id::text AS principal_id,
        p.kind AS principal_kind, p.name AS principal_name, p.status AS principal_status,
        coalesce(u.is_break_glass, false)::bool AS is_break_glass,
@@ -29,7 +30,9 @@ SELECT s.id::text AS id, s.csrf_sha256, s.principal_id::text AS principal_id,
        extract(epoch FROM now() - s.last_seen_at)::float8 AS seen_ago_s,
        extract(epoch FROM s.idle_timeout)::float8 AS idle_s,
        extract(epoch FROM s.absolute_expires_at - now())::float8 AS absolute_left_s,
-       extract(epoch FROM now() - s.authenticated_at)::float8 AS authenticated_ago_s
+       extract(epoch FROM now() - s.authenticated_at)::float8 AS authenticated_ago_s,
+       (s.auth_method <> 'break_glass'
+        OR coalesce(s.break_glass_generation = (SELECT max(generation) FROM break_glass_password), false))::bool AS password_current
   FROM ui_session s
   JOIN principal p ON p.id = s.principal_id
   LEFT JOIN app_user u ON u.principal_id = s.principal_id
@@ -120,12 +123,13 @@ RETURNING id::text AS id, encode(secret_sha256, 'hex')::text AS secret_sha256_he
 
 -- name: InsertSession :exec
 INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, provider_id, idp_sid, id_token,
-                        authenticated_at, idle_timeout, absolute_expires_at, created_addr, user_agent)
+                        authenticated_at, idle_timeout, absolute_expires_at, created_addr, user_agent, break_glass_generation)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(secret_sha256)::bytea, sqlc.arg(csrf_sha256)::bytea,
         sqlc.arg(principal_id)::text::uuid, sqlc.arg(auth_method)::text,
         NULLIF(sqlc.arg(provider_id)::text, ''), NULLIF(sqlc.arg(idp_sid)::text, ''), NULLIF(sqlc.arg(id_token)::text, ''),
         now(), make_interval(secs => sqlc.arg(idle_s)::float8), now() + make_interval(secs => sqlc.arg(absolute_s)::float8),
-        NULLIF(sqlc.arg(created_addr)::text, '')::inet, NULLIF(sqlc.arg(user_agent)::text, ''));
+        NULLIF(sqlc.arg(created_addr)::text, '')::inet, NULLIF(sqlc.arg(user_agent)::text, ''),
+        NULLIF(sqlc.arg(break_glass_generation)::bigint, 0));
 
 -- name: SessionForLogout :many
 -- Logout reads the row in any state: it is idempotent (R-AUTH-013).
@@ -254,16 +258,19 @@ SELECT user_id::text AS user_id FROM user_identity
  WHERE issuer = sqlc.arg(issuer)::text AND subject = sqlc.arg(subject)::text;
 
 -- name: GetLockout :many
--- Every local-login attempt reads the row; no replica caches it (R-AUTH-038).
--- locked_for_s and hold_for_s are the seconds left, 0 when not in force.
-SELECT failures,
-       CASE WHEN locked_until > now() THEN extract(epoch FROM locked_until - now()) ELSE 0 END::float8 AS locked_for_s,
-       CASE WHEN password_changed_at > now() - make_interval(secs => sqlc.arg(hold_s)::float8)
-            THEN extract(epoch FROM password_changed_at + make_interval(secs => sqlc.arg(hold_s)::float8) - now())
+-- Every local-login attempt reads the row; no replica caches it (R-AUTH-038). One row, also before the lockout row exists.
+-- locked_for_s and hold_for_s are the seconds left, 0 when not in force. newest_generation is the newest break-glass password
+-- any replica has recorded (Q-AUTH-610), 0 before the first; a replica that holds another one refuses the local login.
+SELECT coalesce(l.failures, 0)::int AS failures,
+       CASE WHEN l.locked_until > now() THEN extract(epoch FROM l.locked_until - now()) ELSE 0 END::float8 AS locked_for_s,
+       CASE WHEN l.password_changed_at > now() - make_interval(secs => sqlc.arg(hold_s)::float8)
+            THEN extract(epoch FROM l.password_changed_at + make_interval(secs => sqlc.arg(hold_s)::float8) - now())
             ELSE 0 END::float8 AS hold_for_s,
-       locked_until, password_changed_at
-  FROM auth_lockout
- WHERE account_key = sqlc.arg(account_key)::text;
+       l.locked_until, l.password_changed_at,
+       coalesce(p.generation, 0)::bigint AS newest_generation, p.first_seen_at AS newest_first_seen_at
+  FROM (SELECT 1) AS one
+  LEFT JOIN auth_lockout l ON l.account_key = sqlc.arg(account_key)::text
+  LEFT JOIN LATERAL (SELECT generation, first_seen_at FROM break_glass_password ORDER BY generation DESC LIMIT 1) p ON true;
 
 -- name: ReserveLockoutAttempt :many
 -- One attempt, counted atomically on any replica before its password is verified
@@ -322,6 +329,33 @@ VALUES (sqlc.arg(account_key)::text, 0, now(), now())
 ON CONFLICT (account_key) DO UPDATE SET password_changed_at = now()
  WHERE l.password_changed_at IS NULL OR l.password_changed_at <= now() - make_interval(secs => sqlc.arg(hold_s)::float8)
 RETURNING account_key;
+
+-- name: BreakGlassFingerprintKey :many
+-- The sealed key of the break-glass password fingerprints (Q-AUTH-610); no row before the first replica records a password.
+SELECT sealed_key FROM break_glass_fingerprint_key;
+
+-- name: InsertBreakGlassFingerprintKey :exec
+-- The first replica that records a password writes the key; a concurrent one keeps the key that committed first.
+INSERT INTO break_glass_fingerprint_key (sealed_key) VALUES (sqlc.arg(sealed_key)::text) ON CONFLICT (singleton) DO NOTHING;
+
+-- name: UpdateBreakGlassFingerprintKey :exec
+-- secrets-reencrypt seals the same key under the active key of the ring (R-ARCH-021 rotation step 3).
+UPDATE break_glass_fingerprint_key SET sealed_key = sqlc.arg(sealed_key)::text WHERE singleton;
+
+-- name: NewestBreakGlassGeneration :one
+-- The newest break-glass password any replica has recorded, 0 before the first (Q-AUTH-610).
+SELECT coalesce(max(generation), 0)::bigint AS generation FROM break_glass_password;
+
+-- name: InsertBreakGlassPassword :many
+-- A replica records the fingerprint of its password file (Q-AUTH-610). A row back means no replica had recorded it: it is the
+-- newest password now. The caller holds the break-glass principal's row lock, so records and sign-ins are serialized and the
+-- generations follow the order of their commits.
+INSERT INTO break_glass_password (fingerprint) VALUES (sqlc.arg(fingerprint)::bytea)
+ON CONFLICT (fingerprint) DO NOTHING
+RETURNING generation;
+
+-- name: BreakGlassPasswordGeneration :one
+SELECT generation FROM break_glass_password WHERE fingerprint = sqlc.arg(fingerprint)::bytea;
 
 -- name: LockBreakGlassPrincipal :many
 -- The row lock of the break-glass principal, taken before its sessions end, as a sign-in takes it (LockPrincipal), so no break-glass
