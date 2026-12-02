@@ -178,6 +178,10 @@ quader-technical-details.technical {
   font-weight: 600;
 }
 
+.upstream-withheld {
+  margin: var(--quader-space-3) 0 0;
+}
+
 // The excerpt is read whole: it wraps inside itself instead of scrolling sideways at 390 px.
 .excerpt {
   white-space: pre-wrap;

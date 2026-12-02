@@ -939,7 +939,9 @@ Priority: **P1** · Covers: RMT-027
   `upstream_error`, `network`, `circuit_open`, `storage`, `internal`) waits `min(30 s × 2^(attempt−1), 1 h)`, ±20 %, up to
   `proxy.downloads.max_attempts` (5); a failure of another class ends the row `failed` at once. An upstream's rate limit is no failed
   attempt: it holds the queue (above).
-- **The failure** (`failure`, Q-CUR-20), written by the run for the attempt that failed, every member a script can filter on:
+- **The failure** (`failure`, Q-CUR-20), written by the run for the attempt that failed, every member a script can filter on. What the
+  upstream wrote (`target`, `excerpt`, `headers`) is answered only to the readers R-CUR-012 names
+  ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)):
 
   | Member | Holds |
   |---|---|
@@ -953,7 +955,7 @@ Priority: **P1** · Covers: RMT-027
   | `excerpt` | the first 512 bytes of a non-success answer's body as text, characters outside printable ASCII and line ends replaced by `?`; none for a body the upstream declared as binary |
   | `retryAfter` | the upstream's `Retry-After` in seconds, when it named one |
   | `headers` | the headers of a rate-limit answer that say the limit, by name: `Retry-After`, `RateLimit`, `RateLimit-Policy`, `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and the `X-RateLimit-` three, each at most 200 bytes; no other header is kept, since a registry's own one can name the address the limit counts ([Q-CUR-174](#q-cur-174--a-limits-failure-keeps-the-upstreams-answer-and-the-headers-of-the-limit-and-no-other)) |
-  | `detail` | Quader's English sentence for a script and an administrator: what failed, where, and what helps ("The TLS certificate of `registry.example.com:443` is not trusted by this installation; add its CA to `outbound.tls.ca_file`."). A screen does not show it as the failure's words: it writes its own sentence from `code` and the members above, in its language, and folds `detail` under it (Q-CUR-169) |
+  | `detail` | Quader's English sentence for a script and an administrator: what failed, where, and what helps ("The TLS certificate of `registry.example.com:443` is not trusted by this installation; add its CA to `outbound.tls.ca_file`."), never the refused address of `target`. A screen does not show it as the failure's words: it writes its own sentence from `code` and the members above, in its language, and folds `detail` under it (Q-CUR-169) |
   | `attempt`, `at` | the attempt's number and time |
 
   The engine tells the steps apart from what Go's transport reports: a `*net.DNSError` is `resolve`, a dial error `connect`, a TLS record
@@ -1020,6 +1022,15 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   "startedBy": {"id", "name"} | null, "bulk", "request", "files", "stored", "present", "refused", "bytes", "failure", "createdAt",
   "startedAt", "finishedAt", "delivery"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered). `startedBy` names a
   person to those who may set rules and to that person; to other readers it reads `{"id": null, "name": null}` with `origin`.
+- What the upstream wrote into a failure draws the same line
+  ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)):
+
+  | Failure of | `excerpt`, `headers`, `target` answered to | Every reader gets |
+  |---|---|---|
+  | a row, a bulk | a holder of `manage` (or the system role `admin`) and the person who started it | `class`, `step`, `code`, `file`, `address`, `status`, `retryAfter`, `detail`, `attempt`, `at` |
+  | the list's `limit` (no starter) | a holder of `manage` | the same, and the limit's times |
+
+  To another reader the three are `null` and `upstreamWithheld` is `true` where one of them was kept.
 - A bulk's representation: `{"id", "level", "subject", "origin", "sync", "state", "bounds", "versionsFound", "versionsQueued",
   "versionsRefused", "failure", "startedBy", "createdAt", "finishedAt", "rows"}`; `bounds` is `{"maxVersions", "maxBytes", "includePrereleases", "fromVersion",
   "toVersion", "toInclusive"}`, the range's versions `null` for no bound and `toInclusive` true without an upper one (R-CUR-010,
@@ -1035,13 +1046,17 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   ("Docker Hub"), else the host of its address, `failure` the last answer in a failure's form, and `accountRaisesLimit` true while that
   preset says its vendor allows a caller with an account more (Docker Hub alone) and the remote sends no credential, neither a stored one
   nor one the configuration of the answering replica declares ([api-and-ui.md](api-and-ui.md)
-  [Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)). Every reader of the queue gets it, as the rows' failures.
+  [Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)). Every reader of the queue gets it; its
+  failure's upstream members only a holder of `manage` (above).
 - Retry and cancel write `remote.download.retried` and `remote.download.cancelled` (R-CUR-019).
 
 Acceptance criteria:
 
 - Integration (area `npm`, inside `TestR_CUR_011_…`): the list filters by `class=upstream_auth`; a retry of the failed row runs again and
   writes its event; a cancel of a waiting row leaves the stub untouched; the Reader of `web` sees the rows without the starter's name.
+- Unit (`internal/api/v1`, `TestR_CUR_012_WhatTheUpstreamWroteGoesToWhoManagesOrStartedIt`, microseconds, a failure of a few hundred
+  bytes): a row's, a bulk's and the limit's failure for a reader, the starter and a holder of `manage`; `upstreamWithheld` false where
+  nothing was kept.
 
 ### R-CUR-013 · A probe's background download is a row of the queue
 Priority: **P1** · Covers: quader-only
@@ -1444,8 +1459,10 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     A waiting row reads "Rate limit until 06:47" under its state's column of progress, and a bulk whose rows wait reads "Waits for Docker
     Hub's rate limit until 06:47" under its versions, in the list of bulks and on its own line. A row that met the limit shows its
     failure, the headers of the limit among its facts.
-    The excerpt is shown to every reader of the repository, as the API answers it
-    ([H-1728](../security/remote-curation.md#h-1728--the-excerpt-of-an-upstreams-error-answer-is-shown-to-every-reader-of-the-repository)).
+    The screen shows what the API answers: where the API withholds the upstream's answer from the reader (`upstreamWithheld`, R-CUR-012),
+    an opened row and the limit's details show in its place one muted line, "The upstream's answer is shown to the repository's
+    Maintainers and Owners."; where nothing was withheld, no line
+    ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)).
 - **The settings page** (R-UI-087): a closed section **Delivery** (details on demand, R-UI-067) with the mode as two radio choices and
   their sentences, **Fetch for examination when someone asks** (on), **Remove what was examined and not allowed after [30] days**; for a
   mirror, `remote.mirror.include` joins the section Mirror as **Mirror only these packages**. As built (R5b): the section stands after **Mirror** on
@@ -1544,8 +1561,8 @@ Acceptance criteria:
 
 - Web unit (Vitest, milliseconds per component, `web/src/app/features/repositories/upstream/`, `…/downloads/`): the tab strip appears for
   a remote only; each state's sentence; the actions by permission; the German texts of the glossary rows. Built for the strip and the tab
-  Downloads in [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts) (twelve cases, about
-  0.7 s, rows of a few hundred bytes each); the renders gain two screens, about 45 s. Built for the tab Upstream and the section Delivery in
+  Downloads in [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts) (31 cases, the line in
+  place of a withheld answer among them, about 1.7 s, rows of a few hundred bytes each); the renders gain two screens, about 45 s. Built for the tab Upstream and the section Delivery in
   [remote-upstream.spec.ts](../../web/src/app/features/repositories/upstream/remote-upstream.spec.ts) (eighteen cases with those of R-CUR-024, about 1.4 s) and
   [repository-delivery.spec.ts](../../web/src/app/features/repositories/repository-delivery.spec.ts) (seven cases with those of R-CUR-025, about 0.4 s), answers of
   a few kilobytes in memory; the renders gain six screens (about 4 minutes on the development machine, most of it the npm walk's
@@ -3705,7 +3722,8 @@ installation's own address on the internet.
 | (b) Every header whose name holds `ratelimit` | Wider | A registry's own header shows | Docker Hub's names the installation's address to every reader of the repository |
 | (c) No headers | As before | Nothing new | The upstream's own figures (`0;w=3600`) are not seen |
 
-**Choice:** (a). **Rationale:** the excerpt is already shown to every reader (H-1728); a fixed list keeps an address out. The development
+**Choice:** (a). **Rationale:** the excerpt was then shown to every reader (since Q-CUR-268 only to `manage` and the starter); a fixed
+list keeps an address out. The development
 agent would add a header to the list when a registry's own header of its limit is shown to carry no address.
 
 **Applied in the spec:** R-CUR-011 (the failure's `headers`); the API's `RemoteDownloadFailure.headers`. Code: `LimitHeaders` in
@@ -4190,6 +4208,27 @@ Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected 
 
 **Choice:** (a): delivery rules decide what is delivered, not what is read about. The wiki check still holds. **Applied in the spec:**
 R-CUR-028.
+
+### Q-CUR-268 · What an upstream wrote into a failure is shown to who manages the repository or started the row
+
+Status: **Decided by the owner on 2026-12-02** (D8), his answer "b", the development agent's favourite.
+
+Context: a failure keeps the first 512 bytes of the upstream's error answer, the headers of a limit and an address the upstream named
+(R-CUR-011), and the tab **Downloads** showed them to every reader of the repository. A private registry's error page can name internal
+hosts, accounts or tokens. Known secret shapes are scrubbed before the excerpt is kept (`observability.Scrub` in `cleanExcerpt`); an
+internal host name or an account is no pattern.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every reader sees what the upstream wrote | As before | A reader who reports a failure can quote it | Live for every remote whose upstream's error pages carry internal details |
+| (b) The excerpt, the limit's headers and the target only for a holder of `manage` and the row's starter; every reader keeps what Quader knows (chosen) | The line `startedBy` already draws (R-CUR-012) | Who retries and fixes sees everything; a reader sees why | A reader has less to quote; the code, the status and the time remain |
+| (c) Keep no excerpt at all | Drop the member | Nothing to leak | Who fixes the remote loses the upstream's own words |
+
+**Choice:** (b), the owner's. The API sets the excerpt, the headers and the target to `null` for another reader and says
+`upstreamWithheld`; a limit has no starter, so only `manage` reads its answer; Quader's sentence (`detail`) does not repeat a refused
+address. **Applied in the spec:** R-CUR-011, R-CUR-012, R-CUR-018. Code: `failureView` and `upstreamReader` in
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `refusedSentence` in
+[failure.go](../../internal/proxy/failure.go).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 
@@ -4922,7 +4961,7 @@ more expensively than its plan.
   [H-1841](../security/remote-curation.md#h-1841--the-usage-overview-does-not-name-who-started-a-bulk) and
   [H-1842](../security/remote-curation.md#h-1842--a-discard-leaves-what-a-version-shares-by-its-digest),
   [H-1881](../security/remote-curation.md#h-1881--a-limit-without-a-time-is-probed-about-twelve-times-in-six-hours) to
-  [H-1883](../security/remote-curation.md#h-1883--a-reader-of-the-queue-sees-how-much-of-the-upstreams-quota-is-left),
+  [H-1883](../security/remote-curation.md#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns),
   [H-2020](../security/remote-curation.md#h-2020--a-restore-to-a-point-before-allow-stored-refuses-the-packages-it-allowed) and
   [H-2021](../security/remote-curation.md#h-2021--a-large-allow-stored-writes-as-many-audit-events-and-webhook-deliveries): the gaps of
   this page's mechanisms, on its security page.

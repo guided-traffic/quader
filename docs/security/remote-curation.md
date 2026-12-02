@@ -72,15 +72,24 @@ who can make Quader download how much, and what is kept of content that no clien
   again, against the database and not the upstream (Q-CUR-164).
 - A catalogue call stores nothing in the repository's cache, its rows or the negative cache: browsing never populates, so the rule that a
   session cookie never fills a cache (R-AUTHZ-008) holds for it unchanged.
-- A failure's excerpt in the download queue is the first 512 bytes of the upstream's answer as printable text, and the address is shown
-  without its query, because a CDN's signed address carries a credential in it (R-CUR-011). The tab **Downloads** shows the excerpt, the
-  address and the sentence as text (Angular's interpolation into a `pre` and a `code`), never as markup, so an upstream's error page
-  cannot put an element or a script into the screen (R-CUR-018)
-  ([H-1728](#h-1728--the-excerpt-of-an-upstreams-error-answer-is-shown-to-every-reader-of-the-repository)).
+- A failure's excerpt in the download queue is the first 512 bytes of the upstream's answer as printable text with known secret shapes
+  scrubbed (`observability.Scrub`), and the address is kept without its query, because a CDN's signed address carries a credential in it
+  (R-CUR-011). The tab **Downloads** shows them as text (Angular's interpolation into a `pre` and a `code`), never as markup, so an
+  upstream's error page cannot put an element or a script into the screen (R-CUR-018).
 - A rate-limit answer keeps, besides its excerpt, only the headers of a fixed list (`Retry-After`, the `RateLimit` fields and the
   `X-RateLimit-` three, each at most 200 bytes): a registry's own header of its limit can name the address the limit counts, which is the
-  installation's address on the internet, and is never kept (Q-CUR-174). The limit, its times and its last answer are shown to every
-  reader of the queue, as a row's failure is ([H-1883](#h-1883--a-reader-of-the-queue-sees-how-much-of-the-upstreams-quota-is-left)).
+  installation's address on the internet, and is never kept (Q-CUR-174).
+- What the upstream wrote goes only to who can act on it; the API decides it per reader, the screen renders what it gets
+  ([Q-CUR-268](../spec/remote-curation.md#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)):
+
+  | Part of a failure | A holder of `manage` | The row's or bulk's starter | Any other reader |
+  |---|---|---|---|
+  | class, step, code, file, address, status, Retry-After, Quader's sentence, the limit's times | yes | yes | yes |
+  | the excerpt, the limit's headers, the address the upstream named (`target`) of a row or a bulk | yes | yes | no, `upstreamWithheld` |
+  | the same of the list's limit (no starter) | yes | — | no, `upstreamWithheld` |
+
+  Quader's sentence never repeats a refused address. A reader still learns that the limit holds and until when
+  ([H-1883](#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns)).
 
 ## An upstream's README, read through
 
@@ -261,15 +270,6 @@ malware gate refuses what ClamAV finds once it is delivered. Live
 since the examination (R2b) is built. What makes it real: a malicious package fetched for examination whose malware no signature describes, later allowed by a decider who reads
 "No malware found" as "safe" (R-MAL-003).
 
-### H-1728 · The excerpt of an upstream's error answer is shown to every reader of the repository
-
-Component: the download queue's failures (R-CUR-011). Subject: every reader of a remote's tab **Downloads**. Live since the download
-queue (R4) is built, through `GET …/downloads`, and shown on the tab **Downloads** since R5a, where an opened row shows the excerpt in a
-code block to every signed-in reader of the repository (R-CUR-018); a client's failed fetch writes its excerpt as well (Q-CUR-19). The
-first 512 bytes of an upstream's non-success answer are kept and shown as text; the address is shown without its query. An upstream whose
-error page names internal hosts, accounts or tokens shows them to every reader of the repository. What makes it real: a private
-registry or proxy behind the remote whose error pages carry internal details.
-
 ### H-1729 · A reader learns what is being examined
 
 Component: the listing of a remote (R-API-081, R-CUR-014, Q-CUR-26). Subject: what a project's deciders are considering. Live since the
@@ -345,13 +345,18 @@ records `remote.rule.created`, 50,000 at the bound, in one transaction (measured
 the event receives as many deliveries. Not measured: how the webhooks' deliveries scale. What makes it real: a change of the mode of a
 remote that stores tens of thousands of packages, with a subscription to `remote.rule.*`.
 
-### H-1883 · A reader of the queue sees how much of the upstream's quota is left
+### H-1883 · A reader of the queue sees that the upstream's quota is used up and when it returns
 
 Component: the list's `limit` and a row's failure ([Q-CUR-174](../spec/remote-curation.md#q-cur-174--a-limits-failure-keeps-the-upstreams-answer-and-the-headers-of-the-limit-and-no-other),
 [Q-CUR-175](../spec/remote-curation.md#q-cur-175--the-list-answers-the-limit-beside-its-counts-for-every-reader)). Subject: the installation's
-use of an upstream. Live. The headers of a limit (`RateLimit-Limit: 100;w=3600`, `RateLimit-Remaining: 0`) and the time the queue waits
-show every reader of the repository the quota of the installation's address and that it is used up; the address itself is not kept. What
-makes it real: an upstream account whose quota is a commercial figure.
+use of an upstream. Live, per case:
+
+- **Every reader of the repository** reads that the limit holds, since when, until when, whether that time is the upstream's, the waits
+  in a row, the status `429` and the upstream's `Retry-After`: that the installation's quota is used up and when it returns, not its size.
+- **A holder of `manage`** reads the limit's headers as well (`RateLimit-Limit: 100;w=3600`, `RateLimit-Remaining: 0`).
+- **The starter of a row that met the limit** reads that row's headers without `manage` (Q-CUR-268).
+
+The address the limit counts is not kept. What makes it real: an upstream account whose quota or window is a commercial figure.
 
 ### H-2468 · A Debian pool file whose name does not parse is decided by no rule
 

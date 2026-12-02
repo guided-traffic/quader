@@ -61,6 +61,11 @@
   font-weight: 600;
 }
 
+// The server's sentence follows under it: a gap as the excerpt's frame gives, so the two never read as one paragraph.
+.upstream-withheld {
+  margin: var(--quader-space-3) 0 var(--quader-space-2);
+}
+
 // The excerpt is read whole: it wraps inside itself instead of scrolling sideways at 390 px.
 .excerpt {
   white-space: pre-wrap;

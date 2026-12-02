@@ -11595,10 +11595,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-136 questions on [spec/remote-curation.md](spec/remote-curation.md).
+137 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 136 questions</summary>
+<summary>Q-CUR: 137 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11738,6 +11738,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-265](spec/remote-curation.md#q-cur-265--a-readme-on-a-host-the-repository-does-not-reach-is-an-answer-not-a-failure) | A README on a host the repository does not reach is an answer, not a failure | Decided by the development agent | (a) The lent upstream refuses the address before anything is sent (`foreign_host_denied`, `insecure_redirect`, `egress_denied`); the format answers `Unreachable` with the host (`formats.UnreachedHost`), and the screen says where the README is | — |
 | [Q-CUR-266](spec/remote-curation.md#q-cur-266--the-wiki-check-of-the-readme-is-the-handlers) | The wiki check of the README is the handler's | Decided by the development agent | (a) The handler asks the wiki for the package in the question form before the engine sends anything; refused: `404`, and the package answer's `readme: false` | — |
 | [Q-CUR-267](spec/remote-curation.md#q-cur-267--a-package-the-rules-block-still-shows-its-documentation) | A package the rules block still shows its documentation | Decided by the development agent | (a): delivery rules decide what is delivered, not what is read about. | — |
+| [Q-CUR-268](spec/remote-curation.md#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row) | What an upstream wrote into a failure is shown to who manages the repository or started the row | Decided by the owner on 2026-12-02 | (b), the owner's. | — |
 
 </details>
 

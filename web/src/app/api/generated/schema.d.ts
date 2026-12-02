@@ -20808,7 +20808,9 @@ export interface components {
          *     code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
          *     upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
          *     upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
-         *     code and these members, in its language (Q-CUR-169).
+         *     code and these members, in its language (Q-CUR-169). What the upstream wrote (`excerpt`, `headers`, `target`) is answered only
+         *     to a holder of `manage` on the repository and to the person who started the row or the bulk; to another reader these three are
+         *     null and `upstreamWithheld` is true where one of them was kept. A limit's failure has no starter (Q-CUR-268).
          */
         RemoteDownloadFailure: {
             class: components["schemas"]["RemoteDownloadFailureClass"];
@@ -20839,6 +20841,8 @@ export interface components {
             headers?: {
                 [key: string]: string;
             } | null;
+            /** @description The upstream's excerpt, headers or target exist and this reader does not get them: they are null (Q-CUR-268). */
+            upstreamWithheld: boolean;
             detail: string;
             attempt: number;
             /** Format: date-time */

@@ -199,11 +199,13 @@ export type FailureFacts = Pick<RemoteDownloadFailure, 'class' | 'code' | 'addre
 /**
  * A failure in the screen's language (R-CUR-011, R-CUR-018, Q-CUR-169): what failed and what helps, written here from the failure's
  * code and its members, never from the server's `detail`, which is an English sentence for a script and an administrator. The host
- * is the address the upstream named and Quader refused (`target`), else the address asked, a marked value (Q-UI-1213). A code this list
- * does not know reads as its class.
+ * is the address the upstream named and Quader refused (`target`), else the address asked, a marked value (Q-UI-1213); a refused
+ * address's sentence names the target only, which a reader the API withholds it from does not get (Q-CUR-268). A code this list does
+ * not know reads as its class.
  */
 export function failureSentence(f: FailureFacts): ValueText {
-  const host = failureHost(f.target ?? f.address ?? null);
+  const refused = f.code === 'foreign_host_denied' || f.code === 'insecure_redirect';
+  const host = failureHost(f.target ?? (refused ? null : f.address) ?? null);
   const words = reachSentence(f.code) ?? contentSentence(f.code) ?? limitSentence(f.code) ?? serviceSentence(f.code) ?? bulkSentence(f.code);
   return answerSentence(f.code, host) ?? (words === null ? null : plain(words)) ?? classSentence(f.class, host, f.retryAfter ?? null);
 }

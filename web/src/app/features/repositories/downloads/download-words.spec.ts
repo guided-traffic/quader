@@ -23,6 +23,10 @@ describe('The sentence of a download failure', () => {
       "The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts.",
     );
     expect(says({ class: 'upstream_unexpected', code: 'foreign_host_denied' })).toContain('points to a host that is neither');
+    // R-CUR-012: a reader the target is withheld from is not told the upstream's own host in its place (Q-CUR-268).
+    expect(says({ class: 'upstream_unexpected', code: 'foreign_host_denied', address: 'https://registry.npmjs.org/x', upstreamWithheld: true })).toContain(
+      'points to a host that is neither',
+    );
     expect(says({ class: 'upstream_unexpected', code: 'insecure_redirect', target: 'http://registry.example.org:8080/x' })).toContain(
       'plain http on registry.example.org:8080',
     );

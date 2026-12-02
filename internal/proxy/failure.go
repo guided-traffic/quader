@@ -218,8 +218,22 @@ func Describe(err error) remotecuration.Failure {
 	if ee.RetryAfter > 0 && f.RetryAfter == 0 && f.Class == remotecuration.ClassUpstreamRateLimited {
 		f.RetryAfter = int(ee.RetryAfter / time.Second)
 	}
-	f.Detail = describeDetail(f, ee.Detail)
+	engine := ee.Detail
+	if f.Target != "" {
+		engine = refusedSentence(f.Code)
+	}
+	f.Detail = describeDetail(f, engine)
 	return f
+}
+
+// refusedSentence is the sentence of an address the upstream named and Quader refused, in place of the engine's, which names it: the
+// address is the upstream's word and travels as the target, which the API gives only to whom may read what the upstream wrote, while
+// every reader of the queue reads the sentence (remote-curation.md Q-CUR-268).
+func refusedSentence(code string) string {
+	if code == errs.CodeInsecureRedirect {
+		return "The upstream named a cleartext address, and an https upstream is never left for cleartext; the failure's target is that address."
+	}
+	return "The upstream named a host that is neither its own nor one of the repository's extraHosts, so no request went there; the failure's target is that host."
 }
 
 // limitAnswer adds what a rate-limit answer told to its failure (R-CUR-011, Q-CUR-174): its status, the address asked without its

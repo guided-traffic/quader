@@ -179,6 +179,36 @@ describe('The tab Downloads of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-012 R-CUR-018 a reader the API withholds the upstream\'s answer from reads one line in its place; nothing withheld, no line', async () => {
+    const withheld = downloadFailure({ class: 'upstream_auth', code: 'upstream_auth_failed', status: 403, excerpt: null, upstreamWithheld: true });
+    const { root, fixture } = await open({
+      rows: (fake) => {
+        fake.rows = [
+          downloadRow({ id: 'r-auth', name: 'left-pad', version: '1.3.0', origin: 'client', state: 'failed', attempts: 1, failure: withheld }),
+          downloadRow({
+            id: 'r-net',
+            name: 'internal-tool',
+            version: '2.0.0',
+            origin: 'client',
+            state: 'failed',
+            attempts: 1,
+            failure: downloadFailure({ class: 'network', step: 'connect', code: 'upstream_unreachable', status: null, excerpt: null }),
+          }),
+        ];
+      },
+    });
+    for (const name of ['left-pad', 'internal-tool']) {
+      rowOf(root, name).querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    }
+    await settle(fixture);
+    const auth = root.querySelector<HTMLElement>('#dl-r-auth')!;
+    expect(auth.querySelector('pre.excerpt')).toBeNull();
+    expect(text(auth.querySelector('.upstream-withheld')!)).toBe("The upstream's answer is shown to the repository's Maintainers and Owners.");
+    expect(text(auth)).toContain('HTTP 403');
+    expect(root.querySelector('#dl-r-net .upstream-withheld')).toBeNull();
+    await expectAccessible(root);
+  });
+
   it('R-CUR-005 R-CUR-012 a holder of manage retries a failed row, cancels a waiting one and retries every failed row of the class the address names', async () => {
     const { root, fixture, fake } = await open({ manage: true, url: '/projects/web/repositories/npmjs/downloads?failure=tls' });
     expect(fake.listCalls.at(-1)?.filters).toMatchObject({ class: 'tls' });
@@ -464,6 +494,21 @@ describe('The tab Downloads of a remote repository', () => {
     expect(text(rowOf(root, '3.8.49'))).not.toContain('Rate limit');
     expect(text(root.querySelector('[data-testid="download-bulks"]')!)).toContain("Waits for Docker Hub's rate limit until");
     await expectAccessible(root);
+  });
+
+  it("R-CUR-012 a reader without manage reads the limit's times and one line where its answer stands", async () => {
+    const { root } = await open({
+      rows: (f) => {
+        heldQueue(f);
+        const l = downloadLimit({ until: new Date(Date.now() + 40 * 60_000).toISOString() });
+        f.limit = { ...l, failure: { ...l.failure, excerpt: null, headers: null, upstreamWithheld: true } };
+      },
+    });
+    const details = root.querySelector<HTMLElement>('[data-testid="download-limit"] quader-technical-details')!;
+    expect(text(details)).toContain('HTTP 429');
+    expect(text(details)).not.toContain('RateLimit-Remaining');
+    expect(details.querySelector('pre.excerpt')).toBeNull();
+    expect(text(details.querySelector('.upstream-withheld')!)).toBe("The upstream's answer is shown to the repository's Maintainers and Owners.");
   });
 
   it('R-UI-213 a queue a limit holds with nothing running is read every 30 s, and the sentence goes when the limit ends', async () => {

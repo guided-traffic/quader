@@ -209,11 +209,16 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 
 	t.Run("an address the upstream named and Quader refused is the target, beside the address asked", func(t *testing.T) {
 		const named = "https://replicate.registry.example.com/left-pad/-/left-pad-1.0.0.tgz"
-		refused := errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "x", errs.WithCause(&upstream.RefusedTarget{Address: named}))
+		refused := errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "The upstream document points to the host replicate.registry.example.com.",
+			errs.WithCause(&upstream.RefusedTarget{Address: named}))
 		got := Describe(refused)
 		check(t, "foreign host", got, want{remotecuration.ClassUpstreamUnexpected, remotecuration.StepStatus, errs.CodeForeignHostDenied, 0})
 		if got.Target != named || got.Address != "" {
 			t.Errorf("target %q, address %q, want the named address as the target and nothing asked", got.Target, got.Address)
+		}
+		// The sentence every reader of the queue reads does not repeat the target (Q-CUR-268).
+		if strings.Contains(got.Detail, "replicate.registry.example.com") {
+			t.Errorf("the detail %q names the refused host", got.Detail)
 		}
 		asked := Describe(withExchange(refused, Exchange{Step: remotecuration.StepStatus, Address: "https://registry.npmjs.org/left-pad"}))
 		if asked.Target != named || asked.Address != "https://registry.npmjs.org/left-pad" {

@@ -399,6 +399,9 @@
                   @if (f.excerpt) {
                     <p class="excerpt-label" i18n="@@downloads.failure.excerpt">The start of the upstream's answer</p>
                     <pre class="code-block excerpt" translate="no">{{ f.excerpt }}</pre>
+                  } @else if (f.upstreamWithheld) {
+                    <!-- The API withholds what the upstream wrote from this reader (Q-CUR-268); the line says so once, where the excerpt stands. -->
+                    <p class="upstream-withheld muted" i18n="@@downloads.failure.upstream-withheld">The upstream's answer is shown to the repository's Maintainers and Owners.</p>
                   }
                 }
                 <dl class="facts row-facts">

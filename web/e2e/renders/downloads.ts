@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { Api, expectStatus } from './seed';
 
 /**
  * The tab Downloads of a remote repository (remote-curation.md R-CUR-018) with a queue of every state. The seed's server has a queue
@@ -8,7 +9,8 @@ import { Page, expect } from '@playwright/test';
  * cancelled one; above them the repository's bulks (Q-CUR-168): one that finds versions, one whose rows run, and one whose expansion
  * failed before it queued a row, with the engine's long sentence; and the queue an upstream's rate limit holds (R-CUR-011, Q-UI-1100):
  * the sentence above the list, the line of its waiting rows and of its bulk, and the upstream's answer folded under the sentence.
- * Nothing is changed on the server.
+ * What the upstream wrote is answered as the API answers it to the session's reader (Q-CUR-268): a reader without manage who did not
+ * start the row reads one line in its place. Nothing is changed on the server.
  */
 
 const BULK = '0193a1b2-0000-7000-8000-0000000000b1';
@@ -66,11 +68,29 @@ function failure(over: Record<string, unknown>): Record<string, unknown> {
     status: null,
     excerpt: null,
     retryAfter: null,
+    upstreamWithheld: false,
     detail: '',
     attempt: 1,
     at: at(-3),
     ...over,
   };
+}
+
+/**
+ * A failure as the API answers it to a reader (R-CUR-012, Q-CUR-268): the upstream's excerpt, headers and target only where `upstream`
+ * holds (a holder of manage, the row's starter); otherwise null, and upstreamWithheld where one was there.
+ */
+function asRead(f: unknown, upstream: boolean): unknown {
+  if (!f || upstream) return f;
+  const failed = f as Record<string, unknown>;
+  const withheld = failed['excerpt'] != null || failed['headers'] != null || failed['target'] != null;
+  return { ...failed, excerpt: null, headers: null, target: null, upstreamWithheld: withheld };
+}
+
+/** A row's or a bulk's failure for a reader: the starter reads it whole, as a holder of manage does. */
+function readBy<T extends Record<string, unknown>>(item: T, manager: boolean, me: string): T {
+  const by = (item['startedBy'] as { id: string | null } | null)?.id;
+  return { ...item, failure: asRead(item['failure'], manager || (!!by && by === me)) };
 }
 
 /** The rows of a queue while a cache is built: newest first within running and waiting first, as the API orders them. */
@@ -344,8 +364,22 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   const who = await p.request.get('/api/v1/auth/whoami');
   expect(who.ok()).toBe(true);
   const me = ((await who.json()) as { principal: { id: string; name?: string } }).principal;
+  // Whether the reader holds manage on the repository or the system role admin, as the tab and the API ask it (R-CUR-005).
+  const tab0 = new URL(p.url());
+  const [, project, key] = /\/projects\/([^/]+)\/repositories\/([^/]+)\//.exec(tab0.pathname) ?? [];
+  const api = await Api.of(p.context().request, tab0.origin);
+  const check = await api.post('/api/v1/authz/check', { checks: [{ repository: `${project}/${key}`, action: 'manage' }] });
+  await expectStatus(check, [200], 'authz/check');
+  const authzMe = await api.get('/api/v1/authz/me');
+  await expectStatus(authzMe, [200], 'authz/me');
+  const manager =
+    ((await check.json()) as { results: { allowed: boolean }[] }).results[0]?.allowed === true ||
+    ((await authzMe.json()) as { roles: string[] }).roles.includes('admin');
   const mine = { ...bulk, startedBy: { id: me.id, name: me.name ?? null } };
-  const answered = (b: Record<string, unknown>) => (b['id'] === bulk.id ? mine : b);
+  const answered = (b: Record<string, unknown>) => readBy(b['id'] === bulk.id ? mine : b, manager, me.id);
+  const rowsRead = (rows: Record<string, unknown>[]) => rows.map((r) => readBy(r, manager, me.id));
+  // A limit has no starter: only manage reads its answer.
+  const limitRead = { ...heldLimit, failure: asRead(heldLimit.failure, manager) };
   // The queue an upstream's limit holds is answered once the walk reaches it.
   let held = false;
   await p.route(listUrl, (route) => {
@@ -355,18 +389,18 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
     const nameOnly = params.get('name');
     if (held) {
       const counts = { waiting: 206, running: 0, failed: 0, done: 105 };
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: heldRows(), nextCursor: 'more', counts, limit: heldLimit }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: rowsRead(heldRows()), nextCursor: 'more', counts, limit: limitRead }) });
     }
-    const items = queueRows().filter((r) => (!bulkOnly || r['bulk'] === bulkOnly) && (!nameOnly || r['name'] === nameOnly));
+    const items = rowsRead(queueRows()).filter((r) => (!bulkOnly || r['bulk'] === bulkOnly) && (!nameOnly || r['name'] === nameOnly));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(page(items, !bulkOnly && !nameOnly)) });
   });
   await p.route(bulkUrl, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
-    const answer = held ? heldBulk : answered(bulks.find((b) => b.id === id) ?? bulk);
+    const answer = held ? readBy(heldBulk, manager, me.id) : answered(bulks.find((b) => b.id === id) ?? bulk);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) });
   });
   await p.route(bulksUrl, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: held ? [heldBulk] : bulks.map(answered), nextCursor: null }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: held ? [readBy(heldBulk, manager, me.id)] : bulks.map(answered), nextCursor: null }) }),
   );
   await p.reload();
   await expect(p.locator(rowsOfTab)).toHaveCount(9);
@@ -388,7 +422,8 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   await expect(p.locator(rowsOfTab)).toHaveCount(9);
   // The controls by their place, not their words: the German pass walks the tab too (UI_RENDERS_LOCALE=de).
   await p.locator('main quader-remote-downloads button[aria-controls="dl-0193a1b2-0000-7000-8000-000000000005"]').click();
-  await expect(p.locator('main quader-remote-downloads .collapse-region.open pre.excerpt')).toBeVisible();
+  // The upstream's answer for who manages; for a reader the line that says who reads it (Q-CUR-268).
+  await expect(p.locator(`main quader-remote-downloads .collapse-region.open ${manager ? 'pre.excerpt' : '.upstream-withheld'}`)).toBeVisible();
   yield 'failure';
   await p.locator('main quader-remote-downloads [data-testid="download-rows"] td a[href*="bulk="]').first().click();
   await expect(p.locator('main [data-testid="download-bulk"] h2')).toBeVisible();

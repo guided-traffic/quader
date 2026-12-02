@@ -562,15 +562,16 @@ func (s *Server) downloadError(ctx context.Context, acc *edge.Access, t download
 	return err
 }
 
-// downloadView is a row as the API answers it (R-CUR-012): startedBy names a person only to those who may set rules and to that
-// person; delivery says whether the rules deliver the version.
+// downloadView is a row as the API answers it (R-CUR-012): startedBy names a person, and the failure says what the upstream wrote,
+// only to those who may set rules and to that person; delivery says whether the rules deliver the version.
 func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadTarget, r queue.Row) map[string]any {
 	out := map[string]any{
 		"id": r.ID, "name": r.Name, "version": r.Version, "origin": r.Origin, "state": r.State, "outcome": nullString(string(r.Outcome)),
 		"attempts": r.Attempts, "maxAttempts": r.MaxAttempts, "nextAttemptAt": nullTime(r.NotBefore),
 		"startedBy": s.starter(ctx, acc, t, r.StartedBy), "bulk": nullString(r.BulkID), "request": nullString(r.RequestID),
 		"files": r.Files, "stored": r.Stored, "present": r.Present, "refused": r.Refused, "bytes": r.Bytes, "occurrences": r.Occurrences,
-		"failure": failureView(r.Failure), "createdAt": r.CreatedAt.UTC(), "startedAt": nullTime(r.StartedAt), "finishedAt": nullTime(r.FinishedAt),
+		"failure":   failureFor(ctx, acc, t, r.Failure, r.StartedBy),
+		"createdAt": r.CreatedAt.UTC(), "startedAt": nullTime(r.StartedAt), "finishedAt": nullTime(r.FinishedAt),
 	}
 	d := s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), r.Name, r.Version)
 	switch {
@@ -604,14 +605,37 @@ func (s *Server) starter(ctx context.Context, acc *edge.Access, t downloadTarget
 	return map[string]any{"id": id, "name": name}
 }
 
-func failureView(f *remotecuration.Failure) any {
+// upstreamReader reports whether the caller reads what an upstream wrote into a failure (R-CUR-012, Q-CUR-268): a holder of manage on
+// the repository or of the system role admin, and the person who started the row or the bulk. startedBy is empty where no person did
+// (a client's fetch, a probe, a sync).
+func upstreamReader(ctx context.Context, acc *edge.Access, t downloadTarget, startedBy string) bool {
+	return (startedBy != "" && startedBy == callerID(ctx)) || downloadManager(ctx, acc, t.Key)
+}
+
+// failureFor is the failure of a row or a bulk that startedBy started, for the caller; nil for none, without a decision.
+func failureFor(ctx context.Context, acc *edge.Access, t downloadTarget, f *remotecuration.Failure, startedBy string) any {
 	if f == nil {
 		return nil
 	}
+	return failureView(f, upstreamReader(ctx, acc, t, startedBy))
+}
+
+// failureView is a failure as the API answers it (R-CUR-011, R-CUR-012). What the upstream wrote (the excerpt, the limit's headers and
+// the address it named) goes to an upstream reader only; to another reader these members are null and upstreamWithheld says that one
+// of them was there (Q-CUR-268). What Quader knows goes to every reader.
+func failureView(f *remotecuration.Failure, upstream bool) any {
+	if f == nil {
+		return nil
+	}
+	excerpt, headers, target, withheld := f.Excerpt, f.Headers, f.Target, false
+	if !upstream {
+		withheld = excerpt != "" || len(headers) > 0 || target != ""
+		excerpt, headers, target = "", nil, ""
+	}
 	return map[string]any{
-		"class": f.Class, "step": f.Step, "code": f.Code, "file": nullString(f.File), "address": nullString(f.Address), "target": nullString(f.Target),
-		"status": nullInt(f.Status), "excerpt": nullString(f.Excerpt), "retryAfter": nullInt(f.RetryAfter), "headers": nullHeaders(f.Headers),
-		"detail": f.Detail, "attempt": f.Attempt, "at": f.At.UTC(),
+		"class": f.Class, "step": f.Step, "code": f.Code, "file": nullString(f.File), "address": nullString(f.Address), "target": nullString(target),
+		"status": nullInt(f.Status), "excerpt": nullString(excerpt), "retryAfter": nullInt(f.RetryAfter), "headers": nullHeaders(headers),
+		"upstreamWithheld": withheld, "detail": f.Detail, "attempt": f.Attempt, "at": f.At.UTC(),
 	}
 }
 
@@ -624,14 +648,15 @@ func nullHeaders(h map[string]string) any {
 
 // limitView is the upstream's rate limit that holds the repository's queue, or held it last, as the list answers it (R-CUR-012,
 // Q-CUR-175): since when the upstream limits, until when no row starts, whether that time is the upstream's own, the waits in a row,
-// the upstream's name ("Docker Hub", else its host) and its last answer in a failure's form; nil for none.
-func limitView(t downloadTarget, l queue.Limit, found bool, now time.Time) any {
+// the upstream's name ("Docker Hub", else its host) and its last answer in a failure's form, what the upstream wrote only where upstream
+// holds: a limit has no starter, so only a holder of manage reads it (Q-CUR-268); nil for none.
+func limitView(t downloadTarget, l queue.Limit, found, upstream bool, now time.Time) any {
 	if !found {
 		return nil
 	}
 	return map[string]any{
 		"since": l.Since.UTC(), "until": l.Until.UTC(), "holds": l.Holds(now), "hinted": l.Hinted, "waits": l.Waits,
-		"upstream": upstreamName(t.Format, t.Upstream), "failure": failureView(&l.Failure), "accountRaisesLimit": t.RaisesLimit,
+		"upstream": upstreamName(t.Format, t.Upstream), "failure": failureView(&l.Failure, upstream), "accountRaisesLimit": t.RaisesLimit,
 	}
 }
 
@@ -646,7 +671,8 @@ func (s *Server) bulkView(ctx context.Context, acc *edge.Access, t downloadTarge
 	return map[string]any{
 		"id": b.ID, "level": b.Level, "subject": b.Subject, "origin": origin, "sync": nullString(b.SyncID), "state": b.State,
 		"bounds":        boundsOf(b),
-		"versionsFound": b.VersionsFound, "versionsQueued": b.VersionsQueued, "versionsRefused": b.VersionsRefused, "failure": failureView(b.Failure),
+		"versionsFound": b.VersionsFound, "versionsQueued": b.VersionsQueued, "versionsRefused": b.VersionsRefused,
+		"failure":   failureFor(ctx, acc, t, b.Failure, b.StartedBy),
 		"startedBy": s.starter(ctx, acc, t, b.StartedBy), "createdAt": b.CreatedAt.UTC(), "finishedAt": nullTime(b.FinishedAt), "rows": rows,
 	}
 }
@@ -733,7 +759,7 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 	writeJSON(w, r, http.StatusOK, map[string]any{
 		"items": items, "nextCursor": next,
 		"counts": map[string]int64{"waiting": counts.Waiting, "running": counts.Running, "failed": counts.Failed, "done": counts.Done},
-		"limit":  limitView(t, limit, limited, time.Now()),
+		"limit":  limitView(t, limit, limited, limited && downloadManager(ctx, acc, t.Key), time.Now()),
 	})
 }
 

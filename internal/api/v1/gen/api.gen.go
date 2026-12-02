@@ -17495,7 +17495,9 @@ type RemoteDownloadCounts struct {
 // code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
 // upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
 // upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
-// code and these members, in its language (Q-CUR-169).
+// code and these members, in its language (Q-CUR-169). What the upstream wrote (`excerpt`, `headers`, `target`) is answered only
+// to a holder of `manage` on the repository and to the person who started the row or the bulk; to another reader these three are
+// null and `upstreamWithheld` is true where one of them was kept. A limit's failure has no starter (Q-CUR-268).
 type RemoteDownloadFailure struct {
 	Address *string   `json:"address,omitempty"`
 	At      time.Time `json:"at"`
@@ -17525,6 +17527,9 @@ type RemoteDownloadFailure struct {
 	// Target The address the upstream named and Quader did not ask, without its query: the host of `foreign_host_denied` (neither the
 	// upstream nor one of the repository's `extraHosts`) or the cleartext address of `insecure_redirect`; null otherwise.
 	Target *string `json:"target,omitempty"`
+
+	// UpstreamWithheld The upstream's excerpt, headers or target exist and this reader does not get them: they are null (Q-CUR-268).
+	UpstreamWithheld bool `json:"upstreamWithheld"`
 }
 
 // RemoteDownloadFailureStep defines model for RemoteDownloadFailure.Step.
@@ -17546,7 +17551,9 @@ type RemoteDownloadLimit struct {
 	// code, the file, the address asked without its query (a signed address of a CDN carries a credential in it), the address the
 	// upstream named and Quader refused to ask, the upstream's status, the first 512 bytes of a non-success answer as text, the
 	// upstream's Retry-After and an English sentence for a script and an administrator. A screen writes its own sentence from the
-	// code and these members, in its language (Q-CUR-169).
+	// code and these members, in its language (Q-CUR-169). What the upstream wrote (`excerpt`, `headers`, `target`) is answered only
+	// to a holder of `manage` on the repository and to the person who started the row or the bulk; to another reader these three are
+	// null and `upstreamWithheld` is true where one of them was kept. A limit's failure has no starter (Q-CUR-268).
 	Failure RemoteDownloadFailure `json:"failure"`
 
 	// Hinted The upstream named `until` (its `Retry-After` or the reset of its quota); otherwise it is the queue's back-off.

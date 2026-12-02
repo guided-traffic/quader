@@ -48,6 +48,9 @@
     @if (l.failure.excerpt) {
       <p class="excerpt-label" i18n="@@downloads.failure.excerpt">The start of the upstream's answer</p>
       <pre class="code-block excerpt" translate="no">{{ l.failure.excerpt }}</pre>
+    } @else if (l.failure.upstreamWithheld) {
+      <!-- The API withholds the upstream's answer of a limit from a reader without manage (Q-CUR-268). -->
+      <p class="upstream-withheld muted" i18n="@@downloads.failure.upstream-withheld">The upstream's answer is shown to the repository's Maintainers and Owners.</p>
     }
   </quader-technical-details>
 </div>
