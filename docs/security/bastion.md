@@ -1733,7 +1733,7 @@ timeout set at one deployment does not hold at the other. The anonymous ceiling,
 at the main installation together. Live for every registration with more than one deployment. What makes it real: a caller that can reach
 both addresses, as a client of the internet usually can, and spreads its requests over them.
 
-### H-2513 · A Bastion that cannot reach the main installation serves a repository disabled meanwhile until its grace ends
+### H-2520 · A Bastion that cannot reach the main installation serves a repository disabled meanwhile until its grace ends
 
 Component: the Bastion's answers and cache entries (R-BAS-012, R-BAS-027) and the `grants` entry of `repository.disabled` (R-BAS-015).
 Subject: what a replica keeps of a repository disabled while the replica cannot poll the feed. Live while it is cut off. The disable
