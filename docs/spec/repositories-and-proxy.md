@@ -3156,7 +3156,12 @@ PostgreSQL advisory lock. The protocol:
 - **Detached fetch.** The leader's fetch runs detached from its initiating client: a client that
   disconnects does not abort a fetch others wait for. The leader's own client MAY receive the body
   while it is fetched, under the withheld-tail rule of R-REPO-041; followers and waiters are served
-  from the stored entry.
+  from the stored entry. Until the fetch holds its slot of R-REPO-040, it is given up when the last request that waits for it
+  has lost its client: it sends nothing, gives its upstream request back (R-LIM-022), and a request that joins it after that
+  fetches for itself. A request that serves its stale copy at the refresh timeout (R-REPO-027) still counts as waiting. So the
+  fetches that wait for a slot are bounded by the clients that wait, which `server.max_in_flight` and the memory guard bound,
+  and the fetches that outlive their clients by the slots; a caller that leaves at once, from however many addresses, leaves
+  nothing queued behind it.
 - **Shutdown and drain** (Q-REPO-7). From `SIGTERM` on, a replica leads no new cross-replica
   flight.
   - A request on a draining replica joins a flight that another replica holds, as a waiter (steps 4

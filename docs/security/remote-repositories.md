@@ -166,7 +166,12 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
   spool, a rate limit) is carried apart (`flightResult.own`): a client that joined such a flight finds the result empty and fetches for itself,
   at most three rounds, then outside any flight (`collapse`, `fetchDirect`).
 - **Cancellation.** The fetch runs detached from the client that started it: a client that goes away stops receiving and does not stop a fetch
-  others wait for (`detached`). Fetches still running 5 s before the shutdown deadline are cancelled and their flights released with `failed`,
+  others wait for (`detached`). Until it holds its slot, a fetch whose last waiter lost its client gives its place up, sends nothing and
+  gives its upstream request back (`flight.leave`, `commit`): the fetches that queue are bounded by the clients that wait, which
+  `max_in_flight` and the memory guard bound, so callers from many addresses that leave at once leave nothing queued
+  (`TestR_REPO_026_AFetchWhoseClientsLeftBeforeItsSlotGivesItsPlaceUp`: 200 such callers left 200 fetches queued for the 30 s of the
+  queue timeout before, none after). A fetch that holds its slot outlives its clients, bounded by the slots
+  ([H-582](#h-582--one-remote-repository-can-hold-every-fetch-slot-of-a-replica)). Fetches still running 5 s before the shutdown deadline are cancelled and their flights released with `failed`,
   so waiters on other replicas take over (`Quiesce`); a draining replica leads no new cross-replica flight (`Drain`).
 - **A panic.** The flight runs on a goroutine of its own, outside the recovery of the handler. A panic of the format's code under it
   (`Discover`, `AcceptResponse`, `PrepareFill`, `OnFill`, a document hook) on what a hostile upstream or package sent ends the flight with

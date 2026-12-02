@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -73,6 +74,63 @@ type flight struct {
 	done   chan struct{}
 	joined atomic.Int64
 	res    flightResult
+
+	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
+	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
+	// server.max_in_flight and the memory guard. Once it holds its slot it runs to its end, bounded by the slots (R-REPO-040).
+	mu        sync.Mutex
+	waiting   int                     // the requests that wait and whose client is still there
+	committed bool                    // the fetch holds its slot
+	abandoned bool                    // the last waiter left before the fetch held its slot
+	cancel    context.CancelCauseFunc // the fetch's context, set by runFlight
+}
+
+// errAbandoned ends a fetch whose every waiter left before it held its slot: an outcome of the flight's own, so a request that
+// joins it late finds it empty and fetches for itself.
+var errAbandoned = errors.New("proxy: every request that waited for the fetch has gone")
+
+// enter counts a request that waits for the flight.
+func (fl *flight) enter() {
+	fl.mu.Lock()
+	fl.waiting++
+	fl.mu.Unlock()
+}
+
+// leave is a waiter whose client has gone: the last one cancels a fetch that does not hold its slot yet.
+func (fl *flight) leave() {
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	if fl.waiting--; fl.waiting > 0 || fl.committed {
+		return
+	}
+	fl.abandoned = true
+	if fl.cancel != nil {
+		fl.cancel(errAbandoned)
+	}
+}
+
+// bind gives the fetch a context the last waiter's leaving cancels; a flight its waiters left before it began is cancelled at once.
+func (fl *flight) bind(ctx context.Context) (context.Context, context.CancelCauseFunc) {
+	c, cancel := context.WithCancelCause(ctx)
+	fl.mu.Lock()
+	fl.cancel = cancel
+	if fl.abandoned {
+		cancel(errAbandoned)
+	}
+	fl.mu.Unlock()
+	return c, cancel
+}
+
+// commit records that the fetch holds its slot, from which on it outlives its clients. It reports false when the fetch was
+// abandoned before: the caller gives the slot back and sends nothing.
+func (fl *flight) commit() bool {
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	if fl.abandoned {
+		return false
+	}
+	fl.committed = true
+	return true
 }
 
 // reqState is what a request carries through the collapsing protocol.
@@ -158,6 +216,17 @@ func (e *Engine) await(ctx context.Context, fl *flight, deadline time.Time) wait
 	}
 }
 
+// awaitOrLeave is await for a request that entered the flight: a request whose client has gone leaves it (R-REPO-026). A request
+// whose refresh timeout ended serves its stale copy and stays counted: the fetch refreshes an entry the cache holds, which no caller
+// multiplies by inventing names.
+func (e *Engine) awaitOrLeave(ctx context.Context, fl *flight, deadline time.Time) waitEnd {
+	end := e.await(ctx, fl, deadline)
+	if end == endGone {
+		fl.leave()
+	}
+	return end
+}
+
 // collapse is steps 2 to 6 of R-REPO-026 for a request that has found nothing it can
 // serve: it joins the flight of the replica, or leads one. It returns when the
 // flight has ended and its result is the request's answer, or earlier when the
@@ -171,9 +240,10 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 	}
 	for round := 0; ; round++ {
 		fl, leader := e.joinOrLead(key)
+		fl.enter()
 		if leader {
 			panics.Go(e.log, "a remote's fetch", func() { e.runFlight(ctx, f, key, fl, rq, st) }, nil)
-			end := e.await(ctx, fl, deadline)
+			end := e.awaitOrLeave(ctx, fl, deadline)
 			if end == endDone {
 				return fl.res, end
 			}
@@ -181,7 +251,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		}
 		st.collapsed = true
 		fl.joined.Add(1)
-		if end := e.await(ctx, fl, deadline); end != endDone {
+		if end := e.awaitOrLeave(ctx, fl, deadline); end != endDone {
 			return flightResult{}, end
 		}
 		if fl.res.usable() {
@@ -269,10 +339,16 @@ func (e *Engine) detached(ctx context.Context) (context.Context, context.CancelF
 // format's code included, ends the flight with the internal error every waiter answers, as a handler's panic would (R-ARCH-028);
 // the flight is released all the same.
 func (e *Engine) runFlight(reqCtx context.Context, f cluster.FlightKey, key string, fl *flight, rq Request, st *reqState) {
-	ctx, cancel := e.detached(reqCtx)
+	dctx, cancel := e.detached(reqCtx)
 	defer cancel()
+	ctx, abandon := fl.bind(dctx)
+	defer abandon(nil)
 	defer e.endFlight(key, fl)
 	fl.res = e.contained(func() flightResult { return e.quiesced(e.lead(ctx, f, rq, st, fl)) })
+	if errors.Is(context.Cause(ctx), errAbandoned) && dctx.Err() == nil {
+		// Every waiter left before the fetch held its slot: nothing was sent, and whatever step saw the cancellation answers nobody.
+		fl.res = flightResult{own: errAbandoned}
+	}
 }
 
 // lead is the cross-replica part of the protocol (R-REPO-026 steps 3 to 6): it

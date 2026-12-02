@@ -165,11 +165,17 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		var hold *slotHold
 		var err error
 		if ctx, hold, err = e.acquireSlot(ctx, rq, f.fl); err != nil {
-			f.admitted.NotSent(ctx) // the queue timed out: nothing was sent (R-LIM-022)
+			// The queue timed out, or every waiter left (R-REPO-026): nothing was sent (R-LIM-022).
+			f.admitted.NotSent(context.WithoutCancel(ctx))
 			return resultOf(err)
 		}
 		defer hold.release()
 		f.hold, f.wait, f.hasWait = hold, hold.wait, true
+	}
+	if !f.fl.commit() {
+		// Every waiter left while the slot was taken: the fetch gives it back unused.
+		f.admitted.NotSent(context.WithoutCancel(ctx))
+		return flightResult{own: errAbandoned}
 	}
 	res := f.inSlot(ctx)
 	if rq.background() && errors.Is(context.Cause(ctx), ErrPreempted) && !res.stored && res.doc == nil && !res.negative {
