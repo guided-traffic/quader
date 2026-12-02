@@ -1136,6 +1136,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
       and the sanitized prose is kept in the renderings' cache. The builder found the changelog's converter quadratic as
       well (71 s of a publish request at 48,000 categories, now 71 ms). Integration areas `ansiblelocal`, `ansibleremote`,
       `ansiblevirtual` run on the merged tree.
+    - 6, a panic in a format's code while a remote fetched ended the replica: every goroutine of a request's path starts
+      through `internal/panics`, which makes the panic that work's failure, logged with its stack; an architecture rule fails a
+      bare `go` statement in the trees that serve requests (fifteen replica-long loops allowed by name, each with a reason).
+    - 10, the Ansible remote's role lookup answered every role the upstream sent: each role is decided by its package, as a
+      search hit is, and the count names the roles kept.
+    - 9, a credential in a request body followed a 307/308: the Ansible sign-on exchange and the login's code exchange follow
+      no redirect; without the repair a login actually completed from a foreign host's answer.
+    - 20, an https import source could name a file on an extra host over plain http: refused, as a remote refuses it.
+    - Beside them: `TestR_STOR_113` failed once in 62 runs because its "flipped checksum" set a fixed letter that the random
+      token sometimes already ended in; the case now always changes the letter. On the merged tree: the gates and the
+      integration areas `ansibleremote`, `importer`, `login`, `proxy`.
+    - The session's sign-in ended at 23:40 and two builders with it; work went on at 04:55.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
