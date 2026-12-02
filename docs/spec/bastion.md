@@ -6492,7 +6492,9 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
   (R-BAS-131) narrows what the pages show of it as before. A repository whose files the catalogue shows by path (a format whose
   pattern subject is the path) and whose root the anonymous caller may not list is unlisted and left out: no page, sitemap entry,
   folder or file names it ([formats/generic.md](formats/generic.md) R-GENERIC-018, Q-GENERIC-18; the builder asks the root's listing,
-  one entry, and keeps no rule of its own).
+  one entry, and keeps no rule of its own). A disabled repository is left out as well, though the management API still lists it
+  (R-REPO-004): the feed's `grants` entry of its disable makes the Bastion refuse it, and the rounds that entry runs (R-BAS-112) read the
+  public set of the build the disable started, which hides its page, its set-up, its files and every package only it holds.
 - **The change list.** Every entry names a document path (R-BAS-103), its `sha256` and `size`, or `deleted`, and a `seq` above the cursor and
   above the entry before it; `cursor` is the last `seq` answered, `more` says the limit cut the answer, and `reset` that the cursor is no
   longer valid (the catalogue was rebuilt, a restore reset it): the Bastion reads the list again from 0 and keeps serving what it holds
@@ -7078,7 +7080,8 @@ Acceptance criteria:
 
 - Unit: `TestR_BAS_131_TheReaderHidesTheRepositoryIndexes` ([project_view_test.go](../../internal/bastion/catalogue/project_view_test.go)).
 - Unit: `TestR_BAS_112_TheFeedHooksHideAndResyncWithoutWaitingForThePoll` (with a poll of an hour: a `grants` entry hides a package whose
-  repository fell out of the public set, a `content` entry brings a withdrawal), `TestR_BAS_112_DocsOffHidesTheDocumentationAtOnce`; the
+  repository fell out of the public set, a `content` entry brings a withdrawal), `TestR_BAS_112_DocsOffHidesTheDocumentationAtOnce`,
+  `TestR_BAS_112_ADisabledRepositoryLeavesThePublicSet` ([builder_test.go](../../internal/bastionmain/catalogue/builder_test.go)); the
   switch `gui` off in `TestR_BAS_111_AStoredStateIsServedAfterARestartWithItsAge` (off at once, the state record and every document
   deleted). Milliseconds.
 - Integration: the end of `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`: a project lowered to private is gone

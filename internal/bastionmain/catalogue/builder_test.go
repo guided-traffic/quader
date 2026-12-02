@@ -53,6 +53,8 @@ type fakeAPI struct {
 	described map[string]int
 	// unlisted makes the generic repository unlisted: the anonymous caller lists nothing of it (R-GENERIC-018).
 	unlisted bool
+	// disabled marks the npm repository disabled, as the management API still lists it (R-REPO-004).
+	disabled bool
 }
 
 func newFake() *fakeAPI {
@@ -111,7 +113,8 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		return `{"items":[{"key":"acme","displayName":"Acme platform","description":"See ` + mainOrigin + `/ui/en/projects/acme",
 			"owners":["user:alice"],"visibility":"public","members":3}],"nextCursor":null}`, true
 	case "/api/v1/projects/acme/repositories":
-		return `{"items":[{"key":"npm-local","format":"npm","class":"local","visibility":{"artifacts":"public","wiki":"public"}},
+		return `{"items":[{"key":"npm-local","format":"npm","class":"local","disabled":` + strconv.FormatBool(f.disabled) + `,
+			"visibility":{"artifacts":"public","wiki":"public"}},
 			{"key":"files","format":"generic","class":"local","visibility":{"artifacts":"public","wiki":"private"}}]}`, true
 	case "/api/v1/packages":
 		if f.gone {
@@ -264,6 +267,29 @@ func TestR_GENERIC_018_TheCatalogueLeavesAnUnlistedRepositoryOut(t *testing.T) {
 	}
 	if api.reads["/api/v1/projects/acme/repositories/files/items"] != 0 {
 		t.Error("the builder read an item of the unlisted repository")
+	}
+}
+
+// TestR_BAS_112_ADisabledRepositoryLeavesThePublicSet: the management API keeps listing a disabled repository (R-REPO-004), and the
+// builder leaves it out of the public set, so the Bastion's round after the feed's grants entry, the same entry that makes it refuse
+// the repository, hides its page and set-up and the packages only it holds. The generic repository beside it stays.
+func TestR_BAS_112_ADisabledRepositoryLeavesThePublicSet(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = catalogue.Facts{Content: "f1"}
+	b := builder(store, api)
+	run(t, b, reg(true, true))
+	api.set(func(f *fakeAPI) { f.disabled = true })
+	if rep := run(t, b, reg(true, true)); len(rep.Built) != 1 || rep.Failed != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	pub, err := store.Public(context.Background(), regID)
+	if err != nil || len(pub.Repositories) != 1 || pub.Repositories[0].Name != "acme/files" {
+		t.Fatalf("the public set: %+v %v", pub, err)
+	}
+	for p := range store.Raw(regID) {
+		if strings.HasPrefix(p, "setup/acme/npm-local") {
+			t.Errorf("the catalogue holds %s of the disabled repository", p)
+		}
 	}
 }
 

@@ -377,11 +377,15 @@ func (r *run) publicSet(ctx context.Context) (iface.CataloguePublic, []repo, err
 				Format      string `json:"format"`
 				Class       string `json:"class"`
 				Description string `json:"description"`
+				Disabled    bool   `json:"disabled"`
 				Visibility  *struct {
 					Wiki string `json:"wiki"`
 				} `json:"visibility"`
 			}
-			if json.Unmarshal(raw, &rr) != nil || rr.Key == "" {
+			if json.Unmarshal(raw, &rr) != nil || rr.Key == "" || rr.Disabled {
+				// A disabled repository serves no client (R-REPO-004), and the Bastion refuses it from the feed's grants entry
+				// on: the public set leaves it out, so the round that entry runs hides its page, its set-up, its files and every
+				// package that only it holds (R-BAS-112).
 				continue
 			}
 			x := repo{project: p.Key, key: rr.Key, format: rr.Format, class: rr.Class}
