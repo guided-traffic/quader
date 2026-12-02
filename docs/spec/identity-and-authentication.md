@@ -806,7 +806,8 @@ notes.
 
 **Effect on tokens.** Group changes at the IdP reach Quader only at the user's next login, or
 through SCIM (R-AUTH-039). Tokens evaluate group memberships at use time, so a PAT gains or
-loses group rights with that next sync. See H-16.
+loses group rights with that next sync. See H-16. A provider removed from the configuration can sync no more, so `quader migrate`
+deletes its `oidc:<providerId>` memberships (R-AUTH-009).
 
 Configuration:
 
@@ -878,6 +879,19 @@ Priority: **MVP** · Covers: AUTHN-007, AUTHN-037
   `/ui/login?auto_sign_in=false` is reachable whenever the break-glass account is enabled
   (R-AUTH-014); the parameter also waives `auto_redirect` for that visit (Q-UI-125).
 
+**A provider removed from `auth.oidc.providers`** ends what it created, as a disabled break-glass account ends its sessions
+(R-AUTH-014) and a CI issuer removed from `ci.issuers` revokes its tokens ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-001, R-CI-017):
+
+| What | When | Recorded |
+|---|---|---|
+| Its sessions are refused | at once, by every replica that does not list the provider | — |
+| Its sessions end and are withdrawn (Q-AUTHZ-262) | `quader migrate` with that configuration | `auth.session.ended`, reason `revoked`, `provider`, actor `system:configuration` |
+| The memberships its group synchronization wrote (`oidc:<provider>`, R-AUTH-008) are deleted | the same transaction | one `user.groups.synced` per member, with the journal entry of a synchronization's removal |
+
+Linked identities and pending links stay, so a provider added back links its users again; their groups follow at the next login.
+A replica only refuses and never ends: during a rolling update that adds a provider, a replica of the older configuration must not
+end the newer one's sessions. The migration runs once per configuration, before the replicas roll.
+
 Configuration:
 
 ```yaml
@@ -889,6 +903,9 @@ auth:
 Acceptance criteria:
 
 - With two providers, the login page shows two buttons in configuration order.
+- After a provider is removed, its session cookie answers `401 session_expired` on a replica without it, and after `quader migrate`
+  its sessions have ended and its synchronized memberships are gone; manual memberships and those of listed providers stay
+  (`TestR_AUTH_009_ARemovedProviderEndsItsSessionsAndSynchronizedMemberships`).
 - With one provider and the default setting, opening `/ui/login` lands at the IdP without a
   click.
 
@@ -3821,7 +3838,7 @@ or authorization codes.
 |---|---|---|
 | `auth.login.succeeded`, `auth.login.failed` | R-AUTH-006, R-AUTH-007; reasons from those pages | yes |
 | `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-break-glass-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username | yes |
-| `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled) | R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
+| `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled, provider removed) | R-AUTH-009, R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
 | `auth.csrf_failed` | R-AUTH-012 | yes, at most one per session and minute on each replica; a log-volume bound, not a count |
 | `auth.credential.rejected` | R-AUTH-001 for malformed or unknown credentials | log stream and metric only, because of volume |
 | `auth.registry_token.denied` | the OCI token service (P1, [formats/oci.md](formats/oci.md) R-OCI-034) for a token request the stage refused with 401: `reason` (`invalid_token`, `credentials_required`, `principal_disabled`), `credential` (`basic`, `bearer`, `form`, `none`, `unreadable`); the endpoint in the event's column | yes, asynchronous, deduplicated per client address, endpoint, reason and credential within `audit.token_rejection_dedup_window` (Q-OCI-53); no event per issued registry token |

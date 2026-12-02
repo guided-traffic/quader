@@ -96,6 +96,11 @@ lock or a rotation reaches every replica.
   only if the row says so (Q-AUTH-13).
 - **Ends** (`Logout`, `EndForPrincipal`, `EndBreakGlass`, `EndAll`): the end and its change message of the area `auth` commit
   together, so every replica drops the session within the revocation bound whatever Valkey does.
+- **A removed login provider** (R-AUTH-009): a replica that does not list the provider refuses its sessions (`unlisted` in
+  [store.go](../../internal/auth/session/store.go)); `quader migrate` ends and withdraws them and deletes the provider's
+  `oidc:<provider>` memberships in one transaction with the change of the area `auth` (`endRemovedLoginProviders` in
+  [migrate_declared.go](../../internal/app/migrate_declared.go)). Its personal tokens lose those groups' rights with it. A replica
+  refuses but never ends, so the older replicas of a rolling update that adds a provider cannot end its sessions.
 - **The cookie of an ended session** ([stage.go](../../internal/auth/stage.go), `endedSessionAnswer`, Q-AUTH-410 to Q-AUTH-414):
   the browser keeps the `HttpOnly` cookie after a session ends without a sign-out, and every route that accepts it answers
   `401 session_expired`, never as a request without a credential. Only `GET`/`HEAD /api/v1/auth/whoami`, which the UI asks at

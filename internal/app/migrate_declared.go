@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -30,7 +31,7 @@ import (
 // the runner's one connection: the change log writes the authz change in the
 // transaction, so every running replica rebuilds its grant index from the poll
 // (R-AUTHZ-028, no Valkey needed); the audit writer records the events with the
-// actor system:configuration in the same transaction. Then the CI issuers, the trust anchors, the Bastion registrations of
+// actor system:configuration in the same transaction. Then the end of what a removed login provider created, the CI issuers, the trust anchors, the Bastion registrations of
 // bastions.declared (R-BAS-127) and the project upstream with its accounts.
 //
 // instance is the Job's pod name, stored as the replica of the audit events.
@@ -56,6 +57,9 @@ func DeclaredState(cfg *config.Config, instance string, log *slog.Logger) func(c
 		}
 		log.Info("role bindings of the configuration applied", "declared", len(cfg.Authz.RoleBindings),
 			"bound", out.Bound, "taken_over", out.Adopted, "unbound", out.Unbound, "groups_created", out.GroupsCreated)
+		if err := endRemovedLoginProviders(ctx, s, changes, recorder, cfg, log); err != nil {
+			return err
+		}
 		if err := applyDeclaredCIIssuers(ctx, s, changes, recorder, cfg, log); err != nil {
 			return err
 		}
@@ -166,6 +170,35 @@ func configuredAccounts(cfg *config.Config) repository.ConfiguredAccounts {
 		}
 	}
 	return out
+}
+
+// endRemovedLoginProviders ends what a login provider that auth.oidc.providers no longer lists created, in one transaction of the
+// migration session (R-AUTH-009): its sessions end and are withdrawn, and the memberships its group synchronization wrote are
+// deleted, each with its event and the change of the area auth, as a CI issuer removed from ci.issuers revokes its tokens. The
+// migration is the one writer, so replicas of two releases during a rolling update never end the sessions of a provider the newer
+// one adds; a replica refuses a session of a provider it does not list (session.Options.Providers). It runs always, also with no
+// provider: then every provider's sessions and memberships end.
+func endRemovedLoginProviders(ctx context.Context, s *postgres.MigrationSession, changes *cluster.Changes, recorder audit.Recorder, cfg *config.Config, log *slog.Logger) error {
+	configured := slices.Sorted(maps.Keys(cfg.Auth.OIDC.Providers))
+	actor := authz.ConfigurationActor()
+	var sessions map[string]int
+	var memberships int
+	err := s.InTx(ctx, func(tx meta.Tx) error {
+		var err error
+		if sessions, err = session.EndRemovedProviders(ctx, tx, changes, recorder, actor, configured); err != nil {
+			return err
+		}
+		memberships, err = principal.RemoveMembershipsOfRemovedProviders(ctx, tx, changes, recorder, actor, configured)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("auth.oidc.providers: ending what a removed provider created: %w", err)
+	}
+	if len(sessions) > 0 || memberships > 0 {
+		log.Info("the sessions and synchronized memberships of login providers the configuration no longer lists ended",
+			"sessions", sessions, "memberships", memberships)
+	}
+	return nil
 }
 
 // applyDeclaredCIIssuers applies ci.issuers in one transaction of the migration session (R-CI-001,

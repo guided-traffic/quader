@@ -176,6 +176,20 @@ UPDATE ui_session SET withdrawn_at = now()
  WHERE auth_method = 'break_glass' AND ended_at IS NOT NULL AND withdrawn_at IS NULL
 RETURNING id::text AS id;
 
+-- name: EndSessionsOfRemovedProviders :many
+-- Every open session of a login provider the configuration no longer lists ends with a reason that withdraws it, as the sessions of a
+-- disabled break-glass account do (R-AUTH-003, quader migrate); WithdrawEndedSessionsOfRemovedProviders then marks the ones that had
+-- ended already (Q-AUTHZ-262).
+UPDATE ui_session SET ended_at = now(), end_reason = 'revoked', withdrawn_at = now()
+ WHERE auth_method = 'oidc' AND ended_at IS NULL AND NOT (provider_id = ANY(sqlc.arg(providers)::text[]))
+RETURNING id::text AS id, encode(secret_sha256, 'hex')::text AS secret_sha256_hex, provider_id::text AS provider_id;
+
+-- name: WithdrawEndedSessionsOfRemovedProviders :many
+-- The second statement of the end of a removed provider's sessions, in the same transaction after the first (Q-AUTHZ-262).
+UPDATE ui_session SET withdrawn_at = now()
+ WHERE auth_method = 'oidc' AND ended_at IS NOT NULL AND withdrawn_at IS NULL AND NOT (provider_id = ANY(sqlc.arg(providers)::text[]))
+RETURNING id::text AS id, provider_id::text AS provider_id;
+
 -- name: ListLiveSessionsOfPrincipal :many
 -- The session list of R-AUTH-010 (wave 2 API) and of quader admin.
 SELECT id::text AS id, created_at, last_seen_at, coalesce(host(created_addr), '')::text AS created_addr,

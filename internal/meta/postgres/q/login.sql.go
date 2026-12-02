@@ -502,6 +502,41 @@ func (q *Queries) EndSessionsOfPrincipalExcept(ctx context.Context, arg EndSessi
 	return items, nil
 }
 
+const endSessionsOfRemovedProviders = `-- name: EndSessionsOfRemovedProviders :many
+UPDATE ui_session SET ended_at = now(), end_reason = 'revoked', withdrawn_at = now()
+ WHERE auth_method = 'oidc' AND ended_at IS NULL AND NOT (provider_id = ANY($1::text[]))
+RETURNING id::text AS id, encode(secret_sha256, 'hex')::text AS secret_sha256_hex, provider_id::text AS provider_id
+`
+
+type EndSessionsOfRemovedProvidersRow struct {
+	ID              string
+	SecretSha256Hex string
+	ProviderID      string
+}
+
+// Every open session of a login provider the configuration no longer lists ends with a reason that withdraws it, as the sessions of a
+// disabled break-glass account do (R-AUTH-003, quader migrate); WithdrawEndedSessionsOfRemovedProviders then marks the ones that had
+// ended already (Q-AUTHZ-262).
+func (q *Queries) EndSessionsOfRemovedProviders(ctx context.Context, providers []string) ([]EndSessionsOfRemovedProvidersRow, error) {
+	rows, err := q.db.Query(ctx, endSessionsOfRemovedProviders, providers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EndSessionsOfRemovedProvidersRow{}
+	for rows.Next() {
+		var i EndSessionsOfRemovedProvidersRow
+		if err := rows.Scan(&i.ID, &i.SecretSha256Hex, &i.ProviderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getLockout = `-- name: GetLockout :many
 SELECT failures,
        CASE WHEN locked_until > now() THEN extract(epoch FROM locked_until - now()) ELSE 0 END::float8 AS locked_for_s,
@@ -1539,6 +1574,38 @@ func (q *Queries) WithdrawEndedSessionsOfPrincipalExcept(ctx context.Context, ar
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const withdrawEndedSessionsOfRemovedProviders = `-- name: WithdrawEndedSessionsOfRemovedProviders :many
+UPDATE ui_session SET withdrawn_at = now()
+ WHERE auth_method = 'oidc' AND ended_at IS NOT NULL AND withdrawn_at IS NULL AND NOT (provider_id = ANY($1::text[]))
+RETURNING id::text AS id, provider_id::text AS provider_id
+`
+
+type WithdrawEndedSessionsOfRemovedProvidersRow struct {
+	ID         string
+	ProviderID string
+}
+
+// The second statement of the end of a removed provider's sessions, in the same transaction after the first (Q-AUTHZ-262).
+func (q *Queries) WithdrawEndedSessionsOfRemovedProviders(ctx context.Context, providers []string) ([]WithdrawEndedSessionsOfRemovedProvidersRow, error) {
+	rows, err := q.db.Query(ctx, withdrawEndedSessionsOfRemovedProviders, providers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WithdrawEndedSessionsOfRemovedProvidersRow{}
+	for rows.Next() {
+		var i WithdrawEndedSessionsOfRemovedProvidersRow
+		if err := rows.Scan(&i.ID, &i.ProviderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

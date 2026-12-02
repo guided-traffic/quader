@@ -301,7 +301,8 @@ the row alone.
 Last, still under the migration lock and on the same connection, the runner calls `MigrateOptions.Declared` with a
 `MigrationSession` ([migrate_session.go](../../internal/meta/postgres/migrate_session.go)), also when no step was pending:
 `quader migrate` passes `app.DeclaredState`, which applies the role bindings of `authz.role_bindings` in one transaction
-(R-AUTHZ-010, [authorization.md](authorization.md#role-bindings-from-the-configuration)). Its error fails the run with exit
+(R-AUTHZ-010, [authorization.md](authorization.md#role-bindings-from-the-configuration)), then ends the sessions and synchronized
+memberships of a login provider `auth.oidc.providers` no longer lists (R-AUTH-009), then the CI issuers and the rest. Its error fails the run with exit
 status 1; nil skips it.
 
 The run gives `database.backup_role` its grants after the steps (`grantBackupRole`,

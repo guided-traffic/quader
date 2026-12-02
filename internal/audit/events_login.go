@@ -69,14 +69,16 @@ func init() {
 	})
 	// A session ended by someone or something other than its user: an
 	// administrator or quader admin (revoked), the session limit (evicted), a
-	// disabled break-glass account, a password rotation. Idle and absolute expiry
+	// disabled break-glass account, a password rotation, a login provider removed
+	// from the configuration (provider names it). Idle and absolute expiry
 	// and the rotation of a re-authentication are not recorded (R-AUTH-041).
 	Register(EventType{
 		Name: EventAuthSessionEnded, Category: CategoryAuth, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
 			`"reason":{"enum":["revoked","evicted","principal_disabled","password_changed"]},` +
 			`"session_ids":{"type":"array","items":{"type":"string"},"maxItems":1000},"count":{"type":"integer"},` +
-			`"withdrawn_ids":{"type":"array","items":{"type":"string"},"maxItems":1000},"withdrawn_count":{"type":"integer"}},` +
+			`"withdrawn_ids":{"type":"array","items":{"type":"string"},"maxItems":1000},"withdrawn_count":{"type":"integer"},` +
+			`"provider":{"type":"string"}},` +
 			`"required":["reason"],"additionalProperties":false}`,
 	})
 	// At most one per session and minute on each replica (R-AUTH-041).

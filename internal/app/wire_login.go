@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/login"
@@ -29,7 +31,7 @@ func (a *App) wireSessions(_ context.Context, in infra, id identityArea) (sessio
 	store, err := session.New(session.Options{
 		DB: in.db, Changes: in.changes, Fresh: in.changes, Caches: in.caches, Audit: in.rec,
 		Log: a.log, Metrics: a.tele.metrics.Registry(), AuthMetrics: id.metrics,
-		Sessions: cfg.Auth.Sessions, BreakGlass: cfg.Auth.BreakGlass,
+		Sessions: cfg.Auth.Sessions, BreakGlass: cfg.Auth.BreakGlass, Providers: slices.Collect(maps.Keys(cfg.Auth.OIDC.Providers)),
 		RevocationBound: cfg.Auth.RevocationBound, CacheTTL: cfg.Auth.Tokens.CacheTTL,
 		Origin: requestOrigin, Source: eventSource,
 	})

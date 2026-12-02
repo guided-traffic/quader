@@ -19,12 +19,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -65,14 +67,16 @@ func randHex(n int) string {
 
 // env is one test's database, CA, provider and edge.
 type env struct {
-	t     *testing.T
-	cfg   config.Database
-	admin *pgx.Conn
-	ca    *tlstest.CA
-	caPEM string
-	idp   *fakeIDP
-	prov  *fakeProvisioner
-	audit *spy
+	t   *testing.T
+	cfg config.Database
+	// direct is cfg without the pooler, which `quader migrate` needs (removed_provider_test.go).
+	direct config.Database
+	admin  *pgx.Conn
+	ca     *tlstest.CA
+	caPEM  string
+	idp    *fakeIDP
+	prov   *fakeProvisioner
+	audit  *spy
 
 	// realAPI mounts the management API (internal/api/v1) behind the real
 	// authentication stage on /api/v1/ instead of the two stand-in routes; set it
@@ -136,10 +140,11 @@ func newEnv(t *testing.T) *env {
 	}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
+	direct := cfg
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)
 	}
-	e := &env{t: t, cfg: cfg, admin: connect(t, name), ca: tlstest.NewCA(t, "login-it"), audit: &spy{}}
+	e := &env{t: t, cfg: cfg, direct: direct, admin: connect(t, name), ca: tlstest.NewCA(t, "login-it"), audit: &spy{}}
 	e.caPEM = e.ca.WriteCA(t, dir, "ca.crt")
 	e.secretFile = filepath.Join(dir, "client-secret")
 	writeFile(t, e.secretFile, "s3cret-one\n")
@@ -276,6 +281,7 @@ func (e *env) newReplica(name string, auth config.Auth, wait bool) *replica {
 	store, err := session.New(session.Options{
 		DB: db, Changes: changes, Fresh: changes, Caches: caches, Audit: e.audit, Log: quiet, Metrics: reg, AuthMetrics: authMetrics,
 		Sessions: auth.Sessions, BreakGlass: auth.BreakGlass, Origin: origin, Source: source,
+		Providers: slices.Collect(maps.Keys(auth.OIDC.Providers)),
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os/signal"
 	"os/user"
+	"slices"
 	"syscall"
 	"time"
 
@@ -74,6 +76,7 @@ func openAdmin(ctx context.Context, c *commonFlags, s streams, args []string) (*
 	}
 	store, err := session.New(session.Options{
 		DB: db, Changes: changes, Audit: recorder, Log: log, Sessions: cfg.Auth.Sessions, BreakGlass: cfg.Auth.BreakGlass,
+		Providers:       slices.Collect(maps.Keys(cfg.Auth.OIDC.Providers)),
 		RevocationBound: cfg.Auth.RevocationBound, CacheTTL: cfg.Auth.Tokens.CacheTTL,
 	})
 	if err != nil {

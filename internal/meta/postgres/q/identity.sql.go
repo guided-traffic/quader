@@ -455,6 +455,52 @@ func (q *Queries) IdentityDeleteIdentitiesOfUser(ctx context.Context, userID str
 	return count, err
 }
 
+const identityDeleteMembershipsOfRemovedProviders = `-- name: IdentityDeleteMembershipsOfRemovedProviders :many
+WITH d AS (
+    DELETE FROM group_membership
+     WHERE source LIKE 'oidc:%' AND NOT (substr(source, 6) = ANY($1::text[]))
+    RETURNING group_id, member_id, source)
+SELECT d.member_id::text AS member_id, u.name AS member_name, d.group_id::text AS group_id, g.name AS group_name, d.source
+  FROM d JOIN principal g ON g.id = d.group_id JOIN principal u ON u.id = d.member_id
+ ORDER BY u.name, g.name
+`
+
+type IdentityDeleteMembershipsOfRemovedProvidersRow struct {
+	MemberID   string
+	MemberName string
+	GroupID    string
+	GroupName  string
+	Source     string
+}
+
+// The memberships a group synchronization wrote for a login provider the configuration no longer lists (R-AUTH-008, quader migrate):
+// no login can synchronize them again, so they end with the provider. Memberships of the other sources are never touched.
+func (q *Queries) IdentityDeleteMembershipsOfRemovedProviders(ctx context.Context, providers []string) ([]IdentityDeleteMembershipsOfRemovedProvidersRow, error) {
+	rows, err := q.db.Query(ctx, identityDeleteMembershipsOfRemovedProviders, providers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityDeleteMembershipsOfRemovedProvidersRow{}
+	for rows.Next() {
+		var i IdentityDeleteMembershipsOfRemovedProvidersRow
+		if err := rows.Scan(
+			&i.MemberID,
+			&i.MemberName,
+			&i.GroupID,
+			&i.GroupName,
+			&i.Source,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityDeleteOIDCMemberships = `-- name: IdentityDeleteOIDCMemberships :many
 DELETE FROM group_membership
  WHERE group_id = $1::text::uuid AND source LIKE 'oidc:%'

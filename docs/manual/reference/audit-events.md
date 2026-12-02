@@ -26,7 +26,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `auth.login.succeeded` | after the request | `issuer`, `method`, `provider`, `purpose`, `session_id` |
 | `auth.logout` | after the request | `rp_initiated`, `session_id` |
 | `auth.registry_token.denied` | after the request | `count`, `credential`, `reason`, `repeat_of` |
-| `auth.session.ended` | with the change | `count`, `reason`, `session_ids`, `withdrawn_count`, `withdrawn_ids` |
+| `auth.session.ended` | with the change | `count`, `provider`, `reason`, `session_ids`, `withdrawn_count`, `withdrawn_ids` |
 | `ci.exchange.denied` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
 | `ci.exchange.repeated` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
 | `ci.exchange.replayed` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |

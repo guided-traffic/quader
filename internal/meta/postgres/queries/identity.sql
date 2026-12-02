@@ -343,6 +343,17 @@ SELECT p.id::text AS group_id, p.name AS group_name
  WHERE m.member_id = sqlc.arg(member_id)::text::uuid AND m.source = sqlc.arg(source)::text
  ORDER BY p.name;
 
+-- name: IdentityDeleteMembershipsOfRemovedProviders :many
+-- The memberships a group synchronization wrote for a login provider the configuration no longer lists (R-AUTH-008, quader migrate):
+-- no login can synchronize them again, so they end with the provider. Memberships of the other sources are never touched.
+WITH d AS (
+    DELETE FROM group_membership
+     WHERE source LIKE 'oidc:%' AND NOT (substr(source, 6) = ANY(sqlc.arg(providers)::text[]))
+    RETURNING group_id, member_id, source)
+SELECT d.member_id::text AS member_id, u.name AS member_name, d.group_id::text AS group_id, g.name AS group_name, d.source
+  FROM d JOIN principal g ON g.id = d.group_id JOIN principal u ON u.id = d.member_id
+ ORDER BY u.name, g.name;
+
 -- name: IdentityGroupsByName :many
 SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name = ANY(sqlc.arg(names)::text[]) AND NOT g.sync_detached;

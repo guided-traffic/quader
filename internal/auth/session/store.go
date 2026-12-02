@@ -68,6 +68,9 @@ type Options struct {
 
 	Sessions   config.AuthSessions
 	BreakGlass config.AuthBreakGlass
+	// Providers are the IDs of auth.oidc.providers: a session of a login provider the replica does not list is refused
+	// (R-AUTH-009); quader migrate ends it.
+	Providers []string
 	// RevocationBound is auth.revocation_bound and CacheTTL auth.tokens.cache_ttl
 	// of the identity area; zero takes the defaults above.
 	RevocationBound time.Duration
@@ -101,6 +104,15 @@ type Store struct {
 
 	cmu      sync.Mutex
 	csrfLast map[string]time.Time // auth.csrf_failed de-duplication per session, per replica
+
+	providers map[string]bool // Options.Providers
+}
+
+// unlisted reports whether the session came from a login provider this replica does not list (R-AUTH-009). Such a session is refused
+// and not ended: during a rolling update that adds a provider, a replica of the older configuration must not end the sessions of
+// the newer one; quader migrate ends the sessions of a removed provider.
+func (s *Store) unlisted(e *entry) bool {
+	return e.authMethod == MethodOIDC && !s.providers[e.providerID]
 }
 
 var _ Validator = (*Store)(nil)
@@ -130,7 +142,13 @@ func New(o Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{o: o, log: log.With("component", "session"), m: m, flights: map[string]*flight{}, csrfLast: map[string]time.Time{}}
+	s := &Store{
+		o: o, log: log.With("component", "session"), m: m, flights: map[string]*flight{}, csrfLast: map[string]time.Time{},
+		providers: make(map[string]bool, len(o.Providers)),
+	}
+	for _, p := range o.Providers {
+		s.providers[p] = true
+	}
 	if o.Caches != nil {
 		s.cache = registerCache(o.Caches, o.CacheTTL, o.MaxCacheEntries)
 	}
@@ -234,6 +252,9 @@ func (s *Store) Validate(ctx context.Context, cookie string) (Info, error) {
 		}
 		return Info{}, ErrInvalid
 	}
+	if s.unlisted(e) {
+		return Info{}, ErrInvalid
+	}
 	s.touch(ctx, e)
 	return e.info(), nil
 }
@@ -270,7 +291,7 @@ func (s *Store) Peek(ctx context.Context, cookie string) (Info, error) {
 		}
 		e = fresh
 	}
-	if e.breakGlass && !s.o.BreakGlass.Enabled {
+	if (e.breakGlass && !s.o.BreakGlass.Enabled) || s.unlisted(e) {
 		return Info{}, ErrInvalid
 	}
 	return e.info(), nil

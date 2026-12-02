@@ -28,7 +28,7 @@ What to have in mind first:
 |---|---|
 | [session/session.go](../../internal/auth/session/session.go) | The contract: `Info`, `Validator`, `ErrInvalid`, `ErrCSRF`, the auth methods |
 | [session/store.go](../../internal/auth/session/store.go) | `Store`: `Create` (principal row lock and its `status` check, fixation, re-authentication, `max_per_user`), `Validate` (cache and freshness gate, shared lookups that fill under `context.WithoutCancel` with a 10 s timeout so one request's cancellation is not handed to the requests that joined, deadlines from the row, the conditional touch) |
-| [session/end.go](../../internal/auth/session/end.go) | `Logout`, `EndForPrincipal` (on a caller's transaction), `EndPrincipalSessions`, `EndBreakGlass(Tx)`, `EndAll`, `List`, the `auth.session.ended` event |
+| [session/end.go](../../internal/auth/session/end.go) | `Logout`, `EndForPrincipal` (on a caller's transaction), `EndPrincipalSessions`, `EndBreakGlass(Tx)`, `EndAll`, `EndRemovedProviders` (on the migration's transaction, R-AUTH-009), `List`, the `auth.session.ended` event |
 | [session/csrf.go](../../internal/auth/session/csrf.go) | `CheckCSRF`, `SameOrigin`, `NormalizeOrigin`, the `auth.csrf_failed` bound per session and minute |
 | [session/cookie.go](../../internal/auth/session/cookie.go), [ids.go](../../internal/auth/session/ids.go) | The three `__Host-` cookies and their attributes; `NewSecret`, `WellFormed`, `Hash`; `NewID` (UUIDv7) |
 | [session/changes.go](../../internal/auth/session/changes.go) | The cache `auth_sessions` and its `OnChange`; the payloads this package writes into the change area `auth` |

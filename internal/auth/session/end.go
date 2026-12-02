@@ -3,7 +3,9 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -223,6 +225,54 @@ func (s *Store) EndBreakGlassTx(ctx context.Context, tx meta.Tx, reason string, 
 	return ids, s.o.Audit.RecordTx(ctx, tx, endedEvent(actor, reason, "", ended, withdrawn))
 }
 
+// EndRemovedProviders ends every session of a login provider that configured does not list, and withdraws the ended ones of such a
+// provider, in the caller's transaction (R-AUTH-009, Q-AUTHZ-262): the step of quader migrate that applies the configuration, as a
+// disabled break-glass account ends its sessions. The change of the area auth names them, so every replica drops them within the
+// revocation bound; each provider gets one auth.session.ended event. It returns the number of sessions ended per provider.
+func EndRemovedProviders(ctx context.Context, tx meta.Tx, n Notifier, rec audit.Recorder, actor audit.Actor, configured []string) (map[string]int, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, err
+	}
+	if configured == nil {
+		configured = []string{}
+	}
+	rows, err := qs.EndSessionsOfRemovedProviders(ctx, configured)
+	if err != nil {
+		return nil, err
+	}
+	wrows, err := qs.WithdrawEndedSessionsOfRemovedProviders(ctx, configured)
+	if err != nil {
+		return nil, err
+	}
+	ended, withdrawn := map[string][]string{}, map[string][]string{}
+	es := make([]endedSession, 0, len(rows))
+	for _, r := range rows {
+		ended[r.ProviderID] = append(ended[r.ProviderID], r.ID)
+		es = append(es, endedSession{r.ID, r.SecretSha256Hex})
+	}
+	for _, r := range wrows {
+		withdrawn[r.ProviderID] = append(withdrawn[r.ProviderID], r.ID)
+	}
+	if err := notifyEnded(n, tx, es); err != nil {
+		return nil, err
+	}
+	providers := slices.Sorted(maps.Keys(ended))
+	for _, p := range slices.Sorted(maps.Keys(withdrawn)) {
+		if _, ok := ended[p]; !ok {
+			providers = append(providers, p)
+		}
+	}
+	counts := make(map[string]int, len(providers))
+	for _, p := range providers {
+		if err := rec.RecordTx(ctx, tx, endedEventOf(actor, EndRevoked, "", p, ended[p], withdrawn[p])); err != nil {
+			return nil, err
+		}
+		counts[p] = len(ended[p])
+	}
+	return counts, nil
+}
+
 // endStatementRow is what every end statement returns of a session it ended: its ID and the hash of its secret.
 type endStatementRow = struct {
 	ID              string
@@ -332,6 +382,11 @@ func (s *Store) LiveBreakGlassSessions(ctx context.Context) (int64, error) {
 // sessions it withdrew after they had ended (Q-AUTHZ-262). The details name at
 // most 1000 session IDs of each.
 func endedEvent(actor audit.Actor, reason, principalID string, ended, withdrawn []string) audit.Event {
+	return endedEventOf(actor, reason, principalID, "", ended, withdrawn)
+}
+
+// endedEventOf is endedEvent with the login provider whose removal ended the sessions; "" names none.
+func endedEventOf(actor audit.Actor, reason, principalID, provider string, ended, withdrawn []string) audit.Event {
 	firstK := func(ids []string) []string {
 		if len(ids) > 1000 {
 			return ids[:1000]
@@ -341,6 +396,9 @@ func endedEvent(actor audit.Actor, reason, principalID string, ended, withdrawn 
 	d := map[string]any{"reason": reason, "session_ids": firstK(ended), "count": len(ended)}
 	if len(withdrawn) > 0 {
 		d["withdrawn_ids"], d["withdrawn_count"] = firstK(withdrawn), len(withdrawn)
+	}
+	if provider != "" {
+		d["provider"] = provider
 	}
 	details, _ := json.Marshal(d)
 	ev := audit.Event{Type: audit.EventAuthSessionEnded, Actor: actor, Outcome: audit.Success, Details: details}

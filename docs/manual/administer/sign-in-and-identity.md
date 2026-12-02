@@ -88,9 +88,9 @@ updated at every sign-in. A first sign-in resolves in this order:
 For a public issuer Quader refuses to start with `jit` on and `login_requires_groups` empty, since anyone could become a user; there a
 `match_regex` rule starts with a literal namespace such as `acme/`.
 
-A user of the identity provider or created by an administrator who has not signed in for `auth.users.dormancy_period` (90 days) is
-warned in the audit log (`user.dormancy_warning`) and then disabled by the nightly task `user-dormancy`. The tokens stay and answer
-`401 principal_disabled`; the next sign-in through the provider enables the user again. The last administrator is never disabled.
+A user who has not signed in for `auth.users.dormancy_period` (90 days) is warned in the audit log (`user.dormancy_warning`), then
+disabled by the nightly task `user-dormancy`; its tokens answer `401 principal_disabled` until it signs in through the provider again.
+The last administrator is never disabled.
 
 ## Group synchronization
 
@@ -143,14 +143,14 @@ config:
 - Declare a user after that person signed in; it keeps the name when the provider renames it (reason `declared`).
 - **System roles** shows these bindings as **Helm configuration**, without **Unbind**; a removed entry is unbound at the next upgrade,
   never the last administrator while break-glass is disabled.
-- Whoever changes the group at the provider decides who administers Quader. The Job logs `role bindings of the configuration applied`.
+- Whoever changes the group at the provider decides who administers Quader.
 
 ## Sessions
 
 A browser session ends after `auth.sessions.idle_timeout` (1 hour) without a request or `absolute_timeout` (12 hours). Minting
-credentials, changing policies, roles, exposure rules or authentication settings, deleting a repository and changing package owners
-need a sign-in within `recent_auth_window` (1 hour): **Confirm it is you** keeps what you entered. An ended session holds on all
-replicas within `auth.revocation_bound` (2 seconds).
+credentials and other sensitive changes need a sign-in within `recent_auth_window` (1 hour): **Confirm it is you** keeps what you
+entered. An ended session holds on all replicas within `auth.revocation_bound` (2 seconds). A provider removed from
+`auth.oidc.providers` loses its sessions at once and its synchronized memberships at the upgrade's `quader migrate`.
 
 ## The break-glass administrator
 
