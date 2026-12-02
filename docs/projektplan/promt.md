@@ -1282,6 +1282,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   document and `npm.serveRemovedVersions` goes; the gone rule answers 404 only for what is not cached. Dangerous content stays the
   malware gate's and the vulnerability block's. Building. **For the series:** a question whose answer follows from the product's purpose
   or a rule he already gave is not presented; the development agent decides it, records it here and names it in one line.
+  **D12 (H-1223, H-1239), decided by the development agent by that rule, not presented:** a release by hand holds until it is withdrawn,
+  as the malware release survives rescans (R-MAL-021, the owner's Q-MAL-5), and an internal build must not break silently (D11); so a
+  signer's block does not withdraw releases by itself. The block's impact counts the released artifacts of that signer separately, its
+  dialog lists them with "withdraw these releases" offered and not preselected, and the security dashboard gets one installation-wide list
+  of releases (H-1239). The queue's (b) without the preselection. Queued for the next free builder slot; the dialog is shown as a preview.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
