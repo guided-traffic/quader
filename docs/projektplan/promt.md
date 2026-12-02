@@ -1313,6 +1313,19 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   **Found at 21:5x: the annotate fix was not released.** The five plan commits of 20:2x–21:3x went out while its run (46948270847) was
   testing; its Semantic Release answered "The local branch main is behind the remote one". The release workflow has no dispatch, so the
   next code landing releases it; the owner's installation stays on 0.191.2 until then.
+- **D10 and D9 landed, 2026-12-02 about 23:xx** (two commits, pushed with this entry; they carry the annotate fix into the release).
+  D10 (`e739cbee2`, Q-VULN-301): a name is internal for an audit only when a claim of a local repository the audited repository reaches
+  covers it (itself, or a local member of the virtual one); through a remote the public advisories apply; the NuGet page is cached per
+  reach; H-499 closed, H-486 and H-487 narrowed; contract 17 as a revision note of ADR-150. Decided at landing by the development agent: a
+  `global` claim outside a virtual repository leaves that repository's audit with the public advisories (its clients got the public
+  package). D9 (`9b79a9180`, Q-OCI-278): in a local OCI name with a withheld mark a blob is served only while a manifest that is not
+  withheld references it, on `/v2/`, `/files/`, the virtual repository and a mount in the same repository (a second way to the layer the
+  builder found and closed); the set of marked names is a cache refreshed through the new change area `oci_tombstones` (migration 00177);
+  H-607 closed; contract 18 as a second revision note of ADR-150. Gates on the stacked tip: `make test`, build, vet, lint, generate-check,
+  coverage, integration `ocilocal`, `vulnaudit` (and before stacking `vulnflow`, `npm`, `nuget`, `ocivirtual`, `files`, `querybudget`,
+  `oci`). Unrun: D10's changed e2e case `TestVuln_R_VULN_017_NPMAuditBody` (no kind cluster here). **Finding, open:**
+  `TestR_ANS_053_AChangelogOfManyCategoriesConvertsInLinearTime` (`internal/formats/ansible/docgen`) fails as a timing ratio under a load
+  average of about 45 and passes alone.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
