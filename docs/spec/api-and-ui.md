@@ -12818,8 +12818,9 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   The 1,120 px were the damaged copies' 1,084 and the problems' wider least widths of When and Connection (12 and 7 rem against 11
   and 5.5) for the same values.
 - **A table of no group shares by the same rule.** Without a column that `prefer`s the room, where its natural widths do not fit, a table
-  gives its columns their widths by the rule above in the room with the page's scrollbar, its last column the rest; where they fit, the
-  browser shares the room as before. The browser gives each column the same part of what it lacks, so a short value a few px short
+  gives its columns their widths by the rule above in the room it has, its last column the rest; where they fit, the browser shares the
+  room as before. It has no lines to keep: a scrollbar that comes makes it wrap more, which keeps the scrollbar, so it does not count the
+  scrollbar to come (counted, the last column of the users at 1,024 px took 15 px no row used while an origin broke beside it). The browser gives each column the same part of what it lacks, so a short value a few px short
   stayed in two lines beside a column of long text that left room unused (Security audit › Malware at 1,024 px: a file's name 15 px
   short beside its verdict; the audit log at 1,280 px: "Maintenance task started" 8 px short beside the actor), seen once the renders
   kept the scrollbar's room.

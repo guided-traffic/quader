@@ -413,7 +413,7 @@ export class DataTable {
     const least = prefer?.getBoundingClientRect().width ?? 0;
     const leastOf = heads.map((th) => th.getBoundingClientRect().width);
     const stacked = this.stack() && need > region.clientWidth + 0.5;
-    // Without a preferring column, where the natural widths do not fit, the room is shared as a group shares it (R-UI-277): each column
+    // Without a preferring column, where the natural widths do not fit, the room is shared by a group's rule (R-UI-277): each column
     // keeps its least, the columns that lack least for their widest value get it in full first, the rest goes by what they lack. The
     // browser gives every column the same part of what it lacks, so a short value a few px short stayed in two lines beside a column of
     // long text that took nearly all the rest (a file's name beside its verdict at 1,024 px, an action beside its target at 1,280 px).
@@ -421,7 +421,10 @@ export class DataTable {
     if (!prefer && !stacked && heads.length > 1) {
       table.style.inlineSize = 'max-content';
       const columns = leastOf.map((min, i) => ({ min, max: Math.max(min, heads[i]!.getBoundingClientRect().width) }));
-      const room = region.clientWidth - scrollbarToCome(host);
+      // The room it has: a table alone has no lines to keep, and narrower by a scrollbar that comes it only wraps more, which keeps the
+      // scrollbar. Counted with the scrollbar to come, its last column took 15 px no row used while a value beside it broke (the users at
+      // 1,024 px).
+      const room = region.clientWidth;
       if (columns.reduce((a, c) => a + c.max, 0) > room + 0.5) shared = groupWidths([{ columns, room }]);
     }
     // The room the others leave: the table at its widest, each column without a declared width at its value's whole length (its
