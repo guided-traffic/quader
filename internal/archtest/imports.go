@@ -228,6 +228,9 @@ func formatAllowed() []string {
 		"internal/panics",
 		// The bidirectional controls, a leaf: a name a format looks up holds none, as no client's path does (R-ARCH-005).
 		"internal/bidi",
+		// The charge of a request's work memory, a leaf: a format charges the parse of a document to the replica's memory guard before
+		// it starts (R-ARCH-005, Q-ARCH-1080).
+		"internal/workmem",
 	}
 }
 

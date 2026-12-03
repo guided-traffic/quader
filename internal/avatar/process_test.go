@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 func fixture(t *testing.T, name string) []byte {
@@ -471,6 +473,55 @@ func TestR_API_055_BoundsTheImagesDecodedAtOnce(t *testing.T) {
 		p.slots <- struct{}{}
 		if _, err := p.Process(context.Background(), "image/png", pngHeader(100000, 100000)); !errors.Is(err, ErrDimensions) {
 			t.Fatalf("err = %v, want ErrDimensions without waiting for a slot", err)
+		}
+	})
+}
+
+// charger stands in for the request's ticket of the memory guard: it records what is charged and refuses when told to.
+type charger struct {
+	asked    []int64
+	refuse   error
+	released int
+}
+
+func (c *charger) ChargeWork(_ context.Context, n int64) (func(), error) {
+	c.asked = append(c.asked, n)
+	if c.refuse != nil {
+		return nil, c.refuse
+	}
+	return func() { c.released++ }, nil
+}
+
+func TestR_API_055_ChargesTheDecodeToTheMemoryGuard(t *testing.T) {
+	in := encodePNG(t, quadrant(64, 64))
+	// 64 x 64 pixels at 4 bytes and the scaler's buffer of 256 x 64 x 32 bytes.
+	const cost = 64*64*4 + 256*64*32
+	t.Run("R-API-055 the estimate of the header is charged before the decode and given back after it", func(t *testing.T) {
+		c := &charger{}
+		if _, err := proc().Process(workmem.With(t.Context(), c), "image/png", in); err != nil {
+			t.Fatal(err)
+		}
+		if len(c.asked) != 1 || c.asked[0] != cost || c.released != 1 {
+			t.Fatalf("charged %v, released %d times; want [%d] once", c.asked, c.released, cost)
+		}
+	})
+	t.Run("R-API-055 a refused charge is the request's refusal, and the decoding slot is given back", func(t *testing.T) {
+		busy := errors.New("the replica is at the limit of what its memory holds")
+		p := newProcessor(1, time.Minute)
+		if _, err := p.Process(workmem.With(t.Context(), &charger{refuse: busy}), "image/png", in); !errors.Is(err, busy) {
+			t.Fatalf("err = %v, want the charge's refusal", err)
+		}
+		if len(p.slots) != 0 {
+			t.Error("the slot was not given back")
+		}
+	})
+	t.Run("R-API-055 an image refused by its header is charged nothing", func(t *testing.T) {
+		c := &charger{}
+		if _, err := proc().Process(workmem.With(t.Context(), c), "image/png", pngHeader(100000, 100000)); !errors.Is(err, ErrDimensions) {
+			t.Fatalf("err = %v, want ErrDimensions", err)
+		}
+		if len(c.asked) != 0 {
+			t.Fatalf("charged %v", c.asked)
 		}
 	})
 }

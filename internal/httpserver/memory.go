@@ -8,6 +8,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Reasons of a request the in-flight stage refused (quader_http_requests_shed_total).
@@ -30,6 +33,11 @@ const (
 // changes only at a GC cycle, which near the limit comes every few milliseconds.
 const MemorySampleInterval = 50 * time.Millisecond
 
+// WorkWait is how long a charge of a request's own work memory waits for room
+// before the request is refused (Ticket.ChargeWork, Q-ARCH-1080): as long as an
+// avatar waits for a decoding slot.
+const WorkWait = 2 * time.Second
+
 // memoryRecheck is how long a closed gate waits for a GC cycle before it runs
 // one: once the load stops nothing allocates, and the live heap of the last
 // cycle would keep the gate closed until the runtime's forced GC two minutes on.
@@ -48,6 +56,11 @@ const memoryRecheck = time.Second
 //     the high-water mark of the Go memory limit. It bounds a burst that arrives
 //     faster than a GC cycle can show it. A charge grows after the admission only
 //     for readers open together, beyond the one the admission paid for.
+//   - Work: what a request's own work holds beside its download, the parse of
+//     a manifest or the decode of an image, is charged before the work starts
+//     and given back when it ends (Ticket.ChargeWork, Q-ARCH-1080). A charge
+//     that does not fit, or meets a closed heap gate, waits up to WorkWait for
+//     room and then refuses the request as the door does.
 //   - Heap: while the live heap and the goroutine stacks are at the high-water
 //     mark, no request is admitted, until they fall below the low-water mark. It
 //     bounds what the charges do not see, such as a cache that grew after its
@@ -77,6 +90,9 @@ type MemoryGuard struct {
 	kernExtra atomic.Int64 // what the kernel held beyond the charges at the last sample
 	roomMu    sync.Mutex
 	room      chan struct{} // closed when kernel room may have come free
+	workRoom  chan struct{} // closed when room for a work charge may have come free
+	waiting   atomic.Int32  // work charges waiting for room
+	workWait  time.Duration // WorkWait; a test shortens it
 	onSlots   func(slots int)
 	slots     int
 	onChange  func(gate string, closed bool, bytes uint64)
@@ -139,6 +155,7 @@ func NewMemoryGuard(c MemoryGuardConfig) *MemoryGuard {
 		budget: int64(high), perSlot: c.RequestBytes, overhead: c.Overhead,
 		high: uint64(high), low: uint64(MemoryLowWater * float64(c.Limit)),
 		read: c.Read, readHeld: c.Held, onSlots: c.OnSlots, onChange: c.OnChange, onError: c.OnError, collect: runtime.GC, now: time.Now,
+		workWait: WorkWait,
 	}
 	if c.Kernel != nil && c.KernelBudget > 0 {
 		g.readKern = c.Kernel
@@ -221,6 +238,46 @@ func (g *MemoryGuard) chargeKernel() bool {
 	}
 }
 
+// chargeWork adds n to what the admitted requests hold if it fits beside them;
+// own is what the charging request holds already, so a request that is alone
+// on the replica always gets its charge, as at the door.
+func (g *MemoryGuard) chargeWork(n, own int64) bool {
+	for {
+		u := g.used.Load()
+		if u+n > g.avail() && u > own {
+			return false
+		}
+		if g.used.CompareAndSwap(u, u+n) {
+			return true
+		}
+	}
+}
+
+// workRoomCh returns a channel that is closed when a charge is given back, the
+// caches' bytes fall or the heap gate opens.
+func (g *MemoryGuard) workRoomCh() <-chan struct{} {
+	g.roomMu.Lock()
+	defer g.roomMu.Unlock()
+	if g.workRoom == nil {
+		g.workRoom = make(chan struct{})
+	}
+	return g.workRoom
+}
+
+// wakeWork closes the channel workRoomCh handed out, so the work charges that
+// wait for room try again; it costs one atomic read while none waits.
+func (g *MemoryGuard) wakeWork() {
+	if g.waiting.Load() == 0 {
+		return
+	}
+	g.roomMu.Lock()
+	defer g.roomMu.Unlock()
+	if g.workRoom != nil {
+		close(g.workRoom)
+		g.workRoom = nil
+	}
+}
+
 // kernelRoom returns a channel that is closed when a kernel charge is given back
 // or a sample has moved what the kernel holds beyond the charges.
 func (g *MemoryGuard) kernelRoom() <-chan struct{} {
@@ -246,8 +303,10 @@ func (g *MemoryGuard) wakeWriters() {
 // Ticket is what one admitted request holds of the guard.
 type Ticket struct {
 	g        *MemoryGuard
+	onShed   func(reason string) // the chain's count of a refused request
 	mu       sync.Mutex
 	held     int64 // what the request is charged now
+	work     int64 // what the request's own work is charged now (ChargeWork)
 	kern     int64 // what the request is charged of the kernel's share
 	open     int64 // the costs of the readers open now
 	readers  int
@@ -267,6 +326,9 @@ func (t *Ticket) resize() {
 		want = min(want, t.g.perSlot)
 	}
 	t.g.used.Add(want - t.held)
+	if want < t.held {
+		t.g.wakeWork()
+	}
 	t.held = want
 }
 
@@ -310,12 +372,90 @@ func (t *Ticket) Settle(n int64) (undo func()) {
 func (t *Ticket) release() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.g.used.Add(-t.held)
+	t.g.used.Add(-t.held - t.work)
 	kern := t.kern
 	t.g.kernUsed.Add(-kern)
-	t.held, t.kern, t.released = 0, 0, true
+	t.held, t.work, t.kern, t.released = 0, 0, 0, true
+	t.g.wakeWork()
 	if kern > 0 {
 		t.g.wakeWriters()
+	}
+}
+
+// ChargeWork charges n bytes that the request's own work holds beside its
+// download, a parse or a decode, before the work starts (Q-ARCH-1080): the guard
+// sees what the work will hold, so no load passes the replica's limit unseen
+// (Q-ARCH-328). A charge that does not fit beside the admitted requests and the
+// caches, or that meets a closed heap gate, waits for room up to WorkWait; then
+// the request is refused as at the door, 503 server_busy with Retry-After: 1,
+// and counted as shed. release gives the n bytes back once the work's memory is
+// garbage. A nil ticket, a charge of nothing and a request that has ended charge
+// nothing; ctx's error is returned when the request ends while it waits.
+func (t *Ticket) ChargeWork(ctx context.Context, n int64) (release func(), err error) {
+	if t == nil || n <= 0 {
+		return func() {}, nil
+	}
+	g := t.g
+	g.waiting.Add(1)
+	defer g.waiting.Add(-1)
+	timer := time.NewTimer(g.workWait)
+	defer timer.Stop()
+	for {
+		room := g.workRoomCh()
+		if charged, ended := t.tryWork(n); charged || ended {
+			return t.workRelease(n, charged), nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-room:
+		case <-timer.C:
+			reason := ShedMemorySlots
+			if g.heapShut.Load() {
+				reason = ShedHeap
+			}
+			if t.onShed != nil {
+				t.onShed(reason)
+			}
+			return nil, errs.E(errs.Unavailable, CodeServerBusy, "The replica is at the limit of what its memory holds; retry.",
+				errs.WithRetryAfter(time.Second))
+		}
+	}
+}
+
+// tryWork takes a work charge of n bytes if the heap gate is open and the charge
+// fits; ended is a request that has ended, which is charged nothing.
+func (t *Ticket) tryWork(n int64) (charged, ended bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch {
+	case t.released:
+		return false, true
+	case t.g.heapShut.Load() || !t.g.chargeWork(n, t.held+t.work):
+		return false, false
+	}
+	t.work += n
+	return true, false
+}
+
+// workRelease returns the function that gives a work charge back: once, and
+// nothing after the request has ended, whose release gave everything back.
+func (t *Ticket) workRelease(n int64, charged bool) func() {
+	if !charged {
+		return func() {}
+	}
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			if t.released {
+				return
+			}
+			t.work -= n
+			t.g.used.Add(-n)
+			t.g.wakeWork()
+		})
 	}
 }
 
@@ -351,21 +491,23 @@ func (t *Ticket) waitKernel(ctx context.Context) error {
 	}
 }
 
-type ticketKey struct{}
+// The ticket rides in the request's context as its workmem.Charger, so that the
+// formats and the avatar processor charge their work through that leaf.
+var _ workmem.Charger = (*Ticket)(nil)
 
 // SettleMemory is Ticket.Settle for the request of ctx; it does nothing for a
 // context outside a request, one without a ticket or on a replica without a
 // guard.
 func SettleMemory(ctx context.Context, n int64) (undo func()) {
-	t, _ := ctx.Value(ticketKey{}).(*Ticket)
+	t, _ := workmem.From(ctx).(*Ticket)
 	return t.Settle(n)
 }
 
 // WithoutTicket returns ctx without the request's ticket: work that outlives
 // the request, such as a fetch that a flight runs for other waiters, holds its
-// own memory and settles nothing of the request's.
+// own memory and settles and charges nothing of the request's.
 func WithoutTicket(ctx context.Context) context.Context {
-	return context.WithValue(ctx, ticketKey{}, (*Ticket)(nil))
+	return workmem.With(ctx, (*Ticket)(nil))
 }
 
 // Admit charges a request what a download of a large object holds; the send
@@ -412,9 +554,12 @@ func (g *MemoryGuard) Run(ctx context.Context, every time.Duration) {
 // runs one, so it opens once the load is gone; the kernel's bytes fall without
 // one, as the clients read or close. Only one goroutine samples: Run, or a test.
 func (g *MemoryGuard) Sample() {
+	room := false // a work charge that waits may fit now
 	if g.readHeld != nil {
-		g.held.Store(g.readHeld())
+		n := g.readHeld()
+		room = n < g.held.Swap(n)
 	}
+	shut := g.heapShut.Load()
 	heap, cycles := g.read()
 	if t := g.now(); cycles != g.cycles || g.lastCycle.IsZero() {
 		g.cycles, g.lastCycle = cycles, t
@@ -424,6 +569,9 @@ func (g *MemoryGuard) Sample() {
 		heap, g.cycles = g.read()
 	}
 	g.move(&g.heapShut, ShedHeap, heap, g.high, g.low)
+	if room || shut && !g.heapShut.Load() {
+		g.wakeWork()
+	}
 	g.sampleKernel()
 	if n := g.Slots(); n != g.slots && g.onSlots != nil {
 		g.slots = n

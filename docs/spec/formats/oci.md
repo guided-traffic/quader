@@ -839,6 +839,10 @@ Every manifest, pushed or fetched, is untrusted input (R-ARCH-028):
 - A manifest is read by the manifest parser (`internal/formats/oci/manifest`, Q-OCI-60) within 4 MiB (`Descriptor.MaxDocumentBytes`),
   JSON nesting of 32 levels, at most 10,000 descriptors and 100,000 JSON values, after the scan of `untrusted.CheckJSON`; annotations
   count towards the bytes. A bound that is crossed is 413 `SIZE_INVALID`, a document the parser will not read 400 `MANIFEST_INVALID`.
+- The parse of a pushed manifest, and of one a virtual repository links from a member, is charged to the replica's memory guard before it
+  starts: 25 times the body, at most 32 MiB, what a parse at the limit of 100,000 values allocates (27.3 MiB measured). A charge that finds
+  no room within 2 s is 503 `UNAVAILABLE` with `Retry-After: 1` ([architecture.md](../architecture.md) R-ARCH-005,
+  [Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 - Every digest in a descriptor is validated by the grammar of R-OCI-002 before it is used as a path segment; nothing of a
   manifest is ever used as a file-system path.
 - A layer is stored by its digest and never opened by Quader, so the symbolic links a layer holds are never met by its readers; the image
@@ -4687,12 +4691,6 @@ transaction runner retries the loser, and the tests (the concurrent pushes of on
 push; a retry that runs out answers 503 and the client pushes again. A removal of blobs takes no package row (a name that holds only
 blobs has none): the rows of the blobs arbitrate. The delete job meets the same cycle from the other side: in a batch that holds only blobs, the manifests in the job's scope are removed through the cascade, and their `LockRemoval` takes the package row after the blob rows are locked, while a push takes the package row first and the rows after; the database ends that cycle too and the runner retries. Live today; real for CI that pushes the same new image by two routes at once. Not
 measured: how often a retry happens under load.
-
-### H-609 · The cost of a push is bounded by the size of the manifest, not by admission control
-
-A manifest within the limits costs memory to read: about 100,000 keys in 1.3 MB allocate 27 to 32 MiB and 64 to 124 ms, so some sixteen
-of them at once are about 512 MiB. The replica bounds a request body and the number of connections; whether its admission control
-bounds the pushes in flight is not verified. Live today; real where many clients push manifests at the limit at once.
 
 ### H-642 · A pull by digest names no version, so the exposure rules that narrow by tag would not apply to it
 

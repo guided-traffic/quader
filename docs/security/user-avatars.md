@@ -43,9 +43,12 @@ answers.
    keeps the coefficients of every block), plus the scaler's buffer of 256 x short side x 32 bytes. Above 48 MiB the answer is
    `422` `invalid_dimensions`; a progressive three-component JPEG is therefore accepted up to about 1,600 x 1,600 pixels, a
    progressive four-component one up to about 1,400 x 1,400, an 8-bit PNG or a baseline JPEG up to 2048 x 2048.
-7. **A decoding slot.** A replica decodes two images at a time; a request waits up to 2 s for a slot and then answers `503
-   server_busy` with `Retry-After: 1`. The admission memory guard of the chain charges a request what a download holds
-   (Q-ARCH-328), not a decode, so the processor bounds its own memory: two slots times at most 48 MiB is 96 MiB (H-563).
+7. **A decoding slot and the memory charge.** A replica decodes two images at a time; a request waits up to 2 s for a slot. Then
+   the estimate of step 6 is charged to the replica's memory guard before a pixel is allocated, and given back when the PNG is
+   written; a charge that finds no room waits up to 2 s more
+   ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
+   Either wait that ends without room answers `503 server_busy` with `Retry-After: 1`. The slots bound the CPU, the charge the memory:
+   the guard sees the 96 MiB two decodes may hold before they start.
 8. **The decode, with a deadline.** `image/png` and `image/jpeg` of the standard library, and the decoder of
    `golang.org/x/image/webp` (the encoder is not imported). The decoders read their input as they go, through a reader that fails
    once the decode's context is done: 5 s after it started, or when the client leaves. The reader returns at most 16 bytes a read,
@@ -169,20 +172,6 @@ which is a deliberate blind write, or a read and a retry. Nothing is lost and no
 for an administrator who edits profile data of users who are hostile to it, or in a script that cannot retry. The avatar is part of
 the record's representation, so keeping its change out of the revision would leave the ETag of `GET` stale (Q-API-210, option (b)
 needs a second tagging scheme).
-
-### H-563 · The memory of a decode is bounded but not charged to the admission guard
-
-Component: [Process](../../internal/avatar/process.go) and the memory guard of the chain (Q-ARCH-328). Subject: the replica's
-memory limit. Live today, bounded.
-
-The guard charges a request the bytes of a download (640 KiB with the defaults) and, while a request is in flight, cannot see
-what a decode holds. The processor bounds it itself, to 96 MiB at the worst (two decodes of 48 MiB by the estimate of the header),
-beside the 1 MiB body of each upload. On a replica whose limit is 256 MiB that is a large part of the limit that the guard counts
-as free, so the heap gate (H-539) is what closes the replica when other work arrives during two large decodes. The estimate is
-made from the header and is conservative for the formats it knows (progressive JPEG, CMYK, 16-bit PNG); a decoder that allocates
-more than the estimate for a file that follows its header would exceed it. What would make it matter is a small memory limit with
-traffic that also runs large decodes; the guard does not take a charge larger than the request bytes for one reader
-(`Ticket.Settle`), so the fix is a charge of the estimate at the door, which is not built.
 
 ### H-561 · A removed or replaced picture outlives its removal in the bucket and in browsers
 

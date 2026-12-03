@@ -38,7 +38,10 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 4. The body is spooled within 4 MiB (`MaxManifestBytes`, 413 `SIZE_INVALID` above it) and parsed by the manifest parser within the bounds of
    R-OCI-020: nesting of 32 levels, 10,000 descriptors, 100,000 JSON values, after `untrusted.CheckJSON`. The parser is strict where a
    second reader could read the document differently (a key twice, a key that differs only in case, a document that is not UTF-8, data
-   after the value, a size that is no plain integer). A crafted document is refused here, before any referenced item is looked up.
+   after the value, a size that is no plain integer). A crafted document is refused here, before any referenced item is looked up. The
+   parse is charged to the replica's memory guard before it starts, 25 times the body and at most 32 MiB, so pushes at the limits cannot
+   pass the replica's memory together; one that finds no room within 2 s is 503 `UNAVAILABLE` with `Retry-After: 1`
+   ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 5. The digest is the SHA-256 of the received bytes; a push by digest whose digest differs answers `DIGEST_INVALID`. A digest the journal
    replay withheld under the name answers 409 until an administrator reinstates it ([oci-content.md](oci-content.md#after-a-restore)).
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
@@ -85,6 +88,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   tag, the refusals of R-OCI-013 and the crafted inputs of R-OCI-020, a withheld digest, a push that fails in the transaction and leaves
   nothing, concurrent pushes of one tag, and a manifest or tag that reaches the repository another way.
 - [manifest](../../internal/formats/oci/manifest): the parser's refusals and bounds (`TestParseRefusals`, `TestR_OCI_020_CraftedBounds`).
+- [parse_charge_test.go](../../internal/formats/oci/parse_charge_test.go): the parse's charge, and a refused charge that answers 503 and stores
+  nothing (`TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard`).
 - [test/integration/ocilocal](../../test/integration/ocilocal): the push against the sweep on a real database
   (`TestAPushThatCommitsBetweenTheScanAndTheRemovalKeepsItsBlob`).
 
@@ -96,8 +101,6 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   push by digest claims an unclaimed name for a holder of `deploy` that never pushes a tag.
 - [H-604](../spec/formats/oci.md#h-604--the-shadowing-check-is-asked-once-per-push-until-the-name-has-a-tag): each child push of a fresh
   multi-platform image asks the shadowing check again until the first tag exists.
-- [H-609](../spec/formats/oci.md#h-609--the-cost-of-a-push-is-bounded-by-the-size-of-the-manifest-not-by-admission-control): the memory
-  of a push is bounded by the manifest limits, and whether admission control bounds the pushes in flight is not verified.
 - [H-672](../spec/formats/oci.md#h-672--an-index-of-indexes-leaves-out-a-foreign-grandchild-pushed-after-the-inner-index): the size of an index of indexes
   leaves out a foreign grandchild pushed after the inner index.
 

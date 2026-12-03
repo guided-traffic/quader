@@ -149,6 +149,7 @@ func bastionTransitive() map[string]transitiveEntry {
 		"internal/backup/format":   {[]string{"internal/blob/s3"}, "internal/blob/s3 names the digest type of the restore's blob sink (blobsink.go) in the package that owns the AWS SDK; the Bastion's cache uses the S3 client only, never the sink"},
 		"internal/blob":            {[]string{"internal/blob/s3"}, "internal/blob/s3 implements the blob store interface of the main installation; the Bastion's cache uses the S3 client only, never the interface"},
 		"internal/blob/blobcrypt":  {[]string{"internal/blob/s3"}, "internal/blob, which internal/blob/s3 brings in, names the stored format's keys (blob.Store.CopyDataKey returns a blobcrypt.DataKey, storage.md R-STOR-083); a leaf of the standard library, which the Bastion's cache imports directly anyway (R-BAS-061)"},
+		"internal/workmem":         {httpserver, viaHTTP + "the request's ticket of the memory guard as the context's charger of work memory (memory.go, Q-ARCH-1080); a leaf of the standard library, and nothing of the role charges work"},
 		"internal/hopmark":         {[]string{"internal/httpserver", "internal/outbound"}, "the loop mark of a remote's upstream requests, which the chain's RefuseLoops reads and the factory's remote clients send and refuse (repositories-and-proxy.md R-REPO-025); a leaf of errs and the standard library, and the Bastion sets no mark and reads none, so neither half runs in the role"},
 	}
 }

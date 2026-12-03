@@ -2277,7 +2277,8 @@ Q-STOR-166, Q-STOR-167.
   same image always gives the same bytes, so it gives the same digest.
 - **Bounded cost.** A replica decodes two images at a time (`avatar.MaxConcurrent`); a request that finds no free slot within
   2 s is `503 server_busy` with `Retry-After: 1`. The memory of one decode is estimated from the header and bounded to 48 MiB,
-  so the decoding of a replica holds at most 96 MiB, which the admission guard does not charge (H-563). The decode stops at its
+  so the decoding of a replica holds at most 96 MiB; the estimate is charged to the memory guard before the decode, and a charge
+  that finds no room within 2 s is `503 server_busy` with `Retry-After: 1` ([architecture.md](architecture.md) Q-ARCH-1080). The decode stops at its
   next read after 5 s or when the client leaves; the reads of its input are 16 bytes at most, so a file of few bytes and many scans is
   stopped too (Q-UI-174). The slowest image the checks accept costs about 0.5 s of CPU for the whole of `Process` (Q-UI-173). The management API's rate limits (R-API-016) apply as to any write.
 - **The image answer.** `Content-Type: image/png`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
@@ -17536,7 +17537,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-211 · The work and the memory of a decode are bounded from the header, and a decode has a deadline
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by
+[architecture.md Q-ARCH-1080](architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)**:
+the estimate is charged to the memory guard before the decode, so option (c) is built and H-563 is closed.
 
 Context: a security audit of Q-API-208 found that it bounded the pixels but not what a decoder does with them. The standard JPEG decoder walks every block once per scan, so a progressive 2048 x 2048 file with about 65,000 one-block scans, which fits in 1 MiB, takes minutes of CPU, holds one of the two decode slots, ignores that the client left and passes the 30 s of R-API-017. A progressive or four-component JPEG also holds more per pixel than the 8 bytes the decision counted (four bytes of coefficients for every component of every pixel: about 96 MiB for a CMYK image of 2048 x 2048), and the scaler adds a buffer of 256 x side x 32 bytes (16 MiB), so a slot could hold about 110 MiB, a replica 220 MiB, which the memory guard does not see.
 

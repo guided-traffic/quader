@@ -24,6 +24,8 @@ import (
 
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
+
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The bounds of R-API-055 (Q-API-208). They are constants of the product: an operator cannot widen the input of an image
@@ -42,8 +44,8 @@ const (
 	// and the buffer of the scaler. A PNG of 2048 x 2048 pixels with 16 bits per channel just fits; a progressive JPEG,
 	// which keeps the coefficients of every block, or a four-component one, is bounded to fewer pixels.
 	MaxDecodeBytes = 48 << 20
-	// MaxConcurrent is the number of images one replica decodes at a time. With MaxDecodeBytes it bounds what the decoding
-	// holds to 96 MiB.
+	// MaxConcurrent is the number of images one replica decodes at a time: it bounds the CPU the decoding takes. The memory of
+	// each decode is charged to the replica's memory guard (architecture.md Q-ARCH-1080).
 	MaxConcurrent = 2
 	// MaxScans is the most scans (SOS segments) a JPEG may have. The decoder walks every block of the image once per
 	// scan, so the number of scans multiplies the time; encoders write about ten for a progressive image.
@@ -159,7 +161,8 @@ func (p *Processor) Process(ctx context.Context, declared string, data []byte) (
 			return nil, err
 		}
 	}
-	if decodeCost(f, cfg, shape) > MaxDecodeBytes {
+	cost := decodeCost(f, cfg, shape)
+	if cost > MaxDecodeBytes {
 		return nil, ErrDimensions
 	}
 	release, err := p.acquire(ctx)
@@ -167,6 +170,13 @@ func (p *Processor) Process(ctx context.Context, declared string, data []byte) (
 		return nil, err
 	}
 	defer release()
+	// The decode's estimate is charged to the replica's memory guard before the first pixel is allocated, and given back when the
+	// PNG is written (architecture.md Q-ARCH-1080); a charge that finds no room is the request's 503.
+	uncharge, err := workmem.Charge(ctx, cost)
+	if err != nil {
+		return nil, err
+	}
+	defer uncharge()
 	src, err := decode(ctx, f, data, p.decodeTimeout)
 	if err != nil {
 		return nil, err

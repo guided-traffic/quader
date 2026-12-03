@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Pulling and pushing manifests (R-OCI-009, R-OCI-013, R-OCI-014). Both handlers serve the local class; the remote and the virtual
@@ -38,6 +39,30 @@ func storeOf(h formats.Host) (Store, error) { return portOf(h.FormatData(ID)) }
 // the format (nesting, values) and bounded by the document size.
 func (f *Format) parseLimits() untrusted.Limits {
 	return untrusted.DefaultLimits().Tighten(f.Descriptor().Limits).Tighten(untrusted.Limits{DocumentBytes: MaxDocumentBytes})
+}
+
+// manifestParseCost is what the parse of a manifest of n bytes allocates, charged to the memory guard before it starts (architecture.md
+// Q-ARCH-1080): 25 times the body, at most 32 MiB. The parse builds a node for every JSON value, so its cost follows the values more than
+// the bytes, and the limit of 100,000 values bounds it. Measured once (Go 1.27.4, 2026-12-03): 99,980 keys in 1.2 MB allocate 25.8 MiB
+// (22.6 times the body), 10,000 descriptors in 2.1 MB 25.5 MiB, 10,000 descriptors at the value limit in 3.9 MB 27.3 MiB, and 100
+// descriptors with long annotations in 3.5 MB 4.2 MiB.
+func manifestParseCost(n int) int64 { return min(25*int64(n), 32<<20) }
+
+// chargeParse charges the parse of a manifest to the request's memory guard (Q-ARCH-1080); release is called when the parse returns,
+// since the tree it built is garbage then and the manifest it returns a small part of it. A charge that finds no room is the request's
+// refusal, 503 with Retry-After.
+func chargeParse(ctx context.Context, data []byte) (release func(), err error) {
+	return workmem.Charge(ctx, manifestParseCost(len(data)))
+}
+
+// parseCharged parses a manifest under its charge (chargeParse).
+func (f *Format) parseCharged(ctx context.Context, data []byte, mediaType string) (*manifest.Manifest, error) {
+	release, err := chargeParse(ctx, data)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return manifest.Parse(data, mediaType, f.parseLimits())
 }
 
 // digestHex is "sha256:<hex>" of a stored item's digest.
@@ -268,7 +293,7 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if err != nil {
 		return err
 	}
-	m, err := manifest.Parse(data, mt, f.parseLimits())
+	m, err := f.parseCharged(ctx, data, mt)
 	if err != nil {
 		return err
 	}

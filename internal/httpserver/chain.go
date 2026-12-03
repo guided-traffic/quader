@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // HeaderRequestID carries the request's trace ID on every client-listener
@@ -302,7 +303,8 @@ func (c Chain) inflightStage(next http.Handler) http.Handler {
 		}
 		defer release()
 		if t != nil {
-			r = r.WithContext(context.WithValue(r.Context(), ticketKey{}, t))
+			t.onShed = c.OnShed
+			r = r.WithContext(workmem.With(r.Context(), t))
 			if t.g.kernPer > 0 {
 				w = &kernelWriter{ResponseWriter: w, ctx: r.Context(), t: t}
 			}

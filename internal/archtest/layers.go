@@ -103,6 +103,9 @@ func layerTable() []layerRule {
 		// The bidirectional controls (R-ARCH-005): the standard library alone, a leaf so that the path rule, the formats' name rules and
 		// the display names refuse one set.
 		{"internal/bidi", layerLeaf},
+		// The charge of a request's own work memory (R-ARCH-005 step 4, Q-ARCH-1080): the standard library only, a leaf so that the
+		// formats and the avatar processor charge a parse or a decode to the memory guard of the edge through the request's context.
+		{"internal/workmem", layerLeaf},
 		// The untrusted-content limits and bounded readers import only errs and the standard library. They are a leaf since
 		// the vulnerability scanning (Q-VULN-23): the OSV decoder (internal/vuln/osv, a leaf like the other pure parsers)
 		// reads the advisory archives through them, and a leaf may not import an edge package.

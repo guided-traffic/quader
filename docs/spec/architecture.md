@@ -463,7 +463,7 @@ Normative rules:
   1. Edge: `httpserver`, `api/v1`, `api/edge`, `api/dispatch`, `webui`, `formats` (the contract and the format handlers), `formathost`.
   2. Domain: `repository`, `files`, `items`, `packages`, `proxy`, `virtual`, `formatdata`, `authz`, `auth`, `jobs`, `audit`, `backup`, `journal`.
   3. Infrastructure: `meta/postgres`, `blob` (the store and its spool; the S3 client is `blob/s3`), `cluster`, `outbound`, `secrets`.
-  4. Leaf: `config`, `errs`, `buildinfo`, `observability`, `cache`, `meta`, `upstreamurl` (the one builder of an upstream address below a remote's URL, each path segment encoded once, R-REPO-025; the engine and every format use it), `hopmark` (the loop mark of a remote's upstream requests, R-REPO-025), `panics` (the one way to start a goroutine in the request path, R-ARCH-028; every format, the Bastion and the documentation site may import it), `backup/tables`, `backup/target` (the port of the backup target, Q-BAK-15), `tlsfiles`, `syncwrite` (the flushed write of every large local file, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-225, [storage.md](storage.md) Q-STOR-486), `textfold` (the one case fold of text: the folded columns, the folded question and the pattern of a filter, [ha-and-helm.md](ha-and-helm.md) Q-HA-511; a format and the Bastion may import it), `formats/catalog`, `formats/nuget/id`, `formats/nuget/version`, `formats/nuget/nupkg`, `formats/nuget/nuspec`, `formats/deb/control`, `formats/deb/debfile`, `formats/deb/version`, `formats/deb/index` (the Debian rule libraries: the deb822 parser and writer, the package archive reader, dpkg's version order and the index renderers, shared by the format, its data port and its jobs, Q-ARCH-383), `formats/deb/archivekeys` (the archive keyrings of Debian and Ubuntu, embedded once and read by the format's presets and the shipped trust anchors of the signatures, R-SIG-017), `formats/ansible/version`, `formats/ansible/collection`, `formats/ansible/galaxydoc`, `formats/ansible/merge` (the Ansible Galaxy rule libraries: semantic versions and their sort key, the collection archive reader, the Galaxy documents and the merge of version lists, shared by the format, its data port and the importer, R-ANS-002, R-ANS-004, R-ANS-010), `formats/npm/semver` (the version order and the dist-tag rule, shared by the format and its data port's journal replay, R-NPM-047), `formats/npm/manifest`, `formats/npm/tarball` (the manifest rules and the tarball reader, shared by the publish and the data port's description of a cached version and its README, R-NPM-050, R-NPM-051), `formats/oci/manifest` (the OCI manifest and configuration reader, shared by the push and the data port's description of a stored manifest, R-OCI-040), `formats/<id>/rows`, `auth/scope`, `auth/jws` (the compact-JWS verifier the login and the CI exchange share, Q-CI-19), `ci/reason`, `ci/claims`, `ci/subject` (the pure parts of the CI federation, Q-CI-21). Every layer may import them, and they import only each other.
+  4. Leaf: `config`, `errs`, `buildinfo`, `observability`, `cache`, `meta`, `upstreamurl` (the one builder of an upstream address below a remote's URL, each path segment encoded once, R-REPO-025; the engine and every format use it), `hopmark` (the loop mark of a remote's upstream requests, R-REPO-025), `panics` (the one way to start a goroutine in the request path, R-ARCH-028; every format, the Bastion and the documentation site may import it), `workmem` (the charge of a request's work memory to its ticket of the memory guard, R-ARCH-005, Q-ARCH-1080; a format and the avatar processor may import it), `backup/tables`, `backup/target` (the port of the backup target, Q-BAK-15), `tlsfiles`, `syncwrite` (the flushed write of every large local file, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-225, [storage.md](storage.md) Q-STOR-486), `textfold` (the one case fold of text: the folded columns, the folded question and the pattern of a filter, [ha-and-helm.md](ha-and-helm.md) Q-HA-511; a format and the Bastion may import it), `formats/catalog`, `formats/nuget/id`, `formats/nuget/version`, `formats/nuget/nupkg`, `formats/nuget/nuspec`, `formats/deb/control`, `formats/deb/debfile`, `formats/deb/version`, `formats/deb/index` (the Debian rule libraries: the deb822 parser and writer, the package archive reader, dpkg's version order and the index renderers, shared by the format, its data port and its jobs, Q-ARCH-383), `formats/deb/archivekeys` (the archive keyrings of Debian and Ubuntu, embedded once and read by the format's presets and the shipped trust anchors of the signatures, R-SIG-017), `formats/ansible/version`, `formats/ansible/collection`, `formats/ansible/galaxydoc`, `formats/ansible/merge` (the Ansible Galaxy rule libraries: semantic versions and their sort key, the collection archive reader, the Galaxy documents and the merge of version lists, shared by the format, its data port and the importer, R-ANS-002, R-ANS-004, R-ANS-010), `formats/npm/semver` (the version order and the dist-tag rule, shared by the format and its data port's journal replay, R-NPM-047), `formats/npm/manifest`, `formats/npm/tarball` (the manifest rules and the tarball reader, shared by the publish and the data port's description of a cached version and its README, R-NPM-050, R-NPM-051), `formats/oci/manifest` (the OCI manifest and configuration reader, shared by the push and the data port's description of a stored manifest, R-OCI-040), `formats/<id>/rows`, `auth/scope`, `auth/jws` (the compact-JWS verifier the login and the CI exchange share, Q-CI-19), `ci/reason`, `ci/claims`, `ci/subject` (the pure parts of the CI federation, Q-CI-21). Every layer may import them, and they import only each other.
      `formats/<id>/rows` is the values of a format's data port, shared by the format and `formatdata/<id>` (Q-ARCH-193). It is a leaf by rule, not by a
      list entry: archtest's `layerOf` gives every `internal/formats/<id>/rows` the leaf layer, and `CheckLayers` fails it when it imports anything but `errs` and
      the standard library (npm and NuGet each have one).
@@ -806,6 +806,7 @@ quader/
 │   ├── hopmark/                 # the loop mark of a remote's upstream requests (leaf layer, R-REPO-025)
 │   ├── panics/                  # Go and Contain: every goroutine of the request path, a panic logged and contained (leaf layer, R-ARCH-028)
 │   ├── syncwrite/               # the copy of a large local write, flushed every 32 MiB (leaf layer, vulnerability-scanning.md Q-VULN-225)
+│   ├── workmem/                 # Charge: a request's work memory charged to its ticket of the memory guard (leaf layer, R-ARCH-005, Q-ARCH-1080)
 │   ├── errs/
 │   ├── observability/
 │   ├── webui/                   # the handler of an embedded build; webui/dist (package dist) embeds the main build
@@ -1100,6 +1101,13 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     870 MiB) has 1,114 slots, 256 MiB has 278, and the chart's 2 GiB 2,228; with the caches full
     (648 MiB) 1 GiB has 77 and 2 GiB 1,191, which is what the chart checks (R-HA-029, Q-HA-70).
     `quader_http_memory_slots_in_use` is the charges in the same unit, rounded up.
+  - **Work memory is charged before the work** ([Q-ARCH-1080](#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
+    What a request's own work holds beside its download is charged to its ticket before the work
+    starts and given back when it ends: the parse of an OCI manifest 25 times its body, at most
+    32 MiB ([formats/oci.md](formats/oci.md) R-OCI-020), the decode of an avatar its estimate from
+    the header, at most 48 MiB ([api-and-ui.md](api-and-ui.md) R-API-055). A charge that does not
+    fit, or meets a closed heap gate, waits up to 2 s for room, then the request is refused as at
+    the door and counted with its reason. A request alone always gets its charge.
   The charges bound a burst that arrives faster than a GC cycle can show it. An endpoint admits
   the smaller of its `max_in_flight` and what the replica has left.
 - **Heap gate.** Every 50 ms the guard reads the live heap of the last GC cycle plus the goroutine
@@ -13788,6 +13796,53 @@ stored package for what the screens show; a kind that writes the row a client or
 `deb-remote-describe`, `oci-describe`) or builds an index (`ansible-reindex`, `nuget-symbol-index`) stays in `index`.
 **Applied in the spec:** R-ARCH-016's queues; [formats/debian.md](formats/debian.md) R-DEB-039; [formats/nuget.md](formats/nuget.md)
 R-NUGET-039.
+
+### Q-ARCH-1080 · The work memory of a request is charged to the guard before the work starts
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #69 and #70, H-609 and H-563
+closed): a question whose answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
+
+Context: R-ARCH-005 step 4. The guard charged a request what a download holds (640 KiB with the defaults) and lowered it with
+`Ticket.Settle`, capped at that charge for one reader. Two kinds of work held far more and were invisible to it until a GC cycle
+showed them in the heap: the parse of an OCI manifest (R-OCI-020) and the decode of an avatar (R-API-055, 48 MiB at most, two at a
+time). The guard exists so that no load passes the replica's limit unseen (Q-ARCH-328); an estimate it cannot see breaks that.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A charge of the work beside `Settle`, before the work, waiting up to 2 s for room (chosen) | `Ticket.ChargeWork(n)`; the caller gives it back when the work's memory is garbage | The guard sees the work before it allocates; a short burst waits instead of failing | A request waits up to 2 s before its 503 |
+| (b) The same charge, refused at once | As (a) without the wait | Simpler | A push or an avatar beside a long download fails although room comes within milliseconds |
+| (c) A worst case per route at the door | A manifest push is charged 32 MiB, an avatar 48 MiB at admission | No change in the handlers | A push of a 2 KB manifest is charged 32 MiB; a replica of 256 MiB admits six pushes at once |
+| (d) Leave it to the heap gate | As before | Nothing to build | The gate sees the work one GC cycle late, so a burst passes it (the case Q-ARCH-328 exists for) |
+
+**Choice:** (a), no new setting. The charge waits while it does not fit beside the other charges and the caches, and while the heap
+gate is closed; a charge given back, a sample whose caches hold less and a heap gate that opens wake it. After `WorkWait` (2 s, as long
+as an avatar waits for a decoding slot) the request is answered `503 server_busy` with `Retry-After: 1` in the shape of its path and
+counted in `quader_http_requests_shed_total` as `memory_slots` (or `heap` while the gate is closed). A request alone is always charged,
+as at the door. A request's end gives back what its work did not. The ticket rides in the request's context as the `Charger` of the
+leaf `internal/workmem`, which the formats and the avatar processor import: a format may not import the edge (R-ARCH-008), and a
+method of `Host` would change the frozen contract (R-ARCH-025) for a value the context already carries. Work outside a request (a
+fill's flight, a job) carries no ticket and charges nothing; the heap gate bounds it.
+
+| Caller | Charge | Held |
+|---|---|---|
+| OCI push, and a manifest a virtual repository links from a member (`chargeParse` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) | 25 times the body, at most 32 MiB | while the parse runs |
+| Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 48 MiB, after the decoding slot | from before the decode until the PNG is written |
+
+**Measured once** (2026-12-03, macOS arm64, Go 1.27.4; `runtime.MemStats.TotalAlloc` around `manifest.Parse` with the GC off, three
+runs each, identical): the parse builds a node for every JSON value, so its cost follows the values more than the bytes, and the
+format's limit of 100,000 values bounds it.
+
+| Manifest | Body | Allocated | Times the body | Time |
+|---|---|---|---|---|
+| 99,980 keys of one object | 1.2 MB | 25.8 MiB | 22.6 | 20 to 22 ms |
+| 10,000 descriptors with four annotations | 2.1 MB | 25.5 MiB | 12.9 | 25 to 27 ms |
+| 10,000 descriptors at the value limit, long annotations | 3.9 MB | 27.3 MiB | 7.3 | 34 to 36 ms |
+| 100 descriptors with 7 KB annotations | 3.5 MB | 4.2 MiB | 1.2 | 14 ms |
+| a typical image manifest | 1.1 KB | 12 KiB | 11.4 | 0.05 ms |
+
+So 25 times the body covers a dense manifest, and 32 MiB covers the largest body at the value limit with its 4 MiB read beside it;
+what the parse returns holds about 2 MiB at the limit. With the defaults a container of 1 GiB (0.8 × 870 MiB with empty caches)
+parses about 21 manifests at that limit at once and admits the rest of its slots for everything else.
 
 ## What this does not cover
 

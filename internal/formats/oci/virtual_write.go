@@ -154,9 +154,9 @@ func (f *Format) linkManifest(ctx context.Context, orq, trq *formats.Request, st
 	if err != nil || !ok {
 		return err
 	}
-	child, ok := f.parseMember(data, mt, digest)
-	if !ok {
-		return nil // not a manifest the registry reads, or not the bytes of its digest: the reference check answers
+	child, ok, err := f.parseMember(ctx, data, mt, digest)
+	if err != nil || !ok {
+		return err // not ok: not a manifest the registry reads, or not the bytes of its digest; the reference check answers
 	}
 	if err := f.linkFromMembers(ctx, orq, trq, st, name, live, child, depth+1); err != nil {
 		return err
@@ -169,17 +169,23 @@ func (f *Format) linkManifest(ctx context.Context, orq, trq *formats.Request, st
 		&manifestCommit{&pushed{name: name, m: child, shadowSkipped: skipped, shadow: shadow}})
 }
 
-// parseMember reads the manifest a member answered with, as a push is read, and checks it against the digest it was asked by.
-func (f *Format) parseMember(data []byte, contentType, digest string) (*manifest.Manifest, bool) {
+// parseMember reads the manifest a member answered with, as a push is read (its parse charged to the memory guard, Q-ARCH-1080), and
+// checks it against the digest it was asked by. The error is the charge's refusal; a document the registry does not read is not ok.
+func (f *Format) parseMember(ctx context.Context, data []byte, contentType, digest string) (*manifest.Manifest, bool, error) {
 	mediaType, err := manifest.MediaTypeOf(contentType)
 	if err != nil {
-		return nil, false
+		return nil, false, nil
 	}
+	release, err := chargeParse(ctx, data)
+	if err != nil {
+		return nil, false, err
+	}
+	defer release()
 	m, err := manifest.Parse(data, mediaType, f.parseLimits())
 	if err != nil || m.Digest != digest {
-		return nil, false
+		return nil, false, nil
 	}
-	return m, true
+	return m, true, nil
 }
 
 // linkItem links one item of the virtual repository into the target at the same path. The caller needs deploy on the target's path; an
