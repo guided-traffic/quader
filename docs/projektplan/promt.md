@@ -1412,6 +1412,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   **Finding, open:** with four builders each running integration stacks and `make test`, the machine stood at load 55 to 100 on 20 cores
   for hours; an integration stack's PostgreSQL went into recovery once and several integration tests timed out, each green alone. Landings
   were held to a green `make test` on the rebased tip; the integration areas are re-checked by CI.
+- **The owner on the previews, 2026-12-03 morning:** **D8: "D8 freigeben"** — lands. **D11: "D11, wieso entfernst du diese Option? Es
+  gibt schon eine Option und du baust sie anstatt den default richtig zu setzen. Schlechte Arbeit von dir. Kannst du also wieder
+  umbauen."** The development agent had removed `npm.serveRemovedVersions` (its own option (a) of the re-cut D11) instead of setting
+  its default; rework: the switch stays, default `true` (a removed version stays served and listed), `false` behaves as before D11; the
+  rest of D11 (the gone rule for every format, the version lists, kit check 24) stays; a new preview follows. **D12:** he asked how the
+  two releases in the block dialog came about and what role they play (the procedure itself not questioned); answered in the chat, and
+  the dialog's sentence is to say where a release comes from. **#23b: "23b hast du "breaking glass konto" genannt, der Name ist schlecht
+  gewählt. Es ist einfach das "lokaler Administrator"-Konto. Ein Admin der eben nicht über OIDC kommt. Ansonsten in Ordnung."** —
+  approved; the account is named "Lokaler Administrator" / "Local administrator" wherever a person reads it (every screen, the manual,
+  messages, the spec's prose); configuration keys, the CLI command and code identifiers keep `break-glass` until he says otherwise
+  (renaming them would touch his Flux values). **#90: "90 freigeben"** — lands (as Q-REPO-497, Q-REPO-496 being #64's).
+- **#80's two open points, decided by the development agent under the owner's rule of 2026-12-02** (an internal process must not fail
+  because of Quader's own state). (1) A copy released because the replica does not configure its connection gets a record too and is
+  deleted once a worker configures that connection again; `forget-connection` lists it until then — the same deletion duty, kept.
+  (2) Collection's own delete that the store refuses keeps its blob `deleting`, so every upload of that content answers `503` until the
+  store accepts — an upload failing for a delete nobody asked to wait on; queued as **#80b**: ordinary collection takes its claim back
+  on a refusal, as the released-copy path of #80 does, and keeps the duty to delete. #80 lands with migration `00187` (`00186` is #55's).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
