@@ -1488,6 +1488,9 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   dashboard shows how many artifacts the installation holds and their size; the project list a size column per project; a project's
   repository list a size column per repository; every size gross ("Brutto": the sum of the artifacts' sizes, without the backend's
   deduplication); cheap at enterprise scale (no sum over every artifact per page view).
+- **The owner on the status-column preview, 2026-12-03:** **""Aufgenommen von" ist zu lang. Das macht die Spalte zu fett für ein Sting mit
+  am Ende wahrscheinlich 1-2 Zeichen"** — the column's header becomes "Virtuell" / "Virtual" (its help says it counts the virtual
+  repositories that list the registry); the column as wide as its numbers.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
