@@ -106,6 +106,8 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 		return FillOutcome{}, res.err
 	case res.negative:
 		return FillOutcome{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent())
+	case res.linked:
+		return FillOutcome{Present: true}, nil // linked from content the repository held: no upstream request, no new bytes (Q-OCI-280)
 	case res.stored:
 		return e.filled(ctx, rq, st.collapsed, lost)
 	}

@@ -412,6 +412,14 @@ type StreamedFill interface {
 	StreamsFill(path string) bool
 }
 
+// SharedContent is an optional interface of an [Adapter] whose repository can hold the content of a missing artifact under another of
+// its paths, where the format's rows say the requested path is entitled to it (an OCI blob two image names share, Q-OCI-280). A fetch asks
+// it before anything is sent: the item at the source is linked to the requested path when its content is usable and its digests are the
+// ones the request expects ([Engine.linkShared]). ok is false when there is no such path.
+type SharedContent interface {
+	SharedSource(ctx context.Context, path string) (source string, ok bool, err error)
+}
+
 // DocumentHook is the optional interface of an [Adapter] that learns of each metadata document a fill stored, in the fill's
 // transaction after the entry took it (signatures.md R-SIG-011): the signatures a document carries (npm's dist.signatures, Ansible's
 // signatures[], a Debian release, an OCI tag) are recorded with it, and a fill that replaces the document replaces them (R-SIG-004).

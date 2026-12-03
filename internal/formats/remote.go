@@ -196,6 +196,15 @@ type DigestAddressed interface {
 	AddressedByDigest(p Path) bool
 }
 
+// SharedContent is an optional interface of a [RemoteAdapter] whose repository can hold the content of a missing artifact under another
+// of its paths, where the format's own rows say that the requested path is entitled to it (OCI: a blob that two image names of one remote
+// share, R-OCI-023, Q-OCI-280). Before the engine sends the request of a missing artifact to the upstream, it asks for such a path; the
+// item there is linked to the requested path when its digests are the ones the request expects, and nothing is fetched or copied. data is
+// the format's data port. ok is false when there is none; an error costs the request its link, never its answer.
+type SharedContent interface {
+	SharedSource(ctx context.Context, data any, repo RepoRef, p Path) (source Path, ok bool, err error)
+}
+
 // Discoverer is an optional interface of a [RemoteAdapter]: the format's upstream addressing follows a
 // discovery document, such as the service index of NuGet (R-NUGET-014). Register reads it off the adapter
 // once ([RemoteCapabilities]).
@@ -350,6 +359,9 @@ type RemoteCaps struct {
 	// Digests names the paths whose announced digests bind whatever the checksum policy says (R-DEB-021); nil for an adapter whose
 	// paths name no digest.
 	Digests DigestAddressed
+	// Shared names a stored path whose content a missing artifact is linked to instead of fetched (Q-OCI-280); nil for an adapter whose
+	// artifacts share no content.
+	Shared SharedContent
 	// Auth is the adapter's token handshake with the upstream; nil for a format whose upstreams authenticate by the
 	// credential alone (R-OCI-021).
 	Auth Authenticator

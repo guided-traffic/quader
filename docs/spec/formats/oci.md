@@ -949,6 +949,9 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-019
 - A blob is content `<name>/_blobs/<digest>`, filled through the remote request path (R-REPO-025) with the cross-replica
   flight of R-REPO-026: concurrent pulls of one layer on several replicas cause one upstream request. The fill verifies the
   SHA-256 against the digest (R-REPO-041, `VerifyAnnouncedDigests`).
+- A blob is fetched once per remote, not once per image name: when a manifest recorded for the name names the digest and another name
+  of the same remote holds it, the stored blob is linked to `<name>/_blobs/<digest>` without an upstream request or a copy
+  ([Q-OCI-280](#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)).
 - Upstream redirects (R-REPO-039) are followed up to `proxy.max_redirects` hops, over `https`, through the egress rules; `extraHosts` does not
   gate them (Q-OCI-125). Credentials never go to a redirect target that is not a `sendCredentials` host, and a token goes to the origin only.
 - `HEAD` of a blob that is not cached is answered from the upstream's `HEAD` without a fill.
@@ -959,6 +962,8 @@ Acceptance criteria:
 
 - Six concurrent `docker pull` of one image through `docker` on three replicas: the stub records each layer once.
 - The stub redirecting blobs to its third host (the blob CDN, after the registry and the realm): the layer is cached and the CDN host records no `Authorization`.
+- `library/app:1` and then `app:1`, one image under two names, through one remote: the stub records each blob once and no blob request under
+  `app` (`TestR_OCI_023_TwoImageNamesSharingALayerFetchItOnce`).
 
 ### R-OCI-024 · Remote repository: tags list and referrers
 Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-009
@@ -4687,6 +4692,43 @@ A rule row written as `busybox` before this change is read under `library/busybo
 `TestR_CUR_017_TheMirrorsScopeCoversBothSpellingsOfAnOfficialImage`, `TestR_OCI_006_AGrantNamesAnOfficialImageByItsCanonicalSpelling`,
 `TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage`, and through the stack
 `TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage` (`test/integration/ociremote`).
+
+### Q-OCI-280 · A remote links a blob another image name holds instead of fetching it again
+
+Status: **Decided by the development agent under the owner's rule "enterprise defaults, generous"** (decision queue #105), narrowing
+[H-714](../../security/oci-remote.md#h-714--a-layer-two-remotes-share-is-fetched-once-per-remote). Docker Hub's pull limits count every blob
+fetch, and images of one remote share their base layers.
+
+Context: a blob is the item `<name>/_blobs/<digest>`, so a layer two images of a remote share was fetched once per image name. The open point
+was whether that layout allows a link without a copy. It does: an item is a row that names a blob row of the content-addressed store by its
+SHA-256 ([blob-store.md](../../developer/blob-store.md)), and the object exists once whatever the number of items. A link is one item row
+for the existing blob, the commit a cross-repository mount already uses (`items.CommitLinked`, R-STOR-008); no object is written.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Before the fetch, link when a manifest recorded for the name names the digest and another name of the same remote holds a live item of it (chosen) | One fetch per remote and layer | The name's own manifest proves it owns the digest at the upstream, the digest proves the content; the answer is the bytes the upstream would give | One indexed read per blob miss; a name pulled before its manifest still fetches |
+| (b) Link on the digest alone | Any request for a stored digest | Also a blob requested without its manifest | A caller of one name could probe which digests other names hold; a blob the upstream does not serve under the name would be served |
+| (c) Store blobs once per repository, not per name | One path per digest | No link needed | Every per-name rule (the withheld mark of Q-OCI-278, the delivery rules, the sweep) keys on the name; a breaking change of the layout for one saving |
+| (d) Across repositories too | One fetch per installation | Saves the most | Other credentials, other rules, another tenant's blob; a caller of one repository would learn of another's content |
+
+**Choice:** (a), same repository only. The remote engine asks the format before a fetch sends anything (the contract's optional
+`SharedContent`, [architecture.md](../architecture.md) R-ARCH-008): OCI answers with the first live blob item of another name that holds the
+digest when `ReferencedBy` names a manifest of the requested name (`OCISharedBlob`, by `items_blob`). The engine links it when the item
+serves its content (`content_status` ok) with the SHA-256 the path names, in the transaction that writes the cache entry, the populate
+event and `artifact.cached` (with `linkedFrom`), as a fill's does; the steps before the fetch (the delivery rules, the populate check, the
+vulnerability gate) apply unchanged, and every serve check runs on the linked item. The item's `upstream_url` is the address of the
+requested name's own blob, never the other name's. The answer is `Cache-Status: quader; hit; stored; detail=shared`; a mirror's pass counts
+the item as present, with no bytes. Whatever fails (no such manifest, a damaged source, a failed read) leaves the request to fetch. No
+setting, no migration.
+
+**Applied in the spec:** [R-OCI-023](#r-oci-023--remote-repository-blobs); [repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-025 step 10 and R-REPO-047. Code: `SharedSource` in [remote.go](../../../internal/formats/oci/remote.go), `SharedBlob` in
+[store_removal.go](../../../internal/formatdata/oci/store_removal.go), `OCISharedBlob` in
+[oci.sql](../../../internal/meta/postgres/queries/oci.sql), `linkShared` in [shared.go](../../../internal/proxy/shared.go) called first
+by `fetcher.run` in [fetch.go](../../../internal/proxy/fetch.go), `adapter.SharedSource` in
+[remote.go](../../../internal/formathost/remote.go). Tests: `TestR_OCI_023_ABlobIsLinkedOnlyWhenAManifestOfItsOwnNameNamesIt`,
+`TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLinkedNotFetched`, and through the stack
+`TestR_OCI_023_TwoImageNamesSharingALayerFetchItOnce` (`test/integration/ociremote`).
 
 ## What this does not cover
 

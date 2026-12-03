@@ -1844,6 +1844,15 @@ type DigestAddressed interface {
 	AddressedByDigest(p Path) bool
 }
 
+// SharedContent: the repository can hold the content of a missing artifact under another of its paths, and the format's rows say the
+// requested path is entitled to it (an OCI blob two image names of one remote share, formats/oci.md Q-OCI-280). Before the engine sends
+// the request of a missing artifact, it asks for such a path (data is the format's data port); the item there is linked to the requested
+// path when its content is usable and its digests are the strong ones the request expects, and nothing is fetched or copied. ok false,
+// and an error, leave the request to fetch.
+type SharedContent interface {
+	SharedSource(ctx context.Context, data any, repo RepoRef, p Path) (source Path, ok bool, err error)
+}
+
 // Authenticator: the upstream authenticates with a token handshake, the 401 challenge and the realm of a container registry
 // (R-OCI-021, Q-OCI-13). The format reads the protocol and the engine does the I/O. The engine asks TokenRequest(orig, p,
 // challenge) for the realm request (ok false: no handshake, the 401 stands), adds the repository's credential by the host rule of
@@ -1916,6 +1925,7 @@ type RemoteCaps struct {
 	Mirror    MirrorLister
 	Gate      FactsGate
 	Digests   DigestAddressed // the paths whose announced digests bind whatever the checksum policy says; nil for none
+	Shared    SharedContent   // the stored path a missing artifact is linked to instead of fetched (Q-OCI-280); nil for none
 	Auth       Authenticator // the token handshake with the upstream; nil for a format whose upstreams authenticate by the credential alone
 	Stood      StoodChallengeReader // the reading of a 401 that stood after the handshake; nil for none
 	Exchange   CredentialExchanger  // the exchange of the stored credential at a single-sign-on realm; nil for none
@@ -2742,9 +2752,9 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`); the core never asks the format value (the architecture test allows
-that assertion in `CapabilitiesOf` alone). Today there are seventeen: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
+that assertion in `CapabilitiesOf` alone). Today there are eighteen: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
 `FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
-[ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
+[ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)), `SharedContent` (`RemoteCaps.Shared`, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and
 `VulnerabilityAdapter` on the format (`Capabilities.Vulnerability`, R-VULN-009,
 [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter)). `MirrorLister` also

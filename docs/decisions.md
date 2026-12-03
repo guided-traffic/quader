@@ -3447,7 +3447,13 @@ authorization of every route, so the change would reach far beyond the populate 
 
 **Revisit condition:** a format whose digest-named paths need more than a yes or no per path.
 
-**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/debian.md](spec/formats/debian.md) R-DEB-021.
+**Extended on 2026-12-03** by [Q-OCI-280](spec/formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again):
+the contract gains the optional interface `SharedContent` on a remote adapter (`SharedSource(ctx, data, repo, Path) (Path, bool, error)`,
+`RemoteCaps.Shared`); the engine links the content of the path it names to a missing artifact before a fetch sends anything. An addition,
+so `ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/debian.md](spec/formats/debian.md) R-DEB-021;
+[spec/formats/oci.md](spec/formats/oci.md) Q-OCI-280.
 
 ### ADR-320 · A mirror plan names the versions it leaves out
 
@@ -12930,10 +12936,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-131 questions on [spec/formats/oci.md](spec/formats/oci.md).
+132 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 131 questions</summary>
+<summary>Q-OCI: 132 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13068,6 +13074,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-277](spec/formats/oci.md#q-oci-277--a-bastions-set-up-of-a-public-image-repository-has-no-login) | A Bastion's set-up of a public image repository has no login | Decided by the development agent on 2026-11-27 (plan W-40, D13) | (a) The configure templates render nothing for `.Bastion` without `.RequiresAuth`, and the API drops an empty snippet | — |
 | [Q-OCI-278](spec/formats/oci.md#q-oci-278--the-blobs-of-a-withheld-image-are-withheld-with-it) | The blobs of a withheld image are withheld with it | Decided by the owner on 2026-12-02 | (a) For a name that carries a mark, a blob is served only while a manifest of the name that is not withheld names it; each replica keeps the names with a mark in memory, refreshed through the change log | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it) | An official image of Docker Hub is one package, and a rule of either spelling applies to it | Decided by the development agent under the owner's rule of 2026-12-02 | (a) One package, `library/<n>`: the format decides a read once, on it; every rule is matched on both spellings (an include of either admits, an exclude of either refuses); a delivery rule and an ask are written under the canonical spelling; a registry token's grant names it | [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant), [ADR-327](#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both) |
+| [Q-OCI-280](spec/formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again) | A remote links a blob another image name holds instead of fetching it again | Decided by the development agent under the owner's rule "enterprise defaults, generous" | (a), same repository only. | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 
 </details>
 

@@ -42,6 +42,8 @@ type ItemStore interface {
 	Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error)
 	// LinkIn links a file to a blob inside the transaction of a fill (Prepared.Aliases).
 	LinkIn(ctx context.Context, tx meta.Tx, spec items.CommitSpec, d blob.Digests) (items.CommitResult, error)
+	// CommitLinked commits a file with the content of a stored blob, with no body and no object write (a shared artifact, Q-OCI-280).
+	CommitLinked(ctx context.Context, spec items.CommitSpec, d blob.Digests) (items.CommitResult, error)
 	Live(ctx context.Context, repo items.RepoRef, path string) (items.Item, bool, error)
 	// Usable looks for the object of an item marked missing again, at most once per interval and blob (Q-STOR-153).
 	Usable(ctx context.Context, it items.Item) (items.Item, error)

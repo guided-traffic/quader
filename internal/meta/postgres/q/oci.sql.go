@@ -240,3 +240,47 @@ func (q *Queries) OCIReferencedBy(ctx context.Context, arg OCIReferencedByParams
 	}
 	return items, nil
 }
+
+const oCISharedBlob = `-- name: OCISharedBlob :many
+SELECT path::text AS path
+FROM items
+WHERE blob_sha256 = $1::bytea AND repo_id = $2::bigint AND kind = 'file' AND trashed_at IS NULL
+  AND right(path, char_length($3::text)) = $3::text AND path <> $4::text
+ORDER BY path
+LIMIT 1
+`
+
+type OCISharedBlobParams struct {
+	Blob   []byte
+	RepoID int64
+	Suffix string
+	Own    string
+}
+
+// A live blob item of another image name of the repository with the content of the digest (Q-OCI-280): the item a remote links to a
+// name whose manifest names the digest, instead of fetching the blob again. items_blob finds the few items of one content; suffix is
+// "/_blobs/<digest>", own the requested name's own path.
+func (q *Queries) OCISharedBlob(ctx context.Context, arg OCISharedBlobParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, oCISharedBlob,
+		arg.Blob,
+		arg.RepoID,
+		arg.Suffix,
+		arg.Own,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

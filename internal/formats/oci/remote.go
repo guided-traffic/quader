@@ -451,6 +451,35 @@ func (remoteAdapter) BeforeArtifact(_ context.Context, _ formats.Host, _ *format
 	return formats.Digests{SHA256: sum}, nil
 }
 
+var _ formats.SharedContent = remoteAdapter{}
+
+// SharedSource names the stored blob of another image name of the same remote that a missing blob of a name is linked to instead of
+// fetched (R-OCI-023, Q-OCI-280). Two facts make the link: a manifest recorded for the requested name names the digest, so the name owns
+// it at the upstream; and another name holds a live item of it. The digest proves the content, which the engine checks against the item
+// before it links. A digest no manifest of the name names is fetched, so a client learns nothing by asking for another name's digests.
+func (remoteAdapter) SharedSource(ctx context.Context, data any, repo formats.RepoRef, p formats.Path) (formats.Path, bool, error) {
+	t, err := parseTarget(p)
+	if err != nil || t.kind != dirBlobs {
+		return formats.Path{}, false, nil
+	}
+	sum, ok := manifest.ParseDigest(t.tail)
+	if !ok {
+		return formats.Path{}, false, nil
+	}
+	st, err := portOf(data)
+	if err != nil {
+		return formats.Path{}, false, err
+	}
+	if holders, err := st.ReferencedBy(ctx, nil, repo.ID, t.name, sum); err != nil || len(holders) == 0 {
+		return formats.Path{}, false, err
+	}
+	src, found, err := st.SharedBlob(ctx, repo.ID, t.name, sum)
+	if err != nil || !found {
+		return formats.Path{}, false, err
+	}
+	return formats.Path{Path: src}, true, nil
+}
+
 // fillManifest is the parsed manifest a fill carries to the rows of R-OCI-007: from PrepareFill of a tag to OnFill, from InspectFill
 // of a manifest fetched by digest to OnCommit.
 type fillManifest struct {

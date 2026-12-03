@@ -3008,7 +3008,10 @@ execute these steps in order:
     response. The repository's share of the slots is returned when the upstream exchange ends, before
     verification and storage; the replica's slot when the fetch ends (R-REPO-040, Q-REPO-235). The transfer of an artifact's body
     after a success answer is reported to the replica's tracker of downloads from upstreams
-    ([operations-and-observability.md](operations-and-observability.md) R-OPS-049).
+    ([operations-and-observability.md](operations-and-observability.md) R-OPS-049). The fetch's first act, before step 9a counts
+    anything: an artifact whose content R holds under another path that the format names, with the strong digest d is announced
+    with, is linked to d's path and served (`detail=shared`), with no upstream request and no object write
+    ([formats/oci.md](formats/oci.md) Q-OCI-280).
 
 - **Gone packages** (R-REPO-029). A request whose descriptor names a package that is gone from R,
   other than the request for that package's package document, and that step 4 does not answer
@@ -5377,6 +5380,7 @@ Priority: **MVP** · Covers: quader-only
 |---|---|
 | Fresh hit | `quader; hit; ttl=<seconds left>` |
 | Miss, fetched and stored | `quader; fwd=uri-miss; fwd-status=200; stored` |
+| Miss, linked from content the repository held under another path, nothing fetched ([formats/oci.md](formats/oci.md) Q-OCI-280) | `quader; hit; stored; detail=shared` |
 | Expired, revalidated | `quader; fwd=stale; fwd-status=304` (or `fwd-status=200; stored`) |
 | Stale served after a failed or slow refresh | `quader; fwd=stale; fwd-status=<status, if any>; detail=served-stale` |
 | Stale served without asking (offline, circuit open, no cache-fill right) | `quader; hit; detail=served-stale` |

@@ -24,6 +24,21 @@ func (*Store) RemoveManifest(ctx context.Context, tx meta.Tx, repoID int64, name
 	return qs.SignatureFetchForget(ctx, q.SignatureFetchForgetParams{RepoID: repoID, Target: name + "@sha256:" + hex.EncodeToString(digest[:])})
 }
 
+// SharedBlob names the first live blob item, in path order, of another image name of the repository with the digest's content.
+func (s *Store) SharedBlob(ctx context.Context, repoID int64, name string, digest [32]byte) (string, bool, error) {
+	suffix := "/_blobs/sha256:" + hex.EncodeToString(digest[:])
+	var out []string
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		var err error
+		out, err = qs.OCISharedBlob(ctx, q.OCISharedBlobParams{Blob: digest[:], RepoID: repoID, Suffix: suffix, Own: name + suffix})
+		return err
+	})
+	if err != nil || len(out) == 0 {
+		return "", false, err
+	}
+	return out[0], true, nil
+}
+
 // ReferencedBy lists the manifests of the name that name target, reading in the transaction when there is one.
 func (s *Store) ReferencedBy(ctx context.Context, tx meta.Tx, repoID int64, name string, target [32]byte) ([][32]byte, error) {
 	var out [][32]byte

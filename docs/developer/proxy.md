@@ -16,7 +16,7 @@ transport failure is classified as a fetch's and an egress or TLS refusal is a s
 nor moved, because the provider may be another host than the upstream (Q-NPM-62). An offline repository answers `proxy.ErrOffline` (`formats.ErrOffline`)
 and sends nothing; the upstream log record has no `flight_role`. npm: [npm.md](npm.md).
 
-Two capabilities only some formats have are optional interfaces of the adapter, read off it once by `formats.Register` into `formats.RemoteCaps`
+Capabilities only some formats have are optional interfaces of the adapter, read off it once by `formats.Register` into `formats.RemoteCaps`
 (`formats.RemoteCapabilities(id)`), and adapted by `formathost` to `proxy.Adapter` (Q-ARCH-267, Q-ARCH-268):
 
 | Interface | The format says | The engine does |
@@ -24,6 +24,7 @@ Two capabilities only some formats have are optional interfaces of the adapter, 
 | `formats.Discoverer` | `DiscoveryDocument()` names a metadata document (NuGet's service index); `ParseDiscovery` parses it | `fetcher.discover` resolves it with `Engine.Metadata` before the fetch takes its slot (also for a `HEAD` and a probe), `Adapter.Discover` returns the adapter bound to the parsed data, and every call of the fetch gets it as `RemoteContext.Discovery`; the request for the document itself has none |
 | `formats.FillInspector` | `InspectsFill(p)` declares the hook for a path; `InspectFill` reads the spooled artifact | no stream for the leader's client; the hook runs after the digest check and before the commit; its result is `CommitSpec.Payload`, which `formathost` turns into `CommitEvent.Inspection`; its error is the answer of every request of the flight, 502, and nothing is stored |
 | `formats.FillStreamer` | `StreamsFill(p)`: the hooked artifact may be large (a Debian package file) | the leader's client is streamed to as without a hook (`proxy.StreamedFill`, `inspectedHeld` in [artifact.go](../../internal/proxy/artifact.go)); the hook runs before the withheld tail goes out, and its refusal aborts that client's response as a digest mismatch does |
+| `formats.SharedContent` | `SharedSource(ctx, data, repo, p)` names another path of the repository whose content `p` is entitled to (OCI: a blob another image name holds, Q-OCI-280) | `fetcher.linkShared` in [shared.go](../../internal/proxy/shared.go), the fetch's first act: when the item there is usable and carries the strong digest the request expects, `items.CommitLinked` links it to `p` with the entry, the populate and `artifact.cached` events (`entryWriter`), and the flight ends `stored`, `linked`; nothing is sent and no slot or budget is taken. Anything else leaves the request to fetch |
 
 The URL map (`remote_url_map`) addresses a metadata path as it does an artifact (the non-inlined page of a listing), under the same foreign-host rule.
 `Request.MaxBytes` (a format's `MaxDocumentBytes`) bounds a metadata document only.
@@ -394,7 +395,8 @@ flowchart TD
 | [types.go](../../internal/proxy/types.go) | `Request`, `Remote`, `Document`, `Adapter`, `Populate`, the URL builder `UpstreamBase` (every segment encoded again) |
 | [engine.go](../../internal/proxy/engine.go) | `Options`, `New`, `Drain`/`Quiesce`, the cheap steps (offline, fill check), the gone-package gate, `EntryState`, `CachedArtifacts` |
 | [metadata.go](../../internal/proxy/metadata.go) | `Metadata`, `EnsureCurrent`, freshness, the document answer, the metadata fill transaction and the URL map |
-| [artifact.go](../../internal/proxy/artifact.go) | `Artifact`, `Cached`, `HEAD`, the artifact fetch, the entry written in the item commit, the immutability checks |
+| [artifact.go](../../internal/proxy/artifact.go) | `Artifact`, `Cached`, `HEAD`, the artifact fetch, the entry written in the item commit (`entryWriter`), the immutability checks |
+| [shared.go](../../internal/proxy/shared.go) | `linkShared`: the link of content the repository holds under another path, before a fetch sends anything (`SharedContent`, Q-OCI-280) |
 | [flight.go](../../internal/proxy/flight.go) | the in-process flight, `lead` (Acquire, Wait, re-check, bypass), `recheck` |
 | [lost.go](../../internal/proxy/lost.go) | a cached item whose object is missing or damaged: the refill of an artifact (`refillArtifact`) and of a document's bytes (`refillBytes`), the `503 content_unavailable` of a request that cannot fill it (`lostContent`, `lostOr`), the log line (Q-REPO-202, Q-REPO-203) |
 | [fetch.go](../../internal/proxy/fetch.go), [classify.go](../../internal/proxy/classify.go) | one fetch: slots, circuit, request, the retry, classification of the outcome (R-REPO-029 table). `fetcher.exchanged` returns the repository's share when the upstream exchange ends (the body spooled in `artifact` and `metadata`, the start of `notModified` and `notFound`); `defer hold.release()` in `run` returns the rest after the commit. A fetch under a background slot calls `exchanged` on the slot's hold only for the item the slot was taken for. `fetcher.slotWait` is the `slot_wait_ms` of the upstream record (Q-REPO-235, Q-REPO-236) |

@@ -116,6 +116,11 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		return flightResult{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamDigestMissing,
 			"The upstream announces no SHA-256 or stronger digest for the item, which "+rem.Repo.Name.String()+" requires.")}
 	}
+	// Content the repository holds under another path the format names is linked, not fetched: nothing is sent, so no budget, slot or
+	// circuit is asked (Q-OCI-280).
+	if res, linked := f.linkShared(ctx); linked {
+		return res
+	}
 	if rq.slot != nil {
 		// The pass's request holds its background slot already (Q-REPO-179): the fetch runs under the slot's fate.
 		var done func()

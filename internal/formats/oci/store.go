@@ -35,6 +35,10 @@ type Store interface {
 	// ReferencedBy lists the manifests of the name that name target: the check of a deletion that must not leave a dangling
 	// reference (R-OCI-018). With a transaction it reads in it.
 	ReferencedBy(ctx context.Context, tx formats.Tx, repoID int64, name string, target [32]byte) ([][32]byte, error)
+	// SharedBlob names a live blob item of another image name of the repository with the digest's content: what a remote links to
+	// a name whose manifest names the digest instead of fetching it again (R-OCI-023, Q-OCI-280). found is false when no other name
+	// holds it.
+	SharedBlob(ctx context.Context, repoID int64, name string, digest [32]byte) (path string, found bool, err error)
 	// Referrers lists the manifests whose subject is the digest, in digest order after the cursor, at most limit; a non-empty
 	// artifactType keeps only the manifests of that artifact type (R-OCI-016).
 	Referrers(ctx context.Context, repoID int64, name string, subject [32]byte, artifactType string, after *[32]byte, limit int) ([]rows.Manifest, error)

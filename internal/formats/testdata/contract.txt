@@ -435,6 +435,7 @@ formats.RemoteCaps: field Gate FactsGate
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field Revalidate Revalidator
+formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Stood StoodChallengeReader
 formats.RemoteCaps: field VersionProbe VersionProber
@@ -577,6 +578,7 @@ formats.ShadowOutcome: field Shadowed []ShadowPair
 formats.ShadowOutcome: field Undetermined bool
 formats.ShadowPair: field Remote string
 formats.ShadowPair: field Virtual string
+formats.SharedContent: method SharedSource(context.Context, any, RepoRef, Path) (Path, bool, error)
 formats.SignatureAdapter: method AttestationSubjects(context.Context, Host, RepoRef, []AttestationItem) ([]AttestationSubject, error)
 formats.SignatureAdapter: method Declaration() SignatureDeclaration
 formats.SignatureAdapter: method Detect(context.Context, SignatureEvent) ([]SignatureCandidate, error)

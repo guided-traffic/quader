@@ -23,6 +23,17 @@ FROM oci_references
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND target = sqlc.arg(target)::bytea
 ORDER BY manifest;
 
+-- name: OCISharedBlob :many
+-- A live blob item of another image name of the repository with the content of the digest (Q-OCI-280): the item a remote links to a
+-- name whose manifest names the digest, instead of fetching the blob again. items_blob finds the few items of one content; suffix is
+-- "/_blobs/<digest>", own the requested name's own path.
+SELECT path::text AS path
+FROM items
+WHERE blob_sha256 = sqlc.arg(blob)::bytea AND repo_id = sqlc.arg(repo_id)::bigint AND kind = 'file' AND trashed_at IS NULL
+  AND right(path, char_length(sqlc.arg(suffix)::text)) = sqlc.arg(suffix)::text AND path <> sqlc.arg(own)::text
+ORDER BY path
+LIMIT 1;
+
 -- name: OCIListReferrers :many
 -- The manifests whose subject is the digest, in digest order after the cursor, optionally of one artifact type (R-OCI-016).
 -- A NULL cursor starts at the first digest. A manifest the journal replay withheld is not listed (R-OCI-033).

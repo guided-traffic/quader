@@ -29,7 +29,7 @@ type CacheStatus struct {
 	// TTL is the remaining freshness of a fresh hit; a negative value says the item has
 	// none (an artifact never expires) and leaves the parameter out.
 	TTL time.Duration
-	// Detail is "served-stale", "negative", "stale-budget", "upstream-gone", or "".
+	// Detail is "served-stale", "negative", "stale-budget", "upstream-gone", "shared", or "".
 	Detail string
 }
 
@@ -42,6 +42,9 @@ const (
 	// detailUpstreamGone is a stored document served because the upstream deleted it: the cache keeps what it holds (R-REPO-029,
 	// Q-REPO-494).
 	detailUpstreamGone = "upstream-gone"
+	// detailShared is an artifact stored by linking content the cache held under another path of the repository, without asking
+	// the upstream (Q-OCI-280).
+	detailShared = "shared"
 )
 
 // Header renders the status:
@@ -54,6 +57,7 @@ const (
 //	quader; hit; detail=upstream-gone
 //	quader; fwd=stale; fwd-status=404; detail=upstream-gone
 //	quader; hit; ttl=300; collapsed
+//	quader; hit; stored; detail=shared
 func (c CacheStatus) Header() string {
 	var b strings.Builder
 	b.WriteString("quader")

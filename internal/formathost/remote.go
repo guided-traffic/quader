@@ -550,7 +550,18 @@ func (a *adapter) ExpectsType(path, mediaType string) bool {
 var (
 	_ proxy.ExpectedTypes = (*adapter)(nil)
 	_ proxy.StreamedFill  = (*adapter)(nil)
+	_ proxy.SharedContent = (*adapter)(nil)
 )
+
+// SharedSource implements [proxy.SharedContent] over the format's [formats.SharedContent], with the format's data port; a format
+// without it names none (Q-OCI-280).
+func (a *adapter) SharedSource(ctx context.Context, path string) (string, bool, error) {
+	if a.caps.Shared == nil {
+		return "", false, nil
+	}
+	src, ok, err := a.caps.Shared.SharedSource(ctx, a.deps.Bindings.Get(a.f.Descriptor().ID), a.ref, formats.Path{Path: path})
+	return src.Path, ok, err
+}
 
 func (a *adapter) PackageDocumentPath(name string) (string, bool) {
 	p, ok := a.f.PackageDocumentPath(name)

@@ -174,7 +174,11 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 		return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent()),
 			CacheStatus{Hit: true, Negative: true, Detail: detailNegative, Collapsed: st.collapsed})
 	case res.stored:
-		if !st.collapsed {
+		switch {
+		case res.linked:
+			// Linked from content the cache held: nothing was forwarded (Q-OCI-280).
+			cs = CacheStatus{Hit: true, Stored: true, Collapsed: st.collapsed, Detail: detailShared}
+		case !st.collapsed:
 			cs = CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}
 		}
 		return e.serveStored(ctx, rq, w, cs)
@@ -602,10 +606,26 @@ func (f *fetcher) digestChanged(ctx context.Context, sp *items.Spooled, cached [
 	return flightResult{stored: true}
 }
 
-// artifactEntry is the Extra of the item commit: in the transaction that wrote the
-// item row it locks the artifact's entry, refuses an entry that holds other content,
-// inserts the entry, writes the populate event and the artifact.cached event.
+// artifactEntry is the Extra of the item commit of a fetched artifact ([fetcher.entryWriter]).
 func (f *fetcher) artifactEntry(sp *items.Spooled, resp *http.Response, final string, changed *[32]byte) func(context.Context, meta.Tx, items.Ref) error {
+	return f.entryWriter(entryFacts{
+		sha256: sp.SHA256, size: sp.Size, upstream: final, etag: resp.Header.Get("ETag"), lastModified: lastModified(resp.Header),
+	}, changed)
+}
+
+// entryFacts are what the cache entry of an artifact and its artifact.cached event record.
+type entryFacts struct {
+	sha256         [32]byte
+	size           int64
+	upstream, etag string
+	lastModified   time.Time
+	// linkedFrom is the path of the repository whose content a shared artifact was linked to (Q-OCI-280); "" for a fetched one.
+	linkedFrom string
+}
+
+// entryWriter is the Extra of the item commit of an artifact: in the transaction that wrote the item row it locks the artifact's
+// entry, refuses an entry that holds other content, inserts the entry, writes the populate event and the artifact.cached event.
+func (f *fetcher) entryWriter(en entryFacts, changed *[32]byte) func(context.Context, meta.Tx, items.Ref) error {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
 	return func(ctx context.Context, tx meta.Tx, ref items.Ref) error {
@@ -618,13 +638,13 @@ func (f *fetcher) artifactEntry(sp *items.Spooled, resp *http.Response, final st
 			return err
 		}
 		if len(locked) > 0 {
-			if !bytes.Equal(locked[0].BlobSha256, sp.SHA256[:]) {
+			if !bytes.Equal(locked[0].BlobSha256, en.sha256[:]) {
 				copy(changed[:], locked[0].BlobSha256)
 				return errDigestChanged
 			}
 		} else if _, err := qs.ProxyArtifactInsert(ctx, q.ProxyArtifactInsertParams{
-			RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, ItemID: ref.ID, BlobSha256: sp.SHA256[:],
-			UpstreamUrl: final, UpstreamEtag: resp.Header.Get("ETag"), LastModifiedUs: unixMicro(lastModified(resp.Header)),
+			RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, ItemID: ref.ID, BlobSha256: en.sha256[:],
+			UpstreamUrl: en.upstream, UpstreamEtag: en.etag, LastModifiedUs: unixMicro(en.lastModified),
 		}); err != nil {
 			return err
 		}
@@ -633,13 +653,16 @@ func (f *fetcher) artifactEntry(sp *items.Spooled, resp *http.Response, final st
 				return err
 			}
 		}
+		details := map[string]any{
+			"path": rq.Path, "name": rq.Package, "sha256": hex.EncodeToString(en.sha256[:]), "size": en.size, "upstreamUrl": en.upstream,
+		}
+		if en.linkedFrom != "" {
+			details["linkedFrom"] = en.linkedFrom
+		}
 		return e.o.Audit.RecordTx(ctx, tx, audit.Event{
 			Type: audit.EventArtifactCached, Actor: auditActor(rq.Caller), Outcome: audit.Success, Source: rq.Caller.Source,
 			Subject:    audit.Subject{Kind: "repository", ID: rem.Repo.ID, Name: rem.Repo.Name.String()},
-			Repository: rem.Repo.Name.String(), Path: rq.Path, Endpoint: rq.Caller.Endpoint,
-			Details: mustJSON(map[string]any{
-				"path": rq.Path, "name": rq.Package, "sha256": hex.EncodeToString(sp.SHA256[:]), "size": sp.Size, "upstreamUrl": final,
-			}),
+			Repository: rem.Repo.Name.String(), Path: rq.Path, Endpoint: rq.Caller.Endpoint, Details: mustJSON(details),
 		})
 	}
 }

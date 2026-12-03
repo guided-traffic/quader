@@ -77,6 +77,12 @@ A caller who may read a repository reads every image name of its cache that its 
 digest are decided on the name and the path, a tags list is filtered tag by tag, referrers descriptor by descriptor. A caller who may not fill the
 repository (`cacheFillAction`) gets what the cache holds and a refused fill is audited as every refused fill is.
 
+A blob another name holds is linked to the requested name instead of fetched only after the request passed every check of a fill, and
+only when a manifest recorded for the requested name names the digest
+([Q-OCI-280](../spec/formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)): asking for
+another name's digest under one's own name links nothing and goes to the upstream, and the linked item's `upstream_url` names the requested
+name's address, never the other name. What remains visible is in [H-714](#h-714--a-layer-two-remotes-share-is-fetched-once-per-remote).
+
 ## The mirror
 
 A mirror pass (R-OCI-026) fetches without a client asking, so what the upstream names decides what Quader requests. The engine's rules are on [mirror.md](mirror.md) (the system actor, the
@@ -139,7 +145,11 @@ A tag whose manifest the registry does not accept (Docker schema 1, a manifest t
 does not fail an image every pass. The pass logs each skip with its reason and counts them as `versionsSkipped` in the job's result and in
 `mirror.pass_completed`; the status screen does not show them. Live for a mirror whose `tags` select such a tag (`*` on an old image).
 
-### H-714 · A layer two images share is fetched once per image name
+### H-714 · A layer two remotes share is fetched once per remote
 
-Items are stored below the image name (`<name>/_blobs/<digest>`), so a layer that two images of the mirror share is requested from the upstream for each, although the object store keeps one copy
-of the bytes. Live for every mirror of images with a common base; the cost is bandwidth and the upstream's request count, not storage.
+Narrowed by [Q-OCI-280](../spec/formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again): within
+one remote a blob another image name holds is linked, not fetched, once a manifest recorded for the requested name names its digest. What
+stays: two remotes of one upstream fetch a shared layer once each (their credentials and rules differ), and a blob a client asks for before
+its name's manifest is recorded is fetched. The cost is the upstream's request count, not storage. A caller of a name whose manifest names
+a digest can tell from `detail=shared` (or the answer's speed) that some other name of the remote holds that layer; it learns no name and
+no byte it was not entitled to.

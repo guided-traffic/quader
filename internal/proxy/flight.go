@@ -50,6 +50,8 @@ type flightResult struct {
 	negative bool
 	// stored: an artifact entry exists now; the requests read it.
 	stored bool
+	// linked: the entry is the content of another path of the repository, linked without an upstream request (Q-OCI-280).
+	linked bool
 	// err: the fetch failed; every request applies its own fallback (stale copy).
 	err error
 	// status is the upstream status of a failed fetch, for Cache-Status.
