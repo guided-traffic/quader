@@ -312,7 +312,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:87</note>
         <note category="location">src/app/app.routes.ts:88</note>
-        <note category="location">src/app/features/search/search-results.ts:358</note>
+        <note category="location">src/app/features/search/search-results.ts:374</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -14248,9 +14248,7 @@
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:161</note>
         <note category="location">src/app/features/repositories/repository-list.ts:404</note>
-        <note category="location">src/app/features/search/search-results.ts:376</note>
-        <note category="location">src/app/features/search/search-results.ts:399</note>
-        <note category="location">src/app/features/search/search-results.ts:420</note>
+        <note category="location">src/app/features/search/search-results.ts:392</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -14277,7 +14275,7 @@
         <note category="location">src/app/features/repositories/repository-list.html:69</note>
         <note category="location">src/app/features/repositories/repository-list.ts:339</note>
         <note category="location">src/app/features/repositories/repository-list.ts:411</note>
-        <note category="location">src/app/features/search/search-results.ts:381</note>
+        <note category="location">src/app/features/search/search-results.ts:397</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -14287,7 +14285,7 @@
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:168</note>
         <note category="location">src/app/features/repositories/repository-list.ts:412</note>
-        <note category="location">src/app/features/search/search-results.ts:382</note>
+        <note category="location">src/app/features/search/search-results.ts:398</note>
       </notes>
       <segment>
         <source>Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.</source>
@@ -18002,7 +18000,7 @@
     <unit id="pkg.col.package">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:100</note>
-        <note category="location">src/app/features/search/search-results.ts:397</note>
+        <note category="location">src/app/features/search/search-results.ts:411</note>
         <note category="location">src/app/views/packages/package-table.ts:153</note>
       </notes>
       <segment>
@@ -18013,10 +18011,8 @@
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:101</note>
         <note category="location">src/app/features/projects/projects-home.ts:236</note>
-        <note category="location">src/app/features/search/search-results.ts:377</note>
-        <note category="location">src/app/features/search/search-results.ts:398</note>
-        <note category="location">src/app/features/search/search-results.ts:419</note>
-        <note category="location">src/app/features/search/search-results.ts:424</note>
+        <note category="location">src/app/features/search/search-results.ts:393</note>
+        <note category="location">src/app/features/search/search-results.ts:436</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -18025,7 +18021,7 @@
     <unit id="pkg.col.latest">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:104</note>
-        <note category="location">src/app/features/search/search-results.ts:403</note>
+        <note category="location">src/app/features/search/search-results.ts:416</note>
         <note category="location">src/app/views/packages/package-table.ts:158</note>
       </notes>
       <segment>
@@ -18035,7 +18031,7 @@
     <unit id="pkg.help.latest">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:105</note>
-        <note category="location">src/app/features/search/search-results.ts:404</note>
+        <note category="location">src/app/features/search/search-results.ts:417</note>
         <note category="location">src/app/views/packages/package-table.ts:159</note>
       </notes>
       <segment>
@@ -18045,7 +18041,7 @@
     <unit id="pkg.col.updated">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:111</note>
-        <note category="location">src/app/features/search/search-results.ts:411</note>
+        <note category="location">src/app/features/search/search-results.ts:424</note>
         <note category="location">src/app/views/packages/package-table.ts:166</note>
       </notes>
       <segment>
@@ -18055,7 +18051,7 @@
     <unit id="pkg.help.updated">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:112</note>
-        <note category="location">src/app/features/search/search-results.ts:412</note>
+        <note category="location">src/app/features/search/search-results.ts:425</note>
         <note category="location">src/app/views/packages/package-table.ts:168</note>
       </notes>
       <segment>
@@ -21544,7 +21540,7 @@
     <unit id="projects.built-in">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:84,86</note>
-        <note category="location">src/app/features/search/search-results.ts:231,233</note>
+        <note category="location">src/app/features/search/search-results.ts:244,246</note>
       </notes>
       <segment>
         <source>Built-in</source>
@@ -21625,7 +21621,7 @@
     <unit id="projects-home.col.description">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:238</note>
-        <note category="location">src/app/features/search/search-results.ts:425</note>
+        <note category="location">src/app/features/search/search-results.ts:437</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -21635,7 +21631,7 @@
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:239</note>
         <note category="location">src/app/features/repositories/repository-class.ts:11</note>
-        <note category="location">src/app/features/search/search-results.ts:426</note>
+        <note category="location">src/app/features/search/search-results.ts:438</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:366</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:392</note>
       </notes>
@@ -21646,7 +21642,7 @@
     <unit id="projects.col.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:242</note>
-        <note category="location">src/app/features/search/search-results.ts:429</note>
+        <note category="location">src/app/features/search/search-results.ts:441</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -21655,7 +21651,7 @@
     <unit id="projects.help.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:243</note>
-        <note category="location">src/app/features/search/search-results.ts:430</note>
+        <note category="location">src/app/features/search/search-results.ts:442</note>
       </notes>
       <segment>
         <source>Your role in the project; a dash when you see it through a system role and are no member.</source>
@@ -21672,7 +21668,7 @@
     <unit id="projects.col.repositories">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:247</note>
-        <note category="location">src/app/features/search/search-results.ts:433</note>
+        <note category="location">src/app/features/search/search-results.ts:445</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -21681,7 +21677,7 @@
     <unit id="projects.col.members">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
-        <note category="location">src/app/features/search/search-results.ts:434</note>
+        <note category="location">src/app/features/search/search-results.ts:446</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -34808,7 +34804,7 @@
     <unit id="search.group.repositories">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:233</note>
-        <note category="location">src/app/features/search/search-results.ts:360</note>
+        <note category="location">src/app/features/search/search-results.ts:376</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -34817,7 +34813,7 @@
     <unit id="search.group.packages">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:234</note>
-        <note category="location">src/app/features/search/search-results.ts:361</note>
+        <note category="location">src/app/features/search/search-results.ts:377</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -34826,7 +34822,7 @@
     <unit id="search.group.projects">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:235</note>
-        <note category="location">src/app/features/search/search-results.ts:362</note>
+        <note category="location">src/app/features/search/search-results.ts:378</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -34835,7 +34831,7 @@
     <unit id="search.group.documentation">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:236</note>
-        <note category="location">src/app/features/search/search-results.ts:363</note>
+        <note category="location">src/app/features/search/search-results.ts:379</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -34905,12 +34901,20 @@
         <source>All projects for “<ph id="0" equiv="text" disp="q"/>”</source>
       </segment>
     </unit>
+    <unit id="search.col.where">
+      <notes>
+        <note category="location">src/app/features/search/search-results.ts:54</note>
+      </notes>
+      <segment>
+        <source>Where</source>
+      </segment>
+    </unit>
     <unit id="search.results.loading">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:92,93</note>
-        <note category="location">src/app/features/search/search-results.ts:145,146</note>
-        <note category="location">src/app/features/search/search-results.ts:213,214</note>
-        <note category="location">src/app/features/search/search-results.ts:276,277</note>
+        <note category="location">src/app/features/search/search-results.ts:101,102</note>
+        <note category="location">src/app/features/search/search-results.ts:154,155</note>
+        <note category="location">src/app/features/search/search-results.ts:226,227</note>
+        <note category="location">src/app/features/search/search-results.ts:289,290</note>
       </notes>
       <segment>
         <source>Searching.</source>
@@ -34918,7 +34922,7 @@
     </unit>
     <unit id="search.results.description">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:366</note>
+        <note category="location">src/app/features/search/search-results.ts:382</note>
       </notes>
       <segment>
         <source>What you may read that matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -34926,7 +34930,7 @@
     </unit>
     <unit id="search.results.too-short">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:370</note>
+        <note category="location">src/app/features/search/search-results.ts:386</note>
       </notes>
       <segment>
         <source>Type at least two characters.</source>
@@ -34934,7 +34938,7 @@
     </unit>
     <unit id="search.results.none">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:371</note>
+        <note category="location">src/app/features/search/search-results.ts:387</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -34942,7 +34946,7 @@
     </unit>
     <unit id="pkg.col.format">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:400</note>
+        <note category="location">src/app/features/search/search-results.ts:413</note>
         <note category="location">src/app/views/packages/package-table.ts:154</note>
       </notes>
       <segment>
@@ -34951,7 +34955,7 @@
     </unit>
     <unit id="search.col.entry">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:417</note>
+        <note category="location">src/app/features/search/search-results.ts:430</note>
       </notes>
       <segment>
         <source>Entry</source>
@@ -34959,7 +34963,7 @@
     </unit>
     <unit id="search.col.collection">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:418</note>
+        <note category="location">src/app/features/search/search-results.ts:431</note>
       </notes>
       <segment>
         <source>Collection</source>

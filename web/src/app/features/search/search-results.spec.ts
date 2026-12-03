@@ -60,7 +60,7 @@ describe('The results page of the search (R-UI-098)', () => {
     expect(first.querySelector('quader-copy-button')).toBeNull();
   });
 
-  it('R-UI-098 kind=package opened directly shows the Packages tab with its project and repository, and Load more after 25 rows', async () => {
+  it('R-UI-098 kind=package opened directly shows the Packages tab with where each is, and Load more after 25 rows', async () => {
     const r = await open('pkg', 'package', (get) => {
       const fake = get(PackagesApi) as FakePackagesApi;
       fake.packages = Array.from({ length: 30 }, (_, i) => ({
@@ -76,10 +76,16 @@ describe('The results page of the search (R-UI-098)', () => {
     expect(r.root.querySelectorAll('tbody tr')).toHaveLength(25);
     const first = r.root.querySelector('tbody tr')!;
     expect(first.querySelector('th a')!.getAttribute('href')).toBe('/projects/web/packages/npm/pkg-00');
-    expect([...first.querySelectorAll('td a')].map((a) => a.getAttribute('href'))).toEqual(['/projects/web', '/projects/web/repositories/npm-local']);
+    // Where it is: one column, the repository's one-string name with a link per part and a break only after the slash.
+    const heads = [...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''));
+    expect(heads.slice(0, 3)).toEqual(['Package', 'Where', 'Format']);
+    const where = first.querySelector('td.where-cell')!;
+    expect(text(where)).toBe('web/npm-local');
+    expect([...where.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/projects/web', '/projects/web/repositories/npm-local']);
+    expect(where.querySelector('.piece + wbr + .piece')).not.toBeNull();
     // Only the columns that wrap declare a least (Q-UI-563): the format, the version and the time are as wide as their values.
     const least = [...r.root.querySelectorAll<HTMLElement>('thead th')].map((th) => th.style.minInlineSize);
-    expect(least.slice(0, 5)).toEqual(['12rem', '11rem', '8rem', '', '']);
+    expect(least.slice(0, 4)).toEqual(['12rem', '7rem', '', '']);
     expect(least.at(-1)).toBe('');
     const more = [...r.root.querySelectorAll<HTMLButtonElement>('button')].find((b) => text(b) === 'Load more')!;
     more.click();
@@ -98,6 +104,10 @@ describe('The results page of the search (R-UI-098)', () => {
     expect(entry.getAttribute('href')).toBe('/projects/platform/packages/ansible/acme.tools?doc=module%2Ffirewall_rule');
     expect(text(rows[0]!)).toContain('Manage a rule of the host firewall');
     expect(text(rows[0]!)).toContain('1.2.0');
+    // Where it is, as the packages say it (R-UI-098).
+    const where = rows[0]!.querySelector('td.where-cell')!;
+    expect(text(where)).toBe('platform/collections');
+    expect([...where.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/projects/platform', '/projects/platform/repositories/collections']);
     await expectAccessible(r.root);
   });
 

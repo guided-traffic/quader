@@ -40,14 +40,6 @@
   white-space: nowrap;
 }
 
-// A repository's name under a finding's package (Q-UI-999): its project with the slash and its key, each whole on its line while it
-// fits, a break between them; a part longer than the column breaks inside itself rather than widen the list.
-.quader-data-table td.vuln-package .repository-name .piece {
-  display: inline-block;
-  max-inline-size: 100%;
-  overflow-wrap: anywhere;
-}
-
 // A finding's status on the line under its severity (Q-UI-999): both are its state, and the list keeps one form at 1,024 px.
 .quader-data-table td.vuln-severity .vuln-status {
   display: block;

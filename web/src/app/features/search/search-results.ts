@@ -45,10 +45,19 @@ export type ResultKind = (typeof RESULT_KINDS)[number];
 const PAGE = 25;
 
 /**
+ * Where a package or an entry of documentation is (R-UI-098): its repository's one-string name `<project>/<repository>` (R-REPO-002) in
+ * one column. With the project (11 rem) and the repository (8 rem) in two, the packages needed 1,270 px and stood as blocks at 1,440 px
+ * with the side bar pinned (1,113 px of room). Each part is whole on its line while it fits, a break only after the slash; a part longer
+ * than 7 rem breaks inside itself. At 9 rem the German packages needed 1,130 px once their header Schwachstellen was sortable (it never
+ * wraps) and a format's name was Ansible Galaxy.
+ */
+const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.where:Where`, width: '7rem' };
+
+/**
  * The results page of the main area (R-UI-098, Q-UI-411): Enter in the top bar's field without a picked suggestion opens it. Its
  * tabs are the lists of the three kinds with `q`, each the list the caller may read: Repositories (`GET /repositories?q=`) from the
  * parts of the repository list (Q-UI-430, R-UI-020: the format's icon, the key with its description, the project by its mark and its
- * name, visibility and class; no address, Q-UI-426), Packages (`GET /packages?q=`, the columns of Q-UI-314 with the project and the repository), Projects (`GET
+ * name, visibility and class; no address, Q-UI-426), Packages (`GET /packages?q=`, the columns of Q-UI-314 with where each is), Projects (`GET
  * /projects?q=`, the start page's columns). `kind` chooses the tab; without it, the first group that had a suggestion when Enter
  * was pressed (navigation state `firstKind`), else Repositories. The page has no users, groups or admin pages and no link into the
  * admin area (R-UI-099). It takes over the stopgap's page of Q-UI-390 (Q-UI-415).
@@ -168,9 +177,13 @@ const PAGE = 25;
                   }
                   <quader-package-tags [tags]="row.keywords" />
                 </th>
-                <td class="project-cell"><quader-project-link [key]="at.project" /></td>
-                <td class="repository-cell">
-                  <a [routerLink]="['/projects', at.project, 'repositories', at.key]" translate="no">{{ at.key }}</a>
+                <!-- Where it is, as one string <project>/<repository>, each part a link (R-UI-098). -->
+                <td class="where-cell">
+                  <span class="repository-name" translate="no"
+                    ><span class="piece"><a [routerLink]="['/projects', at.project]">{{ at.project }}</a>/</span><wbr /><span class="piece"
+                      ><a [routerLink]="['/projects', at.project, 'repositories', at.key]">{{ at.key }}</a></span
+                    ></span
+                  >
                 </td>
                 <td class="format-cell">
                   <span class="format-name"
@@ -297,9 +310,12 @@ const PAGE = 25;
                   </span>
                   <span class="secondary" translate="no">{{ d.version }}</span>
                 </td>
-                <td class="project-cell"><quader-project-link [key]="d.project" /></td>
-                <td class="repository-cell">
-                  <a [routerLink]="['/projects', d.project, 'repositories', d.repository]" translate="no">{{ d.repository }}</a>
+                <td class="where-cell">
+                  <span class="repository-name" translate="no"
+                    ><span class="piece"><a [routerLink]="['/projects', d.project]">{{ d.project }}</a>/</span><wbr /><span class="piece"
+                      ><a [routerLink]="['/projects', d.project, 'repositories', d.repository]">{{ d.repository }}</a></span
+                    ></span
+                  >
                 </td>
               </tr>
             }
@@ -390,13 +406,10 @@ export class SearchResults {
   /** The hits carry their newest version's grade (`include=vulnerabilities`): the column **Vulnerabilities** (R-UI-094). */
   protected readonly graded = computed(() => gradesShown(this.packages.items()));
   protected readonly packageColumns = computed<readonly TableColumn[]>(() => [
-    // The columns that wrap declare their least (Q-UI-563): the name 12 rem as in a project's list (PackageTable), the project 11 rem
-    // (its name breaks inside itself, Q-UI-425), the repository 8 rem; the format, the version and the time never break and are as wide
-    // as their values. Their guessed widths (Format 7, Latest 8, Updated 7 rem, the name 14) made the list need 1,370 px, 100 px more
-    // than its columns' least; it now needs about 1,270 px and stands as blocks at 1,440 px only with the side bar pinned (R-UI-174).
+    // The columns that wrap declare their least (Q-UI-563): the name 12 rem as in a project's list (PackageTable), where it is 7 rem;
+    // the format, the version and the time never break and are as wide as their values.
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '12rem', prefer: true },
-    { id: 'project', label: $localize`:@@projects.col.project:Project`, width: '11rem' },
-    { id: 'repository', label: $localize`:@@repo.col.repository:Repository`, width: '8rem' },
+    whereColumn,
     { id: 'type', label: $localize`:@@pkg.col.format:Format`, stackLabel: false },
     {
       id: 'latest',
@@ -416,8 +429,7 @@ export class SearchResults {
   protected readonly documentationColumns: readonly TableColumn[] = [
     { id: 'entry', label: $localize`:@@search.col.entry:Entry`, width: '14rem', prefer: true },
     { id: 'collection', label: $localize`:@@search.col.collection:Collection`, width: '12rem' },
-    { id: 'project', label: $localize`:@@projects.col.project:Project`, width: '11rem' },
-    { id: 'repository', label: $localize`:@@repo.col.repository:Repository`, width: '8rem' },
+    whereColumn,
   ];
   /** The start page's columns (Q-UI-311), the project's mark before its name (Q-UI-424). */
   protected readonly projectColumns: readonly TableColumn[] = [

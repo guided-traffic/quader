@@ -994,6 +994,15 @@ td.class-cell .material-icons {
   overflow-wrap: anywhere;
 }
 
+// A repository's one-string name `<project>/<key>` in a list (a finding's package, Q-UI-999; where a search hit is, R-UI-098): the
+// project with the slash and the key, each whole on its line while it fits, a break between them; a part longer than the column breaks
+// inside itself rather than widen the list.
+.quader-data-table .repository-name .piece {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
 // The repository and the unit of a download's row in the audit log (R-OPS-055): each piece of `quader-parts-text` breaks inside itself
 // only where the column cannot hold it (`break-word`), so its longest piece counts in the log's least width. With the component's
 // `anywhere` a piece counted nothing: the table gave Target 156 px at 1,024 px with the filters open, and

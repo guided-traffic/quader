@@ -28,7 +28,8 @@ says when suggestions return. The filter button at the end of the field narrows 
 ## The results page
 
 Enter without a chosen entry opens **Search** in the area you work in: the tabs **Repositories**, **Packages**, **Projects** and
-**Documentation**, 25 rows at a time with **Load more**.
+**Documentation**, 25 rows at a time with **Load more**. A package or an entry of documentation says **Where** it is as
+`<project>/<repository>`, each part a link.
 
 ## For administrators
 

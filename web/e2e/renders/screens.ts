@@ -3688,6 +3688,11 @@ const pkg = (base: string, p: { readonly format: string; readonly name: string }
 const ver = (base: string, p: { readonly format: string; readonly name: string }, version: string): string => `${pkg(base, p)}@${version}`;
 /** The table of a package's versions where its name opens its newest version (R-UI-218, Q-UI-1242). */
 const table = (base: string, p: { readonly format: string; readonly name: string }): string => `${pkg(base, p)}/-/versions`;
+/**
+ * The search results' packages and documentation, which say where each hit is in one column: tables at 1,440 px with the side bar
+ * pinned (R-UI-098).
+ */
+const searchHits = 'quader-data-table:has(td.where-cell)';
 const collectionName = `${ansiblePackage.namespace}.${ansiblePackage.name}`;
 const notesName = `${ansibleNotesPackage.namespace}.${ansibleNotesPackage.name}`;
 
@@ -3743,9 +3748,16 @@ export const screens: readonly Screen[] = [
   // The results page of the search (R-UI-098): every tab with matches, a text without a match, a tab opened by `kind`.
   { id: 'search-results', path: '/ui/search?q=web', kinds: all, de: true },
   { id: 'search-results-none', path: '/ui/search?q=zzqx', kinds: ['plain'] },
-  { id: 'search-results-kind-package', path: '/ui/search?q=acme&kind=package', kinds: all },
+  { id: 'search-results-kind-package', path: '/ui/search?q=acme&kind=package', kinds: all, de: ['plain'], tables: searchHits, tablesFrom: 1440 },
   // The packages found, sorted by grade on the server once its header was chosen (Q-UI-373), the worst first.
-  { id: 'search-results-packages-by-grade', path: '/ui/search?q=seed&kind=package&sort=-grade', kinds: ['plain'], de: true },
+  {
+    id: 'search-results-packages-by-grade',
+    path: '/ui/search?q=seed&kind=package&sort=-grade',
+    kinds: ['plain'],
+    de: true,
+    tables: searchHits,
+    tablesFrom: 1440,
+  },
   // The documentation searched across collections (R-ANS-058): the tab's entries, answered in the browser (namespaces.ts).
   { id: 'search-results-documentation', path: '/ui/search?q=firewall&kind=documentation', kinds: all, walk: documentationHits, de: true },
   { id: 'repositories', path: `${P}/repositories`, kinds: all, walk: filtersOpen(repositoryChips), widths: [1100] },
@@ -4184,7 +4196,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-ansible-role-versions', path: table(O, pipRole), kinds: ['plain'] },
   { id: 'package-version-ansible-role-blocked', path: ver(O, blockedRole, blockedRole.version), kinds: ['plain'], de: ['plain'] },
   { id: 'package-version-ansible-role-bare', path: ver(O, bareRole, bareRole.version), kinds: ['plain'] },
-  { id: 'search-results-roles', path: '/ui/search?q=geerlingguy&kind=package', kinds: ['plain'], de: true },
+  { id: 'search-results-roles', path: '/ui/search?q=geerlingguy&kind=package', kinds: ['plain'], de: true, tables: searchHits, tablesFrom: 1440 },
   // The folders and files of a repository on its page (R-UI-010 to R-UI-012, ADR-203): a folder with the Owner's operations, a
   // folder deep in a path of long names, a folder of more than a page, an empty folder, a file and a package format's raw files.
   { id: 'files-folder', path: `${P}/repositories/assets/files/releases/design-system/2.5.0`, kinds: all, walk: folderOperations },

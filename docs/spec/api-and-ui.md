@@ -7962,13 +7962,17 @@ the reader did not choose.
   /api/v1/repositories?q=`, built from the parts of the repository list
   ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list): the format's icon, the key
   with its description, the project by its mark and its name, visibility and class, R-UI-020; no address and no copy button, Q-UI-426);
-  Packages, `GET /api/v1/packages?q=`, with the columns of Q-UI-314 and the project (its mark and name) and repository of each;
+  Packages, `GET /api/v1/packages?q=`, with the columns of Q-UI-314 and **Where**;
   Projects, `GET /api/v1/projects?q=`, with the start page's columns (Q-UI-311), the project's mark before its name;
   Documentation, `GET /api/v1/search/documentation?q=` ([formats/ansible.md](formats/ansible.md) R-ANS-058): the entry with its type and
-  short description, the collection (its name with its namespace as a link) and version, the project and the repository. A row leads to
+  short description, the collection (its name with its namespace as a link) and version, and **Where**. A row leads to
   its object's page in the main area. The packages are sorted by relevance (R-ANS-057), or by grade once its header is chosen (`sort` in
   the address, Q-UI-373); a package's namespace links to the page of the
   name across every project, its tags to the search for them (R-UI-220).
+- **Where** a package or an entry is: one column with its repository's one-string name `<project>/<repository>` (R-REPO-002), each part a
+  link to its page, a break only after the slash. As two columns, project and repository, the packages stood as blocks at 1,440 px with
+  the side bar pinned (1,270 px at their least against 1,113); as one of 7 rem they need 1,098 px in German, the widest
+  ([Q-UI-563](#q-ui-563--a-column-is-as-wide-as-its-content-what-never-breaks-declares-no-width-and-the-columns-that-wrap-share-the-room)).
 - **Empty**: "Nothing you may read matches "<text>"." on the tab. A text of fewer than two characters shows "Type at least two
   characters." and asks nothing.
 - The page has no users, groups or admin pages and no link into the admin area. It takes over the page of the stopgap that replaced
@@ -22667,9 +22671,9 @@ beside a scrollbar) and share the room,
 the rest is as wide as its values; inside a project the repository is the one that wraps and prefers. The token lists: the
 token and the scope share the room (Q-UI-429 revised), the times and the actions as wide as their values. The jobs: the result is
 the one that wraps and prefers; the kind and the replica stay whole. The search results' packages (R-UI-098, 2026-11-30): the name
-(12 rem, as in a project's list), the project and the repository declare their least, the format, the version and the time none; their
-guessed widths made the eight columns need 1,370 px, so the list stood as blocks at 1,440 px with the side bar pinned or not; it needs
-about 1,270 px now and stands as blocks there only with the side bar pinned (1,128 px of room). Where a value can be longer than any column, it is cut on one
+(12 rem, as in a project's list) and where it is (7 rem, R-UI-098) declare their least, the format, the version and the time none; in
+German, with **Schwachstellen** sortable and **Ansible Galaxy** as a format, it needs 1,098 px and stands as a table at 1,440 px with the
+side bar pinned (1,113 px of room); at 9 rem it needed 1,130. Where a value can be longer than any column, it is cut on one
 line with its whole value as its title (Q-UI-568) or shortened (Q-UI-570). The sum of the least widths that the stacking of
 Q-UI-306 is reasoned on counts a column without a width at its longest value. **Rationale:** the browser divides a table by its
 content when nothing pins it, which is what the defects asked for. The development agent revisits a list whose wrapping columns

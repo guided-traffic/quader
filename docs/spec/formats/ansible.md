@@ -2316,7 +2316,7 @@ The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-doc
 - **Where.** `GET /api/v1/search/documentation?q=` (a list of R-API-010), the kind `documentation` of the suggestions (R-API-060), the group
   **Documentation** of the top bar's list and the tab **Documentation** of the results page (R-UI-097, R-UI-098). The search never leads into
   the admin area (R-UI-099).
-- **A hit** is the entry: its type, its name, its short description, the collection and the version, the project and the repository. It
+- **A hit** is the entry: its type, its name, its short description, the collection and the version, and where it is (`<project>/<repository>`, R-UI-098). It
   opens the entry's page, the package's own address with `?doc=<type>/<name>` (R-ANS-049), which shows the newest version
   ([Q-ANS-128](#q-ans-128--a-hit-opens-the-entry-in-the-newest-version-and-the-name-ranks-first)). The hit of a collection that is
   deprecated in its repository (R-ANS-060) carries its `deprecation`, and the mark Deprecated stands beside the collection's name, read in
