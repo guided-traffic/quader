@@ -3675,6 +3675,11 @@ kind belongs to one queue, and
 | `delivery` | webhook deliveries (P1) | 8 |
 | `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `maintenance` (Q-ARCH-321) | 2 |
 | `vuln` | the advisory sync: `vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev` | 1 |
+| `malware` | the malware scanning's job and its database task ([malware-scanning.md](malware-scanning.md) R-MAL-004, R-MAL-010) | 1 |
+| `signatures` | `signature-verify`, `signature-trust`, `signature-trust-root` ([signatures.md](signatures.md) R-SIG-011, R-SIG-012, R-SIG-017) | 1 |
+| `signing` | `signing` ([signatures.md](signatures.md) R-SIG-049) | 1 |
+| `downloads` | `remote-download` ([remote-curation.md](remote-curation.md) R-CUR-011) | 4 |
+| `contents` | the reads of a stored package's contents: `deb-contents`, `nuget-contents` ([Q-ARCH-1079](#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) | 4 |
 
 - **Which queues a process claims.** `jobs.queues` lists the queues a worker claims; empty (the default) means every
   queue. `jobs.exclude_queues` lists queues a worker does not claim; empty (the default) excludes none. Setting both, or
@@ -3879,6 +3884,11 @@ jobs:
     delivery: 8                    # default (proposed), webhooks (P1)
     mirror: 2                      # default (proposed), the passes of mirrored remotes and their dispatch (R-REPO-053)
     vuln: 1                        # default (proposed), the advisory sync (R-VULN-004, R-VULN-008; Q-ARCH-296)
+    malware: 1                     # default, the malware scanning (R-MAL-004)
+    signatures: 1                  # default, the checks of signatures (R-SIG-011)
+    signing: 1                     # default, the signing of a publish (R-SIG-049)
+    downloads: 4                   # default, the downloads ahead of a client (R-CUR-011)
+    contents: 4                    # default, the reads of a stored package's contents (Q-ARCH-1079)
   queues: []                       # default (proposed): every queue; example: [index] on a worker pool (Q-ARCH-296)
   exclude_queues: []               # default (proposed): none; example: [index, mirror] on the main worker beside two pools
   poll_interval: 2s                # default (proposed)
@@ -13750,6 +13760,28 @@ Status: **Decided by the development agent on 2026-11-29** — selected from the
 **Measured** (2026-11-29, this machine, macOS arm64, Docker 28.4, one run): the image for linux/arm64 is 21.8 MB (21,837,042 bytes;
 the binary's layer about 10.3 MB compressed over the distroless base); the running container holds 43 MiB after start; the site of 61
 pages is 176 answers. The amd64 image was not built here.
+
+### Q-ARCH-1079 · The reads of a stored package's contents have a queue of their own
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented); it stands until the owner objects. H-2137 is closed.
+[R-ARCH-016](#r-arch-016--background-job-framework-on-postgresql).
+
+`deb-contents` (R-DEB-039) and `nuget-contents` (R-NUGET-038, R-NUGET-039) ran in the queue `default`, beside `bastion-catalogue` and
+`status-badges`. A Debian read takes a slot for up to two minutes, so many large uploads, or a remote's clients fetching many, held
+the default queue's four slots and delayed the catalogue and the badges.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A queue `contents` for every format's contents reads, its slots in `jobs.workers.contents` (4 by default) (chosen)** | The pattern of one queue per kind of work (`downloads`, `signatures`, `signing`); uploads delay only other contents reads; a pool of its own is possible ([ha-and-helm.md](ha-and-helm.md) R-HA-062) | One more queue name |
+| (b) The queue `index` | No new name | A long read holds back the builds of indexes, which clients wait for |
+| (c) A cap of reads per repository in `default` | Keeps one queue | A setting beyond the worker count, and the sum over repositories still fills the queue |
+
+**Choice:** (a), no setting beyond the worker count every queue has. The queue holds the kinds whose work is to read the inside of a
+stored package for what the screens show; a kind that writes the row a client or a listing reads (`npm-remote-describe`,
+`deb-remote-describe`, `oci-describe`) or builds an index (`ansible-reindex`, `nuget-symbol-index`) stays in `index`.
+**Applied in the spec:** R-ARCH-016's queues; [formats/debian.md](formats/debian.md) R-DEB-039; [formats/nuget.md](formats/nuget.md)
+R-NUGET-039.
 
 ## What this does not cover
 

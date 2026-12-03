@@ -2913,7 +2913,7 @@ The file list is read once, at ingestion and at a remote's fill, from the names 
 counts the rest. It is stored as the member `contents` of `nuget_version.metadata` (jsonb; no migration). A version stored before the
 reader existed has none and shows none of these facts until the job `nuget-contents` read its stored package: the task `describe`
 queues it for every live version, local or remote, whose metadata has no `contents`, in its batches and under its bounds, and the job
-opens the stored `.nupkg` with ranged reads of its end record and central directory and writes the member once
+(queue `contents`, [Q-ARCH-1079](../architecture.md#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) opens the stored `.nupkg` with ranged reads of its end record and central directory and writes the member once
 ([Q-NUGET-158](#q-nuget-158--the-file-list-is-read-from-the-central-directory-at-ingestion-and-by-a-job-for-a-version-stored-before)).
 
 Acceptance criteria:

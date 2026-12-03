@@ -23,9 +23,9 @@ import (
 // a remote cached queues it when it wrote the file's row; the task describe queues it for every file stored before. It holds no
 // transaction while it reads a blob, and a refusal is a row, never a failed upload or fill.
 
-// ContentsJobKind is the job that reads the data archives of one package of a repository (queue default, coalesce, key
-// "deb-contents:<repository id>:<package>", see [ContentsKey]). The default queue, not the index queue: a read of a large package file
-// must not hold back an index build.
+// ContentsJobKind is the job that reads the data archives of one package of a repository (queue contents, coalesce, key
+// "deb-contents:<repository id>:<package>", see [ContentsKey]). The queue of the contents reads (Q-ARCH-1079): a read of a large package
+// file holds back only other contents reads, never an index build or the default queue's work.
 const ContentsJobKind = "deb-contents"
 
 // ContentsReader is the version of the reader that writes deb_contents.reader. A change of what the reader keeps raises it, and the task
@@ -57,7 +57,7 @@ func RegisterContentsJob(r *jobs.Registry, read jobs.Handler) {
 		}
 	}
 	r.RegisterKind(ContentsJobKind, jobs.KindSpec{
-		Queue: "default", DedupMode: jobs.Coalesce, MaxAttempts: contentsAttempts, Timeout: contentsTimeout, Handler: read,
+		Queue: "contents", DedupMode: jobs.Coalesce, MaxAttempts: contentsAttempts, Timeout: contentsTimeout, Handler: read,
 	})
 }
 

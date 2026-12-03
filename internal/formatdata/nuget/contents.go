@@ -22,7 +22,8 @@ import (
 // metadata has no member contents; the ingestion and a remote's fill write the member themselves, so a store described once queues
 // nothing. The statements are in internal/meta/postgres/queries/nuget_contents.sql.
 
-// ContentsJobKind is the job that reads the file list of one stored version (queue default, coalesce, key "nuget-contents:<version id>").
+// ContentsJobKind is the job that reads the file list of one stored version (queue contents, coalesce, key "nuget-contents:<version id>";
+// Q-ARCH-1079).
 const ContentsJobKind = "nuget-contents"
 
 const (
@@ -43,7 +44,7 @@ func RegisterContentsJob(r *jobs.Registry, read jobs.Handler) {
 		}
 	}
 	r.RegisterKind(ContentsJobKind, jobs.KindSpec{
-		Queue: "default", DedupMode: jobs.Coalesce, MaxAttempts: contentsAttempts, Timeout: contentsTimeout, Handler: read,
+		Queue: "contents", DedupMode: jobs.Coalesce, MaxAttempts: contentsAttempts, Timeout: contentsTimeout, Handler: read,
 	})
 }
 

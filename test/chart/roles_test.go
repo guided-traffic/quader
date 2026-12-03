@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/config"
 )
 
 // The cut into the roles api, packages and worker (R-HA-002, R-HA-028, R-HA-032, R-HA-037, R-HA-042, R-HA-062,
@@ -591,7 +593,7 @@ func TestRolesValidation(t *testing.T) {
 		{"the upload of the UI larger than the api spool", pools("config.ui.deploy.max_upload_bytes=9663676416"), []string{"config.ui.deploy.max_upload_bytes", "api.spool.sizeLimit"}},
 		{"a UI upload limit of 0 falls back to the upload limit, larger than the api spool", pools("config.ui.deploy.max_upload_bytes=0", "spool.sizeLimit=20Gi", "api.spool.sizeLimit=5Gi"), []string{"config.storage.upload.max_size", "api.spool.sizeLimit"}},
 		{"networkPolicy egress", pools("networkPolicy.egress.enabled=true"), []string{"egress"}},
-		{"worker pools that claim every queue", pools("worker.pools[0].name=a", "worker.pools[0].queues={default,maintenance,index}", "worker.pools[1].name=b", "worker.pools[1].queues={delivery,mirror,vuln,malware}"), []string{"worker.pools", "every queue", "main worker"}},
+		{"worker pools that claim every queue", pools("worker.pools[0].name=a", "worker.pools[0].queues={default,maintenance,index,delivery,mirror}", "worker.pools[1].name=b", "worker.pools[1].queues={vuln,malware,signatures,signing,downloads,contents}"), []string{"worker.pools", "every queue", "main worker"}},
 		{"a worker pool with no replica", pools("highAvailability.enforce=false", "worker.pools[0].name=a", "worker.pools[0].queues={vuln}", "worker.pools[0].replicaCount=0"), []string{"worker.pools[a].replicaCount", "claimed by nobody"}},
 		{"a default surface without a family of the role packages and no endpoint served by it", pools("endpoints.default.surface={api,ui}"), []string{"endpoints.default.surface", "role packages"}},
 		{"a default surface without a family of the role api and no endpoint served by it", pools("endpoints.default.surface={packages}"), []string{"endpoints.default.surface", "role api"}},
@@ -615,6 +617,26 @@ func TestRolesValidation(t *testing.T) {
 		render(t, required(), "config.storage.upload.max_size=1GiB", "packages.spool.sizeLimit=4Gi", "api.spool.sizeLimit=4Gi")
 		renderFails(t, required(), []string{"packages.spool.sizeLimit=5Gi"}, "config.storage.upload.max_size", "Deployment quader-packages", "packages.spool.sizeLimit")
 	})
+}
+
+// TestR_HA_062_TheChartKnowsTheQueuesOfTheRelease: the chart's list of queues is the configuration's (JobsWorkers.Queues), in its
+// order, so a worker pool may claim each queue and pools that claim all of them are refused; the queue contents of the contents reads
+// (Q-ARCH-1079) goes to a pool of its own and out of the main worker's claim. Chart render, three renders, about a second.
+func TestR_HA_062_TheChartKnowsTheQueuesOfTheRelease(t *testing.T) {
+	queues := config.JobsWorkers{}.Queues()
+	renderFails(t, required(), []string{"worker.pools[0].name=all", "worker.pools[0].queues={" + strings.Join(queues, ",") + "}"},
+		"every queue ("+strings.Join(queues, ", ")+")")
+	render(t, required(), "worker.pools[0].name=most", "worker.pools[0].queues={"+strings.Join(queues[1:], ",")+"}")
+
+	_, docs := render(t, required(), "worker.pools[0].name=contents", "worker.pools[0].queues={contents}")
+	for name, want := range map[string]string{
+		"quader-worker-contents": "QUADER_JOBS_QUEUES",
+		"quader-worker":          "QUADER_JOBS_EXCLUDE_QUEUES",
+	} {
+		if got := str(envByName(at(find(docs, "Deployment", name), "spec", "template", "spec"))[want], "value"); got != `["contents"]` {
+			t.Errorf("%s: %s = %q, want [\"contents\"]", name, want, got)
+		}
+	}
 }
 
 // notesOf renders NOTES.txt through the template quader.notes in a copy of the chart.

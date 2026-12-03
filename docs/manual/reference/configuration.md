@@ -413,7 +413,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `jobs`
 
 <details>
-<summary>19 keys</summary>
+<summary>20 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -426,6 +426,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `jobs.queues` `QUADER_JOBS_QUEUES` | list; default `[]` | Queues this worker claims; empty: every queue. Mutually exclusive with exclude\_queues. As an environment variable the list is written as JSON, for example QUADER\_JOBS\_QUEUES='\["index"\]'. |
 | `jobs.retention` `QUADER_JOBS_RETENTION` | duration, at least 1h; default `720h` | How long finished jobs are kept. |
 | `jobs.schedule_tick` `QUADER_JOBS_SCHEDULE_TICK` | duration, at least 1s; default `10s` |  |
+| `jobs.workers.contents` `QUADER_JOBS_WORKERS_CONTENTS` | integer, at least 0; default `4` | The reads of a stored package's contents, the jobs deb-contents and nuget-contents: a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work. |
 | `jobs.workers.default` `QUADER_JOBS_WORKERS_DEFAULT` | integer, at least 0; default `4` |  |
 | `jobs.workers.delivery` `QUADER_JOBS_WORKERS_DELIVERY` | integer, at least 0; default `8` | Webhook deliveries (P1). |
 | `jobs.workers.downloads` `QUADER_JOBS_WORKERS_DOWNLOADS` | integer, at least 0; default `4` | The runs of the download queues of remote repositories, the job remote-download: a queue of its own, so that downloads ahead of a client never wait behind the default queue's work; each run takes one of its repository's background slots. |

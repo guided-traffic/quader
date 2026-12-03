@@ -19,7 +19,7 @@ caller who may read the version. The bounds of the archive itself are R-NUGET-00
 |---|---|---|---|
 | 1 | Only the names of the central directory are read, the ones `nupkg.Open` checked: no absolute name, no drive, no `..` segment, no control character, at most 65,535 entries and 4,096 bytes a name; no entry is inflated and nothing is written to disk | `nupkg.ContentsOf` | A name is a label |
 | 2 | Each list (frameworks, build logic, analyzers, scripts) keeps 20 names; a name over 256 bytes is counted, not kept; a framework is kept only in the shape of a framework folder | `keep`, `tfmShape` | A package of a million names stores 80 and a count |
-| 3 | A version stored before is read by the job `nuget-contents` in the queue `default`, one version a job, coalesced, with ranged reads of the end record and the central directory and no transaction open while it reads | `ReadContents` | A read costs a worker slot and two ranged reads |
+| 3 | A version stored before is read by the job `nuget-contents` in the queue `contents` (its slots `jobs.workers.contents`), one version a job, coalesced, with ranged reads of the end record and the central directory and no transaction open while it reads | `ReadContents` | A read costs a worker slot and two ranged reads |
 | 4 | The screens show the names as text in the code font; nothing builds a link or a path from them | `package-version.html` | A name that looks like markup is shown as written |
 
 ## The icon and the licence file

@@ -1576,7 +1576,7 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   refused whole: none of its facts are kept, the row says why (`unsupported_compression`, `invalid_archive`, `too_large`,
   `too_many_entries`, `timeout`, `no_content`) with a sentence, and the file stays stored, indexed and served. An upload or a fill is
   never refused for it: the reading runs after them.
-- **Where it runs.** The job `deb-contents` (queue `default`, coalesce per repository and package, key
+- **Where it runs.** The job `deb-contents` (queue `contents`, [Q-ARCH-1079](../architecture.md#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own), coalesce per repository and package, key
   `deb-contents:<repository id>:<package>`, 5 attempts, 30 minutes) reads, for every live package file of the package in the
   repository that has no row of `deb_contents` from the current reader, the stored file with ranged reads of 4 MiB and writes the row;
   it holds no transaction while it reads. A blob store that fails is tried again; only the archive's own faults are refusals. The upload
@@ -4175,7 +4175,7 @@ copyright file into every package, revise R-DEB-007's "the data archive is never
 | (b) Read it on demand when a page asks | No stored row | No job | Every page view inflates the archive again; a list of 10,000 files cannot be filtered or paged without reading it whole each time |
 | (c) A job after the upload and after a cached file's description, one row per package file (chosen) | `deb-contents`, `deb_contents` | The upload and the fill stay as they are; the row serves every view; a refusal is a row, never a failed upload | The facts exist seconds after the upload; one more job kind and table |
 
-**Choice:** (c), in the queue `default`, so that a long read never holds back an index build (queue `index`). **Rationale:** the
+**Choice:** (c), in the queue `contents` (Q-ARCH-1079; first `default`), so that a long read never holds back an index build (queue `index`) or the default queue's work. **Rationale:** the
 inflation of a data archive is the one read of a package file that grows with its size; a job holds no transaction and no request
 while it runs, and the page reads itself again until the row exists (R-UI-213). The row is derived from the stored file, so it is not
 exported, and a reader version lets a later reader read every file again. Revisit if a client of the format needs the facts with the

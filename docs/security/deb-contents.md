@@ -21,7 +21,7 @@ archive's bounds, which the upload applies, are on [deb-index.md](deb-index.md) 
 | Step | What is decided | Where | Result |
 |---|---|---|---|
 | 1 | Nothing of the data archive is read in an upload's request or in a remote's fill. The upload's transaction queues the job `deb-contents`; a cached file's job is queued by `deb-remote-describe` after it wrote the file's row | `RecordUpload`, `DescribeCached` | An archive the reader refuses never fails an upload or a fill; the file is stored, indexed and served |
-| 2 | The job runs in the queue `default` (not `index`, whose builds a long read would hold back), one package of one repository at a time, coalesced, with no transaction open while it reads | `ReadContents` | A read costs a worker slot, not a database connection |
+| 2 | The job runs in the queue `contents`, which holds only the reads of a stored package's contents (`jobs.workers.contents` slots, 4 by default; [Q-ARCH-1079](../spec/architecture.md#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)), one package of one repository at a time, coalesced, with no transaction open while it reads | `ReadContents` | A read costs a slot of that queue, not a database connection; many large uploads delay only other contents reads, never an index build or the default queue's catalogue and badges |
 | 3 | The stored file is read with ranged reads of 4 MiB from the blob store; the bytes are not checked against the file's digest (ranged reads cannot be, R-STOR-013) | `debBlobs` | See H-2136 |
 | 4 | An error of the blob store is tried again (5 attempts); only the archive's own faults become a refusal | `debfile.ReadContents` (`source`) | A store that fails for a minute does not turn a package's contents into a permanent refusal |
 
@@ -69,10 +69,3 @@ The reader takes the stored file with ranged reads, which are not verified again
 the object store can change what the screens show of a package's changelog, copyright and files, as it can change the package itself;
 clients still verify the package against the signed index and refuse it. Live for every repository; real for a holder of the runtime
 object-store credential.
-
-### H-2137 · An uploader can keep the default queue busy with large package files
-
-Each package file costs one job slot of the queue `default` for up to two minutes (the bound of the read), and a worker runs four such
-slots by default (`jobs.workers.default`). An uploader who holds `deploy` and sends many large packages, or a remote whose clients fetch
-many, delays the other jobs of that queue by as much; nothing caps the reads per repository. Live; the bound per file holds, the sum
-does not.

@@ -141,7 +141,8 @@ role, queues. Runs before the Deployments are listed. Argument: the root context
 {{- define "quader.validatePools" -}}
 {{- $v := .Values -}}
 {{- $fullname := include "quader.fullname" . -}}
-{{- $queues := list "default" "maintenance" "index" "delivery" "mirror" "vuln" "malware" -}}
+{{- /* The queues of internal/config/jobs.go (JobsWorkers.Queues), in its order; a chart test holds the two lists equal. */ -}}
+{{- $queues := list "default" "maintenance" "index" "delivery" "mirror" "vuln" "malware" "signatures" "signing" "downloads" "contents" -}}
 {{- $seenPath := dict -}}
 {{- $seenQueue := dict -}}
 {{- range $role := list "api" "packages" "worker" -}}

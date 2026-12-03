@@ -2452,6 +2452,13 @@
         "workers": {
           "additionalProperties": false,
           "properties": {
+            "contents": {
+              "default": 4,
+              "description": "The reads of a stored package's contents, the jobs deb-contents and nuget-contents (formats/debian.md R-DEB-039, formats/nuget.md R-NUGET-038, R-NUGET-039; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work.",
+              "minimum": 0,
+              "type": "integer",
+              "x-quader-env": "QUADER_JOBS_WORKERS_CONTENTS"
+            },
             "default": {
               "default": 4,
               "minimum": 0,

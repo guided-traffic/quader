@@ -10334,10 +10334,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-296 questions on [spec/architecture.md](spec/architecture.md).
+297 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 296 questions</summary>
+<summary>Q-ARCH: 297 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10637,6 +10637,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1076](spec/architecture.md#q-arch-1076--the-documentation-on-the-internet-is-an-image-of-its-own-per-release-versions-from-the-stable-release) | The documentation on the internet is an image of its own per release; versions from the stable release | Decided by the owner on 2026-11-29 | (c). | — |
 | [Q-ARCH-1077](spec/architecture.md#q-arch-1077--the-docs-are-built-and-checked-in-existing-jobs-no-new-job-or-leg) | The docs are built and checked in existing jobs; no new job or leg | Decided by the development agent on 2026-11-28 | (a). | — |
 | [Q-ARCH-1078](spec/architecture.md#q-arch-1078--the-public-documentation-server-is-a-program-of-its-own-and-its-legal-texts-come-from-the-deployment) | The public documentation server is a program of its own, and its legal texts come from the deployment | Decided by the development agent on 2026-11-29 | — | — |
+| [Q-ARCH-1079](spec/architecture.md#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own) | The reads of a stored package's contents have a queue of their own | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no setting beyond the worker count every queue has. | — |
 
 </details>
 
@@ -11844,7 +11845,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-133](spec/formats/debian.md#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads) | A release is recorded under the keys its recording transaction reads | Decided by the development agent | (a), in `OnFill` ([remote.go](../internal/formats/deb/remote.go)) with `checkRelease`, the port's `UpstreamKeys` and `RecordVerified` ([remote_store.go](../internal/formatdata/deb/remote_store.go)), the statement `DebRemoteUpstreamKeysShared`. | — |
 | [Q-DEB-134](spec/formats/debian.md#q-deb-134--a-test-that-waits-for-the-build-a-change-enqueued-waits-for-every-build-enqueued-before-the-change-answered) | A test that waits for the build a change enqueued waits for every build enqueued before the change answered | Decided by the development agent | (a), `buildsEnded` and `builds` in [members_test.go](../test/integration/debvirtual/members_test.go), used by `failedWith` for `member_unverified` and `member_rollback`. | — |
 | [Q-DEB-135](spec/formats/debian.md#q-deb-135--a-package-file-a-remote-cached-is-described-by-a-job-that-reads-its-control-archive) | A package file a remote cached is described by a job that reads its control archive | Decided by the development agent | (d); what was cached before the job existed is described by the task `describe` ([formats/npm.md](spec/formats/npm.md) Q-NPM-92). | — |
-| [Q-DEB-140](spec/formats/debian.md#q-deb-140--the-data-archive-is-read-after-the-file-is-stored-by-a-job-under-bounds-of-its-own) | The data archive is read after the file is stored, by a job, under bounds of its own | Decided by the development agent | (c), in the queue `default`, so that a long read never holds back an index build (queue `index`). | — |
+| [Q-DEB-140](spec/formats/debian.md#q-deb-140--the-data-archive-is-read-after-the-file-is-stored-by-a-job-under-bounds-of-its-own) | The data archive is read after the file is stored, by a job, under bounds of its own | Decided by the development agent | (c), in the queue `contents` (Q-ARCH-1079; first `default`), so that a long read never holds back an index build (queue `index`) or the default queue's work. | — |
 | [Q-DEB-141](spec/formats/debian.md#q-deb-141--the-readers-bounds-2-gib-200000-entries-two-minutes-a-64-mib-dictionary-a-crossed-bound-refuses-the-whole-archive) | The reader's bounds: 2 GiB, 200,000 entries, two minutes, a 64 MiB dictionary; a crossed bound refuses the whole archive | Decided by the development agent | (b), and a crossed bound refuses the whole archive (not (c)). xz is parsed block by block by Quader's own reader (`untrusted.NewXZBlocksReader`): the xz module allocates the dictionary a block header declares, up to 4 GiB, before it decodes a byte, and the module offers no bound on it; the reader refuses a block over 64 MiB (`xz -9` and dpkg-deb's presets stay at or below it) and accepts the one filter chain the module decodes, a lone LZMA2 filter. | — |
 | [Q-DEB-142](spec/formats/debian.md#q-deb-142--the-keyword-of-a-debian-search-is-the-source-package) | The keyword of a Debian search is the source package | Decided by the development agent | (c); the screen names the filter "Source package" while the list shows Debian only. | — |
 | [Q-DEB-143](spec/formats/debian.md#q-deb-143--the-changelog-and-the-copyright-are-wiki-content-the-file-list-and-the-licences-are-not) | The changelog and the copyright are wiki content; the file list and the licences are not | Decided by the development agent | (b) The changelog and the copyright are wiki content, the file list and the licences are artifact facts | — |

@@ -314,8 +314,9 @@ role serves, a pool is routing and scheduling only.
   time of the pool's pods; a new endpoint has no earlier traffic and is not affected.
 - **Refused combinations.** The chart refuses to render: worker pools that together claim every queue (the main worker's
   exclude list would leave it none, and the binary refuses to start, [architecture.md](architecture.md) R-ARCH-016); a worker
-  pool with no replica (`replicaCount: 0`, or an autoscaler whose `minReplicas` is below 1), whose queues nobody would claim
-  because the main worker excludes them; and an `endpoints.default.surface` that holds no family of a role (`api`, `ci_exchange`,
+  pool queue that is not a queue of the release (the chart's list is that of [jobs.go](../../internal/config/jobs.go), held equal by
+  `TestR_HA_062_TheChartKnowsTheQueuesOfTheRelease`); a worker pool with no replica (`replicaCount: 0`, or an autoscaler whose
+  `minReplicas` is below 1), whose queues nobody would claim because the main worker excludes them; and an `endpoints.default.surface` that holds no family of a role (`api`, `ci_exchange`,
   `ui` for `api`; `packages`, `files` for `packages`) while no further endpoint is served by that role, so that the role's
   Deployments would serve nothing.
 
