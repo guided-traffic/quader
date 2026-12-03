@@ -26,7 +26,7 @@ type Proxy struct {
 	MaxRedirects             int         `yaml:"max_redirects" default:"5" validate:"min=0,max=20" doc:"Redirect hops followed per upstream request; one more answers 502 too_many_redirects (R-REPO-039)."`
 	MaxArtifactBytes         ByteSize    `yaml:"max_artifact_bytes" default:"10GiB" validate:"min=1KiB" doc:"System value of limits.maxArtifactBytes: a larger upstream artifact is refused with 502 upstream_item_too_large (R-REPO-040)."`
 	MaxMetadataBytes         ByteSize    `yaml:"max_metadata_bytes" default:"256MiB" validate:"min=1KiB" doc:"System value of limits.maxMetadataBytes (R-REPO-040)."`
-	MaxConcurrentFetches     int         `yaml:"max_concurrent_fetches" default:"256" validate:"min=1,max=100000" doc:"Per replica: upstream fetches in flight over all remote repositories (R-REPO-040)."`
+	MaxConcurrentFetches     int         `yaml:"max_concurrent_fetches" default:"256" validate:"min=1,max=100000" doc:"Per replica: upstream fetches in flight over all remote repositories; one repository takes at most a quarter of them (R-REPO-040)."`
 	QueueTimeoutSeconds      int         `yaml:"queue_timeout_seconds" default:"10" validate:"min=0,max=600" doc:"How long a fetch waits for a free slot before it answers 503 with Retry-After: 5; 0 refuses at once (R-REPO-040)."`
 	GlobalOffline            bool        `yaml:"global_offline" default:"false" doc:"No remote repository contacts its upstream; the runtime switch cannot lift it (R-REPO-031)."`
 	BlockedContentTypes      []string    `yaml:"blocked_content_types" default:"[\"text/html\",\"application/xhtml+xml\"]" doc:"Media types an upstream answer may not have where integrity.blockUnexpectedContentTypes is true (R-REPO-042); lower-case type/subtype without parameters."`

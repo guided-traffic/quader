@@ -4036,7 +4036,9 @@ Priority: **MVP** · Covers: quader-only
   - `limits.maxConcurrentFetches` protects the upstream. A fetch counts from the moment it takes its slot until its
     upstream exchange ends (below), not while Quader stores what it received. It is a budget for the whole installation
     (Q-REPO-8), divided among the replicas without coordination between them. Each replica allows
-    `ceil(maxConcurrentFetches ÷ n)` fetches of the repository at a time. n is the number of live
+    `min(ceil(maxConcurrentFetches ÷ n), max(1, floor(proxy.max_concurrent_fetches ÷ 4)))` fetches of the repository at a time:
+    the budget's share, capped at a quarter of the replica's limit whatever the budget says (64 of 256 with the defaults), so that
+    one remote never holds every slot of a replica (Q-REPO-496). n is the number of live
     replicas that fill client misses in the replica registry
     ([operations-and-observability.md](operations-and-observability.md) R-OPS-003), at least 1,
     refreshed with the registry heartbeat: `packages` and its pools after the cut into roles, `web` before it and in the
@@ -4102,6 +4104,9 @@ Acceptance criteria:
   uncached tarballs, the upstream serves all 20 before any commit is let go and never has more than 2 open at once.
   With `proxy.max_concurrent_fetches: 3` in addition, the upstream serves 3 of them and the fourth waits for a slot until
   a commit is let go: the replica's slot counts a fetch until its store ends.
+- With `proxy.max_concurrent_fetches: 8` and `limits.maxConcurrentFetches: 4096` on one replica, a third fetch of the repository
+  waits while two are held, and fetches of six other repositories take the six other slots at once
+  (`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`).
 
 ### R-REPO-041 · Integrity verification against upstream digests
 Priority: **MVP** · Covers: RMT-022
@@ -4903,7 +4908,7 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
 
 - **The share.** A pass runs at most `B = min(concurrency, max(1, floor(maxConcurrentFetches ÷ 4)))` background fetches of
   the repository at a time; its window (R-REPO-054) never exceeds B. The client shares of R-REPO-040 are not reduced: every
-  client-serving replica keeps `ceil(maxConcurrentFetches ÷ n)`. The cluster-wide total therefore stays within
+  client-serving replica keeps its share of R-REPO-040. The cluster-wide total therefore stays within
   `maxConcurrentFetches + n − 1 + B`, and within `maxConcurrentFetches + n − 1` while clients press (below).
 - **Runs outside a pass** (Q-REPO-272, Q-REPO-305). The background fetches of a remote repository that no mirror pass runs - the parse job of a
   Debian remote's indexes, the fetch of the release documents a virtual build merges - are background fetches in the sense of this requirement:
@@ -11004,6 +11009,27 @@ costs no statement and a fetch waits for none; a failed record is logged without
 [architecture.md](architecture.md) R-ARCH-021. Code: [upstream_credentials.go](../../internal/repository/upstream_credentials.go)
 (`CredentialLedger`), `newFileSecret` in [upstream/secret.go](../../internal/proxy/upstream/secret.go), migration
 [00182](../../internal/meta/postgres/migrations/00182_upstream_account_credential.sql).
+
+### Q-REPO-496 · A repository's share of a replica's fetch slots is capped at a quarter of them
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — a question whose answer follows from a rule he
+gave is decided, not presented; here availability for the other remotes, while cached content was never affected.
+
+Context: a replica's share of a repository's budget, `ceil(limits.maxConcurrentFetches ÷ n)`, was not capped below
+`proxy.max_concurrent_fetches`, and the budget accepts up to 4096. A remote behind a slow upstream, and a caller who may populate it
+asking for distinct uncached paths, held every slot of the replica, and the client misses of every other remote waited for the queue
+timeout (the gap H-582 of [remote-repositories.md](../security/remote-repositories.md), closed by this decision). The budget is the
+choice of an administrator and of the project's Owner.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Cap the share at `max(1, floor(proxy.max_concurrent_fetches ÷ 4))` whatever the budget says; Owners keep the setting (chosen) | 64 of 256 with the defaults, today's default share | No setting; raising a budget can no longer take a replica from the other remotes | A remote that would use more than a quarter of a replica waits, and more needs more replicas or a larger replica limit; four remotes at their cap still hold every slot |
+| (b) Only an administrator may raise the budget above its default | A new permission split | The Owner cannot reach the replica's limit | An invented rule; an administrator's value can still take every slot |
+| (c) Fair queuing among the repositories that wait | Slots go round the waiters | Uses every slot | A scheduler for a bound a cap already gives |
+
+**Choice:** (a). The cap applies where the share is computed (`repoLimit` of [slots.go](../../internal/proxy/slots.go)), so client
+fetches, shadowing-check probes, pass-through requests and a mirror's background fetches all meet it, and pre-emption counts against
+the capped share. The settings screens do not offer `maxConcurrentFetches`, so no screen changes. **Applied in the spec:** R-REPO-040.
 
 ## What this does not cover
 

@@ -124,10 +124,7 @@ func TestR_REPO_055_ABackgroundFetchPastItsExchangeIsNotPreempted(t *testing.T) 
 	ctx := context.Background()
 	t.Run("a fetch that is storing is neither pre-empted by a client nor by the signal", func(t *testing.T) {
 		s := newSlots(10, nil)
-		bctx, bg, err := s.acquireBackground(ctx, 1, 2, 1) // budget 2: the background share is 1
-		if err != nil {
-			t.Fatal(err)
-		}
+		bctx, bg := takeBackground(t, s, 1, 2, 1, nil) // budget 2: the background share is 1
 		if got := s.background(1); got != 1 {
 			t.Fatalf("background = %d before the exchange", got)
 		}
@@ -170,7 +167,7 @@ func TestR_REPO_055_ABackgroundFetchPastItsExchangeIsNotPreempted(t *testing.T) 
 	})
 	t.Run("the invariants hold through the parts", func(t *testing.T) {
 		s := newSlots(10, nil)
-		_, bg, _ := s.acquireBackground(ctx, 1, 8, 2)
+		_, bg := takeBackground(t, s, 1, 8, 2, nil)
 		client, _, _ := s.acquire(ctx, 1, 8, time.Second)
 		check := func(step string, inUse, repo, bgN, runs int) {
 			t.Helper()
@@ -194,7 +191,7 @@ func TestR_REPO_055_ABackgroundFetchPastItsExchangeIsNotPreempted(t *testing.T) 
 	})
 	t.Run("a hold pre-empted before its exchange changes no counter afterwards", func(t *testing.T) {
 		s := newSlots(10, nil)
-		bctx, bg, _ := s.acquireBackground(ctx, 1, 2, 1)
+		bctx, bg := takeBackground(t, s, 1, 2, 1, nil)
 		if n := s.yield(1); n != 1 {
 			t.Fatalf("yield pre-empted %d, want 1", n)
 		}

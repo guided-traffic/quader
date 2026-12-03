@@ -296,7 +296,8 @@ func TestSlots(t *testing.T) {
 		}
 	})
 	t.Run("background slots stop at their ceiling, count in the replica and repository limits and never queue", func(t *testing.T) {
-		s := newSlots(10, nil)
+		// A quarter of 32 is 8: the cap of Q-REPO-496 leaves the repository its share of 8.
+		s := newSlots(32, nil)
 		joined := func() bool { return true } // a joined fetch is not pre-empted (R-REPO-055): the client share below is the R-REPO-040 one
 		ctx := context.Background()
 		_, r1, err := s.acquireBackgroundJoined(ctx, 1, 8, 2, joined)

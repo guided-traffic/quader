@@ -3704,7 +3704,7 @@
         },
         "max_concurrent_fetches": {
           "default": 256,
-          "description": "Per replica: upstream fetches in flight over all remote repositories (R-REPO-040).",
+          "description": "Per replica: upstream fetches in flight over all remote repositories; one repository takes at most a quarter of them (R-REPO-040).",
           "maximum": 100000,
           "minimum": 1,
           "type": "integer",

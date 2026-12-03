@@ -13,7 +13,8 @@ import (
 // replica, and limits.maxConcurrentFetches is a budget for the whole installation
 // that each replica takes ceil(budget / n) of, n being the live replicas that fill
 // client misses: packages, web and all, their pools included, and not api or worker
-// (Q-REPO-97, Q-ARCH-297).
+// (Q-REPO-97, Q-ARCH-297). That share is capped at a quarter of the replica's limit
+// (Q-REPO-496).
 //
 // Background fetches of a mirror (R-REPO-055) count in the same replica limit and repository share, and in a counter
 // of their own per repository, which acquireBackground holds at the background share. A client fetch that finds no free slot
@@ -148,10 +149,16 @@ func newSlots(max int, replicas func() int) *slots {
 	}
 }
 
-// repoLimit is this replica's share of a repository's budget.
+// repoLimit is this replica's share of a repository's budget, ceil(budget / n), capped at [repoCap] of the replica's limit
+// whatever the budget says, so that no remote holds every slot of the replica (R-REPO-040, Q-REPO-496).
 func (s *slots) repoLimit(budget int) int {
 	n := max(1, s.replicas())
-	return max(1, (budget+n-1)/n)
+	return min(max(1, (budget+n-1)/n), repoCap(s.max))
+}
+
+// repoCap is the most slots one repository holds on a replica whose limit is replicaMax: a quarter of it, at least 1.
+func repoCap(replicaMax int) int {
+	return max(1, replicaMax/4)
 }
 
 // fits reports whether a client fetch of the repository has a free slot. The caller holds mu.

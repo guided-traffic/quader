@@ -13013,10 +13013,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-249 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+250 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 249 questions</summary>
+<summary>Q-REPO: 250 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13269,6 +13269,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-492](spec/repositories-and-proxy.md#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended) | A Maintainer requests a mirror pass at most 10 minutes after the last one ended | Decided by the development agent on 2026-11-28 | (a) A fixed 10 minutes after the end of the last pass, complete or failed; holders of `repositories:write-config` exempt | — |
 | [Q-REPO-493](spec/repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it) | A mounted secret goes only to the domain whose folder holds it | Decided by the owner on 2026-11-29 | (a) A folder per domain: a reference names `<domain>/<file>`, the value goes only to a host equal to the domain or below it on a label boundary, checked at the save (422) and at every hop, redirects included (502); `QUADER_CAC_*` references go | — |
 | [Q-REPO-495](spec/repositories-and-proxy.md#q-repo-495--a-rotation-of-a-declared-accounts-secret-is-one-audit-event-written-by-the-first-replica-that-reads-it) | A rotation of a declared account's Secret is one audit event, written by the first replica that reads it | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Every replica inserts (repository, file, keyed fingerprint) of each value it reads; the insert that adds the row records the event in its transaction | — |
+| [Q-REPO-496](spec/repositories-and-proxy.md#q-repo-496--a-repositorys-share-of-a-replicas-fetch-slots-is-capped-at-a-quarter-of-them) | A repository's share of a replica's fetch slots is capped at a quarter of them | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Cap the share at `max(1, floor(proxy.max_concurrent_fetches ÷ 4))` whatever the budget says; Owners keep the setting | — |
 
 </details>
 

@@ -52,7 +52,7 @@ it. A package client hides it: give the time, the address, the command and your 
 | `content_unavailable` | The file's stored object is missing; a remote fetches it again and answers this only while it cannot | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
 | `server_busy`, `shutting_down` | The replica is at its limit, or draining | Retry; [scale](maintenance.md#scale-the-roles) if it stays |
 | `unavailable` | Read-only maintenance mode (the sentence is its message), a full spool, a write colliding with another, or the wrong role for the path | Wait for the maintenance to end, or retry |
-| `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout` | The upstream is down, limits Quader, or every fetch slot stayed busy | Wait `Retry-After`; raise the remote's `limits.maxConcurrentFetches` if the upstream allows |
+| `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout` | The upstream is down, limits Quader, or every fetch slot stayed busy | Wait `Retry-After`; raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a replica gives one remote at most a quarter of `proxy.max_concurrent_fetches`) |
 | `shadow_check_unavailable` | Whether a remote serves the name could not be learned; nothing was stored | Retry later |
 | `vulnerability_data_unavailable` | The advisory data of the ecosystem is not imported yet | Wait for the first import |
 | `malware_check_pending`, `signature_check_pending` | Only checked artifacts are served, and the check runs | [Below](#a-download-is-refused) |

@@ -39,14 +39,62 @@ func newFakeClock() *fakeClock { return &fakeClock{t: time.Date(2026, 11, 5, 12,
 
 func preempted(ctx context.Context) bool { return errors.Is(context.Cause(ctx), ErrPreempted) }
 
+// takeBackground takes a background hold that has to be free at once and fails the test when it is not. acquireBackground has no
+// queue timeout and waits until its context ends, so a test that called it under context.Background() for a slot that was not
+// free hung until the binary's timeout instead of failing; here the wait is bounded and the context ends with the test.
+func takeBackground(t *testing.T, s *slots, repoID int64, budget, ceiling int, joined func() bool) (context.Context, *slotHold) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	type taken struct {
+		ctx  context.Context
+		hold *slotHold
+		err  error
+	}
+	got := make(chan taken, 1)
+	go func() {
+		c, h, err := s.acquireBackgroundJoined(ctx, repoID, budget, ceiling, joined)
+		got <- taken{c, h, err}
+	}()
+	select {
+	case r := <-got:
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		return r.ctx, r.hold
+	case <-time.After(time.Second):
+		t.Fatalf("no background slot of repository %d was free (budget %d, ceiling %d)", repoID, budget, ceiling)
+		return nil, nil
+	}
+}
+
+// fill takes n client holds, each of a repository of its own, so that they spend the replica's limit while no repository reaches
+// the cap of a quarter of it (Q-REPO-496); the returned function gives them back.
+func fill(t *testing.T, s *slots, n int) func() {
+	t.Helper()
+	holds := make([]*slotHold, 0, n)
+	for i := range n {
+		h, _, err := s.acquire(context.Background(), int64(1000+i), 1, time.Second)
+		if err != nil {
+			t.Fatalf("filler hold %d: %v", i, err)
+		}
+		holds = append(holds, h)
+	}
+	return func() {
+		for _, h := range holds {
+			h.release()
+		}
+	}
+}
+
 func TestPreemption(t *testing.T) {
 	ctx := context.Background()
 	t.Run("R-REPO-055 a client fetch that finds no free slot pre-empts the youngest background fetch and takes its slot at once", func(t *testing.T) {
-		s := newSlots(2, nil) // maxConcurrentFetches 2: B = 1
-		bctx, rel, err := s.acquireBackground(ctx, 1, 2, 1)
-		if err != nil {
-			t.Fatal(err)
-		}
+		// A replica of 8 slots, 6 of them held by fillers: the two left are the repository's share (maxConcurrentFetches 2,
+		// B = 1), within the cap of 8 / 4.
+		s := newSlots(8, nil)
+		unfill := fill(t, s, 6)
+		bctx, rel := takeBackground(t, s, 1, 2, 1, nil)
 		first, _, err := s.acquire(ctx, 1, 2, time.Second)
 		if err != nil {
 			t.Fatal(err)
@@ -62,24 +110,25 @@ func TestPreemption(t *testing.T) {
 		if !preempted(bctx) {
 			t.Fatalf("the background fetch was not pre-empted: %v", context.Cause(bctx))
 		}
-		if s.background(1) != 0 || s.held() != 2 {
+		if s.background(1) != 0 || s.held() != 8 {
 			t.Fatalf("background %d, held %d", s.background(1), s.held())
 		}
 		rel.release() // the pre-empted fetch unwinds: its release gives nothing back a second time
-		if s.held() != 2 {
+		if s.held() != 8 {
 			t.Fatalf("the release of a pre-empted fetch changed the count: held %d", s.held())
 		}
 		first.release()
 		second.release()
+		unfill()
 		if s.held() != 0 {
 			t.Fatalf("held = %d", s.held())
 		}
 	})
 
 	t.Run("R-REPO-055 only the youngest background fetch of the repository is pre-empted", func(t *testing.T) {
-		s := newSlots(10, nil)
-		old, relOld, _ := s.acquireBackground(ctx, 1, 4, 2)
-		young, relYoung, _ := s.acquireBackground(ctx, 1, 4, 2)
+		s := newSlots(16, nil) // a quarter of 16 leaves the repository its share of 4
+		old, relOld := takeBackground(t, s, 1, 4, 2, nil)
+		young, relYoung := takeBackground(t, s, 1, 4, 2, nil)
 		c1, _, _ := s.acquire(ctx, 1, 4, time.Second)
 		c2, _, _ := s.acquire(ctx, 1, 4, time.Second)
 		c3, _, err := s.acquire(ctx, 1, 4, time.Second)
@@ -95,9 +144,10 @@ func TestPreemption(t *testing.T) {
 	})
 
 	t.Run("R-REPO-055 a background fetch that a follower of the replica joined is not pre-empted", func(t *testing.T) {
-		s := newSlots(2, nil)
+		s := newSlots(8, nil)
+		unfill := fill(t, s, 6)
 		var joined atomic.Bool
-		bctx, rel, _ := s.acquireBackgroundJoined(ctx, 1, 2, 1, joined.Load)
+		bctx, rel := takeBackground(t, s, 1, 2, 1, joined.Load)
 		first, _, _ := s.acquire(ctx, 1, 2, time.Second)
 		joined.Store(true)
 		if _, _, err := s.acquire(ctx, 1, 2, 100*time.Millisecond); err == nil {
@@ -110,11 +160,13 @@ func TestPreemption(t *testing.T) {
 		}
 		first.release()
 		rel.release()
+		unfill()
 	})
 
 	t.Run("R-REPO-055 when only the replica's limit is exhausted, the youngest background fetch of any repository is pre-empted", func(t *testing.T) {
-		s := newSlots(2, nil)
-		bctx, rel, _ := s.acquireBackground(ctx, 2, 64, 1) // another repository's background fetch
+		s := newSlots(8, nil)
+		unfill := fill(t, s, 6)
+		bctx, rel := takeBackground(t, s, 2, 64, 1, nil) // another repository's background fetch
 		other, _, _ := s.acquire(ctx, 3, 64, time.Second)
 		got, _, err := s.acquire(ctx, 1, 64, time.Second)
 		if err != nil {
@@ -126,11 +178,12 @@ func TestPreemption(t *testing.T) {
 		rel.release()
 		other.release()
 		got.release()
+		unfill()
 	})
 
 	t.Run("R-REPO-055 a client fetch does not pre-empt for a share another repository's background fetch does not hold", func(t *testing.T) {
 		s := newSlots(10, nil)
-		bctx, rel, _ := s.acquireBackground(ctx, 2, 1, 1)
+		bctx, rel := takeBackground(t, s, 2, 1, 1, nil)
 		c1, _, _ := s.acquire(ctx, 1, 1, time.Second) // the repository's own share is spent by clients
 		if _, _, err := s.acquire(ctx, 1, 1, 100*time.Millisecond); err == nil {
 			t.Fatal("a client fetch got a slot above the repository's share")
@@ -182,7 +235,7 @@ func TestPreemption(t *testing.T) {
 		var told []int64
 		var mu sync.Mutex
 		s.onWait = func(id int64) { mu.Lock(); told = append(told, id); mu.Unlock() }
-		_, relBg, _ := s.acquireBackground(ctx, 7, 8, 1)
+		_, relBg := takeBackground(t, s, 7, 8, 1, nil)
 		c, _, err := s.acquire(ctx, 7, 8, time.Second) // pre-empts
 		if err != nil {
 			t.Fatal(err)
@@ -210,12 +263,12 @@ func TestYield(t *testing.T) {
 	ctx := context.Background()
 	t.Run("R-REPO-055 the signal pre-empts every background fetch of the repository that no client joined and starts none for 30 s", func(t *testing.T) {
 		clk := newFakeClock()
-		s := newSlots(10, nil)
+		s := newSlots(32, nil) // a quarter of 32 leaves the repository its share of 8
 		s.now = clk.now
-		a, relA, _ := s.acquireBackground(ctx, 1, 8, 3)
-		b, relB, _ := s.acquireBackground(ctx, 1, 8, 3)
-		joinedCtx, relJ, _ := s.acquireBackgroundJoined(ctx, 1, 8, 3, func() bool { return true })
-		other, relO, _ := s.acquireBackground(ctx, 2, 8, 3)
+		a, relA := takeBackground(t, s, 1, 8, 3, nil)
+		b, relB := takeBackground(t, s, 1, 8, 3, nil)
+		joinedCtx, relJ := takeBackground(t, s, 1, 8, 3, func() bool { return true })
+		other, relO := takeBackground(t, s, 2, 8, 3, nil)
 
 		if n := s.yield(1); n != 2 {
 			t.Fatalf("yield pre-empted %d fetches, want 2", n)
@@ -246,11 +299,8 @@ func TestYield(t *testing.T) {
 		case <-time.After(600 * time.Millisecond): // more than two polls of the waiting fetch
 		}
 		// Another repository is not held back.
-		if _, rel, err := s.acquireBackground(ctx, 3, 8, 1); err != nil {
-			t.Fatal(err)
-		} else {
-			rel.release()
-		}
+		_, rel := takeBackground(t, s, 3, 8, 1, nil)
+		rel.release()
 		clk.advance(2 * time.Second) // 31 s after the signal
 		select {
 		case <-blocked:
@@ -275,18 +325,15 @@ func TestYield(t *testing.T) {
 			t.Fatal("a background fetch started within 30 s of the last signal")
 		}
 		clk.advance(11 * time.Second)
-		if _, rel, err := s.acquireBackground(ctx, 1, 8, 1); err != nil {
-			t.Fatal(err)
-		} else {
-			rel.release()
-		}
+		_, rel := takeBackground(t, s, 1, 8, 1, nil)
+		rel.release()
 	})
 
 	t.Run("R-REPO-055 a signal that names no repository counts for all", func(t *testing.T) {
 		clk := newFakeClock()
 		s := newSlots(10, nil)
 		s.now = clk.now
-		c, rel, _ := s.acquireBackground(ctx, 5, 8, 1)
+		c, rel := takeBackground(t, s, 5, 8, 1, nil)
 		s.yieldAll()
 		if !preempted(c) {
 			t.Fatal("a coarse signal did not pre-empt")
@@ -355,7 +402,7 @@ func TestYieldSignal(t *testing.T) {
 		if sig.subArea != cluster.AreaMirrorYield || sig.handler == nil {
 			t.Fatalf("subscribed to %q", sig.subArea)
 		}
-		bctx, rel, _ := e.slots.acquireBackground(context.Background(), 11, 8, 2)
+		bctx, rel := takeBackground(t, e.slots, 11, 8, 2, nil)
 		defer rel.release()
 		sig.handler([]string{"12", "not a number"}, false)
 		if preempted(bctx) {

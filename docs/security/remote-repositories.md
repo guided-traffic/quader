@@ -29,7 +29,7 @@ passes of the mirror mode on [mirror.md](mirror.md), and the gate that evaluates
 | A caller who may populate (`read` plus the action of `cacheFillAction`) | make Quader ask the upstream for any path the patterns and claims admit, and store the answer | the fetch slots, the circuit, the negative cache, the size limits; nothing per caller (below) |
 | The upstream | decide which bytes and documents Quader stores, which paths are missing, which hosts its documents name, how fast it answers | the digest check, the content-type block, the size limits, the format's checks, the host rules of the client, the stall bound |
 | A writer under Quader's Valkey prefix | write negative entries and hold flight locks | a negative entry can only refuse, and a held lock only delays, by at most `proxy.fetch_wait_timeout_seconds` ([H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service)) |
-| A holder of `repositories:write-config`, or the role `owner` of the repository's project (R-AUTHZ-026) | choose the upstream, its timeouts, its limits and its fetch budget | the address policy; an Owner cannot move a stored credential, the outbound path or the mirror mode ([delegated.go](../../internal/repository/delegated.go)); nothing bounds the budget it sets against other repositories ([H-582](#h-582--one-remote-repository-can-hold-every-fetch-slot-of-a-replica)) |
+| A holder of `repositories:write-config`, or the role `owner` of the repository's project (R-AUTHZ-026) | choose the upstream, its timeouts, its limits and its fetch budget | the address policy; an Owner cannot move a stored credential, the outbound path or the mirror mode ([delegated.go](../../internal/repository/delegated.go)); whatever budget it sets, its repository takes at most a quarter of a replica's fetch slots ([the fetch slots](#the-fetch-slots)) |
 
 The engine knows no format and no permission: the dispatcher decides steps 1 to 3 of R-REPO-025 (the repository is enabled, the patterns and
 claims admit the coordinate, the caller may read) before the engine is called, the format's gate (`BeforeArtifact`) decides the format's own
@@ -88,8 +88,8 @@ entry, so no fill exists without its event; a request that joined another reques
 **How long a fetch can run.** The clients of remote repositories have no overall timeout ([outbound/factory.go](../../internal/outbound/factory.go)
 `defaults`). A body is bounded by its silence, `readTimeoutMs` without a byte (1 to 600 s, 15 s by default), which an idle timer enforces while
 a read waits for the upstream ([body.go](../../internal/proxy/body.go) `idleBody`, `TestIdleBody`), and by the size limit. An upstream that keeps
-sending a little before each silence ends holds its fetch, its flight and its slot until the limit is reached
-([H-582](#h-582--one-remote-repository-can-hold-every-fetch-slot-of-a-replica)). A shadowing-check probe is bounded by
+sending a little before each silence ends holds its fetch, its flight and its slot until the limit is reached, within the repository's
+capped share ([the fetch slots](#the-fetch-slots)). A shadowing-check probe is bounded by
 `connectTimeoutMs + readTimeoutMs + 5 s` ([probe.go](../../internal/proxy/probe.go)), and an exchange outside the cache (the advisory request of an
 npm audit) by its caller's deadline or 5 minutes ([exchange.go](../../internal/proxy/exchange.go) `boundExchange`).
 
@@ -171,7 +171,7 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
   `max_in_flight` and the memory guard bound, so callers from many addresses that leave at once leave nothing queued
   (`TestR_REPO_026_AFetchWhoseClientsLeftBeforeItsSlotGivesItsPlaceUp`: 200 such callers left 200 fetches queued for the 30 s of the
   queue timeout before, none after). A fetch that holds its slot outlives its clients, bounded by the slots
-  ([H-582](#h-582--one-remote-repository-can-hold-every-fetch-slot-of-a-replica)). Fetches still running 5 s before the shutdown deadline are cancelled and their flights released with `failed`,
+  ([the fetch slots](#the-fetch-slots)). Fetches still running 5 s before the shutdown deadline are cancelled and their flights released with `failed`,
   so waiters on other replicas take over (`Quiesce`); a draining replica leads no new cross-replica flight (`Drain`).
 - **A panic.** The flight runs on a goroutine of its own, outside the recovery of the handler. A panic of the format's code under it
   (`Discover`, `AcceptResponse`, `PrepareFill`, `OnFill`, a document hook) on what a hostile upstream or package sent ends the flight with
@@ -236,7 +236,9 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
 - **The replica's limit**, `proxy.max_concurrent_fetches` (256 by default), over all repositories, held until the fetch ends: the
   upstream exchange, the verification, the format's inspection and the commit.
 - **The repository's share**, `ceil(limits.maxConcurrentFetches ÷ n)` (64 by default, 1 to 4096), with n the live replicas that fill client
-  misses (`cluster.FillCount`, Q-ARCH-297), read at every acquisition (Q-REPO-97). It is held only for the upstream exchange: it goes back
+  misses (`cluster.FillCount`, Q-ARCH-297), read at every acquisition (Q-REPO-97), and capped at `max(1, floor(proxy.max_concurrent_fetches ÷ 4))`
+  whatever the budget says (`repoLimit`, [Q-REPO-496](../spec/repositories-and-proxy.md#q-repo-496--a-repositorys-share-of-a-replicas-fetch-slots-is-capped-at-a-quarter-of-them)).
+  It is held only for the upstream exchange: it goes back
   when the body has been read into the spool, when the answer has no body the fetch reads, or when the request failed
   ([Q-REPO-235](../spec/repositories-and-proxy.md#q-repo-235--the-repositorys-share-of-a-fetch-slot-ends-with-the-upstream-exchange-the-replicas-slot-with-the-fetch),
   `slotHold.exchanged`). The installation-wide total of a repository's upstream exchanges therefore stays within
@@ -251,8 +253,9 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   other.
 
 What one party can take: one caller who may populate can take a repository's whole share with requests for distinct uncached paths, since
-nothing counts per caller; and a repository's share is not capped below the replica's limit, so one repository whose share reaches the limit
-can hold every slot of the replica ([H-582](#h-582--one-remote-repository-can-hold-every-fetch-slot-of-a-replica)). Forwarded searches take
+nothing counts per caller. That share is at most a quarter of the replica's slots, whoever set the budget, so a slow upstream behind one remote
+leaves three quarters of every replica to the others (H-582 closed on 2026-12-03,
+`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`); four remotes at their cap still hold every slot. Forwarded searches take
 the same slots as downloads ([H-353](nuget-remote.md#h-353--forwarded-searches-share-the-remotes-circuit-and-fetch-slots-with-its-downloads)).
 
 ## The token handshake and the credential hosts
@@ -337,27 +340,6 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-613](#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache): the token cache is shared, with no cap per repository.
 - [H-970](#h-970--a-presets-credential-host-is-fixed-in-the-repository-when-it-is-created): a preset's credential host is copied into a repository when it is created, and a later correction of the preset does not reach it.
 - [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): a restore brings back the upstream URL, the credential's hosts, the integrity settings and the offline mode of the restore point.
-
-### H-582 · One remote repository can hold every fetch slot of a replica
-
-Component: the fetch slots of the engine ([slots.go](../../internal/proxy/slots.go) `fits`, `acquire`) together with the stall bound of a
-transfer ([body.go](../../internal/proxy/body.go) `idleBody`) and the clients of purpose `remote`, which have no overall timeout
-([outbound/factory.go](../../internal/outbound/factory.go) `defaults`).
-
-Subject: the client misses of every other remote repository whose requests reach the same replica: they wait `proxy.queue_timeout_seconds` and
-answer `503 fetch_queue_timeout` while the slots are held. Cached content is served as before.
-
-Live today. A fetch takes a slot when the replica has one free and the repository holds fewer than its share; the share,
-`ceil(limits.maxConcurrentFetches ÷ n)`, is not capped below `proxy.max_concurrent_fetches`, and `maxConcurrentFetches` accepts up to 4096. The
-share and the replica's slot are both held while the upstream exchange runs (Q-REPO-235 returns the share when it ends, the replica's slot
-after the commit), and an exchange ends only at its size limit, at `readTimeoutMs` without a byte (up to 600 s) or at the shutdown; the fetch is detached from its client, so a client that goes away does not free it. Client fetches pre-empt only background fetches.
-The setting is an administrator's choice and also the project Owner's: [delegated.go](../../internal/repository/delegated.go) restricts an
-Owner's credential, outbound path and mirror settings, not the limits or the timeouts.
-
-What makes it real: an upstream that answers slowly, by fault or by intent (its operator, a compromise, or a project Owner who configures a
-remote of their own project against a host they control), behind a remote whose share reaches the replica's limit, and a caller who may
-populate it requesting distinct uncached paths. With the defaults (a share of 64 on one replica against a limit of 256) one repository holds a
-quarter of the slots, and four such repositories hold all of them.
 
 ### H-583 · A caller who may populate can open the circuit of a remote for every caller
 
@@ -483,7 +465,7 @@ manager, a caching proxy that sends its own request, a script. Quader's own hops
 installation that adds its own entry does not hide the mark. Without the mark the inner request joins the outer one's flight on the
 same replica, or waits for its lock on another, and the client's miss ends at the remote's `readTimeoutMs`; the detached fetch of
 each hop can outlive its client and send the next. What makes it real: a project Owner who configures such a chain, by mistake or
-to hold slots, which is the cost class of [H-582](#h-582--one-remote-repository-can-hold-every-fetch-slot-of-a-replica).
+to hold slots, which the repository's capped share bounds ([the fetch slots](#the-fetch-slots)).
 
 ### H-2512 · A caller can hand a fetch the mark of the installation it goes to
 
