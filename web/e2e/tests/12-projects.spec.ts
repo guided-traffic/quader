@@ -1,4 +1,4 @@
-import { bobPassword, choosePrincipal, expect, expectAccessible, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, unique, watchCsp } from '../support';
+import { bobPassword, choosePrincipal, expect, expectAccessible, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
 
 // R-UI-047 journey "projects" (R-UI-041, R-AUTHZ-026, Q-AUTHZ-175, Q-AUTHZ-177, Q-AUTHZ-182, Q-AUTHZ-207, Q-AUTHZ-217): the
 // administrator creates a project with an Owner group in the dialog; bob, a member of that group and without any system
@@ -69,8 +69,8 @@ test('R-UI-041 an administrator creates a project; a member of its Owner group a
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     // A project that holds a repository cannot be deleted; the page says why.
     await expect(page.getByRole('button', { name: 'Delete project' })).toBeDisabled();
-    // The project shows the logical size it is charged (R-STOR-049): nothing is stored in it yet.
-    await expect(page.locator('dt', { hasText: 'Storage' }).locator('xpath=following-sibling::dd[1]')).toHaveText('0 B');
+    // The project shows its gross size (R-STOR-049): nothing is stored in it yet. The label is the page's own message (Q-UI-1046).
+    await expect(page.locator('dt', { hasText: new RegExp(`^${ui('project.size')}$`) }).locator('xpath=following-sibling::dd[1]')).toHaveText('0 B');
     await expectAccessible(page, 'project settings (administrator)');
     await page.goto(`/ui/en/projects/${key}/repositories`);
     await expect(page.getByRole('link', { name: repoKey, exact: true })).toBeVisible();
