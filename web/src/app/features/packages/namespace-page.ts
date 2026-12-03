@@ -5,13 +5,13 @@ import { GradeLabel } from '../../shared/vulnerability/grade';
 import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
 import { RowDescription } from '../../shared/ui/row-description';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
-import { RouterLink } from '@angular/router';
-import { NamespaceClaim, NamespaceRepository, PackageSummary, PackagesApi } from '../../api/packages-api';
+import { Router, RouterLink } from '@angular/router';
+import { NamespaceClaim, NamespaceRepository, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { formatName } from '../../core/format-names';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
-import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -23,6 +23,9 @@ import { packageCommands } from './package-links';
 import { PackageName } from '../../views/packages/package-name';
 import { PackageTags } from '../../views/packages/package-tags';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
+
+/** The sorts of the page's column headers. */
+const NAMESPACE_SORTS: readonly string[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /**
  * The page of a name (R-UI-220, Q-UI-1290 to Q-UI-1294): a namespace (Ansible Galaxy), a scope (npm) or a path prefix (OCI), made from
@@ -40,12 +43,24 @@ import { collectionUpload } from '../repositories/content/ansible-upload-targets
 export class NamespacePage {
   private readonly api = inject(PackagesApi);
   private readonly rules = inject(NamespaceRules);
+  private readonly router = inject(Router);
 
   /** Route parameter `:project`; absent at `/namespaces/…`, the page across every project. */
   readonly project = input<string | undefined>();
   readonly format = input.required<string>();
   /** The namespace with its slashes (`team/app`). */
   readonly name = input.required<string>();
+  /** The query parameter `sort`: a column header's, the name by default (R-UI-003). */
+  readonly sort = input<string | undefined>();
+  /** The sort the server applies: the name, the update or the stored grade over the whole list (Q-UI-373). */
+  protected readonly apiSort = computed<PackageSort>(() => {
+    const s = this.sort();
+    return s !== undefined && NAMESPACE_SORTS.includes(s) ? (s as PackageSort) : 'name';
+  });
+  protected readonly tableSort = computed<TableSort>(() => {
+    const s = this.apiSort();
+    return { column: s.replace('-', ''), direction: s.startsWith('-') ? 'desc' : 'asc' };
+  });
 
   protected readonly formatLabel = formatName(() => this.format());
   protected readonly scope = computed(() => this.project() ?? null);
@@ -82,19 +97,20 @@ export class NamespacePage {
   /** The rows carry their newest version's grade (`include=vulnerabilities`): the column **Vulnerabilities** (R-UI-094). */
   protected readonly graded = computed(() => gradesShown(this.list.items()));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '16rem', prefer: true },
+    { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '16rem', prefer: true, sortable: true },
     ...(this.project() ? [] : [{ id: 'project', label: $localize`:@@projects.col.project:Project`, width: '10rem' }]),
     {
       id: 'latest',
       label: $localize`:@@pkg.col.latest:Latest`,
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
-    ...(this.graded() ? [packageGradeColumn()] : []),
+    ...(this.graded() ? [packageGradeColumn(true)] : []),
     ...(this.malware() ? [malwareColumn('package')] : []),
     {
       id: 'updatedAt',
       label: $localize`:@@pkg.col.updated:Updated`,
       help: $localize`:@@pkg.help.updated:When the latest version you may see was published.`,
+      sortable: true,
     },
   ]);
   protected readonly caption = computed(() => this.heading());
@@ -102,7 +118,7 @@ export class NamespacePage {
 
   constructor() {
     effect(() => {
-      const filters = { project: this.project(), format: [this.format()], namespace: this.name(), sort: 'name' as const, include: ['vulnerabilities'] };
+      const filters = { project: this.project(), format: [this.format()], namespace: this.name(), sort: this.apiSort(), include: ['vulnerabilities'] };
       untracked(() => void this.list.start(this.api.list(filters)));
     });
     // Clients publish into the name and its claims change: what the page shows is read again in place while it is seen (R-UI-213).
@@ -113,6 +129,11 @@ export class NamespacePage {
       },
       every: () => LIVE_IDLE_MS,
     });
+  }
+
+  /** A column header chosen: its sort goes into the address, so a reload and a link show the same order. */
+  protected sortBy(s: TableSort): void {
+    void this.router.navigate([], { queryParams: { sort: `${s.direction === 'desc' ? '-' : ''}${s.column}` }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected placeOf(row: PackageSummary): { project: string; key: string } {

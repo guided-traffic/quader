@@ -13,7 +13,7 @@ import { BastionData } from '../data/http';
 import { DocumentationHits } from './documentation-hits';
 import { BastionProjectHead } from './project-head';
 
-const KNOWN_SORTS: readonly string[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt'];
+const KNOWN_SORTS: readonly string[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /**
  * A project's packages at the Bastion (R-UI-229, W-35's B.8), the project's second view beside its repositories (R-UI-273) and its only

@@ -10,7 +10,7 @@ import {
 import { NoValue } from '../../shared/ui/no-value';
 import { RowDescription } from '../../shared/ui/row-description';
 import { Router, RouterLink } from '@angular/router';
-import { PackageSummary, PackagesApi } from '../../api/packages-api';
+import { PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
 import { DocumentationHit, SearchApi } from '../../api/search-api';
 import { SignatureBadge } from '../../views/signatures/signature-badge';
 import { PackageName } from '../../views/packages/package-name';
@@ -20,7 +20,7 @@ import { RepositoriesApi, RepositorySummary, refOf } from '../../api/repositorie
 import { FormatIconView, FormatMark } from '../../shared/format-icon';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
-import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TabContent, TabGroup, TabPage } from '../../shared/ui/tabs';
 import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
@@ -138,6 +138,8 @@ const PAGE = 25;
           <quader-data-table
             [caption]="labels.package"
             [columns]="packageColumns()"
+            [sort]="packageTableSort()"
+            (sortChange)="sortPackages($event)"
             [loaded]="tooShort() || packages.loaded()"
             [loading]="packages.loading()"
             loadingText="Searching."
@@ -318,6 +320,16 @@ export class SearchResults {
   readonly q = input<string | undefined>();
   /** The tab, the query parameter `kind`. */
   readonly kind = input<string | undefined>();
+  /** The packages' sort, the query parameter `sort`: the best match first, or by grade when its header was chosen (Q-UI-373). */
+  readonly sort = input<string | undefined>();
+  protected readonly packageSort = computed<PackageSort>(() => {
+    const s = this.sort();
+    return s === 'grade' || s === '-grade' ? s : 'relevance';
+  });
+  protected readonly packageTableSort = computed<TableSort | null>(() => {
+    const s = this.packageSort();
+    return s === 'relevance' ? null : { column: 'grade', direction: s.startsWith('-') ? 'desc' : 'asc' };
+  });
 
   /** The first group that had a suggestion when Enter was pressed, handed over by the field (navigation state). */
   private readonly firstKind = signal<ResultKind | null>(
@@ -391,7 +403,8 @@ export class SearchResults {
       label: $localize`:@@pkg.col.latest:Latest`,
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
-    ...(this.graded() ? [packageGradeColumn()] : []),
+    // The server sorts the whole result by the stored grade (Q-UI-373); without a chosen header the best match comes first.
+    ...(this.graded() ? [packageGradeColumn(true)] : []),
     ...(this.malware() ? [malwareColumn('package')] : []),
     {
       id: 'updatedAt',
@@ -430,14 +443,22 @@ export class SearchResults {
     effect(() => {
       const q = this.term();
       const tab = RESULT_KINDS[this.tab()]!;
+      const sort = this.packageSort();
       if (q.length < 2) return;
       untracked(() => {
         if (tab === 'repository') void this.repositories.start(this.repositoriesApi.list({ q }));
-        else if (tab === 'package') void this.packages.start(this.packagesApi.list({ q, sort: 'relevance', include: ['vulnerabilities'] }));
+        else if (tab === 'package') void this.packages.start(this.packagesApi.list({ q, sort, include: ['vulnerabilities'] }));
         else if (tab === 'documentation') void this.documentation.start(this.searchApi.documentation(q));
         else void this.projects.start(this.projectsApi.list({ q }));
       });
     });
+  }
+
+  /** The header of the grades chosen: the sort goes into the address with the text and the tab. */
+  protected sortPackages(s: TableSort): void {
+    if (s.column !== 'grade') return;
+    const sort = `${s.direction === 'desc' ? '-' : ''}grade`;
+    void this.router.navigate(['/search'], { queryParams: { q: this.term() || null, kind: 'package', sort }, replaceUrl: true });
   }
 
   /** A tab chosen: its kind goes into the address, so a reload and a link show the same tab. */

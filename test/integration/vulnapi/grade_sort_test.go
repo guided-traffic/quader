@@ -77,6 +77,8 @@ func TestR_UI_094_SortingByGradeCoversTheWholeList(t *testing.T) {
 		       (SELECT 'pkg-' || lpad(i::text, 4, '0') AS n FROM generate_series(0, 1001) AS i
 		         UNION ALL SELECT '@team-a/app' UNION ALL SELECT '@team-b/secret') s
 		 WHERE r.key = 'npm-local'`)
+	// The folds the search compares a text with (Q-HA-511), as every writer of a package stores them; the names are ASCII.
+	e.st.Exec(`UPDATE packages SET name_fold = lower(name), display_fold = lower(display_name) WHERE name_fold IS NULL`)
 	key, _ := testenv.VersionKey(t, "npm", "1.0.0")
 	e.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
 		SELECT p.id, '1.0.0', '1.0.0', $1, false FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE r.key = 'npm-local'`, key)
@@ -128,5 +130,16 @@ func TestR_UI_094_SortingByGradeCoversTheWholeList(t *testing.T) {
 	e.waitGraded(t, "the grading after the import")
 	if worst = e.gradeSorted(t, e.tokAlice, "-grade"); worst[0] != "pkg-0001" || worst[1] != "pkg-1001" {
 		t.Errorf("after the import: first %v; want pkg-0001, pkg-1001", worst[:min(3, len(worst))])
+	}
+	// The project's list and the search's packages ask the same sort (Q-UI-373): one page each.
+	for _, c := range []struct{ query, want string }{
+		{"project=it", "pkg-0001"},
+		{"q=pkg-1", "pkg-1001"},
+	} {
+		a := e.get(e.r, "/api/v1/packages?"+c.query+"&include=vulnerabilities&limit=1&sort=-grade", e.tokAlice)
+		var p gradePage
+		if err := json.Unmarshal(a.Body, &p); err != nil || a.Status != 200 || len(p.Items) == 0 || p.Items[0].Name != c.want || p.NextCursor == nil {
+			t.Errorf("%s sorted by -grade: %d %s; want %s first", c.query, a.Status, a.Body, c.want)
+		}
 	}
 }

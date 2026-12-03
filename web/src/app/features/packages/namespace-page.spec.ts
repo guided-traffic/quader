@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 import { PackageSummary, PackagesApi } from '../../api/packages-api';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
@@ -133,6 +136,24 @@ describe('The page of a name (R-UI-220)', () => {
     expect(r.root.querySelector('[data-testid="namespace-publishing"]')).toBeNull();
     expect(r.root.querySelector('[data-testid="namespace-every-project"]')?.getAttribute('href')).toBe('/namespaces/ansible/acme');
     await expectAccessible(r.root);
+  });
+
+  it('R-UI-094 R-UI-220 the column of grades sorts the namespace\'s packages on the server, from the address and from its header', async () => {
+    const r = await open({ project: 'platform', format: 'ansible', name: 'acme', sort: '-grade' }, (fake) => {
+      fake.packages = fake.packages.map((p) =>
+        p.name === 'acme.net' ? { ...p, vulnerabilityGrade: sampleGrade('E', { critical: 7 }) } : { ...p, vulnerabilityGrade: sampleGrade('A', { low: 1 }) },
+      );
+    });
+    // Q-UI-373: the server's sort by the stored grade over the whole list, the reader's row filter applied.
+    expect(r.fake.listFilters.at(-1)).toEqual({ project: 'platform', format: ['ansible'], namespace: 'acme', sort: '-grade', include: ['vulnerabilities'] });
+    const names = [...r.root.querySelectorAll('tbody tr th quader-package-name a:last-of-type')].map((a) => a.getAttribute('aria-label'));
+    expect(names).toEqual(['acme.net', 'acme.tools']);
+    expect(r.root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Vulnerabilities');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    r.root.querySelector<HTMLButtonElement>('thead th:nth-child(1) .th-sort')!.click();
+    expect(navigate).toHaveBeenLastCalledWith([], { queryParams: { sort: 'name' }, queryParamsHandling: 'merge', replaceUrl: true });
+    const unknown = await open({ project: 'platform', format: 'ansible', name: 'acme', sort: 'downloads' });
+    expect(unknown.fake.listFilters.at(-1)?.sort).toBe('name');
   });
 
   it('R-UI-220 tells a reader of the configuration in plain words what decides a publish, repository by repository', async () => {

@@ -144,6 +144,49 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     expect(root.querySelector('quader-page-header')?.textContent).toContain('Images and packages the platform team publishes.');
   });
 
+  it("R-UI-094 R-UI-229 a project's packages at the Bastion sort by grade on its server, the column marked", async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(PackageListPage);
+    fixture.componentRef.setInput('project', 'platform');
+    fixture.componentRef.setInput('sort', '-grade');
+    fixture.detectChanges();
+    http.expectOne('/ui/data/v1/files').flush({ items: [] });
+    // Q-UI-373: the catalogue's sort grade over the whole index, not a sort of the page in the browser.
+    const list = http.expectOne((r) => r.url === '/ui/data/v1/packages');
+    expect(list.request.params.get('sort')).toBe('-grade');
+    const grade = (letter: string, critical: number) => ({
+      grade: letter,
+      open: { critical, high: 0, medium: 0, low: 0, none: 0, unknown: 0 },
+      fixable: 0,
+      eosl: false,
+      evaluation: 'evaluated',
+      checkedAt: '2026-11-12T12:31:51Z',
+      repository: 'platform/npm',
+      check: { state: 'checked' },
+    });
+    const row = (id: string, name: string, g: ReturnType<typeof grade>) => ({
+      id,
+      format: 'npm',
+      name,
+      key: name,
+      latestVersion: '1.0.0',
+      keywords: [],
+      repositories: ['platform/npm'],
+      createdAt: '2026-11-01T00:00:00Z',
+      updatedAt: '2026-11-02T00:00:00Z',
+      versionCount: 1,
+      downloadCount: 0,
+      vulnerabilityGrade: g,
+    });
+    list.flush({ items: [row('pkg_b', 'b-worst', grade('E', 7)), row('pkg_a', 'a-good', grade('S', 0))], nextCursor: null });
+    http.expectOne('/ui/data/v1/projects').flush(PROJECTS);
+    await settled(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Vulnerabilities');
+    const names = [...root.querySelectorAll('tbody tr th quader-package-name a:last-of-type')].map((a) => a.getAttribute('aria-label') ?? a.textContent?.trim());
+    expect(names).toEqual(['b-worst', 'a-good']);
+  });
+
   it("R-BAS-129 Set up client of a generic repository: its clients, the chosen one's set-up from the catalogue with the function its command calls, no credential and no publish", async () => {
     const http = setup();
     const fixture = TestBed.createComponent(SetupPage);

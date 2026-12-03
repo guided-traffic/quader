@@ -158,7 +158,8 @@ export class PackageTable {
       label: $localize`:@@pkg.col.latest:Latest`,
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
-    ...(this.graded() ? [packageGradeColumn()] : []),
+    // Sorted on the server over the whole list by the stored grade (Q-UI-373).
+    ...(this.graded() ? [packageGradeColumn(true)] : []),
     ...(this.malware() ? [malwareColumn('package')] : []),
     {
       id: 'updatedAt',

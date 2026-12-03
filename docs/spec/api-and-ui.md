@@ -4447,8 +4447,8 @@ Priority: **MVP** · Covers: UI-008, ART-048
   **Malware scan** (R-UI-094, R-UI-255), updated (relative, with the
   absolute time in a `<time datetime>` element and its title, R-UI-103), and at the row's end the button of the format's client verb
   with the latest version's commands ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command)). The number of versions, of repositories, the downloads and the first publication are on the package's page (its
-  Details). Sortable by the package and updated in the headers; the sort by first created stays the API's and a saved view's
-  (`sort=createdAt`). Every sort is the server's (R-API-029).
+  Details). Sortable by the package, updated and, where the rows carry grades, the grade in the headers (Q-UI-373); the sort by first
+  created stays the API's and a saved view's (`sort=createdAt`). Every sort is the server's (R-API-029).
 - Paging with an explicit "Load more" button; no infinite scroll.
 - Tabs: all packages; recently opened (last 10 opened, browser storage keyed by user, Q-UI-323); saved views
   (at most 8, browser storage; rename, delete, make default; a list opened without any query applies the
@@ -7746,7 +7746,7 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
 |---|---|---|
 | Repository content (R-UI-052) | The column **Vulnerabilities** of the items | `<quader-grade>` of the item's latest version (`vulnerabilityGrade`, R-VULN-039): the total and the fixable findings, as the versions table says them (R-UI-143); the column sorts by grade ([Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)) |
 | Repository content, the opened row | The column **Vulnerabilities** of the versions | `<quader-grade>` of each version in this repository |
-| Every other list of packages: a project's (R-UI-006, the Bastion's R-UI-229), a namespace's (R-UI-220), the search's packages (R-UI-098) | The column **Vulnerabilities** after **Latest** | `<quader-grade>` of each package's newest version, as the repository content shows it (the lists ask with `include=vulnerabilities`; a Bastion's index carries it); the dash for a row of a format the installation does not scan; no sort by grade: these screens do not offer it, though the server's sort `grade` serves every list (Q-UI-373) |
+| Every other list of packages: a project's (R-UI-006, the Bastion's R-UI-229), a namespace's (R-UI-220), the search's packages (R-UI-098) | The column **Vulnerabilities** after **Latest** | `<quader-grade>` of each package's newest version, as the repository content shows it (the lists ask with `include=vulnerabilities`; a Bastion's index carries it); the dash for a row of a format the installation does not scan; the column sorts by grade on the server, as the repository content's does ([Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)) |
 | Package page (R-UI-007), the versions table (R-UI-110) | The column **Vulnerabilities** | `<quader-grade>` of each version: the grade, the total of its open findings and how many have a fix (R-UI-112) |
 | Version page (R-UI-111) | The line of facts | `<quader-grade>` of the version (the worst of its repositories), a link to the tab **Vulnerabilities** ([Q-UI-375](#q-ui-375--the-package-page-shows-the-versions-grade-in-its-header-and-a-card-per-repository-on-its-tab), Q-UI-454) |
 | Version page, tab **Vulnerabilities** (R-VULN-023) | Each repository's section | `<quader-grade-card>` above the block banner, its bar's segments the severity filter of the findings below (`severity` in the URL); then the open findings, 25 at a time from the findings API, worst first, with their number from the grade's counts ([Q-UI-379](#q-ui-379--the-vulnerabilities-tab-pages-the-open-findings-of-a-version-from-the-findings-api-filtered-by-the-cards-bar)) |
@@ -7951,7 +7951,8 @@ the reader did not choose.
   Projects, `GET /api/v1/projects?q=`, with the start page's columns (Q-UI-311), the project's mark before its name;
   Documentation, `GET /api/v1/search/documentation?q=` ([formats/ansible.md](formats/ansible.md) R-ANS-058): the entry with its type and
   short description, the collection (its name with its namespace as a link) and version, the project and the repository. A row leads to
-  its object's page in the main area. The packages are sorted by relevance (R-ANS-057); a package's namespace links to the page of the
+  its object's page in the main area. The packages are sorted by relevance (R-ANS-057), or by grade once its header is chosen (`sort` in
+  the address, Q-UI-373); a package's namespace links to the page of the
   name across every project, its tags to the search for them (R-UI-220).
 - **Empty**: "Nothing you may read matches "<text>"." on the tab. A text of fewer than two characters shows "Type at least two
   characters." and asks nothing.
@@ -13474,7 +13475,8 @@ description of its own. One screen for all formats."
   links a nested path's outer levels ("Inside team") and, in a project, **In every project**.
 - **Its packages**: the package list with the filter `namespace` (R-API-029), the packages of the name the reader may read, each with its
   description, its tags, the mark of a deprecated latest version (R-API-085), the badge of a verified latest version, its latest version and when it changed, and across projects its project.
-  Load more; read again in place while it is seen (R-UI-213).
+  Sorted by the name, the update or the grade in the headers, on the server (`sort` in the address, Q-UI-373). Load more; read again in
+  place while it is seen (R-UI-213).
 - **Who may publish into it** ([Q-UI-1292](#q-ui-1292--who-may-publish-is-shown-to-a-reader-of-the-configuration-in-plain-words-naming-no-principal)),
   only to a reader of a repository's configuration (a holder of `repositories:read-config`, or an Owner of the repository's project; R-REPO-010):
   one sentence of what decides ("Whoever may publish into a local <format> repository may publish a package whose name starts with
@@ -20065,8 +20067,11 @@ the job `vuln-grade` writes them for the rows that statement triggers mark when 
 for every package of the scanned formats after each advisory import. `sort=grade` orders by the worst stored rank of the repositories
 that hold the package's latest version the caller sees, the reader's row filter applied in the same statement and paged like every other
 sort; a package without one (not graded yet, or a version the caller does not see) comes last in both directions. The grade each row
-shows is still computed by its request. No setting. **Rationale:** exact at any size for the price of one column and a job that follows
-the writes; the first choice, (a), was right only up to 1,000 entries. **Applied in the spec:** R-UI-094, R-UI-052, R-API-029.
+shows is still computed by its request. No setting. Every list of packages that shows grades sorts by them the same way, by the rule
+that every place showing the same thing behaves the same (2026-12-03): a project's list and the Bastion's, a namespace's page and the
+search's packages, whose default stays the best match. **Rationale:** exact at any size for the price of one column and a job that follows
+the writes; the first choice, (a), was right only up to 1,000 entries. **Applied in the spec:** R-UI-094, R-UI-052, R-UI-006, R-UI-098,
+R-UI-220, R-API-029.
 
 ### Q-UI-374 · A list shows the shield and the text; the bar and the facts are the card's
 

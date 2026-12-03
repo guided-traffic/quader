@@ -3560,6 +3560,8 @@ export const screens: readonly Screen[] = [
   { id: 'search-results', path: '/ui/search?q=web', kinds: all, de: true },
   { id: 'search-results-none', path: '/ui/search?q=zzqx', kinds: ['plain'] },
   { id: 'search-results-kind-package', path: '/ui/search?q=acme&kind=package', kinds: all },
+  // The packages found, sorted by grade on the server once its header was chosen (Q-UI-373), the worst first.
+  { id: 'search-results-packages-by-grade', path: '/ui/search?q=seed&kind=package&sort=-grade', kinds: ['plain'], de: true },
   // The documentation searched across collections (R-ANS-058): the tab's entries, answered in the browser (namespaces.ts).
   { id: 'search-results-documentation', path: '/ui/search?q=firewall&kind=documentation', kinds: all, walk: documentationHits, de: true },
   { id: 'repositories', path: `${P}/repositories`, kinds: all, walk: filtersOpen(repositoryChips), widths: [1100] },
@@ -3716,6 +3718,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-nuget-upload', path: `${O}/repositories/nuget-internal`, kinds: ['power'], walk: nugetUpload, de: true },
   { id: 'packages', path: `${P}/packages`, kinds: all, walk: filtersOpen(packageChips) },
   { id: 'packages-other-project', path: `${O}/packages`, kinds: all, walk: filtersOpen() },
+  // A project's packages sorted by grade on the server over the whole list (Q-UI-373), the worst first.
+  { id: 'packages-by-grade', path: `${P}/packages?sort=-grade`, kinds: ['plain'], de: true },
   // A row's Pull or Install of the flat list and of an image's versions, its panel open (R-UI-269).
   { id: 'packages-row-menu', path: `${P}/packages`, kinds: ['plain'], walk: rowCommandFromList, de: true },
   { id: 'package-oci-row-menu', path: pkg(P, ociPackage), kinds: ['plain'], walk: rowCommandFromList, de: true },

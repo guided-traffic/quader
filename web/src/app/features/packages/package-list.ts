@@ -129,7 +129,7 @@ export class PackageList {
   /** The sort: the column's when one was chosen, else the best match first while a text is searched (R-ANS-057), else the name. */
   protected readonly apiSort = computed<PackageSort>(() => {
     const s = this.sort();
-    const known: readonly string[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt'];
+    const known: readonly string[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'grade', '-grade'];
     if (s !== undefined && known.includes(s)) return s as PackageSort;
     return this.q()?.trim() ? 'relevance' : 'name';
   });

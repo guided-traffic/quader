@@ -9,6 +9,7 @@ import { FakeRepositoriesApi, PACKAGE_FORMAT } from '../../api/testing/fakes-cat
 import { FakeSearchApi } from '../../api/testing/fakes-search';
 import { addressValues, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { SearchResults } from './search-results';
+import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
 
@@ -132,6 +133,39 @@ describe('The results page of the search (R-UI-098)', () => {
     expect(r.root.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
     const users = await open('web', 'user');
     expect(selectedTab(users.root)).toBe('Projects');
+  });
+
+  it('R-UI-094 R-UI-098 the packages found sort by grade on the server once its header is chosen, the best match first before', async () => {
+    const grade = (get: Get) => {
+      const fake = get(PackagesApi) as FakePackagesApi;
+      const grades = [sampleGrade('A', { low: 2 }), sampleGrade('E', { critical: 7 })];
+      fake.packages = Array.from({ length: 4 }, (_, i) => ({
+        ...fake.packages[0]!,
+        id: `pkg_${i}`,
+        name: `pkg-${i}`,
+        repositories: ['web/npm-local'],
+        vulnerabilityGrade: grades[i % grades.length],
+      }));
+    };
+    const r = await open('pkg', 'package', grade);
+    expect(r.pkgs.listFilters.at(-1)?.sort).toBe('relevance');
+    const header = [...r.root.querySelectorAll('thead th')].find((th) => th.textContent?.includes('Vulnerabilities'))!;
+    expect(header.getAttribute('aria-sort')).toBe('none');
+    header.querySelector<HTMLButtonElement>('.th-sort')!.click();
+    await settle(r.fixture);
+    expect(TestBed.inject(Router).url).toBe('/search?q=pkg&kind=package&sort=grade');
+    // Q-UI-373: the server's sort by the stored grade over every result, paged like every other sort.
+    const sorted = await renderScreen(SearchResults, {
+      inputs: { q: 'pkg', kind: 'package', sort: '-grade' },
+      setup: (get) => {
+        (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [PACKAGE_FORMAT];
+        grade(get);
+      },
+    });
+    await settle(sorted.fixture);
+    expect((sorted.get(PackagesApi) as FakePackagesApi).listFilters.at(-1)).toEqual({ q: 'pkg', sort: '-grade', include: ['vulnerabilities'] });
+    expect(sorted.root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Vulnerabilities');
+    expect(text(sorted.root.querySelector('tbody tr quader-grade-shield .letter')!)).toBe('E');
   });
 
   it('R-UI-098 choosing a tab puts its kind into the address', async () => {

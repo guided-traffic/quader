@@ -13,7 +13,7 @@ hold it, counted only from the versions you may see. Generic files have no packa
 |---|---|
 | **Filter packages** | Keeps the packages whose name or description holds the text |
 | **Filters** | A panel: **Package type**, **Repository** (a virtual one stands for its members), **Keyword**, **State** (**Deprecated only**), **Created** (a period); each set filter becomes a chip |
-| The headings **Package**, **Updated** | Sort; a second click reverses |
+| The headings **Package**, **Updated**, **Vulnerabilities** | Sort the whole list; a second click reverses (**Vulnerabilities** twice for the worst first). The search's packages and a namespace's page sort the same way |
 | **Recently opened** | Your last 10 packages, in this browser |
 | **Saved views** | Up to 8 named filters and sorts, in this browser; **Make default** opens **Packages** with one |
 | **Vulnerabilities**, **Malware scan** at a row | The latest version's [grade](../security/vulnerabilities.md) and [malware scan](../security/malware-scanning.md); open either for its details |

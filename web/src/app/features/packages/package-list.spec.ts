@@ -23,6 +23,7 @@ import {
   type,
 } from '../../testing/screen';
 import { PackageList } from './package-list';
+import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 
 type Opened = Awaited<ReturnType<typeof open>>;
 
@@ -185,6 +186,21 @@ describe('Packages list', () => {
     expect(r.root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Updated');
     const unknown = await open({ sort: 'downloads' });
     expect(unknown.fake.listFilters.at(-1)?.sort).toBe('name');
+  });
+
+  it('R-UI-094 the column of grades sorts the project\'s packages on the server: the sort in the URL reaches the API, the header asks for it', async () => {
+    const grades = [sampleGrade('A', { low: 2 }), sampleGrade('E', { critical: 7 }), sampleGrade('C', { high: 1 })];
+    const r = await open({ sort: '-grade' }, (packages) => {
+      packages.packages = packages.packages.map((p, i) => ({ ...p, vulnerabilityGrade: grades[i % grades.length] }));
+    });
+    // Q-UI-373: the server sorts the whole list by the stored grade, paged like every other sort; the browser keeps its order.
+    expect(r.fake.listFilters.at(-1)?.sort).toBe('-grade');
+    expect(r.root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Vulnerabilities');
+    const letters = rows(r).map((row) => text(row.querySelector('quader-grade-shield .letter')!));
+    expect(letters[0]).toBe('E');
+    const navigate = navigateSpy();
+    r.root.querySelector<HTMLButtonElement>('th[aria-sort="descending"] .th-sort')!.click();
+    expect(navigate).toHaveBeenLastCalledWith([], { queryParams: { sort: 'grade' }, queryParamsHandling: 'merge' });
   });
 
   it('R-UI-006 R-UI-100 R-UI-101 the head searches by name or description; the drawer offers package type, repository, keyword and created', async () => {

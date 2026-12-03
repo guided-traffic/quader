@@ -28,6 +28,8 @@
 <quader-data-table
   [caption]="caption()"
   [columns]="columns()"
+  [sort]="tableSort()"
+  (sortChange)="sortBy($event)"
   [loaded]="list.loaded()"
   [loading]="list.loading()"
   loadingText="Loading the packages."
