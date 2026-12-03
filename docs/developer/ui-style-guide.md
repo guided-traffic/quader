@@ -347,6 +347,7 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   |---|---|
   | Element | A native `<button role="switch">` with `aria-checked`: Space and Enter toggle it, a screen reader says its name and "on" or "off" |
   | Name | `label`, what it switches: "Switch on Docker Hub"; the visible word after it, **On** or **Off**, repeats the state and is `aria-hidden` (`showWord` false where the place says the state otherwise) |
+  | Width | One for every state: the word takes the room of the wider of **On** and **Off** in the build's language (the other word laid invisibly in its place), so the tracks of a column stand on one line, a column aligned to its end included (the owner, 2026-12-03; the layout check `switch-apart`) |
   | Track | 40 by 24 px (the target of R-UI-044), round; `--quader-accent-fill` when on, `--quader-control-border` when off, their hover tokens under the pointer; never green, which is a positive status |
   | Knob | 16 px, `--quader-on-accent`, 4 px from the track's edge, with `check` or `close` of the icon font at 12 px in the track's colour; it slides over the motion duration (none under reduced motion) |
   | Focus | The focus ring of every control, 2 px off the track |

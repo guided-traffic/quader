@@ -9702,8 +9702,10 @@ action that switches all on and one that sets the visibility of all
   1. **Registry**: the display name (the link to R-UI-188) and, muted under it, `upstream/<key>` as a name.
   2. **On**: a switch (`role="switch"`, `aria-checked`, the shared `<quader-switch>`, its accessible name "Switch on Docker Hub") with
      the word **On** or **Off** after it and nothing else: the switch says the state, and no badge beside it changes the column's
-     width (the owner, 2026-12-03: "das das Repo ausgeschaltet ist, sieht man ja auch davor beim Toggel"). A retired row has no switch
-     and the words **No longer offered** in its place. Read-only callers see the word only. A switch on (and **Switch all on**) that
+     width (the owner, 2026-12-03: "das das Repo ausgeschaltet ist, sieht man ja auch davor beim Toggel"). The switch with its word is
+     one width whatever its word, so every track of the column stands on one line at its end (the owner, 2026-12-03: "Die Toogels
+     unterschiedlich eingerückt, je nachdem wie breit das Wort "An" oder "Aus" ist?"). A retired row has no switch and the words
+     **No longer offered** in its place. Read-only callers see the word only. A switch on (and **Switch all on**) that
      the server refuses with `shadowing_unconfirmed` opens the dialog of the repository screens with every name, in the words of a
      switch on: "Switch on npm public registry beside local packages?", "After switching on, npm public registry answers for these
      names in every virtual repository that lists it, beside the local packages clients receive today." (**Switch all on**: "the

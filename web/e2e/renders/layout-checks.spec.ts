@@ -2212,3 +2212,39 @@ test.describe('the legal bar keeps the imprint and the privacy notice on one lin
     expect(only(hairline, 'legal-apart'), describe(hairline)).toHaveLength(1);
   });
 });
+
+// ---- The owner's column of switches (2026-12-03, Upstream registries, the column On) -----------------------------------------------
+
+test.describe('the switches of one column stand on one line (switch-apart)', () => {
+  /**
+   * A column aligned to its end with a switch and its word in each row, as `quader-switch` builds it: the track of 40 by 24 px, the
+   * word after it. `word` is the word's markup: a word of its own width, or one in a place as wide as the wider word.
+   */
+  const column = (words: readonly string[], word: (w: string) => string): string =>
+    `<table class="data"><tbody>${words
+      .map(
+        (w) =>
+          `<tr><th scope="row">Registry</th><td style="text-align:end;white-space:nowrap"><span style="display:inline-flex;gap:8px">` +
+          `<button type="button" role="switch" aria-checked="false" aria-label="Switch on" style="inline-size:40px;block-size:24px;padding:0;border:0"></button>` +
+          `${word(w)}</span></td></tr>`,
+      )
+      .join('')}</tbody></table>`;
+
+  test("R-UI-187 the owner's column, each switch before a word of its own width, is found; one width for every word passes", async ({
+    page,
+  }) => {
+    const apart = await check(page, column(['An', 'Aus', 'An'], (w) => `<span>${w}</span>`), '', false, 'de');
+    expect(only(apart, 'switch-apart'), describe(apart)).toHaveLength(1);
+    // The shared switch's word: the shown word and the other one, invisible, in one grid cell.
+    const css = `.word { display: inline-grid; } .word > span, .word::after { grid-area: 1 / 1; } .word::after { content: attr(data-other); visibility: hidden; }`;
+    const other = (w: string): string => (w === 'An' ? 'Aus' : 'An');
+    const together = await check(
+      page,
+      column(['An', 'Aus', 'An'], (w) => `<span class="word" data-other="${other(w)}"><span>${w}</span></span>`),
+      css,
+      false,
+      'de',
+    );
+    expect(only(together, 'switch-apart'), describe(together)).toEqual([]);
+  });
+});

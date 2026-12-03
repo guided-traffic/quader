@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`.
+   * `name-over`, `column-lines`, `switch-apart`.
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -1864,6 +1864,35 @@ export function layoutFindings(): LayoutFinding[] {
       return;
     }
   });
+
+  // ---- switch-apart: the switches of one column stand on one line (the owner, 2026-12-03) ----------------------------------------------
+  // "Die Toogels unterschiedlich eingerückt, je nachdem wie breit das Wort "An" oder "Aus" ist?": in a column aligned to its end, a
+  // switch before a word of its own width stood as far left as its word was wide. The tracks of the switches in one column of a table,
+  // in its own rows (not a nested table's), start within a pixel of the same x; stacked, the column's cells are the rows' values, which
+  // start on one line too.
+  for (const table of Array.from(document.querySelectorAll('table'))) {
+    const columns = new Map<number, { left: number; el: Element }[]>();
+    for (const sw of Array.from(table.querySelectorAll('[role="switch"]'))) {
+      const cell = sw.closest('td, th') as HTMLTableCellElement | null;
+      if (!cell || cell.closest('table') !== table || !shown(sw)) continue;
+      const list = columns.get(cell.cellIndex) ?? [];
+      list.push({ left: sw.getBoundingClientRect().left, el: sw });
+      columns.set(cell.cellIndex, list);
+    }
+    for (const [index, list] of columns) {
+      if (list.length < 2) continue;
+      const lefts = list.map((s) => s.left);
+      const spread = Math.max(...lefts) - Math.min(...lefts);
+      if (spread <= 1) continue;
+      const far = list.reduce((a, b) => (b.left > a.left ? b : a));
+      add(
+        'switch-apart',
+        far.el.closest('td, th')!,
+        far.el.closest('td, th')!.textContent ?? '',
+        `the switches of column ${index + 1} start ${Math.round(spread)} px apart: a switch and its word take one width whatever the word`,
+      );
+    }
+  }
 
   return [...found.values()];
 }

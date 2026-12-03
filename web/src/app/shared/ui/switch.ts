@@ -16,10 +16,16 @@ import { Unavailable } from './unavailable';
  * tooltip on hover, focus and tap (`quaderUnavailable` on its button); an empty reason leaves it as it is.
  * The look follows the reference's toggle: a track of 40 by 24 px, the accent's fill when on and the control's border colour
  * when off (never green, which is a positive status), a knob of 16 px with a check or a cross in the track's colour, the focus
- * ring of every control. It stands on the middle of its text's line (R-UI-175).
+ * ring of every control. It stands on the middle of its text's line (R-UI-175). The word takes the room of the wider of **On** and
+ * **Off** in the build's language, so a switch with its word is one width whatever its state, and the switches of a column stand
+ * on one line, a column aligned to its end included (the owner, 2026-12-03: "Die Toogels unterschiedlich eingerückt, je nachdem wie
+ * breit das Wort "An" oder "Aus" ist?"; the layout check `switch-apart`).
  *
  *   <quader-switch [checked]="on" [label]="'Switch on Docker Hub'" (checkedChange)="toggle($event)" />
  */
+const onWord = (): string => $localize`:@@switch.on:On`;
+const offWord = (): string => $localize`:@@switch.off:Off`;
+
 @Component({
   selector: 'quader-switch',
   template: `
@@ -42,7 +48,9 @@ import { Unavailable } from './unavailable';
       <quader-spinner class="switch-busy" [class.alone]="!showWord()" />
     }
     @if (showWord()) {
-      <span class="word" aria-hidden="true" [class.busy]="busy()">{{ word() }}</span>
+      <!-- As wide as the wider of the two words, the other one laid invisibly in the same place (::after): the track of every switch
+           with its word stands on one line in a column, whichever word it shows (the owner, 2026-12-03). -->
+      <span class="word" aria-hidden="true" [class.busy]="busy()" [attr.data-other]="otherWord()"><span class="shown">{{ word() }}</span></span>
     }
   `,
   imports: [Spinner, Unavailable],
@@ -131,6 +139,18 @@ import { Unavailable } from './unavailable';
     .word.busy {
       animation: quader-busy-out 0s linear 300ms both;
     }
+    /* The word's place is the wider word's: the shown word and the other one, invisible and out of the text, in one cell. */
+    .word {
+      display: inline-grid;
+    }
+    .word > .shown,
+    .word::after {
+      grid-area: 1 / 1;
+    }
+    .word::after {
+      content: attr(data-other);
+      visibility: hidden;
+    }
   `,
 })
 export class Switch {
@@ -149,9 +169,9 @@ export class Switch {
   /** The state the person asked for; the screen sets `checked` once the server agreed. */
   readonly checkedChange = output<boolean>();
 
-  protected readonly word = computed(() =>
-    this.checked() ? $localize`:@@switch.on:On` : $localize`:@@switch.off:Off`,
-  );
+  protected readonly word = computed(() => (this.checked() ? onWord() : offWord()));
+  /** The word the switch does not show, which keeps its place as wide as the wider of the two. */
+  protected readonly otherWord = computed(() => (this.checked() ? offWord() : onWord()));
 
   protected toggle(): void {
     if (this.disabled() || this.busy() || this.unavailable() !== '') return;

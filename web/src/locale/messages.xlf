@@ -6927,7 +6927,7 @@
         <note category="location">src/app/features/upstream/upstream-words.ts:203</note>
         <note category="location">src/app/shared/conflict-dialog.ts:109</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:158</note>
-        <note category="location">src/app/shared/ui/switch.ts:153</note>
+        <note category="location">src/app/shared/ui/switch.ts:26</note>
       </notes>
       <segment>
         <source>On</source>
@@ -6943,7 +6943,7 @@
         <note category="location">src/app/features/upstream/upstream-words.ts:203</note>
         <note category="location">src/app/shared/conflict-dialog.ts:109</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:159</note>
-        <note category="location">src/app/shared/ui/switch.ts:153</note>
+        <note category="location">src/app/shared/ui/switch.ts:27</note>
       </notes>
       <segment>
         <source>Off</source>
