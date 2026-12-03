@@ -205,6 +205,23 @@ describe('System status screen', () => {
     expect(text(root)).toContain('Not drain-safe');
   });
 
+  it('R-UI-213 a warning that turns into another at a live read changes in place, without rebuilding the role\'s lists', async () => {
+    const { fixture, root } = await render((system) => {
+      system.replicasResult = [sampleReplica({ node: 'n1' }), sampleReplica({ name: 'b', instanceUid: 'b', node: 'n1' })];
+    });
+    expect(text(root)).toContain('All ready replicas on one node');
+    const warn = vi.spyOn(console, 'warn');
+    (TestBed.inject(SystemApi) as FakeSystemApi).replicasResult = [
+      sampleReplica({ node: 'n1' }),
+      sampleReplica({ name: 'b', instanceUid: 'b', node: 'n1', state: 'unready', checks: { database: { status: 'fail' } } }),
+    ];
+    TestBed.inject(SystemRefresh).now();
+    for (let i = 0; i < 4; i++) await fixture.whenStable();
+    expect(text(root)).toContain('Fewer than two ready replicas');
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('NG0956'))).toEqual([]);
+    warn.mockRestore();
+  });
+
   describe('an update, a lost replica and a single replica (R-UI-038)', () => {
     /** Two ready replicas of each main role on two nodes, and the summary the server folds from them. */
     function installation(system: FakeSystemApi, extra: Replica[] = []) {

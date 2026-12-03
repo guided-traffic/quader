@@ -41,7 +41,7 @@
       </span>
     }
     <!-- A kind of scanner whose replicas report themselves and none of which is ready: its scans wait (R-OPS-048, Q-UI-897). -->
-    @for (d of waitingScanners(); track d) {
+    @for (d of waitingScanners(); track $index) {
       <span class="condition">
         <span class="material-icons warn" aria-hidden="true">warning</span>
         <span i18n="@@system.summary.no-ready-scanner">No ready replica of <span translate="no">{{ d }}</span></span>
@@ -156,7 +156,7 @@
             >live {{ g.live }}, ready {{ g.ready }}, degraded {{ g.degraded }}</span
           >
         </h3>
-        @for (w of g.warnings; track w) {
+        @for (w of g.warnings; track $index) {
           <p class="warning" role="note">
             <span class="material-icons warn" aria-hidden="true">warning</span>
             @switch (w) {
@@ -190,7 +190,7 @@
                   >
                 </h4>
               }
-              @for (w of p.warnings; track w) {
+              @for (w of p.warnings; track $index) {
                 <!-- The drain safety is a property of the size and informs; a pool without a live replica warns (Q-UI-603). -->
                 <p class="warning" role="note">
                   @if (w === 'no-live-pool') {
@@ -281,7 +281,7 @@
                                   <span i18n="@@system.checks.failing">Failing checks:</span>&ngsp;<span translate="no">{{ failing(r).join(', ') }}</span>
                                 </div>
                               }
-                              @for (c of degraded(r); track c) {
+                              @for (c of degraded(r); track $index) {
                                 <div class="check">
                                   <span class="material-icons warn" aria-hidden="true">warning</span>
                                   <span>{{ checkText(c) }}</span>
