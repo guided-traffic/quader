@@ -75,6 +75,60 @@ func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.Paragra
 	return nil
 }
 
+// recordedPage is how many recorded files of a member mergeRecorded reads at once: the light rows of one page are all it holds of them.
+const recordedPage = 1000
+
+// mergeRecorded writes, after the previous generation's held paragraphs, the paragraph of every package file a remote member of this
+// build holds that an index of this suite and component listed when the member cached it (deb_remote_coordinates, R-DEB-025, Q-DEB-13)
+// and that no member lists now, when the member's delivery rules, patterns and claims admit it, and adds the files it kept to m.held. It
+// is how a virtual repository created, or a member added, after the upstream dropped a package lists what the member still holds: no
+// generation of its own listed it. The index of an architecture asks for the files of that architecture and of all (Q-DEB-110).
+func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w index.ParagraphSink, seen *index.Seen) error {
+	archs := []string{arch}
+	if arch != index.All {
+		archs = append(archs, index.All)
+	}
+	for _, p := range m.parts {
+		if p.local != nil {
+			continue
+		}
+		for after := int64(0); ; {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			page, err := m.x.Store.RecordedCandidates(ctx, p.m.ID, m.suite, comp, archs, after, recordedPage)
+			if err != nil {
+				return err
+			}
+			var want []int64
+			for _, c := range page {
+				after = c.ItemID
+				if !seen.Has(c.Package, c.Version, c.Architecture) && m.keeps(ctx, p.m, c.Package, c.Version) {
+					want = append(want, c.ItemID)
+				}
+			}
+			if m.err != nil {
+				return m.err
+			}
+			if len(want) > 0 {
+				files, err := m.x.Store.RecordedFiles(ctx, p.m.ID, want)
+				if err != nil {
+					return err
+				}
+				kept, err := index.MergeRecorded(w, seen, p.m.Key, files)
+				if err != nil {
+					return err
+				}
+				m.held[p.m.Key] = append(m.held[p.m.Key], kept...)
+			}
+			if len(page) < recordedPage {
+				break
+			}
+		}
+	}
+	return nil
+}
+
 // stillHeld puts into the record of each member of this build the files the previous generation held for it that the member still holds,
 // so that the inputs differ from the previous build's when one left the cache. A member whose upstream identity changed holds nothing
 // of the other archive.

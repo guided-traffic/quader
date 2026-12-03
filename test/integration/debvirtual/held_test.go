@@ -90,3 +90,66 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 		})
 	})
 }
+
+// R-DEB-025, Q-DEB-13: a virtual repository created after the upstream dropped a package its remote member cached lists the package:
+// no generation of its own listed it, so the paragraph comes from the suite and component the member recorded when it cached the file,
+// with the digests of the stored file, and the file is served through the new repository. A dropped package the member never cached
+// stays out. Data: the stub's archive, a few kilobytes; one build of the new repository.
+func TestR_DEB_025_AVirtualRepositoryCreatedAfterTheUpstreamDroppedAPackageListsWhatItsRemoteMemberHolds(t *testing.T) {
+	e := newEnv(t, options{remoteTTL: 1, mergeTTL: 1})
+	testenv.WaitFor(t, "the virtual index to list quader-hello", 90*time.Second, func() bool {
+		if s, ok := e.suite(rNoDeploy, "stable"); !ok || s.Generation == 0 {
+			return false
+		}
+		_, ok := find(e.packages(rNoDeploy, "stable", e.admin), "quader-hello", "1.0-1")
+		return ok
+	})
+	before, _ := find(e.packages(rNoDeploy, "stable", e.admin), "quader-hello", "1.0-1")
+	if a := e.get(rNoDeploy, before.Value("Filename"), e.alice); a.Status != 200 {
+		t.Fatalf("the read of %s, which caches it: %d %s", before.Value("Filename"), a.Status, a.Body)
+	}
+	// The fill records the suite and component when the member's index is parsed already, the parse when it ends after the fill; the
+	// paragraph of a cached file is its row, which the description job writes seconds after the fill (R-DEB-037).
+	testenv.WaitFor(t, "the cached file's suite and component and its row", 30*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM deb_remote_coordinates c JOIN repositories r ON r.id = c.repo_id
+		                    WHERE r.key = $1 AND c.suite = 'stable' AND c.component = 'main'`, rRemote) == 1 &&
+			e.st.Number(`SELECT count(*) FROM deb_binaries b JOIN repositories r ON r.id = b.repo_id
+		                    WHERE r.key = $1 AND b.package = 'quader-hello'`, rRemote) == 1
+	})
+	for _, name := range []string{"quader-hello", "quader-tools"} {
+		if _, err := e.stub.DropPackage(debstub.SuiteStable, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const late = "apt-late"
+	if a := e.st.Do(e.r, "POST", "/api/v1/projects/"+project+"/repositories", e.admin, map[string]any{
+		"key": late, "class": "virtual", "format": "deb",
+		"deb":     map[string]any{"suites": []string{"stable"}, "components": []string{"main"}, "architectures": []string{"amd64"}},
+		"virtual": map[string]any{"members": []string{rRemote}},
+	}); a.Status != 201 {
+		t.Fatalf("create %s: %d %s", late, a.Status, a.Body)
+	}
+	e.rebuild()
+	testenv.WaitFor(t, "the new virtual repository's first generation", 90*time.Second, func() bool {
+		s, ok := e.suite(late, "stable")
+		return ok && s.Generation > 0
+	})
+	list := e.packages(late, "stable", e.admin)
+	if _, tools := find(list, "quader-tools", ""); tools {
+		t.Error("quader-tools, which the upstream dropped and the member never cached, is listed")
+	}
+	got, ok := find(list, "quader-hello", "1.0-1")
+	if !ok {
+		t.Fatalf("quader-hello 1.0-1, which the remote member holds, is not listed by a virtual repository created after the upstream dropped it; the builds:\n%s", e.builds(late))
+	}
+	for _, field := range []string{"Filename", "Size", "SHA256"} {
+		if got.Value(field) != before.Value(field) {
+			t.Errorf("%s = %q, want %q, the upstream's", field, got.Value(field), before.Value(field))
+		}
+	}
+	e.verifies(late, "stable")
+	a := e.get(late, got.Value("Filename"), e.admin)
+	if sum := sha256.Sum256(a.Body); a.Status != 200 || hex.EncodeToString(sum[:]) != before.Value("SHA256") {
+		t.Errorf("%s through %s: %d, SHA-256 %x, want 200 with %s", got.Value("Filename"), late, a.Status, sum, before.Value("SHA256"))
+	}
+}

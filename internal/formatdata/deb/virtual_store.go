@@ -129,6 +129,39 @@ func (s virtualStore) HeldLive(ctx context.Context, memberID int64, files []rows
 	return out, err
 }
 
+// RecordedCandidates reads a page of the package files a remote member holds that an index of the suite and component listed when the
+// member cached them, of the architectures given (R-DEB-025, Q-DEB-13).
+func (s virtualStore) RecordedCandidates(ctx context.Context, memberID int64, suite, component string, architectures []string, after int64, limit int) ([]rows.RecordedCandidate, error) {
+	var out []rows.RecordedCandidate
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.DebVirtualRecordedCandidates(ctx, q.DebVirtualRecordedCandidatesParams{
+			RepoID: memberID, Suite: suite, Component: component, Architectures: architectures, After: after,
+			RowLimit: int32(min(limit, 1<<20)), //nolint:gosec // bounded above
+		})
+		for _, r := range list {
+			out = append(out, rows.RecordedCandidate{ItemID: r.ItemID, Package: r.Package, Version: r.Version, Architecture: r.Architecture})
+		}
+		return err
+	})
+	return out, err
+}
+
+// RecordedFiles reads the paragraphs of a remote member's recorded package files by item id, in item order (R-DEB-025).
+func (s virtualStore) RecordedFiles(ctx context.Context, memberID int64, itemIDs []int64) ([]rows.RecordedFile, error) {
+	var out []rows.RecordedFile
+	if len(itemIDs) == 0 {
+		return nil, nil
+	}
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.DebVirtualRecordedFiles(ctx, q.DebVirtualRecordedFilesParams{RepoID: memberID, ItemIds: itemIDs})
+		for _, r := range list {
+			out = append(out, rows.RecordedFile{ItemID: r.ItemID, Path: r.Path, Control: r.Control, Size: r.Size, MD5: r.Md5, SHA256: r.Sha256})
+		}
+		return err
+	})
+	return out, err
+}
+
 // VirtualsOfMember lists the virtual Debian repositories that list the repository as a member.
 func (s virtualStore) VirtualsOfMember(ctx context.Context, memberID int64) ([]int64, error) {
 	var out []int64

@@ -722,6 +722,13 @@ type DebGeneration struct {
 	SignedBy     []string
 }
 
+type DebRemoteCoordinate struct {
+	ItemID    int64
+	RepoID    int64
+	Suite     string
+	Component string
+}
+
 type DebRemoteDescription struct {
 	RepoID    int64
 	Dir       string

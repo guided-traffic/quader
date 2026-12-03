@@ -353,7 +353,8 @@ func (m *suiteMerge) keeps(ctx context.Context, mem VirtualMember, name, version
 }
 
 // index merges the index of one component and architecture: the members' paragraphs in member order, then what a remote member holds
-// that no member lists now (mergeHeld).
+// that no member lists now: the paragraphs its previous generation listed (mergeHeld), then the files whose suite and component the
+// member recorded when it cached them (mergeRecorded).
 func (m *suiteMerge) index(ctx context.Context, comp, arch string) (index.File, []index.File, error) {
 	if err := ctx.Err(); err != nil {
 		return index.File{}, nil, err
@@ -390,6 +391,9 @@ func (m *suiteMerge) index(ctx context.Context, comp, arch string) (index.File, 
 		if err := errors.Join(m.mergeHeld(ctx, "dists/"+m.suite+"/"+base+".gz", w, seen), m.err); err != nil {
 			return index.File{}, nil, err
 		}
+	}
+	if err := m.mergeRecorded(ctx, comp, arch, w, seen); err != nil {
+		return index.File{}, nil, err
 	}
 	return w.Close(base)
 }

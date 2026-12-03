@@ -72,6 +72,11 @@ func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersio
 	if !slices.Equal(port.Describes, []string{hello, hello}) {
 		t.Errorf("queued %v, want the description of hello once per fill of its files", port.Describes)
 	}
+	// Each listed file's suites and components are recorded with it, so a virtual repository can list it after the upstream dropped it
+	// (R-DEB-025).
+	if len(port.Recorded) != 2 || port.Recorded[0] != lead.ID {
+		t.Errorf("recorded the coordinates of %v, want the two files of hello, the amd64 file first", port.Recorded)
+	}
 
 	if err := h.Remove(ctx, nil, "delete", amd); err != nil {
 		t.Fatal(err)

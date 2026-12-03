@@ -741,6 +741,11 @@ remote counts distinct paths. `remote_upstream_state.failed_paths bigint[]` (at 
 counted since the last success; `ProxyCircuitFailure` counts a path once, a `429` and a failed probe always, and adds no key beyond the
 threshold, and `ProxyCircuitSuccess` empties it ([proxy.sql](../../internal/meta/postgres/queries/proxy.sql)). Expand phase only.
 
+**00192_deb_remote_coordinates** ([formats/debian.md](../spec/formats/debian.md) R-DEB-025, Q-DEB-13): `deb_remote_coordinates` (`item_id`
+with a cascading key to `items`, `repo_id` without a key, `suite`, `component`) records where a parsed index listed a package file a Debian
+remote cached, so a virtual repository created after the upstream dropped it lists it. No key to `repositories`: the rows go with their
+items, also in the purge of a retired repository and the restore without remote caches. Export class `data`. Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image
@@ -1238,6 +1243,7 @@ Every table is export class `data`, registered in [tables_deb.go](../../internal
 | `deb_remote_releases`, `deb_remote_indexes`, `deb_remote_entries` | [00062_deb_remote](../../internal/meta/postgres/migrations/00062_deb_remote.sql) | A remote's stored release documents with the verdict of their verification, its parsed indexes and their entries; cache rows (R-DEB-023). `GetLiveItem` reads the digest of `deb_remote_entries` for the kind `deb_remote` and the mark of `deb_tombstones` for `deb_local` ([files.sql](../../internal/meta/postgres/queries/files.sql)) |
 | `deb_remote_files` | [00064_deb_remote_files](../../internal/meta/postgres/migrations/00064_deb_remote_files.sql) | The files each stored release of a remote lists, `current` for the release stored now and kept for `deb.by_hash_keep` after it is replaced; cache rows (R-DEB-021, Q-DEB-79) |
 | `deb_binaries` (constraint) | [00063_deb_binaries_detached](../../internal/meta/postgres/migrations/00063_deb_binaries_detached.sql) | Drops the foreign key from `deb_binaries.item_id` to `items`: the item store deletes the item rows of a permanent removal before the format's hook runs, and the hook needs the file's row to raise the suites and journal the deletion; it deletes the row itself |
+| `deb_remote_coordinates` | [00192_deb_remote_coordinates](../../internal/meta/postgres/migrations/00192_deb_remote_coordinates.sql) | The suites and components a parsed index listed a cached package file in, with the digest it was stored with: written by the fill and by the parse (`DebRecordCachedCoordinates`, `DebRecordParsedCoordinates`, ordered by an advisory lock), read by a virtual repository's build (R-DEB-025, Q-DEB-13) |
 | `deb_remote_signature_events` | [00185_deb_remote_signature_events](../../internal/meta/postgres/migrations/00185_deb_remote_signature_events.sql) | When `deb.upstream_signature_invalid` was last written for a remote's directory: the upsert `DebRemoteClaimSignatureEvent` claims the hour for the cluster (R-DEB-020, Q-DEB-146); transient; the migration replaces `upstream_repository_purge` with its delete added (Q-REPO-376) |
 | `deb_suites.dirty_since` | [00065_deb_suites_dirty_since](../../internal/meta/postgres/migrations/00065_deb_suites_dirty_since.sql) | The time of the first change of a suite that no build has published, so that the delay from a change to its generation can be measured (R-DEB-010, Q-DEB-58) |
 

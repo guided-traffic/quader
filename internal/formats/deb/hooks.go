@@ -70,7 +70,8 @@ func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) err
 // version row is the version the delivery rules hold the stored file to (R-DEB-036). A file neither names, a source package's file and
 // every file under dists/ get no row. The row of deb_binaries the screens read, with the file's control paragraph, is written by the
 // job the commit queues (R-DEB-037). A cached file gets no row of deb_coordinates and no raise of a suite: nothing builds an index of a
-// remote.
+// remote. The suites and components its parsed index rows list it in are recorded beside it, so that a virtual repository that never
+// listed the file lists it after the upstream dropped it (R-DEB-025, Q-DEB-13).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if analyzeRemote(c.Path.Path).kind != rkContent {
 		return nil
@@ -111,6 +112,9 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		}
 	}
 	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
+		return err
+	}
+	if err := st.RecordCoordinates(ctx, tx, c.Repo.ID, c.Item.ID); err != nil {
 		return err
 	}
 	return st.QueueDescribe(ctx, tx, c.Repo.ID, name)

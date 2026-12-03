@@ -1170,6 +1170,15 @@ CREATE TABLE deb_remote_files (               -- the files the stored releases l
   PRIMARY KEY (repo_id, dir, path, sha256),
   CHECK (current = (superseded_at IS NULL))
 );
+
+CREATE TABLE deb_remote_coordinates (         -- where a parsed index listed a cached package file (migration 00192, R-DEB-025)
+  item_id    bigint NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+  repo_id    bigint NOT NULL,                 -- no key: the rows go with their items
+  suite      text COLLATE "C" NOT NULL,       -- dists/<suite>
+  component  text COLLATE "C" NOT NULL,       -- the index path before /binary-
+  PRIMARY KEY (item_id, suite, component)
+);
+CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, suite, component, item_id);
 ```
 
 - **Bounds** (R-DEB-034): 1 GiB decompressed, 1,000,000 paragraphs, 1 MiB per field; a paragraph without `Package`, `Version`,
@@ -1296,10 +1305,18 @@ Priority: **P2** · Covers: PKG-DEB-023
   unchanged, every paragraph of a remote member that no member lists now and whose file the member still holds (a live item at the
   path with the paragraph's `SHA256`), when its member's rules, patterns and claims still admit it. The paragraph is the upstream's, so
   its digests are the ones the cached file was verified against (R-DEB-022). The record of the generation (`deb_suites.inputs`) names
-  the files it holds; a file that leaves the cache changes the inputs, and the next build drops its paragraph. What the repository never
-  listed it cannot keep: a virtual repository created, or a member added, after the upstream dropped a package does not list it. A
-  remote member itself keeps its upstream's signed indexes unchanged (Q-CUR-9), so through the member the file stays downloadable by
-  its pool path and is not listed.
+  the files it holds; a file that leaves the cache changes the inputs, and the next build drops its paragraph.
+- **What a remote member holds that this repository never listed** (Q-DEB-13). A virtual repository created, or a member added, after
+  the upstream dropped a package has no generation that listed it. A remote records, for each package file it caches, the suites and
+  components its parsed indexes list the file in with the digest it was stored with (`deb_remote_coordinates`): the fill writes the
+  record when the rows exist, the parse of an index when the file was cached first, and a lock orders a fill and a parse that run at
+  once. Last, the build lists every live file of a remote member recorded for the suite and component, of the index's architecture or
+  `all`, whose package, version and architecture no member and no held paragraph listed, when the member's rules admit it: its control
+  paragraph (R-DEB-037) with the member path and the `Size`, `MD5sum` and `SHA256` of the stored file, as a local repository lists an
+  upload. Such a file joins the held files of the record. A file no parsed index ever listed with its digest (stored unverified,
+  R-DEB-022) has no record; one not yet described (seconds after its fill) is listed from the next build that runs after it is.
+- A remote member itself keeps its upstream's signed indexes unchanged (Q-DEB-13, Q-CUR-9), so through the member the file stays
+  downloadable by its pool path and is not listed: the client trusts the archive's keys there, and the virtual repository's key here.
 
 ```mermaid
 flowchart LR
@@ -1307,6 +1324,8 @@ flowchart LR
   P["previous generation's index"] --> H{"remote member's paragraph, listed by no member now?"}
   H -- "file still cached, rules admit it" --> M
   H -- "file gone, or listed again" --> X["left out"]
+  R["files the remote member recorded for the suite and component"] --> C{"listed by no member and no held paragraph?"}
+  C -- "file still cached, rules admit it" --> M
   M --> N["next generation, signed"]
 ```
 - **Member paths.** The `Filename` of every kept paragraph becomes `members/<memberKey>/<the member's Filename>`; every other
@@ -1342,6 +1361,9 @@ Acceptance criteria:
   `apt-ro` lists `quader-hello 1.0-1` with the paragraph it listed before and not `quader-tools`, its `Release` and by-hash name the
   new `Packages.gz`, and the file answers `200` without an upstream request; once the cache lost the file, the next generation lists it
   no more.
+- `quader-hello 1.0-1` read once through `apt-ro`, the stub drops `quader-hello` and `quader-tools`, then a virtual repository with the
+  member `debian` is created: its first generation lists `quader-hello 1.0-1` with the `Filename`, `Size` and `SHA256` the upstream
+  listed, not `quader-tools`, and serves the file.
 
 ### R-DEB-026 · Virtual repository: index builds and remote members
 Priority: **P2** · Covers: PKG-DEB-023

@@ -36,6 +36,8 @@ type twinStore struct {
 	// a removal deleted (R-DEB-037).
 	Describes []string
 	Forgotten []int64
+	// Recorded are the cached files whose suites and components a fill recorded (R-DEB-025).
+	Recorded []int64
 	// entries are the rows of a remote's parsed indexes by path, as EntryDigest reads them (R-DEB-022).
 	entries map[string]rows.Entry
 }
@@ -58,6 +60,13 @@ func (t *twinStore) QueueDescribe(_ context.Context, _ formats.Tx, repoID int64,
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.Describes = append(t.Describes, fmt.Sprintf("%d/%s", repoID, pkg))
+	return nil
+}
+
+func (t *twinStore) RecordCoordinates(_ context.Context, _ formats.Tx, _, itemID int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.Recorded = append(t.Recorded, itemID)
 	return nil
 }
 

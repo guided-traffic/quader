@@ -481,6 +481,23 @@ type HeldFile struct {
 	SHA256 string `json:"sha256"`
 }
 
+// RecordedCandidate is a package file a remote member holds that an index of a suite and component listed when the member cached it
+// (deb_remote_coordinates, R-DEB-025): what a virtual repository may list of it when no member lists it now.
+type RecordedCandidate struct {
+	ItemID                         int64
+	Package, Version, Architecture string
+}
+
+// RecordedFile is the paragraph of a recorded package file a virtual repository lists (R-DEB-025): the control paragraph of its row,
+// its path below the member, and the size and digests (hex) of its blob.
+type RecordedFile struct {
+	ItemID      int64
+	Path        string
+	Control     string
+	Size        int64
+	MD5, SHA256 string
+}
+
 // LocalSuite is the published generation of one suite of a local member: the number and Date of its Release and the index files it names
 // (path relative to dists/<suite>/ to SHA-256).
 type LocalSuite struct {

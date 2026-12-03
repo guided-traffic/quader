@@ -109,6 +109,7 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
 | `deb_signing_keys` | a repository's keys; `private_key` is sealed and `NULL` once retired |
 | `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes and their entries |
+| `deb_remote_coordinates` | the suites and components a parsed index listed a cached package file in, with the digest it was stored with (R-DEB-025, Q-DEB-13); goes with the file's item by its foreign key, so it references no repository |
 | `deb_remote_signature_events` | when `deb.upstream_signature_invalid` was last written for a remote's directory: the cluster's claim of the hour (Q-DEB-146); transient |
 
 The purge that a restore without remote caches needs is `PurgeRemoteCaches` ([restore_purge.go](../../internal/formatdata/deb/restore_purge.go), R-BAK-008,
@@ -478,6 +479,7 @@ tiers of R-REPO-019. A write is redirected by the dispatcher to the deploy targe
 | Fingerprint of the settings, the claim revisions, the keys and the members' records, with the held files the member still holds; equal to the last one: commit the check time and stop | `stillHeld`, `fingerprintOf`, `RecordCheck` |
 | For each component and architecture (and `all`): stream the members' indexes through `index.MergeMember` into `index.PackagesWriter` (gzip, xz when set) | `openMemberIndex`, [index/merge.go](../../internal/formats/deb/index/merge.go) |
 | Then stream the previous generation's index: a remote member's paragraph no member lists now, whose file the member holds, goes in unchanged; the record names the held files (Q-REPO-494) | `mergeHeld` ([virtual_held.go](../../internal/formatdata/deb/virtual_held.go)), `index.MergeHeld`, `HeldLive` |
+| Last, page through the files each remote member recorded for the suite and component (`deb_remote_coordinates`, of the architecture and `all`): one listed by nobody so far gets its control paragraph with the stored file's `Size` and digests; it joins the held files (Q-DEB-13: a virtual repository created after the drop) | `mergeRecorded`, `index.MergeRecorded`, `RecordedCandidates`, `RecordedFiles` |
 | Choose the `Date`, assemble the `Release` with the earliest `Valid-Until`, sign, publish through the port with the generation record (`inputs` included) | `index.Assemble`, `publishBuilt` (shared with the local build) |
 | Enqueue the parse of every merged remote index whose rows are missing, so the shadowing check has rows in this scope | `enqueueParses` |
 
@@ -490,7 +492,10 @@ repository (`debRepositoryHook` in [wire_deb_virtual.go](../../internal/app/wire
 [enqueue.go](../../internal/formatdata/deb/enqueue.go): the virtual repositories that list the repository, every one for a global claim).
 
 **Rows and queries** ([deb_virtual.sql](../../internal/meta/postgres/queries/deb_virtual.sql)): `deb_suites.inputs` and `checked_at` (the record of the last build, in `DebApplyGeneration` and
-`DebRecordCheck`), `DebVirtualSuiteRows`, `DebVirtualsOfMember`, `DebVirtualLastBuild`, `DebVirtualsDue`, `DebRepositoryMeta`, `DebClaimsFingerprint`, `DebVirtualHeldLive`. No migration: the columns exist since WP0.
+`DebRecordCheck`), `DebVirtualSuiteRows`, `DebVirtualsOfMember`, `DebVirtualLastBuild`, `DebVirtualsDue`, `DebRepositoryMeta`, `DebClaimsFingerprint`, `DebVirtualHeldLive`,
+`DebVirtualRecordedCandidates`, `DebVirtualRecordedFiles`. The remote writes `deb_remote_coordinates` (migration 00192): the fill's `commitFill` through `RecordCoordinates`
+(`DebRecordCachedCoordinates`) when the file's index is parsed, the parse's `replaceRows` (`DebRecordParsedCoordinates`) for files cached before it; `DebLockCoordinatesShared` and
+`DebLockCoordinates` order the two, so a fill beside a parse is recorded by whichever commits second.
 
 **Where it hooks in.** `class_virtual.go` registers the class and its `VirtualAdapter` (`Strategy` is `FirstMatch`; `Merge` applies the job's rule to documents, which the conformance kit
 checks); `internal/items/publish_virtual.go` lets a virtual repository hold generated items and nothing else write them; `internal/api/v1/deb_index.go` answers the index state of a
@@ -498,11 +503,11 @@ virtual repository (no `waitFor`, Q-DEB-66). There is no `setup_virtual.go`: the
 deploy target. The guide is [guide_virtual.go](../../internal/formats/deb/guide_virtual.go) with `what-virtual.md` and `maintain-virtual.md`.
 
 **Tests.** Unit: [index/merge_test.go](../../internal/formats/deb/index/merge_test.go) (member order, the first member keeps a version, `Filename`, the grammar, the bound, determinism, a fuzz target),
-[index/held_test.go](../../internal/formats/deb/index/held_test.go) (a held paragraph stays, one whose file is gone leaves),
+[index/held_test.go](../../internal/formats/deb/index/held_test.go) (a held paragraph stays, one whose file is gone leaves; a recorded file is listed with the stored file's digests),
 [virtual_build_test.go](../../internal/formatdata/deb/virtual_build_test.go) (`admitRelease`, the held files in the fingerprint), the conformance kit's merge fixture. Integration, the area
 [test/integration/debvirtual](../../test/integration/debvirtual) (production composition root in the role `all`, a local member, a remote member that reads the counting stub, repositories
 seeded by SQL so that each gets its key by the API): the merge and its signature, the claim, the gate, the member paths and the cache-fill check, the upload and the delete through the
-deploy target, the shadowing check through the virtual repository, a key change, a rollback, the carried-over `Valid-Until`, unchanged inputs, a package the upstream dropped that the remote member holds (`DropPackage` of the stub), `TestR_AUTHZ_007_DebActionMapOfTheVirtualClass`,
+deploy target, the shadowing check through the virtual repository, a key change, a rollback, the carried-over `Valid-Until`, unchanged inputs, a package the upstream dropped that the remote member holds (`DropPackage` of the stub), also through a virtual repository created after the drop, `TestR_AUTHZ_007_DebActionMapOfTheVirtualClass`,
 the delay bound with a 70,000-paragraph member index and `compression: ["xz"]` (14 s on the author's host against 70 s), and `apt-get update --error-on=any` with `apt-get install` from
 `debian:13` and `ubuntu:22.04` (needs docker). Run it through the slot wrapper (`go test -tags integration ./test/integration/debvirtual/`).
 

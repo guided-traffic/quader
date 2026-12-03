@@ -277,3 +277,38 @@ SELECT p.id, p.repo_id, p.name
 INSERT INTO deb_remote_signature_events (repo_id, dir) VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text)
 ON CONFLICT (repo_id, dir) DO UPDATE SET written_at = now()
  WHERE deb_remote_signature_events.written_at < now() - interval '1 hour';
+
+-- name: DebLockCoordinatesShared :exec
+-- Orders a fill's record of a cached file's suites and components with the parse that writes the same record (R-DEB-025): a fill takes
+-- the lock shared, so fills do not wait for each other, and the parse takes it exclusive before its record. Whichever commits second
+-- then reads the other's rows: without the lock a fill that ran beside a parse saw no parsed rows, the parse no cached file, and the
+-- file was never recorded.
+SELECT pg_advisory_xact_lock_shared(hashtextextended('deb_remote_coordinates:' || sqlc.arg(repo_id)::bigint::text, 0));
+
+-- name: DebLockCoordinates :exec
+-- The parse's side of DebLockCoordinatesShared.
+SELECT pg_advisory_xact_lock(hashtextextended('deb_remote_coordinates:' || sqlc.arg(repo_id)::bigint::text, 0));
+
+-- name: DebRecordCachedCoordinates :execrows
+-- The suites and components the parsed indexes list a package file in with the digest it was stored with, written in the fill's
+-- transaction (R-DEB-025, Q-DEB-13): a virtual repository that never listed the file finds here where to list it after the upstream
+-- dropped it. Only a dists/<suite> directory's binary Packages index names a suite and a component a virtual repository serves.
+INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
+SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
+  FROM items i
+  JOIN deb_remote_entries e ON e.repo_id = i.repo_id AND e.path = i.path::text AND e.sha256 = i.blob_sha256
+ WHERE i.id = sqlc.arg(item_id)::bigint AND i.repo_id = sqlc.arg(repo_id)::bigint
+   AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
+ON CONFLICT DO NOTHING;
+
+-- name: DebRecordParsedCoordinates :execrows
+-- The same record for the files a remote cached before the index that lists them was parsed, written by the parse in the transaction
+-- that replaces the index's rows (R-DEB-025, Q-DEB-13): a client may fetch a package file before the parse of its index ends. A record
+-- stays when a later index drops the file; it goes with the file.
+INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
+SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
+  FROM deb_remote_entries e
+  JOIN items i ON i.repo_id = e.repo_id AND i.path = e.path AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 = e.sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.dir = sqlc.arg(dir)::text AND e.index_path = sqlc.arg(index_path)::text
+   AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
+ON CONFLICT DO NOTHING;

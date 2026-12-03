@@ -46,6 +46,7 @@ patterns let the member serve. The virtual repository signs the result and nothi
 | A member's index file | a remote's is the file its verified release names (digest compared before the merge reads it); a local member's is its published generation | `openMemberIndex` |
 | A paragraph | package, version and architecture match the grammar of the format; `Filename` is relative, with no empty or dot segment and no backslash; otherwise it is left out and counted | `index.MergeMember`, `MemberFilename` |
 | A held paragraph (Q-REPO-494) | the previous generation, signed by this repository, listed it; the remote member still holds a live file at its path with its `SHA256`; the member's delivery rules, patterns and claims admit it now; no member lists the package, version and architecture | `mergeHeld`, `index.MergeHeld`, `HeldLive` |
+| A recorded file (Q-DEB-13) | a parsed index of the member listed the file in the suite and component with the digest it was stored with, when it was cached; it is live and described; the rules admit it; no member and no held paragraph lists it. `Size`, `MD5sum` and `SHA256` are the stored blob's; the other fields are the file's control paragraph as the describe job read it (ranged reads, not verified against the digest, Q-DEB-135; [H-2560](#h-2560--a-recorded-files-paragraph-is-signed-with-fields-read-without-checking-the-files-digest)) | `mergeRecorded`, `index.MergeRecorded`, `DebRecordCachedCoordinates`, `DebRecordParsedCoordinates` |
 | The merge | at most 1,000,000 distinct packages per index (`ErrTooMany`); a remote index is read at most 1 GiB | `index.Seen`, `maxIndexRead` |
 | The result | signed by the virtual repository's own key; `Valid-Until` is the earliest of the members' | `virtualSuite`, `index.Assemble` |
 | A read of a generated file | read on the virtual repository and on every member without package restriction (403 `deb_members_unreadable`; anonymous 401) | `virtualGate` |
@@ -66,7 +67,8 @@ cost of that choice.
 counting stub and a real signature check: the merge and the signature with the virtual repository's key, the claim, the gate for four principals
 and the anonymous caller, the member paths, the upload through the deploy target, a key change that unverifies a stored release, a release older
 than the recorded `Date`, the carried-over `Valid-Until`, the shadowing check through a real virtual repository, a package the upstream dropped
-that stays listed while the remote member holds its file and leaves with it, and `apt-get update` and
+that stays listed while the remote member holds its file and leaves with it, the same package listed by a virtual repository created after the
+drop, and `apt-get update` and
 `apt-get install` from `debian:13` and `ubuntu:22.04`. **Not verified end to end:** `member_expired` (the stub can serve a `Valid-Until` in the past
 or six days ahead, not one that passes between two builds; `TestAdmitRelease…` in
 [virtual_build_test.go](../../internal/formatdata/deb/virtual_build_test.go) holds the rule) and the dropping of the recorded `Date` when a member
@@ -96,3 +98,15 @@ member who uploads to a new suite makes the next build create that suite in each
 virtual repository's key and readable by everyone who may read the virtual repository and its members. The suite lists that member's packages
 and what the other members' archives have for the same suite name. Live whenever a member's deployers are not the virtual repository's
 operators. No setting closes the list; the deploy grants on the member are the control.
+
+### H-2560 · A recorded file's paragraph is signed with fields read without checking the file's digest
+
+A file that a remote member holds and that this repository never listed is listed from the remote's record (R-DEB-025, Q-DEB-13). Its
+`Size`, `MD5sum` and `SHA256` are the stored blob's, verified when the file was fetched. Every other field (`Package`, `Version`,
+`Architecture`, `Depends`, `Pre-Depends`, `Description`, …) is the control paragraph the describe job read from the stored object with ranged
+reads that are not checked against the digest (Q-DEB-135). There those fields were display text; here the virtual repository signs them. A
+party that can rewrite objects in the store could change what APT resolves (a dependency it pulls in, a version it prefers) under the virtual
+repository's signature. It cannot change the installed bytes: APT checks the file against the paragraph's `SHA256`, and dpkg installs the
+control data of the file it got. Dormant: it needs write access to the object store, which is outside this page's trust boundary
+([backup-and-restore.md](backup-and-restore.md)). Applies only to recorded files, not to held paragraphs from a previous generation, which are
+the upstream's own.

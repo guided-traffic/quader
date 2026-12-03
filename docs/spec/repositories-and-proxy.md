@@ -3504,8 +3504,8 @@ flowchart LR
   document ([formats/npm.md](formats/npm.md) R-NPM-026), NuGet's version list and registration (R-NUGET-015), Ansible's version list
   and `highest_version` (R-ANS-017), OCI's tags list (R-OCI-024). Each is the stored upstream document plus the held versions it lacks,
   read in one indexed statement per request and part of the validator. Debian lists a held package through a virtual repository,
-  whose index Quader signs: its next generation keeps the paragraph while the remote member holds the file
-  ([formats/debian.md](formats/debian.md) R-DEB-025); a remote passes its upstream's signed release and indexes unchanged
+  whose index Quader signs: its next generation keeps the paragraph while the remote member holds the file, and one created after the
+  drop lists the file from the remote's record of where it was listed ([formats/debian.md](formats/debian.md) R-DEB-025, Q-DEB-13); a remote passes its upstream's signed release and indexes unchanged
   ([remote-curation.md](remote-curation.md) Q-CUR-9), so through the remote itself the package stays downloadable by its pool path and
   is not listed. No format replaces the gone rule with one of its own; npm's `serveRemovedVersions` false refuses on top of it
   (R-NPM-026).

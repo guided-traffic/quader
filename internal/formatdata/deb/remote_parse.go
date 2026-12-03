@@ -510,6 +510,16 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 		if err := flush(&b); err != nil {
 			return err
 		}
+		// The files the remote cached before this parse get the record a fill writes when the rows exist (R-DEB-025, Q-DEB-13); the lock
+		// waits for the fills that run now, whose files the record then reads, and a later fill reads these rows.
+		if !sources {
+			if err := qs.DebLockCoordinates(ctx, a.RepoID); err != nil {
+				return err
+			}
+			if _, err := qs.DebRecordParsedCoordinates(ctx, q.DebRecordParsedCoordinatesParams{RepoID: a.RepoID, Dir: a.Dir, IndexPath: a.Path}); err != nil {
+				return err
+			}
+		}
 		return qs.DebRemoteUpsertIndex(ctx, q.DebRemoteUpsertIndexParams{
 			RepoID: a.RepoID, Dir: a.Dir, Path: a.Path, Sha256: ref.SHA256[:], Entries: int32(min(entries, 1<<31-1)), //nolint:gosec // bounded above
 			Skipped: int32(min(skipped, 1<<31-1)), //nolint:gosec // bounded above

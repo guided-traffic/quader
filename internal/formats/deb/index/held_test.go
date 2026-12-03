@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 )
 
 // TestR_DEB_025_TheMergeKeepsAHeldParagraphAndDropsOneWhosePoolFileIsGone: after the members' current paragraphs, the previous merged
@@ -67,5 +68,49 @@ func TestR_DEB_025_TheMergeKeepsAHeldParagraphAndDropsOneWhosePoolFileIsGone(t *
 	}
 	if !strings.HasSuffix(string(out.Bytes()), held) {
 		t.Errorf("the held paragraph is not written unchanged:\n%s", out.Bytes())
+	}
+}
+
+// TestR_DEB_025_TheMergeListsARecordedFileNoMemberListsNow: a virtual repository that never listed a remote member's file (created, or
+// the member added, after the upstream dropped it) lists it from the record of the cache (Q-DEB-13): the file's control paragraph, the
+// member path as Filename and the Size, MD5sum and SHA256 of the stored file, after what the members list now. A version a member lists
+// now, a second record of a kept version, a path that leaves the member and a paragraph outside the grammar stay out. Data: five control
+// paragraphs of a few lines.
+func TestR_DEB_025_TheMergeListsARecordedFileNoMemberListsNow(t *testing.T) {
+	sum, md5 := strings.Repeat("b", 64), strings.Repeat("c", 32)
+	ctl := func(version string) string {
+		// The stored control paragraph; a Filename or Size in it is not the file's and is replaced.
+		return "Package: hello\nVersion: " + version + "\nArchitecture: amd64\nDepends: libc6\nFilename: elsewhere.deb\nSize: 9\nDescription: greets\n"
+	}
+	files := []rows.RecordedFile{
+		{ItemID: 1, Path: "pool/main/h/hello/hello_1.0_amd64.deb", Control: ctl("1.0"), Size: 42, MD5: md5, SHA256: sum},
+		{ItemID: 2, Path: "pool/main/h/hello/hello_2.0_amd64.deb", Control: ctl("2.0"), Size: 43, MD5: md5, SHA256: sum}, // listed now
+		{ItemID: 3, Path: "pool/main/h/hello/hello_1.0_amd64.deb", Control: ctl("1.0"), Size: 42, MD5: md5, SHA256: sum}, // kept once
+		{ItemID: 4, Path: "pool/../../etc/hello_1.1_amd64.deb", Control: ctl("1.1"), Size: 42, MD5: md5, SHA256: sum},    // leaves the member
+		{ItemID: 5, Path: "pool/main/h/hello/hello_1.2_amd64.deb", Control: "Package: Hello!\nVersion: 1.2\nArchitecture: amd64\n", Size: 1, MD5: md5, SHA256: sum},
+	}
+	seen := NewSeen(0)
+	var out Plain
+	if _, err := MergeMember(context.Background(), &out, seen, "debian", strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := MergeRecorded(&out, seen, "debian", files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 1 || kept[0] != (rows.HeldFile{Path: "pool/main/h/hello/hello_1.0_amd64.deb", SHA256: sum}) {
+		t.Fatalf("kept %+v, want hello 1.0 of debian once", kept)
+	}
+	ps := paragraphs(t, out.Bytes())
+	if len(ps) != 2 || ps[0].Value("Version") != "2.0" || ps[1].Value("Version") != "1.0" {
+		t.Fatalf("merged index lists %d paragraphs, want the current hello 2.0, then the recorded hello 1.0:\n%s", len(ps), out.Bytes())
+	}
+	for field, want := range map[string]string{
+		"Filename": "members/debian/pool/main/h/hello/hello_1.0_amd64.deb", "Size": "42", "MD5sum": md5, "SHA256": sum,
+		"Depends": "libc6", "Description": "greets",
+	} {
+		if v := ps[1].Value(field); v != want {
+			t.Errorf("%s = %q, want %q", field, v, want)
+		}
 	}
 }

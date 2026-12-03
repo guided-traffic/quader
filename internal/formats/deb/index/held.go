@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
@@ -93,6 +94,53 @@ func MergeHeld(ctx context.Context, w ParagraphSink, seen *Seen, prev io.Reader,
 	}
 	if err := flush(); err != nil {
 		return nil, err
+	}
+	return out, nil
+}
+
+// MergeRecorded writes, after the members' current paragraphs and what the previous generation held, the paragraph of each package file
+// of a remote member whose suite and component were recorded when the member cached it (R-DEB-025, Q-DEB-13): a virtual repository
+// created, or a member added, after the upstream dropped the package lists it although no generation of its own listed it. The caller
+// passes the files it asked for (live, admitted by the member's rules, listed by no member now); the paragraph is the file's control
+// paragraph with the member path as Filename and the Size, MD5sum and SHA256 of the stored file, as a local repository lists an upload,
+// so the digests are the ones the file was verified against when it was cached (R-DEB-022). A file whose paragraph does not read, whose
+// package, version or architecture is outside the grammar, or that an earlier source kept is left out. It returns the files it kept.
+func MergeRecorded(w ParagraphSink, seen *Seen, member string, files []rows.RecordedFile) ([]rows.HeldFile, error) {
+	var out []rows.HeldFile
+	for _, f := range files {
+		p, err := control.Parse([]byte(f.Control))
+		if err != nil {
+			continue
+		}
+		name, version, arch := p.Value("Package"), p.Value("Version"), p.Value("Architecture")
+		filename, ok := MemberFilename(member, f.Path)
+		sum := strings.ToLower(f.SHA256)
+		if !ok || filename != "members/"+member+"/"+f.Path || len(sum) != 64 || strings.Trim(sum, "0123456789abcdef") != "" ||
+			!packageRE.MatchString(name) || !versionRE.MatchString(version) || !archRE.MatchString(arch) {
+			continue
+		}
+		p = p.Without(computed()...)
+		p.Fields = append(p.Fields,
+			control.Field{Name: "Filename", Value: filename},
+			control.Field{Name: "Size", Value: strconv.FormatInt(f.Size, 10)},
+			control.Field{Name: "MD5sum", Value: f.MD5},
+			control.Field{Name: "SHA256", Value: sum},
+		)
+		b, err := p.Bytes()
+		if err != nil {
+			continue
+		}
+		added, err := seen.Add(name, version, arch)
+		if err != nil {
+			return nil, err
+		}
+		if !added {
+			continue
+		}
+		if err := w.Paragraph(b); err != nil {
+			return nil, err
+		}
+		out = append(out, rows.HeldFile{Path: f.Path, SHA256: sum})
 	}
 	return out, nil
 }

@@ -185,6 +185,121 @@ func (q *Queries) DebVirtualLastBuild(ctx context.Context, repoID int64) (int64,
 	return column_1, err
 }
 
+const debVirtualRecordedCandidates = `-- name: DebVirtualRecordedCandidates :many
+SELECT c.item_id, b.package, b.version, b.architecture
+  FROM deb_remote_coordinates c
+  JOIN items i ON i.id = c.item_id AND i.trashed_at IS NULL AND i.kind = 'file'
+  JOIN deb_binaries b ON b.item_id = c.item_id
+ WHERE c.repo_id = $1::bigint AND c.suite = $2::text AND c.component = $3::text
+   AND b.architecture = ANY($4::text[]) AND c.item_id > $5::bigint
+ ORDER BY c.item_id
+ LIMIT $6::int
+`
+
+type DebVirtualRecordedCandidatesParams struct {
+	RepoID        int64
+	Suite         string
+	Component     string
+	Architectures []string
+	After         int64
+	RowLimit      int32
+}
+
+type DebVirtualRecordedCandidatesRow struct {
+	ItemID       int64
+	Package      string
+	Version      string
+	Architecture string
+}
+
+// The package files a remote member holds that an index of the suite and component listed when the member cached them (R-DEB-025,
+// Q-DEB-13): the live files with their described row, of the architectures given, after the cursor in item order. The rows are small;
+// the merge leaves out what a member lists now and reads the paragraphs of the rest (DebVirtualRecordedFiles).
+func (q *Queries) DebVirtualRecordedCandidates(ctx context.Context, arg DebVirtualRecordedCandidatesParams) ([]DebVirtualRecordedCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, debVirtualRecordedCandidates,
+		arg.RepoID,
+		arg.Suite,
+		arg.Component,
+		arg.Architectures,
+		arg.After,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebVirtualRecordedCandidatesRow{}
+	for rows.Next() {
+		var i DebVirtualRecordedCandidatesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Package,
+			&i.Version,
+			&i.Architecture,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debVirtualRecordedFiles = `-- name: DebVirtualRecordedFiles :many
+SELECT i.id AS item_id, i.path::text AS path, b.control, i.size::bigint AS size, encode(bl.md5, 'hex')::text AS md5,
+       encode(bl.sha256, 'hex')::text AS sha256
+  FROM items i
+  JOIN deb_binaries b ON b.item_id = i.id
+  JOIN blobs bl ON bl.sha256 = i.blob_sha256
+ WHERE i.repo_id = $1::bigint AND i.id = ANY($2::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+ ORDER BY i.id
+`
+
+type DebVirtualRecordedFilesParams struct {
+	RepoID  int64
+	ItemIds []int64
+}
+
+type DebVirtualRecordedFilesRow struct {
+	ItemID  int64
+	Path    string
+	Control string
+	Size    int64
+	Md5     string
+	Sha256  string
+}
+
+// The paragraph of each file DebVirtualRecordedCandidates named that the merge keeps: the control paragraph of its row, its path, size
+// and the digests of its blob, in item order (R-DEB-025).
+func (q *Queries) DebVirtualRecordedFiles(ctx context.Context, arg DebVirtualRecordedFilesParams) ([]DebVirtualRecordedFilesRow, error) {
+	rows, err := q.db.Query(ctx, debVirtualRecordedFiles, arg.RepoID, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebVirtualRecordedFilesRow{}
+	for rows.Next() {
+		var i DebVirtualRecordedFilesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Path,
+			&i.Control,
+			&i.Size,
+			&i.Md5,
+			&i.Sha256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debVirtualRepositories = `-- name: DebVirtualRepositories :many
 SELECT r.id FROM repositories r WHERE r.format = 'deb' AND r.class = 'virtual' ORDER BY r.id
 `

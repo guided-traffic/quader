@@ -89,6 +89,20 @@ func (s remoteStore) QueueDescribe(ctx context.Context, tx meta.Tx, repoID int64
 	return err
 }
 
+// RecordCoordinates records the suites and components the parsed indexes list a package file the remote just cached in, with the digest
+// it was stored with, in the fill's transaction (R-DEB-025, Q-DEB-13): where a virtual repository that never listed the file lists it
+// after the upstream dropped it. A parse of an index that lists the file and commits at the same time writes the record instead
+// (DebLockCoordinatesShared).
+func (s remoteStore) RecordCoordinates(ctx context.Context, tx meta.Tx, repoID, itemID int64) error {
+	return s.g().read(ctx, tx, func(qs *q.Queries) error {
+		if err := qs.DebLockCoordinatesShared(ctx, repoID); err != nil {
+			return err
+		}
+		_, err := qs.DebRecordCachedCoordinates(ctx, q.DebRecordCachedCoordinatesParams{RepoID: repoID, ItemID: itemID})
+		return err
+	})
+}
+
 // ForgetCached deletes the rows of package files a remote repository removed from its cache, in the removal's transaction (R-DEB-037).
 func (s remoteStore) ForgetCached(ctx context.Context, tx meta.Tx, repoID int64, itemIDs []int64) error {
 	if len(itemIDs) == 0 {

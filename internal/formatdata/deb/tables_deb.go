@@ -19,7 +19,8 @@ var SigningKeys = secrets.Register("deb_signing_keys", "id", "private_key")
 // coordinates, the generations that by-hash retention reads, the marks of withheld files and the signing keys with their sealed private
 // keys. The five tables of a remote are its cache rows: a restore without remote caches deletes them with the cache (R-BAK-008,
 // R-DEB-023, H-630); the purge that does so is PurgeRemoteCaches (restore_purge.go), and the descriptions go with their index by the
-// foreign key's cascade.
+// foreign key's cascade. The suites and components recorded of a cached file (migration 00192_deb_remote_coordinates, R-DEB-025) go
+// with the file's item by the same cascade.
 //
 // A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
 // composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
@@ -28,6 +29,7 @@ func init() {
 		"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations", "deb_tombstones",
 		"deb_signing_keys",
 		"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_descriptions",
+		"deb_remote_coordinates",
 	} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}

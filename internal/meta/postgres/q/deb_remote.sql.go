@@ -124,6 +124,29 @@ func (q *Queries) DebForgetCachedRow(ctx context.Context, arg DebForgetCachedRow
 	return result.RowsAffected(), nil
 }
 
+const debLockCoordinates = `-- name: DebLockCoordinates :exec
+SELECT pg_advisory_xact_lock(hashtextextended('deb_remote_coordinates:' || $1::bigint::text, 0))
+`
+
+// The parse's side of DebLockCoordinatesShared.
+func (q *Queries) DebLockCoordinates(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, debLockCoordinates, repoID)
+	return err
+}
+
+const debLockCoordinatesShared = `-- name: DebLockCoordinatesShared :exec
+SELECT pg_advisory_xact_lock_shared(hashtextextended('deb_remote_coordinates:' || $1::bigint::text, 0))
+`
+
+// Orders a fill's record of a cached file's suites and components with the parse that writes the same record (R-DEB-025): a fill takes
+// the lock shared, so fills do not wait for each other, and the parse takes it exclusive before its record. Whichever commits second
+// then reads the other's rows: without the lock a fill that ran beside a parse saw no parsed rows, the parse no cached file, and the
+// file was never recorded.
+func (q *Queries) DebLockCoordinatesShared(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, debLockCoordinatesShared, repoID)
+	return err
+}
+
 const debPutCachedRow = `-- name: DebPutCachedRow :execrows
 INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
 SELECT i.id, i.repo_id, $1::text, $2::text, $3::text, $4::text,
@@ -156,6 +179,59 @@ func (q *Queries) DebPutCachedRow(ctx context.Context, arg DebPutCachedRowParams
 		arg.ItemID,
 		arg.RepoID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const debRecordCachedCoordinates = `-- name: DebRecordCachedCoordinates :execrows
+INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
+SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
+  FROM items i
+  JOIN deb_remote_entries e ON e.repo_id = i.repo_id AND e.path = i.path::text AND e.sha256 = i.blob_sha256
+ WHERE i.id = $1::bigint AND i.repo_id = $2::bigint
+   AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
+ON CONFLICT DO NOTHING
+`
+
+type DebRecordCachedCoordinatesParams struct {
+	ItemID int64
+	RepoID int64
+}
+
+// The suites and components the parsed indexes list a package file in with the digest it was stored with, written in the fill's
+// transaction (R-DEB-025, Q-DEB-13): a virtual repository that never listed the file finds here where to list it after the upstream
+// dropped it. Only a dists/<suite> directory's binary Packages index names a suite and a component a virtual repository serves.
+func (q *Queries) DebRecordCachedCoordinates(ctx context.Context, arg DebRecordCachedCoordinatesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRecordCachedCoordinates, arg.ItemID, arg.RepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const debRecordParsedCoordinates = `-- name: DebRecordParsedCoordinates :execrows
+INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
+SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
+  FROM deb_remote_entries e
+  JOIN items i ON i.repo_id = e.repo_id AND i.path = e.path AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 = e.sha256
+ WHERE e.repo_id = $1::bigint AND e.dir = $2::text AND e.index_path = $3::text
+   AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
+ON CONFLICT DO NOTHING
+`
+
+type DebRecordParsedCoordinatesParams struct {
+	RepoID    int64
+	Dir       string
+	IndexPath string
+}
+
+// The same record for the files a remote cached before the index that lists them was parsed, written by the parse in the transaction
+// that replaces the index's rows (R-DEB-025, Q-DEB-13): a client may fetch a package file before the parse of its index ends. A record
+// stays when a later index drops the file; it goes with the file.
+func (q *Queries) DebRecordParsedCoordinates(ctx context.Context, arg DebRecordParsedCoordinatesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRecordParsedCoordinates, arg.RepoID, arg.Dir, arg.IndexPath)
 	if err != nil {
 		return 0, err
 	}

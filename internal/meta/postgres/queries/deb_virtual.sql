@@ -70,3 +70,27 @@ SELECT h.ord::bigint AS ord
                 WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = h.path AND i.trashed_at IS NULL AND i.kind = 'file'
                   AND i.blob_sha256 = (sqlc.arg(sha256s)::bytea[])[h.ord])
  ORDER BY h.ord;
+
+-- name: DebVirtualRecordedCandidates :many
+-- The package files a remote member holds that an index of the suite and component listed when the member cached them (R-DEB-025,
+-- Q-DEB-13): the live files with their described row, of the architectures given, after the cursor in item order. The rows are small;
+-- the merge leaves out what a member lists now and reads the paragraphs of the rest (DebVirtualRecordedFiles).
+SELECT c.item_id, b.package, b.version, b.architecture
+  FROM deb_remote_coordinates c
+  JOIN items i ON i.id = c.item_id AND i.trashed_at IS NULL AND i.kind = 'file'
+  JOIN deb_binaries b ON b.item_id = c.item_id
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.suite = sqlc.arg(suite)::text AND c.component = sqlc.arg(component)::text
+   AND b.architecture = ANY(sqlc.arg(architectures)::text[]) AND c.item_id > sqlc.arg(after)::bigint
+ ORDER BY c.item_id
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: DebVirtualRecordedFiles :many
+-- The paragraph of each file DebVirtualRecordedCandidates named that the merge keeps: the control paragraph of its row, its path, size
+-- and the digests of its blob, in item order (R-DEB-025).
+SELECT i.id AS item_id, i.path::text AS path, b.control, i.size::bigint AS size, encode(bl.md5, 'hex')::text AS md5,
+       encode(bl.sha256, 'hex')::text AS sha256
+  FROM items i
+  JOIN deb_binaries b ON b.item_id = i.id
+  JOIN blobs bl ON bl.sha256 = i.blob_sha256
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.id = ANY(sqlc.arg(item_ids)::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+ ORDER BY i.id;
