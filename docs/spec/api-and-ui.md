@@ -35464,11 +35464,12 @@ are many enough to make the panel taller than a phone's window; then its screen 
 
 ### H-2006 · The question of a bulk revoke of issued CI tokens is not pictured with its real count
 
-Component: **Revoke matching tokens** of the issued CI tokens (`issuance-list.ts`). Subject: an administrator. Dormant: the render
-seed's one issuance expires an hour after the seed and has no token row (the list reads such a record as removed), so the walk
-`adminLists` finds nothing to revoke and takes the list with the action offered; the question itself is the confirm dialog's plain
-shape, measured by `make ui-states`. What would close it: an issuance the seed keeps valid through the run whose token row exists, which
-adds a CI token to a principal's token list in the other pictures.
+Component: **Revoke matching tokens** of the issued CI tokens (`issuance-list.ts`). Subject: an administrator. Live since the bulk
+revoke: the render seed's CI token is valid through the run, with its token row, so the issued tokens show it active and the walk
+`adminLists` filters to it with the action offered; the walk does not click the action, and the question is the confirm dialog's plain
+shape measured by `make ui-states` with a count of the fake's. For one token the question reads "Revoke 1 tokens?" and "The 1 active
+tokens …", which no picture shows. What would close it: the walk asks the question of the seed's one token and cancels it, one state
+more in one walk.
 
 ### H-1911 · No check measures a dialog state's colours
 

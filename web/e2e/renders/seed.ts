@@ -2007,32 +2007,62 @@ const repoPlace = (project: string, key: string): string => `('repository:' || $
 
 /** A group ID that names no group: the group a CI mapping listed and that was deleted since the exchange (R-CI-020, R-AUTHZ-002). */
 const deletedGroupId = '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d00';
+/** The ID of the renders' CI token and of its issuance record: a UUIDv7 of October 2024, older than every token the seed creates. */
+const ciTokenId = '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d01';
 
-/**
- * The CI issuer and one issuance of the renders' CI project, so that the project is named by its path (R-LIM-034). Its bundle is one
- * system mapping that lists two groups by ID, `web-team` and one deleted since, which the issuance's detail names (R-CI-020).
- */
+/** The CI issuer of the renders: disabled, so that no render fetches its key set. */
 function ciIssuerSql(): string {
   return `
 INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, description)
 SELECT gen_random_uuid(), ${lit(ciIssuer)}, 'gitlab', 'https://gitlab.renders.invalid', '{quader}', '{project_id}', '{project_id}', false, false,
        'The renders'' CI issuer: disabled, its key set is never fetched.'
  WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(ciIssuer)});
-INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, project_path, job_id, claims,
-                                grants, granted_scope, issued_at, expires_at)
-SELECT gen_random_uuid(), i.id, ARRAY[m.id], '{release-publish}', 'id_token', ${lit(ciProject.id)}, ${lit(ciProject.path)}, '1', '{}',
-       jsonb_build_object('version', 3, 'issuer', i.name, 'issuerId', i.id::text, 'projectId', ${lit(ciProject.id)},
-         'projectPath', ${lit(ciProject.path)}, 'mappings', jsonb_build_array('ci:' || i.name || '/release-publish'),
-         'mappingIds', jsonb_build_array(m.id::text),
-         'contributions', jsonb_build_array(jsonb_build_object('ref', 'ci:' || i.name || '/release-publish', 'id', m.id::text,
-           'tier', 'system', 'grantVersion', 1, 'caps', jsonb_build_array('read'),
-           'groups', jsonb_build_array((SELECT id::text FROM principal WHERE kind = 'group' AND name = ${lit(group)}), ${lit(deletedGroupId)})))),
-       'read', now(), now() + interval '1 hour'
-  FROM ci_issuers i, (SELECT gen_random_uuid() AS id) m
- WHERE i.name = ${lit(ciIssuer)}
-   AND NOT EXISTS (SELECT 1 FROM ci_token_issuances x WHERE x.issuer_id = i.id AND x.project_id = ${lit(ciProject.id)});
 `;
 }
+
+/**
+ * The one CI token of the renders' CI project (R-CI-017, R-CI-020), so that the project is named by its path (R-LIM-034), the issued
+ * tokens show an active one and the walk `adminLists` offers its bulk revoke against a token that matches. The token row's ID is the
+ * record's and older than every other token's, so it is the last of the token lists. Both are valid for the longest lifetime of a CI
+ * token from this seed on (`auth.tokens.cit.max_ttl`, 6 h), and every run of the seed moves both on and takes back a revoke: a run of
+ * the renders is shorter. The owner and the one contribution are the system mapping, whose bundle lists two groups by ID, `web-team`
+ * and one deleted since, which the issuance's detail names. The issuer is disabled, which would have revoked the token on a real
+ * installation: the pictures do not show the two together. A record of the project from an earlier seed is removed.
+ */
+function ciIssuanceSql(): string {
+  const bundle = `jsonb_build_object('version', 3, 'issuer', m.issuer, 'issuerId', m.issuer_id::text, 'projectId', ${lit(ciProject.id)},
+         'projectPath', ${lit(ciProject.path)}, 'mappings', jsonb_build_array('ci:' || m.issuer || '/' || m.name),
+         'mappingIds', jsonb_build_array(m.id::text),
+         'contributions', jsonb_build_array(jsonb_build_object('ref', 'ci:' || m.issuer || '/' || m.name, 'id', m.id::text,
+           'tier', 'system', 'grantVersion', m.grant_version, 'caps', jsonb_build_array('read'),
+           'groups', jsonb_build_array((SELECT id::text FROM principal WHERE kind = 'group' AND name = ${lit(group)}), ${lit(deletedGroupId)}))))`;
+  const mapping = `SELECT m.id, m.name, m.principal_id, m.grant_version, i.id AS issuer_id, i.name AS issuer
+  FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
+ WHERE i.name = ${lit(ciIssuer)} AND m.tier = 'system' AND m.name = ${lit(systemMapping)}`;
+  return `
+BEGIN;
+DELETE FROM ci_token_issuances s USING ci_issuers i
+ WHERE i.id = s.issuer_id AND i.name = ${lit(ciIssuer)} AND s.project_id = ${lit(ciProject.id)} AND s.token_id <> ${lit(ciTokenId)};
+WITH m AS (${mapping})
+INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, created_at, expires_at, ci_context)
+SELECT ${lit(ciTokenId)}, 'cit', sha256(convert_to('the renders'' CI token', 'UTF8')), 'qdr_cit_7Kp2', m.principal_id,
+       'CI exchange ' || m.issuer || ' job 1', '{"inherit": true}', 'ci-exchange', now(), now() + interval '6 hours', ${bundle}
+  FROM m
+ON CONFLICT (id) DO UPDATE SET principal_id = EXCLUDED.principal_id, created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at,
+       ci_context = EXCLUDED.ci_context, revoked_at = NULL, revoked_by = NULL, revocation_reason = NULL;
+WITH m AS (${mapping})
+INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, project_path, job_id, claims,
+                                grants, granted_scope, issued_at, expires_at)
+SELECT ${lit(ciTokenId)}, m.issuer_id, ARRAY[m.id], ARRAY[m.name], 'id_token', ${lit(ciProject.id)}, ${lit(ciProject.path)}, '1', '{}',
+       ${bundle}, 'read', t.created_at, t.expires_at
+  FROM m, api_token t
+ WHERE t.id = ${lit(ciTokenId)}
+ON CONFLICT (token_id) DO UPDATE SET mapping_ids = EXCLUDED.mapping_ids, mapping_names = EXCLUDED.mapping_names, grants = EXCLUDED.grants,
+       issued_at = EXCLUDED.issued_at, expires_at = EXCLUDED.expires_at;
+COMMIT;
+`;
+}
+
 
 /**
  * One caller's usage at one place (R-LIM-027): its requests, bytes from the cache and from the upstream, upstream requests and
@@ -2261,6 +2291,8 @@ export async function seedPoliciesAndMappings(admin: Api): Promise<void> {
     [201, 409],
     `CI mapping ${mainProject}/${projectMapping}`,
   );
+  // The CI token is the system mapping's (R-CI-017): after it.
+  psql(ciIssuanceSql());
 }
 
 /**

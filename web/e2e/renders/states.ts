@@ -284,9 +284,9 @@ async function closeDrawer(page: Page, drawer: Locator): Promise<void> {
 /**
  * The lists of the admin area in the states no other walk opens (R-UI-163, Q-UI-420, R-UI-150): the filter drawers of the jobs, the
  * backups and the refused downloads; the tokens' drawer with the matches of the owner's person search open inside it (W-12's shape);
- * two tokens selected with **Revoke selected** and its question; the issued CI tokens filtered by an issuer and a project, with
- * **Revoke matching tokens** offered (its question is the confirm dialog's plain shape of `make ui-states`, and the seed's one issuance
- * has expired by the time the walk runs). Nothing is revoked: the question is cancelled.
+ * two tokens selected with **Revoke selected** and its question; the issued CI tokens filtered by an issuer and a project to the seed's
+ * active CI token, with **Revoke matching tokens** offered (its question is the confirm dialog's plain shape of `make ui-states`,
+ * H-2006). Nothing is revoked: the question is cancelled.
  */
 export async function* adminLists(page: Page): AsyncGenerator<string> {
   let drawer = await drawerOf(page, page.locator('main quader-list-head'));
