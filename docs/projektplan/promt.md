@@ -1495,6 +1495,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   user menu opens the user settings with their own side bar (Profile, Personal tokens, Preferences, Sessions, Usage); the Preferences page
   holds the mode (Light, Dark, System; default System), stored with the account; the top bar's button switches light/dark for the
   current view only. The Bastion keeps its own scheme menu (no accounts there).
+- **Finding, 2026-12-03, `npm` integration under load (load average 50–62, four builders):** `TestR_NPM_007_ASlowPublishOf200MiB` tripped
+  its heap bound twice (177 and 184 MiB against 160 MiB, the D8 and D11 landing runs; F-105 covered only its transaction assertion), and in
+  the D11 run `TestR_NPM_017_UnpublishSequence` ("web-a did not start"), `TestR_ARCH_009_ProvenancePublishIsOneTransaction` (client
+  timeout) and the package's 30-minute timeout followed; each green alone and before the rebase. A heap bound measured as growth of the
+  process heap counts other goroutines' garbage when the collector is starved; to be fixed the way the timing tests were (measure what
+  the publish itself holds), queued.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
