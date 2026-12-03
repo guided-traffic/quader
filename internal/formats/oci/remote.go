@@ -458,10 +458,11 @@ var _ formats.SharedContent = remoteAdapter{}
 // it at the upstream; and another name holds a live item of it. The digest proves the content, which the engine checks against the item
 // before it links. A digest no manifest of the name names is fetched, so a client learns nothing by asking for another name's digests.
 func (remoteAdapter) SharedSource(ctx context.Context, data any, repo formats.RepoRef, p formats.Path) (formats.Path, bool, error) {
-	t, err := parseTarget(p)
-	if err != nil || t.kind != dirBlobs {
-		return formats.Path{}, false, nil
+	name, kind, tail, ok := splitLayout(p.Path)
+	if !ok || kind != dirBlobs || !ValidName(name) {
+		return formats.Path{}, false, nil // a path outside the layout or no blob: nothing shares it
 	}
+	t := target{name: name, kind: kind, tail: tail}
 	sum, ok := manifest.ParseDigest(t.tail)
 	if !ok {
 		return formats.Path{}, false, nil

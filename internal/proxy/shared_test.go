@@ -108,8 +108,10 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 		src  = "library/app/_blobs/sha256:shared"
 		want = "app/_blobs/sha256:shared"
 	)
-	held := items.Item{Path: src, Kind: items.KindFile, Size: int64(len(body)), Digest: sum, MediaType: "application/octet-stream", ContentStatus: "ok",
-		UpstreamURL: srv.URL + "/" + src}
+	held := items.Item{
+		Path: src, Kind: items.KindFile, Size: int64(len(body)), Digest: sum, MediaType: "application/octet-stream", ContentStatus: "ok",
+		UpstreamURL: srv.URL + "/" + src,
+	}
 	other := sha256.Sum256([]byte("other"))
 	cases := []struct {
 		name   string
