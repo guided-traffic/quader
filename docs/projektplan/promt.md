@@ -1478,6 +1478,16 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   nicht dauerhaft gespeichert, das muss er im User menü tun."** — built with the user settings area: its Preferences page holds the
   scheme (System, the default; Light; Dark), stored per user where the other user preferences are stored; the top bar's button only
   toggles light/dark for the current view and stores nothing; a reload or a new session shows the stored choice again.
+- **The schema settings in German (the finding of the D11 renders), preview approved by the owner on 2026-12-03: "freigegeben"** — lands:
+  every title, help and choice of a format's settings schema (npm, NuGet, OCI, Debian, Ansible; 76 texts) has a German unit, guarded by
+  a test that fails when a schema gains a text without one.
+- **The owner on sizes, 2026-12-03 (screenshots of the project list and of a project's repository list):** **"Im Admin-Bereich > Dashboard
+  vermisse ich Angaben zur aktuellen Artefaktgröße, also wieviel Artefakte speichern wir gerade, wie groß ist das alles? Screenshot 1: Die
+  größe aller Artefakte zusammen für ein projekt fehlt. Wieviel Size braucht das projekt. Immer Butto, also ohne die Deduplizierung im
+  Backend hinzuzunehmen. Screenshot 2: Ebenfalls bei Repos fehlt die Artefakt-Size."** — to build (rendered, previewed): the admin
+  dashboard shows how many artifacts the installation holds and their size; the project list a size column per project; a project's
+  repository list a size column per repository; every size gross ("Brutto": the sum of the artifacts' sizes, without the backend's
+  deduplication); cheap at enterprise scale (no sum over every artifact per page view).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
