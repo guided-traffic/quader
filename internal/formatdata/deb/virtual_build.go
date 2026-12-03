@@ -72,10 +72,6 @@ type VirtualRepo struct {
 	Suites, Components, Architectures []string
 	Members                           []VirtualMember
 	Fingerprint                       string
-	// CachedOnly says that a caller who may not fill a remote member can exist (a remote member whose cacheFillAction is not read, or an
-	// endpoint with cache_fill false): the build then writes, beside every suite's index, its cached-only index, which lists of a remote
-	// member only the files it holds (R-DEB-025, Q-DEB-148). False costs nothing.
-	CachedOnly bool
 }
 
 // VirtualRepos looks a virtual repository up and answers which members serve a package name, on stored configuration only: the patterns,
@@ -119,8 +115,8 @@ type memberRecord struct {
 	// Held are the files of a remote member the build kept listing after its upstream's index dropped them (R-DEB-025, Q-REPO-494),
 	// sorted: the next build's check asks whether the member still holds them, so a file that leaves the cache rebuilds the index.
 	Held []rows.HeldFile `json:"held,omitempty"`
-	// Cache is the state of a remote member's cache (VirtualStore.CacheState) when the build writes the cached-only index: a file that
-	// enters or leaves the cache rebuilds it (Q-DEB-148).
+	// Cache is the state of a remote member's cache (VirtualStore.CacheState), an input of the cached-only index: a file that enters or
+	// leaves the cache rebuilds it (Q-DEB-148).
 	Cache string `json:"cache,omitempty"`
 }
 
@@ -234,7 +230,7 @@ func (x *Indexer) memberInputs(ctx context.Context, vr VirtualRepo, in rows.Virt
 		if part == nil {
 			continue
 		}
-		if vr.CachedOnly && part.local == nil {
+		if part.local == nil {
 			if rec.Cache, err = x.Store.CacheState(ctx, m.ID); err != nil {
 				return nil, nil, err
 			}
@@ -282,7 +278,7 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	sm := &suiteMerge{
 		x: x, vr: vr, suite: suite, parts: parts, current: currentFiles(vs.Generations),
 		allowed: map[string]map[string]bool{}, held: map[string][]rows.HeldFile{},
-		cachedOnly: vr.CachedOnly && slices.ContainsFunc(parts, func(p memberInput) bool { return p.local == nil }),
+		cachedOnly: slices.ContainsFunc(parts, func(p memberInput) bool { return p.local == nil }),
 	}
 	var main, cached mergedFiles
 	for _, comp := range vr.Components {
@@ -349,8 +345,7 @@ type suiteMerge struct {
 	// err is the first failure of a decision; the merge that asked stops with it.
 	err  error
 	held map[string][]rows.HeldFile
-	// cachedOnly says that the merge writes the cached-only index beside each index (VirtualRepo.CachedOnly, and a remote member takes
-	// part in the suite).
+	// cachedOnly says that the merge writes the cached-only index beside each index: a remote member takes part in the suite (Q-DEB-148).
 	cachedOnly bool
 }
 
@@ -638,9 +633,8 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 
 // fingerprintOf is the digest of what decides the merge of a suite: the configuration, the settings of its indexes, each remote member's
 // delivery rules (R-DEB-036), for each member the generation or the release it merges (R-DEB-026) and the files it holds that its
-// upstream's index dropped (R-DEB-025), and, with the cached-only index, the state of each remote member's cache (Q-DEB-148). A member
-// without rules adds nothing, and a build without the cached-only index adds nothing for it, so a virtual repository that has neither
-// keeps the fingerprint it had.
+// upstream's index dropped (R-DEB-025), and the state of each remote member's cache, which the cached-only index lists from (Q-DEB-148). A
+// member without rules adds nothing, so a virtual repository none of whose members has rules keeps the fingerprint it had.
 func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord, until *time.Time, signers []string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\n%s\n%s\n%s\n%v\n", vr.Fingerprint, suite, strings.Join(vr.Components, ","), strings.Join(vr.Architectures, ","), vr.Settings)
@@ -667,9 +661,6 @@ func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord
 	}
 	if until != nil {
 		fmt.Fprintf(h, "until %d\n", until.Unix())
-	}
-	if vr.CachedOnly {
-		fmt.Fprintf(h, "cached-only\n")
 	}
 	// A change of the keys re-signs: the signers are an input like the members (R-DEB-017).
 	fmt.Fprintf(h, "signers %s\n", strings.Join(signers, ","))

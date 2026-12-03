@@ -60,13 +60,12 @@ patterns let the member serve. The virtual repository signs the result and nothi
 internal name with a higher version. `TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut` shows the paragraph leaving the index.
 
 **A caller who may not fill reads what it can download.** The merged index is one for every caller, but a remote member's file is downloadable
-only for a caller who may fill the member (R-AUTHZ-008). Where such a caller can exist (a remote member whose `cacheFillAction` is not `read`, an
-endpoint with `cache_fill: false`), the build writes a cached-only index beside each suite and serves it to that caller at the suite's own paths
+only for a caller who may fill the member (R-AUTHZ-008). Such callers exist wherever readers do (a session cookie, the certificate subject, a link,
+an anonymous caller through a Bastion, a member whose `cacheFillAction` is `deploy`, an endpoint with `cache_fill: false`), so every virtual
+repository with a remote member writes a cached-only index beside each suite and serves it to such a caller at the suite's own paths
 (R-DEB-025, [Q-DEB-148](../spec/formats/debian.md#q-deb-148--a-caller-who-may-not-fill-a-remote-member-reads-a-cached-only-index-signed-like-the-suite)),
 so the index shows it no upstream file it would get a `404` for, nor what the member's upstream publishes beyond the cache (H-283 closed on
-2026-12-03). It is the same signature over a subset of the same paragraphs. A virtual repository where no such caller is configured builds none,
-and a caller who never fills for another reason (a session cookie, the certificate subject, a link, an anonymous caller through a Bastion) reads
-the suite's own index there, as before. A file brought into the cache reaches the cached-only index at the next check
+2026-12-03). It is the same signature over a subset of the same paragraphs. A file brought into the cache reaches the cached-only index at the next check
 (`virtual.mergedMetadataTtlSeconds`), not at once.
 
 **A build that cannot merge a member publishes nothing.** The suite keeps its previous signed generation and its state says `failed` with the

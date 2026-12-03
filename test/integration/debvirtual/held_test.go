@@ -148,6 +148,12 @@ func TestR_DEB_025_AVirtualRepositoryCreatedAfterTheUpstreamDroppedAPackageLists
 		}
 	}
 	e.verifies(late, "stable")
+	// Q-DEB-148: every virtual repository with a remote member has the cached-only index, here with cacheFillAction read and no
+	// endpoint that fills no cache.
+	if n := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id
+	                      WHERE r.key = $1 AND i.path = 'dists/stable/_cached/InRelease' AND i.trashed_at IS NULL`, late); n != 1 {
+		t.Errorf("%s has %d cached-only InRelease, want 1", late, n)
+	}
 	a := e.get(late, got.Value("Filename"), e.admin)
 	if sum := sha256.Sum256(a.Body); a.Status != 200 || hex.EncodeToString(sum[:]) != before.Value("SHA256") {
 		t.Errorf("%s through %s: %d, SHA-256 %x, want 200 with %s", got.Value("Filename"), late, a.Status, sum, before.Value("SHA256"))
