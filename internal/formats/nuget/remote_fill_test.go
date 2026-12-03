@@ -1,12 +1,19 @@
 package nuget
 
 import (
+	"archive/zip"
+	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/nuget/nugettest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 )
 
@@ -109,4 +116,41 @@ func TestR_NUGET_003_TheRowsOfACachedPackageAreKeyedByThePathsID(t *testing.T) {
 		got.Payload.(*incoming).lowerID != "ünïcode.pkg" {
 		t.Errorf("a legacy ID in the client's lower case: %+v %v", got, err)
 	}
+}
+
+// TestR_NUGET_015_AFillReadsTheCachedPackageWithinTheReplicasArchiveLimits (ADR-326, D7, D11): the fill hook reads a cached package
+// within the replica's nuget.archive limits, the push's, found through the data port of the remote context, so a remote caches what a
+// push to a local repository accepts. It read every package within the defaults before, whatever the replica configured. The package
+// has four entries: a replica whose max_entries is below that refuses it, a replica raised to four admits it.
+func TestR_NUGET_015_AFillReadsTheCachedPackageWithinTheReplicasArchiveLimits(t *testing.T) {
+	const path = "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg"
+	pkg := buildNupkg(t, "Acme.Widgets", "1.2.3", withEntry("lib/net8.0/a.dll", []byte("MZ")), withEntry("lib/net8.0/b.dll", []byte("MZ")))
+	entries := zipEntries(t, pkg)
+	fill := func(maxEntries int) (*formats.Inspection, error) {
+		t.Helper()
+		f := New()
+		h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: nugettest.New()})
+		cfg := &config.Config{NuGet: defaultReplica().cfg}
+		cfg.NuGet.Archive.MaxEntries = maxEntries
+		f.Bind(h, cfg, nil)
+		rc := formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(ID)}
+		return f.Remote().(formats.FillInspector).InspectFill(context.Background(), rc, formats.Path{Path: path}, spool{pkg})
+	}
+	got, err := fill(entries - 1)
+	if e, ok := errs.As(err); got != nil || !ok || e.Code != errs.CodeUpstreamPackageMismatch || !errors.Is(err, nupkg.ErrLimit) {
+		t.Errorf("max_entries %d below the package's %d: %+v %v, want the push's refusal of a limit", entries-1, entries, got, err)
+	}
+	if got, err := fill(entries); err != nil || got == nil {
+		t.Errorf("max_entries raised to the package's %d: %+v %v, want the package admitted", entries, got, err)
+	}
+}
+
+// zipEntries is the number of entries of an archive.
+func zipEntries(t *testing.T, b []byte) int {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(zr.File)
 }

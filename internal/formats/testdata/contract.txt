@@ -431,6 +431,7 @@ formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Stood StoodChallengeReader
 formats.RemoteCaps: field VersionProbe VersionProber
+formats.RemoteContext: field Data any
 formats.RemoteContext: field Discovery any
 formats.RemoteContext: field Repo *repository.Repository
 formats.RemoteContext: field Settings json.RawMessage

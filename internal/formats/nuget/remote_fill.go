@@ -55,14 +55,14 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 //   - otherwise the inspection reaches OnCommit, which records the version under the path's ID,
 //     the name the item is stored under (Q-NUGET-53).
 //
-// The archive limits are the defaults of nuget.archive: the hook meets the package without its
-// replica, as Inspect does (H-336).
-func (remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+// The archive limits are the replica's nuget.archive, the push's (ADR-326), found by the data port
+// of the remote context: a remote caches what a push to a local repository accepts.
+func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	t, err := parseTarget(p)
 	if err != nil || t.kind != kindPackage {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "NuGet inspects the packages of a remote repository only.", errs.WithCause(err))
 	}
-	got, err := readCached(ctx, sp)
+	got, err := readCached(ctx, sp, a.f.replicaOfPort(rc.Data).archiveLimits())
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -151,13 +151,13 @@ func rootNuspecs(ra io.ReaderAt, size int64) int {
 	return n
 }
 
-// readCached runs the reading steps of an upload on a package a remote cached.
-func readCached(ctx context.Context, sp formats.Spooled) (*incoming, error) {
+// readCached runs the reading steps of an upload on a package a remote cached, within lim.
+func readCached(ctx context.Context, sp formats.Spooled, lim nupkg.Limits) (*incoming, error) {
 	ra, err := sp.ReaderAt()
 	if err != nil {
 		return nil, err
 	}
-	res, err := nupkg.Inspect(ctx, ra, sp.Size(), defaultReplica().archiveLimits())
+	res, err := nupkg.Inspect(ctx, ra, sp.Size(), lim)
 	if err != nil {
 		return nil, err
 	}

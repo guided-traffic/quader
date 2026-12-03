@@ -77,6 +77,8 @@ package is inspected after the digest check and before the item is committed, ou
   several `.nuspec` files, a `.nuspec` of another encoding or shape - and an ID or version that does not parse is 502
   `upstream_package_mismatch`, nothing stored: the identity cannot be checked, and another reader may read the archive as a package
   ([remote_fill.go](../../internal/formats/nuget/remote_fill.go) `InspectFill`, `notAPackage`; Q-NUGET-84).
+- The reader's limits are the replica's `nuget.archive`, the push road's, so a remote caches what a push accepts and refuses what it refuses
+  (H-336 closed on 2026-12-03, Q-NUGET-171).
 - The `.nuspec` file of a remote is fetched from the upstream as its own cached artifact and is not checked (Q-NUGET-54).
 
 The rows of a cached package (`origin = 'cache'`) come from the package's own `.nuspec`, so search and the package view of a remote show what the package
@@ -138,22 +140,6 @@ closed on 2026-12-03, [Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498-
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest): cached NuGet packages are not checked against an upstream digest.
-
-### H-336 · A cached package is inspected under the default archive limits, not the configured ones
-
-Stage: `InspectFill`, the hook that reads a package a remote repository fetched ([remote_fill.go](../../internal/formats/nuget/remote_fill.go)).
-
-Subject: every remote NuGet repository on an installation that set `nuget.archive.*` other than its defaults.
-
-Live today, and only where those settings differ from the defaults. The hook of the remote engine receives the spooled package and the remote's context and
-no handle on the replica, so it reads the archive with the defaults of `nuget.archive` (65,535 entries, 4 GiB declared, a compression ratio of 100, a `.nuspec`
-of 1 MiB). The push route applies the configured values. What is read into memory stays bounded by the fixed bounds of R-ARCH-028 either way, and a limit
-the hook meets refuses the package with 502 `upstream_package_mismatch` (Q-NUGET-84), so no package passes the identity check unread.
-
-What makes it real: an installation that raised `max_entries` or `max_uncompressed_bytes` above the defaults to accept large packages on push cannot restore
-such a package through a remote: the fill refuses it under the defaults. An installation that tightened a limit has its remote accept packages its push road
-would refuse, with their identity checked. Handing the configured limits to the hook is a field of `RemoteContext`, a change of the frozen contract and an
-ADR of its own ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)).
 
 ### H-337 · The registration of a remote is what the upstream says, not what the package declares
 

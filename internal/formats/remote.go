@@ -24,6 +24,11 @@ type RemoteContext struct {
 	// Discovery is what [Discoverer.ParseDiscovery] returned for the stored discovery document: nil for a
 	// format without one, and for the request of the discovery document itself.
 	Discovery any
+	// Data is the format's bound data port of the replica the call runs on (C-3), as the storage hooks get it, so that a
+	// hook reaches what the replica configured for the format: NuGet's InspectFill reads a cached package within the
+	// replica's nuget.archive limits, as a push does (ADR-326). nil without Descriptor.DataPort, and in the handshake and
+	// the credential exchange of a request the engine makes without the format's adapter (a mirror pass, the catalogue).
+	Data any
 }
 
 // Prepared is what PrepareFill derived from a fetched document outside any

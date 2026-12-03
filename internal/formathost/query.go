@@ -34,7 +34,7 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	res, err := r.e.Query(ctx, proxy.QueryRequest{
 		Remote: rem, Path: q.Path.Path,
 		Build: func(ctx context.Context, b proxy.UpstreamBase) (*http.Request, error) {
-			rc := formats.RemoteContext{Repo: rq.Repo, Upstream: b.URL, Settings: settings}
+			rc := formats.RemoteContext{Repo: rq.Repo, Upstream: b.URL, Settings: settings, Data: r.h.o.Bindings.Get(f.Descriptor().ID)}
 			if disc != nil {
 				d, err := r.discovery(ctx, rq, disc, rc)
 				if err != nil {

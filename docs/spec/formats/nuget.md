@@ -1397,7 +1397,8 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
 - Upstream URLs for package content are derived from the discovered `PackageBaseAddress` and the
   canonical path, never from a host named in a client request (R-REPO-043).
 - Every cached `.nupkg` is parsed like an upload (R-NUGET-005 steps 1 to 4 with the upstream ID
-  rule of R-NUGET-003, without the `SymbolsPackage` rejection) and recorded with `origin = 'cache'`
+  rule of R-NUGET-003, without the `SymbolsPackage` rejection), within the replica's `nuget.archive`
+  limits as a push is ([Q-NUGET-171](#q-nuget-171--a-cached-package-is-read-within-the-replicas-archive-limits)), and recorded with `origin = 'cache'`
   rows under the ID of the request path. Content that no reader takes for a package (no ZIP end
   record, a ZIP archive without a `.nuspec` at its root, a `.nuspec` that is not well-formed XML) is
   still served and cached, logged and counted (R-NUGET-028), but gets no NuGet rows; the bytes are
@@ -4408,13 +4409,13 @@ Context: R-NUGET-015 parses every cached `.nupkg` like an upload, records it wit
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `InspectFill` reads the package and holds its identity to the path; an unreadable package gives no inspection; `OnCommit` of a fill records the version from the inspection, and the removal of a cached item removes its version (chosen) | The hook is the check, the commit hook is the record | Nothing is stored for a mismatch; the rows are written in the transaction that stores the item | The hook has no replica, so the archive limits are the defaults (H-336) |
+| (a) `InspectFill` reads the package and holds its identity to the path; an unreadable package gives no inspection; `OnCommit` of a fill records the version from the inspection, and the removal of a cached item removes its version (chosen) | The hook is the check, the commit hook is the record | Nothing is stored for a mismatch; the rows are written in the transaction that stores the item | The hook had no replica, so the archive limits were the defaults (H-336, closed by Q-NUGET-171) |
 | (b) Record the rows from the registration | No inspection | Rows exist before the package | The rows would be the upstream's word, and a package that was never fetched would be a version (H-337) |
 | (c) Refuse an unreadable package with 502 | Stricter | No uninspected bytes in the cache | R-NUGET-015 serves and caches what it cannot read, and a feed with an unusual package would fail a restore |
 
 **Choice:** (a). The ID of the `.nuspec` is compared with the path's under Unicode simple case folding (`id.SameID`), the version by its URL form; the ID passes the upstream rule only through that equality, because the path's ID was validated by it. A symbol package is not refused. A version that is recorded already (the item was evicted and fetched again) keeps its row and takes the new item as its lead item. Nothing is claimed, no tombstone is written and no event is recorded: no request published anything and a remote has no owners. The removal of a `.nupkg` of a remote's cache (an eviction, the items API) removes the version row with its NuGet row and raises the package's revision, and writes no tombstone, because a remote can fetch the version again. An unreadable package is logged where it is found and counted at the commit, where the replica is known: `quader_nuget_remote_unparseable_packages_total{repo}` (the spec's label `repository` is `repo`, as for `quader_nuget_push_replayed_total`).
 
-**Rationale:** the identity is the only check an upstream without a digest allows (H-35); doing it in the hook keeps every waiter of the fetch on one verdict. The development agent revisits the limits when the contract gives a fill hook the replica (H-336).
+**Rationale:** the identity is the only check an upstream without a digest allows (H-35); doing it in the hook keeps every waiter of the fetch on one verdict. The development agent revisits the limits when the contract gives a fill hook the replica (H-336). Revisited on 2026-12-03: [Q-NUGET-171](#q-nuget-171--a-cached-package-is-read-within-the-replicas-archive-limits).
 
 **Applied in the spec:** R-NUGET-028 (the label of the counter). Code: [remote_fill.go](../../../internal/formats/nuget/remote_fill.go), [hooks.go](../../../internal/formats/nuget/hooks.go), [hooks_remove.go](../../../internal/formats/nuget/hooks_remove.go). Tests: `TestR_NUGET_015_InspectFillHoldsTheDeclaredIdentityToThePath`, `TestR_NUGET_003_InspectFillComparesANonASCIIIDAsAClientLowerCasesIt`, `TestR_NUGET_015_AnUnreadablePackageIsServedAsItCameAndGetsNoRows`, `TestR_NUGET_015_AFilledPackageIsRecordedWithTheRowsOfOriginCache`, `TestR_NUGET_015_RemovingACachedPackageRemovesItsVersionAndWritesNoTombstone`, `TestR_NUGET_015_AnIdentityMismatchIs502AndStoresNothing`, `TestR_NUGET_015_APackageOfAnotherVersionAtTheURLOfThisOneIs502`, `TestR_NUGET_015_APackageThatIsNoPackageIsServedAsItCameCountedAndGetsNoRows`.
 
@@ -6128,6 +6129,29 @@ its registration through the remote.
 
 **Choice:** (a), no new setting. The job reads with the background share of the remote (R-REPO-055) and writes through the data port in a
 transaction of its own; a repository that is gone ends it, an upstream that fails makes it try again.
+
+### Q-NUGET-171 · A cached package is read within the replica's archive limits
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — a question whose answer follows from a rule he
+gave is decided, not presented; here D7 (the declared values win) and D11 (a remote caches what a push accepts).
+
+Context: R-NUGET-015. The fill hook met a cached package without its replica and read it within the defaults of `nuget.archive`, while a
+push read within the configured values: an installation that raised `max_entries` or `max_uncompressed_bytes` could push a large package
+and not restore it through a remote, and one that tightened a limit had its remote accept what a push refuses (H-336 of
+[nuget-remote.md](../../security/nuget-remote.md), closed by this decision).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `RemoteContext` carries the format's data port of the replica, and the hook finds its replica by it (chosen) | `RemoteContext.Data`, set by the host as for the storage hooks; `replicaOfPort(rc.Data).archiveLimits()` | The storage hooks' way to a replica; nothing of NuGet's configuration enters the contract | Every remote adapter call carries the port, which only NuGet's hook reads today |
+| (b) `RemoteContext` carries archive limits | A field of `untrusted.Limits` | Says exactly what is handed over | The core would have to read each format's section of the configuration; NuGet's `.nuspec` bound has no neutral field |
+| (c) Keep the defaults | Nothing changes | None | The configured values do not hold for a remote (D7), and a remote refuses what a push accepts (D11) |
+
+**Choice:** (a), an addition to the frozen contract that keeps `ContractVersion`
+([ADR-326](../../decisions.md#adr-326--a-remote-adapter-call-carries-the-replicas-data-port)). No setting is added. Of the other formats
+whose fill hook reads an archive, none reads it within configurable limits: Ansible and Debian read pushes and fills within the format's
+fixed bounds, OCI a manifest within `MaxDocumentBytes`; the gap was NuGet's alone.
+**Applied in the spec:** R-NUGET-015. Code: `InspectFill` of [remote_fill.go](../../../internal/formats/nuget/remote_fill.go),
+`context` and `remoteContext` of [remote.go](../../../internal/formathost/remote.go).
 
 ## What this does not cover
 

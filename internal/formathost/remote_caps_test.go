@@ -53,7 +53,8 @@ func (c capsRemote) InspectFill(_ context.Context, rc formats.RemoteContext, _ f
 	if err != nil {
 		return nil, err
 	}
-	return &formats.Inspection{Package: string(b), Version: rc.Discovery.(string)}, nil
+	data, _ := rc.Data.(string)
+	return &formats.Inspection{Package: string(b), Version: rc.Discovery.(string), Properties: map[string]string{"data": data}}, nil
 }
 
 func mustOpen(sp formats.Spooled) io.Reader {
@@ -153,4 +154,29 @@ func spoolOf(t *testing.T, body string) *items.Spooled {
 	}
 	t.Cleanup(func() { _ = sp.Close() })
 	return sp
+}
+
+// capsFormat is a format whose remote adapter is a capsRemote.
+type capsFormat struct{ formats.Format }
+
+func (capsFormat) Descriptor() formats.Descriptor { return formats.Descriptor{ID: "caps"} }
+func (capsFormat) Remote() formats.RemoteAdapter  { return capsRemote{} }
+
+// TestR_NUGET_015_TheFillHookGetsTheReplicasDataPort (ADR-326): the remote context of a fill hook carries the format's data port
+// bound for the replica, as the storage hooks get it, so a hook reads what that replica configured (NuGet's archive limits).
+func TestR_NUGET_015_TheFillHookGetsTheReplicasDataPort(t *testing.T) {
+	b := NewBindings()
+	if err := b.Bind("caps", "the port of this replica"); err != nil {
+		t.Fatal(err)
+	}
+	a := newAdapter(capsFormat{}, &repository.Repository{}, formats.RepoRef{}, Deps{Bindings: b})
+	a.caps = formats.RemoteCaps{Discovery: capsRemote{}, Fill: capsRemote{}}
+	a.disc = "1.0"
+	got, err := a.InspectFill(context.Background(), "a.pkg", spoolOf(t, "demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp, ok := got.(*commitPayload); !ok || cp.inspection.Properties["data"] != "the port of this replica" {
+		t.Fatalf("payload = %#v, want the inspection made with the replica's data port", got)
+	}
 }

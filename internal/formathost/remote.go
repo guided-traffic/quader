@@ -472,25 +472,27 @@ type adapter struct {
 	caps formats.RemoteCaps
 	// disc is what the discovery document parsed to; nil until [adapter.Discover] bound it.
 	disc any
+	// data is the format's bound data port of this replica, handed to every call as RemoteContext.Data.
+	data any
 }
 
 func newAdapter(f formats.Format, repo *repository.Repository, ref formats.RepoRef, deps Deps) *adapter {
 	return &adapter{
 		f: f, ra: f.Remote(), repo: repo, ref: ref, deps: deps, settings: formatSettings(repo.Config, f.Descriptor().ID),
-		caps: formats.RemoteCapabilities(f.Descriptor().ID),
+		caps: formats.RemoteCapabilities(f.Descriptor().ID), data: deps.Bindings.Get(f.Descriptor().ID),
 	}
 }
 
 var _ proxy.Adapter = (*adapter)(nil)
 
 func (a *adapter) context(base proxy.UpstreamBase) formats.RemoteContext {
-	return formats.RemoteContext{Repo: a.repo, Upstream: base.URL, Settings: a.settings, Discovery: a.disc}
+	return formats.RemoteContext{Repo: a.repo, Upstream: base.URL, Settings: a.settings, Discovery: a.disc, Data: a.data}
 }
 
 // remoteContext is the context of a call that runs without the engine's client at hand: the
 // upstream URL is the repository's own.
 func (a *adapter) remoteContext() formats.RemoteContext {
-	rc := formats.RemoteContext{Repo: a.repo, Settings: a.settings, Discovery: a.disc}
+	rc := formats.RemoteContext{Repo: a.repo, Settings: a.settings, Discovery: a.disc, Data: a.data}
 	if u, err := repoUpstream(a.repo); err == nil {
 		rc.Upstream = u
 	}

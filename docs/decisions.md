@@ -3641,6 +3641,30 @@ would cache the merge as complete). Reading the pages in the engine (the engine 
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-020, Q-REPO-500;
 [spec/architecture.md](spec/architecture.md) R-ARCH-008; [security/nuget-remote.md](security/nuget-remote.md).
 
+### ADR-326 · A remote adapter call carries the replica's data port
+
+**Status:** Decided by the development agent under the owner's rule of 2026-12-02 (D7: the declared values win; D11: a remote caches what
+a push accepts). It adds to the frozen format contract and keeps `ContractVersion` (20): `formats.RemoteContext.Data`.
+
+**Context.** A format's fill hook (`FillInspector.InspectFill`) met a cached artifact without its replica. NuGet therefore read a cached
+package within the defaults of `nuget.archive`, while a push read within the configured values (H-336).
+
+**Decision.**
+- `RemoteContext.Data` is the format's bound data port of the replica the call runs on, as `CommitEvent.Data` and `FillEvent.Data` are.
+  The host sets it wherever it calls the format's remote adapter for a repository, and in a pass-through query; it is nil without
+  `Descriptor.DataPort` and in the handshake and credential exchange of a request the engine makes without the adapter (a mirror pass,
+  the catalogue).
+- NuGet's `InspectFill` finds its replica by the port and reads the package within that replica's `nuget.archive`.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** A remote caches what a push to a local repository of the same installation accepts, and refuses what a push refuses.
+No other format reads a fill within configurable limits, so no other format changes.
+
+**Alternatives considered.** Archive limits as a field of `RemoteContext` (the core would read each format's configuration, and NuGet's
+`.nuspec` bound has no neutral field). Keeping the defaults (the configured values would not hold for a remote).
+
+**Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-015, Q-NUGET-171; [security/nuget-remote.md](security/nuget-remote.md).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -12718,10 +12742,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-132 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+133 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 132 questions</summary>
+<summary>Q-NUGET: 133 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12857,6 +12881,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-162](spec/formats/nuget.md#q-nuget-162--a-package-is-uploaded-on-the-screen-by-the-protocol-push-with-the-token-every-format-takes-for-it) | A package is uploaded on the screen by the protocol push, with the token every format takes for it | Decided by the development agent on 2026-11-26 | (a), [ADR-293](#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens). | [ADR-293](#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens) |
 | [Q-NUGET-163](spec/formats/nuget.md#q-nuget-163--a-row-level-callers-count-of-a-forwarded-search-is-what-the-pages-seen-support) | A row-level caller's count of a forwarded search is what the pages seen support | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
 | [Q-NUGET-170](spec/formats/nuget.md#q-nuget-170--a-fill-of-a-package-queues-a-job-that-reads-its-registration-through-the-remote) | A fill of a package queues a job that reads its registration through the remote | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
+| [Q-NUGET-171](spec/formats/nuget.md#q-nuget-171--a-cached-package-is-read-within-the-replicas-archive-limits) | A cached package is read within the replica's archive limits | Decided by the development agent under the owner's rule of 2026-12-02 | (a), an addition to the frozen contract that keeps `ContractVersion` ([ADR-326](#adr-326--a-remote-adapter-call-carries-the-replicas-data-port)). | [ADR-326](#adr-326--a-remote-adapter-call-carries-the-replicas-data-port) |
 
 </details>
 

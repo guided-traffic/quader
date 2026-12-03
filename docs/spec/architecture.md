@@ -1806,7 +1806,8 @@ type Discoverer interface {
 // FillInspector: the format inspects an artifact it fetched before it is stored (R-NUGET-015). InspectFill runs after
 // the digest check and before the item commit, outside any transaction; no byte of an artifact with a hook reaches a
 // client before it accepted it. Its result becomes CommitEvent.Inspection; its error is the answer to every request
-// of the flight, 502 unless it is an *errs.Error of another class, and nothing is stored.
+// of the flight, 502 unless it is an *errs.Error of another class, and nothing is stored. rc.Data is the format's data
+// port of the replica, by which the hook finds what the replica configured, such as NuGet's archive limits (ADR-326).
 type FillInspector interface {
 	InspectsFill(p Path) bool
 	InspectFill(ctx context.Context, rc RemoteContext, p Path, sp Spooled) (*Inspection, error)
