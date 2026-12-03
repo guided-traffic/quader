@@ -510,7 +510,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `sync_interrupted` | **Sync run interrupted.** The sync run stopped before it ended, for a reason other than a drain, a cancel or a lost lease, such as the timeout of its job. The records written before the stop stay; the next run of the ecosystem finishes their alias groups. |
 | `sync_lease_lost` | **Sync lease lost.** The worker that ran the sync lost the lease of its job (it could not renew it in time, or the job was ended without it) and stopped the run. The records written before the stop stay; the next run of the ecosystem finishes their alias groups. |
 | `unavailable` | **Service unavailable.** A dependency is temporarily unavailable; retry after the Retry-After period. |
-| `upstream_assumed_offline` | **Upstream assumed offline.** Consecutive failures opened the circuit of the remote repository's upstream and the path is not cached. Retry-After says when the next probe may close it. |
+| `upstream_assumed_offline` | **Upstream assumed offline.** Failures of distinct paths in a row, or a 429, opened the circuit of the remote repository's upstream (for a search: the circuit of its searches), and the answer is not cached. Retry-After says when the next probe may close it. |
 | `upstream_rate_limited` | **Upstream rate limiting Quader.** The upstream answered 429. Retry-After says how long it asked Quader to wait; a stored copy, if any, is served instead of this error. |
 | `vulnerability_data_unavailable` | **Advisory data not imported.** Quader's advisory data for the ecosystem is not imported yet, so the audit has nothing to answer from; retry after the Retry-After period. |
 

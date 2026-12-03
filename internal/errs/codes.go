@@ -1152,7 +1152,7 @@ var registry = []CodeInfo{
 	//
 	// >>> M2 proxy
 	{CodeNotCachedOffline, NotFound, "Not cached while offline", "The remote repository is offline (its own mode or the global switch) and the path is not in its cache; Quader sends no request. A 404, not a 5xx, because the operator decided the item is not available here."},
-	{CodeUpstreamAssumedOffline, Unavailable, "Upstream assumed offline", "Consecutive failures opened the circuit of the remote repository's upstream and the path is not cached. Retry-After says when the next probe may close it."},
+	{CodeUpstreamAssumedOffline, Unavailable, "Upstream assumed offline", "Failures of distinct paths in a row, or a 429, opened the circuit of the remote repository's upstream (for a search: the circuit of its searches), and the answer is not cached. Retry-After says when the next probe may close it."},
 	{CodeUpstreamRateLimited, Unavailable, "Upstream rate limiting Quader", "The upstream answered 429. Retry-After says how long it asked Quader to wait; a stored copy, if any, is served instead of this error."},
 	{CodeUpstreamAuthFailed, UpstreamFailed, "Upstream authentication failed", "The upstream answered 401 or 403 to the remote repository's credentials. The status is never forwarded; the repository's administrator checks the credential."},
 	{CodeUpstreamError, UpstreamFailed, "Upstream error", "The upstream answered 500, 502, 503 or 504. A stored copy, if any, is served instead of this error."},

@@ -199,10 +199,16 @@ and `proxy.tls_untrusted`, at most once a minute per repository, kind and host (
 
 - **The circuit is per repository and shared by all replicas**: a row of `remote_upstream_state`, counted with one statement while it is
   closed, opened at `failureThreshold` (5 by default) for `circuitOpenSeconds` (300 by default; 0 turns it off), and announced through the
-  change area `upstream_state` ([state.go](../../internal/proxy/state.go)). It counts per repository, not per path: consecutive counted failures of
-  any paths open it for every caller of the remote ([H-583](#h-583--a-caller-who-may-populate-can-open-the-circuit-of-a-remote-for-every-caller)).
-  After the period the first request on each replica probes; the others answer as open until it ends. A mirror's background requests never count,
-  reset or probe.
+  change area `upstream_state` ([state.go](../../internal/proxy/state.go)). It counts distinct paths: a path whose failure counted counts again
+  only after a success, so a caller who repeats one failing path cannot open it for everyone; opening it takes `failureThreshold` distinct failing
+  paths in a row, or a `429` (H-583 closed on 2026-12-03, `TestCircuit`;
+  [Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own)).
+  The row keeps at most 100 path keys. After the period the first request on each replica probes; the others answer as open until it ends. A
+  mirror's background requests never count, reset or probe.
+- **Pass-through queries have a circuit of their own**, per replica in memory, with the same rules over distinct upstream URLs
+  ([querycircuit.go](../../internal/proxy/querycircuit.go)). They read the repository's circuit and never move it, so a search host that fails
+  or rate-limits degrades search, which answers from the cache, and not the downloads (H-353 closed on 2026-12-03,
+  `TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
 - **While it is open** an uncached path answers `503 upstream_assumed_offline` with `Retry-After`, and a stored document is served stale within
   `cache.maxStaleSeconds`.
 - **Offline.** With `availability.mode: offline` or `proxy.global_offline`, no request of the repository reaches its upstream, the format's
@@ -255,8 +261,9 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
 What one party can take: one caller who may populate can take a repository's whole share with requests for distinct uncached paths, since
 nothing counts per caller. That share is at most a quarter of the replica's slots, whoever set the budget, so a slow upstream behind one remote
 leaves three quarters of every replica to the others (H-582 closed on 2026-12-03,
-`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`); four remotes at their cap still hold every slot. Forwarded searches take
-the same slots as downloads ([H-353](nuget-remote.md#h-353--forwarded-searches-share-the-remotes-circuit-and-fetch-slots-with-its-downloads)).
+`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`); four remotes at their cap still hold every slot. Pass-through queries
+hold at most a quarter of the repository's share (`queryLimit`, 16 with the defaults), so a stalling search host leaves the downloads the rest
+(`TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare`).
 
 ## The token handshake and the credential hosts
 
@@ -331,7 +338,6 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): cached artifacts and documents are blobs that a principal of the bucket can read or replace past every check above.
 - [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): a writer on Valkey can hide paths with forged negative entries and delay fetches with held flight locks.
 - [H-282](egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address): the upstream test reports what the probing replica sees of an address.
-- [H-353](nuget-remote.md#h-353--forwarded-searches-share-the-remotes-circuit-and-fetch-slots-with-its-downloads): pass-through queries share the circuit and the fetch slots of the downloads.
 - [H-484](vulnerability-scanning.md#h-484--a-block-that-arrives-while-a-fetch-is-running-does-not-stop-that-fetch): a block that arrives while a fetch runs does not stop that fetch.
 - [H-526](isolation-and-coordination.md#h-526--whoever-can-publish-on-the-valkey-signal-channel-can-hold-a-mirror-back): whoever can publish on the signal channel can keep a mirror's background fetches from running.
 - [H-610](#h-610--a-hostile-upstream-can-direct-the-credential-to-every-sendcredentials-host): the upstream names the token service, and the credential goes to any `sendCredentials` host it names.
@@ -340,26 +346,6 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-613](#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache): the token cache is shared, with no cap per repository.
 - [H-970](#h-970--a-presets-credential-host-is-fixed-in-the-repository-when-it-is-created): a preset's credential host is copied into a repository when it is created, and a later correction of the preset does not reach it.
 - [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): a restore brings back the upstream URL, the credential's hosts, the integrity settings and the offline mode of the restore point.
-
-### H-583 · A caller who may populate can open the circuit of a remote for every caller
-
-Component: the circuit of R-REPO-029 ([state.go](../../internal/proxy/state.go) `circuitFailure`, the classification in
-[classify.go](../../internal/proxy/classify.go)).
-
-Subject: every caller of the remote repository: while the circuit is open, every uncached path answers `503 upstream_assumed_offline` and a
-stored document is served stale; cached artifacts are served as before.
-
-Live today. The circuit counts consecutive failures per repository, not per path, and a failure is counted for any path that a populating
-request sends: a `500`, `502`, `503` or `504` (another `5xx` is `upstream_unexpected_status` and not counted), a timeout, a connection failure and, while `integrity.blockUnexpectedContentTypes` is on (the default), a `200` with a
-blocked media type (`text/html` and `application/xhtml+xml` by default). None of them is negatively cached, so the same path can be asked again
-at once. A caller who knows one path that the upstream answers that way can send `failureThreshold` requests for it one after another (5 by
-default; concurrent ones collapse into one fetch) with no success of another request in between, open the circuit for `circuitOpenSeconds`
-(300 s by default), and repeat it after each probe. A `429` opens it at once.
-
-What makes it real: a remote that few other requests keep healthy, a populating caller (anonymous where an anonymous `read` grant meets
-`cacheFillAction: read`), and an upstream with one path that fails or answers with an HTML page, which is common for a proxying or
-self-hosted registry. The same holds for the searches that share the circuit
-([H-353](nuget-remote.md#h-353--forwarded-searches-share-the-remotes-circuit-and-fetch-slots-with-its-downloads)).
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -477,6 +463,6 @@ Subject: the other callers of the same flight, and the circuit of the remote.
 Live today. The marks of the request that leads a flight are passed on, and a mark is a pseudonym, not a proof: a caller who knows the
 mark of the installation a remote fetches from (its operator, or a party that sees that installation's requests) can send it in its
 own request; when the remote's `url` names a remote of that installation, it answers the fetch `502 upstream_loop`, which every
-request joined to the flight gets, and the circuit counts it as a failure. A caller who sends the mark of the installation it calls
-only has its own fetch refused, before it joins a flight. That is the reach of [H-583](#h-583--a-caller-who-may-populate-can-open-the-circuit-of-a-remote-for-every-caller),
-by a second path; the caller gains no read and no write.
+request joined to the flight gets, and the circuit counts it as a failure of that path, once until a success (Q-REPO-498): opening the
+circuit takes `failureThreshold` distinct paths, as for any caller who may populate. A caller who sends the mark of the installation it
+calls only has its own fetch refused, before it joins a flight. The caller gains no read and no write.

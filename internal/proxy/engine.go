@@ -167,6 +167,8 @@ type Engine struct {
 
 	qmu    sync.Mutex
 	qcalls map[queryKey]*queryCall
+	// qcircuit holds the circuits of the pass-through queries, apart from the repositories' circuits (querycircuit.go, Q-REPO-498).
+	qcircuit queryCircuits
 
 	// amu guards acalls, the requests to a token service in flight, and afailed, the failures remembered for tokenFailHold, by token
 	// (authenticator.go).

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ import (
 // the circuit that every replica shares through PostgreSQL and the change log, and its
 // probe. The second replica has no Valkey, so every bound here is the change log's.
 func TestCircuit(t *testing.T) {
-	t.Run("R-REPO-029 five 503 open the circuit for both replicas, which then serve stale and answer 503 without asking", func(t *testing.T) {
+	t.Run("R-REPO-029 five 503 for one path count once; for five distinct paths they open the circuit for both replicas, which then serve stale and answer 503 without asking", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
 		doc := []byte(`{"name":"cached"}`)
@@ -40,6 +41,20 @@ func TestCircuit(t *testing.T) {
 			s := a.metadata(rem, "pkg/cached")
 			if s.status != 200 || !bytes.Equal(s.body, doc) || s.cacheStatus() != "quader; fwd=stale; fwd-status=503; detail=served-stale" {
 				t.Fatalf("failure %d: %d %q", i+1, s.status, s.cacheStatus())
+			}
+		}
+		// One path counts once until a success (Q-REPO-498): a caller who repeats it does not open the circuit for everyone.
+		if n := e.number("SELECT consecutive_failures FROM remote_upstream_state"); n != 1 {
+			t.Fatalf("five failures of one path counted %d", n)
+		}
+		if g := a.metric("quader_remote_upstream_up", "repo", "circuit"); g != 1 {
+			t.Fatalf("five failures of one path opened the circuit: quader_remote_upstream_up = %v", g)
+		}
+		for i := range 4 {
+			p := "pkg/down-" + strconv.Itoa(i)
+			up.Set("/"+p, proxytest.Route{Status: http.StatusServiceUnavailable})
+			if s := a.metadata(rem, p); s.status != 502 || !strings.Contains(string(s.body), "upstream_error") {
+				t.Fatalf("distinct path %d: %d %s", i+2, s.status, s.body)
 			}
 		}
 		asked := up.Total()
@@ -64,6 +79,18 @@ func TestCircuit(t *testing.T) {
 		if g := b.metric("quader_remote_upstream_up", "repo", "circuit"); g != 0 {
 			t.Fatalf("quader_remote_upstream_up on b = %v", g)
 		}
+
+		t.Run("R-REPO-029 a failed probe reopens the circuit, also on a path that failed before", func(t *testing.T) {
+			waitFor(t, "the open period to pass", 5*time.Second, func() bool {
+				return a.metadata(rem, "pkg/cached").cacheStatus() != "quader; hit; detail=served-stale"
+			})
+			if n := e.number("SELECT consecutive_failures FROM remote_upstream_state"); n != 6 {
+				t.Fatalf("consecutive_failures = %d after the probe failed, want 6", n)
+			}
+			if s := a.artifact(rem, "pkg/cached/-/cached-1.tgz"); s.status != 503 || !strings.Contains(string(s.body), "upstream_assumed_offline") {
+				t.Fatalf("after the failed probe: %d %s", s.status, s.body)
+			}
+		})
 
 		t.Run("R-REPO-029 after the open period the first request probes, and a 200 closes the circuit for both", func(t *testing.T) {
 			up.Set("/pkg/cached", proxytest.Route{Body: []byte(`{"name":"cached","v":2}`), Type: "application/json", ETag: `"c2"`})

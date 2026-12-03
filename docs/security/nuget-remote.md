@@ -128,7 +128,9 @@ request that ends stops the filter (Q-NUGET-90). The answer is kept as received 
   only as an absolute `http` or `https` link without user info (Q-NUGET-85); a member of a result that R-NUGET-016 does not name is dropped.
 
 An upstream failure, an open circuit, a missing search resource and an answer that is no search document fall back to the cache-only search with 200 and are
-counted in `quader_nuget_search_forward_failures_total{repo}`.
+counted in `quader_nuget_search_forward_failures_total{repo}`. Searches have a circuit and a slot share of their own in the engine: failures of the search host
+open only the searches' circuit, and the searches hold at most a quarter of the remote's fetch slots, so the downloads of the remote are not affected (H-353
+closed on 2026-12-03, [Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own)).
 
 ## What this does not cover
 
@@ -190,20 +192,3 @@ registration is larger than the budget answers the whole merged registration wit
 What makes it real: an upstream that is down, or that lists a page it does not serve, for an ID that a local member of the same virtual repository also holds
 and that no claim or pin rule keeps away from the remote. A claim of the local member (`local.autoClaim`) keeps the remote out of the ID's merge and closes
 it for that ID (R-REPO-023).
-
-### H-353 · Forwarded searches share the remote's circuit and fetch slots with its downloads
-
-Stage: the engine's query path that a forwarded search takes ([internal/proxy/query.go](../../internal/proxy/query.go) `queryFetch`, the classification in
-[classify.go](../../internal/proxy/classify.go)). npm's audit forward does not take it: it goes through `Engine.Exchange`, which takes no fetch slot and
-neither reads nor moves the circuit ([internal/proxy/exchange.go](../../internal/proxy/exchange.go)).
-
-Subject: every remote with `forwardSearch` on; the downloads of its uncached packages.
-
-Live today. A query takes a slot of the remote's `limits.maxConcurrentFetches` and is admitted by the remote's circuit like a download, and a 429 or 5xx
-answer of the upstream's search host counts towards opening that circuit. A burst of searches against a search host that rate-limits or fails therefore
-opens the circuit of the whole remote, and every request for a package that is not cached answers 503 for `availability.circuitOpenSeconds`, for every
-caller; queries also hold slots that downloads wait for (`proxy.queue_timeout`). Search falls back to the cache meanwhile, so search itself degrades
-gracefully; downloads do not. What makes it real: an upstream whose search resource lives on another host or service than its package content (nuget.org's
-search runs on its own hosts) and fails or rate-limits on its own, and callers that search often (IDE package browsers). Closing it gives queries a circuit
-and a small slot budget of their own in the engine; it changes the engine's contract of Q-ARCH-270 and needs a decision of its own.
-

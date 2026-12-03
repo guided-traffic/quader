@@ -2,6 +2,8 @@ package proxy
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"sync/atomic"
 	"time"
@@ -91,11 +93,12 @@ func (e *Engine) loadState(ctx context.Context, repoID int64) (*repoState, error
 
 // Forget deletes the series of a repository name that left the snapshot (deleted, or renamed by a move) and the entry that
 // would publish the gauge of that name again at the next change of the circuit (R-OPS-007). A repository that was only renamed
-// is published under its new name by its next request.
+// is published under its new name by its next request. The circuit of its pass-through queries goes with it.
 func (e *Engine) Forget(name string) {
 	e.keys.Range(func(k, v any) bool {
 		if v.(string) == name {
 			e.keys.Delete(k)
+			e.qcircuit.forget(k.(int64))
 		}
 		return true
 	})
@@ -278,10 +281,18 @@ func (e *Engine) goneOf(ctx context.Context, rem Remote) map[string]string {
 	return map[string]string{}
 }
 
+// pathKey is the key of a path in the circuit's set of failed paths (Q-REPO-498): the first eight bytes of its SHA-256, the same
+// on every replica. Two paths that share a key count once, which can only delay an opening.
+func pathKey(path string) int64 {
+	sum := sha256.Sum256([]byte(path))
+	return int64(binary.BigEndian.Uint64(sum[:8])) //nolint:gosec // a key, not a quantity: the bits are kept as they are
+}
+
 // circuitFailure records a failure that counts toward the circuit (R-REPO-029
-// table). retryAfter is the Retry-After of a 429, which opens the circuit at once
-// for that long, capped at the period.
-func (e *Engine) circuitFailure(ctx context.Context, rem Remote, why string, retryAfter time.Duration) {
+// table) for the path whose key is key: a path that failed since the last success
+// counts once (Q-REPO-498). retryAfter is the Retry-After of a 429, which opens the
+// circuit at once for that long, capped at the period.
+func (e *Engine) circuitFailure(ctx context.Context, rem Remote, why string, key int64, retryAfter time.Duration) {
 	a := rem.Settings.Availability
 	if a.CircuitOpenSeconds == 0 {
 		return
@@ -307,7 +318,8 @@ func (e *Engine) circuitFailure(ctx context.Context, rem Remote, why string, ret
 			}
 		}
 		rows, err := qs.ProxyCircuitFailure(ctx, q.ProxyCircuitFailureParams{
-			RepoID: rem.id, LastFailure: why, OpenSeconds: openFor, ForceOpen: force, Threshold: int32(a.FailureThreshold), //nolint:gosec // 1 to 100
+			RepoID: rem.id, PathKey: key, LastFailure: why, OpenSeconds: openFor, ForceOpen: force,
+			Threshold: int32(a.FailureThreshold), //nolint:gosec // 1 to 100
 		})
 		if err != nil {
 			return err

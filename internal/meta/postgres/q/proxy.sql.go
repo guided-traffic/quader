@@ -111,15 +111,24 @@ func (q *Queries) ProxyCircuitEnsure(ctx context.Context, repoID int64) error {
 
 const proxyCircuitFailure = `-- name: ProxyCircuitFailure :many
 UPDATE remote_upstream_state
-   SET consecutive_failures = consecutive_failures + 1,
+   SET consecutive_failures = consecutive_failures + CASE
+           WHEN $1::boolean OR open_until IS NOT NULL
+             OR NOT ($2::bigint = ANY (failed_paths)) THEN 1 ELSE 0 END,
+       failed_paths = CASE
+           WHEN NOT ($2::bigint = ANY (failed_paths))
+            AND cardinality(failed_paths) < LEAST($3::int, 100)
+           THEN array_append(failed_paths, $2::bigint)
+           ELSE failed_paths END,
        last_failure_at = clock_timestamp(),
-       last_failure = left($1::text, 1024),
+       last_failure = left($4::text, 1024),
        open_until = CASE
-           WHEN $2::bigint > 0
-            AND ($3::boolean OR consecutive_failures + 1 >= $4::int)
-           THEN clock_timestamp() + $2::bigint * interval '1 second'
+           WHEN $5::bigint > 0
+            AND ($1::boolean
+                 OR ((open_until IS NOT NULL OR NOT ($2::bigint = ANY (failed_paths)))
+                     AND consecutive_failures + 1 >= $3::int))
+           THEN clock_timestamp() + $5::bigint * interval '1 second'
            ELSE open_until END
- WHERE repo_id = $5::bigint
+ WHERE repo_id = $6::bigint
    AND (open_until IS NULL OR open_until <= clock_timestamp())
 RETURNING consecutive_failures,
           COALESCE(open_until IS NOT NULL AND open_until > clock_timestamp(), false)::boolean AS opened,
@@ -127,10 +136,11 @@ RETURNING consecutive_failures,
 `
 
 type ProxyCircuitFailureParams struct {
+	ForceOpen   bool
+	PathKey     int64
+	Threshold   int32
 	LastFailure string
 	OpenSeconds int64
-	ForceOpen   bool
-	Threshold   int32
 	RepoID      int64
 }
 
@@ -140,17 +150,21 @@ type ProxyCircuitFailureRow struct {
 	OpenRemainingUs     int64
 }
 
-// A counted failure, only while the circuit is closed or half open (open_until
-// absent or past): atomic, so n replicas count each failure once. At the threshold
-// the circuit opens for open_seconds (a 429 passes its Retry-After capped at the
-// period). A failure while the circuit is open matches no row, which tells the
-// caller that another replica opened it (R-REPO-029).
+// A failure that counts toward the circuit, only while the circuit is closed or half
+// open (open_until absent or past): atomic, so n replicas count each failure once. A
+// closed circuit counts distinct paths: a path whose key is in failed_paths has counted
+// since the last success and counts again only after one (Q-REPO-498). A forced opening
+// (a 429) and the failure of a half-open circuit's probe always count. At the threshold
+// the circuit opens for open_seconds (a 429 passes its Retry-After capped at the period);
+// failed_paths takes no key beyond the threshold. A failure while the circuit is open
+// matches no row, which tells the caller that another replica opened it (R-REPO-029).
 func (q *Queries) ProxyCircuitFailure(ctx context.Context, arg ProxyCircuitFailureParams) ([]ProxyCircuitFailureRow, error) {
 	rows, err := q.db.Query(ctx, proxyCircuitFailure,
+		arg.ForceOpen,
+		arg.PathKey,
+		arg.Threshold,
 		arg.LastFailure,
 		arg.OpenSeconds,
-		arg.ForceOpen,
-		arg.Threshold,
 		arg.RepoID,
 	)
 	if err != nil {
@@ -217,7 +231,7 @@ WITH old AS (
        FOR UPDATE
 )
 UPDATE remote_upstream_state s
-   SET consecutive_failures = 0, open_until = NULL, last_success_at = clock_timestamp()
+   SET consecutive_failures = 0, failed_paths = '{}', open_until = NULL, last_success_at = clock_timestamp()
   FROM old
  WHERE s.repo_id = old.repo_id
 RETURNING COALESCE(old.was_open, false)::boolean AS was_open

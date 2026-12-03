@@ -73,6 +73,10 @@ type fetcher struct {
 	// adapter's, if it has one (authenticator.go). noPath says the request has no repository path to hand the format.
 	auth   Authenticator
 	noPath bool
+	// query: the fetch is a pass-through query, whose failures count toward the circuit of the remote's queries under queryKey,
+	// the key of its upstream URL, and never toward the repository's circuit (Q-REPO-498).
+	query    bool
+	queryKey int64
 	// wait is the wait for the fetch's own slot, reported by its first upstream request as slot_wait_ms; hasWait tells a
 	// fetch that took a slot from one that took none (null).
 	wait    time.Duration
@@ -496,13 +500,21 @@ func (f *fetcher) target0() *url.URL {
 func (f *fetcher) failed(ctx context.Context, fail failure) flightResult {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
-	// A background request counts toward the circuit nowhere: the circuit is the clients' (R-REPO-054, Q-REPO-139).
-	if fail.count && !rq.background() {
+	// A background request counts toward the circuit nowhere: the circuit is the clients' (R-REPO-054, Q-REPO-139). A query counts
+	// toward the circuit of the remote's queries alone (Q-REPO-498).
+	switch {
+	case !fail.count || rq.background():
+	case f.query:
+		if d := e.qcircuit.failure(rem, f.queryKey, fail.retryAfter, e.now()); d > 0 {
+			e.log.Warn("the pass-through queries of a remote repository are held back; searches are answered from the cache", "repo", rem.Repo.Name,
+				"open_for", d)
+		}
+	default:
 		why := ""
 		if fail.err != nil {
 			why = fail.err.Code
 		}
-		e.circuitFailure(context.WithoutCancel(ctx), rem, why, fail.retryAfter)
+		e.circuitFailure(context.WithoutCancel(ctx), rem, why, pathKey(rq.Path), fail.retryAfter)
 	}
 	if fail.sourceNetwork {
 		e.m.sourceNet.WithLabelValues(rem.Repo.Name.String()).Inc()

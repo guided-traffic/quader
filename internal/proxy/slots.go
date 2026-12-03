@@ -37,6 +37,8 @@ type slots struct {
 	inUse int
 	repo  map[int64]int
 	bg    map[int64]int
+	// query counts the pass-through queries of a repository in their exchange, which [slots.queryLimit] bounds (Q-REPO-498).
+	query map[int64]int
 	wake  chan struct{}
 	// runs are the running background fetches of a repository in start order; a pre-empted one is removed at once.
 	runs map[int64][]*bgRun
@@ -78,6 +80,8 @@ type slotHold struct {
 	repo int64
 	// run is the background fetch of the hold, nil for a client's.
 	run *bgRun
+	// query: the hold is a pass-through query's, counted in the repository's query share until its exchange ends.
+	query bool
 	// cancel ends the context of a background hold; nil for a client's.
 	cancel context.CancelCauseFunc
 	// wait is how long acquiring the hold took.
@@ -112,6 +116,11 @@ func (h *slotHold) exchangeLocked() {
 			delete(s.bg, h.repo)
 		}
 	}
+	if h.query {
+		if s.query[h.repo]--; s.query[h.repo] <= 0 {
+			delete(s.query, h.repo)
+		}
+	}
 	if s.repo[h.repo]--; s.repo[h.repo] <= 0 {
 		delete(s.repo, h.repo)
 	}
@@ -144,7 +153,7 @@ func newSlots(max int, replicas func() int) *slots {
 		replicas = func() int { return 1 }
 	}
 	return &slots{
-		max: max, replicas: replicas, now: time.Now, repo: map[int64]int{}, bg: map[int64]int{}, wake: make(chan struct{}),
+		max: max, replicas: replicas, now: time.Now, repo: map[int64]int{}, bg: map[int64]int{}, query: map[int64]int{}, wake: make(chan struct{}),
 		runs: map[int64][]*bgRun{}, waiting: map[int64]int{}, yielding: map[int64]time.Time{},
 	}
 }
@@ -161,6 +170,13 @@ func repoCap(replicaMax int) int {
 	return max(1, replicaMax/4)
 }
 
+// queryLimit is the most pass-through queries of one repository a replica runs at a time: a quarter of the repository's share, at
+// least 1 (Q-REPO-498); 16 with the defaults on one replica (a share of 64 of 256 slots), 5 on each of three. A search host that
+// stalls holds no more of the share than that, and the downloads keep the rest.
+func (s *slots) queryLimit(budget int) int {
+	return max(1, s.repoLimit(budget)/4)
+}
+
 // fits reports whether a client fetch of the repository has a free slot. The caller holds mu.
 func (s *slots) fits(repoID int64, budget int) bool {
 	return s.inUse < s.max && s.repo[repoID] < s.repoLimit(budget)
@@ -175,6 +191,18 @@ func (s *slots) fits(repoID int64, budget int) bool {
 // slot at once. Without such a fetch it queues, counts as waiting for the repository, which keeps background fetches of it
 // from starting, and tells the engine through onWait.
 func (s *slots) acquire(ctx context.Context, repoID int64, budget int, timeout time.Duration) (hold *slotHold, wait time.Duration, err error) {
+	return s.acquireAs(ctx, repoID, budget, timeout, false)
+}
+
+// acquireQuery is acquire for a pass-through query (R-ARCH-013 step 6, Q-REPO-498): within the replica's limit and the repository's
+// share, and at most [slots.queryLimit] queries of the repository at a time. A query that waits for the query share alone pre-empts
+// no background fetch, does not count as a waiting client fetch and raises no mirror_yield: what is short is not the downloads'.
+func (s *slots) acquireQuery(ctx context.Context, repoID int64, budget int, timeout time.Duration) (hold *slotHold, wait time.Duration, err error) {
+	return s.acquireAs(ctx, repoID, budget, timeout, true)
+}
+
+// acquireAs is acquire for a client fetch, or for a pass-through query when query is set.
+func (s *slots) acquireAs(ctx context.Context, repoID int64, budget int, timeout time.Duration, query bool) (hold *slotHold, wait time.Duration, err error) {
 	start := time.Now()
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
@@ -193,17 +221,21 @@ func (s *slots) acquire(ctx context.Context, repoID int64, budget int, timeout t
 	}()
 	for {
 		s.mu.Lock()
-		if !s.fits(repoID, budget) {
+		own := !query || s.query[repoID] < s.queryLimit(budget)
+		if own && !s.fits(repoID, budget) {
 			s.preempt(repoID, budget)
 		}
-		if s.fits(repoID, budget) {
+		if own && s.fits(repoID, budget) {
 			s.inUse++
 			s.repo[repoID]++
+			if query {
+				s.query[repoID]++
+			}
 			s.mu.Unlock()
-			return &slotHold{s: s, repo: repoID, wait: time.Since(start)}, time.Since(start), nil
+			return &slotHold{s: s, repo: repoID, query: query, wait: time.Since(start)}, time.Since(start), nil
 		}
 		first := false
-		if !queued {
+		if own && !queued {
 			queued, first = true, true
 			s.waiting[repoID]++
 		}

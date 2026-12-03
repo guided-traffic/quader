@@ -279,6 +279,7 @@ func TestProbe(t *testing.T) {
 	up := e.upstream()
 	up.Set("/pkg/there", proxytest.Route{Body: []byte("{}"), Type: "application/json"})
 	up.Set("/pkg/busy", proxytest.Route{Status: 500})
+	up.Set("/pkg/busy2", proxytest.Route{Status: 500})
 	rem := e.remote("probe", up, func(s *repository.RemoteSettings) { s.Availability.FailureThreshold = 2 })
 	r := e.newReplica("a", replicaOpts{})
 	probe := func(path string) proxy.ProbeResult {
@@ -309,7 +310,7 @@ func TestProbe(t *testing.T) {
 		if got := probe("pkg/busy").Outcome; got != proxy.Undetermined {
 			t.Fatalf("%v", got)
 		}
-		_ = probe("pkg/busy")
+		_ = probe("pkg/busy2") // a second path: one path counts once (Q-REPO-498)
 		waitFor(t, "the circuit to open", 2*time.Second, func() bool { return r.metric("quader_remote_upstream_up", "repo", "probe") == 0 })
 		before := up.Total()
 		res := probe("pkg/there")

@@ -3434,6 +3434,11 @@ Outcome classification:
   - A counted failure increments `consecutive_failures` atomically (`UPDATE … RETURNING`), and only
     while the circuit is closed (`WHERE open_until IS NULL OR open_until <= now()`). At
     `failureThreshold`, `open_until` is set to now plus `circuitOpenSeconds`.
+  - It counts distinct paths (Q-REPO-498): `failed_paths` holds a 64-bit key of each path whose failure
+    counted since the last success, and a failure of a path already in it does not count, so a caller who
+    repeats one failing path does not open the circuit for everyone. A `429` and the failure of a
+    half-open circuit's probe always count. The set takes no key beyond the threshold: at most 100 keys,
+    800 bytes per remote.
   - The writing replica takes the state from `RETURNING` at once. An `UPDATE` that returns no row
     found the circuit already open: that replica reads `open_until` and holds the open state at
     once, without waiting for the change log. The opening and the closing transaction call
@@ -3448,10 +3453,14 @@ Outcome classification:
     replicas, at most n probes run per period.
   - A success writes only when the counter is non-zero, so healthy traffic causes no writes.
     `circuitOpenSeconds: 0` disables the circuit.
-- Any success resets the counter, so a flaky link cannot keep a repository offline. The catalog's ten
-  background retries with growing pauses are replaced by this threshold and probe.
+- Any success resets the counter and empties the set of failed paths, so a flaky link cannot keep a repository
+  offline. The catalog's ten background retries with growing pauses are replaced by this threshold and probe.
 - The background requests of a mirror (R-REPO-053) neither count toward the circuit nor reset it, and never probe; they
   only read it and wait while it is open (R-REPO-054, Q-REPO-139). The table above classifies client requests.
+- Pass-through queries (a forwarded search, R-ARCH-013 step 6) neither count toward this circuit nor reset or probe it; they
+  read it and are refused while it is open. They have a circuit of their own per remote and replica, in memory, with the same
+  threshold, period, distinct-URL count, `429` rule and probe, so a failing search host degrades search, which answers from the
+  cache, and leaves the downloads alone (Q-REPO-498).
 
 Data model:
 
@@ -3462,13 +3471,15 @@ CREATE TABLE remote_upstream_state (
   open_until           timestamptz,
   last_failure_at      timestamptz,
   last_failure         text CHECK (length(last_failure) <= 1024),
-  last_success_at      timestamptz
+  last_success_at      timestamptz,
+  failed_paths         bigint[] NOT NULL DEFAULT '{}' CHECK (cardinality(failed_paths) <= 100)
 );
 ```
 
 Acceptance criteria (`failureThreshold: 5`, `circuitOpenSeconds: 300`):
 
-- The stub answers 503 five times in a row; the sixth request for an expired, stored document is
+- The stub answers 503 for one path five times in a row: the circuit counts one failure and stays closed.
+- The stub answers 503 for five distinct paths in a row; the sixth request for an expired, stored document is
   served stale without an upstream request, on both replicas; a request for an uncached path
   returns 503 `upstream_assumed_offline` with `Retry-After`; `quader_remote_upstream_up` is 0 on
   both replicas within 2 s.
@@ -3476,6 +3487,9 @@ Acceptance criteria (`failureThreshold: 5`, `circuitOpenSeconds: 300`):
   normally.
 - The stub answers 401: the client receives 502 `upstream_auth_failed`, the circuit stays closed,
   nothing is negatively cached.
+- The search host answers 503: one search repeated six times counts once; five distinct searches open the queries' circuit,
+  the next search is not sent, and the repository's circuit stays closed
+  (`TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
 - `nuget-remote` has `Acme.Gone` `1.0.0` cached; after its period, the stub answers 404 for the
   version list: `GET …/v3/flatcontainer/acme.gone/index.json` and `GET
   …/v3/flatcontainer/acme.gone/1.0.0/acme.gone.1.0.0.nupkg` return 404 through `nuget-remote`,
@@ -4074,6 +4088,9 @@ Priority: **MVP** · Covers: quader-only
 - Spool admission and its failure answer are those of [R-STOR-004](storage.md).
 - The background fetches of a mirror take a lower-priority share of the same budget, which client fetches pre-empt
   (R-REPO-055); the shares of client-serving replicas above are not reduced by it.
+- Pass-through queries (a forwarded search, R-ARCH-013 step 6) take their slots within the replica's limit and the repository's
+  share, and hold at most a quarter of that share at a time, `max(1, floor(share ÷ 4))`: 16 with the defaults on one replica, 5 on
+  each of three. A search host that stalls therefore leaves the downloads three quarters of the share (Q-REPO-498).
 
 Configuration:
 
@@ -4107,6 +4124,9 @@ Acceptance criteria:
 - With `proxy.max_concurrent_fetches: 8` and `limits.maxConcurrentFetches: 4096` on one replica, a third fetch of the repository
   waits while two are held, and fetches of six other repositories take the six other slots at once
   (`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`).
+- With `proxy.max_concurrent_fetches: 16` (a share of 4), a second query of the repository waits while one is held, does not count as
+  a waiting download, and three downloads take the rest of the share at once
+  (`TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare`).
 
 ### R-REPO-041 · Integrity verification against upstream digests
 Priority: **MVP** · Covers: RMT-022
@@ -11033,6 +11053,38 @@ choice of an administrator and of the project's Owner.
 **Choice:** (a). The cap applies where the share is computed (`repoLimit` of [slots.go](../../internal/proxy/slots.go)), so client
 fetches, shadowing-check probes, pass-through requests and a mirror's background fetches all meet it, and pre-emption counts against
 the capped share. The settings screens do not offer `maxConcurrentFetches`, so no screen changes. **Applied in the spec:** R-REPO-040.
+
+### Q-REPO-498 · The circuit counts distinct paths, and pass-through queries have a circuit and a slot share of their own
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — a question whose answer follows from a rule he
+gave is decided, not presented; here D11: a remote keeps serving, and an internal process must not fail because of one caller or of
+a search host.
+
+Context: the circuit of R-REPO-029 counted consecutive failures per repository, whatever their path. A caller who may populate and
+knows one path that fails (a `5xx`, an HTML page) opened it for every caller by asking for that path five times, after every probe
+(H-583 of [remote-repositories.md](../security/remote-repositories.md)). Forwarded searches took the same fetch slots and the same
+circuit as downloads, so a search host that failed or rate-limited on its own opened the circuit of the downloads (H-353 of
+[nuget-remote.md](../security/nuget-remote.md)). Both gaps are closed by this decision.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Count distinct paths in the row; queries get an in-memory circuit per replica and a quarter of the repository's slot share (chosen) | `failed_paths` keys in `remote_upstream_state`; `queryCircuits` and `slots.queryLimit` in the engine | One statement as before; one path counts once on every replica; a search outage degrades search alone, which answers from the cache | An outage of the search host costs each replica up to `failureThreshold` failed searches per period |
+| (b) Count per caller | A failure counts once per caller | Stops one caller | A caller has many addresses and tokens; anonymous callers are one |
+| (c) Keep one circuit and exclude searches from it | Searches neither count nor read it | Smallest change | A dead search host is asked by every search, and its stalls hold download slots |
+
+**Choice:** (a). A failure of a path whose key is in `failed_paths` (the first eight bytes of the path's SHA-256) does not count; a
+success empties the set, so the path counts again after a success of any request. A `429` and the failure of a half-open circuit's probe
+always count. No key is added once the set holds `failureThreshold` keys, so it holds at most 100, 800 bytes per remote. A query (a
+forwarded search, a tag page, a referrers list, a Debian index read: every `RemoteFetcher.Query`) reads the repository's circuit and is
+refused while it is open, but never counts toward it, resets it or probes it; its own circuit has the repository's threshold and period,
+counts distinct upstream URLs and lives per replica, because a query answers from the cache while it is open and the replicas need not
+agree. Its keys are bounded the same way. A query takes a slot within the replica's limit and the repository's share, and at most a
+quarter of that share at a time (`max(1, floor(share ÷ 4))`: 16 with the defaults on one replica, 5 on each of three); a query that waits
+for that quarter alone pre-empts no background fetch and does not hold one back. No setting is added. Amends
+[Q-ARCH-270](architecture.md#q-arch-270--a-pass-through-answer-is-cached-by-the-engine-per-replica-in-a-registered-cache-the-format-only-sizes-by-period).
+**Applied in the spec:** R-REPO-029, R-REPO-040, R-ARCH-013 step 6. Code: `circuitFailure` of [state.go](../../internal/proxy/state.go),
+[querycircuit.go](../../internal/proxy/querycircuit.go), `acquireQuery` of [slots.go](../../internal/proxy/slots.go), migration
+[00188](../../internal/meta/postgres/migrations/00188_circuit_failed_paths.sql).
 
 ## What this does not cover
 

@@ -735,6 +735,11 @@ a name whose delete succeeded; `ReleasedCopyPage`, `EndReleasedCopy`, `UnclaimRe
 [blob_copies.sql](../../internal/meta/postgres/queries/blob_copies.sql). Transient in backups, as the copies
 ([tables.go](../../internal/blob/tables.go)). Expand phase only.
 
+**00188_circuit_failed_paths** ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-029, Q-REPO-498): the circuit of a
+remote counts distinct paths. `remote_upstream_state.failed_paths bigint[]` (at most 100 keys) holds the key of each path whose failure
+counted since the last success; `ProxyCircuitFailure` counts a path once, a `429` and a failed probe always, and adds no key beyond the
+threshold, and `ProxyCircuitSuccess` empties it ([proxy.sql](../../internal/meta/postgres/queries/proxy.sql)). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image

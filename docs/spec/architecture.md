@@ -3399,8 +3399,10 @@ fixes their order and the components involved.
 
 6. `Format.Classify`. A `Volatile` path passes through without being stored: the format calls `Host.Remote().Query`, and the
    engine sends the request `RemoteAdapter.UpstreamQuery` builds through the repository's client, with the egress rules, trust
-   store, redirect rules and credential policy of a fetch (steps 2 and 3 below), under the repository's fetch slots and
-   circuit, and keeps the answer, as received, in the registered per-replica cache `proxy_query_results` for the period the
+   store, redirect rules and credential policy of a fetch (steps 2 and 3 below), within the repository's fetch slots under a
+   quarter of its share and a circuit of its own, refused while the repository's circuit is open, which it never moves
+   ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-498), and keeps the answer, as received, in the registered
+   per-replica cache `proxy_query_results` for the period the
    format asks (at most one hour; Q-ARCH-270). A current copy is served to every caller without contacting the upstream. A
    repository that may not contact its upstream (offline, `proxy.global_offline`, the cache view, `only-if-cached`) or a caller
    who may not fill it (R-AUTHZ-008, R-EP-019) is served from that cache only, and a miss answers `formats.ErrOffline`, which
@@ -9376,6 +9378,8 @@ Context: R-ARCH-013 step 6 says that a `Volatile` path passes through without be
 **Applied in the spec:** R-ARCH-013 step 6, R-ARCH-032 (the row of the pass-through answers), R-ARCH-005 (the budgets), R-REPO-025 (the bullet after the metadata bytes), R-NUGET-016, R-NUGET-028, R-OPS metrics (`kind`). Code: `internal/proxy/query.go`, `internal/formathost/query.go`, `internal/formats/remote.go`, `internal/config/outbound.go`, `internal/app/memory.go`, `deploy/helm/quader/templates/_validate.tpl`. Tests: `TestR_ARCH_013_Query*` in `test/integration/proxy`, `TestR_ARCH_013_QueryThroughTheHost`.
 
 Amended by [Q-NUGET-94](formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change) (2026-11-02): a change of `repo_config` drops the copies of the repository's older configuration versions only (every copy on a deletion and on a payload without a version), and a fetched answer is stored with `Cache.Set`, without the fill rule's epoch check, because the key carries the configuration version.
+
+Amended by [Q-REPO-498](repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own) (2026-12-03): a query no longer counts toward, resets or probes the repository's circuit, which it only reads; it has a circuit of its own per replica and holds at most a quarter of the repository's slot share.
 
 ### Q-ARCH-271 · The fan-out over the members of a virtual repository is three methods of the Resolver
 

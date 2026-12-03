@@ -25,6 +25,7 @@ func TestViewReadsWhatTheEngineStored(t *testing.T) {
 	up.Set("/pkg/there", proxytest.Route{Body: []byte("{}"), Type: "application/json"})
 	up.Set("/pkg/there/-/there-1.tgz", proxytest.Route{Body: proxytest.Body("there", 4096), Type: "application/octet-stream"})
 	up.Set("/pkg/busy", proxytest.Route{Status: 500})
+	up.Set("/pkg/busy2", proxytest.Route{Status: 500})
 	rem := e.remote("view", up, func(s *repository.RemoteSettings) { s.Availability.FailureThreshold = 2 })
 	r := e.newReplica("a", replicaOpts{})
 
@@ -84,7 +85,7 @@ func TestViewReadsWhatTheEngineStored(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-001 the view sees the circuit the engine opened and the offline mode of the settings", func(t *testing.T) {
-		_ = r.metadata(rem, "pkg/busy")
+		_ = r.metadata(rem, "pkg/busy2") // a second path: one path counts once (Q-REPO-498)
 		_ = r.metadata(rem, "pkg/busy")
 		waitFor(t, "the circuit to open", 2*time.Second, func() bool { return r.metric("quader_remote_upstream_up", "repo", "view") == 0 })
 		var peek proxy.Peek

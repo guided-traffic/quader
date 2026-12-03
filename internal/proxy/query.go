@@ -31,8 +31,9 @@ const maxQueryTTL = time.Hour
 // QueryRequest is one pass-through request of a `Volatile` path (R-ARCH-013 step 6): a request
 // whose answer is stored neither as a cache entry nor as an item, such as a package search. The
 // engine sends it through the repository's client, with the egress rules, the trust store, the
-// redirect rules and the credential policy of a fetch, under the repository's fetch slots and
-// circuit, and keeps the answer in a per-replica cache for a bounded period.
+// redirect rules and the credential policy of a fetch, within the repository's fetch slots under a
+// share and a circuit of its own (Q-REPO-498), and keeps the answer in a per-replica cache for a
+// bounded period.
 type QueryRequest struct {
 	Remote Remote
 	// Path is the canonical repository path of the query. It names the request in the audit
@@ -135,11 +136,13 @@ func (e *Engine) registerQueries() {
 //   - Without one, a repository that may not contact its upstream (offline, the global switch,
 //     the cache view, only-if-cached, a caller who may not fill) answers [ErrOffline] and sends
 //     nothing.
-//   - Otherwise the request takes a fetch slot, is refused while the circuit is open (503
+//   - Otherwise the request takes a fetch slot of the repository's query share, is refused while
+//     the repository's circuit or the circuit of its queries is open (503
 //     upstream_assumed_offline) and is sent through the repository's client. Identical queries
-//     of the replica wait for one contact. A 2xx answer counts toward the circuit as a success,
-//     a failure as a fetch's does; a 404 or 410 is a missing resource that counts for nothing,
-//     and no negative entry is written.
+//     of the replica wait for one contact. A 2xx answer counts toward the queries' circuit as a
+//     success, a failure as a fetch's does toward the repository's; neither moves the repository's
+//     circuit (Q-REPO-498). A 404 or 410 is a missing resource that counts for nothing, and no
+//     negative entry is written.
 //   - A 2xx answer is kept for rq.TTL under the method and URL of the upstream request. It is
 //     kept as received, so a format that filters or rewrites it does so on every use.
 func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, error) {
@@ -274,7 +277,8 @@ func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.C
 	if err != nil {
 		return nil, err
 	}
-	hold, wait, err := e.slots.acquire(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
+	// The query's slot is one of the repository's query share, a quarter of its share at most (R-REPO-040, Q-REPO-498).
+	hold, wait, err := e.slots.acquireQuery(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
 	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
 	if err != nil {
 		fetch.NotSent(ctx) // nothing was sent: the upstream request is given back (R-LIM-022)
@@ -282,21 +286,28 @@ func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.C
 	}
 	defer hold.release()
 	f.wait, f.hasWait = wait, true
-	adm, err := e.circuitAdmit(ctx, rem)
+	// The repository's circuit is read and never probed: while it is open the upstream is assumed offline for a query too. The
+	// query's own circuit decides the rest (Q-REPO-498).
+	open, retry, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		fetch.NotSent(ctx)
 		return nil, err
 	}
-	if adm.open {
-		fetch.NotSent(ctx)
-		return nil, assumedOffline(adm.retryAfter)
+	if !open {
+		var release func()
+		open, retry, release = e.qcircuit.admit(rem, e.now())
+		defer release()
 	}
-	defer adm.release()
+	if open {
+		fetch.NotSent(ctx)
+		return nil, assumedOffline(retry)
+	}
 
 	out := req.Clone(ctx)
 	out.Header.Del("Authorization") // the client's hop policy alone adds the credential
 	out.Header.Set("Accept-Encoding", "identity")
 	f.target = out.URL
+	f.query, f.queryKey = true, pathKey(out.Method+" "+out.URL.String())
 	resp, rcancel, idle, err := f.send(ctx, out) //nolint:bodyclose // closed below
 	if err != nil {
 		return nil, f.transportFailure(ctx, err, false).err
@@ -337,7 +348,7 @@ func (f *fetcher) queryBody(ctx context.Context, rq QueryRequest, resp *http.Res
 	case err != nil:
 		return nil, f.transportFailure(ctx, err, idle.Load()).err
 	}
-	f.e.circuitSuccess(ctx, rem)
+	f.e.qcircuit.success(rem)
 	now := f.e.now()
 	return &queryEntry{
 		resp:    QueryResponse{ContentType: resp.Header.Get("Content-Type"), Body: body, FetchedAt: now},

@@ -1633,6 +1633,7 @@ type RemoteUpstreamState struct {
 	LastFailureAt       pgtype.Timestamptz
 	LastFailure         pgtype.Text
 	LastSuccessAt       pgtype.Timestamptz
+	FailedPaths         []int64
 }
 
 type RemoteUrlMap struct {

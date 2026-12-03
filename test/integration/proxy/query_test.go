@@ -348,16 +348,14 @@ func TestR_ARCH_013_QueryMeetsTheCircuitAndClassifiesLikeAFetch(t *testing.T) {
 			t.Fatalf("a refused answer was kept: %+v %v", got, err)
 		}
 	})
-	t.Run("R-REPO-029 failures open the circuit; then no request leaves, and a current copy is still served", func(t *testing.T) {
-		for i := range 2 {
-			if _, err := r.query(rem, "broken", nil, time.Minute); codeOf(err) != errs.CodeUpstreamError {
+	t.Run("R-REPO-029 failures of distinct queries open the queries' circuit; then no query leaves, a current copy is still served, and the repository's circuit stays closed", func(t *testing.T) {
+		up.Set("/broken-too", proxytest.Route{Status: http.StatusInternalServerError})
+		for i, p := range []string{"broken", "broken", "broken-too"} { // one URL counts once (Q-REPO-498)
+			if _, err := r.query(rem, p, nil, time.Minute); codeOf(err) != errs.CodeUpstreamError {
 				t.Fatalf("failure %d: %v", i+1, err)
 			}
 		}
-		waitFor(t, "the circuit to open", 3*time.Second, func() bool {
-			return r.metric("quader_remote_upstream_up", "repo", "q-circuit") == 0
-		})
-		before := s.count() + up.Count("GET", "/broken")
+		before := s.count() + up.Count("GET", "/broken") + up.Count("GET", "/broken-too")
 		_, err := r.query(rem, "search", url.Values{"q": {"during-outage"}}, time.Minute)
 		if codeOf(err) != errs.CodeUpstreamAssumedOffline {
 			t.Fatalf("err = %v", err)
@@ -365,8 +363,14 @@ func TestR_ARCH_013_QueryMeetsTheCircuitAndClassifiesLikeAFetch(t *testing.T) {
 		if got, err := r.query(rem, "search", url.Values{"q": {"warm"}}, time.Minute); err != nil || !got.Cached {
 			t.Fatalf("a current copy was refused while the circuit is open: %+v %v", got, err)
 		}
-		if s.count()+up.Count("GET", "/broken") != before {
+		if s.count()+up.Count("GET", "/broken")+up.Count("GET", "/broken-too") != before {
 			t.Fatal("a request left while the circuit was open")
+		}
+		if n := e.number("SELECT count(*) FROM remote_upstream_state WHERE consecutive_failures > 0 OR open_until IS NOT NULL"); n != 0 {
+			t.Fatal("the failed queries moved the repository's circuit")
+		}
+		if g := r.metric("quader_remote_upstream_up", "repo", "q-circuit"); g != 1 {
+			t.Fatalf("quader_remote_upstream_up = %v: the downloads see the circuit open", g)
 		}
 	})
 }
