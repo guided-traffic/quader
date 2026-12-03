@@ -4031,7 +4031,7 @@ Priority: **MVP** · Covers: UI-058
 - Bundle budget: initial JavaScript at most 400 kB compressed (# default (proposed)); every feature
   is a lazily loaded route (R-ARCH-004).
 - Light and dark theme through CSS custom properties, following `prefers-color-scheme` unless the
-  user's preference (R-API-021) overrides it.
+  user's stored mode (R-API-021) or the top bar's toggle for the current view (R-UI-002) overrides it.
 - Every npm dependency is pinned once in the lockfile; CI installs with `npm ci`.
 
 Acceptance criteria:
@@ -4061,9 +4061,13 @@ Priority: **MVP** · Covers: UI-001, UI-004
   [Q-UI-390](#q-ui-390--enter-in-the-top-bars-search-opens-a-results-page-of-the-main-area-no-search-leads-into-the-admin-area),
   the owner's rule in [CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details-on-demand)). The **Documentation** link (R-UI-050) opens
   the documentation page of the current screen, or the documentation's start, in a browser tab of its own (owner, 2026-11-06 and
-  2026-11-28; Q-UI-90, Q-UI-1672). The theme button offers
-  "Follow the system", "Light" and "Dark" as radio items (R-API-021); the user menu is a round 32 px avatar, the
-  name in its accessible name and on top of the menu, and holds profile, client setup, language and sign-out. The
+  2026-11-28; Q-UI-90, Q-UI-1672). The theme button is a toggle between light and dark for the current view, which stores
+  nothing (the owner, 2026-12-03: "Der Button oben im Menü, wird zum reinen Toggle um zwischen dark und light mode hin und her zu
+  wechseln, was der nutzer dort togglet wird nicht dauerhaft gespeichert, das muss er im User menü tun."): its icon and its name say
+  the scheme it switches to, "Switch to dark mode temporarily (not saved)"; a reload or a new session shows the mode stored under
+  **Preferences** of the user settings again (R-UI-029, R-API-021). The user menu is a round 32 px avatar, the
+  name in its accessible name and on top of the menu, and holds **Settings** (the user settings, R-UI-029), the guides, language and
+  sign-out. The
   avatar (owner, 2026-11-07: "Ich möchte, dass im Frontend eine Kopie von DiceBear mit dem Style Bottts genutzt wird, um
   Usern die noch kein Avatar hochgeladen haben, ein dynamisches zugeordnet bekommen. Wichtig ist mir hier, dass keine
   externen Quellen zur Laufzeit benötigt werden. Alles zu DiceBear muss sich zur Laufzeit bereits im web-Container
@@ -4083,10 +4087,10 @@ Priority: **MVP** · Covers: UI-001, UI-004
   chosen in the top bar but by the address and the project's side bar
   ([Q-UI-129](#q-ui-129--the-project-is-the-context-of-the-content-chosen-from-your-projects)). A configurable server name is P2 on
   [operations-and-observability.md](operations-and-observability.md).
-- Navigation with three side bars, each shown while one of its routes is open (Q-UI-127, Q-UI-129): the **project**
-  (`/projects/{project}/…`), the **start** (everything else outside the admin area: the list of your projects, the repositories of
-  every project, the guides,
-  the profile, the help, the security dashboard) and the **Admin area** (`/admin/…`, reached through the Admin button; shown
+- Navigation with four side bars, each shown while one of its routes is open (Q-UI-127, Q-UI-129): the **project**
+  (`/projects/{project}/…`), the **start** (everything else outside the admin area and the user settings: the list of your projects,
+  the repositories of every project, the guides, the help, the security dashboard), the **User settings** (`/user-settings/…`, reached
+  through the user menu's **Settings**, R-UI-029) and the **Admin area** (`/admin/…`, reached through the Admin button; shown
   when the caller may use one of its entries,
   [Q-UI-621](#q-ui-621--the-admin-button-is-shown-when-the-admin-area-has-an-entry-for-the-caller)). The project's side bar starts with the **project switcher**
   (the project's mark and name as a button; a panel with a search field, the recently visited projects and the matches,
@@ -4098,8 +4102,8 @@ Priority: **MVP** · Covers: UI-001, UI-004
   the start side bar has the block **Your work** with Projects, Repositories (the repositories the caller can see in every project,
   R-UI-020) and Guides (R-UI-124) and the folding group **Recently opened**, the
   last five repositories the person opened (R-UI-167), and for the holder of `content:metadata-read` a second block **Security
-  audit** with **Security dashboard** (R-UI-158); the admin area's one block is titled **Admin area**, a project's one block by
-  its switcher. The guides also open from the user menu,
+  audit** with **Security dashboard** (R-UI-158); the user settings' one block is titled **User settings**, the admin area's one
+  block **Admin area**, a project's one block by its switcher. The guides also open from the user menu,
   and the client setup opens from its repository (R-UI-120). The sections are the routes of R-UI-003. Inside the admin area, the single entries
   (dashboard, upstream registries (R-UI-187), endpoints, Bastions) come first (projects and repositories are no entries of it: an
   administrator finds them where everyone does, in the main area,
@@ -4140,8 +4144,8 @@ Priority: **MVP** · Covers: UI-001, UI-004
   only where the API takes it. The panel opens by itself while a filter is applied. The packages
   list (R-UI-006) uses the same two components. Where its columns do not fit a list stacks its rows (R-UI-174), and its head is one row of
   its sort buttons above them, so it sorts at every width ([Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)).
-- User menu: profile and tokens, client setup, quick repository setup (P1; only when repositories
-  may be created), language, theme, keyboard shortcuts on or off, sign out.
+- User menu: **Settings** (the user settings of R-UI-029, where the mode, the language, the time format and the keyboard shortcuts
+  are kept), the guides, quick repository setup (P1; only when repositories may be created), language, sign out.
 - The banner of `GET /api/v1/system/banner` above the content, and a notice when maintenance mode
   is active; banner text has URLs linked and nothing else interpreted; `role="region"` with an
   accessible name.
@@ -4218,7 +4222,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/builds`, `/builds/{build}`, `/builds/{build}/{number}` | Builds (P1, specified, not built) | R-UI-040 |
 | `/guides`, `/guides/{format}` | Guides: the formats as tiles, the repositories of one format | R-UI-124 |
 | `/guides/{format}/{class}` (`?client=`) | The guide of a class without a repository | R-UI-124 |
-| `/profile`, `/profile/tokens`, `/profile/sessions`, `/profile/usage` | Profile, personal tokens, sessions, the caller's own usage | R-UI-029, R-UI-185 |
+| `/user-settings` (leads to `profile`), `/user-settings/profile`, `/user-settings/tokens`, `/user-settings/preferences`, `/user-settings/sessions`, `/user-settings/usage` | The user settings: profile, personal tokens, preferences, sessions, the caller's own usage | R-UI-029, R-UI-185 |
 | `/integrations/webhooks`, `/integrations/webhooks/{key}` | Webhooks (P1, specified, not built) | R-UI-039 |
 | `/admin`, `/admin/dashboard` | The admin area starts at the dashboard for the holder of `settings:read`, else at its first screen the caller may use | R-UI-038 (Q-OPS-175) |
 | `/admin/upstream` (`?q=`) | Upstream registries: the well-known repositories of the project `upstream`, switched on and off | R-UI-187 |
@@ -5643,12 +5647,34 @@ Acceptance criteria:
 - For the deny example of R-AUTHZ-024, the screen names the ownership step and its owners.
 - A screen reader reads the steps as an ordered list in evaluation order.
 
-### R-UI-029 · Profile, personal tokens and sessions
+### R-UI-029 · User settings: profile, personal tokens, preferences and sessions
 Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
 
+- **The area** (the owner, 2026-12-03: "In unserem User-Menü soll "Profil und Token" durch Settings ersetzt werden: Dann kommt man in
+  das User Settings menü wie bei Gitlab […], dafür ändert sich dann auch das linke seiten menü. Ich will auch nicht meinem User menü
+  über die Reiter springen um in die verschiedenen Kategorien zu gelangen sondern über das linke seiten menü wie in gitlab."): the user
+  menu's **Settings** opens `/user-settings`, which leads to **Profile**. While a page of the area is open its side bar replaces the main
+  one, as the admin area's does (R-UI-002): one block titled **User settings**, an entry per category, the current one marked; below
+  1024 px it is the drawer. The trail reads "User settings / <category>", the area a name without a link; the way back to the main area
+  is the top bar's mark, as from the admin area. Each page has the shared page header; **Create token** and **End all other sessions**
+  are the header's actions (Q-UI-307, UI-A-20). There are no tabs.
+
+  | Entry | Address | The page |
+  |---|---|---|
+  | **Profile** | `/user-settings/profile` | the avatar, the identity, **Groups**, **System roles** |
+  | **Personal tokens** | `/user-settings/tokens` | the caller's tokens, **Create token** |
+  | **Preferences** | `/user-settings/preferences` | **Mode**, **Language**, **Time format**, the single-key shortcuts |
+  | **Sessions** | `/user-settings/sessions` | the browser sessions, **End all other sessions** |
+  | **Usage** | `/user-settings/usage` | the caller's own usage and limits (R-UI-185) |
+
 - Profile (`GET /api/v1/users/me`): one column ([Q-UI-333](#q-ui-333--a-pages-sections-are-quiet-disclosures-tokens-too-open-while-there-is-a-token-the-profile-follows)): the avatar, the identity as read-only fields (from the identity
-  provider), then the quiet sections **Preferences** (language, theme, keyboard shortcuts; R-API-021; open), **Groups** with
-  source (open while the group claim notice stands) and **System roles**.
+  provider), then the quiet sections **Groups** with source (open while the group claim notice stands) and **System roles**.
+- Preferences (`GET`, `PATCH /api/v1/users/me/preferences`, R-API-021): **Mode** as three buttons **Light**, **Dark** and **System**
+  (the default: the operating system's scheme), the reference's segmented control; **Language**, **Time format** (R-UI-250) and the
+  checkbox of the single-key shortcuts; **Save preferences** writes them together with `If-Match` (a `412` opens the conflict dialog,
+  R-UI-042). The saved mode is the one every load of the UI starts in, in every browser (the owner, 2026-12-03: "Die Einstellung für das
+  Design soll ins auch ins user Menü wandern, dort ist default immer system-settings für dark/white-mode ausgewählt, der User kann es
+  natürlich anpassen."); the top bar's toggle changes only the current view (R-UI-002).
 - Missing group claim (R-AUTH-008 in [identity-and-authentication.md](identity-and-authentication.md)):
   while the record carries `groupClaimMissing` (`{"provider", "reason", "since", "onMissingClaim"}`), a notice next to the
   groups names the provider and the reason (`absent`, `wrong_type` or `overage`). It says that the
@@ -5665,9 +5691,7 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
   this). Nobody changes a password through Quader. An administrator's correction of email or
   display name through `PATCH /api/v1/users/{username}` (R-API-031) lasts until the user's next
   login. SSH keys and linked accounts are P2 on the identity page and not shown.
-- The profile's three pages (Profile, Personal tokens, Sessions) have the shared page header and are the tab strip of links
-  under it; **Create token** and **End all other sessions** are the header's actions (Q-UI-307, UI-A-20). An empty token list
-  says what is missing: "No active tokens." while the revoked and expired ones are hidden, "No tokens yet." with them (the
+- An empty token list says what is missing: "No active tokens." while the revoked and expired ones are hidden, "No tokens yet." with them (the
   administrator's list says "There is no active token yet." unfiltered and "No token matches." filtered, Q-UI-565).
 - Personal tokens: list with the token (description and hint), the scope summary, the two sharing the room the others leave by
   their content ([Q-UI-563](#q-ui-563--a-column-is-as-wide-as-its-content-what-never-breaks-declares-no-width-and-the-columns-that-wrap-share-the-room)), expires
@@ -5692,6 +5716,10 @@ Acceptance criteria:
   reopening the profile never shows it again; revoking it makes the same call answer 401 on every
   replica within 2 s (R-API-052).
 - Ending all other sessions signs out a second browser.
+- The user menu's **Settings** opens `/user-settings/profile` with the side bar **User settings** and its five entries, **Profile**
+  marked; no page of the area shows a tab strip.
+- **Mode** **Dark** saved on Preferences shows the dark scheme after a reload and in a new session; the top bar's toggle then shows light
+  until the next reload, and `GET /api/v1/users/me/preferences` still answers `"theme": "dark"`.
 - The profile page contains no password field, no unlock control and no editable email or display
   name; after the identity provider changes the user's email, the next login shows the new value.
 - After a login whose ID token and userinfo carry no group claim, the profile shows the notice with
@@ -7780,7 +7808,7 @@ Priority: **MVP** · Covers: quader-only
 When the field gets the focus without a text, a list opens under it, in this order
 ([Q-UI-404](#q-ui-404--the-empty-field-offers-the-references-parts-in-its-order-and-the-admin-pages-last)):
 
-1. **Places**: Projects (`/projects`), Repositories (`/repositories`, Q-UI-1040), Guides (`/guides`), Profile (`/profile`), Personal tokens (`/profile/tokens`), and the entries
+1. **Places**: Projects (`/projects`), Repositories (`/repositories`, Q-UI-1040), Guides (`/guides`), Profile (`/user-settings/profile`), Personal tokens (`/user-settings/tokens`), and the entries
    of the start side bar's sections the caller has (Security dashboard, `/security`, for the holder of `content:metadata-read`,
    R-UI-158, [Q-UI-626](#q-ui-626--the-security-dashboard-is-a-place-and-a-page-of-the-main-area-in-the-search)), each with its
    side-bar icon; an anonymous caller gets Projects, Repositories and Guides.
@@ -7846,7 +7874,7 @@ Priority: **MVP** · Covers: quader-only
   `?doc=<type>/<name>` (the `menu_book` icon, the entry's name, "· <type> · <collection> <version>" muted); a project `/projects/<key>`; a page its route; a user
   `/admin/users/<username>`; a group `/admin/groups/<name>`.
 - **Pages** are matched in the browser, in the UI's language, by the project rule of R-API-062 over the labels of the Places of
-  R-UI-096 and of Sessions (`/profile/sessions`) and Documentation (`/docs/`, opened in a new tab, Q-UI-1672); **Admin pages** over the labels
+  R-UI-096 and of Preferences (`/user-settings/preferences`), Sessions (`/user-settings/sessions`) and Documentation (`/docs/`, opened in a new tab, Q-UI-1672); **Admin pages** over the labels
   of the admin side bar's entries the administrator may use.
 - **Highlighting** ([Q-UI-409](#q-ui-409--the-matched-text-is-bold-marked-by-the-client)). Every occurrence of each term of the text
   in the shown name is bold (weight 600), case-insensitively; overlapping marks merge. Nothing else is coloured.
@@ -9587,10 +9615,11 @@ Acceptance criteria:
 - For a user who downloaded through a session and two tokens, **By credential** lists three rows whose sum equals the totals.
 - **Explain for a repository** for Alice at `web/npm-remote` lists the steps of R-LIM-013's first worked example.
 
-### R-UI-185 · A user's own usage on the profile
+### R-UI-185 · A user's own usage in the user settings
 Priority: **MVP** · Covers: BEYOND-030
 
-The profile's tab strip (R-UI-029) gains **Usage** (`/profile/usage`, [Q-UI-735](#q-ui-735--a-users-own-usage-is-a-tab-of-the-profile))
+The user settings (R-UI-029) have the page **Usage** (`/user-settings/usage`; first a tab of the profile,
+[Q-UI-735](#q-ui-735--a-users-own-usage-is-a-tab-of-the-profile), an entry of the area's side bar since the owner's word of 2026-12-03)
 for every signed-in user (`GET /api/v1/users/me/usage`):
 
 - the caller's own limits per budget key, as R-UI-184's **Limits**, with the sentence "Your limits come from <rule>." instead of the
@@ -9615,7 +9644,7 @@ Priority: **MVP** · Covers: BEYOND-030
 - A download refused with one of the codes of [usage-and-limits.md](usage-and-limits.md) R-LIM-020 shows a notice, not an error
   page: "Your download limit of 300 GB per hour is used up. Try again in 14 minutes.", written in the reader's language from the
   problem's members `figure`, `limit` and `retryAfterSeconds` (the problem's `detail` where it lacks them), with the link **See
-  your usage** to `/profile/usage`; a `caller_blocked` says "Downloads are paused for you until 10:55 after too many refused
+  your usage** to `/user-settings/usage`; a `caller_blocked` says "Downloads are paused for you until 10:55 after too many refused
   requests."; a `too_many_parallel_transfers` says "You have 250 transfers running, the most you may have at once; each layer of an
   image and each package of an install is one." (R-LIM-041). A caller without a session (a visitor) gets the same text without the link. The UI learns of the refusal by asking for
   the download's first byte before the browser downloads
@@ -11746,8 +11775,7 @@ a slip for 2026: his example is that minute.)
   | `locale` (the language's own) | what `Intl` writes for the reader's language: `Nov 26, 2026, 9:39:22 PM`, `26.11.2026, 21:39:22` | `Nov 26, 2026` | `9:39:22 PM` |
 
   The weekday is the reader's language's abbreviation with one dot. Times stand in the browser's zone, as before.
-- **Where the reader chooses**: **Preferences** on the Profile page ("Language, time format, theme and keyboard shortcuts, kept with your
-  account"), the field **Time format** beside the language: today's time in the installation's form with "— Installation default"
+- **Where the reader chooses**: the page **Preferences** of the user settings (R-UI-029), the field **Time format** after the language: today's time in the installation's form with "— Installation default"
   first, then each form as today's time in it and its name ("2026-11-26 21:39:22 — ISO 8601"), the example first so that a closed field
   at 390 px, which cuts the end, still shows it. The choice is the member `timeFormat` of the preferences (R-API-021), kept with the account; it is in
   force on every screen at once after **Save preferences**, and a reader without a choice of their own reads the installation's default

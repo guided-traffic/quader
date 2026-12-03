@@ -54,9 +54,10 @@ const SCREENS: readonly (readonly [url: string, heading: string, h1?: string])[]
   // The title names the format as people read it (Q-UI-553).
   ['/guides/generic', 'Generic', 'Generic repositories'],
   ['/guides/generic/local', 'Set up client'],
-  ['/profile', 'Profile'],
-  ['/profile/tokens', 'Personal tokens'],
-  ['/profile/sessions', 'Sessions'],
+  ['/user-settings/profile', 'Profile'],
+  ['/user-settings/tokens', 'Personal tokens'],
+  ['/user-settings/preferences', 'Preferences'],
+  ['/user-settings/sessions', 'Sessions'],
   ['/admin/users', 'Users'],
   ['/admin/users/alice', 'User', 'alice'],
   ['/admin/groups', 'Groups'],

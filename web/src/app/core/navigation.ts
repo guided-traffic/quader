@@ -43,10 +43,13 @@ export interface NavSection {
 }
 
 export interface NavArea {
-  readonly id: 'home' | 'project' | 'admin';
+  readonly id: 'home' | 'project' | 'admin' | 'user-settings';
   /** The titled blocks of the side bar in their order; a block without an entry for the caller is left out. */
   readonly sections: readonly NavSection[];
 }
+
+/** The start of the user settings area (the owner, 2026-12-03): the user menu's **Settings** opens it. */
+export const USER_SETTINGS_HOME = '/user-settings/profile';
 
 /** The block of the home side bar that the shell ends with the folding group **Recently opened** (R-UI-167). */
 export const YOUR_WORK_SECTION = 'your-work';
@@ -62,10 +65,11 @@ export function areaItems(area: NavArea | null): readonly NavItem[] {
 }
 
 /**
- * The information architecture of R-UI-002 (Q-UI-68, Q-UI-127, Q-UI-129): three sidebars. The **home** sidebar belongs to
- * every screen outside a project and outside the admin area (the start page of your projects, the guides, the profile, the
+ * The information architecture of R-UI-002 (Q-UI-68, Q-UI-127, Q-UI-129): four sidebars. The **home** sidebar belongs to
+ * every screen outside a project, the user settings and the admin area (the start page of your projects, the guides, the
  * security dashboard); the **project** sidebar belongs to `/projects/<key>/…` and is built for that key (see
- * {@link projectEntries}); the **admin** sidebar belongs to `/admin/…` behind the top bar's Admin button. The home sidebar has two
+ * {@link projectEntries}); the **user settings** sidebar belongs to `/user-settings/…` behind the user menu's Settings; the
+ * **admin** sidebar belongs to `/admin/…` behind the top bar's Admin button. The home sidebar has two
  * titled blocks (R-UI-168): **Your work** with Projects, Repositories (of every project, Q-UI-1040) and Guides, which the shell ends
  * with the folding group **Recently opened** (R-UI-167), and **Security audit** with Security dashboard for the instance's auditors
  * and administrators (R-UI-158). In the admin area, single entries (dashboard, upstream registries, endpoints, Bastions) and folding
@@ -116,6 +120,24 @@ export const NAV_AREAS: readonly NavArea[] = [
             label: $localize`:@@nav.security-signatures:Signatures`,
             capability: SECURITY_DASHBOARD_CAPABILITY,
           },
+        ],
+      },
+    ],
+  },
+  // The user settings area (the owner, 2026-12-03): the user menu's **Settings** leads into it, and its side bar replaces the main one
+  // while one of its pages is open, as the admin area's does; one page per category, in the order of the reference's user settings.
+  {
+    id: 'user-settings',
+    sections: [
+      {
+        id: 'user-settings',
+        label: $localize`:@@nav.context.user-settings:User settings`,
+        entries: [
+          { kind: 'item', route: USER_SETTINGS_HOME, icon: 'person', label: $localize`:@@nav.user-settings.profile:Profile` },
+          { kind: 'item', route: '/user-settings/tokens', icon: 'key', label: $localize`:@@nav.user-settings.tokens:Personal tokens` },
+          { kind: 'item', route: '/user-settings/preferences', icon: 'tune', label: $localize`:@@nav.user-settings.preferences:Preferences` },
+          { kind: 'item', route: '/user-settings/sessions', icon: 'devices', label: $localize`:@@nav.user-settings.sessions:Sessions` },
+          { kind: 'item', route: '/user-settings/usage', icon: 'query_stats', label: $localize`:@@nav.user-settings.usage:Usage` },
         ],
       },
     ],
@@ -332,9 +354,14 @@ export class Navigation {
     return { id: 'project', sections: [{ id: 'project', label: this.context.current()?.displayName || key, entries }] };
   });
 
-  /** The area a route belongs to: `/admin` and below is the admin area, `/projects/<key>` and below a project. */
+  /**
+   * The area a route belongs to: `/admin` and below is the admin area, `/user-settings` and below the user settings area,
+   * `/projects/<key>` and below a project.
+   */
   static areaOf(url: string): NavArea['id'] {
-    if (url === '/admin' || url.startsWith('/admin/') || url.startsWith('/admin?')) return 'admin';
+    const below = (root: string): boolean => url === root || url.startsWith(root + '/') || url.startsWith(root + '?');
+    if (below('/admin')) return 'admin';
+    if (below('/user-settings')) return 'user-settings';
     return projectKeyOf(url) === null ? 'home' : 'project';
   }
 

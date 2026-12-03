@@ -62,7 +62,7 @@ export class ProjectContext {
     { initialValue: this.router.url },
   );
 
-  /** The key of the project the current URL is in, or null (the start page, the admin area, the profile …). */
+  /** The key of the project the current URL is in, or null (the start page, the admin area, the user settings …). */
   readonly key = computed(() => projectKeyOf(this.url()));
   /** The projects the caller may see: the built-in project `upstream` first (Q-UI-837), then the others by key. */
   readonly projects = this._projects.asReadonly();

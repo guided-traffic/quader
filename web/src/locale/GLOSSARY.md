@@ -89,6 +89,8 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | guide (of a format), how to use (tab) | Anleitung, Verwendung |
 | help (area), manual, contents, on this page | Hilfe, Handbuch, Inhalt, Auf dieser Seite |
 | theme (light, dark, follow the system) | Design (Hell, Dunkel, Systemeinstellung folgen) |
+| mode (Light, Dark, System; the stored scheme of Preferences), switch to dark mode temporarily (not saved) | Modus (Hell, Dunkel, System), vorübergehend zum dunklen Modus wechseln (nicht gespeichert) |
+| Settings (the user menu), User settings, Preferences | Einstellungen, Benutzereinstellungen, Präferenzen |
 | lockfile | Lockfile |
 | unlisted (NuGet version), target framework | nicht gelistet, Zielframework |
 | deprecated, deprecate (a version, a collection), deprecation, use instead | veraltet, als veraltet markieren, Veraltet-Markierung, stattdessen verwenden |

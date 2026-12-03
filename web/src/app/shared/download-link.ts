@@ -39,7 +39,7 @@ export async function probeDownload(href: string, signal: AbortSignal): Promise<
 
 /**
  * A download link whose refusal by the download limits shows a notice instead of a failed download (R-UI-186): a click first asks
- * for one byte; a 429 shows the refusal in words and, for a signed-in caller (`SIGNED_IN`), **See your usage** to `/profile/usage`, and
+ * for one byte; a 429 shows the refusal in words and, for a signed-in caller (`SIGNED_IN`), **See your usage** to `/user-settings/usage`, and
  * the page stays as it was. Any other answer lets the link download as the browser does. A modified click (a new tab, a save) is left
  * alone.
  */
@@ -89,7 +89,7 @@ export class DownloadLink {
     const known = answer.problem?.code === undefined || LIMIT_REFUSALS.includes(answer.problem.code);
     const text = known ? limitNotice(answer.problem, answer.retryAfter, this.locale) : (answer.problem?.detail ?? '');
     const action = this.signedIn?.()
-      ? { label: $localize`:@@limits.notice.see-usage:See your usage`, run: () => void this.router.navigateByUrl('/profile/usage') }
+      ? { label: $localize`:@@limits.notice.see-usage:See your usage`, run: () => void this.router.navigateByUrl('/user-settings/usage') }
       : undefined;
     this.notifier.alert(text, action);
   }

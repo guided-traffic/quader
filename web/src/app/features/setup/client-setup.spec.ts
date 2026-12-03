@@ -229,7 +229,7 @@ describe('Set up client', () => {
   describe('a token created in place (R-UI-122)', () => {
     it('R-UI-122 R-UI-043 creates a read-only token for the repository with the server\'s lifetime, shows it once with the line that puts it into the variable, and leaves the snippets on the variable', async () => {
       const r = await open();
-      expect([...r.root.querySelectorAll('a')].some((a) => a.getAttribute('href')?.startsWith('/profile/tokens'))).toBe(false);
+      expect([...r.root.querySelectorAll('a')].some((a) => a.getAttribute('href')?.startsWith('/user-settings/tokens'))).toBe(false);
       button(r.root, 'Create a token').click();
       await settle(r.fixture);
 

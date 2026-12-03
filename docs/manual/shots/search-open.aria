@@ -22,7 +22,7 @@
         - option "Web frontend · web-frontend"
   - link "Documentation (opens in a new tab)":
     - /url: /docs/administer/projects
-  - button "Theme"
+  - button "Switch to dark mode temporarily (not saved)"
   - button "priya User menu"
 - complementary:
   - navigation "Main navigation":

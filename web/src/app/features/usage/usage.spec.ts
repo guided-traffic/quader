@@ -298,11 +298,12 @@ describe("A caller's usage (R-UI-184) and a user's own (R-UI-185)", () => {
     expect(root.querySelector('section:has(#credentials-title)')).toBeNull();
   });
 
-  it('R-UI-185 the profile shows the own limits as "Your limits come from …" and the Usage tab', async () => {
+  it('R-UI-185 Usage of the user settings shows the own limits as "Your limits come from …", without a tab strip', async () => {
     const { root } = await renderScreen(ProfileUsage, { capabilities: [] });
     expect(text(root)).toContain('Your limits come from the default for every signed-in user at the instance, profile Standard.');
     expect(text(root)).toContain('Limits are counted, not applied yet.');
-    expect(root.querySelector('a[href="/profile/usage"][aria-current="page"]') ?? root.querySelector('a[href="/profile/usage"]')).toBeTruthy();
+    // The categories of the user settings are the side bar's entries (R-UI-029): the page has no tab strip of its own.
+    expect(root.querySelector('.tab-nav')).toBeNull();
     expect(await seriousViolations(root)).toEqual([]);
   });
 
@@ -389,6 +390,10 @@ describe('What a limited caller sees (R-UI-186)', () => {
     expect(notice.kind).toBe('alert');
     expect(notice.text).toBe('You have 20 transfers running, the most you may have at once; each layer of an image and each package of an install is one. Try again in 1 second.');
     expect(notice.action?.label).toBe('See your usage');
+    // The link leads to Usage of the user settings (R-UI-029).
+    const navigate = vi.spyOn(get(Router), 'navigateByUrl').mockResolvedValue(true);
+    notice.action!.run();
+    expect(navigate).toHaveBeenCalledWith('/user-settings/usage');
   });
 
   it('R-UI-186 an admitted probe lets the browser download', async () => {

@@ -82,13 +82,11 @@ function refused(route: Route, errors: readonly { pointer: string; code: string;
 // ---- The shell ----
 
 /**
- * The shell's menus (R-UI-002, R-API-021): the theme's three choices, the user menu and its language submenu, the same for every kind
- * of user. Found by their place, so the German pass takes them too.
+ * The shell's menus (R-UI-002, R-API-021): the user menu and its language submenu, the same for every kind of user, then the top bar
+ * after its light and dark toggle switched the view, which stores nothing (the owner, 2026-12-03). Found by their place, so the German
+ * pass takes them too.
  */
 export async function* shellMenus(page: Page): AsyncGenerator<string> {
-  await menuFrom(page, page.locator('header .topbar-actions button.topbar-icon[aria-haspopup="menu"]').last());
-  yield 'theme';
-  await escape(page);
   await menuFrom(page, page.locator('header button.user-button'));
   yield 'user';
   const language = openMenu(page).locator('[aria-haspopup="menu"]');
@@ -98,6 +96,12 @@ export async function* shellMenus(page: Page): AsyncGenerator<string> {
   yield 'language';
   await page.keyboard.press('Escape');
   await escape(page);
+  const scheme = await page.locator('html').getAttribute('data-theme');
+  await page.locator('header button.scheme-toggle').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', scheme ?? '');
+  await still(page);
+  yield 'scheme-toggled';
+  await page.reload();
 }
 
 /** The notices above the content (R-UI-002, R-UI-033): the read-only maintenance mode and a critical banner with a link, answered in the browser. */

@@ -57,7 +57,7 @@ func (r refusal) err() *errs.Error {
 	}
 	detail := r.detail(retry)
 	if r.signed && r.baseURL != "" && !r.forward {
-		detail += " Your limits: " + r.baseURL + "/ui/profile/usage"
+		detail += " Your limits: " + r.baseURL + "/ui/user-settings/usage"
 	}
 	return errs.E(errs.RateLimited, r.code, detail, opts...)
 }

@@ -109,16 +109,17 @@ export function places(): Place[] {
     // The repositories of every project, the entry of Your work (Q-UI-1040).
     { route: '/repositories', icon: 'inventory_2', label: $localize`:@@nav.repositories:Repositories`, anonymous: true },
     { route: '/guides', icon: 'menu_book', label: $localize`:@@nav.guides:Guides`, anonymous: true },
-    { route: '/profile', icon: 'person', label: $localize`:@@search.place.profile:Profile`, anonymous: false },
-    { route: '/profile/tokens', icon: 'key', label: $localize`:@@search.place.tokens:Personal tokens`, anonymous: false },
+    { route: '/user-settings/profile', icon: 'person', label: $localize`:@@search.place.profile:Profile`, anonymous: false },
+    { route: '/user-settings/tokens', icon: 'key', label: $localize`:@@search.place.tokens:Personal tokens`, anonymous: false },
   ];
 }
 
-/** The pages the typed text is matched against: the places, Sessions and Documentation (R-UI-097). */
+/** The pages the typed text is matched against: the places, Preferences, Sessions and Documentation (R-UI-097). */
 export function pages(): Place[] {
   return [
     ...places(),
-    { route: '/profile/sessions', icon: 'devices', label: $localize`:@@search.place.sessions:Sessions`, anonymous: false },
+    { route: '/user-settings/preferences', icon: 'tune', label: $localize`:@@search.place.preferences:Preferences`, anonymous: false },
+    { route: '/user-settings/sessions', icon: 'devices', label: $localize`:@@search.place.sessions:Sessions`, anonymous: false },
     { route: DOCS_BASE, href: DOCS_BASE, icon: 'help_outline', label: $localize`:@@shell.documentation:Documentation`, anonymous: true },
   ];
 }

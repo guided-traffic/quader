@@ -5,8 +5,11 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { App, currentRouteOf } from './app';
 import { Navigation } from './core/navigation';
+import { HELP_TOPICS } from './core/help-topics';
+import { pages } from './features/search/search-model';
 import { routes } from './app.routes';
-import { FakeSessionApi, FakeSystemApi, provideFakeApis } from './api/testing/fakes';
+import { FakePreferencesApi, FakeSessionApi, FakeSystemApi, provideFakeApis } from './api/testing/fakes';
+import { PreferencesApi } from './api/preferences-api';
 import { SystemApi } from './api/system-api';
 import { ApiError } from './api/problem';
 import { SessionApi } from './api/session-api';
@@ -395,27 +398,62 @@ describe('App shell', () => {
     expect(help()?.getAttribute('href')).toBe('/docs/');
   });
 
-  it('R-API-021 the theme button offers the three choices, marks the current one and applies a choice', async () => {
+  it('R-UI-002 the button of the top bar switches light and dark for the current view and stores nothing; a reload shows the stored mode', async () => {
     const { fixture, root } = await render();
-    const button = root.querySelector<HTMLButtonElement>('header button[aria-label="Theme"]')!;
-    button.click();
+    const preferences = TestBed.inject(PreferencesApi) as FakePreferencesApi;
+    preferences.stored = { ...preferences.stored, theme: 'dark' };
+    await TestBed.inject(PreferencesStore).load();
     await fixture.whenStable();
-    const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-    expect(items().map((i) => i.querySelector('span:last-child')?.textContent?.trim())).toEqual([
-      'Follow the system',
-      'Light',
-      'Dark',
-    ]);
-    expect(items().map((i) => i.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
-    items()[2]!.click();
+    const button = () => root.querySelector<HTMLButtonElement>('header button.scheme-toggle')!;
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(button().getAttribute('aria-label')).toBe('Switch to light mode temporarily (not saved)');
+    expect(button().getAttribute('title')).toBe(button().getAttribute('aria-label'));
+    // A toggle, not a menu: no choice of three in the top bar.
+    expect(button().hasAttribute('aria-haspopup')).toBe(false);
+    const revision = preferences.stored.revision;
+    button().click();
+    await fixture.whenStable();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(button().getAttribute('aria-label')).toBe('Switch to dark mode temporarily (not saved)');
+    button().click();
     await fixture.whenStable();
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    button().click();
+    await fixture.whenStable();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    // Nothing was written: the stored mode is still dark.
+    expect(preferences.stored.revision).toBe(revision);
+    expect(preferences.stored.theme).toBe('dark');
+    TestBed.resetTestingModule();
+    document.documentElement.removeAttribute('data-theme');
+
+    // A new load of the page (a new store) shows the stored mode again, not the toggled one.
+    const again = await render();
+    const stored = TestBed.inject(PreferencesApi) as FakePreferencesApi;
+    stored.stored = { ...stored.stored, theme: 'dark' };
+    await TestBed.inject(PreferencesStore).load();
+    await again.fixture.whenStable();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    document.documentElement.removeAttribute('data-theme');
+  });
+
+  it('R-UI-002 with System stored the toggle switches away from the scheme the view shows, and saving Preferences ends the toggle', async () => {
+    const { fixture, root } = await render();
+    const store = TestBed.inject(PreferencesStore);
+    await store.load();
+    await fixture.whenStable();
+    const button = root.querySelector<HTMLButtonElement>('header button.scheme-toggle')!;
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    // jsdom's scheme is light: the toggle offers dark.
+    expect(button.getAttribute('aria-label')).toBe('Switch to dark mode temporarily (not saved)');
     button.click();
     await fixture.whenStable();
-    expect(items().map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
-    items()[0]!.click();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    const api = TestBed.inject(PreferencesApi);
+    store.adopt(await api.patch({ theme: null }, (await api.load()).etag));
     await fixture.whenStable();
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(button.getAttribute('aria-label')).toBe('Switch to dark mode temporarily (not saved)');
   });
 
   it('R-UI-051 the top bar shows the uploaded avatar of the user, and the robot again after its removal, without a reload', async () => {
@@ -452,6 +490,86 @@ describe('App shell', () => {
     const menu = [...document.querySelectorAll('.menu [role="menuitem"]')].map((e) => e.textContent?.trim());
     expect(menu.some((t) => t?.startsWith('Language'))).toBe(true);
     expect(menu).not.toContain('Theme');
+    expect(menu).not.toContain('Profile and tokens');
+    expect(menu[0]).toBe('Settings');
+  });
+
+  it('R-UI-029 Settings of the user menu opens the user settings, whose side bar replaces the main one and marks the current category', async () => {
+    const { fixture, root } = await render();
+    root.querySelector<HTMLButtonElement>('header .user-button')!.click();
+    await fixture.whenStable();
+    const settings = [...document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')].find((e) => e.textContent?.trim() === 'Settings')!;
+    settings.click();
+    await settle(fixture);
+    expect(TestBed.inject(Router).url).toBe('/user-settings/profile');
+    const sidebar = root.querySelector('aside.sidebar')!;
+    expect([...sidebar.querySelectorAll('nav .context-title')].map((t) => t.textContent?.trim())).toEqual(['User settings']);
+    const entries = () => [...sidebar.querySelectorAll<HTMLAnchorElement>('nav a.nav-link')];
+    expect(entries().map((a) => a.querySelector('.nav-label')?.textContent?.trim())).toEqual(['Profile', 'Personal tokens', 'Preferences', 'Sessions', 'Usage']);
+    expect(entries().map((a) => a.getAttribute('href'))).toEqual([
+      '/user-settings/profile',
+      '/user-settings/tokens',
+      '/user-settings/preferences',
+      '/user-settings/sessions',
+      '/user-settings/usage',
+    ]);
+    // The main area's entries are gone while the area is open, as in the admin area.
+    expect(sidebar.textContent).not.toContain('Recently opened');
+    expect(sidebar.textContent).not.toContain('Guides');
+    const current = () => entries().filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.querySelector('.nav-label')?.textContent?.trim());
+    expect(current()).toEqual(['Profile']);
+    const crumbs = () => [...root.querySelectorAll('nav.breadcrumbs li')].map((li) => li.textContent?.trim());
+    expect(crumbs()).toEqual(['User settings', 'Profile']);
+    // The area's name is a name, not a link, as the admin area's.
+    expect(root.querySelector('nav.breadcrumbs li a')).toBeNull();
+    entries()[2]!.click();
+    await settle(fixture);
+    expect(TestBed.inject(Router).url).toBe('/user-settings/preferences');
+    expect(current()).toEqual(['Preferences']);
+    expect(crumbs()).toEqual(['User settings', 'Preferences']);
+    // The categories are the side bar's entries: no page of the area has a tab strip.
+    for (const path of ['profile', 'tokens', 'preferences', 'sessions', 'usage']) {
+      await TestBed.inject(Router).navigateByUrl(`/user-settings/${path}`);
+      await settle(fixture);
+      expect(root.querySelector('main .tab-nav, main [role="tablist"]')).toBeNull();
+      expect(current()).toHaveLength(1);
+    }
+    // The way back to the main area is the mark, as from the admin area.
+    expect(root.querySelector('header a.product')?.getAttribute('href')).toBe('/');
+  });
+
+  it('R-UI-029 every in-app way into the user settings reaches its page there: the pages of the search, the help topics and the usage guard', async () => {
+    const { fixture, root } = await render('/', (api) => (api.meResult = { capabilities: [] }));
+    const router = TestBed.inject(Router);
+    const targets = [
+      '/user-settings',
+      ...pages().filter((p) => p.route.startsWith('/user-settings')).map((p) => p.route),
+      ...HELP_TOPICS.filter(([route]) => route.startsWith('/user-settings/')).map(([route]) => route),
+    ];
+    expect(targets).toEqual(expect.arrayContaining(['/user-settings/profile', '/user-settings/tokens', '/user-settings/preferences', '/user-settings/sessions', '/user-settings/usage']));
+    const headings: Record<string, string> = {
+      '/user-settings/profile': 'Profile',
+      '/user-settings/tokens': 'Personal tokens',
+      '/user-settings/preferences': 'Preferences',
+      '/user-settings/sessions': 'Sessions',
+      '/user-settings/usage': 'Usage',
+    };
+    for (const target of targets) {
+      await router.navigateByUrl(target);
+      await settle(fixture);
+      const landed = target === '/user-settings' ? '/user-settings/profile' : target;
+      expect(router.url).toBe(landed);
+      expect(root.querySelector('main h1')?.textContent?.trim()).toBe(headings[landed]);
+      expect(root.querySelector('aside.sidebar a[aria-current="page"]')?.getAttribute('href')).toBe(landed);
+    }
+    // A caller without usage:read who opens the instance's usage is sent to their own (R-UI-185).
+    await router.navigateByUrl('/admin/usage');
+    await settle(fixture);
+    expect(router.url).toBe('/user-settings/usage');
+    // The old addresses are gone (pre-alpha: no redirects).
+    await router.navigateByUrl('/profile/tokens');
+    await settle(fixture);
+    expect(root.querySelector('main h1')?.textContent).toContain('Page not found');
   });
 
   it('R-UI-045 the Language item opens a submenu whose languages are menu items', async () => {

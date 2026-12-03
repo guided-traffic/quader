@@ -1,13 +1,12 @@
 <quader-page-header [heading]="heading" />
-<quader-profile-nav />
 
 @if (loadError(); as e) {
   <quader-error-notice [error]="e" (retry)="load()" />
 }
 
 <!-- One column like the user's page in the admin area: who you are as read-only fields at the top, then quiet sections
-     (Q-UI-333); the preferences are open, being what a user changes here. While nothing of the page is read yet, the page's load
-     stands in the middle of the content below the tabs (R-UI-252); an error stays above it while the page tries again. -->
+     (Q-UI-333). While nothing of the page is read yet, the page's load stands in the middle of the content (R-UI-252); an error stays
+     above it while the page tries again. -->
 @if (pageLoading()) {
   <quader-loading size="page" i18n="@@profile.loading">Loading your account.</quader-loading>
 } @else {
@@ -29,42 +28,9 @@
       </p>
     }
   </div>
-} @else if (loading()) {
-  <quader-loading i18n="@@profile.loading">Loading your account.</quader-loading>
 }
 
 <div class="settings">
-  <quader-disclosure
-    i18n-heading="@@profile.preferences"
-    heading="Preferences"
-    i18n-hint="@@profile.preferences-hint"
-    hint="Language, time format, theme and keyboard shortcuts, kept with your account."
-    [expanded]="true"
-  >
-    @if (prefError(); as e) {
-      <quader-error-notice [error]="e" (retry)="load()" />
-    }
-    @if (prefsLoaded()) {
-      <form class="form-grid" (submit)="savePreferences($event)">
-        <quader-select-field i18n-label="@@profile.pref.locale" label="Language" name="locale" [options]="localeOptions" [(value)]="locale" />
-        <quader-select-field
-          i18n-label="@@profile.pref.time-format"
-          label="Time format"
-          name="timeFormat"
-          [options]="timeFormatOptions()"
-          [(value)]="timeFormat"
-        />
-        <quader-select-field i18n-label="@@profile.pref.theme" label="Theme" name="theme" [options]="themeOptions" [(value)]="theme" />
-        <quader-checkbox [checked]="shortcuts()" (checkedChange)="shortcuts.set($event)">
-          <ng-container i18n="@@profile.pref.shortcuts">Keyboard shortcuts with a single key, such as / for the search</ng-container>
-        </quader-checkbox>
-        <div class="row-actions">
-          <button class="btn btn-confirm" type="submit" [disabled]="saving()" [quaderBusy]="saving()" i18n="@@profile.pref.save">Save preferences</button>
-        </div>
-      </form>
-    }
-  </quader-disclosure>
-
   @if (user(); as u) {
     <!-- Open when the last sign-in carried no usable group claim, so the notice is seen. -->
     <quader-disclosure

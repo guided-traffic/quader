@@ -60,13 +60,12 @@ export async function* loadingWalk(p: Page): AsyncGenerator<string> {
 
 const isSession = (url: URL): boolean => url.pathname === '/api/v1/auth/whoami';
 const isAccount = (url: URL): boolean => url.pathname === '/api/v1/users/me';
-const isPreferences = (url: URL): boolean => url.pathname === '/api/v1/users/me/preferences';
 
 /**
  * Where a load stands (R-UI-252), on the Profile page: the first screen while the session is read (the spinner of the first paint in the
  * middle of the window, no scrollbar), the page's first load (the spinner and its sentence in the middle of the content below the
- * page's title and tabs), and the page after a 503 of its account's read with its preferences still held: the error above, the page's
- * load below it. The render's check `loading-place` measures each; the calls are held or answered in the browser, nothing is written.
+ * page's title), and the page that reads its account again after a 503: the error above, the page's load below it. The render's check
+ * `loading-place` measures each; the calls are held or answered in the browser, nothing is written.
  */
 export async function* pageLoadWalk(p: Page): AsyncGenerator<string> {
   let release = await holdCalls(p, isSession);
@@ -75,15 +74,12 @@ export async function* pageLoadWalk(p: Page): AsyncGenerator<string> {
   yield 'boot';
   await release();
 
-  let releasePreferences = await holdCalls(p, isPreferences);
   release = await holdCalls(p, isAccount);
   await p.reload();
   await expect(p.locator('main quader-loading.quader-loading-page')).toBeVisible();
   yield 'page';
   await release();
-  await releasePreferences();
 
-  releasePreferences = await holdCalls(p, isPreferences);
   await p.route(isAccount, (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -94,10 +90,15 @@ export async function* pageLoadWalk(p: Page): AsyncGenerator<string> {
       : route.fallback(),
   );
   await p.reload();
-  await expect(p.locator('main [data-testid="error-notice"]')).toHaveCount(1);
+  const notice = p.locator('main [data-testid="error-notice"]');
+  await expect(notice).toHaveCount(1);
+  // The read again, held: the error stays above while the page's load stands below it.
+  release = await holdCalls(p, isAccount);
+  await notice.getByRole('button', { name: /^(Retry|Erneut versuchen)$/ }).click();
   await expect(p.locator('main quader-loading.quader-loading-page')).toBeVisible();
+  await expect(notice).toHaveCount(1);
   yield 'failed';
-  await releasePreferences();
+  await release();
   await p.unrouteAll({ behavior: 'ignoreErrors' });
 }
 

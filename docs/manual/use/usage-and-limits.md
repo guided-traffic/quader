@@ -13,7 +13,7 @@ is counted and shown and nothing is refused; your page then says "Limits are cou
 
 ## Your usage page
 
-**Profile and tokens › Usage**. The period buttons at the top change the tables **By repository** and **By credential**.
+User menu › **Settings** › **Usage**. The period buttons at the top change the tables **By repository** and **By credential**.
 
 ![The Usage page: the period buttons and your limits at the instance, each figure with a bar of what you used](../shots/usage-page.light.png)
 

@@ -177,6 +177,12 @@ describe('Breadcrumbs', () => {
   });
 
   it('R-UI-002 a trail of one step is left out because it repeats the page title', async () => {
-    expect(await trailAt('/profile')).toEqual([]);
+    expect(await trailAt('/guides')).toEqual([]);
+  });
+
+  it('R-UI-029 a page of the user settings reads the area, then the category; the area is a name without a link', async () => {
+    const trail = await trailAt('/user-settings/preferences');
+    expect(trail.map((c) => c.label)).toEqual(['User settings', 'Preferences']);
+    expect(trail[0]).toEqual(expect.objectContaining({ link: null }));
   });
 });

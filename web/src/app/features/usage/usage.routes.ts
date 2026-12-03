@@ -6,7 +6,7 @@ import { subjectTitle } from '../limits/callers';
 
 /**
  * Who reaches an overview (R-UI-183, R-LIM-029): `usage:read` everywhere, an Owner in its project. Everybody else is sent to their
- * own usage on the profile (R-UI-185); the API decides in any case.
+ * own usage in the user settings (R-UI-185); the API decides in any case.
  */
 export const usageGuard: CanActivateFn = async (route: ActivatedRouteSnapshot) => {
   const session = inject(SessionStore);
@@ -15,7 +15,7 @@ export const usageGuard: CanActivateFn = async (route: ActivatedRouteSnapshot) =
   const project = (route.paramMap.get('project') ?? route.parent?.paramMap.get('project')) || null;
   const scoped = route.data['scope'] === 'project';
   if (session.has('usage:read') || (scoped && session.isOwnerOf(project)) || session.state() === 'failed') return true;
-  return new RedirectCommand(router.parseUrl('/profile/usage'));
+  return new RedirectCommand(router.parseUrl('/user-settings/usage'));
 };
 
 /**

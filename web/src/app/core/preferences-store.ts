@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, LOCALE_ID, inject, signal } from '@angular/core';
+import { Injectable, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { LoadedPreferences, PreferencesApi } from '../api/preferences-api';
 import { BrowserNavigation } from './browser-navigation';
@@ -20,7 +20,8 @@ function asTheme(value: string | null): UiTheme | null {
 /**
  * UI preferences (R-API-021): language, theme, the form of a time (R-UI-250, handed to `TimeFormatStore`) and the shortcuts. The language build is chosen by the URL
  * (`/ui/{locale}/`, Q-UI-5), so switching stores the preference and reloads the same route under
- * the other locale. The theme is applied through `data-theme` on the root element.
+ * the other locale. The theme is applied through `data-theme` on the root element: the stored mode (the page Preferences of the user
+ * settings sets it), unless the top bar's toggle switched the current view, which stores nothing (the owner, 2026-12-03).
  */
 @Injectable({ providedIn: 'root' })
 export class PreferencesStore {
@@ -34,17 +35,28 @@ export class PreferencesStore {
   readonly locale: UiLocale = inject(LOCALE_ID).startsWith('de') ? 'de' : 'en';
 
   private readonly _theme = signal<UiTheme | null>(null);
+  /** The scheme the top bar's toggle switched the current view to; null while the stored mode shows. Never stored. */
+  private readonly _switched = signal<UiTheme | null>(null);
   private readonly _keyboardShortcuts = signal(true);
   private readonly again = new ReadAgain(() => this.load());
   private loaded: LoadedPreferences | null = null;
+  private readonly systemQuery = this.document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)') ?? null;
+  /** The scheme of the operating system, followed while it changes. */
+  private readonly systemScheme = signal<UiTheme>(this.systemQuery?.matches ? 'dark' : 'light');
 
-  /** The explicit theme choice, or null when the browser setting decides. */
+  /** The stored mode, or null when the operating system's scheme decides (System, the default). */
   readonly theme = this._theme.asReadonly();
+  /** The scheme the view shows now: the toggled one, else the stored mode, else the operating system's. */
+  readonly shownScheme = computed<UiTheme>(() => this._switched() ?? this._theme() ?? this.systemScheme());
   /**
    * Whether single-key shortcuts such as `/` for the search are on (R-API-021, Q-UI-401): on by default, until the stored
    * preferences say otherwise.
    */
   readonly keyboardShortcuts = this._keyboardShortcuts.asReadonly();
+
+  constructor() {
+    this.systemQuery?.addEventListener?.('change', (e) => this.systemScheme.set(e.matches ? 'dark' : 'light'));
+  }
 
   /** Reads the stored preferences once per sign-in and applies the theme. */
   async load(): Promise<void> {
@@ -65,12 +77,12 @@ export class PreferencesStore {
 
   // >>> M1 ui-b
   /**
-   * Takes over preferences that the profile screen saved with its own conflict handling: applies
-   * the theme, keeps the new ETag, and loads the other locale build when the stored language
-   * differs from the running one (Q-UI-5).
+   * Takes over preferences that the page Preferences saved with its own conflict handling: shows the saved mode (a toggle of the
+   * top bar ends), keeps the new ETag, and loads the other locale build when the stored language differs from the running one (Q-UI-5).
    */
   adopt(saved: LoadedPreferences): void {
     this.loaded = saved;
+    this._switched.set(null);
     this.applyTheme(asTheme(saved.preferences.theme));
     this.times.adoptOwn(saved.preferences.timeFormat);
     this._keyboardShortcuts.set(saved.preferences.keyboardShortcuts);
@@ -81,9 +93,13 @@ export class PreferencesStore {
   }
   // <<< M1 ui-b
 
-  async setTheme(theme: UiTheme | null): Promise<void> {
-    this.applyTheme(theme);
-    await this.store({ theme });
+  /**
+   * The top bar's toggle (the owner, 2026-12-03): the view switches between light and dark until the next load of the page; nothing is
+   * stored, so a reload or a new session shows the stored mode again.
+   */
+  toggleScheme(): void {
+    this._switched.set(this.shownScheme() === 'dark' ? 'light' : 'dark');
+    this.applyTheme(this._theme());
   }
 
   /** Stores the language and loads the same route in the other locale build. */
@@ -93,11 +109,13 @@ export class PreferencesStore {
     this.navigation.assign(`/ui/${locale}${this.router.url}`);
   }
 
+  /** Keeps the stored mode and sets the root's `data-theme` to what shows: the toggled scheme, else the stored mode, else none. */
   private applyTheme(theme: UiTheme | null): void {
     this._theme.set(theme);
+    const shown = this._switched() ?? theme;
     const root = this.document.documentElement;
-    if (theme === null) root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', theme);
+    if (shown === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', shown);
   }
 
   private async store(patch: Parameters<PreferencesApi['patch']>[0]): Promise<void> {

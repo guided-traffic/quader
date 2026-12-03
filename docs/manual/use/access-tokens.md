@@ -23,7 +23,7 @@ A token is 57 characters: the prefix, 43 random characters and a checksum that c
 
 ## Create a token
 
-1. User menu › **Profile and tokens** opens **Personal tokens**; select **Create token**.
+1. User menu › **Settings** › **Personal tokens**; select **Create token**.
 2. Fill in the form and select **Create token**. Quader may ask you to sign in again first; your entries stay.
 3. **Your new token** shows the value: **Copy** it to where your tool reads it, then **I have copied it**.
 

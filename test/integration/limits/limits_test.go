@@ -225,7 +225,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 		if p := strings.Join(a.Header.Values("RateLimit-Policy"), ", "); !strings.Contains(p, `"cached-hour";q=`) || !strings.Contains(p, `qu="content-bytes"`) {
 			t.Fatalf("RateLimit-Policy %q", p)
 		}
-		if d, _ := a.JSON(t)["detail"].(string); !strings.HasSuffix(d, "Your limits: http://"+testenv.DefaultHost+"/ui/profile/usage") {
+		if d, _ := a.JSON(t)["detail"].(string); !strings.HasSuffix(d, "Your limits: http://"+testenv.DefaultHost+"/ui/user-settings/usage") {
 			t.Fatalf("detail %q", d)
 		}
 	})

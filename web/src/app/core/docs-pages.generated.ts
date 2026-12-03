@@ -19,7 +19,8 @@ export interface DocPages {
     | 'the-screen'
     | 'when-your-session-ends'
     | 'your-avatar'
-    | 'your-preferences';
+    | 'your-preferences'
+    | 'your-settings';
   'get-started/search':
     | 'for-administrators'
     | 'open-the-field'

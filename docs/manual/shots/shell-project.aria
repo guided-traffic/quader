@@ -9,7 +9,7 @@
     - 'button "Filter: All"'
   - link "Documentation (opens in a new tab)":
     - /url: /docs/use/repositories
-  - button "Theme"
+  - button "Switch to dark mode temporarily (not saved)"
   - button "sam User menu"
 - complementary:
   - button "Internal Web frontend Switch project":

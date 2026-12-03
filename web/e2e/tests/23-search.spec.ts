@@ -178,7 +178,7 @@ test('R-UI-096 R-UI-099 the administrator gets the Admin area group last; only p
 test('R-UI-095 / focuses the field while the preference is on; Ctrl+K always', async ({ page }) => {
   await signInWithKeycloak(page, 'bob', bobPassword);
   const preference = async (on: boolean) => {
-    await page.goto('/ui/en/profile');
+    await page.goto('/ui/en/user-settings/preferences');
     const box = page.getByRole('checkbox', { name: /Keyboard shortcuts with a single key/ });
     if ((await box.isChecked()) !== on) await box.click();
     await page.getByRole('button', { name: 'Save preferences' }).click();

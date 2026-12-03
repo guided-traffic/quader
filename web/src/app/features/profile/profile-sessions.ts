@@ -8,7 +8,6 @@ import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PageHeader } from '../../shared/ui/page-header';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
-import { ProfileNav } from './profile-nav';
 import { Busy } from '../../shared/ui/busy';
 
 /**
@@ -18,7 +17,7 @@ import { Busy } from '../../shared/ui/busy';
  */
 @Component({
   selector: 'quader-profile-sessions',
-  imports: [Busy, TimePipe, DataTable, ErrorNotice, PageHeader, ProfileNav],
+  imports: [Busy, TimePipe, DataTable, ErrorNotice, PageHeader],
   template: `
     <quader-page-header [heading]="heading">
       @if (others() > 0) {
@@ -27,7 +26,6 @@ import { Busy } from '../../shared/ui/busy';
         </button>
       }
     </quader-page-header>
-    <quader-profile-nav />
 
     @if (error(); as e) {
       <quader-error-notice [error]="e" (retry)="load()" />

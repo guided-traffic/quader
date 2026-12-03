@@ -20,7 +20,7 @@ func TestR_BAS_099_ALimitsRefusalOfABastionForwardNamesNoPlaceAndNoPage(t *testi
 		place: Place{Kind: PlaceInstance}, retry: time.Minute, signed: true, baseURL: "https://packages.example.com",
 	}
 	own := base.err()
-	if own.Extensions["place"] == nil || !strings.Contains(own.Detail, "Your limits: https://packages.example.com/ui/profile/usage") {
+	if own.Extensions["place"] == nil || !strings.Contains(own.Detail, "Your limits: https://packages.example.com/ui/user-settings/usage") {
 		t.Fatalf("the refusal of an own caller: %+v", own)
 	}
 	fwd := base

@@ -16,6 +16,8 @@ import { SessionApi } from '../../api/session-api';
 import { buttonByText, renderScreen, settle, text, typeInto, browserStorage, storedText, sleep } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { Profile } from './profile';
+import { Preferences } from './preferences';
+import { PreferencesStore } from '../../core/preferences-store';
 import { timeFormat } from '../../shared/time-format';
 import { ProfileSessions } from './profile-sessions';
 import { ProfileTokens } from './profile-tokens';
@@ -54,25 +56,21 @@ describe('Profile (R-UI-029)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-UI-029 the profile is one column: identity as read-only fields, then quiet sections, Preferences open and Groups open only with a claim notice', async () => {
+  it('R-UI-029 the profile is one column: identity as read-only fields, then quiet sections, Groups open only with a claim notice', async () => {
     const { root } = await renderScreen(Profile);
     expect(root.querySelector('section.card, dl.facts')).toBeNull();
     const sections = [...root.querySelectorAll('quader-disclosure')].map((d) => ({
       heading: d.querySelector('.heading')?.textContent?.replace('chevron_right', '').trim(),
       open: d.querySelector('.toggle')?.getAttribute('aria-expanded'),
     }));
+    // The preferences are a page of their own in the user settings.
     expect(sections).toEqual([
-      { heading: 'Preferences', open: 'true' },
       { heading: 'Groups', open: 'false' },
       { heading: 'System roles', open: 'false' },
     ]);
+    expect(root.querySelector('select, form')).toBeNull();
+    expect(root.querySelector('.tab-nav')).toBeNull();
     expect(root.querySelector<HTMLInputElement>('input[name="username"]')?.readOnly).toBe(true);
-  });
-
-  it('R-UI-085 the Language, Time format and Theme selects of Preferences take one field width, whatever their options say', async () => {
-    const { root } = await renderScreen(Profile);
-    const widths = [...root.querySelectorAll('quader-select-field select')].map((s) => [...s.classList].filter((c) => c.startsWith('field-w-')));
-    expect(widths).toEqual([['field-w-name'], ['field-w-name'], ['field-w-name']]);
   });
 
   it('R-AUTH-008 a missing group claim is a status notice that names the provider and the reason', async () => {
@@ -93,21 +91,81 @@ describe('Profile (R-UI-029)', () => {
     expect(root.querySelector('p[role="status"]')).toBeNull();
   });
 
-  it('R-API-012 saves the preferences with the loaded ETag', async () => {
-    const { fixture, root, get } = await renderScreen(Profile);
-    typeInto(root, 'Theme', 'dark');
+  it('R-UI-252 while nothing of the page is read, the whole page loads in its middle, and no section stands beside it', async () => {
+    const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
+    const { root } = await renderScreen(Profile, {
+      loading: true,
+      setup: (get) => {
+        (get(IdentityApi) as FakeIdentityApi).me = never;
+      },
+    });
+    const loading = root.querySelector('quader-loading');
+    expect(loading?.classList).toContain('quader-loading-page');
+    expect(text(loading!)).toBe('Loading your account.');
+    expect(root.querySelector('quader-disclosure')).toBeNull();
+  });
+});
+
+describe('Preferences (R-UI-029, R-API-021)', () => {
+  beforeEach(() => {
+    browserStorage.clear('local');
+    browserStorage.clear('session');
+  });
+  afterEach(() => document.documentElement.removeAttribute('data-theme'));
+
+  const modes = (root: HTMLElement): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('[data-testid="preferences-mode"] button')];
+  const mode = (root: HTMLElement, name: string): HTMLButtonElement => modes(root).find((b) => b.textContent?.includes(name))!;
+  const words = (b: HTMLElement): string => {
+    const copy = b.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+    return copy.textContent?.trim() ?? '';
+  };
+
+  it('R-UI-029 the mode is three buttons Light, Dark and System under Mode, System pressed by default', async () => {
+    const { root } = await renderScreen(Preferences);
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Preferences');
+    const group = root.querySelector<HTMLElement>('[data-testid="preferences-mode"]')!;
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.classList).toContain('segmented');
+    expect(root.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe('Mode');
+    expect(modes(root).map(words)).toEqual(['Light', 'Dark', 'System']);
+    expect(modes(root).map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(root.querySelector('.tab-nav')).toBeNull();
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-085 the Language and Time format selects take one field width, whatever their options say', async () => {
+    const { root } = await renderScreen(Preferences);
+    const widths = [...root.querySelectorAll('quader-select-field select')].map((s) => [...s.classList].filter((c) => c.startsWith('field-w-')));
+    expect(widths).toEqual([['field-w-name'], ['field-w-name']]);
+  });
+
+  it('R-API-012 saves the mode with the loaded ETag, and the view shows it at once, also after a toggle of the top bar', async () => {
+    const { fixture, root, get } = await renderScreen(Preferences);
+    // The top bar's toggle switched the view to dark for now (R-UI-002).
+    get(PreferencesStore).toggleScheme();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    mode(root, 'Light').click();
+    await settle(fixture);
+    expect(modes(root).map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+    // Nothing is stored before Save preferences.
+    const prefs = get(PreferencesApi) as FakePreferencesApi;
+    expect(prefs.stored.revision).toBe(1);
+    buttonByText(root, 'Save preferences').click();
+    await settle(fixture);
+    expect(prefs.stored.theme).toBe('light');
+    expect(prefs.stored.revision).toBe(2);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    mode(root, 'System').click();
     await settle(fixture);
     buttonByText(root, 'Save preferences').click();
     await settle(fixture);
-    const prefs = get(PreferencesApi) as FakePreferencesApi;
-    expect(prefs.stored.theme).toBe('dark');
-    expect(prefs.stored.revision).toBe(2);
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    document.documentElement.removeAttribute('data-theme');
+    expect(prefs.stored.theme).toBeNull();
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
   it('R-UI-250 the time format is a preference: saved with the account, in force at once, and reset to the installation default', async () => {
-    const { fixture, root, get } = await renderScreen(Profile);
+    const { fixture, root, get } = await renderScreen(Preferences);
     const prefs = get(PreferencesApi) as FakePreferencesApi;
     const select = root.querySelector<HTMLSelectElement>('select[name="timeFormat"]')!;
     // The installation's default first, then every form with today's time as its example.
@@ -120,8 +178,6 @@ describe('Profile (R-UI-029)', () => {
     await settle(fixture);
     expect(prefs.stored.timeFormat).toBe('iso');
     expect(timeFormat()).toBe('iso');
-    // The page's own times follow at once.
-    expect(root.querySelector<HTMLInputElement>('input[name="lastLogin"]')!.value).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
     typeInto(root, 'Time format', '');
     await settle(fixture);
     buttonByText(root, 'Save preferences').click();
@@ -130,27 +186,26 @@ describe('Profile (R-UI-029)', () => {
     expect(timeFormat()).toBe('dmy-weekday');
   });
 
-  it('R-UI-252 while nothing of the page is read, the whole page loads in its middle, and no section stands beside it', async () => {
+  it('R-UI-252 while the preferences are read, the page loads in its middle', async () => {
     const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
-    const { root } = await renderScreen(Profile, {
+    const { root } = await renderScreen(Preferences, {
       loading: true,
       setup: (get) => {
-        (get(IdentityApi) as FakeIdentityApi).me = never;
         (get(PreferencesApi) as FakePreferencesApi).load = never;
       },
     });
     const loading = root.querySelector('quader-loading');
     expect(loading?.classList).toContain('quader-loading-page');
-    expect(text(loading!)).toBe('Loading your account.');
-    expect(root.querySelector('quader-disclosure')).toBeNull();
+    expect(text(loading!)).toBe('Loading your preferences.');
+    expect(root.querySelector('form')).toBeNull();
   });
 
   it('R-UI-042 a 412 on the preferences opens the conflict dialog and Overwrite stores mine', async () => {
-    const { fixture, root, get } = await renderScreen(Profile);
+    const { fixture, root, get } = await renderScreen(Preferences);
     const prefs = get(PreferencesApi) as FakePreferencesApi;
     // Someone else saved in between.
     await prefs.patch({ keyboardShortcuts: true }, '"1"');
-    typeInto(root, 'Theme', 'light');
+    mode(root, 'Light').click();
     await settle(fixture);
     buttonByText(root, 'Save preferences').click();
     await settle(fixture);
@@ -161,7 +216,6 @@ describe('Profile (R-UI-029)', () => {
     await sleep(fixture, 300);
     expect(prefs.stored.theme).toBe('light');
     expect(prefs.stored.revision).toBe(3);
-    document.documentElement.removeAttribute('data-theme');
   });
 });
 

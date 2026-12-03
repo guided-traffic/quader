@@ -53,16 +53,16 @@
       }
       <!-- The downloads from upstreams, for a holder of content:metadata-read (R-UI-210); the button renders nothing for anyone else. -->
       <quader-upstream-downloads-button />
+      <!-- A toggle between light and dark for the current view only (the owner, 2026-12-03): it stores nothing, a reload shows the mode
+           saved under Settings › Preferences again. Its name says where it switches to, and that only for now. -->
       <button
         type="button"
-        class="btn btn-icon topbar-icon"
-        [cdkMenuTriggerFor]="themeMenu"
-        i18n-aria-label="@@shell.theme"
-        aria-label="Theme"
-        i18n-title="@@shell.theme"
-        title="Theme"
+        class="btn btn-icon topbar-icon scheme-toggle"
+        [attr.aria-label]="schemeToggle().label"
+        [attr.title]="schemeToggle().label"
+        (click)="preferences.toggleScheme()"
       >
-        <span class="material-icons" aria-hidden="true">contrast</span>
+        <span class="material-icons" aria-hidden="true">{{ schemeToggle().icon }}</span>
       </button>
 
       @switch (session.state()) {
@@ -91,8 +91,9 @@
   <div class="menu" cdkMenu>
     <p class="menu-heading" translate="no">{{ session.whoami()?.principal?.name }}</p>
     <!-- Buttons, not links: a CDK menu item handles Enter itself and would keep a link from navigating. -->
-    <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="go('/profile/tokens')" i18n="@@shell.menu.profile">
-      Profile and tokens
+    <!-- The user settings area (the owner, 2026-12-03): its own side bar with a page per category. -->
+    <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="go(userSettings)" i18n="@@shell.menu.settings">
+      Settings
     </button>
     <!-- >>> M2 ui-packages -->
     <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="go('/guides')" i18n="@@shell.menu.guides">
@@ -121,24 +122,6 @@
   <div class="menu" cdkMenu>
     <button type="button" class="menu-item" cdkMenuItem lang="en" (cdkMenuItemTriggered)="setLocale('en')">English</button>
     <button type="button" class="menu-item" cdkMenuItem lang="de" (cdkMenuItemTriggered)="setLocale('de')">Deutsch</button>
-  </div>
-</ng-template>
-
-<!-- The three choices of R-API-021 as radio items; the checked one is the current choice. -->
-<ng-template #themeMenu>
-  <div class="menu theme-menu" cdkMenu>
-    @for (t of themes; track t.value) {
-      <button
-        type="button"
-        class="menu-item"
-        cdkMenuItemRadio
-        [cdkMenuItemChecked]="preferences.theme() === t.value"
-        (cdkMenuItemTriggered)="setTheme(t.value)"
-      >
-        <span class="material-icons" aria-hidden="true">{{ preferences.theme() === t.value ? 'check' : t.icon }}</span>
-        <span>{{ t.label }}</span>
-      </button>
-    }
   </div>
 </ng-template>
 

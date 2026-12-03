@@ -101,7 +101,7 @@
     <unit id="shell.documentation">
       <notes>
         <note category="location">src/app/app.html:49,50</note>
-        <note category="location">src/app/features/search/search-model.ts:122</note>
+        <note category="location">src/app/features/search/search-model.ts:123</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -116,15 +116,6 @@
       </notes>
       <segment>
         <source>(opens in a new tab)</source>
-      </segment>
-    </unit>
-    <unit id="shell.theme">
-      <notes>
-        <note category="location">src/app/app.html:62</note>
-        <note category="location">src/app/app.html:64,65</note>
-      </notes>
-      <segment>
-        <source>Theme</source>
       </segment>
     </unit>
     <unit id="shell.signing-out">
@@ -151,17 +142,17 @@
         <source>Sign in</source>
       </segment>
     </unit>
-    <unit id="shell.menu.profile">
+    <unit id="shell.menu.settings">
       <notes>
-        <note category="location">src/app/app.html:95,97</note>
+        <note category="location">src/app/app.html:96,98</note>
       </notes>
       <segment>
-        <source> Profile and tokens </source>
+        <source> Settings </source>
       </segment>
     </unit>
     <unit id="shell.menu.guides">
       <notes>
-        <note category="location">src/app/app.html:99,101</note>
+        <note category="location">src/app/app.html:100,102</note>
       </notes>
       <segment>
         <source> Guides </source>
@@ -169,7 +160,7 @@
     </unit>
     <unit id="shell.menu.language">
       <notes>
-        <note category="location">src/app/app.html:110,111</note>
+        <note category="location">src/app/app.html:111,112</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -177,7 +168,7 @@
     </unit>
     <unit id="shell.menu.sign-out">
       <notes>
-        <note category="location">src/app/app.html:115,118</note>
+        <note category="location">src/app/app.html:116,119</note>
       </notes>
       <segment>
         <source> Sign out </source>
@@ -185,7 +176,7 @@
     </unit>
     <unit id="shell.close-nav">
       <notes>
-        <note category="location">src/app/app.html:155,158</note>
+        <note category="location">src/app/app.html:138,141</note>
       </notes>
       <segment>
         <source>Close navigation</source>
@@ -193,7 +184,7 @@
     </unit>
     <unit id="shell.nav">
       <notes>
-        <note category="location">src/app/app.html:171,172</note>
+        <note category="location">src/app/app.html:154,155</note>
       </notes>
       <segment>
         <source>Main navigation</source>
@@ -201,7 +192,7 @@
     </unit>
     <unit id="nav.recent">
       <notes>
-        <note category="location">src/app/app.html:246,247</note>
+        <note category="location">src/app/app.html:229,230</note>
       </notes>
       <segment>
         <source>Recently opened</source>
@@ -209,7 +200,7 @@
     </unit>
     <unit id="shell.collapse">
       <notes>
-        <note category="location">src/app/app.html:277,279</note>
+        <note category="location">src/app/app.html:260,262</note>
       </notes>
       <segment>
         <source>Collapse sidebar</source>
@@ -217,7 +208,7 @@
     </unit>
     <unit id="shell.breadcrumbs">
       <notes>
-        <note category="location">src/app/app.html:288,290</note>
+        <note category="location">src/app/app.html:271,273</note>
       </notes>
       <segment>
         <source>Breadcrumb</source>
@@ -225,8 +216,8 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:310,312</note>
-        <note category="location">src/app/app.html:317,318</note>
+        <note category="location">src/app/app.html:293,295</note>
+        <note category="location">src/app/app.html:300,301</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
@@ -235,7 +226,7 @@
     <unit id="nav.context.admin">
       <notes>
         <note category="location">src/app/app.routes.ts:12</note>
-        <note category="location">src/app/core/navigation.ts:128</note>
+        <note category="location">src/app/core/navigation.ts:150</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -244,15 +235,24 @@
     <unit id="nav.section.security-audit">
       <notes>
         <note category="location">src/app/app.routes.ts:13</note>
-        <note category="location">src/app/core/navigation.ts:96</note>
+        <note category="location">src/app/core/navigation.ts:100</note>
       </notes>
       <segment>
         <source>Security audit</source>
       </segment>
     </unit>
+    <unit id="nav.context.user-settings">
+      <notes>
+        <note category="location">src/app/app.routes.ts:14</note>
+        <note category="location">src/app/core/navigation.ts:134</note>
+      </notes>
+      <segment>
+        <source>User settings</source>
+      </segment>
+    </unit>
     <unit id="route.login.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:24</note>
+        <note category="location">src/app/app.routes.ts:25</note>
       </notes>
       <segment>
         <source>Sign in</source>
@@ -260,7 +260,7 @@
     </unit>
     <unit id="route.logged-out.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:34</note>
+        <note category="location">src/app/app.routes.ts:35</note>
       </notes>
       <segment>
         <source>Signed out</source>
@@ -268,7 +268,7 @@
     </unit>
     <unit id="legal.imprint">
       <notes>
-        <note category="location">src/app/app.routes.ts:44</note>
+        <note category="location">src/app/app.routes.ts:45</note>
         <note category="location">src/app/features/legal/legal-page.ts:62</note>
         <note category="location">src/app/shared/legal-bar.ts:54,56</note>
         <note category="location">src/app/shared/legal-bar.ts:161</note>
@@ -279,7 +279,7 @@
     </unit>
     <unit id="legal.privacy">
       <notes>
-        <note category="location">src/app/app.routes.ts:52</note>
+        <note category="location">src/app/app.routes.ts:53</note>
         <note category="location">src/app/features/legal/legal-page.ts:63</note>
         <note category="location">src/app/shared/legal-bar.ts:66,68</note>
         <note category="location">src/app/shared/legal-bar.ts:161</note>
@@ -290,7 +290,7 @@
     </unit>
     <unit id="route.projects.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:66</note>
+        <note category="location">src/app/app.routes.ts:67</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:20</note>
       </notes>
       <segment>
@@ -299,7 +299,7 @@
     </unit>
     <unit id="route.repositories.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:74</note>
+        <note category="location">src/app/app.routes.ts:75</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:35</note>
         <note category="location">src/app/features/repositories/repositories.routes.ts:34</note>
         <note category="location">src/app/features/repositories/repositories.routes.ts:47</note>
@@ -310,8 +310,8 @@
     </unit>
     <unit id="search.results.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:86</note>
         <note category="location">src/app/app.routes.ts:87</note>
+        <note category="location">src/app/app.routes.ts:88</note>
         <note category="location">src/app/features/search/search-results.ts:346</note>
       </notes>
       <segment>
@@ -320,26 +320,17 @@
     </unit>
     <unit id="nav.guides">
       <notes>
-        <note category="location">src/app/app.routes.ts:93</note>
-        <note category="location">src/app/core/navigation.ts:88</note>
+        <note category="location">src/app/app.routes.ts:94</note>
+        <note category="location">src/app/core/navigation.ts:92</note>
         <note category="location">src/app/features/search/search-model.ts:111</note>
       </notes>
       <segment>
         <source>Guides</source>
       </segment>
     </unit>
-    <unit id="route.profile.title">
-      <notes>
-        <note category="location">src/app/app.routes.ts:108</note>
-        <note category="location">src/app/features/profile/profile.routes.ts:7</note>
-      </notes>
-      <segment>
-        <source>Profile</source>
-      </segment>
-    </unit>
     <unit id="route.dashboard.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:119</note>
+        <note category="location">src/app/app.routes.ts:121</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -347,7 +338,7 @@
     </unit>
     <unit id="wellknown.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:125</note>
+        <note category="location">src/app/app.routes.ts:127</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:246</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
@@ -357,7 +348,7 @@
     </unit>
     <unit id="route.users.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:130</note>
+        <note category="location">src/app/app.routes.ts:132</note>
         <note category="location">src/app/features/users/users.routes.ts:7</note>
       </notes>
       <segment>
@@ -366,7 +357,7 @@
     </unit>
     <unit id="route.groups.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:135</note>
+        <note category="location">src/app/app.routes.ts:137</note>
         <note category="location">src/app/features/groups/groups.routes.ts:7</note>
       </notes>
       <segment>
@@ -375,7 +366,7 @@
     </unit>
     <unit id="route.service-accounts.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:140</note>
+        <note category="location">src/app/app.routes.ts:142</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:59</note>
         <note category="location">src/app/features/projects/project-list-pages.ts:41</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:7</note>
@@ -387,7 +378,7 @@
     </unit>
     <unit id="route.permissions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:148</note>
+        <note category="location">src/app/app.routes.ts:150</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:7</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:29</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:54</note>
@@ -399,7 +390,7 @@
     </unit>
     <unit id="route.roles.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:154</note>
+        <note category="location">src/app/app.routes.ts:156</note>
         <note category="location">src/app/features/roles/roles.routes.ts:7</note>
       </notes>
       <segment>
@@ -408,7 +399,7 @@
     </unit>
     <unit id="route.tokens.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:159</note>
+        <note category="location">src/app/app.routes.ts:161</note>
         <note category="location">src/app/features/tokens/tokens.routes.ts:7</note>
       </notes>
       <segment>
@@ -417,7 +408,7 @@
     </unit>
     <unit id="usage.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:167</note>
+        <note category="location">src/app/app.routes.ts:169</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
         <note category="location">src/app/features/usage/usage-overview.ts:160</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
@@ -429,7 +420,7 @@
     </unit>
     <unit id="limits.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:173</note>
+        <note category="location">src/app/app.routes.ts:175</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:27</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:34</note>
         <note category="location">src/app/features/limits/limits-frame.ts:23,24</note>
@@ -441,7 +432,7 @@
     </unit>
     <unit id="route.ci.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:180</note>
+        <note category="location">src/app/app.routes.ts:182</note>
         <note category="location">src/app/features/ci/ci.routes.ts:13</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:73</note>
       </notes>
@@ -451,7 +442,7 @@
     </unit>
     <unit id="route.bastions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:187</note>
+        <note category="location">src/app/app.routes.ts:189</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:9</note>
       </notes>
       <segment>
@@ -460,7 +451,7 @@
     </unit>
     <unit id="route.endpoints.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:193</note>
+        <note category="location">src/app/app.routes.ts:195</note>
         <note category="location">src/app/features/endpoints/endpoints.routes.ts:8</note>
       </notes>
       <segment>
@@ -469,7 +460,7 @@
     </unit>
     <unit id="route.audit.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:199</note>
+        <note category="location">src/app/app.routes.ts:201</note>
         <note category="location">src/app/features/audit/audit.routes.ts:7</note>
       </notes>
       <segment>
@@ -478,7 +469,7 @@
     </unit>
     <unit id="route.vulnerabilities.sources.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:205</note>
+        <note category="location">src/app/app.routes.ts:207</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -486,7 +477,7 @@
     </unit>
     <unit id="route.system.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:211</note>
+        <note category="location">src/app/app.routes.ts:213</note>
         <note category="location">src/app/features/system/system.routes.ts:15</note>
       </notes>
       <segment>
@@ -495,7 +486,7 @@
     </unit>
     <unit id="nav.settings">
       <notes>
-        <note category="location">src/app/app.routes.ts:216</note>
+        <note category="location">src/app/app.routes.ts:218</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -503,34 +494,26 @@
     </unit>
     <unit id="route.notfound.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:226</note>
+        <note category="location">src/app/app.routes.ts:228</note>
       </notes>
       <segment>
         <source>Page not found</source>
       </segment>
     </unit>
-    <unit id="shell.theme.system">
+    <unit id="shell.scheme.to-light">
       <notes>
-        <note category="location">src/app/app.ts:191</note>
+        <note category="location">src/app/app.ts:194</note>
       </notes>
       <segment>
-        <source>Follow the system</source>
+        <source>Switch to light mode temporarily (not saved)</source>
       </segment>
     </unit>
-    <unit id="shell.theme.light">
+    <unit id="shell.scheme.to-dark">
       <notes>
-        <note category="location">src/app/app.ts:192</note>
+        <note category="location">src/app/app.ts:195</note>
       </notes>
       <segment>
-        <source>Light</source>
-      </segment>
-    </unit>
-    <unit id="shell.theme.dark">
-      <notes>
-        <note category="location">src/app/app.ts:193</note>
-      </notes>
-      <segment>
-        <source>Dark</source>
+        <source>Switch to dark mode temporarily (not saved)</source>
       </segment>
     </unit>
     <unit id="format.name.generic">
@@ -1721,7 +1704,7 @@
     <unit id="limits.notice.blocked">
       <notes>
         <note category="location">src/app/core/http/problem-messages-limits.ts:79</note>
-        <note category="location">src/app/features/usage/profile-usage.ts:173</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:171</note>
       </notes>
       <segment>
         <source>Downloads are paused for you until <ph id="0" equiv="time" disp="time"/> after too many refused requests.</source>
@@ -2533,7 +2516,7 @@
     </unit>
     <unit id="nav.context.home">
       <notes>
-        <note category="location">src/app/core/navigation.ts:83</note>
+        <note category="location">src/app/core/navigation.ts:87</note>
       </notes>
       <segment>
         <source>Your work</source>
@@ -2541,7 +2524,7 @@
     </unit>
     <unit id="nav.projects">
       <notes>
-        <note category="location">src/app/core/navigation.ts:85</note>
+        <note category="location">src/app/core/navigation.ts:89</note>
         <note category="location">src/app/features/search/search-model.ts:108</note>
       </notes>
       <segment>
@@ -2550,8 +2533,8 @@
     </unit>
     <unit id="nav.repositories">
       <notes>
-        <note category="location">src/app/core/navigation.ts:87</note>
-        <note category="location">src/app/core/navigation.ts:253</note>
+        <note category="location">src/app/core/navigation.ts:91</note>
+        <note category="location">src/app/core/navigation.ts:275</note>
         <note category="location">src/app/features/search/search-model.ts:110</note>
       </notes>
       <segment>
@@ -2560,7 +2543,7 @@
     </unit>
     <unit id="nav.security-dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:102</note>
+        <note category="location">src/app/core/navigation.ts:106</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -2568,7 +2551,7 @@
     </unit>
     <unit id="nav.security-malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:109</note>
+        <note category="location">src/app/core/navigation.ts:113</note>
       </notes>
       <segment>
         <source>Malware</source>
@@ -2576,15 +2559,55 @@
     </unit>
     <unit id="nav.security-signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:116</note>
+        <note category="location">src/app/core/navigation.ts:120</note>
       </notes>
       <segment>
         <source>Signatures</source>
       </segment>
     </unit>
+    <unit id="nav.user-settings.profile">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:136</note>
+      </notes>
+      <segment>
+        <source>Profile</source>
+      </segment>
+    </unit>
+    <unit id="nav.user-settings.tokens">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:137</note>
+      </notes>
+      <segment>
+        <source>Personal tokens</source>
+      </segment>
+    </unit>
+    <unit id="nav.user-settings.preferences">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:138</note>
+      </notes>
+      <segment>
+        <source>Preferences</source>
+      </segment>
+    </unit>
+    <unit id="nav.user-settings.sessions">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:139</note>
+      </notes>
+      <segment>
+        <source>Sessions</source>
+      </segment>
+    </unit>
+    <unit id="nav.user-settings.usage">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:140</note>
+      </notes>
+      <segment>
+        <source>Usage</source>
+      </segment>
+    </unit>
     <unit id="nav.dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:130</note>
+        <note category="location">src/app/core/navigation.ts:152</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -2592,7 +2615,7 @@
     </unit>
     <unit id="nav.upstream">
       <notes>
-        <note category="location">src/app/core/navigation.ts:132</note>
+        <note category="location">src/app/core/navigation.ts:154</note>
       </notes>
       <segment>
         <source>Upstream registries</source>
@@ -2600,7 +2623,7 @@
     </unit>
     <unit id="nav.endpoints">
       <notes>
-        <note category="location">src/app/core/navigation.ts:133</note>
+        <note category="location">src/app/core/navigation.ts:155</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -2608,7 +2631,7 @@
     </unit>
     <unit id="nav.bastions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:135</note>
+        <note category="location">src/app/core/navigation.ts:157</note>
       </notes>
       <segment>
         <source>Bastions</source>
@@ -2616,7 +2639,7 @@
     </unit>
     <unit id="nav.section.identity">
       <notes>
-        <note category="location">src/app/core/navigation.ts:141</note>
+        <note category="location">src/app/core/navigation.ts:163</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -2624,7 +2647,7 @@
     </unit>
     <unit id="nav.users">
       <notes>
-        <note category="location">src/app/core/navigation.ts:143</note>
+        <note category="location">src/app/core/navigation.ts:165</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -2632,7 +2655,7 @@
     </unit>
     <unit id="nav.groups">
       <notes>
-        <note category="location">src/app/core/navigation.ts:144</note>
+        <note category="location">src/app/core/navigation.ts:166</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -2640,8 +2663,8 @@
     </unit>
     <unit id="nav.service-accounts">
       <notes>
-        <note category="location">src/app/core/navigation.ts:145</note>
-        <note category="location">src/app/core/navigation.ts:242</note>
+        <note category="location">src/app/core/navigation.ts:167</note>
+        <note category="location">src/app/core/navigation.ts:264</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -2649,7 +2672,7 @@
     </unit>
     <unit id="nav.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:146</note>
+        <note category="location">src/app/core/navigation.ts:168</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -2657,8 +2680,8 @@
     </unit>
     <unit id="nav.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:149</note>
-        <note category="location">src/app/core/navigation.ts:246</note>
+        <note category="location">src/app/core/navigation.ts:171</note>
+        <note category="location">src/app/core/navigation.ts:268</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -2666,7 +2689,7 @@
     </unit>
     <unit id="nav.limits">
       <notes>
-        <note category="location">src/app/core/navigation.ts:150</note>
+        <note category="location">src/app/core/navigation.ts:172</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -2674,8 +2697,8 @@
     </unit>
     <unit id="nav.ci">
       <notes>
-        <note category="location">src/app/core/navigation.ts:153</note>
-        <note category="location">src/app/core/navigation.ts:249</note>
+        <note category="location">src/app/core/navigation.ts:175</note>
+        <note category="location">src/app/core/navigation.ts:271</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -2683,7 +2706,7 @@
     </unit>
     <unit id="nav.section.access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:161</note>
+        <note category="location">src/app/core/navigation.ts:183</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -2691,8 +2714,8 @@
     </unit>
     <unit id="nav.permissions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:163</note>
-        <note category="location">src/app/core/navigation.ts:239</note>
+        <note category="location">src/app/core/navigation.ts:185</note>
+        <note category="location">src/app/core/navigation.ts:261</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -2700,7 +2723,7 @@
     </unit>
     <unit id="nav.roles">
       <notes>
-        <note category="location">src/app/core/navigation.ts:164</note>
+        <note category="location">src/app/core/navigation.ts:186</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -2708,7 +2731,7 @@
     </unit>
     <unit id="nav.section.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:171</note>
+        <note category="location">src/app/core/navigation.ts:193</note>
       </notes>
       <segment>
         <source>System</source>
@@ -2716,7 +2739,7 @@
     </unit>
     <unit id="nav.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:173</note>
+        <note category="location">src/app/core/navigation.ts:195</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -2724,7 +2747,7 @@
     </unit>
     <unit id="nav.audit">
       <notes>
-        <note category="location">src/app/core/navigation.ts:174</note>
+        <note category="location">src/app/core/navigation.ts:196</note>
       </notes>
       <segment>
         <source>Audit log</source>
@@ -2732,7 +2755,7 @@
     </unit>
     <unit id="nav.advisory-sources">
       <notes>
-        <note category="location">src/app/core/navigation.ts:176</note>
+        <note category="location">src/app/core/navigation.ts:198</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -2740,7 +2763,7 @@
     </unit>
     <unit id="nav.section.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:185</note>
+        <note category="location">src/app/core/navigation.ts:207</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -2748,7 +2771,7 @@
     </unit>
     <unit id="nav.settings.general">
       <notes>
-        <note category="location">src/app/core/navigation.ts:187</note>
+        <note category="location">src/app/core/navigation.ts:209</note>
       </notes>
       <segment>
         <source>General</source>
@@ -2756,7 +2779,7 @@
     </unit>
     <unit id="nav.settings.auth">
       <notes>
-        <note category="location">src/app/core/navigation.ts:188</note>
+        <note category="location">src/app/core/navigation.ts:210</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -2764,7 +2787,7 @@
     </unit>
     <unit id="nav.settings.malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:194</note>
+        <note category="location">src/app/core/navigation.ts:216</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -2772,7 +2795,7 @@
     </unit>
     <unit id="nav.settings.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:204</note>
+        <note category="location">src/app/core/navigation.ts:226</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -2780,7 +2803,7 @@
     </unit>
     <unit id="nav.settings.signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:208</note>
+        <note category="location">src/app/core/navigation.ts:230</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -2788,7 +2811,7 @@
     </unit>
     <unit id="nav.settings.storage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:211</note>
+        <note category="location">src/app/core/navigation.ts:233</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -2796,7 +2819,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:237</note>
+        <note category="location">src/app/core/navigation.ts:259</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -2804,7 +2827,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:255</note>
+        <note category="location">src/app/core/navigation.ts:277</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -2813,7 +2836,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:261</note>
+        <note category="location">src/app/core/navigation.ts:283</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -2821,7 +2844,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:270</note>
+        <note category="location">src/app/core/navigation.ts:292</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -2829,7 +2852,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:276</note>
+        <note category="location">src/app/core/navigation.ts:298</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -19698,6 +19721,122 @@
         <source>The server is busy processing other images. Try again in a moment.</source>
       </segment>
     </unit>
+    <unit id="profile.pref.mode">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:44,45</note>
+        <note category="location">src/app/features/profile/preferences.ts:197</note>
+      </notes>
+      <segment>
+        <source>Mode</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.locale">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:54</note>
+        <note category="location">src/app/features/profile/preferences.ts:193</note>
+      </notes>
+      <segment>
+        <source>Language</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.time-format">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:57,59</note>
+        <note category="location">src/app/features/profile/preferences.ts:199</note>
+      </notes>
+      <segment>
+        <source>Time format</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.shortcuts">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:63,64</note>
+        <note category="location">src/app/features/profile/preferences.ts:203</note>
+      </notes>
+      <segment>
+        <source>Keyboard shortcuts with a single key, such as / for the search</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.save">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:66,68</note>
+      </notes>
+      <segment>
+        <source>Save preferences</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.loading">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:70,73</note>
+      </notes>
+      <segment>
+        <source>Loading your preferences.</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.heading">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:87</note>
+      </notes>
+      <segment>
+        <source>Preferences</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.description">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:88</note>
+      </notes>
+      <segment>
+        <source>How Quader looks and reads for you, kept with your account in every browser.</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.mode.light">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:106</note>
+      </notes>
+      <segment>
+        <source>Light</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.mode.dark">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:107</note>
+      </notes>
+      <segment>
+        <source>Dark</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.mode.system">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:108</note>
+      </notes>
+      <segment>
+        <source>System</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.locale.browser">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:111</note>
+      </notes>
+      <segment>
+        <source>Follow the browser</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.time-format.installation">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:124</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="example" disp="formatTime(now, { format: this.times.installation() })"/> — Installation default</source>
+      </segment>
+    </unit>
+    <unit id="profile.pref.saved">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:183</note>
+      </notes>
+      <segment>
+        <source>Preferences saved.</source>
+      </segment>
+    </unit>
     <unit id="avatar.heading">
       <notes>
         <note category="location">src/app/features/profile/profile-avatar.html:3,4</note>
@@ -19778,49 +19917,9 @@
         <source>Avatar removed.</source>
       </segment>
     </unit>
-    <unit id="profile.nav">
-      <notes>
-        <note category="location">src/app/features/profile/profile-nav.ts:10,11</note>
-      </notes>
-      <segment>
-        <source>Profile pages</source>
-      </segment>
-    </unit>
-    <unit id="profile.nav.profile">
-      <notes>
-        <note category="location">src/app/features/profile/profile-nav.ts:11,12</note>
-      </notes>
-      <segment>
-        <source>Profile</source>
-      </segment>
-    </unit>
-    <unit id="profile.nav.tokens">
-      <notes>
-        <note category="location">src/app/features/profile/profile-nav.ts:12,13</note>
-      </notes>
-      <segment>
-        <source>Personal tokens</source>
-      </segment>
-    </unit>
-    <unit id="profile.nav.sessions">
-      <notes>
-        <note category="location">src/app/features/profile/profile-nav.ts:13,14</note>
-      </notes>
-      <segment>
-        <source>Sessions</source>
-      </segment>
-    </unit>
-    <unit id="profile.nav.usage">
-      <notes>
-        <note category="location">src/app/features/profile/profile-nav.ts:14,17</note>
-      </notes>
-      <segment>
-        <source>Usage</source>
-      </segment>
-    </unit>
     <unit id="profile.sessions.end-others">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:26,29</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:25,28</note>
       </notes>
       <segment>
         <source> End all other sessions </source>
@@ -19828,7 +19927,7 @@
     </unit>
     <unit id="sessions.loading">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:38</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:36</note>
       </notes>
       <segment>
         <source>Loading the sessions.</source>
@@ -19836,7 +19935,7 @@
     </unit>
     <unit id="profile.sessions.this">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:44,45</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:42,43</note>
       </notes>
       <segment>
         <source>This session</source>
@@ -19844,7 +19943,7 @@
     </unit>
     <unit id="profile.sessions.end">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:54,55</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:52,53</note>
       </notes>
       <segment>
         <source>End</source>
@@ -19852,7 +19951,7 @@
     </unit>
     <unit id="profile.sessions.caption">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:84</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:82</note>
       </notes>
       <segment>
         <source>Your browser sessions</source>
@@ -19860,7 +19959,7 @@
     </unit>
     <unit id="profile.sessions.created">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:86</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:84</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -19868,7 +19967,7 @@
     </unit>
     <unit id="profile.sessions.last-seen">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:87</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:85</note>
       </notes>
       <segment>
         <source>Last seen</source>
@@ -19876,7 +19975,7 @@
     </unit>
     <unit id="profile.sessions.address">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:88</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:86</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -19884,7 +19983,7 @@
     </unit>
     <unit id="profile.sessions.agent">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:91</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:89</note>
       </notes>
       <segment>
         <source>Browser</source>
@@ -19892,7 +19991,7 @@
     </unit>
     <unit id="profile.sessions.method">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:92</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:90</note>
       </notes>
       <segment>
         <source>Sign-in</source>
@@ -19900,7 +19999,7 @@
     </unit>
     <unit id="profile.sessions.actions">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:93</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:91</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -19908,7 +20007,7 @@
     </unit>
     <unit id="profile.sessions.heading">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:95</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:93</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -19916,7 +20015,7 @@
     </unit>
     <unit id="profile.sessions.ended">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:125</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:123</note>
       </notes>
       <segment>
         <source>Session ended.</source>
@@ -19924,7 +20023,7 @@
     </unit>
     <unit id="profile.sessions.end-others-title">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:131</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:129</note>
       </notes>
       <segment>
         <source>End all other sessions?</source>
@@ -19932,7 +20031,7 @@
     </unit>
     <unit id="profile.sessions.end-others-text">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:132</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:130</note>
       </notes>
       <segment>
         <source>Every other browser is signed out at once. This session stays.</source>
@@ -19940,7 +20039,7 @@
     </unit>
     <unit id="profile.sessions.end-others-confirm">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:133</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:131</note>
       </notes>
       <segment>
         <source>End other sessions</source>
@@ -19948,7 +20047,7 @@
     </unit>
     <unit id="profile.sessions.ended-others">
       <notes>
-        <note category="location">src/app/features/profile/profile-sessions.ts:138</note>
+        <note category="location">src/app/features/profile/profile-sessions.ts:136</note>
       </notes>
       <segment>
         <source>Other sessions ended.</source>
@@ -19956,7 +20055,7 @@
     </unit>
     <unit id="tokens.create">
       <notes>
-        <note category="location">src/app/features/profile/profile-tokens.ts:16,18</note>
+        <note category="location">src/app/features/profile/profile-tokens.ts:15,17</note>
         <note category="location">src/app/features/tokens/token-manager.ts:86,88</note>
       </notes>
       <segment>
@@ -19965,7 +20064,7 @@
     </unit>
     <unit id="profile.tokens.heading">
       <notes>
-        <note category="location">src/app/features/profile/profile-tokens.ts:26</note>
+        <note category="location">src/app/features/profile/profile-tokens.ts:24</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -19973,7 +20072,7 @@
     </unit>
     <unit id="profile.tokens.description">
       <notes>
-        <note category="location">src/app/features/profile/profile-tokens.ts:27</note>
+        <note category="location">src/app/features/profile/profile-tokens.ts:25</note>
       </notes>
       <segment>
         <source>A personal token lets a tool such as npm act as you; give each tool its own token.</source>
@@ -19981,8 +20080,7 @@
     </unit>
     <unit id="profile.loading">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:12,14</note>
-        <note category="location">src/app/features/profile/profile.html:33,36</note>
+        <note category="location">src/app/features/profile/profile.html:11,13</note>
       </notes>
       <segment>
         <source>Loading your account.</source>
@@ -19990,7 +20088,7 @@
     </unit>
     <unit id="profile.username">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:19</note>
+        <note category="location">src/app/features/profile/profile.html:18</note>
       </notes>
       <segment>
         <source>User name</source>
@@ -19998,7 +20096,7 @@
     </unit>
     <unit id="profile.display-name">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:20</note>
+        <note category="location">src/app/features/profile/profile.html:19</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -20006,7 +20104,7 @@
     </unit>
     <unit id="profile.email">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:23</note>
+        <note category="location">src/app/features/profile/profile.html:22</note>
       </notes>
       <segment>
         <source>Email</source>
@@ -20014,7 +20112,7 @@
     </unit>
     <unit id="profile.last-login">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:24</note>
+        <note category="location">src/app/features/profile/profile.html:23</note>
       </notes>
       <segment>
         <source>Last sign-in</source>
@@ -20022,75 +20120,15 @@
     </unit>
     <unit id="profile.identity-note">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:28,32</note>
+        <note category="location">src/app/features/profile/profile.html:27,32</note>
       </notes>
       <segment>
         <source> Your name and email come from the identity provider and are replaced at every sign-in. </source>
       </segment>
     </unit>
-    <unit id="profile.preferences">
-      <notes>
-        <note category="location">src/app/features/profile/profile.html:39,40</note>
-      </notes>
-      <segment>
-        <source>Preferences</source>
-      </segment>
-    </unit>
-    <unit id="profile.preferences-hint">
-      <notes>
-        <note category="location">src/app/features/profile/profile.html:41,44</note>
-      </notes>
-      <segment>
-        <source>Language, time format, theme and keyboard shortcuts, kept with your account.</source>
-      </segment>
-    </unit>
-    <unit id="profile.pref.locale">
-      <notes>
-        <note category="location">src/app/features/profile/profile.html:49</note>
-        <note category="location">src/app/features/profile/profile.ts:184</note>
-      </notes>
-      <segment>
-        <source>Language</source>
-      </segment>
-    </unit>
-    <unit id="profile.pref.time-format">
-      <notes>
-        <note category="location">src/app/features/profile/profile.html:52,54</note>
-        <note category="location">src/app/features/profile/profile.ts:190</note>
-      </notes>
-      <segment>
-        <source>Time format</source>
-      </segment>
-    </unit>
-    <unit id="profile.pref.theme">
-      <notes>
-        <note category="location">src/app/features/profile/profile.html:57</note>
-        <note category="location">src/app/features/profile/profile.ts:188</note>
-      </notes>
-      <segment>
-        <source>Theme</source>
-      </segment>
-    </unit>
-    <unit id="profile.pref.shortcuts">
-      <notes>
-        <note category="location">src/app/features/profile/profile.html:59,60</note>
-        <note category="location">src/app/features/profile/profile.ts:194</note>
-      </notes>
-      <segment>
-        <source>Keyboard shortcuts with a single key, such as / for the search</source>
-      </segment>
-    </unit>
-    <unit id="profile.pref.save">
-      <notes>
-        <note category="location">src/app/features/profile/profile.html:62,64</note>
-      </notes>
-      <segment>
-        <source>Save preferences</source>
-      </segment>
-    </unit>
     <unit id="profile.groups">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:73</note>
+        <note category="location">src/app/features/profile/profile.html:39</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -20098,7 +20136,7 @@
     </unit>
     <unit id="profile.groups-hint">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:74,75</note>
+        <note category="location">src/app/features/profile/profile.html:40,41</note>
       </notes>
       <segment>
         <source>Your group memberships and where each comes from.</source>
@@ -20106,7 +20144,7 @@
     </unit>
     <unit id="profile.claim.absent">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:83,84</note>
+        <note category="location">src/app/features/profile/profile.html:49,50</note>
       </notes>
       <segment>
         <source> Your last sign-in through <ph id="0" equiv="INTERPOLATION" disp="{{ missing.provider }}"/> carried no group claim, so the groups synchronized from it may be missing. Ask an administrator to check the group mapping of that identity provider. </source>
@@ -20114,7 +20152,7 @@
     </unit>
     <unit id="profile.claim.wrong-type">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:88,89</note>
+        <note category="location">src/app/features/profile/profile.html:54,55</note>
       </notes>
       <segment>
         <source> Your last sign-in through <ph id="0" equiv="INTERPOLATION" disp="{{ missing.provider }}"/> carried a group claim of the wrong type, so the groups synchronized from it may be missing. Ask an administrator to check the group mapping of that identity provider. </source>
@@ -20122,7 +20160,7 @@
     </unit>
     <unit id="profile.claim.overage">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:93,94</note>
+        <note category="location">src/app/features/profile/profile.html:59,60</note>
       </notes>
       <segment>
         <source> Your last sign-in through <ph id="0" equiv="INTERPOLATION" disp="{{ missing.provider }}"/> carried too many groups to fit in the token, so the groups synchronized from it may be missing. Ask an administrator to check the group mapping of that identity provider. </source>
@@ -20130,7 +20168,7 @@
     </unit>
     <unit id="profile.no-groups">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:100,102</note>
+        <note category="location">src/app/features/profile/profile.html:66,68</note>
       </notes>
       <segment>
         <source>You are not a member of any group.</source>
@@ -20138,7 +20176,7 @@
     </unit>
     <unit id="profile.groups-caption">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:103,105</note>
+        <note category="location">src/app/features/profile/profile.html:69,71</note>
       </notes>
       <segment>
         <source>Your groups and where each membership comes from</source>
@@ -20146,7 +20184,7 @@
     </unit>
     <unit id="profile.group">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:106,107</note>
+        <note category="location">src/app/features/profile/profile.html:72,73</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -20154,7 +20192,7 @@
     </unit>
     <unit id="profile.source">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:107,109</note>
+        <note category="location">src/app/features/profile/profile.html:73,75</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -20162,7 +20200,7 @@
     </unit>
     <unit id="profile.roles">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:121</note>
+        <note category="location">src/app/features/profile/profile.html:87</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -20170,7 +20208,7 @@
     </unit>
     <unit id="profile.roles-hint">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:121,122</note>
+        <note category="location">src/app/features/profile/profile.html:87,88</note>
       </notes>
       <segment>
         <source>The system roles you hold.</source>
@@ -20178,91 +20216,59 @@
     </unit>
     <unit id="profile.no-roles">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:123,125</note>
+        <note category="location">src/app/features/profile/profile.html:89,91</note>
       </notes>
       <segment>
         <source>You hold no system role.</source>
       </segment>
     </unit>
-    <unit id="route.profile.tokens.title">
-      <notes>
-        <note category="location">src/app/features/profile/profile.routes.ts:12</note>
-      </notes>
-      <segment>
-        <source>Personal tokens</source>
-      </segment>
-    </unit>
-    <unit id="profile.usage.heading">
-      <notes>
-        <note category="location">src/app/features/profile/profile.routes.ts:17</note>
-        <note category="location">src/app/features/usage/profile-usage.ts:36</note>
-      </notes>
-      <segment>
-        <source>Usage</source>
-      </segment>
-    </unit>
-    <unit id="route.profile.sessions.title">
-      <notes>
-        <note category="location">src/app/features/profile/profile.routes.ts:22</note>
-      </notes>
-      <segment>
-        <source>Sessions</source>
-      </segment>
-    </unit>
     <unit id="profile.heading">
       <notes>
-        <note category="location">src/app/features/profile/profile.ts:56</note>
+        <note category="location">src/app/features/profile/profile.ts:45</note>
       </notes>
       <segment>
         <source>Profile</source>
       </segment>
     </unit>
-    <unit id="profile.pref.locale.browser">
+    <unit id="route.profile.title">
       <notes>
-        <note category="location">src/app/features/profile/profile.ts:86</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:11</note>
       </notes>
       <segment>
-        <source>Follow the browser</source>
+        <source>Profile</source>
       </segment>
     </unit>
-    <unit id="profile.pref.time-format.installation">
+    <unit id="route.profile.tokens.title">
       <notes>
-        <note category="location">src/app/features/profile/profile.ts:99</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:16</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="example" disp="formatTime(now, { format: this.times.installation() })"/> — Installation default</source>
+        <source>Personal tokens</source>
       </segment>
     </unit>
-    <unit id="profile.pref.theme.system">
+    <unit id="route.profile.preferences.title">
       <notes>
-        <note category="location">src/app/features/profile/profile.ts:105</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:21</note>
       </notes>
       <segment>
-        <source>Follow the system</source>
+        <source>Preferences</source>
       </segment>
     </unit>
-    <unit id="profile.pref.theme.light">
+    <unit id="route.profile.sessions.title">
       <notes>
-        <note category="location">src/app/features/profile/profile.ts:106</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:26</note>
       </notes>
       <segment>
-        <source>Light</source>
+        <source>Sessions</source>
       </segment>
     </unit>
-    <unit id="profile.pref.theme.dark">
+    <unit id="profile.usage.heading">
       <notes>
-        <note category="location">src/app/features/profile/profile.ts:107</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:31</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:35</note>
       </notes>
       <segment>
-        <source>Dark</source>
-      </segment>
-    </unit>
-    <unit id="profile.pref.saved">
-      <notes>
-        <note category="location">src/app/features/profile/profile.ts:176</note>
-      </notes>
-      <segment>
-        <source>Preferences saved.</source>
+        <source>Usage</source>
       </segment>
     </unit>
     <unit id="route.vulnerabilities.title">
@@ -34203,9 +34209,17 @@
         <source>Personal tokens</source>
       </segment>
     </unit>
-    <unit id="search.place.sessions">
+    <unit id="search.place.preferences">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:121</note>
+      </notes>
+      <segment>
+        <source>Preferences</source>
+      </segment>
+    </unit>
+    <unit id="search.place.sessions">
+      <notes>
+        <note category="location">src/app/features/search/search-model.ts:122</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -34213,7 +34227,7 @@
     </unit>
     <unit id="search.group.places">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:228</note>
+        <note category="location">src/app/features/search/search-model.ts:229</note>
       </notes>
       <segment>
         <source>Places</source>
@@ -34221,7 +34235,7 @@
     </unit>
     <unit id="search.group.frequent-repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:229</note>
+        <note category="location">src/app/features/search/search-model.ts:230</note>
       </notes>
       <segment>
         <source>Frequently visited repositories</source>
@@ -34229,7 +34243,7 @@
     </unit>
     <unit id="search.group.frequent-projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:230</note>
+        <note category="location">src/app/features/search/search-model.ts:231</note>
       </notes>
       <segment>
         <source>Frequently visited projects</source>
@@ -34237,7 +34251,7 @@
     </unit>
     <unit id="search.group.admin-area">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:231</note>
+        <note category="location">src/app/features/search/search-model.ts:232</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -34245,7 +34259,7 @@
     </unit>
     <unit id="search.group.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:232</note>
+        <note category="location">src/app/features/search/search-model.ts:233</note>
         <note category="location">src/app/features/search/search-results.ts:348</note>
       </notes>
       <segment>
@@ -34254,7 +34268,7 @@
     </unit>
     <unit id="search.group.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:233</note>
+        <note category="location">src/app/features/search/search-model.ts:234</note>
         <note category="location">src/app/features/search/search-results.ts:349</note>
       </notes>
       <segment>
@@ -34263,7 +34277,7 @@
     </unit>
     <unit id="search.group.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:234</note>
+        <note category="location">src/app/features/search/search-model.ts:235</note>
         <note category="location">src/app/features/search/search-results.ts:350</note>
       </notes>
       <segment>
@@ -34272,7 +34286,7 @@
     </unit>
     <unit id="search.group.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:235</note>
+        <note category="location">src/app/features/search/search-model.ts:236</note>
         <note category="location">src/app/features/search/search-results.ts:351</note>
       </notes>
       <segment>
@@ -34281,7 +34295,7 @@
     </unit>
     <unit id="search.group.pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:236</note>
+        <note category="location">src/app/features/search/search-model.ts:237</note>
       </notes>
       <segment>
         <source>Pages</source>
@@ -34289,7 +34303,7 @@
     </unit>
     <unit id="search.group.admin-pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:237</note>
+        <note category="location">src/app/features/search/search-model.ts:238</note>
       </notes>
       <segment>
         <source>Admin pages</source>
@@ -34297,7 +34311,7 @@
     </unit>
     <unit id="search.group.users">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:238</note>
+        <note category="location">src/app/features/search/search-model.ts:239</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -34305,7 +34319,7 @@
     </unit>
     <unit id="search.group.groups">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:239</note>
+        <note category="location">src/app/features/search/search-model.ts:240</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -34313,7 +34327,7 @@
     </unit>
     <unit id="search.more.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:247</note>
+        <note category="location">src/app/features/search/search-model.ts:248</note>
       </notes>
       <segment>
         <source>All repositories for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -34321,7 +34335,7 @@
     </unit>
     <unit id="search.more.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:249</note>
+        <note category="location">src/app/features/search/search-model.ts:250</note>
       </notes>
       <segment>
         <source>All packages for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -34329,7 +34343,7 @@
     </unit>
     <unit id="search.more.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:251</note>
+        <note category="location">src/app/features/search/search-model.ts:252</note>
       </notes>
       <segment>
         <source>All documentation for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -34337,7 +34351,7 @@
     </unit>
     <unit id="search.more.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:252</note>
+        <note category="location">src/app/features/search/search-model.ts:253</note>
       </notes>
       <segment>
         <source>All projects for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -48517,7 +48531,7 @@
     </unit>
     <unit id="profile.usage.description">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:36</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:35</note>
       </notes>
       <segment>
         <source>What you downloaded, and the limits that apply to you.</source>
@@ -48525,7 +48539,7 @@
     </unit>
     <unit id="usage.period">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:38</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:37</note>
         <note category="location">src/app/features/usage/usage-detail.ts:71</note>
         <note category="location">src/app/features/usage/usage-overview.html:3</note>
       </notes>
@@ -48535,7 +48549,7 @@
     </unit>
     <unit id="profile.usage.audit">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:55,57</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:53,55</note>
       </notes>
       <segment>
         <source>Limits are counted, not applied yet.</source>
@@ -48543,7 +48557,7 @@
     </unit>
     <unit id="profile.usage.empty">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:58,61</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:56,59</note>
       </notes>
       <segment>
         <source>You have not downloaded anything in the last 24 hours.</source>
@@ -48551,7 +48565,7 @@
     </unit>
     <unit id="profile.usage.limits">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:62,63</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:60,61</note>
       </notes>
       <segment>
         <source>Your limits</source>
@@ -48559,7 +48573,7 @@
     </unit>
     <unit id="usage.by-place">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:70,71</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:68,69</note>
         <note category="location">src/app/features/usage/usage-detail.ts:102,103</note>
       </notes>
       <segment>
@@ -48568,7 +48582,7 @@
     </unit>
     <unit id="usage.by-repository">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:82,83</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:80,81</note>
         <note category="location">src/app/features/usage/usage-detail.ts:112,113</note>
         <note category="location">src/app/features/usage/usage-tables.ts:26,27</note>
       </notes>
@@ -48578,7 +48592,7 @@
     </unit>
     <unit id="usage.by-credential">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:87,88</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:85,86</note>
         <note category="location">src/app/features/usage/usage-detail.ts:119,120</note>
         <note category="location">src/app/features/usage/usage-tables.ts:86,87</note>
       </notes>
@@ -48588,7 +48602,7 @@
     </unit>
     <unit id="usage.loading">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:91,93</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:89,91</note>
         <note category="location">src/app/features/usage/usage-detail.ts:124,126</note>
         <note category="location">src/app/features/usage/usage-overview.html:80,81</note>
       </notes>
@@ -48598,7 +48612,7 @@
     </unit>
     <unit id="usage.empty">
       <notes>
-        <note category="location">src/app/features/usage/profile-usage.ts:134</note>
+        <note category="location">src/app/features/usage/profile-usage.ts:132</note>
         <note category="location">src/app/features/usage/usage-detail.ts:202</note>
         <note category="location">src/app/features/usage/usage-overview.ts:215</note>
       </notes>
@@ -65445,6 +65459,15 @@
         <source>Projects</source>
       </segment>
     </unit>
+    <unit id="shell.theme">
+      <notes>
+        <note category="location">src/bastion/app.ts:74</note>
+        <note category="location">src/bastion/app.ts:76,77</note>
+      </notes>
+      <segment>
+        <source>Theme</source>
+      </segment>
+    </unit>
     <unit id="bastion.stale">
       <notes>
         <note category="location">src/bastion/app.ts:105,106</note>
@@ -65491,6 +65514,30 @@
       </notes>
       <segment>
         <source>As of</source>
+      </segment>
+    </unit>
+    <unit id="shell.theme.system">
+      <notes>
+        <note category="location">src/bastion/app.ts:251</note>
+      </notes>
+      <segment>
+        <source>Follow the system</source>
+      </segment>
+    </unit>
+    <unit id="shell.theme.light">
+      <notes>
+        <note category="location">src/bastion/app.ts:252</note>
+      </notes>
+      <segment>
+        <source>Light</source>
+      </segment>
+    </unit>
+    <unit id="shell.theme.dark">
+      <notes>
+        <note category="location">src/bastion/app.ts:253</note>
+      </notes>
+      <segment>
+        <source>Dark</source>
       </segment>
     </unit>
     <unit id="bastion.files.sentence">

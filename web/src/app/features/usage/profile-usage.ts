@@ -7,7 +7,6 @@ import { ApiError } from '../../api/problem';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { PageHeader } from '../../shared/ui/page-header';
-import { ProfileNav } from '../profile/profile-nav';
 import { LimitExplain } from './limit-explain';
 import { UsageBudgets } from './usage-budgets';
 import { blockedUntil } from './usage-detail';
@@ -23,7 +22,7 @@ export function nothingInDay(d: UsageDetail): boolean {
 }
 
 /**
- * The profile's tab **Usage** (R-UI-185, Q-UI-735): every signed-in user's own limits per budget key ("Your limits come from …"),
+ * The user settings' page **Usage** (R-UI-185, Q-UI-735): every signed-in user's own limits per budget key ("Your limits come from …"),
  * which limit applies in a repository it can read, what it took through each Bastion where one counted it (R-UI-242), the last
  * 24 hours, by repository and by credential. A block is shown without an action; in Audit a line says that limits are counted, not
  * applied yet.
@@ -31,7 +30,7 @@ export function nothingInDay(d: UsageDetail): boolean {
 @Component({
   selector: 'quader-profile-usage',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Loading, ErrorNotice, LimitExplain, PageHeader, ProfileNav, UsageBudgets, UsageByCredentialTable, UsageByRepositoryTable, UsageHistory, UsagePlaces],
+  imports: [Loading, ErrorNotice, LimitExplain, PageHeader, UsageBudgets, UsageByCredentialTable, UsageByRepositoryTable, UsageHistory, UsagePlaces],
   template: `
     <quader-page-header heading="Usage" i18n-heading="@@profile.usage.heading" description="What you downloaded, and the limits that apply to you." i18n-description="@@profile.usage.description">
       <div actions class="period segmented" role="group" i18n-aria-label="@@usage.period" aria-label="Period">
@@ -40,7 +39,6 @@ export function nothingInDay(d: UsageDetail): boolean {
         }
       </div>
     </quader-page-header>
-    <quader-profile-nav />
 
     @if (failure(); as e) {
       <quader-error-notice [error]="e" (retry)="load()" />

@@ -1,6 +1,6 @@
 # Sign in and find your way
 
-Sign in through your organization's identity provider, find your way around the screen and set your language, theme and time format.
+Sign in through your organization's identity provider, find your way around the screen and set your mode, language and time format.
 
 ## Sign in
 
@@ -46,7 +46,7 @@ The page **Sign-in failed** names a reason; **Start the sign-in again** returns 
 ### Sign out
 
 User menu › **Sign out** ends this session in every tab; depending on the installation also at your identity provider. Your other
-browsers stay signed in: **Profile and tokens › Sessions › End all other sessions** ends them.
+browsers stay signed in: **Settings › Sessions › End all other sessions** ends them.
 
 ## The screen
 
@@ -54,9 +54,10 @@ browsers stay signed in: **Profile and tokens › Sessions › End all other ses
 
 | Part | What it holds |
 |---|---|
-| Top bar | The menu button, **Quader** (back to your projects), the [search](search.md), **Admin** for administrators, **Documentation** (the page for the screen you are on), **Theme**, the user menu (**Profile and tokens**, **Guides**, **Language**, **Sign out**) |
+| Top bar | The menu button, **Quader** (back to your projects), the [search](search.md), **Admin** for administrators, **Documentation** (the page for the screen you are on), the light and dark toggle, the user menu (**Settings**, **Guides**, **Language**, **Sign out**) |
 | Side bar in a project | The project switcher, **Repositories**, **Packages**, **Vulnerabilities**; for members above Reader also **Access** and **Settings** |
 | Side bar elsewhere | **Your work**: **Projects**, **Repositories** of every project, **Guides**, **Recently opened** (your last five repositories in this browser); auditors and administrators also **Security audit** |
+| Side bar in your settings | **User settings**: **Profile**, **Personal tokens**, **Preferences**, **Sessions**, **Usage**; **Quader** in the top bar leads back |
 | Breadcrumbs | Where you are, each step a link back: **Projects › web › Repositories › npm-internal** |
 
 The start page lists your projects, then those whose level admits you; with exactly one project it opens that one. A screen you may
@@ -68,19 +69,23 @@ remembers both, and the folded groups, in this browser.
 You never reload a page: a screen that shows what changes on the server reads it again while you look at it, keeps your open rows and
 your typing, and catches up when you return to its tab. A form someone else saved meanwhile shows both versions when you save.
 
+## Your settings
+
+User menu › **Settings** opens your user settings, a page per entry of their side bar.
+
 ## Your preferences
 
-**Profile and tokens › Profile**, section **Preferences**, then **Save preferences**. They follow your account to every browser.
+**Settings › Preferences**, then **Save preferences**. They follow your account to every browser.
 
 | Preference | Choices |
 |---|---|
+| **Mode** | **Light**, **Dark** or **System** (the default: your operating system's scheme). The top bar's toggle switches the view for now and saves nothing; a reload shows your saved mode |
 | **Language** | English or Deutsch; also in the user menu. It stands in the address (`/ui/en/`, `/ui/de/`); without one, Quader uses your saved choice, else your browser's |
 | **Time format** | **With the weekday** (`26.11.2026 21:39:22 (Thu.)`, the default unless your administrator chose another), **Without the weekday**, **ISO 8601**, **British**, **American**, **Your language's own**, **Installation default**. Times stand in your browser's time zone |
-| **Theme** | **Follow the system**, **Light** or **Dark**; also in the top bar |
 | **Keyboard shortcuts with a single key** | On by default; `/` opens the search |
 
 ## Your avatar
 
-Until you upload a picture, Quader shows a robot generated for you. **Profile and tokens › Profile › Public avatar › Choose file…**
+Until you upload a picture, Quader shows a robot generated for you. **Settings › Profile › Public avatar › Choose file…**
 takes a PNG, JPEG or WebP image of at most 1 MiB and at least 32 by 32 pixels, not animated. Quader keeps a centred square of 256 by
 256 pixels and nothing else of the file. **Remove avatar** brings the robot back; an administrator can remove a picture too.

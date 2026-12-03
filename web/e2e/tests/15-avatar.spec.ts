@@ -19,7 +19,7 @@ test('R-UI-051 R-API-055 a user uploads an avatar, sees it in the top bar, and r
   });
   const topBar = page.locator('header .user-button .avatar img');
 
-  await page.goto('/ui/en/profile');
+  await page.goto('/ui/en/user-settings/profile');
   await expect(page.getByRole('heading', { name: 'Public avatar', level: 2 })).toBeVisible();
   await expect(topBar).toHaveAttribute('src', /^data:image\/svg\+xml/);
   await expect(page.getByRole('button', { name: 'Remove avatar' })).toHaveCount(0);

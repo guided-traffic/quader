@@ -2,12 +2,12 @@ import { request } from '@playwright/test';
 import { alicePassword, expect, expectAccessible, signInWithKeycloak, signOut, test } from '../support';
 
 // R-UI-047 journey "token create and revoke" (R-UI-029, R-AUTH-029, R-AUTH-031, R-AUTH-042, E1.11): alice creates a
-// personal token on the profile screen, sees its value once, uses it, revokes it, and the revocation holds on every
+// personal token in the user settings, sees its value once, uses it, revokes it, and the revocation holds on every
 // replica within the bound of R-AUTH-042.
 
 test('R-UI-029 a personal token is shown once, works, and stops working when it is revoked', async ({ page, baseURL, replicas }) => {
   await signInWithKeycloak(page, 'alice', alicePassword);
-  await page.goto('/ui/en/profile/tokens');
+  await page.goto('/ui/en/user-settings/tokens');
   await expect(page.getByRole('heading', { name: 'Personal tokens', level: 1 })).toBeVisible();
   await expectAccessible(page, 'personal tokens, empty');
 

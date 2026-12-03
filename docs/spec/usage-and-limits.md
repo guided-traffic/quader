@@ -1030,7 +1030,7 @@ codes:
 - **Body.** On the management API's shape (`/files/`, generic): `application/problem+json` (R-API-009) with `code`, a `detail` in
   plain words that names the figure, the limit and the wait ("The download limit of 300 GB per hour is used up. Try again in 14
   minutes."), and the extension members `figure` (the API name), `limit` (the value), `windowSeconds`, `place` (`instance`,
-  `project`, `repository`) and `retryAfterSeconds`. For a signed-in caller `detail` ends with "Your limits: <base URL>/ui/profile/usage".
+  `project`, `repository`) and `retryAfterSeconds`. For a signed-in caller `detail` ends with "Your limits: <base URL>/ui/user-settings/usage".
   A ceiling's refusal names the class ("all anonymous callers of this repository"). A refusal that answers a recognized forward of a
   Bastion has no `place`, no "Your limits" sentence and no `requestId`: its reader is a caller of the Bastion, which serves no web
   interface, and the place is the main installation's structure ([bastion.md](bastion.md) R-BAS-099 row 7; built).

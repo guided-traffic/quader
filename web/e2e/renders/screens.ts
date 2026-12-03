@@ -4017,18 +4017,21 @@ export const screens: readonly Screen[] = [
   { id: 'docs-reference', path: '/docs/reference/configuration', kinds: ['plain'], walk: docsReferenceGroupOpen },
   // The header's search (Q-UI-1675) open with its results for "token": titles, headings and text, the matches in bold.
   { id: 'docs-search', path: '/docs/', kinds: ['plain'], walk: docsSearch },
-  { id: 'profile', path: '/ui/profile', kinds: all, de: true },
+  // The user settings (R-UI-029): a page per entry of their side bar.
+  { id: 'profile', path: '/ui/user-settings/profile', kinds: all, de: true },
   // Where a load stands (R-UI-252, loading.ts): the first screen while the session is read, the Profile page's first load, and its load
   // below the error of a 503, each measured by the check loading-place.
-  { id: 'page-loads', path: '/ui/profile', kinds: ['plain'], walk: pageLoadWalk, expected: pageLoadExpected, notices: pageLoadNotices, de: true },
-  { id: 'profile-tokens', path: '/ui/profile/tokens', kinds: all },
+  { id: 'page-loads', path: '/ui/user-settings/profile', kinds: ['plain'], walk: pageLoadWalk, expected: pageLoadExpected, notices: pageLoadNotices, de: true },
+  { id: 'profile-tokens', path: '/ui/user-settings/tokens', kinds: all },
   // The plain user holds a token (setup.ts): its revoke-all, last on the page behind Advanced.
-  { id: 'profile-tokens-advanced', path: '/ui/profile/tokens', kinds: ['plain'], walk: advancedOpen },
+  { id: 'profile-tokens-advanced', path: '/ui/user-settings/tokens', kinds: ['plain'], walk: advancedOpen },
   // A tooltip open over the token's Rotate (Q-UI-1065): the one screen that shows the bubble.
-  { id: 'profile-tokens-tooltip', path: '/ui/profile/tokens', kinds: ['plain'], walk: tooltipOpen, de: true },
-  { id: 'profile-sessions', path: '/ui/profile/sessions', kinds: all, de: true },
+  { id: 'profile-tokens-tooltip', path: '/ui/user-settings/tokens', kinds: ['plain'], walk: tooltipOpen, de: true },
+  // The mode, the language, the time format and the shortcuts (R-UI-029, R-API-021).
+  { id: 'profile-preferences', path: '/ui/user-settings/preferences', kinds: all, de: true },
+  { id: 'profile-sessions', path: '/ui/user-settings/sessions', kinds: all, de: true },
   // A user's own usage and limits (R-UI-185).
-  { id: 'profile-usage', path: '/ui/profile/usage', kinds: all, walk: usageDetailWalk },
+  { id: 'profile-usage', path: '/ui/user-settings/usage', kinds: all, walk: usageDetailWalk },
   { id: 'not-found', path: '/ui/no-such-page', kinds: all },
 
   // What an Owner of the project maintains, and the settings a reader is offered in the list.
@@ -4327,7 +4330,7 @@ export const screens: readonly Screen[] = [
   // 390 px, in dark at 1,440 px; what a person opens on a page (a section, a page of its own) at every width.
   // The shell's menus and notices, the same for every kind of user: theme, user menu and its language submenu; the maintenance mode and a
   // critical banner above a list; the banner on the sign-in page.
-  { id: 'shell-menus', path: '/ui/projects', kinds: ['plain'], walk: shellMenus, only: narrowAndWide, states: overlays('theme', 'user', 'language'), de: true },
+  { id: 'shell-menus', path: '/ui/projects', kinds: ['plain'], walk: shellMenus, only: narrowAndWide, states: overlays('user', 'language', 'scheme-toggled'), de: true },
   { id: 'shell-notices', path: `${P}/repositories`, kinds: ['plain'], walk: shellNotices, only: narrowAndWide, states: overlays('notices'), de: true },
   { id: 'login-notices', path: '/ui/login', kinds: ['anonymous'], walk: loginNotice, only: narrowAndWide, states: overlays('banner') },
   // The page menus of a project's Owner: a repository's More, the saved views of the packages and a view's menu, a CI mapping's row.
@@ -4345,7 +4348,7 @@ export const screens: readonly Screen[] = [
   // Every closed section and fold of a page opened (R-UI-087's Details on demand): the pages whose sections no other walk opens.
   { id: 'admin-user-sections', path: '/ui/admin/users/sam', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'admin-group-sections', path: `/ui/admin/groups/${group}`, kinds: ['admin'], walk: everySection, states: sections },
-  { id: 'profile-sections', path: '/ui/profile', kinds: ['admin'], walk: everySection, states: sections },
+  { id: 'profile-sections', path: '/ui/user-settings/profile', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'admin-settings-auth-sections', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: everySection, states: sections, de: true },
   { id: 'admin-settings-general-sections', path: '/ui/admin/settings/general', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'project-settings-sections', path: `${P}/settings`, kinds: ['power'], walk: everySection, states: sections },

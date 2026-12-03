@@ -1,7 +1,6 @@
 import { Component } from '@angular/core';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TokenManager } from '../tokens/token-manager';
-import { ProfileNav } from './profile-nav';
 
 /**
  * Personal tokens (R-UI-029): list, create with one-time display, revoke, rotate. The shared header holds **Create token** at its
@@ -9,14 +8,13 @@ import { ProfileNav } from './profile-nav';
  */
 @Component({
   selector: 'quader-profile-tokens',
-  imports: [PageHeader, ProfileNav, TokenManager],
+  imports: [PageHeader, TokenManager],
   template: `
     <quader-page-header [heading]="heading" [description]="intro">
       @if (!manager.isFormOpen()) {
         <button actions class="btn btn-confirm" type="button" (click)="manager.openForm()" i18n="@@tokens.create">Create token</button>
       }
     </quader-page-header>
-    <quader-profile-nav />
     <quader-token-manager #manager [scope]="scope" [createInToolbar]="false" />
   `,
   styleUrl: '../../shared/access/access.scss',

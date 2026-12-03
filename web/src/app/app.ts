@@ -14,7 +14,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { OpenSubmenuOnClick } from './shared/ui/open-submenu-on-click';
-import { CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ConnectedPosition } from '@angular/cdk/overlay';
 import {
   ActivatedRouteSnapshot,
@@ -31,11 +31,11 @@ import { Breadcrumbs } from './core/breadcrumbs';
 import { FocusOnNavigation } from './core/focus-on-navigation';
 import { helpFor } from './core/help-topics';
 import { Layout } from './core/layout';
-import { NavGroup, NavSection, Navigation, YOUR_WORK_SECTION } from './core/navigation';
+import { NavGroup, NavSection, Navigation, USER_SETTINGS_HOME, YOUR_WORK_SECTION } from './core/navigation';
 import { NavState } from './core/nav-state';
 import { RecentRepositories } from './core/recent-repositories';
 import { ProjectMark } from './shared/ui/project-mark';
-import { PreferencesStore, UiTheme } from './core/preferences-store';
+import { PreferencesStore } from './core/preferences-store';
 import { TimeFormatStore } from './core/time-format-store';
 import { SessionStore } from './core/session-store';
 import { Banner } from './shared/banner';
@@ -69,8 +69,8 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
 
 /**
  * Root component (R-UI-002, Q-UI-68, Q-UI-127, Q-UI-129): skip link, the top bar (mark, the search of R-UI-095,
- * Admin button, help, the downloads of R-UI-210, theme, user menu), the sidebar of the current area (the start, a project with its
- * switcher, or the admin area behind the Admin button) with folding groups, collapsible where it is pinned and a drawer
+ * Admin button, help, the downloads of R-UI-210, the light and dark toggle, user menu), the sidebar of the current area (the start, a project with its
+ * switcher, the user settings behind the user menu's Settings, or the admin area behind the Admin button) with folding groups, collapsible where it is pinned and a drawer
  * below, and the content panel with the breadcrumb trail, banner area and router outlet. A screen whose route carries `data: { bare: true }`
  * (sign-in and signed out, Q-UI-125) stands alone: none of the shell renders around it.
  */
@@ -81,7 +81,6 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
     RouterLink,
     CdkMenu,
     CdkMenuItem,
-    CdkMenuItemRadio,
     CdkMenuTrigger,
     OpenSubmenuOnClick,
     CdkTrapFocus,
@@ -187,11 +186,14 @@ export class App {
     { originX: 'start', originY: 'top', overlayX: 'end', overlayY: 'top' },
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top' },
   ];
-  protected readonly themes: readonly { value: UiTheme | null; label: string; icon: string }[] = [
-    { value: null, label: $localize`:@@shell.theme.system:Follow the system`, icon: 'brightness_auto' },
-    { value: 'light', label: $localize`:@@shell.theme.light:Light`, icon: 'light_mode' },
-    { value: 'dark', label: $localize`:@@shell.theme.dark:Dark`, icon: 'dark_mode' },
-  ];
+  /** The user menu's **Settings** opens the user settings area at its first page (the owner, 2026-12-03). */
+  protected readonly userSettings = USER_SETTINGS_HOME;
+  /** The top bar's toggle: the scheme it switches the view to, for now and unsaved (the owner, 2026-12-03). */
+  protected readonly schemeToggle = computed(() =>
+    this.preferences.shownScheme() === 'dark'
+      ? { icon: 'light_mode', label: $localize`:@@shell.scheme.to-light:Switch to light mode temporarily (not saved)` }
+      : { icon: 'dark_mode', label: $localize`:@@shell.scheme.to-dark:Switch to dark mode temporarily (not saved)` },
+  );
   /**
    * The session ended during use (R-UI-004): the screen and its data are gone, so a screen left alone no longer shows what the session
    * could read. Set once the dialog is open, which has taken the drafts of the open editors for "Copy draft as JSON"; cleared when the
@@ -309,7 +311,7 @@ export class App {
    * "Continue without signing in" after the session ended during use (the owner, 2026-12-02: "Wenn man die Sitzung nicht verlängert
    * und es einen public Teil gibt, finde ich, sollte es dahin weiter gehen."). The tab loads the visitor's session (Q-UI-713: the
    * dialog has told the caller, so the ended session's cookie makes a visitor) and the screen comes back as a visitor sees it; a
-   * screen only a signed-in caller has (route data `sessionOnly`: the admin area, the profile, the security dashboard) gives way to
+   * screen only a signed-in caller has (route data `sessionOnly`: the admin area, the user settings, the security dashboard) gives way to
    * the start page. The focus goes to the main region, since what had it went with the screen.
    */
   private async continueAsVisitor(): Promise<void> {
@@ -378,10 +380,6 @@ export class App {
     if (!chord && !slash) return;
     event.preventDefault();
     search.focus();
-  }
-
-  protected setTheme(theme: UiTheme | null): void {
-    void this.preferences.setTheme(theme);
   }
 
   protected setLocale(locale: 'en' | 'de'): void {

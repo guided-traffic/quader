@@ -11,6 +11,7 @@ const wrapper = (label: string): { crumbs: CrumbSpec[] } => ({ crumbs: [{ label,
 const area = {
   admin: { label: $localize`:@@nav.context.admin:Admin area`, link: false },
   securityAudit: { label: $localize`:@@nav.section.security-audit:Security audit`, link: false },
+  userSettings: { label: $localize`:@@nav.context.user-settings:User settings`, link: false },
 } satisfies Record<string, CrumbSpec>;
 
 /**
@@ -103,10 +104,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/vulnerabilities/security.routes').then((m) => m.SECURITY_ROUTES),
       },
       // <<< T-9 security dashboard
+      // The user settings area behind the user menu's Settings (the owner, 2026-12-03): a side bar of its own, a page per category.
       {
-        path: 'profile',
-        data: { crumbs: [{ label: $localize`:@@route.profile.title:Profile`, link: true }] satisfies CrumbSpec[], sessionOnly: true },
-        loadChildren: () => import('./features/profile/profile.routes').then((m) => m.PROFILE_ROUTES),
+        path: 'user-settings',
+        data: { crumbs: [area.userSettings] satisfies CrumbSpec[], sessionOnly: true },
+        loadChildren: () => import('./features/profile/user-settings.routes').then((m) => m.USER_SETTINGS_ROUTES),
       },
       {
         path: 'admin',
