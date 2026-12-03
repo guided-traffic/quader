@@ -159,6 +159,8 @@ func renderSnippets(in setupInput) ([]snippet, error) {
 		if t.Section == "install" && (t.Packages != claimed || t.Kind != in.Kind) {
 			continue // an install template for other packages or another kind of package (formats.SetupTemplate.Packages, Kind)
 		}
+		// A client that would read the saved name as a wildcard pattern gets the template's other form (formats/generic.md Q-GENERIC-19).
+		wildcardName := in.File != nil && !in.File.Folder && t.WildcardNameTemplate != "" && strings.ContainsAny(savedName(in.File.Path), "[]")
 		variants := []string{""}
 		if in.Scope != "" && hasScopedVariant(t) {
 			variants = append(variants, in.Scope)
@@ -166,7 +168,7 @@ func renderSnippets(in setupInput) ([]snippet, error) {
 		for _, scope := range variants {
 			d := data
 			d.Variant = scope
-			content, err := runTemplate(t, d)
+			content, err := runTemplate(t, wildcardName, d)
 			if err != nil {
 				return nil, fmt.Errorf("setup template %s: %w", t.ID, err)
 			}
@@ -213,9 +215,9 @@ func claimingPrefix(templates []formats.SetupTemplate, client, pkg string) strin
 
 // runTemplate executes a template over the data with the quoting functions. A
 // reference to a field the data does not have fails, so a template cannot reach for a
-// credential (kit check 8).
-func runTemplate(t formats.SetupTemplate, d formats.SetupData) (string, error) {
-	tm, err := parseSetupTemplate(t)
+// credential (kit check 8). wildcardName runs the template's WildcardNameTemplate in place of its Template.
+func runTemplate(t formats.SetupTemplate, wildcardName bool, d formats.SetupData) (string, error) {
+	tm, err := parseSetupTemplate(t, wildcardName)
 	if err != nil {
 		return "", err
 	}
@@ -226,9 +228,9 @@ func runTemplate(t formats.SetupTemplate, d formats.SetupData) (string, error) {
 	return b.String(), nil
 }
 
-// parseSetupTemplate parses a template with the quoting functions.
-func parseSetupTemplate(t formats.SetupTemplate) (*template.Template, error) {
-	return template.New(t.ID).Option("missingkey=error").Funcs(template.FuncMap{
+// parseSetupTemplate parses a template's Template, or its WildcardNameTemplate, with the quoting functions.
+func parseSetupTemplate(t formats.SetupTemplate, wildcardName bool) (*template.Template, error) {
+	tm := template.New(t.ID).Option("missingkey=error").Funcs(template.FuncMap{
 		"shell":        shellQuote,
 		"powershell":   powershellQuote,
 		"cmd":          cmdQuote,
@@ -237,7 +239,11 @@ func parseSetupTemplate(t formats.SetupTemplate) (*template.Template, error) {
 		"hostname":     hostname,
 		"trimslash":    trimSlash,
 		"registryhost": registryHost,
-	}).Parse(t.Template)
+	})
+	if wildcardName {
+		return tm.Parse(t.WildcardNameTemplate)
+	}
+	return tm.Parse(t.Template)
 }
 
 // hasScopedVariant says whether a template is a configure snippet with a scoped
@@ -248,7 +254,7 @@ func hasScopedVariant(t formats.SetupTemplate) bool {
 	if t.Section != "configure" {
 		return false
 	}
-	tm, err := parseSetupTemplate(t)
+	tm, err := parseSetupTemplate(t, false)
 	if err != nil {
 		return false
 	}

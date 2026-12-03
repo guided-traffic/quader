@@ -372,7 +372,7 @@ theirs, and the server writes each of them (R-API-030).
   | `wget.install.checksum` | Install | `printf '%s  %s\n' <sha256> <name> \| sha256sum -c -` |
   | `wget.publish` | Publish | `quader_wget --method PUT --body-file <file> --output-document - "<registry URL><path>"` |
   | `powershell.configure.headers` | Configure | `$QuaderHeaders = @{}` and `$QuaderHeaders.Authorization = "Bearer $env:QUADER_TOKEN"` |
-  | `powershell.install` | Install | `Invoke-WebRequest -Uri "<registry URL><path>" -OutFile <name> -Headers $QuaderHeaders` |
+  | `powershell.install` | Install | `Invoke-WebRequest -Uri "<registry URL><path>" -OutFile <name> -Headers $QuaderHeaders`; for a name with `[` or `]`, a download to `quader.download` and its rename ([Q-GENERIC-19](#q-generic-19--powershell-saves-a-name-with-a-bracket-under-another-name-and-renames-it)) |
   | `powershell.install.checksum` | Install | `(Get-FileHash -Algorithm SHA256 -LiteralPath <name>).Hash -eq '<sha256>'` |
   | `powershell.publish` | Publish | `Invoke-WebRequest -Method Put -InFile <file> -Uri "<registry URL><path>" -Headers $QuaderHeaders` |
 
@@ -412,6 +412,9 @@ Acceptance criteria:
   literal `%`, the download and the check of curl and wget, run by a POSIX shell, receive the address and the name each as one
   argument, and PowerShell's carry the name as one single-quoted literal; the address decodes to the path
   (`TestR_GENERIC_017_AHostileNameIsOneArgumentOfEveryClient`).
+- PowerShell downloads a file whose name holds `[` or `]` to `quader.download` and, only when that succeeded, renames it with
+  `Rename-Item -LiteralPath … -NewName '<name>'`; curl's and wget's commands and a name without a bracket are unchanged
+  (`TestR_GENERIC_017_PowerShellRenamesADownloadWhoseNameHoldsABracket`).
 - A folder's path answers the upload of every client into the folder and no download; a path the `/files/` rules refuse, a path of
   another format, and a SHA-256 of a folder answer 400 (`TestR_GENERIC_017_AFoldersUploadCommands`,
   `TestR_GENERIC_017_AFilesPathIsHeldToThePathRules`).
@@ -1001,6 +1004,27 @@ the decision point (the anonymous listing of the root) and keeps no rule of its 
 
 **Applied in the spec:** R-GENERIC-018; [bastion.md](../bastion.md) R-BAS-101.
 
+### Q-GENERIC-19 · PowerShell saves a name with a bracket under another name and renames it
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** on 2026-12-03 — selected from the options below; it
+stands until the owner objects. Context: `-OutFile` of `Invoke-WebRequest` is a wildcard pattern in Windows PowerShell 5.1 (and 6 to
+7.0): a name with `[` or `]` is refused when it matches no file and overwrites the one file it matches; an escaped name (`` ` ``) is
+accepted, but the file is created with the backticks (PowerShell issue 9475). PowerShell 7.1 and later read `-OutFile` literally
+(PowerShell pull request 11701, the cmdlet's documentation for 7.5: "The name is treated as a literal path"). `Invoke-WebRequest` has no
+`-LiteralPath`. `*` and `?` cannot stand in a Windows file name, and on another system only PowerShell 7 runs.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) For a name with `[` or `]`: download to `quader.download`, then `Remove-Item -LiteralPath` and `Rename-Item -LiteralPath … -NewName`, only if the download succeeded; any other name keeps the one line (chosen) | `WildcardNameTemplate` of the format contract, picked by the API from the saved name | Right in 5.1 and in 7: `-LiteralPath` and `-NewName` are read literally in both; the plain path stays one line | Two lines for such a name; a file `quader.download` in the folder is overwritten |
+| (b) Escape `[` and `]` with a backtick in `-OutFile` | One line | — | 5.1 saves the file under the escaped name (issue 9475), 7.1 and later under the escaped name as well |
+| (c) Branch on `$PSVersionTable` | 7 gets the plain line | One line | 5.1 has no right one-line form to branch to |
+
+**Choice:** (a). The check (`Get-FileHash -LiteralPath`) is unchanged; the upload's `-InFile <file>` stays the reader's own path, which
+Quader never fills. No other snippet of any format passes a name Quader fills to `-OutFile`, `-Path` or `-LiteralPath`.
+**Not verified:** no Windows PowerShell 5.1 and no PowerShell 7 ran the commands; the behaviour of both is read from PowerShell's source
+(6.0.0's `ResolveFilePath`, `MoveItem` and `RenameItem`), its issues and its documentation. **Applied in the spec:** R-GENERIC-017
+(H-2192 closed).
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -1012,13 +1036,6 @@ content as part of Quader's origin, but a downloaded installer or archive is exa
 as its uploader. Grant `deploy` and `overwrite` only to the accounts that publish, and use the
 digests of the item information to verify downloads out of band. What makes it real: a write grant
 on a repository that other builds consume.
-
-### H-2192 · PowerShell's download may read brackets of a name as a wildcard
-
-Component: the snippet `powershell.install` (R-GENERIC-017). Subject: a file whose name holds `[` or `]`. `-OutFile` of
-`Invoke-WebRequest` takes a path that Windows PowerShell 5.1 resolves as a wildcard pattern, so such a name may be refused or saved
-elsewhere; the check uses `-LiteralPath` and is not affected. Live for such names on Windows PowerShell 5.1; whether PowerShell 7 reads
-`-OutFile` literally was not verified. No name is run as code: the value is a single-quoted literal.
 
 ### H-2193 · The PowerShell snippets are proven by their quoting, wget's by one run
 

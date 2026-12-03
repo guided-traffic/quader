@@ -555,6 +555,7 @@ formats.SetupTemplate: field Packages string
 formats.SetupTemplate: field Section string
 formats.SetupTemplate: field Template string
 formats.SetupTemplate: field VersionSpec string
+formats.SetupTemplate: field WildcardNameTemplate string
 formats.ShadowOutcome: field Code string
 formats.ShadowOutcome: field Proceed bool
 formats.ShadowOutcome: field Refusal error

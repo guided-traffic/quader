@@ -23,13 +23,14 @@ var (
 // field is admitted because the field is written in a format's code only: every write of it lies below internal/formats, where the
 // formats declare their templates from constants and embedded files.
 var TemplateFields = map[string]bool{
-	"internal/formats.GuideSection.Markdown":  true,
-	"internal/formats.SetupTemplate.Template": true,
+	"internal/formats.GuideSection.Markdown":              true,
+	"internal/formats.SetupTemplate.Template":             true,
+	"internal/formats.SetupTemplate.WildcardNameTemplate": true,
 }
 
 // templateFieldNames are the last elements of TemplateFields: a field of another name is no template field, and its owner is not looked
 // up (which walks the scope of the field's package).
-var templateFieldNames = map[string]bool{"Markdown": true, "Template": true}
+var templateFieldNames = map[string]bool{"Markdown": true, "Template": true, "WildcardNameTemplate": true}
 
 // CheckTemplates finds, in the code of the binary (test doubles, whose last path element ends in "test", are none):
 //   - every Parse of a text/template or html/template whose text is not a constant, a package-level variable filled by go:embed, or a

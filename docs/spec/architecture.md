@@ -2251,6 +2251,10 @@ type SetupTemplate struct {
 	// Examples are the literal values of the template the reader replaces (a file to publish, an image); the API names each
 	// one that stands in a snippet as a mark of the reader's (api-and-ui.md R-API-030, ADR-208).
 	Examples []string
+	// WildcardNameTemplate replaces Template for an install template when the name a download is saved under holds "[" or "]":
+	// the form for a client that reads its output path as a wildcard pattern (PowerShell 5.1's -OutFile, formats/generic.md
+	// Q-GENERIC-19); "" keeps Template for every name.
+	WildcardNameTemplate string
 }
 
 // SetupData: RegistryURL, Repository, Project and Key (the two halves of Repository, Q-ARCH-420), Endpoint, Variant (the variant of a configure snippet the request asked for, in the
@@ -3114,6 +3118,7 @@ own tests:
    once, without a client of the format.
 8. Every client in `Descriptor().Clients` has `configure` and `install` templates. No template
    contains a token placeholder that the server would fill. Every example a template declares (`Examples`) stands in its text,
+   a `WildcardNameTemplate` belongs to an install template that saves a download under its name and passes the same checks,
    and a `PackageExample` belongs to an install template that places the package
    ([ADR-208](../decisions.md#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples)). The format's guide (`Guide()`, Q-ARCH-236)
    covers every class of `Classes` for every client with the topics `what`, `configure`,

@@ -110,7 +110,32 @@ func TestR_GENERIC_017_AHostileNameIsOneArgumentOfEveryClient(t *testing.T) {
 	}
 }
 
-// TestR_GENERIC_017_AFoldersUploadCommands: a folder's path answers the publish snippets of every client, uploading the reader's
+// TestR_GENERIC_017_PowerShellRenamesADownloadWhoseNameHoldsABracket (Q-GENERIC-19): Windows PowerShell 5.1 reads -OutFile as a
+// wildcard pattern and keeps the backticks of an escaped name, so a name with "[" or "]" is downloaded to a name without either and
+// renamed by Rename-Item, whose -NewName is literal, only when the download succeeded; the check reads it by -LiteralPath as before.
+func TestR_GENERIC_017_PowerShellRenamesADownloadWhoseNameHoldsABracket(t *testing.T) {
+	const sha = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+	for path, literal := range map[string]string{"bin/setup[x64].exe": "'setup[x64].exe'", "-v]'1.txt": "'./-v]''1.txt'"} {
+		addr := "https://quader.example.com/files/it/files/" + escapeFilePath(path)
+		ps := fileSetup(t, "powershell", path, sha)
+		want := `Invoke-WebRequest -Uri "` + addr + `" -OutFile quader.download -Headers $QuaderHeaders` + "\n" +
+			"if ($?) { Remove-Item -LiteralPath " + literal + " -ErrorAction Ignore; Rename-Item -LiteralPath quader.download -NewName " + literal + " }\n"
+		if sn := ps["powershell.install"]; sn.Content != want || len(sn.Marks) != 0 {
+			t.Errorf("%q:\n%s\nwant\n%s\nmarks %+v", path, sn.Content, want, sn.Marks)
+		}
+		if got, want := ps["powershell.install.checksum"].Content, "(Get-FileHash -Algorithm SHA256 -LiteralPath "+literal+").Hash -eq '"+sha+"'\n"; got != want {
+			t.Errorf("%q check:\n%s", path, got)
+		}
+		if got := fileSetup(t, "curl", path, sha)["curl.install"].Content; strings.Contains(got, "quader.download") {
+			t.Errorf("%q: curl renames too:\n%s", path, got)
+		}
+	}
+	if got := fileSetup(t, "powershell", "bin/setup-x64.exe", "")["powershell.install"].Content; strings.Contains(got, "Rename-Item") {
+		t.Errorf("a name without a bracket is renamed:\n%s", got)
+	}
+}
+
+// TestR_GENERIC_017_AFoldersUploadCommands:a folder's path answers the publish snippets of every client, uploading the reader's
 // <file> into the folder, and no download; the root's address is the repository's.
 func TestR_GENERIC_017_AFoldersUploadCommands(t *testing.T) {
 	for path, folder := range map[string]string{"releases/2.4 rc/": "releases/2.4%20rc/", "/": ""} {

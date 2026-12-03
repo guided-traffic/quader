@@ -29,6 +29,17 @@ const checksum = `printf '%s  %s\n' ` + formats.SetupSHA256Ref + ` ` + formats.S
 // path in percent-encoded with nothing but unreserved characters, so nothing in the quotes is read by a shell (R-GENERIC-017).
 const address = `"{{.RegistryURL}}` + formats.SetupPathRef + `"`
 
+// PowerShellDownload is the name PowerShell's download of a file whose name holds "[" or "]" is saved under before it is renamed.
+const PowerShellDownload = "quader.download"
+
+// psDownloadRenamed is PowerShell's download of a file whose name holds "[" or "]" (Q-GENERIC-19). Windows PowerShell 5.1 reads
+// -OutFile as a wildcard pattern: the plain name fails, or overwrites another file the pattern matches, and a name escaped with
+// backticks is saved with the backticks; PowerShell 7.1 and later read it literally, so an escape would be wrong there. The download
+// goes to a name without either, and only when it succeeded is the file renamed by Rename-Item, whose -NewName is literal in both.
+const psDownloadRenamed = `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + PowerShellDownload + ` -Headers ` + PowerShellHeaders + "\n" +
+	`if ($?) { Remove-Item -LiteralPath ` + formats.SetupFileNameRef + ` -ErrorAction Ignore; Rename-Item -LiteralPath ` + PowerShellDownload +
+	` -NewName ` + formats.SetupFileNameRef + ` }` + "\n"
+
 // SetupTemplates are the client setup snippets of R-GENERIC-016 and R-GENERIC-017 for curl and wget in a POSIX shell and for
 // PowerShell's Invoke-WebRequest. Each keeps the token off the command line (Q-GENERIC-9, Q-GENERIC-10): curl through a shell
 // function that hands it the header as configuration on standard input; wget through a shell function that writes the header into
@@ -76,7 +87,7 @@ EOF
 		{ID: "wget.publish", Client: ClientWget, Section: "publish", Lang: "shell", Template: WgetFunction + ` --method PUT --body-file ` + file + ` --output-document - ` + address + "\n", Examples: []string{file, path}},
 
 		{ID: "powershell.headers.configure", Client: ClientPowerShell, Section: "configure", Lang: "powershell", Template: headers},
-		{ID: "powershell.install", Client: ClientPowerShell, Section: "install", Lang: "powershell", Template: `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + name + ` -Headers ` + PowerShellHeaders + "\n", Examples: []string{path, name}},
+		{ID: "powershell.install", Client: ClientPowerShell, Section: "install", Lang: "powershell", Template: `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + name + ` -Headers ` + PowerShellHeaders + "\n", WildcardNameTemplate: psDownloadRenamed, Examples: []string{path, name}},
 		{ID: "powershell.checksum.install", Client: ClientPowerShell, Section: "install", Lang: "powershell", Template: `(Get-FileHash -Algorithm SHA256 -LiteralPath ` + name + `).Hash -eq '` + sha + `'` + "\n", Examples: []string{name, sha}},
 		{ID: "powershell.publish", Client: ClientPowerShell, Section: "publish", Lang: "powershell", Template: `Invoke-WebRequest -Method Put -InFile ` + file + ` -Uri ` + address + ` -Headers ` + PowerShellHeaders + "\n", Examples: []string{file, path}},
 	}

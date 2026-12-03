@@ -734,37 +734,46 @@ func (r *run) setup() {
 		}
 		r.versionSpec(t)
 		ids[t.ID] = true
-		// The API gives a template the quoting functions shell, powershell, cmd and xml
-		// (R-API-030), and schemeless; the check only needs them to exist, the quoting is the API's and
-		// tested there.
-		quote := func(v string) string { return v }
-		tp, err := template.New(t.ID).Option("missingkey=error").Funcs(template.FuncMap{
-			"shell": quote, "powershell": quote, "cmd": quote, "xml": quote, "schemeless": quote, "hostname": quote,
-			"trimslash": func(v string) string { return strings.TrimSuffix(v, "/") }, "registryhost": quote,
-		}).Parse(t.Template)
-		if err != nil {
-			r.failf("setup template %q does not parse: %v", t.ID, err)
-			continue
+		r.setupForm(t.ID, t.Template, data)
+		if t.WildcardNameTemplate != "" {
+			r.setupForm(t.ID, t.WildcardNameTemplate, data)
 		}
-		// Both credential modes (SetupData.Anonymous): a template that branches on it runs each branch.
-		anonymous := data
-		anonymous.Anonymous, anonymous.RequiresAuth = true, false
-		for _, d := range []formats.SetupData{data, anonymous} {
-			if err := tp.Execute(&bytes.Buffer{}, d); err != nil {
-				r.failf("setup template %q does not execute over SetupData (anonymous %v): %v", t.ID, d.Anonymous, err)
-			}
+	}
+}
+
+// setupForm checks one text of a setup template (its Template or its WildcardNameTemplate): it parses with the quoting functions,
+// runs over SetupData in both credential modes, and spells no credential.
+func (r *run) setupForm(id, form string, data formats.SetupData) {
+	// The API gives a template the quoting functions shell, powershell, cmd and xml
+	// (R-API-030), and schemeless; the check only needs them to exist, the quoting is the API's and
+	// tested there.
+	quote := func(v string) string { return v }
+	tp, err := template.New(id).Option("missingkey=error").Funcs(template.FuncMap{
+		"shell": quote, "powershell": quote, "cmd": quote, "xml": quote, "schemeless": quote, "hostname": quote,
+		"trimslash": func(v string) string { return strings.TrimSuffix(v, "/") }, "registryhost": quote,
+	}).Parse(form)
+	if err != nil {
+		r.failf("setup template %q does not parse: %v", id, err)
+		return
+	}
+	// Both credential modes (SetupData.Anonymous): a template that branches on it runs each branch.
+	anonymous := data
+	anonymous.Anonymous, anonymous.RequiresAuth = true, false
+	for _, d := range []formats.SetupData{data, anonymous} {
+		if err := tp.Execute(&bytes.Buffer{}, d); err != nil {
+			r.failf("setup template %q does not execute over SetupData (anonymous %v): %v", id, d.Anonymous, err)
 		}
-		text := t.Template
-		// The references to the token are not credentials, in any of their spellings.
-		for _, ref := range formats.SetupTokenRefs() {
-			text = strings.ReplaceAll(text, ref, "")
-		}
-		for _, o := range r.fx.OptionNames {
-			text = strings.ReplaceAll(text, o, "")
-		}
-		if m := tokenText.FindString(text); m != "" {
-			r.failf("setup template %q spells a credential (%q): a template never receives a token, the user supplies it", t.ID, m)
-		}
+	}
+	text := form
+	// The references to the token are not credentials, in any of their spellings.
+	for _, ref := range formats.SetupTokenRefs() {
+		text = strings.ReplaceAll(text, ref, "")
+	}
+	for _, o := range r.fx.OptionNames {
+		text = strings.ReplaceAll(text, o, "")
+	}
+	if m := tokenText.FindString(text); m != "" {
+		r.failf("setup template %q spells a credential (%q): a template never receives a token, the user supplies it", id, m)
 	}
 }
 
@@ -802,6 +811,14 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 		if strings.TrimSpace(e) == "" || !strings.Contains(t.Template, e) {
 			r.failf("setup template %q names the example %q, which its text does not write", t.ID, e)
 		}
+		if t.WildcardNameTemplate != "" && !strings.Contains(t.WildcardNameTemplate, e) {
+			r.failf("setup template %q names the example %q, which its WildcardNameTemplate does not write", t.ID, e)
+		}
+	}
+	switch {
+	case t.WildcardNameTemplate == "":
+	case t.Section != "install" || !strings.Contains(t.Template, formats.SetupFileNameRef) || !strings.Contains(t.WildcardNameTemplate, formats.SetupFileNameRef):
+		r.failf("setup template %q has a WildcardNameTemplate and is no install template that saves under %s in both forms", t.ID, formats.SetupFileNameRef)
 	}
 }
 

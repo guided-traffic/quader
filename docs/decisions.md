@@ -11930,10 +11930,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-18 questions on [spec/formats/generic.md](spec/formats/generic.md).
+19 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 18 questions</summary>
+<summary>Q-GENERIC: 19 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11955,6 +11955,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-16](spec/formats/generic.md#q-generic-16--may-be-unlisted-is-a-fact-of-the-format-contract) | "May be unlisted" is a fact of the format contract | Decided by the development agent on 2026-12-01 | (a) A declared fact, `catalog.Facts.Unlistable` | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
 | [Q-GENERIC-17](spec/formats/generic.md#q-generic-17--a-level-readers-path-that-is-no-file-is-a-refused-request) | A level reader's path that is no file is a refused request | Decided by the development agent on 2026-12-01 | (a) A level reader's `404` of a path that is no file counts as refused | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
 | [Q-GENERIC-18](spec/formats/generic.md#q-generic-18--the-repository-stays-visible-at-the-main-installation-and-a-bastions-catalogue-leaves-it-out) | The repository stays visible at the main installation, and a Bastion's catalogue leaves it out | Decided by the development agent on 2026-12-01 | (a) Its name and description stay readable by the level; the catalogue leaves it out | — |
+| [Q-GENERIC-19](spec/formats/generic.md#q-generic-19--powershell-saves-a-name-with-a-bracket-under-another-name-and-renames-it) | PowerShell saves a name with a bracket under another name and renames it | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) For a name with `[` or `]`: download to `quader.download`, then `Remove-Item -LiteralPath` and `Rename-Item -LiteralPath … -NewName`, only if the download succeeded; any other name keeps the one line | — |
 
 </details>
 

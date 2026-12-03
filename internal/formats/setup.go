@@ -76,6 +76,11 @@ type SetupTemplate struct {
 	// that stands in a rendered snippet, so that a screen can mark it (R-API-030);
 	// every example stands in the template's text (kit check 8).
 	Examples []string
+	// WildcardNameTemplate replaces Template for an install template when the name a download is saved under
+	// ([SetupFileNameRef]) holds "[" or "]": the form for a client that reads the path it writes to as a wildcard pattern
+	// and offers no literal one (Invoke-WebRequest -OutFile of Windows PowerShell 5.1, formats/generic.md Q-GENERIC-19).
+	// It places the same examples. "" keeps Template for every name.
+	WildcardNameTemplate string
 }
 
 // SetupTokenRef is how a setup template spells the reference to the token, exactly:
