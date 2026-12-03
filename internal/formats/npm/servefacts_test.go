@@ -83,7 +83,8 @@ func TestR_ARCH_027_ALocalServeCheckDecidesOnTheFactsOfTheLookup(t *testing.T) {
 }
 
 // R-ARCH-027, R-NPM-026: the serve check of a remote repository decides on the facts of the lookup as it does on the data port's:
-// a version the document stopped listing and a package the upstream withdrew are refused unless serveRemovedVersions is set.
+// a version the document stopped listing and a package the upstream withdrew are refused when serveRemovedVersions is false, and
+// served with the default (Q-REPO-494).
 func TestR_ARCH_027_ARemoteServeCheckDecidesOnTheFactsOfTheLookup(t *testing.T) {
 	f := New()
 	h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: failingStore{npmtest.New()}})
@@ -102,12 +103,12 @@ func TestR_ARCH_027_ARemoteServeCheckDecidesOnTheFactsOfTheLookup(t *testing.T) 
 		facts   formats.ServeNPMRemoteFacts
 		refused bool
 	}{
-		{"listed", formats.ServeNPMRemoteFacts{Known: true, Listed: true}, false},
-		{"unknown to the repository", formats.ServeNPMRemoteFacts{}, false},
-		{"removed from the document", formats.ServeNPMRemoteFacts{Known: true, Listed: false}, true},
-		{"removed, served on purpose", formats.ServeNPMRemoteFacts{Known: true, Listed: false, ServeRemoved: true}, false},
-		{"package withdrawn", formats.ServeNPMRemoteFacts{Known: true, Listed: true, DocGoneUs: 1700000000000000}, true},
-		{"package withdrawn, served on purpose", formats.ServeNPMRemoteFacts{Known: true, Listed: true, DocGoneUs: 1700000000000000, ServeRemoved: true}, false},
+		{"listed, refusing removed versions", formats.ServeNPMRemoteFacts{Known: true, Listed: true, RefuseRemoved: true}, false},
+		{"unknown to the repository, refusing removed versions", formats.ServeNPMRemoteFacts{RefuseRemoved: true}, false},
+		{"removed from the document, refusing removed versions", formats.ServeNPMRemoteFacts{Known: true, Listed: false, RefuseRemoved: true}, true},
+		{"removed, served by default", formats.ServeNPMRemoteFacts{Known: true, Listed: false}, false},
+		{"package withdrawn, refusing removed versions", formats.ServeNPMRemoteFacts{Known: true, Listed: true, DocGoneUs: 1700000000000000, RefuseRemoved: true}, true},
+		{"package withdrawn, served by default", formats.ServeNPMRemoteFacts{Known: true, Listed: true, DocGoneUs: 1700000000000000}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			err := check(c.facts)
@@ -118,9 +119,9 @@ func TestR_ARCH_027_ARemoteServeCheckDecidesOnTheFactsOfTheLookup(t *testing.T) 
 	}
 }
 
-// R-ARCH-027: the facts of the gate are the ones a revalidation read again; facts read for the lookup decide when the document
-// is current, and the data port is asked when they were read for another tarball.
-func TestR_ARCH_027_TheGateDecidesOnTheFactsOfTheLookupAndReturnsThem(t *testing.T) {
+// R-ARCH-027: with serveRemovedVersions false, the facts of the gate are the ones a revalidation read again; facts read for the
+// lookup decide when the document is current (Q-NPM-13).
+func TestR_ARCH_027_RefusingRemovedVersionsTheGateRevalidatesAStaleDocument(t *testing.T) {
 	eng := &scriptedRemote{ensure: func(string) (*formats.RemoteDocument, formats.Currency, error) { return nil, formats.Revalidated, nil }}
 	h, twin, f := remoteHost(t, eng)
 	_ = twin
@@ -130,7 +131,7 @@ func TestR_ARCH_027_TheGateDecidesOnTheFactsOfTheLookupAndReturnsThem(t *testing
 	rq := requestFor(t, h, path.Path)
 	gate := f.Remote().(formats.FactsGate)
 	have := formats.ServeFacts{Key: key, NPMRemote: formats.ServeNPMRemoteFacts{
-		Known: true, Listed: true, Integrity: sriOf("evil"), DocStored: true, DocCurrent: true,
+		Known: true, Listed: true, Integrity: sriOf("evil"), DocStored: true, DocCurrent: true, RefuseRemoved: true,
 	}}
 	d, got, err := gate.BeforeArtifactWith(context.Background(), h, rq, path, have)
 	if err != nil {
@@ -159,5 +160,38 @@ func TestR_ARCH_027_TheGateDecidesOnTheFactsOfTheLookupAndReturnsThem(t *testing
 	have.NPMRemote.Listed = false
 	if _, _, err := gate.BeforeArtifactWith(context.Background(), h, rq, path, have); errs.KindOf(err) != errs.NotFound {
 		t.Errorf("a removed version = %v, want 404", err)
+	}
+}
+
+// R-ARCH-027: the gate of a cached tarball decides on the facts of the lookup and asks neither the data port nor the upstream; the
+// facts it returns are those it decided on.
+func TestR_ARCH_027_TheGateDecidesOnTheFactsOfTheLookupAndReturnsThem(t *testing.T) {
+	eng := &scriptedRemote{ensure: func(string) (*formats.RemoteDocument, formats.Currency, error) { return nil, formats.Revalidated, nil }}
+	f := New()
+	h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: failingStore{npmtest.New()}, Remote: eng})
+	ref := h.Ref()
+	path := formats.Path{Path: "evil/-/evil-1.0.0.tgz"}
+	key := f.ServeFactsKey(nil, ref, path)
+	rq := requestFor(t, h, path.Path)
+	gate := f.Remote().(formats.FactsGate)
+	have := formats.ServeFacts{Key: key, NPMRemote: formats.ServeNPMRemoteFacts{Known: true, Integrity: sriOf("evil")}}
+	d, got, err := gate.BeforeArtifactWith(context.Background(), h, rq, path, have)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(eng.ensured) != 0 {
+		t.Errorf("the upstream was asked for a cached tarball: %v", eng.ensured)
+	}
+	if string(d.SHA512) != string(mustDigest(sriOf("evil"))) {
+		t.Errorf("digests = %+v", d)
+	}
+	if got != have {
+		t.Errorf("facts returned = %+v", got)
+	}
+	// Facts read for another tarball are not used: the data port is asked.
+	other := have
+	other.Key.Version = "0.9.0"
+	if _, _, err := gate.BeforeArtifactWith(context.Background(), h, rq, path, other); !errors.Is(err, errAsked) {
+		t.Errorf("facts of another version were used: %v", err)
 	}
 }

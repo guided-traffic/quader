@@ -223,6 +223,42 @@ func (q *Queries) OCIPutTombstone(ctx context.Context, arg OCIPutTombstoneParams
 	return result.RowsAffected(), nil
 }
 
+const oCIRemoteHeldTags = `-- name: OCIRemoteHeldTags :many
+SELECT e.tag::text AS tag
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
+   AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+ ORDER BY e.tag
+`
+
+type OCIRemoteHeldTagsParams struct {
+	RepoID int64
+	Name   string
+}
+
+// The tags of an image name a remote repository holds: its stored tag documents (`<name>/_tags/<tag>`, R-OCI-007), also those whose
+// document the upstream deleted, which stay served (repositories-and-proxy.md R-REPO-029, Q-REPO-494). The tags list a remote serves
+// adds those the upstream's list lacks (R-OCI-024). The index remote_cache_entries_tag answers it.
+func (q *Queries) OCIRemoteHeldTags(ctx context.Context, arg OCIRemoteHeldTagsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, oCIRemoteHeldTags, arg.RepoID, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var tag string
+		if err := rows.Scan(&tag); err != nil {
+			return nil, err
+		}
+		items = append(items, tag)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oCIReplayRepository = `-- name: OCIReplayRepository :many
 SELECT r.id, (p.key || '/' || r.key)::text AS ref
 FROM repositories r

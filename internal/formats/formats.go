@@ -55,8 +55,11 @@ import (
 // Q-VULN-301, ADR-150): VulnerabilityData.InternalNames and PageKey take the audited repository, since a claim withholds a name only
 // from the audits that reach the claiming repository. Version 18 is the withheld image's blobs' (formats/oci.md R-OCI-033, Q-OCI-278,
 // ADR-150): [ServeFactsKeyer.ServeFactsKey] takes the data ports, so a key may depend on what a format's port keeps in memory. A
-// format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 18
+// Version 19 is the cache that keeps what the upstream deleted (repositories-and-proxy.md R-REPO-029, Q-REPO-494, ADR-324):
+// RemoteAdapter.TracksVersionRemoval goes, since no format replaces the gone rule and a document the upstream deleted is stored and
+// served like any other. A format declares the literal it was written against in [Descriptor.ContractVersion],
+// and Register panics on a mismatch.
+const ContractVersion = 19
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

@@ -2,6 +2,7 @@ package npm
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -224,8 +225,12 @@ func (f *Format) serveTags(ctx context.Context, w http.ResponseWriter, rq *forma
 }
 
 // remoteSource reads the stored document of a remote repository through the engine
-// (R-REPO-025): fresh, refreshed or stale. A negative entry is the 404 of an unknown
-// package.
+// (R-REPO-025): fresh, refreshed, stale, or the last one stored of a package the upstream
+// deleted (R-REPO-029). A negative entry is the 404 of an unknown package. With
+// serveRemovedVersions (the default, Q-REPO-494) the versions the upstream no longer lists
+// that the repository holds stay in it: they are read with every request, and what they add
+// is part of the content, so the validator changes with them. With the switch false the
+// document is the upstream's, and a deleted package's is missing (R-NPM-026).
 func (f *Format) remoteSource(ctx context.Context, rq *formats.Request, n name.Name, fm form, ref string) (fullSource, error) {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: n.String()}, documentVariant)
 	if err != nil {
@@ -234,9 +239,20 @@ func (f *Format) remoteSource(ctx context.Context, rq *formats.Request, n name.N
 	if doc.Status.Negative {
 		return fullSource{}, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.", errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
+	var held []remote.Held
+	heldFp := ""
+	if settingsOf(rq.Repo.Config).ServeRemovedVersions {
+		if held, heldFp, err = heldOf(ctx, rq.Host, rq.RepoRef().ID, n.String()); err != nil {
+			return fullSource{}, err
+		}
+	} else if !doc.GoneAt.IsZero() {
+		// A repository that refuses removed versions answers the document of a package the upstream deleted as missing, its
+		// stored copy included (R-NPM-026).
+		return fullSource{}, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.", errs.WithHeader("Cache-Status", doc.Status.Header))
+	}
 	src := fullSource{
 		form: fm, ref: ref, kind: "remote", servingKey: rq.Repo.Name, repoID: rq.RepoRef().ID,
-		content: hex.EncodeToString(doc.Digest[:]), bytes: doc.Bytes, status: doc.Status.Header,
+		content: hex.EncodeToString(doc.Digest[:]) + heldFp, bytes: withHeldBytes(doc.Bytes, held), status: doc.Status.Header,
 	}
 	if rq.CacheView {
 		src.kind, src.servingKey = "cache", rq.Repo.Name
@@ -245,6 +261,44 @@ func (f *Format) remoteSource(ctx context.Context, rq *formats.Request, n name.N
 	readable := wikiReadableOf(ctx, rq, n)
 	src.wikiFp, src.wikiOf = wikiBit(readable), func(string) bool { return readable }
 	return src, nil
+}
+
+// heldOf reads the versions of a package that a remote repository holds although the upstream's document no longer lists them
+// (R-NPM-026, Q-REPO-494), and a fingerprint of what they add to the document: "" when there are none, else "+" and the hex of
+// their digest.
+func heldOf(ctx context.Context, h formats.Host, repoID int64, pkg string) ([]remote.Held, string, error) {
+	st, err := storeOf(h.FormatData(ID))
+	if err != nil {
+		return nil, "", err
+	}
+	rs, err := st.HeldRemoved(ctx, repoID, pkg)
+	if err != nil || len(rs) == 0 {
+		return nil, "", err
+	}
+	sum := sha256.New()
+	out := make([]remote.Held, len(rs))
+	for i, r := range rs {
+		out[i] = remote.Held{Version: r.Version, Manifest: r.Manifest, Integrity: r.Integrity, Shasum: r.Shasum, Published: r.Published}
+		for _, s := range []string{r.Version, r.Manifest, r.Integrity, r.Shasum, r.Published} {
+			_ = binary.Write(sum, binary.BigEndian, uint64(len(s)))
+			sum.Write([]byte(s))
+		}
+	}
+	return out, "+" + hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+// withHeldBytes reads a stored document with the held versions it does not list (remote.WithHeld).
+func withHeldBytes(read func(context.Context) ([]byte, error), held []remote.Held) func(context.Context) ([]byte, error) {
+	if len(held) == 0 {
+		return read
+	}
+	return func(ctx context.Context) ([]byte, error) {
+		b, err := read(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return remote.WithHeld(b, held)
+	}
 }
 
 // remoteDocument serves a form of the package document of a remote repository.

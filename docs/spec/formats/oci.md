@@ -967,6 +967,9 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-009
   metadata period, with the member `x-quader-truncated` added when the upstream cut its answer
   ([Q-OCI-122](#q-oci-122--a-stored-tags-list-records-that-the-upstream-cut-it)). It is the package document of the format (R-ARCH-008): an upstream 404 marks the name gone (R-REPO-029) and
   it is what the shadowing check probes (R-REPO-048).
+- The tags list a remote serves, directly and to a virtual repository's merge, is the stored list plus the tags whose documents the
+  remote holds and the list lacks (`OCIRemoteHeldTags`, one indexed statement), so a tag the upstream removed stays listed while it is
+  served ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-494).
 - A client's `tags/list` with `n` and `last` is answered from that document. The page is filled from the tags the caller may read, in
   chunks, as the local class does (Q-OCI-76): a tag the caller may not read is in no page and its name in no `Link`, and the `Link` names the last
   tag listed. When the upstream cut its answer and the window reaches the end of the stored tags, the page is continued with the upstream's own
@@ -1372,12 +1375,12 @@ A remote repository of the format, in mode `pullThrough` or `mirror`, lists the 
 and the content page of [R-UI-052](../api-and-ui.md#r-ui-052--repository-content-page), as a local repository does (R-OCI-031).
 
 - **What is listed.** A tag is listed as a version of its image name while the cache holds its tag document (the metadata entry
-  `<name>/_tags/<tag>`, R-OCI-007), the upstream has not marked that document gone (R-REPO-029), the manifest row of its digest exists, and a
+  `<name>/_tags/<tag>`, R-OCI-007; also one the upstream deleted, which stays served, R-REPO-029), the manifest row of its digest exists, and a
   client fetched it through the repository (a download of its manifest by the tag or by its digest, R-API-079) or the repository is in mode
   `mirror` (R-API-081, Q-OCI-222): a `HEAD` of a tag stores its document and lists nothing. An attachment tag (`sha256-<64 hex>`, with
   or without `.sig`, `.att` or `.sbom`, [signatures.md](../signatures.md) R-SIG-024) is never listed, whatever fetched it
   ([Q-OCI-268](#q-oci-268--an-attachment-tag-is-listed-in-no-remote-and-offered-by-no-upstream-catalogue)).
-  The first three are the conditions under which the remote address serves the tag from its cache, so the screen lists what a pull of the tag
+  The first two are the conditions under which the remote address serves the tag from its cache, so the screen lists what a pull of the tag
   would answer without asking the upstream. An image name with no listed tag is not listed: a name whose manifests were fetched by digest only
   has no tag to show.
 - **Where it is read.** The listing reads the cache entries; the fill transaction, the mirror pass and the eviction write nothing for it
@@ -1409,7 +1412,8 @@ Acceptance criteria:
 - A `HEAD` of a tag lists nothing; the GET of the tag lists it with one download (R-API-081).
 - A caller whose grant is narrowed to the package pattern `acme/*` lists `acme/a` and not `library/alpine`; a caller with no grant on the
   repository lists nothing and gets 404 for the package.
-- A tag whose cache entry is marked gone or deleted is not listed.
+- A tag whose cache entry is marked gone stays listed, as it stays served ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-029,
+  Q-REPO-494); a tag whose entry is deleted is not listed.
 - After a client's GET of an image's `.sig` tag through the remote, and in a mirror whose signature fetch stored the image's referrers tag and
   `.sig` tag, the version list holds the image's tag alone (`TestR_SIG_026_…`).
 
@@ -2619,7 +2623,8 @@ does. The eviction of a metadata entry (R-REPO-046) and the gone mark (R-REPO-02
 | (d) A separate endpoint for a remote's images | The content page asks another API | Free of the read model | The page, the package details, the install snippet and the findings of a tag would each need the same second path |
 
 **Choice:** (c). The view `oci_remote_tags` ([00067](../../../internal/meta/postgres/migrations/00067_oci_remote_tag_versions.sql)) lists an entry of a remote
-repository of the format whose path is `<name>/_tags/<tag>`, kind `metadata`, not marked gone, whose digest has a manifest row of the name. Its id is
+repository of the format whose path is `<name>/_tags/<tag>`, kind `metadata`, whose digest has a manifest row of the name (one the upstream deleted
+included since [00190](../../../internal/meta/postgres/migrations/00190_remote_gone_served.sql), Q-REPO-494). Its id is
 the negative of the entry's id: a listed tag of a remote is told from a `package_versions` row by its sign, so the format's reads by version id
 (`OCITagViews`, `OCITagSizes`, `OCIChildPlatforms`) find either and the id spaces never meet. `package_version_listing` is the union with
 `package_versions`; the statements of the view (`PackageViewList`, `PackageViewVersions`, `PackageViewCandidates`) and the version candidates of the

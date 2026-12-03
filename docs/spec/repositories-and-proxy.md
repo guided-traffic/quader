@@ -1693,12 +1693,11 @@ any upstream request.
 (R-REPO-003; npm: the package document `n`; NuGet: the version list `{lower_id}/index.json`,
 R-NUGET-015):
 
-1. A stored metadata entry for that path (any variant), fresh or expired and not marked upstream
-   gone (R-REPO-029): served.
-2. A stored entry marked upstream gone: not served. Negative entries (R-REPO-028) are not
-   consulted. They live in Valkey, and a value read from Valkey may make Quader refuse, never admit
-   a write ([architecture.md](architecture.md) R-ARCH-030); "not served" admits a `deploy` holder's
-   publish. A path for which R holds only a negative entry goes on to step 3.
+1. A stored metadata entry for that path (any variant), fresh or expired: served.
+2. A stored entry marked upstream gone: served, since R keeps serving what it holds (R-REPO-029,
+   Q-REPO-494). Negative entries (R-REPO-028) are not consulted. They live in Valkey, and a value
+   read from Valkey may make Quader refuse, never admit a write ([architecture.md](architecture.md)
+   R-ARCH-030). A path for which R holds only a negative entry goes on to step 3.
 3. R offline (R-REPO-030, R-REPO-031) and nothing stored: not served; no upstream request.
 4. R's circuit open (R-REPO-029) and nothing stored: undetermined; no upstream request.
 5. Otherwise a probe: one `GET` of that path through R's fetch client, with its egress rules, TLS
@@ -2910,15 +2909,10 @@ execute these steps in order:
 2. d's package name refused because of a claim (R-REPO-023) → 404, no upstream request. (A remote has no patterns; its delivery
    rules decide at step 4 for a stored item and at step 5a for a miss, [remote-curation.md](remote-curation.md) R-CUR-003.)
 3. c lacks `read` on R for d → 401, 403 or 404 per [R-AUTHZ-016](authorization.md).
-4. Look up the cache entry (R, path, variant). An entry marked upstream gone, and every entry of a
-   package that is gone from R, counts as absent here and in every later step (R-REPO-029; gone
-   packages below). An artifact entry, or a metadata entry that is fresh and not invalidated
-   (R-REPO-045), is served: `Cache-Status: quader; hit; ttl=<seconds>`. A format MAY require a
-   current package document before it serves a cached artifact. npm does: a cached tarball is
-   served only while its package document's entry is unexpired and validated after
-   `system_state.restored_at`; otherwise the request first revalidates the document under these
-   steps (one flight, R-REPO-026) and then applies the format's removal marks to the outcome
-   ([formats/npm.md](formats/npm.md) R-NPM-025, Q-NPM-13; R-REPO-029).
+4. Look up the cache entry (R, path, variant). An artifact entry, or a metadata entry that is fresh
+   and not invalidated (R-REPO-045), is served: `Cache-Status: quader; hit; ttl=<seconds>`. An
+   entry marked upstream gone is a stored entry like any other, and a cached artifact is served
+   without asking the upstream, whatever the upstream deleted (R-REPO-029, Q-REPO-494).
 5. Request through the cache view, or with `Cache-Control: only-if-cached` → R-REPO-032.
 5a. R's delivery rules do not deliver d (a package document, version list or tag list of a package with no delivered version; an
    artifact of a version that is not delivered) → 403 `not_allowed_in_repository`, no upstream request ([remote-curation.md](remote-curation.md) R-CUR-003,
@@ -2951,15 +2945,17 @@ execute these steps in order:
     ([operations-and-observability.md](operations-and-observability.md) R-OPS-049).
 
 - **Gone packages** (R-REPO-029). A request whose descriptor names a package that is gone from R,
-  other than the request for that package's package document, MUST answer 404 after step 3,
-  without serving a stored entry and without an upstream request for its path. One exception keeps
-  the mark self-healing for clients that request artifacts without documents: when the package
-  document has no valid negative entry (it expired or was invalidated, R-REPO-045), the request
-  first refreshes the package document under these steps (one flight, R-REPO-026) and waits for
-  it; a 2xx clears the mark and the request continues at step 4, any other outcome answers 404.
-  The cache view never refreshes and answers 404. The package document request itself follows the
-  steps; its stored entry counts as absent, so its negative entry answers (step 8) or the upstream
-  is asked.
+  other than the request for that package's package document, and that step 4 does not answer
+  from storage MUST answer 404 without an upstream request for its path; a stored document of the
+  package that is not fresh is served as stored (`detail=upstream-gone`), and a stored artifact
+  whose object is lost answers `503 content_unavailable`. One exception keeps the mark
+  self-healing for clients that request artifacts without documents: when the package document
+  has no valid negative entry (it expired or was invalidated, R-REPO-045), the request first
+  refreshes the package document under these steps (one flight, R-REPO-026) and waits for it; a
+  2xx clears the mark and the request continues, any other outcome answers as above. The cache
+  view never refreshes. The package document request itself follows the steps: while its negative
+  entry stands (step 8) its stored copy answers without an upstream request, and afterwards the
+  upstream is asked again and its 404 or 410 answers with the stored copy too.
 - `HEAD` is answered from the cache when an entry exists; otherwise the upstream is asked with `HEAD`
   under steps 1 to 10, and nothing is stored.
 - `Range` requests are served from a stored artifact ([storage.md](storage.md)). For an uncached
@@ -3020,7 +3016,8 @@ sequenceDiagram
   validators. An artifact keeps its recorded digest (R-REPO-041): an upstream that serves other bytes now repairs nothing. A
   client's request that cannot fill it (the cache view, `only-if-cached`, offline, an open circuit, a negative entry, the
   populate check, an upstream failure) is answered `503 content_unavailable` with `Retry-After`, never the `404` of an uncached
-  item and never `500`; a document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029). A document
+  item and never `500`; a document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029), and its
+  lost object stays the 503. A document
   whose object turns out to be lost when its bytes are read is filled again once and served when the upstream's copy has the
   digest the request read, else answered `503` with `Retry-After: 1`. Through a virtual repository a remote member's lost
   cached copy is a miss of the cache tier and a transient failure of the member (R-REPO-019 step 7): the member's fetch tier
@@ -3379,7 +3376,7 @@ Outcome classification:
 |---|---|---|---|
 | 2xx | resets it | verify, store, serve | verify, store, serve |
 | 304 | resets it | refresh validity, serve stored | — |
-| 404, 410 | no | negative entry; a stored document is marked `upstream_gone` (below) | negative entry; 404 |
+| 404, 410 | no | negative entry; a stored document is marked `upstream_gone` and served as stored (below) | negative entry; 404 |
 | 401, 403 | no | stale if stored, else 502 `upstream_auth_failed` | 502 `upstream_auth_failed` |
 | 429 | yes; `Retry-After` (capped at `circuitOpenSeconds`) opens the circuit at once | stale if stored, else 503 with `Retry-After` | 503 with `Retry-After` |
 | 500, 502, 503, 504 | yes | stale if stored, else 502 `upstream_error` | 502 `upstream_error` |
@@ -3397,20 +3394,40 @@ Outcome classification:
   (10 s by default) already, and a second attempt would only double the stall (Q-REPO-499). A DNS error,
   a refused connection and a request that failed before its first byte keep the retry. No other automatic
   retry happens inside a client request.
+- **What the cache holds stays served** (owner, 2026-12-02, [Q-REPO-494](#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)).
+  A pull-through cache keeps the artifacts an upstream deletes, so that internal processes do not
+  fail when they disappear upstream. What the upstream deleted, a version or a whole package, stays
+  served and listed for every format: on R's address, on its cache view and as a member of every
+  virtual repository. Content that is dangerous is kept out by the malware gate
+  ([malware-scanning.md](malware-scanning.md)), the vulnerability block
+  ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015) and the delivery rules
+  ([remote-curation.md](remote-curation.md)), never by mirroring the upstream's deletions by default.
+  npm's `serveRemovedVersions` (default `true`, [formats/npm.md](formats/npm.md) R-NPM-026) is the one
+  switch that turns this off, for an npm remote; no other format has one.
 - **Upstream gone** (Q-REPO-3). When the upstream answers 404 or 410 for a metadata document that
   is stored, the entry MUST be marked `upstream_gone_at` instead of being deleted, a negative entry
   is written and the audit event `proxy.upstream_gone` is emitted on the first such answer. The
-  document then answers 404 on the remote address, on its cache view and as a contribution to
-  virtual merges. A later 2xx for the document clears the mark.
+  stored copy answers on the remote address (`Cache-Status: quader; fwd=stale; fwd-status=404;
+  detail=upstream-gone`, then `quader; hit; detail=upstream-gone` while the negative entry stands),
+  on its cache view and as a contribution to virtual merges, beyond `cache.maxStaleSeconds`: the
+  bound waits for a newer copy, and the upstream has none. A later 2xx for the document clears the
+  mark and replaces the copy.
 - **Gone packages.** When the marked document is the package document of package n (the path the
-  format registers, R-REPO-003), n is gone from R: every request to R whose descriptor names n
-  MUST answer 404, cached artifacts included, on R's address, on its cache view and as a member of
-  every virtual repository (cache tier and upstream tier alike), and R asks its upstream for
-  nothing of n but the package document (R-REPO-025, gone packages). Cached items are not deleted:
-  they stay listed in the management item API and the cache entry list (R-REPO-032), where an
-  operator can delete them or copy them into a local repository, which is how a build keeps a
-  package the upstream withdrew legitimately. A 2xx for the package document clears the mark and
-  serves everything again.
+  format registers, R-REPO-003), n is gone from R. What R holds of n stays served; a request for
+  anything of n that R does not hold MUST answer 404 without an upstream request, and R asks its
+  upstream for nothing of n but the package document (R-REPO-025, gone packages). A 2xx for the
+  package document clears the mark.
+```mermaid
+flowchart LR
+  Q["request for n"] --> S{"stored?"}
+  S -- "artifact" --> A["served as cached"]
+  S -- "document" --> D["stored copy, detail=upstream-gone"]
+  S -- "no" --> N{"negative entry of n's document?"}
+  N -- "stands" --> F["404, upstream not asked"]
+  N -- "expired" --> R["refresh n's document"]
+  R -- "2xx" --> C["mark cleared, request goes on"]
+  R -- "404/410" --> F
+```
 - Each replica MUST hold the gone packages of every remote repository in memory (they are few),
   loaded at start from the marked package-document entries. The marking or clearing transaction
   calls `cluster.Notify("upstream_state", …)` with the repository's id
@@ -3420,21 +3437,14 @@ Outcome classification:
   Valkey. `upstream_state` is a change area, not a signal area ([architecture.md](architecture.md)
   R-ARCH-018): gone marks and circuit transitions are rare, and only a change area keeps the 2 s
   bound while Valkey is unavailable.
-- A format that tracks removal per version replaces both rules with its own: npm hides removed
-  versions and their tarballs, and gone packages, unless `npm.serveRemovedVersions` is on
-  ([formats/npm.md](formats/npm.md), R-NPM-026).
-  - npm reads the core's `upstream_gone_at` of the package document's cache entry in the lookup
-    that serves each request, and keeps no copy of it: neither the in-memory gone packages above
-    nor a mark of its own.
-  - npm serves a cached artifact only after its package document is current: unexpired, and
-    validated after `system_state.restored_at`; otherwise the request revalidates the document
-    first, in one flight ([formats/npm.md](formats/npm.md) R-NPM-025, Q-NPM-13; R-REPO-025 step 4).
-    A lockfile install, which never requests documents, therefore sees a takedown within one
-    metadata period, and while the upstream is reachable a restore cannot make a version servable
-    again that the upstream withdrew after the snapshot.
-
-  Formats that do not track versions leave a version withdrawn from a package that still exists
-  reachable by exact path (H-5).
+- **Held versions stay listed.** A version the upstream drops from a package that still exists keeps its cached artifacts served
+  in every format, and every version list a remote serves keeps the versions it holds, directly and in virtual merges: npm's package
+  document ([formats/npm.md](formats/npm.md) R-NPM-026), NuGet's version list and registration (R-NUGET-015), Ansible's version list
+  and `highest_version` (R-ANS-017), OCI's tags list (R-OCI-024). Each is the stored upstream document plus the held versions it lacks,
+  read in one indexed statement per request and part of the validator. Debian is the exception: a remote passes its upstream's signed
+  release and indexes unchanged ([remote-curation.md](remote-curation.md) Q-CUR-9), so a dropped package stays downloadable by its pool
+  path and leaves the index. No format replaces the gone rule with one of its own; npm's `serveRemovedVersions` false
+  refuses on top of it (R-NPM-026).
 - **Circuit.** Each remote repository has a row in `remote_upstream_state`, in PostgreSQL, because
   every replica must take the same decision ([architecture.md](architecture.md) R-ARCH-030).
   - A counted failure increments `consecutive_failures` atomically (`UPDATE … RETURNING`), and only
@@ -3498,12 +3508,12 @@ Acceptance criteria (`failureThreshold: 5`, `circuitOpenSeconds: 300`):
   (`TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
 - `nuget-remote` has `Acme.Gone` `1.0.0` cached; after its period, the stub answers 404 for the
   version list: `GET …/v3/flatcontainer/acme.gone/index.json` and `GET
-  …/v3/flatcontainer/acme.gone/1.0.0/acme.gone.1.0.0.nupkg` return 404 through `nuget-remote`,
-  through `nuget-remote~cache` and through `nuget-all` on both replicas within 2 s; the stub records
-  no request for the `.nupkg`; a `proxy.upstream_gone` event exists; and the `.nupkg` item is
-  still listed by the management item API.
-- The stub then serves `Acme.Gone` again. After the negative period, a request for the `.nupkg`
-  alone causes one stub request for the version list, clears the mark and is served.
+  …/v3/flatcontainer/acme.gone/1.0.0/acme.gone.1.0.0.nupkg` return 200 with the cached copies
+  through `nuget-remote` and `nuget-remote~cache`; a registration the cache does not hold answers
+  404; the stub records no request for either while the negative entry stands; a
+  `proxy.upstream_gone` event exists.
+- The stub then serves `Acme.Gone` again. After the negative period, a request for what the cache
+  does not hold causes one stub request for the version list, clears the mark and is served.
 
 ### R-REPO-030 · Offline mode per repository
 Priority: **MVP** · Covers: RMT-030
@@ -3583,17 +3593,16 @@ Priority: **MVP** · Covers: RMT-003
 
 - `<repoKey>~cache` addresses the cache view of remote repository `<repoKey>` of its project on the protocol and
   raw-file paths (R-REPO-002). It MUST serve stored entries only, never contact the upstream, ignore expiry
-  and negative entries, and answer 404 for anything not stored, for documents marked upstream
-  gone and for every entry of a gone package (R-REPO-029). It needs `read` on the remote
-  repository and is the address for clients that must not trigger upstream checks.
+  and negative entries, and answer 404 for anything not stored; a document marked upstream gone
+  and the entries of a gone package are stored and served (R-REPO-029). It needs `read` on the
+  remote repository and is the address for clients that must not trigger upstream checks.
 - A request to the remote address with `Cache-Control: only-if-cached` MUST be answered from storage
   or with 504, as [RFC 9111, section 5.2.1.7](https://www.rfc-editor.org/rfc/rfc9111#section-5.2.1.7)
   prescribes.
 - Cached artifacts are items: they are listed, carry their upstream URL, can be deleted (permanently,
   no trash can), annotated and copied to a local repository through the item operations of
   [storage.md](storage.md) (R-STOR-018 to R-STOR-020), for example to keep a package that
-  disappeared upstream. Items of a gone package (R-REPO-029) stay listed and copyable; only
-  serving them to clients stops.
+  disappeared upstream. Items of a gone package (R-REPO-029) stay listed, copyable and served.
 - Metadata entries are listed for diagnosis by `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries?pathPrefix=&kind=&limit=&cursor=`
   (path, variant, kind, fetched, validated, expires, upstream gone, last used, upstream URL), in the
   `items` and `nextCursor` envelope of [api-and-ui.md](api-and-ui.md) R-API-010, in the byte order of
@@ -4665,9 +4674,9 @@ Priority: **MVP** · Covers: quader-only
   which are kept or dropped together, and an artifact that two kept versions name is filled once per attempt (Q-REPO-295). A
   format whose versions cost a request each to plan reads the bounds through the optional `discover.Bounded` of the upstream it is
   lent and leaves out the versions the engine would drop (Q-OCI-182).
-- **Removed upstream.** The mirror deletes nothing (Q-REPO-144). A version or package the upstream withdrew is handled by the
-  refreshed document as for every remote: gone packages of R-REPO-029, npm's removal marks of R-NPM-026. A feed's deletion
-  record makes the pass refresh that package's document and store nothing.
+- **Removed upstream.** The mirror deletes nothing (Q-REPO-144). What it stored of a version or package the upstream deleted stays
+  served as for every remote (R-REPO-029, Q-REPO-494). A feed's deletion record makes the pass refresh that package's document and
+  store nothing.
 - **Completeness.** A listing the upstream truncates (nuget.org's search caps `skip`) completes the pass with
   `discoveryComplete: false` and the reason (R-REPO-056); the pass is complete for everything it could see.
 
@@ -5274,8 +5283,8 @@ stub upstream):
 - `npm view does-not-exist-4711` three times through `npm-remote`: the stub records one request.
   With Valkey stopped, it records at most three.
 - With Valkey stopped, `nuget-remote` has `Acme.Gone` `1.0.0` cached, and after its period the stub
-  answers 404 for the version list: within 2 s every replica answers 404 for the cached `.nupkg`
-  (R-REPO-029).
+  answers 404 for the version list: within 2 s every replica answers 404 without an upstream request
+  for a file of `Acme.Gone` it does not hold, and keeps serving the cached `.nupkg` (R-REPO-029).
 - `npm ci` of a fixture with 400 dependencies through `npm-all` on a cold cache, with
   `valkey-cli FLUSHALL` run twice during the install: the install succeeds, and the stub records at
   most three requests for any one path.
@@ -5303,6 +5312,8 @@ Priority: **MVP** · Covers: quader-only
 | Stale served after a failed or slow refresh | `quader; fwd=stale; fwd-status=<status, if any>; detail=served-stale` |
 | Stale served without asking (offline, circuit open, no cache-fill right) | `quader; hit; detail=served-stale` |
 | Negative entry | `quader; hit; detail=negative` |
+| Stored document the upstream deleted, revalidated now | `quader; fwd=stale; fwd-status=404; detail=upstream-gone` |
+| Stored document the upstream deleted, while its negative entry stands | `quader; hit; detail=upstream-gone` |
 | Collapsed onto another request's fetch | additional parameter `collapsed` |
 | Partial merge (R-REPO-020) | `quader; detail=partial` |
 | Merged document served from the merged-metadata cache | `quader; hit; ttl=<seconds left>` |
@@ -5472,9 +5483,9 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
   longer replace a public package for every consumer (R-REPO-048, H-10). The check also covers
   copy, move and restore into a local repository, and an auto claim never takes a name from
   another repository's claim (R-REPO-023).
-- **Upstream takedowns reach the cache.** A package whose package document the upstream removed is
-  no longer served from the cache, artifacts included, also to lockfile clients that request
-  artifacts by exact path (R-REPO-029). Version-level removals depend on the format (H-5).
+- **The cache keeps what the upstream deleted** (R-REPO-029, Q-REPO-494). A package or version the
+  upstream removed stays served from the cache; a malicious one is stopped by the malware gate, the
+  vulnerability block and the delivery rules, which apply to cached content on every road.
 - **One pattern matcher.** Routing, permission and retention patterns are evaluated by the same
   R-AUTHZ-005 code, so a pattern copied between them cannot silently select something else
   (R-REPO-005). On npm a bare `*` does not cover scoped names; a save that relies on it returns
@@ -5605,7 +5616,8 @@ catalog deviation row stays.
 
 ### Q-REPO-3 · Generic default when the upstream removes a cached document
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded** by the owner's [Q-REPO-494](#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) on
+2026-12-02: the mark stays, what the cache holds is served. Was: decided by the development agent.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11153,6 +11165,34 @@ which answers it as before (`504 upstream_timeout`, counted toward the circuit; 
 own words. No metric reads the code. No setting is added. **Applied in the spec:** R-REPO-029, R-REPO-024 (the test's codes); the
 API's `UpstreamTestResult`. Code: `Classify` of [upstream/probe.go](../../internal/proxy/upstream/probe.go), `retryable` of
 [classify.go](../../internal/proxy/classify.go).
+### Q-REPO-494 · Every remote keeps serving what the upstream deleted
+
+Status: **Decided by the owner on 2026-12-02** — "Der Sinn einer Pull-Through-Caches ist dass wir Artefakte vorhalten die Remote
+verschwinden worauf interne Prozesse scheitern." Then, on the re-cut question: "A". **Corrected by the owner on 2026-12-03**, on the
+first build, which had removed `npm.serveRemovedVersions`: "D11, wieso entfernst du diese Option? Es gibt schon eine Option und du
+baust sie anstatt den default richtig zu setzen. Schlechte Arbeit von dir. Kannst du also wieder umbauen." The switch stays, and its
+default becomes `true`.
+
+Context: npm hid a version its upstream no longer listed, and its cached tarball, unless `npm.serveRemovedVersions` was on (Q-NPM-2,
+Q-NPM-13, Q-NPM-35); every other format answered 404 for the cached files of a package whose document the upstream deleted
+(Q-REPO-3). Both refused what the cache held, which is what a pull-through cache is for.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every remote keeps serving and listing what its cache holds, whatever the upstream deleted (chosen) | npm keeps a removed version in the document it serves; the gone mark answers 404 only for what is not cached; `npm.serveRemovedVersions` stays and defaults to `true` (the owner's correction) | Builds that pinned a version keep working when it disappears upstream; one rule for every format | A takedown of malicious content reaches the cache only through the malware gate, the vulnerability block and the delivery rules, or, for npm, through the switch set to `false` |
+| (b) npm's refusal of removed versions for NuGet and Ansible as well | Removals reach every cache | Takedowns propagate | The cache fails exactly when it is needed |
+
+**Choice:** (a). The engine serves a stored document of a gone package and a cached artifact without asking the upstream
+(`goneGate` of [engine.go](../../internal/proxy/engine.go) runs after the cache lookup, `goneCopy` of
+[metadata.go](../../internal/proxy/metadata.go)); `RemoteAdapter.TracksVersionRemoval` goes (format contract version 19, ADR-324). npm
+builds the document it serves from the stored one and the versions it holds that the upstream no longer lists
+([formats/npm.md](formats/npm.md) R-NPM-026). `npm.serveRemovedVersions` is the existing switch of Q-NPM-2 with its default changed
+from `false` to `true`; set to `false`, npm refuses a removed version and a deleted package on every road, leaves them out of its
+documents and revalidates an expired document before a cached tarball, as before (`refuseRemoved` of
+[remote.go](../../internal/formats/npm/remote.go), Q-NPM-13). No other format gets a switch. **Applied in the spec:** R-REPO-025, R-REPO-029, R-REPO-032, R-REPO-047, R-REPO-048,
+[formats/npm.md](formats/npm.md) R-NPM-025, R-NPM-026, [formats/nuget.md](formats/nuget.md) R-NUGET-015, [formats/ansible.md](formats/ansible.md)
+R-ANS-017, [formats/oci.md](formats/oci.md) R-OCI-024, R-OCI-036; H-5 of this page and H-848 of
+[formats/ansible.md](formats/ansible.md) are closed by it.
 
 ## What this does not cover
 
@@ -11165,22 +11205,6 @@ a version only once its advisory has arrived, it matches identities and not cont
 Quader applies no vetting of new packages and no minimum-age rule of its own (an npm client's release-age
 policy reads the publish times Quader serves, [formats/npm.md](formats/npm.md) R-NPM-012). Claims and pin rules
 stop name confusion, not malicious public packages. `cacheFillAction: deploy` narrows who can bring new packages in.
-
-### H-5 · Version removals reach cached artifacts only where the format tracks versions
-
-Component: upstream-gone handling of remote repositories (R-REPO-029). Subject: cached artifacts of
-a version that the upstream withdrew while the package itself stays, in formats that do not track
-removal per version; in the MVP that is NuGet. Live with the MVP. When a whole package disappears
-upstream, R-REPO-029 stops serving its document and its cached artifacts. When only one version
-disappears from a package document that still exists, the generic layer cannot tell which artifacts
-the refreshed document no longer covers: clients that resolve through the document stop seeing the
-version, but a request by exact path, through the remote, its cache view or a virtual repository,
-still receives the cached artifact. npm tracks versions (R-NPM-026) and is not affected. What makes
-it real: an upstream that deletes single versions (nuget.org deletes packages only for potentially
-harmful content or infringement,
-[deleting packages](https://learn.microsoft.com/en-us/nuget/nuget-org/policies/deleting-packages)),
-and a client or script that downloads by exact path. An operator has to find and delete such items
-by hand. Copies that clients downloaded earlier are never recalled.
 
 ### H-6 · Remote repositories reach private networks
 

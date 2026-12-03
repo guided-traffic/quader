@@ -50,7 +50,7 @@ const CheckMalware Check = 17
 var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
-	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery,
+	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted,
 }
 
 // name is the short name of the check.
@@ -100,6 +100,8 @@ func (c Check) name() string {
 		return "upstream catalogue"
 	case CheckDelivery:
 		return "delivery rules"
+	case CheckUpstreamDeleted:
+		return "upstream deleted"
 	}
 	return "unknown"
 }
@@ -118,7 +120,7 @@ func (c Check) judgesRoutes() bool {
 
 // judgesRemote reports whether the check judges a format's remote adapter, so that a format with one cannot skip it.
 func (c Check) judgesRemote() bool {
-	return c == CheckRewrite || c == CheckDelivery || c == CheckCatalogue
+	return c == CheckRewrite || c == CheckDelivery || c == CheckCatalogue || c == CheckUpstreamDeleted
 }
 
 // String is the name of the subtest: "R-ARCH-010 check 7 content headers".
@@ -498,6 +500,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		r.catalogue()
 	case CheckDelivery:
 		r.delivery()
+	case CheckUpstreamDeleted:
+		r.upstreamDeleted()
 	}
 	return res
 }

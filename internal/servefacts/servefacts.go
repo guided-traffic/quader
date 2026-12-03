@@ -57,8 +57,10 @@ type NPMRemoteFacts struct {
 	// DocStored, DocCurrent: the package document's cache entry exists, and is not expired and validated after the last restore.
 	DocStored, DocCurrent bool
 	// DocGoneUs is the instant the upstream withdrew the package in microseconds since the epoch, 0 when it did not.
-	DocGoneUs    int64
-	ServeRemoved bool
+	DocGoneUs int64
+	// RefuseRemoved is npm.serveRemovedVersions set to false on the repository; the zero value is the default, which serves
+	// removed versions (Q-REPO-494).
+	RefuseRemoved bool
 }
 
 // DebRemoteFacts are the columns of the Debian remote kind: whether a parsed index lists the path and, when it does, the digest and

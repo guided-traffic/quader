@@ -183,6 +183,8 @@ func conformance(t testing.TB) formattest.Fixture {
 			Package: "hello", Refused: "2.0", Kept: "1.0",
 			Passthrough: []string{"dists/stable/InRelease"},
 			Artifact:    "pool/main/h/hello/hello_2.0_amd64.deb",
+			NoHeld: "a remote serves its upstream's signed release and indexes unchanged (Q-CUR-9): a package the upstream dropped stays " +
+				"downloadable by its pool path and leaves the index, which Quader cannot change without breaking the upstream's signature",
 			// A pool file is decided by the version its parsed index lists, never by its file name (R-DEB-036).
 			Seed: func(h *formattest.Host) error {
 				tw := h.FormatData(ID).(twinPort).twinStore

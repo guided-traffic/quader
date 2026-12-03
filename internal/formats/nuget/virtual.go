@@ -170,11 +170,17 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 				return ok
 			}
 		}
-		var err error
+		// A remote member's part keeps the versions the member holds that its upstream no longer lists (held.go, Q-REPO-494).
+		held, _, err := heldOf(ctx, rq.Host, d.Member.ID, id)
+		if err != nil {
+			return nil, err
+		}
 		if kind == merge.Flat {
-			parts[i].Doc, err = remoteFlatDocument(d.Doc)
-		} else {
-			parts[i].Entries, err = a.f.remoteMemberEntries(ctx, rq, d, id, budget)
+			if parts[i].Doc, err = remoteFlatDocument(d.Doc); err == nil {
+				parts[i].Doc, err = withHeldFlat(parts[i].Doc, held)
+			}
+		} else if parts[i].Entries, err = a.f.remoteMemberEntries(ctx, rq, d, id, budget); err == nil {
+			parts[i].Entries = withHeldEntries(parts[i].Entries, held)
 		}
 		if err != nil {
 			return nil, err

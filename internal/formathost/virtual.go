@@ -343,8 +343,9 @@ func (t tiers) RemoteCached(ctx context.Context, m virtual.Member, _ virtual.Des
 	if err != nil || !ok {
 		return nil, false, err
 	}
-	// The format's marks apply to a cached artifact as well: a stale document is
-	// revalidated first and a withdrawn version is refused (Q-NPM-13, R-NPM-026).
+	// The format's gate applies to a cached artifact as well, on the rows read with the item: what the cache holds is served
+	// whatever the upstream deleted since (R-REPO-029, Q-REPO-494), unless a format's switch refuses it (npm's
+	// serveRemovedVersions false, which revalidates a stale document first, R-NPM-026).
 	facts, err := t.rq.Host.Remote().GateWith(ctx, member, t.p, it.Ref.Facts)
 	if err != nil {
 		return nil, false, err

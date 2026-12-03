@@ -490,9 +490,9 @@ func (e *Engine) CachedArtifacts(ctx context.Context, repoID int64, prefix strin
 }
 
 // goneGate applies the gone-package rule (R-REPO-029, R-REPO-025 "Gone packages") to
-// a request that does not ask for the package document itself. It returns the 404 to
-// answer, or nil when the request goes on. A format that tracks removal per version
-// has its own rule and is skipped.
+// a request that does not ask for the package document itself and that its cache does
+// not answer: what the cache holds was served before, whatever the upstream deleted
+// (Q-REPO-494). It returns the 404 to answer, or nil when the request goes on.
 func (e *Engine) goneGate(ctx context.Context, rq Request) (*errs.Error, error) {
 	docPath, variant, gone, err := e.goneDocument(ctx, rq)
 	if err != nil || !gone {
@@ -522,17 +522,10 @@ func (e *Engine) goneGate(ctx context.Context, rq Request) (*errs.Error, error) 
 	return nil, nil
 }
 
-// packageGone reports whether the request names a package marked gone, for the
-// callers that never refresh.
-func (e *Engine) packageGone(ctx context.Context, rq Request) (bool, error) {
-	_, _, gone, err := e.goneDocument(ctx, rq)
-	return gone, err
-}
-
 // goneDocument finds the package document of the request's package in the gone set
 // of the repository.
 func (e *Engine) goneDocument(ctx context.Context, rq Request) (docPath, variant string, gone bool, err error) {
-	if rq.Package == "" || rq.Adapter == nil || rq.Adapter.TracksVersionRemoval() {
+	if rq.Package == "" || rq.Adapter == nil {
 		return "", "", false, nil
 	}
 	docPath, ok := rq.Adapter.PackageDocumentPath(rq.Package)

@@ -258,10 +258,10 @@ SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.
        COALESCE(nf.doc_stored, false)::boolean AS fact_npm_doc_stored,
        COALESCE(nf.doc_current, false)::boolean AS fact_npm_doc_current,
        COALESCE(nf.gone_us, 0)::bigint AS fact_npm_gone_us,
-       COALESCE(nf.serve_removed, false)::boolean AS fact_npm_serve_removed,
+       COALESCE(nf.refuse_removed, false)::boolean AS fact_npm_refuse_removed,
        (CASE WHEN $4::boolean THEN EXISTS (
             SELECT 1 FROM remote_cache_entries e JOIN blobs eb ON eb.sha256 = e.blob_sha256
-             WHERE e.repo_id = i.repo_id AND e.path = i.path AND e.variant = $5::text AND e.upstream_gone_at IS NULL)
+             WHERE e.repo_id = i.repo_id AND e.path = i.path AND e.variant = $5::text)
             ELSE false END)::boolean AS entry_stored,
        (ms.sha256 IS NOT NULL)::boolean AS malware_known,
        COALESCE(ms.state, '')::text AS malware_state,
@@ -343,7 +343,7 @@ SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.
                COALESCE(e.expires_at > clock_timestamp()
                         AND e.validated_at > COALESCE((SELECT (s.value #>> '{}')::timestamptz FROM system_state s WHERE s.key = 'restored_at'), '-infinity'::timestamptz),
                         false) AS doc_current,
-               COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'true' AS serve_removed
+               COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'false' AS refuse_removed
           FROM repositories r
           LEFT JOIN remote_cache_entries e
                  ON e.repo_id = r.id AND e.path = $2::text COLLATE "C" AND e.variant = 'full' AND e.kind = 'metadata'
@@ -413,7 +413,7 @@ type GetLiveItemRow struct {
 	FactNpmDocStored       bool
 	FactNpmDocCurrent      bool
 	FactNpmGoneUs          int64
-	FactNpmServeRemoved    bool
+	FactNpmRefuseRemoved   bool
 	EntryStored            bool
 	MalwareKnown           bool
 	MalwareState           string
@@ -465,7 +465,7 @@ type GetLiveItemRow struct {
 // it is served: the name carries no withheld mark, or a manifest of the name that is not withheld references the blob (index
 // oci_references_target); the format names this kind only for a name its replica knows to carry a mark, or before it read which do.
 // entry_probe asks whether the cache entry of a remote repository's artifact
-// exists at the item's path (variant entry_variant) and is not marked gone: the remote hit is the item and its entry. For a Debian
+// exists at the item's path (variant entry_variant), also one marked gone (R-REPO-029): the remote hit is the item and its entry. For a Debian
 // repository deb_local reads the withheld mark of the item's path (deb_tombstones, R-DEB-032) and deb_remote the SHA-256 and size that
 // the newest parsed index lists for the item's path (deb_remote_entries, R-DEB-022) and the version the delivery rules decide the file
 // by, with its epoch (R-DEB-036): the one of the item's version row, which the fill took from the file's own control data, else the
@@ -544,7 +544,7 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 			&i.FactNpmDocStored,
 			&i.FactNpmDocCurrent,
 			&i.FactNpmGoneUs,
-			&i.FactNpmServeRemoved,
+			&i.FactNpmRefuseRemoved,
 			&i.EntryStored,
 			&i.MalwareKnown,
 			&i.MalwareState,

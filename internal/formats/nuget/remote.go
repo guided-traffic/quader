@@ -58,11 +58,6 @@ var (
 	_ formats.FillInspector = remoteAdapter{}
 )
 
-// TracksVersionRemoval is false: NuGet does not track the removal of a version, so the generic
-// gone-package rule applies to an ID the upstream no longer has, and a version that left the
-// upstream's lists keeps being served from the cache by its exact path (R-NUGET-015).
-func (remoteAdapter) TracksVersionRemoval() bool { return false }
-
 // kind is the document or file a canonical path of a remote repository addresses.
 type docKind int
 

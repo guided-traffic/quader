@@ -277,13 +277,11 @@ type RemoteDoc struct {
 }
 
 // EntryState is what the cache of a remote repository says of a path without contacting the
-// upstream. Stored and GoneAt answer steps 1 and 2 of R-REPO-048 (negative entries play no part
-// there); the other fields are what the resolution explanation reports.
+// upstream. Stored answers step 1 of R-REPO-048 (negative entries play no part there); the other
+// fields are what the resolution explanation reports.
 type EntryState struct {
-	// Stored: any variant of the path is stored.
+	// Stored: any variant of the path is stored, also one the upstream deleted (R-REPO-029).
 	Stored bool
-	// GoneAt is when the stored document was marked gone upstream; zero when it is not.
-	GoneAt time.Time
 	// Negative: a negative entry for the path is current.
 	Negative bool
 	// Offline: the repository is offline (R-REPO-030, R-REPO-031).

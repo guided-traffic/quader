@@ -401,6 +401,9 @@ func (f *Format) remoteMemberTags(ctx context.Context, mrq *formats.Request, cli
 	if err != nil {
 		return memberTags{}, err
 	}
+	if stored.Tags, err = withHeldTags(ctx, mrq, remoteName(mrq, client), stored.Tags); err != nil {
+		return memberTags{}, err
+	}
 	allowed, err := readableMask(ctx, mrq, client, stored.Tags)
 	if err != nil {
 		return memberTags{}, err

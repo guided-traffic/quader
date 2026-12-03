@@ -15891,7 +15891,7 @@ type NpmSettings struct {
 	// LatestStrategy Virtual repositories (R-NPM-031). How `latest` is merged.
 	LatestStrategy *NpmSettingsLatestStrategy `json:"latestStrategy,omitempty"`
 
-	// ServeRemovedVersions Remote repositories (R-NPM-026). Serve the cached tarball of a version the upstream no longer lists, and keep its package served when the upstream drops it; the package documents never list such a version (Q-NPM-35).
+	// ServeRemovedVersions Remote repositories (R-NPM-026, Q-REPO-494). Keep serving the cached tarball of a version the upstream no longer lists and the stored document of a package it deleted, and keep such a version in the package documents while the repository holds it. Set to false, the tarball of such a version and every version of a deleted package answer 404 and the documents leave them out (Q-NPM-35).
 	ServeRemovedVersions *bool `json:"serveRemovedVersions,omitempty"`
 }
 

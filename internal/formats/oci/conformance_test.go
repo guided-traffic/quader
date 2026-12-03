@@ -185,6 +185,26 @@ func conformance() formattest.Fixture {
 			Package: "app", Refused: "2.0.0", Kept: "1.0.0",
 			Documents: []string{"app/tags/list"},
 			Artifact:  "app/manifests/2.0.0",
+			// Check 24 (R-OCI-024, Q-REPO-494): the upstream dropped the tag 2.0.0, whose document the remote holds; the tags list
+			// names it still.
+			Held: &formattest.HeldFixture{
+				Dropped: func() *formattest.MemRemote {
+					return &formattest.MemRemote{Docs: map[string][]byte{
+						TaglistPath("app"):      []byte(`{"name":"app","tags":["1.0.0"]}`),
+						TagPath("app", "1.0.0"): seedManifest,
+						TagPath("app", "2.0.0"): imageManifestBytes(sha(seedConfig), sha([]byte("old layer"))),
+					}}
+				},
+				Hold: func(h *formattest.Host) error {
+					t, ok := h.FormatData(ID).(*twin)
+					if !ok {
+						return fmt.Errorf("the host's OCI data port is %T, no twin", h.FormatData(ID))
+					}
+					t.holdTags("app", "2.0.0")
+					return nil
+				},
+				Lists: []string{"app/tags/list"},
+			},
 		},
 		// The one document the members of a virtual repository contribute to is the tags list of an image name (R-OCI-027): the union of
 		// the members' tags, each attributed to the member the tier resolution picks.

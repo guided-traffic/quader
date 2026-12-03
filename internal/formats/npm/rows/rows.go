@@ -278,8 +278,19 @@ type TarballFacts struct {
 	// validated (a 200 or a 304) after the last restore of the installation: a cached
 	// tarball waits for such a document (Q-NPM-13).
 	DocCurrent bool
-	// ServeRemoved is npm.serveRemovedVersions of the repository.
-	ServeRemoved bool
+	// RefuseRemoved is npm.serveRemovedVersions set to false on the repository; the zero value is the default, which serves
+	// removed versions (Q-REPO-494).
+	RefuseRemoved bool
+}
+
+// HeldVersion is a version the upstream's document no longer lists and that the remote
+// repository holds (it cached the tarball): the served document keeps it while the
+// repository serves removed versions (R-NPM-026, Q-REPO-494). Manifest is the version's
+// entry the stored document had (npm_versions, R-NPM-050), Integrity and Shasum are the
+// digests of the cached tarball, Published is the version's time in the form of the
+// document's time map.
+type HeldVersion struct {
+	Version, Manifest, Integrity, Shasum, Published string
 }
 
 // AuditName is what decides whether one name of an audit request is forwarded to the

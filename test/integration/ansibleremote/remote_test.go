@@ -359,7 +359,10 @@ func TestR_ANS_018_TheFirstDigestOfACachedVersionStaysWhenTheUpstreamAnnouncesAn
 	})
 }
 
-func TestR_ANS_017_ARemovedVersionLeavesTheListAndItsCachedArchiveStays(t *testing.T) {
+// TestR_ANS_017_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndInstalls: the upstream removes a version whose archive the remote
+// cached; the version list still lists it, and an install of that exact version (its version document, then its archive) is served,
+// the archive from the cache without an upstream request (Q-REPO-494). Seconds, archives of a few kilobytes.
+func TestR_ANS_017_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndInstalls(t *testing.T) {
 	e := newEnv(t, options{})
 	r := e.start(1)[0]
 	repo := e.fresh()
@@ -382,8 +385,11 @@ func TestR_ANS_017_ARemovedVersionLeavesTheListAndItsCachedArchiveStays(t *testi
 		t.Fatal(err)
 	}
 	e.expire(repo)
-	if got := strings.Join(names(), " "); got != "2.1.0-rc.1 2.0.0 1.1.0" {
+	if got := strings.Join(names(), " "); got != "2.1.0-rc.1 2.0.0 1.1.0 1.0.0" {
 		t.Errorf("versions after the upstream dropped 1.0.0 = %s", got)
+	}
+	if a := e.get(r, repo, "v3/collections/acme/tools/versions/1.0.0/"); a.Status != http.StatusOK {
+		t.Errorf("the version document of the dropped version: %d %s", a.Status, a.Body)
 	}
 	total := e.stub.Counts().Total()
 	if a := e.get(r, repo, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != http.StatusOK || sum(a.Body) != want {

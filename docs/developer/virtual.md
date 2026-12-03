@@ -384,7 +384,7 @@ cache key follow the member ([proxy.md](proxy.md)).
 
 `ShadowCheck(ctx, caller, local, name, docPath)` runs after the write was authorized and before the commit, in no transaction: it does nothing when
 `Locals.HoldsVersion` or `Router.CoveredByOwnClaim` says the check does not apply, asks `Router.ExposureSet`, then each distinct remote repository
-**once** and concurrently: `Remotes.EntryState` (a stored document that is not gone serves the name; one marked gone does not; `Negative` is never
+**once** and concurrently: `Remotes.EntryState` (a stored document serves the name, also one the upstream deleted, R-REPO-029; `Negative` is never
 read) and, with nothing stored, `Remotes.Probe` with the call of the publisher without the populate check. The outcome follows the table of R-REPO-048;
 `manage` is `Decider.CheckOn`, which audits nothing. `ShadowOutcome.Err(name)` is the 403 or 503; the formats see it as `formats.ShadowOutcome.Refusal`,
 with the pairs in `Shadowed` for the audit event of the commit transaction. The codes are registered in `errs` (`shadows_remote_package`,

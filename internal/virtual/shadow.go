@@ -222,11 +222,9 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 	if err != nil {
 		return shadowResult{err: err}
 	}
-	switch {
-	case st.Stored && st.GoneAt.IsZero():
+	if st.Stored {
+		// A stored document is served, also one the upstream deleted: the cache keeps serving it (R-REPO-029, Q-REPO-494).
 		return shadowResult{outcome: Served}
-	case st.Stored:
-		return shadowResult{outcome: NotServed}
 	}
 	pr, err := r.o.Remotes.Probe(ctx, RemoteCall{
 		Remote: x.Remote, Addressed: x.Virtual, Path: docPath, Package: name, Subject: c.Subject, Endpoint: c.Subject.Endpoint,

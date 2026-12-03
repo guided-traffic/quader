@@ -15,9 +15,9 @@ Quader serves what it has: a package document past its period is served as it wa
 
 ### Versions the upstream removes
 
-Public registries remove malicious versions and packages. When the upstream's document no longer lists a version, Quader stops serving it: the documents leave it out and its tarball answers `404`, also when it is cached and also for an install from a lockfile, which asks for no document. Once a document's period has passed, Quader checks it with the upstream before it serves one of its cached tarballs, so a withdrawal reaches lockfile installs too. A package the upstream deleted answers `404`.
+A remote repository keeps what it cached. When the upstream removes a version or deletes the whole package, the documents still list the versions Quader cached, and their tarballs are served from the cache without asking the upstream, also for an install from a lockfile. What was never cached answers `404`. Malicious content is kept out by the malware scan, the vulnerability block and the repository's delivery rules.
 
-An administrator can keep the tarballs of such versions available with the repository setting `serveRemovedVersions`; the documents still leave the version out. A build that needs a withdrawn version for good publishes its tarball to a local repository.
+The repository setting `serveRemovedVersions`, on by default, does this. Turned off, Quader stops serving what the upstream removed: the documents leave such a version out, its tarball answers `404` also when it is cached, and a package the upstream deleted answers `404`. Quader then checks an expired document with the upstream before it serves one of its cached tarballs, so a removal reaches lockfile installs too.
 
 ### When an administrator invalidates the cache
 

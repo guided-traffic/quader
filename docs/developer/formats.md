@@ -684,6 +684,11 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    With the class `virtual` too, its virtual handlers call `Probed` on the same requests with the virtual request (or a member's, when they
    answered from a member's own handler); `ProbedOnSeen` says which, and `TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo` holds
    that every probe route serves the class `virtual` (Q-REPO-367).
+   A format with the class `remote` keeps every version its remote holds in the version lists it serves, also after the upstream dropped it
+   (the stored document plus its own rows of the cached version, one statement per request, part of the validator; npm's and NuGet's
+   `held.go`), and gives kit check 24 the `Held` case of its `Delivery` fixture: the upstream without `Refused`, a `Hold` that writes its
+   twin's rows of the cached version, and the `Lists` that must name it ([repositories-and-proxy.md](../spec/repositories-and-proxy.md)
+   Q-REPO-494).
    A format with the class `remote` also declares its upstream catalogue (`Descriptor.Catalogue`) and its version canon
    (`Descriptor.VersionCanon`), implements `formats.Catalogue` on its remote adapter in its `catalogue.go` (`Register` refuses a remote
    adapter without it), gives kit check 22 its `Catalogue` fixture of answers its real upstream gave (one case per upstream whose

@@ -246,9 +246,9 @@ func (s *Store) ViewWithheld(ctx context.Context, repos []string) ([]int64, erro
 
 // ViewStored lists the versions a repository serves of a package and, for a hosted
 // repository, its dist-tags when withTags is set (the dry run of the exposure rules,
-// R-EP-016). A remote repository lists the versions of its cached document, an
-// unlisted one too when the repository serves removed versions; the tags of that
-// document are not stored in a column, so it reports none.
+// R-EP-016). A remote repository lists the versions of its cached document and those
+// the upstream no longer lists that it holds (R-NPM-026); the tags of that document are
+// not stored in a column, so it reports none.
 func (s *Store) ViewStored(ctx context.Context, repoID int64, name string, remote bool, limit int, withTags bool) ([]string, map[string]string, error) {
 	maxRows := int32(min(max(limit, 0), math.MaxInt32))
 	var versions []string

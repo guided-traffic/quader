@@ -29,7 +29,7 @@ type CacheStatus struct {
 	// TTL is the remaining freshness of a fresh hit; a negative value says the item has
 	// none (an artifact never expires) and leaves the parameter out.
 	TTL time.Duration
-	// Detail is "served-stale", "negative", "stale-budget", or "".
+	// Detail is "served-stale", "negative", "stale-budget", "upstream-gone", or "".
 	Detail string
 }
 
@@ -39,6 +39,9 @@ const (
 	detailNegative    = "negative"
 	// detailStaleBudget is an expired document served because the caller's upstream budget is used up (R-LIM-022).
 	detailStaleBudget = "stale-budget"
+	// detailUpstreamGone is a stored document served because the upstream deleted it: the cache keeps what it holds (R-REPO-029,
+	// Q-REPO-494).
+	detailUpstreamGone = "upstream-gone"
 )
 
 // Header renders the status:
@@ -48,6 +51,8 @@ const (
 //	quader; fwd=stale; fwd-status=304
 //	quader; fwd=stale; fwd-status=503; detail=served-stale
 //	quader; hit; detail=negative
+//	quader; hit; detail=upstream-gone
+//	quader; fwd=stale; fwd-status=404; detail=upstream-gone
 //	quader; hit; ttl=300; collapsed
 func (c CacheStatus) Header() string {
 	var b strings.Builder
@@ -87,6 +92,16 @@ func hitStatus(ttl time.Duration) CacheStatus { return CacheStatus{Hit: true, TT
 // open, no right to fill): a hit that says it is stale.
 func servedStale() CacheStatus {
 	return CacheStatus{Hit: true, Stale: true, Detail: detailServedStale}
+}
+
+// servedGone is a stored document the upstream deleted, served without asking it again while its negative entry stands.
+func servedGone() CacheStatus {
+	return CacheStatus{Hit: true, Stale: true, Detail: detailUpstreamGone}
+}
+
+// goneAfterAsking is a stored document served because the upstream answered 404 or 410 for it just now.
+func goneAfterAsking(status int) CacheStatus {
+	return CacheStatus{Stale: true, Forwarded: "stale", FwdStatus: status, Detail: detailUpstreamGone}
 }
 
 // staleAfterFailure is a stored entry served because the refresh failed or ran past

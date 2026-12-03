@@ -125,12 +125,12 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-048 a stored document marked gone does not serve the name, and nothing is probed", func(t *testing.T) {
+	t.Run("R-REPO-048 R-REPO-029 a stored document the upstream deleted still serves the name, and nothing is probed", func(t *testing.T) {
 		w := shadowWorld(t)
-		w.remote.SetState("npm-remote", virtual.EntryState{Stored: true, GoneAt: time.Now()})
-		w.remote.SetProbe("npm-remote", virtual.ProbeResult{Outcome: virtual.Served})
+		w.remote.SetState("npm-remote", virtual.EntryState{Stored: true})
+		w.remote.SetProbe("npm-remote", virtual.ProbeResult{Outcome: virtual.NotServed})
 		out, err := w.shadow(ciBot, "lodash")
-		if err != nil || !out.Proceed || out.Outcome != virtual.OutcomeClear || w.remote.Count("probe:") != 0 {
+		if err != nil || out.Proceed || w.remote.Count("probe:") != 0 {
 			t.Fatalf("out %+v err %v calls %v", out, err, w.remote.Calls())
 		}
 	})

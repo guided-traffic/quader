@@ -203,9 +203,9 @@ export const NPM_SETTINGS_SCHEMA = {
     serveRemovedVersions: {
       title: 'Serve removed versions',
       description:
-        'Keep serving cached versions and packages that the upstream has removed, to exact downloads such as from a lockfile; they are no longer listed. Leave it off so that what the upstream took down, often malware, stops being served.',
+        'Keep serving and listing the cached versions and packages that the upstream has removed, so that builds that pinned them keep working. Turn it off to stop serving what the upstream took down; the malware scan and the vulnerability block apply either way.',
       type: 'boolean',
-      default: false,
+      default: true,
       'x-quader-classes': ['remote'],
     },
     latestStrategy: {

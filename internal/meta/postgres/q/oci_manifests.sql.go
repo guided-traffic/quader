@@ -183,7 +183,7 @@ SELECT t.ord::bigint AS ord,
                     JOIN oci_references r2 ON r2.repo_id = r1.repo_id AND r2.name = r1.name AND r2.target = r1.manifest
                    WHERE r1.repo_id = t.repo_id AND r1.name = t.name AND r1.target = decode(t.digest, 'hex')) c
             JOIN remote_cache_entries e ON e.repo_id = t.repo_id AND e.blob_sha256 = c.m
-           WHERE e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+           WHERE e.kind = 'metadata' AND e.variant = ''
              AND left(e.path, char_length(t.name) + 7) = t.name || '/_tags/'
              AND position('/' IN substr(e.path, char_length(t.name) + 8)) = 0
              AND substr(e.path, char_length(t.name) + 8) NOT LIKE 'sha256-%'

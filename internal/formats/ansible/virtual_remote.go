@@ -76,6 +76,12 @@ func (f *Format) memberParts(ctx context.Context, rq *formats.Request, d formats
 	if err != nil {
 		return nil, err
 	}
+	// The versions the member holds that its upstream no longer lists stay in its part (held.go, Q-REPO-494); they are cached.
+	held, _, err := heldOf(ctx, rq.Host, d.Member.ID, ns+"."+name)
+	if err != nil {
+		return nil, err
+	}
+	entries = withHeldEntries(entries, held)
 	sums, err := f.announcedSums(ctx, rq, d.Member, ns+"."+name)
 	if err != nil {
 		return nil, err

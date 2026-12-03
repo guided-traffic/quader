@@ -85,6 +85,9 @@ type Store struct {
 	Fills       []rows.RemoteFill
 	remote      map[string]*remoteRec
 	remoteState RemoteState
+	held        map[string][]rows.HeldVersion
+	// HeldQueries counts the calls of HeldRemoved.
+	HeldQueries int
 	// AuditQueries counts the calls of AuditNames.
 	AuditQueries int
 	audit        AuditFacts

@@ -427,7 +427,8 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 - **`Upstream(repo, pass)`** needs the format's lister: it fails for a format without one (`Lister` is false). Its `Get` refuses a host
   that is not the upstream's, an `extraHosts` entry or one of `lister.MirrorHosts(base)` with `foreign_host_denied` and sends nothing; a
   lister's host never gets a credential. `Get` with `max` 0 reads up to 32 MiB (`proxy.DiscoveryDocumentMaxBytes`). `Document` is
-  `found=false` for a negative entry (404, 410), a gone document or a package marked gone; a stored document is returned
+  `found=false` for a negative entry (404, 410), a document the upstream deleted (which the cache keeps serving to clients) or a package
+  marked gone; a stored document is returned
   only if it was validated after the attempt began (`passUpstream.since`, [Q-REPO-167](../spec/repositories-and-proxy.md#q-repo-167--a-pass-revalidates-a-stored-document-that-was-validated-before-its-attempt-began)),
   and any other is revalidated by a background request.
 - **What ends a background fetch.** The flight runs detached from the context of the request that leads it (`Engine.detached`), so the

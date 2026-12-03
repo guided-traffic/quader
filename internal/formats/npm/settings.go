@@ -27,7 +27,8 @@ var settingsSchema []byte
 type settings struct {
 	// LatestGuard is npm.latestGuard of a local repository.
 	LatestGuard bool
-	// ServeRemovedVersions is npm.serveRemovedVersions of a remote repository.
+	// ServeRemovedVersions is npm.serveRemovedVersions of a remote repository, true by default: a version the upstream removed
+	// stays served and listed while the repository holds it (R-NPM-026, Q-REPO-494).
 	ServeRemovedVersions bool
 	// LatestStrategy and DistTagStrategy are those of a virtual repository.
 	LatestStrategy, DistTagStrategy string
@@ -55,7 +56,7 @@ const (
 
 func defaultSettings() settings {
 	return settings{
-		LatestGuard: true, LatestStrategy: merge.HighestMemberLatest, DistTagStrategy: merge.MemberOrder,
+		LatestGuard: true, ServeRemovedVersions: true, LatestStrategy: merge.HighestMemberLatest, DistTagStrategy: merge.MemberOrder,
 		Audit: auditSettings{Timeout: 30 * time.Second, MaxBodySize: 1 << 20},
 	}
 }
@@ -68,7 +69,7 @@ func settingsOf(config []byte) settings {
 	var doc struct {
 		NPM struct {
 			LatestGuard          *bool  `json:"latestGuard"`
-			ServeRemovedVersions bool   `json:"serveRemovedVersions"`
+			ServeRemovedVersions *bool  `json:"serveRemovedVersions"`
 			LatestStrategy       string `json:"latestStrategy"`
 			DistTagStrategy      string `json:"distTagStrategy"`
 			Audit                struct {
@@ -85,7 +86,9 @@ func settingsOf(config []byte) settings {
 	if doc.NPM.LatestGuard != nil {
 		out.LatestGuard = *doc.NPM.LatestGuard
 	}
-	out.ServeRemovedVersions = doc.NPM.ServeRemovedVersions
+	if doc.NPM.ServeRemovedVersions != nil {
+		out.ServeRemovedVersions = *doc.NPM.ServeRemovedVersions
+	}
 	switch doc.NPM.LatestStrategy {
 	case merge.HighestMemberLatest, merge.NewestPublished:
 		out.LatestStrategy = doc.NPM.LatestStrategy

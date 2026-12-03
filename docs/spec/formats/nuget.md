@@ -1428,22 +1428,19 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
   Every key shape therefore gets a routing name; none is forwarded unprotected. The routing name
   serves patterns, claims, pin rules and the gone rule below only; authorization of an upstream
   symbol file stays repository-level (R-NUGET-013).
-- **Gone IDs** (R-REPO-029, Q-REPO-3). The version list `{lower_id}/index.json` is the ID's package
-  document. When the upstream answers 404 or 410 for it, the ID is marked gone: the remote and its
-  cache view answer 404 for every request that names the ID (the version list, every registration
-  document, the cached `.nupkg` and `.nuspec`, from P1 the embedded files and the symbol files
-  whose routing name is the ID), without an upstream request for those paths, and the remote
-  contributes nothing of the ID to virtual repositories, so a virtual repository answers 404 unless
-  another member serves it. The only upstream request for the ID is the version list: when a client
-  asks for it, or when another request for the ID arrives after the version list's negative entry
-  has expired or was invalidated, which then refreshes the version list first (R-REPO-025, gone
-  packages). The mark clears when the upstream serves the version list again. The
-  cached items stay stored, listed in the management item API and the cache view's entry list, and
-  copyable into a local repository (R-REPO-032), which is how a build keeps a package the upstream
-  withdrew legitimately. NuGet does not track removal per version: a version withdrawn from an ID
-  that still exists upstream disappears from the refreshed version list and registrations, but its
-  cached `.nupkg` stays downloadable by exact path ([repositories-and-proxy.md](../repositories-and-proxy.md)
-  H-5).
+- **Gone IDs** (R-REPO-029, [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)).
+  The version list `{lower_id}/index.json` is the ID's package document. When the upstream answers 404 or 410 for it, the ID is
+  marked gone: what the cache holds of the ID (the stored version list and registrations, the cached `.nupkg` and `.nuspec`, from
+  P1 the embedded files and the symbol files whose routing name is the ID) stays served on the remote, its cache view and through
+  virtual repositories; a request for anything of the ID the cache does not hold answers 404 without an upstream request. The
+  only upstream request for the ID is the version list: when a client asks for it after its negative entry expired, or when another
+  request for the ID arrives then, which refreshes the version list first (R-REPO-025, gone packages). The mark clears when the
+  upstream serves the version list again.
+- **Held versions stay listed** (Q-REPO-494). A version whose `.nupkg` the remote cached (its row of `nuget_version`, written by the
+  fill) stays in the version list and in the registration (index, pages, leaves) of every hive the remote serves, also after the
+  upstream withdrew it or deleted the ID; its entry is rendered from that row. The documents are the stored upstream documents plus the
+  held versions they lack, read with every document request in one statement (`NuGetRegistration`), whose revision of the ID is part of
+  the validator; a virtual repository merges a remote member's part with them, so `dotnet restore` of an exact version keeps working.
 - Digests (R-REPO-041): NuGet v3 package metadata announces no content digest, so in the MVP the
   plug-in supplies none; `verify-if-available` records the computed digests.
   `remote.integrity.checksumPolicy: require` on a NuGet remote is refused with 422 until
@@ -2411,9 +2408,8 @@ never fails because Valkey failed (R-ARCH-031).
 | Rate limits that apply to NuGet requests, such as the failed-credential throttle ([identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-038, R-ARCH-034) | Cluster-wide | Per-replica shares | The counters restart |
 
 - **Gone IDs are not Valkey state.** The `upstream_gone` mark of a version list is a PostgreSQL row
-  (R-REPO-029). A flushed or failed-over Valkey therefore never makes a package that the upstream
-  withdrew downloadable again. It costs at most one upstream request for the version list, which
-  answers 404 again.
+  (R-REPO-029). A flushed or failed-over Valkey costs at most one upstream request for the version
+  list, which answers 404 again; what the cache holds is served either way.
 - Push, symbol push, unlist, relist and delete use Valkey only for best-effort signals after their
   commit, and behave the same without it.
 
@@ -3001,11 +2997,9 @@ Acceptance criteria:
   request whose routing name (the file name in the key) no exclude pattern, claim or pin rule
   covers, and that no local member answers, goes to the upstream symbol server and discloses the
   assembly name (R-NUGET-022, P1).
-- **Upstream takedowns.** When nuget.org removes an ID, its version list answers 404 and the
-  remote stops serving the ID's documents and cached packages on every address (R-NUGET-015,
-  R-REPO-029), so lock-file restores by exact path stop receiving it too. A version withdrawn from
-  an ID that still exists stays downloadable by exact path from the cache, because NuGet does not
-  track removal per version ([repositories-and-proxy.md](../repositories-and-proxy.md) H-5).
+- **Upstream takedowns do not reach the cache.** When nuget.org removes an ID or a version, what the
+  cache holds of it stays served on every address (R-NUGET-015, R-REPO-029, Q-REPO-494); a malicious
+  package is stopped by the malware gate, the vulnerability block and the delivery rules.
 - **Deleted versions stay reserved.** A hard-deleted or moved version leaves a tombstone, so nobody
   holding `deploy`, or even `overwrite`, can bring the version number back with other bytes and
   silently replace what lock files and client caches recorded (R-NUGET-006).

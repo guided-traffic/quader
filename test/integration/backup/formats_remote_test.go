@@ -31,12 +31,14 @@ func (e *fenv) remoteTarball(r *testenv.Replica, repo, name, version string) tes
 	return e.st.Do(r, http.MethodGet, npmPath(repo, name)+"/-/"+corpus.TarballFile(name, version), e.tokReader, nil)
 }
 
-// TestR_NPM_025_DocumentsValidatedBeforeTheRestoreAreNotCurrent: a package document validated before
-// system_state.restored_at counts as not current, so the first tarball request after a restore revalidates it and
-// re-applies the removal marks (Q-NPM-13). The restored rows still list the version the upstream withdrew after the
+// TestR_NPM_025_DocumentsValidatedBeforeTheRestoreAreNotCurrent: in a remote repository that refuses removed versions
+// (npm.serveRemovedVersions false, R-NPM-026), a package document validated before system_state.restored_at counts as not
+// current, so the first tarball request after a restore revalidates it and re-applies the removal marks (Q-NPM-13). The restored rows still list the version the upstream withdrew after the
 // snapshot; the tarball is not served on that basis.
 func TestR_NPM_025_DocumentsValidatedBeforeTheRestoreAreNotCurrent(t *testing.T) {
 	e := newFormatsEnv(t)
+	// Before the first replica starts, so that none holds the repository's settings from before.
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{npm}', '{"serveRemovedVersions": false}') WHERE key = $1`, repoNPMRemote)
 	r := e.replica("web-1")
 	p := upstreamPackage(t, 2)
 	v := p.Versions[0].Version

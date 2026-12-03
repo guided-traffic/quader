@@ -74,8 +74,6 @@ func (hostRemote) Rewrite(_ context.Context, _ formats.RemoteContext, _ formats.
 	return doc, nil
 }
 
-func (hostRemote) TracksVersionRemoval() bool { return false }
-
 // claims refuses the names it holds, as a global claim does.
 type claims map[string]bool
 

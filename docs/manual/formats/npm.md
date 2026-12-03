@@ -55,7 +55,7 @@ The first publish of a name to a local repository makes you its owner and claims
 
 npm and Yarn Classic record each tarball's address and integrity; an install from the lockfile fetches those addresses, whatever the configuration says now. To move an npm lockfile to another repository with the same versions, replace the address in it; the integrity stays valid. pnpm checks the integrity in `pnpm-lock.yaml`; Yarn Berry writes no address into `yarn.lock`.
 
-Integrity values hold because a local version's bytes never change, and a remote stores a tarball only when it matches its upstream's announced integrity. A version the upstream withdrew answers `404` through remote and virtual repositories, also for a lockfile, unless its remote serves removed versions. `EINTEGRITY` means the lockfile was written against a registry that served other bytes.
+Integrity values hold because a local version's bytes never change, and a remote stores a tarball only when it matches its upstream's announced integrity. A version the upstream withdrew stays installable and listed while its remote cached it, unless the remote turns off **Serve removed versions**. `EINTEGRITY` means the lockfile was written against a registry that served other bytes.
 
 Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfile works through this installation and the Bastion.
 
@@ -76,7 +76,7 @@ A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with
 | Class | Setting | Default | What it does |
 |---|---|---|---|
 | Local | **Guard the latest tag** | on | A publish below `latest`, or a pre-release while `latest` is a release, leaves `latest` where it is |
-| Remote | **Serve removed versions** | off | Keeps serving cached tarballs the upstream removed, to exact downloads such as a lockfile's |
+| Remote | **Serve removed versions** | on | Keeps serving and listing cached versions and packages the upstream removed; off answers `404` for them, also to a lockfile |
 | Virtual | **Latest tag strategy** | **Highest version** | Which `latest` members that differ give: the highest version or the newest published |
 | Virtual | **Dist-tag strategy** | **First member in order** | Which value the other dist-tags take: the first member's, the highest version or the newest published |
 | Every class | **Security audit** › **Mode** | **Automatic** | **From Quader's advisory data** sends nothing out; **Forward to an advisory service** passes the names of public packages to the upstream or **Provider URL** (remote and virtual); **Off** answers `501` |

@@ -158,8 +158,6 @@ func (relayRemote) Rewrite(_ context.Context, _ formats.RemoteContext, _ formats
 	return doc, nil
 }
 
-func (relayRemote) TracksVersionRemoval() bool { return false }
-
 // pathsExposure is the exposure adapter of a format whose repositories rules expose by path.
 type pathsExposure struct{}
 

@@ -118,9 +118,6 @@ func TestRewriteIsTheIdentityAndExpectsNoWebPages(t *testing.T) {
 			t.Errorf("ExpectsType(%s) = %v", mt, got)
 		}
 	}
-	if a.TracksVersionRemoval() {
-		t.Error("an archive has no removal marks")
-	}
 }
 
 // release is a Release document that the tests sign.

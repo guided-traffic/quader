@@ -48,8 +48,8 @@ A request for an artifact passes these checks in this order before anything is s
 
 | Step | Check | Answer when it decides |
 |---|---|---|
-| gone | the package is marked gone upstream (formats that do not track removal per version) | `404`; the mark heals when the package document has no valid negative entry and the upstream serves it again (`goneGate`) |
 | 4 | a stored artifact, or a fresh document that no invalidation covers | served from the cache; a stored artifact is served through the format's serve check and the verdict of the scanning |
+| gone | the package is marked gone upstream and the entry is not stored (a stored document of it is served as stored) | `404`; the mark heals when the package document has no valid negative entry and the upstream serves it again (`goneGate`) |
 | 5 | the cache view `<key>~cache`, or `Cache-Control: only-if-cached` | the stored entry, else `404`, or `504 not_cached_only_if_cached` |
 | 6 | `availability.mode: offline`, or `proxy.global_offline` | the stored entry (an expired document as stale), else `404 not_cached_offline` |
 | 7 | the circuit is open | a stored document as stale within `cache.maxStaleSeconds`, else `503 upstream_assumed_offline` with `Retry-After` |
@@ -146,11 +146,13 @@ A negative entry remembers an upstream `404` or `410` for one path of one reposi
   invalidation of scope `negative` (`POST …/cache/invalidate`, audited as `repository.cache_invalidated`,
   [cache_api.go](../../internal/api/v1/cache_api.go)).
 
-**Gone marks.** A `404` or `410` for a stored document marks its entry gone instead of deleting it and writes `proxy.upstream_gone`. When the
-document is a package document and the format does not track removal per version (NuGet), every request of that package answers `404`, cached
-artifacts included, on the remote, its cache view and in every virtual repository; each replica holds the gone set in memory, reloaded through
-the change area `upstream_state` ([engine.go](../../internal/proxy/engine.go) `goneGate`). A version withdrawn from a package that stays is not
-covered ([H-5](../spec/repositories-and-proxy.md#h-5--version-removals-reach-cached-artifacts-only-where-the-format-tracks-versions)).
+**Gone marks.** A `404` or `410` for a stored document marks its entry gone instead of deleting it and writes `proxy.upstream_gone`. What
+the cache holds stays served, for every format, on the remote, its cache view and in every virtual repository (the owner's
+[Q-REPO-494](../spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)): an upstream's
+takedown never reaches the cache, and a malicious package is stopped by the malware gate, the vulnerability block and the delivery rules
+alone. When the document is a package document, a request for anything of the package the cache does not hold answers `404` without an
+upstream request; each replica holds the gone set in memory, reloaded through the change area `upstream_state`
+([engine.go](../../internal/proxy/engine.go) `goneGate`, which runs after the cache lookup).
 
 ## One fetch for many requests
 
@@ -333,7 +335,6 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 ## What this does not cover
 
 - [H-4](../spec/repositories-and-proxy.md#h-4--malicious-content-from-a-legitimate-upstream): verification proves only that the bytes are what the upstream announced; a malicious package of a legitimate upstream is fetched and stored like any other.
-- [H-5](../spec/repositories-and-proxy.md#h-5--version-removals-reach-cached-artifacts-only-where-the-format-tracks-versions): a version withdrawn from a package that stays upstream remains reachable by exact path where the format does not track versions.
 - [H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks): a remote repository can be pointed at an internal service, whose answers then come back through the cache.
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): cached artifacts and documents are blobs that a principal of the bucket can read or replace past every check above.
 - [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): a writer on Valkey can hide paths with forged negative entries and delay fetches with held flight locks.

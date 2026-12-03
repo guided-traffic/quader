@@ -125,6 +125,9 @@ type Store interface {
 	// document. A path that holds no tag is absent. The removal of a manifest takes its attachment tags and what they point at
 	// (signatures.md R-SIG-025).
 	TagTargets(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string][32]byte, error)
+	// HeldTags reads the tags of an image name a remote repository holds (its stored tag documents), in byte order: the tags list the
+	// remote serves keeps them when the upstream's list no longer names them (R-OCI-024, repositories-and-proxy.md Q-REPO-494).
+	HeldTags(ctx context.Context, repoID int64, name string) ([]string, error)
 
 	// EnqueueSignatureFetch queues the background fetch of a remote's signatures for a top-level manifest (signatures.md R-SIG-026):
 	// target is SignatureFetchTarget's, subject the manifest's digest. A target fetched before is fetched again only with refresh,

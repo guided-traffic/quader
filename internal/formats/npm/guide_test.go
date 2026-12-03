@@ -164,14 +164,17 @@ func TestR_NPM_041_TheGuideStatesTheDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := schema.Properties
-	if p["latestGuard"].Default != true || p["serveRemovedVersions"].Default != false ||
+	if p["latestGuard"].Default != true || p["serveRemovedVersions"].Default != true ||
 		p["latestStrategy"].Default != "highest-member-latest" || p["distTagStrategy"].Default != "member-order" ||
 		p["audit"].Properties["mode"].Default != nil { // the audit mode has no schema default: it depends on the installation (Q-VULN-44)
 		t.Errorf("the settings the guide describes changed their defaults: %+v", p)
 	}
 	local := renderGuide(t, guideData(formats.Local, "npm", false, false))["npm.local.what"]
-	if !strings.Contains(local, "`latestGuard`, on by default") || !strings.Contains(remote, "`serveRemovedVersions`") {
+	if !strings.Contains(local, "`latestGuard`, on by default") {
 		t.Error("the guide does not name the settings")
+	}
+	if !strings.Contains(remote, "the documents still list the versions Quader cached") || !strings.Contains(remote, "`serveRemovedVersions`, on by default") {
+		t.Error("the guide does not state that a remote keeps what it cached (R-NPM-026)")
 	}
 }
 

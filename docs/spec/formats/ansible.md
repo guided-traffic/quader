@@ -697,8 +697,13 @@ Priority: **P1** · Covers: PKG-ANSIBLE-008, PKG-ANSIBLE-009
 - **Parse on fill.** `PrepareFill` validates a version document (the identity in the URL equals the document's `namespace.name`,
   `collection.name` and `version`, the `artifact.sha256` is 64 hex characters, `download_url` is an `https` or `http` URL) before
   anything is stored; a document that fails is 502 and keeps the previous entry. `OnFill` records `ansible_upstream_versions` (R-ANS-018).
-- **Removal.** A version the upstream drops from its list is dropped from the served list at the next revalidation; its cached archive
-  stays and remains downloadable by path. The remote does not track removal marks (`TracksVersionRemoval` false, H-848).
+- **Removal.** What the cache holds stays served when the upstream removes a version or the whole collection
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-029, Q-REPO-494): a cached archive stays downloadable by path, and the
+  stored documents of a deleted collection are served as stored. A version whose archive the remote cached (the row its manifest wrote,
+  Q-ANS-76) stays in the version list and counts for the collection's `highest_version`, also after the upstream dropped it: the list is
+  the stored pages plus the held versions they lack, newest first, read with every request in one statement whose digest is part of the
+  validator, and a virtual repository merges a remote member's part with them. `ansible-galaxy collection install` of an exact version
+  keeps working.
 - **No browsing of uncached content** (PKG-ANSIBLE-008). The artifact browser lists what the cache holds, never the upstream's
   catalogue; the Galaxy index (`v3/collections/` without a name) is not served by a remote, so a client cannot list the upstream
   through Quader. The mirror (R-ANS-021) and the upstream catalogue of the management API, which shows a person the upstream on the
@@ -4551,12 +4556,6 @@ hole, recorded because the owner's current system may rely on it.
 The public Galaxy listed 4,685 collections (2026-11-10); the number of versions and the bytes were not counted, and the hosting
 requirements of a full mirror (storage, the time of a pass, the Galaxy's rate limits) are unknown (R-ANS-021). Dormant until an operator
 configures an unbounded mirror; real when they do.
-
-### H-848 · A remote does not track versions that an upstream removes
-
-`TracksVersionRemoval` is false (R-ANS-017): a version that disappears from the upstream's list disappears from the served list at the next
-revalidation, and its cached archive stays downloadable by path. Live for any upstream that removes versions; the cached copy can outlive
-a withdrawal the upstream made for a security reason.
 
 ### H-850 · Each replica exchanges the refresh token for itself
 

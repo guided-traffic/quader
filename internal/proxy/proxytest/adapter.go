@@ -49,9 +49,6 @@ func Package(path string) string {
 // the engine resolved the document first and that the adapter used what it parsed. With Inspect
 // set the adapter has a fill hook for every artifact.
 type Adapter struct {
-	// Removal is TracksVersionRemoval: the format's rule replaces the generic
-	// gone-package rule.
-	Removal bool
 	// Keep makes OnFill keep the stored document.
 	Keep bool
 	// Reject, when set, is AcceptResponse's refusal.
@@ -142,9 +139,6 @@ func (a *Adapter) OnFill(_ context.Context, _ meta.Tx, f proxy.FillEvent) (proxy
 	}
 	return proxy.FillByFetchTime, nil
 }
-
-// TracksVersionRemoval returns Removal.
-func (a *Adapter) TracksVersionRemoval() bool { return a.Removal }
 
 // PackageDocumentPath is pkg/<name>.
 func (a *Adapter) PackageDocumentPath(name string) (string, bool) { return Doc(name), name != "" }

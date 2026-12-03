@@ -368,9 +368,6 @@ type Adapter interface {
 	// OnFill runs inside the metadata fill transaction. The decision says whether the
 	// stored document stays and only its freshness is renewed, or the entry takes this one.
 	OnFill(ctx context.Context, tx meta.Tx, f FillEvent) (FillDecision, error)
-	// TracksVersionRemoval says that the format's removal marks replace the generic
-	// gone-package rule (R-REPO-029).
-	TracksVersionRemoval() bool
 	// PackageDocumentPath is the canonical path of the document that stands for a
 	// package upstream.
 	PackageDocumentPath(name string) (path string, ok bool)

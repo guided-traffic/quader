@@ -5402,7 +5402,7 @@ per remote: a second list to keep in step, which claims and pin rules never reac
 
 ### ADR-038 · Upstream failures: classified outcomes, a shared circuit, bounded stale serving
 
-**Status:** Decided by the development agent — it stands until the owner objects
+**Status:** Decided by the development agent — it stands until the owner objects. Its rule for gone packages is superseded by ADR-324: what the cache holds stays served
 
 **Context.** Upstream outages and rate limits must not break builds that only need cached content,
 and every replica retrying on its own would multiply the load on a struggling upstream.
@@ -5436,7 +5436,7 @@ Upstream removals ([Q-REPO-3](spec/repositories-and-proxy.md#q-repo-3--generic-d
 
 **Consequences.** Offline detection is deterministic and cluster-wide; builds continue on cached
 metadata during outages. Whole-package removals reach cached artifacts in every format; version
-removals only where the format tracks versions ([H-5](spec/repositories-and-proxy.md#h-5--version-removals-reach-cached-artifacts-only-where-the-format-tracks-versions), [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default)). A spurious upstream 404 hides
+removals only where the format tracks versions (H-5, closed by ADR-324; [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default)). A spurious upstream 404 hides
 cached artifacts of that package until its negative entry expires or is invalidated. A new upstream
 version of a NuGet package resolves through Quader within five minutes, at the cost of more
 conditional revalidations, mostly answered with 304.
@@ -5555,6 +5555,45 @@ finds no public package that nobody restored, so developers bypass Quader.
 
 **Spec:** [R-NUGET-014](spec/formats/nuget.md#r-nuget-014--remote-repository-upstream-and-resource-discovery), [R-NUGET-016](spec/formats/nuget.md#r-nuget-016--search-and-autocomplete-through-a-remote-repository), [R-NUGET-018](spec/formats/nuget.md#r-nuget-018--virtual-repository-merged-search-and-autocomplete), [R-NPM-038](spec/formats/npm.md#r-npm-038--security-audit-endpoints); decided:
 [Q-NPM-3](spec/formats/npm.md#q-npm-3--audit-forwarding-on-by-default), [Q-NUGET-4](spec/formats/nuget.md#q-nuget-4--forwarding-search-to-the-upstream).
+
+### ADR-324 · Every remote keeps serving what the upstream deleted, and the format contract rises to 19
+
+**Status:** Decided by the owner on 2026-12-02 ("Der Sinn einer Pull-Through-Caches ist dass wir Artefakte vorhalten die Remote
+verschwinden worauf interne Prozesse scheitern.", then "A"), corrected by the owner on 2026-12-03 ("D11, wieso entfernst du diese
+Option? Es gibt schon eine Option und du baust sie anstatt den default richtig zu setzen."), with the development agent's decisions
+inside it. It raises the frozen format contract to version 19.
+
+**Context.** npm hid a version its upstream no longer listed, and its cached tarball, unless `npm.serveRemovedVersions` was on
+(ADR-069, ADR-119); every other format answered 404 for the cached files of a package whose document the upstream deleted
+(ADR-038). Both refused what the cache held, which is what a pull-through cache is for.
+
+**Decision.**
+
+- What the cache holds stays served and listed, for every format, when the upstream deletes a version or the whole package. The gone
+  mark of a package answers 404 only for what is not cached, without asking the upstream while its negative entry stands; a stored
+  document the upstream deleted is served as stored, beyond `cache.maxStaleSeconds`, with `Cache-Status` detail `upstream-gone`.
+- `RemoteAdapter.TracksVersionRemoval` leaves the contract (version 19): no format replaces the gone rule. `EntryState.GoneAt`
+  stays: npm with `serveRemovedVersions` false reads it to leave a deleted package out of a virtual repository's merge.
+- npm: `npm.serveRemovedVersions` stays and its default becomes `true` (the owner's correction). With `true` the served document is
+  the stored one plus the versions the repository holds that the upstream no longer lists (their rows of `npm_versions`), and a
+  cached tarball is served without revalidating its package document. With `false` npm behaves as before: a removed version and a
+  deleted package answer 404 on every road, the documents leave them out, and an expired document is revalidated before a cached
+  tarball (ADR-069, Q-NPM-13). The facts of the item lookup keep the switch, as `refuse_removed`, so that the zero value is the
+  default.
+- The listings of a remote follow the same rule: a tag of an OCI remote whose document the upstream deleted stays listed (migration
+  00190), and every version list a remote serves keeps the versions it holds that the upstream dropped (npm, NuGet, Ansible, OCI's
+  tags list; Debian's signed indexes pass unchanged).
+
+**Consequences.** Builds that pinned a version keep working when it disappears upstream. An upstream's takedown no longer reaches the
+cache: malicious content is stopped by the malware gate, the vulnerability block and the delivery rules alone (formats/npm.md H-33).
+Every npm document request reads the held versions in one indexed statement.
+
+**Alternatives considered.** npm's refusal for NuGet and Ansible as well (rejected by the owner: the cache fails exactly when it is
+needed); removing npm's switch (the first build did; the owner corrected it: the existing switch keeps, with its default set);
+a new switch for any other format (the owner's rule names none).
+
+**Spec:** R-REPO-025, R-REPO-029, R-REPO-032, R-REPO-048, R-NPM-025, R-NPM-026, R-OCI-036,
+[Q-REPO-494](spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted).
 
 ## Storage
 
@@ -6577,7 +6616,7 @@ checks need the full one anyway ([Q-NPM-5](spec/formats/npm.md#q-npm-5--upstream
 
 ### ADR-069 · Versions removed upstream are hidden by default
 
-**Status:** Decided by the development agent — it stands until the owner objects
+**Status:** Default changed by ADR-324 (owner, 2026-12-02, corrected 2026-12-03): `serveRemovedVersions` now defaults to `true`, so a remote serves and lists what it cached; the decision below holds for `false`. Was: decided by the development agent
 
 **Context.** Most upstream removals are takedowns of malicious packages. A cache that keeps serving
 them becomes a distribution point.
@@ -6810,7 +6849,7 @@ database lacks: a forged entry could burn version numbers for good.
 
 ### ADR-119 · Cached npm tarballs wait for a current package document
 
-**Status:** Decided by the development agent — it stands until the owner objects
+**Status:** Applies to `serveRemovedVersions` false only since ADR-324 (owner, 2026-12-02, corrected 2026-12-03): with the default `true` a cached tarball is served without waiting for a current document. Was: decided by the development agent for every npm remote
 
 **Context.** A restore returns `npm_remote_versions` and the core's gone marks to the backup's
 snapshot, so a version the upstream withdrew since is listed again and its cached tarball would be
@@ -12511,7 +12550,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-NPM-1](spec/formats/npm.md#q-npm-1--host-root-routes-next-to-inv-6) | Host-root routes next to INV-6 | Decided by the development agent | (d) — serve the exchange at npm's host-root path and below every registry URL, make host-root ownership explicit through `server.base_url`, and serve attestations later below the registry URL instead of reserving a host-root prefix for them. | [ADR-017](#adr-017--url-layout-on-two-listeners-inv-6), [ADR-071](#adr-071--npm-trusted-publishing-through-package-bound-ci-tokens-p1) |
-| [Q-NPM-2](spec/formats/npm.md#q-npm-2--serve-versions-the-upstream-removed) | Serve versions the upstream removed | Decided by the development agent | (a) — hide removed versions and their tarballs by default, with the per-remote switch for availability-first repositories. | [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default) |
+| [Q-NPM-2](spec/formats/npm.md#q-npm-2--serve-versions-the-upstream-removed) | Serve versions the upstream removed | Default changed by the owner in [Q-REPO-494](spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) (2026-12-02, corrected 2026-12-03) | (a) — hide removed versions and their tarballs by default, with the per-remote switch for availability-first repositories. | [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default) |
 | [Q-NPM-3](spec/formats/npm.md#q-npm-3--audit-forwarding-on-by-default) | Audit forwarding on by default | Decided by the development agent | (c) — forward by default, but only names the forwarding remote already holds a document for, and say so when names were withheld. | [ADR-091](#adr-091--forwarded-search-and-audit-requests-withhold-protected-names) |
 | [Q-NPM-4](spec/formats/npm.md#q-npm-4--current-client-majors-in-the-acceptance-gate) | Current client majors in the acceptance gate | Decided by the development agent | (c) — derive the gate rows from Node.js LTS bundling and release recency, resolved today to npm 10, 11, 12, pnpm 10, 11, 12, Yarn 4 and Yarn 1.22. | [ADR-072](#adr-072--real-client-acceptance-matrices-gate-each-format) |
 | [Q-NPM-5](spec/formats/npm.md#q-npm-5--upstream-representation-for-remote-repositories) | Upstream representation for remote repositories | Decided by the development agent | (a) — fetch and store only the full document and derive the abbreviated form. | [ADR-068](#adr-068--npm-remotes-fetch-only-the-full-document) |
@@ -12522,7 +12561,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-10](spec/formats/npm.md#q-npm-10--where-npm-documents-are-cached-when-n-replicas-serve-them) | Where npm documents are cached when n replicas serve them | Decided by the development agent | (a) — npm documents are cached per replica in process, under keys that every replica reads from PostgreSQL, and the ETag is computed from the same inputs. | [ADR-116](#adr-116--npm-documents-are-cached-per-replica-under-keys-read-from-postgresql) |
 | [Q-NPM-11](spec/formats/npm.md#q-npm-11--a-publish-retried-after-its-answer-was-lost) | A publish retried after its answer was lost | Decided by the development agent | (b) — a retry by the same principal with identical bytes and the same dist-tag within `npm.publish.retry_window` is answered 201 with an `npm-notice` and changes nothing. | [ADR-117](#adr-117--an-identical-npm-publish-retried-after-a-lost-answer-is-acknowledged) |
 | [Q-NPM-12](spec/formats/npm.md#q-npm-12--unpublishes-made-after-a-restored-backups-snapshot) | Unpublishes made after a restored backup's snapshot | Decided by the development agent | (c) — `npm.unpublish` is journaled, and replay withholds a restored version that is live with the journaled integrity: it tombstones the version, deletes nothing, and an administrator confirms or reverses each withdrawal. | [ADR-067](#adr-067--npm-and-nuget-versions-are-immutable-guarded-by-tombstones), [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) |
-| [Q-NPM-13](spec/formats/npm.md#q-npm-13--removal-marks-after-a-restore-and-for-cached-tarballs) | Removal marks after a restore and for cached tarballs | Decided by the development agent | (c) — a cached tarball is served only while its package document's cache entry is current: unexpired and validated after `system_state.restored_at`. | [ADR-119](#adr-119--cached-npm-tarballs-wait-for-a-current-package-document) |
+| [Q-NPM-13](spec/formats/npm.md#q-npm-13--removal-marks-after-a-restore-and-for-cached-tarballs) | Removal marks after a restore and for cached tarballs | Decided by the development agent | (c) — a cached tarball is served only while its package document's cache entry is current: unexpired and validated after `system_state.restored_at`. | [ADR-119](#adr-119--cached-npm-tarballs-wait-for-a-current-package-document), [ADR-324](#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19) |
 | [Q-NPM-14](spec/formats/npm.md#q-npm-14--package-name-rules-the-reference-validator-leaves-open) | Package-name rules the reference validator leaves open | Decided by the development agent | (b) The validator, with the leading rule on every part, plus lookup hygiene | — |
 | [Q-NPM-15](spec/formats/npm.md#q-npm-15--which-version-grammar-applies-where-and-how-identifiers-compare) | Which version grammar applies where, and how identifiers compare | Decided by the development agent | (b), with exact numeric comparison. | — |
 | [Q-NPM-16](spec/formats/npm.md#q-npm-16--version-ranges-of-exposure-rules-strictness-pre-releases-bound) | Version ranges of exposure rules: strictness, pre-releases, bound | Decided by the development agent | (c), with a bound of 4096 bytes on the range text, and acceptance checked in both option sets (`semver.ParseForExposure`). | — |
@@ -12544,7 +12583,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-32](spec/formats/npm.md#q-npm-32--where-the-stale-copy-rule-and-the-newer-entry-rule-are-decided) | Where the stale-copy rule and the newer-entry rule are decided | Decided by the development agent | (b) In the data port, after the lock of `npm_remote_packages` | — |
 | [Q-NPM-33](spec/formats/npm.md#q-npm-33--how-tarballs-meet-the-removal-marks-and-the-currency-of-the-document) | How tarballs meet the removal marks and the currency of the document | Decided by the development agent | (b) `ServeCheck` for the stored marks, an artifact gate of the remote adapter for the roads that may ask the upstream | — |
 | [Q-NPM-34](spec/formats/npm.md#q-npm-34--tarball-addresses-of-merged-documents) | Tarball addresses of merged documents | Decided by the development agent | (b) Merge with a neutral address, rewrite after the cache | — |
-| [Q-NPM-35](spec/formats/npm.md#q-npm-35--serveremovedversions-and-the-document-d-16-and-where-the-setting-is-read) | serveRemovedVersions and the document (D-16), and where the setting is read | Decided by the development agent | (a) Tarballs stay served, documents do not list the version | — |
+| [Q-NPM-35](spec/formats/npm.md#q-npm-35--serveremovedversions-and-the-document-d-16-and-where-the-setting-is-read) | serveRemovedVersions and the document (D-16), and where the setting is read | Superseded in part by the owner's [Q-REPO-494](spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) | (a) Tarballs stay served, documents do not list the version | — |
 | [Q-NPM-36](spec/formats/npm.md#q-npm-36--writes-to-remote-and-virtual-repositories) | Writes to remote and virtual repositories | Decided by the development agent | (b) Write routes list `Classes: local`; the dispatcher redirects every write kind | — |
 | [Q-NPM-37](spec/formats/npm.md#q-npm-37--remote-refusal-and-the-cache-view-in-the-host) | Remote refusal and the cache view in the host | Decided by the development agent | (b) In `Host.Authorize` for reads of a remote repository, and in the dispatcher for the address | — |
 | [Q-NPM-38](spec/formats/npm.md#q-npm-38--where-a-document-is-filtered) | Where a document is filtered | Decided by the development agent | (a) Rows for local documents, bytes for merged and rewritten ones, one decision | — |
@@ -13038,16 +13077,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-253 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+254 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 253 questions</summary>
+<summary>Q-REPO: 254 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-REPO-1](spec/repositories-and-proxy.md#q-repo-1--who-specifies-the-stored-secret-mechanism-iam-045) | Who specifies the stored-secret mechanism (IAM-045)? | Decided by the development agent | (b) — R-ARCH-021 is the one stored-secret mechanism for every stored secret, and R-REPO-033 only uses it. | [ADR-032](#adr-032--stored-secrets-are-sealed-under-a-key-ring-the-operator-supplies) |
 | [Q-REPO-2](spec/repositories-and-proxy.md#q-repo-2--lower-bound-of-the-metadata-period) | Lower bound of the metadata period | Decided by the development agent | (a) — `0` is accepted and means "revalidate on every request"; there is no minimum. | [ADR-038](#adr-038--upstream-failures-classified-outcomes-a-shared-circuit-bounded-stale-serving) |
-| [Q-REPO-3](spec/repositories-and-proxy.md#q-repo-3--generic-default-when-the-upstream-removes-a-cached-document) | Generic default when the upstream removes a cached document | Decided by the development agent | (b) — a 404 or 410 for a package's package document marks the package gone, and the remote stops serving its documents and artifacts, cached ones included, until the upstream serves it again; formats that track removal per version replace the rule. | [ADR-038](#adr-038--upstream-failures-classified-outcomes-a-shared-circuit-bounded-stale-serving), [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default) |
+| [Q-REPO-3](spec/repositories-and-proxy.md#q-repo-3--generic-default-when-the-upstream-removes-a-cached-document) | Generic default when the upstream removes a cached document | Superseded by the owner's [Q-REPO-494](spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) on 2026-12-02 | (b) — a 404 or 410 for a package's package document marks the package gone, and the remote stops serving its documents and artifacts, cached ones included, until the upstream serves it again; formats that track removal per version replace the rule. | [ADR-038](#adr-038--upstream-failures-classified-outcomes-a-shared-circuit-bounded-stale-serving), [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default) |
 | [Q-REPO-4](spec/repositories-and-proxy.md#q-repo-4--scope-of-remote-refusal-for-claimed-names) | Scope of remote refusal for claimed names | Decided by the development agent | (a) — every remote repository of the format refuses `global`-claimed names, also when addressed directly, unless a pin rule of the requesting virtual repository names that remote. | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
 | [Q-REPO-5](spec/repositories-and-proxy.md#q-repo-5--generic-or-format-level-placement-of-pins-extra-hosts-and-upstream-authentication) | Generic or format-level placement of pins, extra hosts and upstream authentication | Decided by the development agent | (a) — pins, claims, extra hosts and upstream credentials are generic members on this page. | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
 | [Q-REPO-6](spec/repositories-and-proxy.md#q-repo-6--local-publish-of-a-name-that-a-remote-member-already-serves-h-10) | Local publish of a name that a remote member already serves (H-10) | Decided by the development agent | (b) — the first publish of a name that a remote member of a containing virtual repository serves requires `manage` (or a prior manual claim), is audited, and fails closed when the upstream cannot be asked (R-REPO-048). | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
@@ -13293,6 +13332,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-491](spec/repositories-and-proxy.md#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it) | The project's Owner chooses per repository the Bastions that distribute it | Decided by the development agent on 2026-11-27 (W-41's plan, D13) | (a) The project's Owner, or a holder of `repositories:write-config`: the people who set the repository's levels; the document's member `bastions`, written with the document; `422 bastion_not_allowed` for a Bastion that does not allow the project | — |
 | [Q-REPO-492](spec/repositories-and-proxy.md#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended) | A Maintainer requests a mirror pass at most 10 minutes after the last one ended | Decided by the development agent on 2026-11-28 | (a) A fixed 10 minutes after the end of the last pass, complete or failed; holders of `repositories:write-config` exempt | — |
 | [Q-REPO-493](spec/repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it) | A mounted secret goes only to the domain whose folder holds it | Decided by the owner on 2026-11-29 | (a) A folder per domain: a reference names `<domain>/<file>`, the value goes only to a host equal to the domain or below it on a label boundary, checked at the save (422) and at every hop, redirects included (502); `QUADER_CAC_*` references go | — |
+| [Q-REPO-494](spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) | Every remote keeps serving what the upstream deleted | Decided by the owner on 2026-12-02 | (a) Every remote keeps serving and listing what its cache holds, whatever the upstream deleted | [ADR-324](#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19) |
 | [Q-REPO-495](spec/repositories-and-proxy.md#q-repo-495--a-rotation-of-a-declared-accounts-secret-is-one-audit-event-written-by-the-first-replica-that-reads-it) | A rotation of a declared account's Secret is one audit event, written by the first replica that reads it | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Every replica inserts (repository, file, keyed fingerprint) of each value it reads; the insert that adds the row records the event in its transaction | — |
 | [Q-REPO-496](spec/repositories-and-proxy.md#q-repo-496--a-repositorys-share-of-a-replicas-fetch-slots-is-capped-at-a-quarter-of-them) | A repository's share of a replica's fetch slots is capped at a quarter of them | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Cap the share at `max(1, floor(proxy.max_concurrent_fetches ÷ 4))` whatever the budget says; Owners keep the setting | — |
 | [Q-REPO-497](spec/repositories-and-proxy.md#q-repo-497--a-credential-read-from-a-file-is-checked-in-the-background-after-start-and-never-holds-readiness) | A credential read from a file is checked in the background after start and never holds readiness | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Each replica resolves them in the background after start; a failure logs once, sets a gauge per repository and is the repository's state; readiness untouched | — |

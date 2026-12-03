@@ -36,9 +36,6 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 		return FillOutcome{}, errs.E(errs.Internal, errs.CodeInternal, "proxy: a background request contacts the upstream")
 	}
 	rem := rq.Remote
-	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
-		return FillOutcome{}, firstError(err, blocked)
-	}
 	_, state, err := e.lookupHit(ctx, rq, true)
 	if err != nil {
 		return FillOutcome{}, err
@@ -48,6 +45,10 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 		return FillOutcome{Present: true}, nil
 	case hitEntryOnly:
 		return FillOutcome{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.")
+	}
+	// Gone packages (R-REPO-029): what is not stored is not asked of an upstream that no longer has its package.
+	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
+		return FillOutcome{}, firstError(err, blocked)
 	}
 	// hitDamaged is a miss: the pass fills the item again, and its commit writes the object again (R-STOR-027, Q-REPO-202).
 	lost := state == hitDamaged

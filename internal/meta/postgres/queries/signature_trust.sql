@@ -315,7 +315,6 @@ SELECT DISTINCT a.signature_id, r.id AS repo_id, r.format,
        COALESCE(CASE WHEN r.format = 'deb' THEN r.config -> 'deb' ->> 'upstreamKeys' END, '')::text AS deb_keys,
        (SELECT e.blob_sha256 FROM remote_cache_entries e
          WHERE r.format = 'npm' AND e.repo_id = r.id AND e.path = sqlc.arg(keys_path)::text AND e.kind = 'metadata'
-           AND e.upstream_gone_at IS NULL
          ORDER BY e.fetched_at DESC LIMIT 1)::bytea AS npm_keys_blob
   FROM signature_attachments a
   JOIN repositories r ON r.id = a.repo_id

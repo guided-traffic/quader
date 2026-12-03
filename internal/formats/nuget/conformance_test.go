@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
+	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -309,6 +310,35 @@ func deliveryFixture() *formattest.DeliveryFixture {
 			"v3/registration-gz/acme.widgets/index.json", "v3/registration-semver2/acme.widgets/index.json",
 		},
 		Artifact: "v3/flatcontainer/acme.widgets/2.0.0/acme.widgets.2.0.0.nupkg",
+		// Check 24 (R-NUGET-015, Q-REPO-494): the upstream dropped 2.0.0, whose package the remote cached; the version list and the
+		// registration of every hive list it still.
+		Held: &formattest.HeldFixture{
+			Dropped: func() *formattest.MemRemote {
+				docs := registrationUpstream([]string{"1.0.0"}, 64, true)
+				docs[PackageDocumentPath("acme.widgets")] = []byte(`{"versions":["1.0.0"]}`)
+				return &formattest.MemRemote{Docs: docs, Artifacts: map[string][]byte{
+					NupkgPath("acme.widgets", "1.0.0"): []byte("nupkg 1"), NupkgPath("acme.widgets", "2.0.0"): []byte("nupkg 2"),
+				}}
+			},
+			Hold: func(h *formattest.Host) error {
+				ds, ok := h.FormatData(ID).(*docStore)
+				if !ok {
+					return fmt.Errorf("the host's NuGet data port is %T, no twin", h.FormatData(ID))
+				}
+				st := ds.Store
+				v := version.MustParse("2.0.0")
+				st.Seed(rows.VersionInput{
+					RepoID: h.Ref().ID, VersionID: 9002, LowerID: "acme.widgets", DeclaredID: "Acme.Widgets", OriginalVersion: "2.0.0",
+					LowerVersion: v.URLForm(), SortKey: v.SortKey(), FullVersion: v.FullNormalized(), PackageTypes: []string{"dependency"},
+					Metadata: []byte(`{}`), Origin: rows.OriginCache, PublishedAt: time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC),
+				})
+				return nil
+			},
+			Lists: []string{
+				"v3/flatcontainer/acme.widgets/index.json", "v3/registration/acme.widgets/index.json",
+				"v3/registration-gz/acme.widgets/index.json", "v3/registration-semver2/acme.widgets/index.json",
+			},
+		},
 	}
 }
 

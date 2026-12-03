@@ -358,15 +358,16 @@ func TestR_REPO_027_HeadRevalidation(t *testing.T) {
 		}
 	})
 
-	t.Run("a HEAD answered 404 is the upstream's gone: the document is marked and not served", func(t *testing.T) {
+	t.Run("a HEAD answered 404 is the upstream's gone: the document is marked and its stored copy served (R-REPO-029)", func(t *testing.T) {
 		a := &proxytest.Adapter{HeadRevalidation: true}
 		serve("/pkg/gone", []byte(`{"v":1}`))
 		rem := e.remote("rv-gone", registry, short)
 		_ = r.metadata(rem, "pkg/gone", withAdapter(a))
 		registry.Remove("/pkg/gone")
 		time.Sleep(1200 * time.Millisecond)
-		if s := r.metadata(rem, "pkg/gone", withAdapter(a)); s.status != http.StatusNotFound {
-			t.Fatalf("%d %q", s.status, s.body)
+		if s := r.metadata(rem, "pkg/gone", withAdapter(a)); s.status != http.StatusOK || string(s.body) != `{"v":1}` ||
+			!strings.Contains(s.cacheStatus(), "detail=upstream-gone") {
+			t.Fatalf("%d %q %q", s.status, s.body, s.cacheStatus())
 		}
 		if registry.Count("GET", "/pkg/gone") != 1 {
 			t.Fatalf("GET %d: the document was fetched after the HEAD said it is gone", registry.Count("GET", "/pkg/gone"))

@@ -106,20 +106,19 @@ type RemoteAdapter interface {
 	OnFill(ctx context.Context, tx Tx, f FillEvent) (FillDecision, error)
 	// Rewrite renders a stored upstream document for one response.
 	Rewrite(ctx context.Context, rc RemoteContext, p Path, doc []byte, links LinkBuilder) ([]byte, error)
-	// TracksVersionRemoval says that the format's removal marks replace the
-	// generic gone-package rule (R-REPO-029); npm true.
-	TracksVersionRemoval() bool
 	// ExpectsType declares the media types the format expects for a path, which the engine
 	// then does not block even when integrity.blockUnexpectedContentTypes lists them
 	// (R-REPO-042). A format that declares nothing embeds [RemoteBase] and expects nothing.
 	ExpectsType(p Path, mediaType string) bool
 	// BeforeArtifact runs before the engine looks at or fetches an artifact for a request: the
-	// format decides whether its stored marks allow it and which digests its metadata announces
-	// for it. The host calls it on every road to a remote artifact: the format's own route and
-	// a remote member of a virtual repository (R-NPM-025, R-NPM-026, Q-NPM-13). It runs on the
-	// request addressed to the remote repository (for a member of a virtual repository, the
-	// request derived through [Request.Member]) and may revalidate the format's document through
-	// h.Remote(), unless rq.CacheView is set. An errs.NotFound refuses the artifact. The digests
+	// format decides which digests its metadata announces for it, and whether a switch of its own
+	// refuses it. The host calls it on every road to a remote artifact: the format's own route and
+	// a remote member of a virtual repository (R-NPM-025). It runs on the request addressed to the
+	// remote repository (for a member of a virtual repository, the request derived through
+	// [Request.Member]) and may revalidate the format's document through h.Remote(), unless
+	// rq.CacheView is set. By default a cached artifact is never refused for what the upstream
+	// deleted since (R-REPO-029, Q-REPO-494); npm's serveRemovedVersions false does (R-NPM-026,
+	// Q-NPM-13). An errs.NotFound refuses the artifact. The digests
 	// are those the engine verifies a download against; none known is the zero value, which is
 	// what [RemoteBase] answers. They were optional interfaces found by type assertion; they are
 	// methods of the contract so that a format cannot forget them unnoticed (Q-ARCH-254).
@@ -415,7 +414,8 @@ type RemoteDocument struct {
 	// proxy.max_metadata_bytes.
 	Bytes                             func(ctx context.Context) ([]byte, error)
 	FetchedAt, ValidatedAt, ExpiresAt time.Time
-	// GoneAt is when the document was marked gone; zero when it is not.
+	// GoneAt is when the upstream deleted the document (it answered 404 or 410 for it); zero when it did not. The stored copy is
+	// served all the same (R-REPO-029, Q-REPO-494).
 	GoneAt time.Time
 	Stale  bool
 	Status CacheStatus
@@ -433,10 +433,11 @@ const (
 	Unknown
 )
 
-// EntryState is what the cache entries of a path say (R-REPO-048 steps 1 and 2).
+// EntryState is what the cache entries of a path say (R-REPO-048 step 1).
 type EntryState struct {
-	// Stored is true when any variant is stored.
+	// Stored is true when any variant is stored, also one the upstream deleted (R-REPO-029).
 	Stored bool
+	// GoneAt is when the upstream deleted the stored document; zero when it did not.
 	GoneAt time.Time
 }
 

@@ -537,8 +537,9 @@ func (u *passUpstream) Head(ctx context.Context, target *url.URL, accept string)
 }
 
 // Document implements [discover.Upstream]: the metadata document through the remote engine, as a background request
-// (R-REPO-025 steps 4 to 10). A document the upstream does not have (a negative entry, 404 or 410), one that is gone and a
-// package the repository counts as gone are found=false.
+// (R-REPO-025 steps 4 to 10). A document the upstream does not have (a negative entry, 404 or 410), one it deleted (whose stored
+// copy the cache keeps serving, R-REPO-029) and a package the repository counts as gone are found=false: a pass plans nothing
+// the upstream no longer has.
 //
 // A stored document counts as current only if it was validated after the attempt began: the plan of a package that a feed or a
 // listing named has to see what the upstream announced, not a copy that is still fresh by its metadata period but older than the
@@ -566,7 +567,8 @@ func (u *passUpstream) Document(ctx context.Context, path, variant string) ([]by
 }
 
 // stored is the metadata document of the repository as the cache holds it, however old, with no request to the upstream (the cache
-// view of the engine, R-REPO-032): found is false when none is stored, the upstream's 404 is stored as negative, or it is gone. A job
+// view of the engine, R-REPO-032): found is false when none is stored or the upstream's 404 is stored as negative; a document the
+// upstream deleted is stored and served, so it is found (R-REPO-029, Q-REPO-494). A job
 // that judges what is stored (the Debian remote's re-verification of its releases after a change of keys, R-DEB-020) reads it so.
 func (u *passUpstream) stored(ctx context.Context, path, variant string) ([]byte, bool, error) {
 	p := formats.Path{Path: path}
@@ -579,7 +581,7 @@ func (u *passUpstream) stored(ctx context.Context, path, variant string) ([]byte
 		}
 		return nil, false, mapBackground(err)
 	}
-	if doc == nil || doc.Status.Negative || doc.Bytes == nil || !doc.GoneAt.IsZero() {
+	if doc == nil || doc.Status.Negative || doc.Bytes == nil {
 		return nil, false, nil
 	}
 	b, err := doc.Bytes(ctx)

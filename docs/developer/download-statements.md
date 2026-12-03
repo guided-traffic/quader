@@ -29,8 +29,11 @@ At the scale of the performance run of R-VULN-028 (100,000 stored versions, 10,0
 (`testenv.RequestTransactions`, [Q-VULN-98](../spec/vulnerability-scanning.md#q-vuln-98--v-5b-is-counted-in-the-replicas-by-request-not-from-the-databases-commit-counter)):
 2,000 downloads of an npm tarball of a local repository from a replica with the scanning on and 2,000 from one with it off, one statement
 (`GetLiveItem`) and one transaction each, except the one or two downloads per replica and about 15 s that refill the authentication caches.
-A remote hit whose package document is expired, or was validated before a restore, revalidates the document first (one conditional request in one flight,
-[Q-NPM-13](../spec/formats/npm.md#q-npm-13--removal-marks-after-a-restore-and-for-cached-tarballs)) and then reads the facts again; that request is outside the budget and costs the statements of the revalidation.
+A remote hit asks the upstream nothing, however old its package document is
+([Q-REPO-494](../spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)). In an npm remote with
+`serveRemovedVersions` false, a hit whose package document is expired, or was validated before a restore, revalidates the document first (one
+conditional request in one flight, [Q-NPM-13](../spec/formats/npm.md#q-npm-13--removal-marks-after-a-restore-and-for-cached-tarballs)) and
+then reads the facts again; that request is outside the budget and costs the statements of the revalidation.
 
 Every measurement of the area counts by the request's ID ([Q-ARCH-700](../spec/architecture.md#q-arch-700--a-statement-budget-counts-the-statements-that-ran-with-the-requests-id-not-the-databases-log-of-a-window)):
 its replicas run `testenv.RequestTransactions`, the pgx tracer of the request pool and the control connection, and a statement is a request's when it
@@ -49,7 +52,7 @@ finding it reads, by parameter, what the route needs and a separate statement us
 | Parameter of `GetLiveItem` | Set from | Reads | Replaces |
 |---|---|---|---|
 | `facts_kind`, `facts_package`, `facts_version` | `items.RepoRef.Facts` (a `servefacts.Key`) | `npm_local`: the tombstone; `nuget_local`: the version row (stored, listed) and the tombstone; `npm_remote`: the facts of the remote version, the state of the package document's cache entry and `serveRemovedVersions` | `NPMTombstoned`, `NuGetServeState`, `NPMRemoteTarballFacts` |
-| `entry_probe`, `entry_variant` | `items.RepoRef.Entry` (an `items.EntryProbe`) | whether the artifact's cache entry exists at the item's path and is not marked gone (`Item.EntryStored`) | `ProxyEntryGet` of a hit |
+| `entry_probe`, `entry_variant` | `items.RepoRef.Entry` (an `items.EntryProbe`) | whether the artifact's cache entry exists at the item's path (`Item.EntryStored`) | `ProxyEntryGet` of a hit |
 
 A part of the statement whose kind is not asked reads nothing (`CASE`, or a lateral join with a parameter condition). The result is `items.Item.Facts` (`servefacts.Facts`, which carries the key
 it was read for) and `Item.EntryStored`.
@@ -78,14 +81,16 @@ it was read for) and `Item.EntryStored`.
 
 `proxy.Engine.lookupHit` ([artifact.go](../../internal/proxy/artifact.go)) is the hit: `GetLiveItem` with the entry probe and the key. An item whose entry exists is a hit; an item without an entry is a
 miss; with no item the engine asks `ProxyEntryGet` once, to tell a miss from an entry whose item is gone (404, as before), and when it finds the entry it reads the item once more: a fill on another replica can have committed between the two statements, and the 404 of an entry without its item is for an item that is still missing after the entry was seen (`TestHitRace_ALookupBeforeACommitAndAnEntryAfterItIsServed`; the first version answered 404 to the clients that raced a fill, which failed the collapse legs of the end-to-end suites). The artifact entries are never marked gone (`remote_cache_entries`
-has the check `kind = 'metadata' OR upstream_gone_at IS NULL`), so `entry_stored` also refuses a gone entry only as a guard.
+has the check `kind = 'metadata' OR upstream_gone_at IS NULL`), and a gone document is served as stored (R-REPO-029), so `entry_stored` reads no mark.
 
 The format's artifact gate (`BeforeArtifact`) used to run before the engine and read the facts itself. `formathost.remote.Artifact` now calls `Engine.Cached` first, hands the facts of that read to
 the gate (`RemoteCaps.Gate`, `formats.FactsGate.BeforeArtifactWith`; `RemoteFetcher.GateWith` for a remote member of a virtual repository), and passes the item to the engine as `proxy.Request.Hit`, so the
-engine reads neither the entry nor the item again. The gate returns the facts the serve check is to use: those it read again after a revalidation, so a withdrawal the revalidation brought is never
-served from facts read before it. If the gate asked the upstream after the lookup (the revalidation sets `Facts.Refreshed`), the item, its entry and the scanning's verdict are older than the answer: the hit is dropped and read again
-(`formathost.remote.Artifact` clears `Request.Hit`; the virtual tier calls `Cached` again), so a version that became blocked, or an item removed, while the conditional request ran is refused as before
-(`TestR_VULN_015_AVersionBlockedDuringARevalidationIsRefused`). Facts are stamped with their key only when `GetLiveItem` reports the kind it evaluated (`fact_kind`); a kind without a branch in the statement is read by the check itself. A miss takes the old road: the gate reads the facts itself, the engine fetches, and `serveStored` reads the item again with the key.
+engine reads neither the entry nor the item again. The gate of a cached artifact returns the facts the serve check is to use: those of the
+lookup, or, when it revalidated (npm with `serveRemovedVersions` false), those it read again after the revalidation, so a withdrawal the
+revalidation brought is never served from facts read before it. If the gate asked the upstream after the lookup (the revalidation sets
+`Facts.Refreshed`), the item, its entry and the scanning's verdict are older than the answer: the hit is dropped and read again
+(`formathost.remote.Artifact` clears `Request.Hit`; the virtual tier calls `Cached` again), so a version that became blocked, or an item
+removed, while the conditional request ran is refused (`TestR_VULN_015_AVersionBlockedDuringARevalidationIsRefused`). Facts are stamped with their key only when `GetLiveItem` reports the kind it evaluated (`fact_kind`); a kind without a branch in the statement is read by the check itself. A miss takes the old road: the gate reads the facts itself, the engine fetches, and `serveStored` reads the item again with the key.
 
 ## Adding a format's rows to the lookup
 

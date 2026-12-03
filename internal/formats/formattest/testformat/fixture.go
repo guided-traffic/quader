@@ -205,6 +205,7 @@ func Fixture() formattest.Fixture {
 			Remote:  func() *formattest.MemRemote { return &formattest.MemRemote{} },
 			Package: "left-pad", Refused: "2.0.0", Kept: "1.0.0",
 			Documents: []string{"left-pad"}, Artifact: "left-pad/-/left-pad-2.0.0.tgz",
+			NoHeld: "the test format renders its documents from the items its seed stored, not from an upstream's document",
 			Seed: func(h *formattest.Host) error {
 				if err := Publish(context.Background(), h, "left-pad", "1.0.0"); err != nil {
 					return err

@@ -238,13 +238,17 @@ fetched, because it asks for a SHA-256 or stronger digest ([internal/proxy/integ
 
 **Versions removed upstream** ([R-NPM-026](../spec/formats/npm.md#r-npm-026--versions-removed-upstream)). A refreshed document that no
 longer lists a version marks it unlisted and writes `npm.remote.version_removed` in the storing transaction; an upstream 404 or 410 for a
-stored document is the engine's `upstream_gone_at`. With `npm.serveRemovedVersions: false` (the default) an unlisted version and every
-version of a gone package answer 404, cached or not, on every route (`refuseRemoved`, called from `BeforeArtifactWith` and `ServeCheck`);
-with `true` their cached tarballs stay served and they do not reappear in documents. The marks are PostgreSQL rows read in the lookup that
-serves the tarball, never cached per replica or in Valkey, so a lost Valkey changes nothing. A cached tarball is served only while its
-package document is current, not expired and validated after the last restore; otherwise the request first revalidates the document in
-one conditional request (Q-NPM-13), so a lockfile install that never asks for documents does not bypass a takedown. When the upstream
-cannot be reached the stored marks decide (H-33). The cache view never contacts the upstream.
+stored document is the engine's `upstream_gone_at`. With `npm.serveRemovedVersions: true`, the default since the owner's
+[Q-REPO-494](../spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted), neither refuses
+anything: a cached tarball is served on every route without asking the upstream, and the served document keeps the versions the repository
+holds (`NPMRemoteHeldRemoved`, [handlers_remote.go](../../internal/formats/npm/handlers_remote.go) `heldOf`); an upstream's takedown of a
+malicious version does not reach the cache, and the malware gate, the vulnerability block and the delivery rules refuse it on every road.
+With `false` an unlisted version and every version of a gone package answer 404, cached or not, on every route (`refuseRemoved`, called
+from `BeforeArtifactWith` and `ServeCheck`), and the documents leave them out. The marks are PostgreSQL rows read in the lookup that serves
+the tarball, never cached per replica or in Valkey, so a lost Valkey changes nothing. With `false` a cached tarball is served only while its
+package document is current, not expired and validated after the last restore; otherwise the request first revalidates the document in one
+conditional request (Q-NPM-13), so a lockfile install that never asks for documents does not bypass a takedown. When the upstream cannot be
+reached the stored marks decide (H-33). The cache view never contacts the upstream.
 
 ## The audit forward
 
@@ -298,7 +302,7 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 
 - [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish): trusted publishing widens the set of credentials that can publish; dormant while the exchange of R-NPM-022 is not built.
 - [H-32](../spec/formats/npm.md#h-32--locally-published-npm-packages-carry-no-registry-signature): locally published packages carry no registry signature in an installation without a signing identity; with one, only in the moments before the job signs a version ([signatures.md](../spec/signatures.md) H-1183).
-- [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): a takedown takes effect after the metadata period, and earlier downloads stay.
+- [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.

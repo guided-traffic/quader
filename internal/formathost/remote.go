@@ -96,6 +96,9 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 			return herr
 		}
 		if cached {
+			// A cached artifact is served without asking the upstream, whatever it deleted since (R-REPO-029, Q-REPO-494): the gate
+			// decides on the rows read with the item. A format's switch may make the gate revalidate first (npm's
+			// serveRemovedVersions false, R-NPM-026).
 			var facts formats.ServeFacts
 			if expected, facts, err = r.gateWith(ctx, rq, p, hit.Facts); err != nil {
 				noteRemote(rq, err)
@@ -198,8 +201,7 @@ func (r *remote) gateWith(ctx context.Context, rq *formats.Request, p formats.Pa
 
 // Gate implements [formats.RemoteFetcher]: the format's BeforeArtifact for a request addressed to
 // a remote repository, the check a remote member of a virtual repository meets before its cached
-// artifact is served (the second tier never asks the upstream for the artifact, but a stale
-// document may have to be revalidated first, Q-NPM-13). A format without a gate allows everything.
+// artifact is served. A format without a gate allows everything.
 func (r *remote) Gate(ctx context.Context, rq *formats.Request, p formats.Path) error {
 	_, err := r.gate(ctx, rq, p)
 	return err
@@ -537,8 +539,6 @@ func (a *adapter) OnFill(ctx context.Context, tx meta.Tx, f proxy.FillEvent) (pr
 	}
 	return proxy.FillByFetchTime, err
 }
-
-func (a *adapter) TracksVersionRemoval() bool { return a.ra.TracksVersionRemoval() }
 
 // ExpectsType implements [proxy.ExpectedTypes] over the format's [formats.RemoteAdapter].
 func (a *adapter) ExpectsType(path, mediaType string) bool {

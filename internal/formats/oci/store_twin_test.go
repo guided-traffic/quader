@@ -22,6 +22,8 @@ type lists struct {
 	tags    map[string]map[string][32]byte // by name, then tag
 	blobs   map[string]bool                // names that hold a blob item
 	deleted []rows.ManifestDeleted
+	// held are the tags a remote holds, by name (HeldTags): a test that drops a tag upstream seeds them with holdTags.
+	held map[string][]string
 }
 
 func newMemStore() *memStore { return newTwin() }
@@ -259,4 +261,23 @@ func (t *twin) EnqueueSignatureFetch(_ context.Context, _ formats.Tx, _ int64, t
 	}
 	t.fetches = append(t.fetches, target)
 	return nil
+}
+
+// holdTags seeds the tags of a name a remote holds: their stored tag documents (HeldTags).
+func (t *twin) holdTags(name string, tags ...string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.l().held == nil {
+		t.l().held = map[string][]string{}
+	}
+	t.l().held[name] = append(t.l().held[name], tags...)
+}
+
+// HeldTags returns the tags holdTags seeded for the name, in byte order.
+func (t *twin) HeldTags(_ context.Context, _ int64, name string) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := slices.Clone(t.l().held[name])
+	sort.Strings(out)
+	return out, nil
 }

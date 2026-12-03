@@ -2407,7 +2407,7 @@ Context: Q-EP-61 and Q-EP-63 said "the versions the repository serves, newest fi
 | (b) Only listed versions | As built | Simple | The verdict is missing for a version a lockfile install still gets |
 | (c) Always `Compare` descending | One order | Same across classes | Not "what arrived", which the manual says |
 
-**Choice:** (a), in the doc comment of `formats.ViewAdapter.Stored` and in kit check 11. The tags are read only when `catalog.Exposure.Tags` is true (`StoredQuery.Tags`). `NPMViewStoredRemote` returns `listed OR serveRemovedVersions`.
+**Choice:** (a), in the doc comment of `formats.ViewAdapter.Stored` and in kit check 11. The tags are read only when `catalog.Exposure.Tags` is true (`StoredQuery.Tags`). `NPMViewStoredRemote` returns the listed versions and, with `serveRemovedVersions` (the default, Q-REPO-494), those the upstream no longer lists that the repository holds, as the served document lists them (formats/npm.md R-NPM-026).
 
 **Rationale:** the verdict of a check should match the answer of the route. The development agent revisits this when a format has a third notion of newest.
 

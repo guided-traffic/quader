@@ -24,8 +24,10 @@ type remoteVersion struct {
 // cache entry and the repository's setting, which the database reads from the cache
 // entry and the repository row.
 type RemoteState struct {
-	DocStored, DocCurrent, ServeRemoved bool
-	DocGone                             bool
+	DocStored, DocCurrent bool
+	// RefuseRemoved is npm.serveRemovedVersions set to false; its zero value is the default true (Q-REPO-494).
+	RefuseRemoved bool
+	DocGone       bool
 }
 
 // ApplyFill records a fill, with the stale-copy rule of the statements.
@@ -92,7 +94,7 @@ func (s *Store) TarballFacts(_ context.Context, repo int64, name, version string
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := rows.TarballFacts{
-		DocStored: s.remoteState.DocStored, DocCurrent: s.remoteState.DocCurrent, ServeRemoved: s.remoteState.ServeRemoved,
+		DocStored: s.remoteState.DocStored, DocCurrent: s.remoteState.DocCurrent, RefuseRemoved: s.remoteState.RefuseRemoved,
 	}
 	if s.remoteState.DocGone {
 		out.DocGone = s.now()
@@ -143,4 +145,38 @@ func (s *Store) AuditNames(_ context.Context, remoteID, virtualID int64, names [
 		})
 	}
 	return out, nil
+}
+
+// SetHeld sets the versions of a package the repository holds with their row of npm_versions, which the database reads from
+// package_versions and npm_versions (R-NPM-050): HeldRemoved reports those the stored document no longer lists, and those no fill of
+// the twin recorded.
+func (s *Store) SetHeld(repo int64, name string, held []rows.HeldVersion) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.held == nil {
+		s.held = map[string][]rows.HeldVersion{}
+	}
+	s.held[pkgKey(repo, name)] = held
+}
+
+// HeldRemoved reads the held versions the stored document no longer lists, in version order.
+func (s *Store) HeldRemoved(_ context.Context, repo int64, name string) ([]rows.HeldVersion, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.HeldQueries++
+	return s.heldRemoved(repo, name), nil
+}
+
+// heldRemoved is HeldRemoved under the lock.
+func (s *Store) heldRemoved(repo int64, name string) []rows.HeldVersion {
+	rec := s.remote[pkgKey(repo, name)]
+	var out []rows.HeldVersion
+	for _, h := range s.held[pkgKey(repo, name)] {
+		// A version no fill of the twin recorded counts as one the stored document does not list.
+		if rec == nil || rec.versions[h.Version] == nil || !rec.versions[h.Version].listed {
+			out = append(out, h)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Version < out[j].Version })
+	return out
 }

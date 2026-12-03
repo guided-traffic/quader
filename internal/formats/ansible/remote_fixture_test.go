@@ -1,9 +1,16 @@
 package ansible
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"strings"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/ansible/ansibletest"
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -96,6 +103,50 @@ func deliveryFixture() *formattest.DeliveryFixture {
 		Package: "acme.tools", Refused: "2.0.0", Kept: "1.0.0",
 		Documents: []string{"v3/collections/acme/tools/", "v3/collections/acme/tools/versions/"},
 		Artifact:  "v3/artifacts/collections/acme-tools-2.0.0.tar.gz",
+		// The digests the version documents announced, which a cached archive's gate reads (R-ANS-018): recorded when the remote
+		// stored the version documents, before it fetched the archives.
+		Seed: func(h *formattest.Host) error {
+			st, ok := h.FormatData(ID).(*ansibletest.Store)
+			if !ok {
+				return nil
+			}
+			_, err := st.RecordAnnounced(context.Background(), nil, h.Ref().ID, []rows.Announced{
+				{Name: "acme.tools", Version: "1.0.0", SHA256: sha256.Sum256([]byte("archive 1")), Size: 9},
+				{Name: "acme.tools", Version: "2.0.0", SHA256: sha256.Sum256([]byte("archive 2")), Size: 9},
+			})
+			return err
+		},
+		// Check 24 (R-ANS-017, Q-REPO-494): the upstream dropped 2.0.0, whose archive the remote cached; the version list and the
+		// collection's highest_version name it still.
+		Held: &formattest.HeldFixture{
+			Dropped: func() *formattest.MemRemote {
+				dropped := `{"meta":{"count":1},"links":{"first":null,"previous":null,"next":null,"last":null},"data":[` + entry("1.0.0") + `]}`
+				doc := `{"href":"` + idx + `","namespace":"acme","name":"tools","deprecated":false,"versions_url":"` + idx + `versions/",` +
+					`"highest_version":{"href":"` + idx + `versions/1.0.0/","version":"1.0.0"},"created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}`
+				return &formattest.MemRemote{
+					Docs: map[string][]byte{CollectionDocumentPath("acme", "tools"): []byte(doc), VersionsDocumentPath("acme", "tools"): []byte(dropped)},
+					Artifacts: map[string][]byte{
+						ArtifactPath("acme", "tools", "1.0.0"): []byte("archive 1"),
+						ArtifactPath("acme", "tools", "2.0.0"): []byte("archive 2"),
+					},
+				}
+			},
+			Hold: func(h *formattest.Host) error {
+				st, ok := h.FormatData(ID).(*ansibletest.Store)
+				if !ok {
+					return fmt.Errorf("the host's Ansible data port is %T, no twin", h.FormatData(ID))
+				}
+				v, err := version.Parse("2.0.0")
+				if err != nil {
+					return err
+				}
+				return st.PutCachedVersion(context.Background(), nil, rows.VersionRow{
+					RepoID: h.Ref().ID, Name: "acme.tools", Version: "2.0.0", SortKey: version.SortKey(v), SHA256: sha256.Sum256([]byte("archive 2")),
+					Size: 9, PublishedAt: time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC),
+				})
+			},
+			Lists: []string{"v3/collections/acme/tools/versions/", "v3/collections/acme/tools/"},
+		},
 	}
 }
 

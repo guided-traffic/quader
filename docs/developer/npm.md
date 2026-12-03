@@ -260,7 +260,7 @@ everything else from it; neither renders from rows.
 
 ```text
 internal/formats/npm/
-├── remote.go          Format.Remote(): the RemoteAdapter (UpstreamRequest, PrepareFill, OnFill, Rewrite, TracksVersionRemoval, ExpectsType, BeforeArtifact)
+├── remote.go          Format.Remote(): the RemoteAdapter (UpstreamRequest, PrepareFill, OnFill, Rewrite, ExpectsType, BeforeArtifact)
 ├── virtual.go         Format.Virtual(): Strategy (Merge for a package document), LocalDocument (neutral tarball address), Merge
 ├── settings.go        the npm member of the repository document (settings.schema.json): latestGuard, serveRemovedVersions, latestStrategy, distTagStrategy
 ├── mirror.go          the mirror's Lister on the remote adapter: methods, hosts, `names`, the cursor (R-REPO-051; mirror_feed.go, mirror_plan.go; see mirror.md)
@@ -297,10 +297,11 @@ start-up check. The dist-tags of a remote's version are read from the stored doc
 | How is a virtual document built? | `Resolver.Metadata` plans (patterns, claims, pins, `read`, `MayFill`), collects `LocalDocument` and the engine's documents, calls `Merge`; a member the caller may not fill is `Restricted` and supplies cached versions only (R-AUTHZ-008). Tarball addresses are neutral in the cache and rewritten per response (Q-NPM-34) |
 | Where do writes go? | Write routes are `Classes: local`. The dispatcher sends every write kind of a virtual repository to its target; a remote repository's 405 becomes `npm_class_not_writable` in `WriteError` (Q-NPM-36). `?write=true` on a virtual repository reads the target's own document |
 | What does an exposure rule do here? | `exposedDocument` rewrites, filters with `filterDocument(viewOf(rq))` and parses again; dist-tags and `latest` come from the filtered document; a hidden version is 404 before any fetch (`hiddenVersion`) (R-NPM-048, H-295) |
-| Settings | `latestGuard` (local, default `true`), `serveRemovedVersions` (remote, default `false`) and `audit` (every class from M4b, [Security audit](#security-audit)), `latestStrategy` (virtual, default `highest-member-latest`) and `distTagStrategy` (virtual, default `member-order`) are the `npm` member of the repository document; the repository service validates it against [settings.schema.json](../../internal/formats/npm/settings.schema.json) (a member of another class is refused), and `settingsOf` reads it from the stored document of the request's repository (Q-NPM-59). The repository wizard and edit form render the settings from the schema ([web-ui.md](web-ui.md#the-repository-settings-form-rendered-from-the-formats-schema)) |
+| Settings | `latestGuard` (local, default `true`), `serveRemovedVersions` (remote, default `true`, [Q-REPO-494](../spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)) and `audit` (every class from M4b, [Security audit](#security-audit)), `latestStrategy` (virtual, default `highest-member-latest`) and `distTagStrategy` (virtual, default `member-order`) are the `npm` member of the repository document; the repository service validates it against [settings.schema.json](../../internal/formats/npm/settings.schema.json) (a member of another class is refused), and `settingsOf` reads it from the stored document of the request's repository (Q-NPM-59). The repository wizard and edit form render the settings from the schema ([web-ui.md](web-ui.md#the-repository-settings-form-rendered-from-the-formats-schema)) |
 
 Metrics: `quader_npm_virtual_version_conflicts_total`, `quader_npm_removed_upstream_versions_total`, `quader_npm_stale_upstream_documents_total`,
-`quader_npm_tarball_document_revalidations_total{outcome}`, `quader_npm_audit_names_withheld_total{reason}` ([bind.go](../../internal/formats/npm/bind.go)). A fill reaches its replica through the data port it is handed
+`quader_npm_tarball_document_revalidations_total{outcome}` (`revalidated`, `unreachable`: the document revalidated before a tarball that is not cached is fetched, and with `serveRemovedVersions` false before every tarball),
+`quader_npm_audit_names_withheld_total{reason}` ([bind.go](../../internal/formats/npm/bind.go)). A fill reaches its replica through the data port it is handed
 (`Format.replicaOfPort`), because a storage hook has no request.
 
 Tests: `remote/remote_test.go` and `merge/merge_test.go` (with `FuzzRewrite`, `FuzzMerge`), `remote_test.go`, `handlers_remote_test.go`, `parity_test.go` (the install and version documents derived from a full

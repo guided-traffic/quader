@@ -128,7 +128,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/npm/serveRemovedVersions': {
       title: $localize`:@@format-setting.npm.serveRemovedVersions.title:Serve removed versions`,
-      description: $localize`:@@format-setting.npm.serveRemovedVersions.description:Keep serving cached versions and packages that the upstream has removed, to exact downloads such as from a lockfile; they are no longer listed. Leave it off so that what the upstream took down, often malware, stops being served.`,
+      description: $localize`:@@format-setting.npm.serveRemovedVersions.description:Keep serving and listing the cached versions and packages that the upstream has removed, so that builds that pinned them keep working. Turn it off to stop serving what the upstream took down; the malware scan and the vulnerability block apply either way.`,
     },
     '/nuget/deleteMode': {
       title: $localize`:@@format-setting.nuget.deleteMode.title:Delete mode`,

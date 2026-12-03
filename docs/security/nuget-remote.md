@@ -137,7 +137,6 @@ closed on 2026-12-03, [Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498-
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest): cached NuGet packages are not checked against an upstream digest.
-- [H-5](../spec/repositories-and-proxy.md#h-5--version-removals-reach-cached-artifacts-only-where-the-format-tracks-versions): a version the upstream withdrew stays reachable by exact path from a NuGet remote, which does not track removals per version.
 
 ### H-336 · A cached package is inspected under the default archive limits, not the configured ones
 

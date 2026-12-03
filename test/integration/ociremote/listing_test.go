@@ -207,7 +207,9 @@ func TestR_OCI_036_AMovedTagShowsTheNewDigestAndNoSecondVersion(t *testing.T) {
 	}
 }
 
-func TestR_OCI_036_AGoneOrEvictedTagIsNotListed(t *testing.T) {
+// TestR_OCI_036_AGoneTagIsListedAndAnEvictedOneIsNot: a tag whose document the upstream deleted stays served, so it stays listed
+// (R-REPO-029, Q-REPO-494); a tag whose entry is evicted is not.
+func TestR_OCI_036_AGoneTagIsListedAndAnEvictedOneIsNot(t *testing.T) {
 	e := newEnv(t, options{})
 	rep := e.start(1)[0]
 	for _, tag := range []string{"latest", "1.0"} {
@@ -219,11 +221,11 @@ func TestR_OCI_036_AGoneOrEvictedTagIsNotListed(t *testing.T) {
 		t.Fatalf("the tags before: %v", got)
 	}
 
-	// The upstream answered 404 for the tag at revalidation: its document is marked gone and the remote address no longer serves it.
+	// The upstream answered 404 for the tag at revalidation: its document is marked gone, and the remote address still serves it.
 	e.st.Exec(`UPDATE remote_cache_entries c SET upstream_gone_at = now() FROM repositories r
 		WHERE r.id = c.repo_id AND r.key = $1 AND c.path = 'acme/a/_tags/1.0'`, rAnon)
-	if got := tagNames(e.tags(rep, e.reader, id, rAnon)); !slices.Equal(got, []string{"latest"}) {
-		t.Errorf("the tags after the gone mark: %v, want latest only", got)
+	if got := tagNames(e.tags(rep, e.reader, id, rAnon)); !slices.Equal(got, []string{"1.0", "latest"}) {
+		t.Errorf("the tags after the gone mark: %v, want both", got)
 	}
 
 	// The entry of the image's last tag is evicted: the image is not listed any more, though its manifest row stays.
@@ -232,8 +234,8 @@ func TestR_OCI_036_AGoneOrEvictedTagIsNotListed(t *testing.T) {
 	if names := keysOf(got); !slices.Equal(names, []string{"acme/a"}) {
 		t.Errorf("the images after the eviction: %v", names)
 	}
-	if n := got["acme/a"]["versionCount"].(float64); n != 1 {
-		t.Errorf("acme/a counts %v tags after the gone mark, want 1", n)
+	if n := got["acme/a"]["versionCount"].(float64); n != 2 {
+		t.Errorf("acme/a counts %v tags after the gone mark, want 2", n)
 	}
 	if e.manifestRows(rAnon, "library/alpine") == 0 {
 		t.Error("the manifest row went with the entry: the test did not evict only the tag document")

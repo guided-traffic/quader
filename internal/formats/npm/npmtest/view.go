@@ -144,9 +144,15 @@ func (s *Store) ViewStored(_ context.Context, repoID int64, name string, remote 
 		if rec == nil {
 			return []string{}, nil, nil
 		}
+		held := map[string]bool{}
+		if !s.remoteState.RefuseRemoved {
+			for _, h := range s.heldRemoved(repoID, name) {
+				held[h.Version] = true
+			}
+		}
 		var vs []*remoteVersion
 		for _, v := range rec.versions {
-			if v.listed || s.remoteState.ServeRemoved {
+			if v.listed || held[v.Version] {
 				vs = append(vs, v)
 			}
 		}

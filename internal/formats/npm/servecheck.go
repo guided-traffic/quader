@@ -93,7 +93,7 @@ func tarballFactsOf(f formats.ServeFacts) rows.TarballFacts {
 	n := f.NPMRemote
 	out := rows.TarballFacts{
 		Known: n.Known, Listed: n.Listed, Integrity: n.Integrity, Shasum: n.Shasum,
-		DocStored: n.DocStored, DocCurrent: n.DocCurrent, ServeRemoved: n.ServeRemoved,
+		DocStored: n.DocStored, DocCurrent: n.DocCurrent, RefuseRemoved: n.RefuseRemoved,
 	}
 	if n.DocGoneUs != 0 {
 		out.DocGone = time.UnixMicro(n.DocGoneUs).UTC()
@@ -105,7 +105,7 @@ func tarballFactsOf(f formats.ServeFacts) rows.TarballFacts {
 func serveFactsOf(key formats.ServeKey, t rows.TarballFacts) formats.ServeFacts {
 	out := formats.ServeFacts{Key: key, NPMRemote: formats.ServeNPMRemoteFacts{
 		Known: t.Known, Listed: t.Listed, Integrity: t.Integrity, Shasum: t.Shasum,
-		DocStored: t.DocStored, DocCurrent: t.DocCurrent, ServeRemoved: t.ServeRemoved,
+		DocStored: t.DocStored, DocCurrent: t.DocCurrent, RefuseRemoved: t.RefuseRemoved,
 	}}
 	if !t.DocGone.IsZero() {
 		out.NPMRemote.DocGoneUs = t.DocGone.UnixMicro()

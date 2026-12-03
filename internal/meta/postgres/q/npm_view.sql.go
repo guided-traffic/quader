@@ -236,7 +236,12 @@ SELECT v.version::text AS version
   FROM npm_remote_versions v
   JOIN repositories r ON r.id = v.repo_id
  WHERE v.repo_id = $1::bigint AND v.name = $2::text
-   AND (v.listed OR COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'true')
+   AND (v.listed OR COALESCE(r.config #>> '{npm,serveRemovedVersions}', 'true') = 'true' AND EXISTS (
+        SELECT 1
+          FROM packages p
+          JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+          JOIN npm_versions nv ON nv.version_id = pv.id
+         WHERE p.repo_id = v.repo_id AND p.name = v.name))
  ORDER BY v.published_at DESC NULLS LAST, v.version DESC
  LIMIT $3::int
 `
@@ -249,7 +254,9 @@ type NPMViewStoredRemoteParams struct {
 
 // The versions a remote repository serves of a package, from the cached document,
 // newest published first (unknown times last), at most max_rows. A version the document
-// no longer lists is served only with serveRemovedVersions (R-NPM-026).
+// no longer lists is served while the repository holds it with its row of npm_versions,
+// as the served document lists it, unless the repository sets serveRemovedVersions false
+// (R-NPM-026, NPMRemoteHeldRemoved).
 func (q *Queries) NPMViewStoredRemote(ctx context.Context, arg NPMViewStoredRemoteParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, nPMViewStoredRemote, arg.RepoID, arg.Name, arg.MaxRows)
 	if err != nil {

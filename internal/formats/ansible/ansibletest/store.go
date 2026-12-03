@@ -43,6 +43,8 @@ type Store struct {
 	// Describes are the jobs ansible-remote-describe the fills queued, one per repository and collection while it waits (R-ANS-060).
 	// TakeDescribes empties it.
 	Describes []DescribeJob
+	// announced are the digests the version documents of a remote announced (R-ANS-018), the first recorded per version.
+	announced map[key]rows.Announced
 }
 
 type key struct {
@@ -220,14 +222,28 @@ func (s *Store) PutCachedVersion(_ context.Context, _ formats.Tx, v rows.Version
 	return nil
 }
 
-// RecordAnnounced records nothing: the remote class is not under test here.
-func (s *Store) RecordAnnounced(context.Context, formats.Tx, int64, []rows.Announced) ([]rows.Announced, error) {
+// RecordAnnounced records the digests a remote's version documents announce; the first digest recorded for a version stays
+// (R-ANS-018). It returns nothing of what the database reports of a changed announcement.
+func (s *Store) RecordAnnounced(_ context.Context, _ formats.Tx, repoID int64, announced []rows.Announced) ([]rows.Announced, error) {
+	defer s.lock()()
+	if s.announced == nil {
+		s.announced = map[key]rows.Announced{}
+	}
+	for _, a := range announced {
+		k := key{repoID, a.Name, a.Version}
+		if _, ok := s.announced[k]; !ok {
+			a.RepoID = repoID
+			s.announced[k] = a
+		}
+	}
 	return nil, nil
 }
 
-// Announced finds nothing.
-func (s *Store) Announced(context.Context, int64, string, string) (rows.Announced, bool, error) {
-	return rows.Announced{}, false, nil
+// Announced finds the digest recorded for a version.
+func (s *Store) Announced(_ context.Context, repoID int64, name, version string) (rows.Announced, bool, error) {
+	defer s.lock()()
+	a, ok := s.announced[key{repoID, name, version}]
+	return a, ok, nil
 }
 
 // AnnouncedNames lists nothing.

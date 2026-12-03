@@ -29942,7 +29942,7 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:131</note>
       </notes>
       <segment>
-        <source>Keep serving cached versions and packages that the upstream has removed, to exact downloads such as from a lockfile; they are no longer listed. Leave it off so that what the upstream took down, often malware, stops being served.</source>
+        <source>Keep serving and listing the cached versions and packages that the upstream has removed, so that builds that pinned them keep working. Turn it off to stop serving what the upstream took down; the malware scan and the vulnerability block apply either way.</source>
       </segment>
     </unit>
     <unit id="format-setting.nuget.deleteMode.title">

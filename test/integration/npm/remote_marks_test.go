@@ -218,8 +218,81 @@ func TestR_NPM_025_ATarballThatDoesNotMatchItsIntegrityIs502AndLeavesNoItem(t *t
 	}
 }
 
-func TestR_NPM_026_AVersionTheUpstreamDroppedIsGoneFromDocumentsAndTarballs(t *testing.T) {
-	r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2})
+// heldRow says whether the job described the cached version (R-NPM-050): its row of npm_versions is the entry the served document
+// keeps once the upstream drops the version.
+func (r *renv) heldRow(repo, name, version string) bool {
+	r.t.Helper()
+	return r.st.Number(`SELECT count(*) FROM npm_versions nv JOIN package_versions pv ON pv.id = nv.version_id
+		JOIN packages pk ON pk.id = pv.package_id JOIN repositories rp ON rp.id = pk.repo_id
+		WHERE rp.key = $1 AND pk.name = $2 AND pv.version = $3`, repo, name, version) == 1
+}
+
+// TestR_NPM_026_AVersionTheUpstreamDroppedStaysInTheDocumentAndItsTarballIsServed is the owner's rule of 2026-12-02 (Q-REPO-494):
+// what the cache holds stays served and listed when the upstream deletes it.
+func TestR_NPM_026_AVersionTheUpstreamDroppedStaysInTheDocumentAndItsTarballIsServed(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2, Valkey: true})
+	reps := r.start(2)
+	rep := reps[0]
+	r.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
+	p := upstreamPackage(t, 4)
+	held := p.Versions[1]
+	if a := r.view(rep, rRemote, p.Name, r.tokA); a.Status != 200 {
+		t.Fatal(a.Status)
+	}
+	if a := r.tarball(rep, rRemote, p.Name, held.Version, r.tokA); a.Status != 200 {
+		t.Fatalf("the tarball is not cached: %d", a.Status)
+	}
+	testenv.WaitFor(t, "the row of the cached version", 30*time.Second, func() bool { return r.heldRow(rRemote, p.Name, held.Version) })
+	if err := r.stub.Drop(p.Name, held.Version); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2200 * time.Millisecond)
+	r.stub.Reset()
+
+	// A lockfile install asks for the cached tarball alone: it is served from the cache, and the upstream is not asked, although
+	// the package document expired.
+	if a := r.tarball(rep, rRemote, p.Name, held.Version, r.tokA); a.Status != 200 || integrityOf(a.Body) != held.Dist.Integrity {
+		t.Fatalf("the cached tarball: %d", a.Status)
+	}
+	if got := r.stub.Counts().Total(); got != 0 {
+		t.Errorf("the upstream saw %d requests before a cached tarball was served, want none", got)
+	}
+
+	// The expired document is revalidated and still lists the version, whose tarball installs from the address it names.
+	doc := r.view(reps[1], rRemote, p.Name, r.tokA)
+	if vs := versionsOf(t, doc); len(vs) != len(p.Versions) || !contains(","+strings.Join(vs, ",")+",", ","+held.Version+",") {
+		t.Fatalf("the document lists %v", vs)
+	}
+	if a := r.install(reps[1], tarballsOf(t, doc)[held.Version], r.tokA); a.Status != 200 {
+		t.Errorf("the address the document names: %d", a.Status)
+	}
+	if listed, unlisted := r.listedVersions(rRemote, p.Name); unlisted != 1 || listed != int64(len(p.Versions)-1) {
+		t.Errorf("npm_remote_versions: %d listed, %d unlisted", listed, unlisted)
+	}
+	if n := r.events("npm.remote.version_removed", p.Name, ""); n != 1 {
+		t.Errorf("%d npm.remote.version_removed events", n)
+	}
+	// A virtual repository with the remote as a member merges it too.
+	if vs := versionsOf(t, r.view(rep, rAll, p.Name, r.tokA)); !contains(","+strings.Join(vs, ",")+",", ","+held.Version+",") {
+		t.Errorf("the virtual repository lists %v", vs)
+	}
+	// The files address and the cache view serve it, and so does a replica that holds nothing from Valkey or memory.
+	files := r.st.Do(reps[1], http.MethodGet, "/files/it/"+rRemote+"/"+p.Name+"/-/"+corpus.TarballFile(p.Name, held.Version), r.tokA, nil)
+	if files.Status != 200 {
+		t.Errorf("/files/: %d", files.Status)
+	}
+	if cv := r.st.Do(reps[1], http.MethodGet, strings.Replace(tarballRoute(rRemote, p.Name, held.Version), rRemote, rRemote+"~cache", 1), r.tokA, nil); cv.Status != 200 {
+		t.Errorf("cache view: %d", cv.Status)
+	}
+	if got := r.tarball(r.replica("web-fresh"), rRemote, p.Name, held.Version, r.tokA); got.Status != 200 {
+		t.Errorf("a replica without any cache: %d", got.Status)
+	}
+}
+
+// TestR_NPM_026_RefusingRemovedVersionsADroppedVersionIsGoneFromDocumentsAndTarballs: with npm.serveRemovedVersions false a version
+// the upstream stopped listing is refused on every route and left out of the documents, cached or not (Q-NPM-13).
+func TestR_NPM_026_RefusingRemovedVersionsADroppedVersionIsGoneFromDocumentsAndTarballs(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2, NPM: map[string]any{"serveRemovedVersions": false}})
 	reps := r.start(2)
 	rep := reps[0]
 	p := upstreamPackage(t, 4)
@@ -284,28 +357,29 @@ func TestR_NPM_026_AVersionTheUpstreamDroppedIsGoneFromDocumentsAndTarballs(t *t
 	}
 }
 
-func TestR_NPM_026_ServeRemovedVersionsKeepsTheCachedTarballServed(t *testing.T) {
-	r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2, NPM: map[string]any{"serveRemovedVersions": true}})
+// TestR_NPM_025_RefusingRemovedVersionsADeletedPackageIs404: with npm.serveRemovedVersions false the document and the cached
+// tarballs of a package the upstream deleted answer 404 (R-NPM-026).
+func TestR_NPM_025_RefusingRemovedVersionsADeletedPackageIs404(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2, NPM: map[string]any{"serveRemovedVersions": false}})
 	rep := r.start(1)[0]
-	p := upstreamPackage(t, 4)
-	evil := p.Versions[1].Version
+	p := upstreamPackage(t, 3)
+	v := p.Versions[0].Version
 	r.view(rep, rRemote, p.Name, r.tokA)
-	if a := r.tarball(rep, rRemote, p.Name, evil, r.tokA); a.Status != 200 {
-		t.Fatalf("%d", a.Status)
+	if a := r.tarball(rep, rRemote, p.Name, v, r.tokA); a.Status != 200 {
+		t.Fatal(a.Status)
 	}
-	if err := r.stub.Drop(p.Name, evil); err != nil {
+	if err := r.stub.SetMode(npmstub.Mode{Gone: []string{p.Name}}); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(2200 * time.Millisecond)
-	if a := r.tarball(rep, rRemote, p.Name, evil, r.tokA); a.Status != 200 {
-		t.Errorf("the withdrawn version is not served although the repository serves removed versions: %d", a.Status)
+	if a := r.view(rep, rRemote, p.Name, r.tokA); a.Status != 404 {
+		t.Errorf("the document of a gone package: %d", a.Status)
 	}
-	// D-16: the document does not list a version the upstream's document stopped listing.
-	if vs := versionsOf(t, r.view(rep, rRemote, p.Name, r.tokA)); len(vs) != len(p.Versions)-1 {
-		t.Errorf("the document lists %d versions", len(vs))
+	if a := r.tarball(rep, rRemote, p.Name, v, r.tokA); a.Status != 404 {
+		t.Errorf("the tarball of a gone package: %d", a.Status)
 	}
-	if _, unlisted := r.listedVersions(rRemote, p.Name); unlisted != 1 {
-		t.Errorf("%d unlisted", unlisted)
+	if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.upstream_gone' AND repository = $1`, "it/"+rRemote); n < 1 {
+		t.Errorf("%d proxy.upstream_gone events", n)
 	}
 }
 
@@ -337,7 +411,7 @@ func TestR_NPM_026_AnOlderCopyOfTheDocumentMarksNothingRemoved(t *testing.T) {
 	}
 }
 
-func TestR_NPM_025_AGonePackageIs404UnlessRemovedVersionsAreServed(t *testing.T) {
+func TestR_NPM_025_R_REPO_029_APackageTheUpstreamDeletedStaysServedFromTheCache(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2})
 	rep := r.start(1)[0]
 	p := upstreamPackage(t, 3)
@@ -350,11 +424,20 @@ func TestR_NPM_025_AGonePackageIs404UnlessRemovedVersionsAreServed(t *testing.T)
 		t.Fatal(err)
 	}
 	time.Sleep(2200 * time.Millisecond)
-	if a := r.view(rep, rRemote, p.Name, r.tokA); a.Status != 404 {
-		t.Errorf("the document of a gone package: %d", a.Status)
+	if a := r.view(rep, rRemote, p.Name, r.tokA); a.Status != 200 || len(versionsOf(t, a)) != len(p.Versions) ||
+		!strings.Contains(a.Header.Get("Cache-Status"), "detail=upstream-gone") {
+		t.Errorf("the last stored document of a deleted package: %d %q", a.Status, a.Header.Get("Cache-Status"))
 	}
-	if a := r.tarball(rep, rRemote, p.Name, v, r.tokA); a.Status != 404 {
-		t.Errorf("the tarball of a gone package: %d", a.Status)
+	if a := r.tarball(rep, rRemote, p.Name, v, r.tokA); a.Status != 200 {
+		t.Errorf("the cached tarball of a deleted package: %d", a.Status)
+	}
+	// What the cache does not hold is 404, without asking the upstream while the mark's negative entry stands.
+	r.stub.Reset()
+	if a := r.tarball(rep, rRemote, p.Name, p.Versions[1].Version, r.tokA); a.Status != 404 {
+		t.Errorf("an uncached tarball of a deleted package: %d", a.Status)
+	}
+	if got := r.stub.Counts().Total(); got != 0 {
+		t.Errorf("the upstream saw %d requests", got)
 	}
 	if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.upstream_gone' AND repository = $1`, "it/"+rRemote); n < 1 {
 		t.Errorf("%d proxy.upstream_gone events", n)

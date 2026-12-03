@@ -372,13 +372,13 @@ the format reaches it through [formathost/remote.go](../../internal/formathost/r
 
 ```mermaid
 flowchart TD
-  R["Metadata / Artifact"] --> G["gone package? (R-REPO-029)"]
-  G --> E{"entry: artifact, or fresh and not invalidated?"}
+  R["Metadata / Artifact"] --> E{"entry: artifact, or fresh and not invalidated?"}
   E -- yes --> H["serve: hit"]
   E -- no --> V["cache view / only-if-cached: stored or 404 / 504"]
-  V --> O["offline: stale or 404 not_cached_offline"]
+  V --> G["gone package (R-REPO-029): stored document as stored, else 404"]
+  G --> O["offline: stale or 404 not_cached_offline"]
   O --> C["circuit open: stale or 503"]
-  C --> N["negative entry (L1, then Valkey): 404"]
+  C --> N["negative entry (L1, then Valkey): a stored document as stored (upstream-gone), else 404"]
   N --> P{"may fill?"}
   P -- no --> S["stale, else 403 populate_not_permitted"]
   P -- yes --> F["collapse: in-process flight, FlightLock, re-check"]

@@ -4,7 +4,6 @@ package proxy
 
 import (
 	"bytes"
-	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -187,8 +186,8 @@ func TestCircuit(t *testing.T) {
 	})
 }
 
-// TestGonePackages is the upstream-gone rule of R-REPO-029 and the gone packages in
-// memory of R-REPO-049.
+// TestGonePackages is the upstream-gone rule of R-REPO-029 and the gone packages in memory of R-REPO-049: what the cache holds
+// stays served when the upstream deletes the package (Q-REPO-494), what it does not hold is not asked of the upstream.
 func TestGonePackages(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
@@ -196,6 +195,8 @@ func TestGonePackages(t *testing.T) {
 	tarball := proxytest.Body("gone", 100_000)
 	up.Set("/pkg/gone", proxytest.Route{Body: doc, Type: "application/json"})
 	up.Set("/pkg/gone/-/gone-1.0.0.tgz", proxytest.Route{Body: tarball, Type: "application/octet-stream"})
+	// The upstream still answers for a file it never lists any more (a CDN's copy): a request that reaches it is a fetch.
+	up.Set("/pkg/gone/-/gone-2.0.0.tgz", proxytest.Route{Body: []byte("late"), Type: "application/octet-stream"})
 	rem := e.remote("gone", up, func(s *repository.RemoteSettings) {
 		s.Cache.MetadataTTLSeconds, s.Cache.NotFoundTTLSeconds = 1, 2
 	})
@@ -215,9 +216,9 @@ func TestGonePackages(t *testing.T) {
 	up.Remove("/pkg/gone")
 	asked := up.Count("GET", "/pkg/gone/-/gone-1.0.0.tgz")
 
-	t.Run("R-REPO-029 the upstream's 404 marks the stored document gone and writes proxy.upstream_gone once", func(t *testing.T) {
+	t.Run("R-REPO-029 the upstream's 404 marks the stored document gone, writes proxy.upstream_gone once and the stored copy answers", func(t *testing.T) {
 		s := a.metadata(rem, "pkg/gone")
-		if s.status != 404 {
+		if s.status != 200 || !bytes.Equal(s.body, doc) || s.cacheStatus() != "quader; fwd=stale; fwd-status=404; detail=upstream-gone" {
 			t.Fatalf("%d %q", s.status, s.cacheStatus())
 		}
 		if n := e.number("SELECT count(*) FROM remote_cache_entries WHERE upstream_gone_at IS NOT NULL"); n != 1 {
@@ -226,27 +227,45 @@ func TestGonePackages(t *testing.T) {
 		if n := len(a.rec.ofType(audit.EventProxyUpstreamGone)); n != 1 {
 			t.Fatalf("proxy.upstream_gone events = %d", n)
 		}
-		_ = a.metadata(rem, "pkg/gone")
+		before := up.Count("GET", "/pkg/gone")
+		if s := a.metadata(rem, "pkg/gone"); s.status != 200 || s.cacheStatus() != "quader; hit; detail=upstream-gone" {
+			t.Fatalf("while the negative entry stands: %d %q", s.status, s.cacheStatus())
+		}
+		if up.Count("GET", "/pkg/gone") != before {
+			t.Fatal("the upstream was asked again while the negative entry stands")
+		}
 		if n := len(a.rec.ofType(audit.EventProxyUpstreamGone)); n != 1 {
-			t.Fatalf("a second 404 wrote a second event: %d", n)
+			t.Fatalf("a second answer wrote a second event: %d", n)
 		}
 	})
 
-	t.Run("R-REPO-029 the cached artifact answers 404 on both replicas within 2 s, and the upstream is not asked for it", func(t *testing.T) {
+	t.Run("R-REPO-029 the cached artifact stays served on both replicas, and the upstream is not asked for it", func(t *testing.T) {
 		for _, r := range []*replica{a, b} {
-			waitFor(t, r.name+" to answer 404 for the cached artifact", 2*time.Second, func() bool {
-				return r.artifact(rem, "pkg/gone/-/gone-1.0.0.tgz").status == 404
-			})
-			if s := r.artifact(rem, "pkg/gone/-/gone-1.0.0.tgz"); s.status != 404 {
+			if s := r.artifact(rem, "pkg/gone/-/gone-1.0.0.tgz"); s.status != 200 || !bytes.Equal(s.body, tarball) {
 				t.Fatalf("%s: %d", r.name, s.status)
 			}
 		}
 		if up.Count("GET", "/pkg/gone/-/gone-1.0.0.tgz") != asked {
-			t.Fatal("the upstream was asked for the artifact of a gone package")
+			t.Fatal("the upstream was asked for a cached artifact")
 		}
 	})
 
-	t.Run("R-REPO-032 the cache view answers 404 for the gone package and for its document", func(t *testing.T) {
+	t.Run("R-REPO-029 an artifact the cache does not hold answers 404 on both replicas within 2 s, and the upstream is not asked for it", func(t *testing.T) {
+		for _, r := range []*replica{a, b} {
+			// A HEAD stores nothing: before the mark reached the replica it is the upstream's answer.
+			waitFor(t, r.name+" to know the mark", 2*time.Second, func() bool {
+				return r.artifactWith(rem, http.MethodHead, "pkg/gone/-/gone-2.0.0.tgz", nil).status == 404
+			})
+			if s := r.artifact(rem, "pkg/gone/-/gone-2.0.0.tgz"); s.status != 404 {
+				t.Fatalf("%s: %d", r.name, s.status)
+			}
+		}
+		if n := up.Count("GET", "/pkg/gone/-/gone-2.0.0.tgz"); n != 0 {
+			t.Fatalf("the upstream was asked %d times for an artifact of a gone package", n)
+		}
+	})
+
+	t.Run("R-REPO-032 the cache view serves the gone package's cached artifact and its document", func(t *testing.T) {
 		for _, path := range []string{"pkg/gone/-/gone-1.0.0.tgz", "pkg/gone"} {
 			var s served
 			if strings.HasSuffix(path, ".tgz") {
@@ -254,61 +273,25 @@ func TestGonePackages(t *testing.T) {
 			} else {
 				s = b.metadata(rem, path, func(rq *proxy.Request) { rq.Mode = proxy.CacheView })
 			}
-			if s.status != 404 {
+			if s.status != 200 {
 				t.Fatalf("%s: %d", path, s.status)
 			}
 		}
 	})
 
-	t.Run("R-REPO-029 the cached item stays listed", func(t *testing.T) {
-		if n := e.number("SELECT count(*) FROM items WHERE path = 'pkg/gone/-/gone-1.0.0.tgz' AND kind = 'file' AND trashed_at IS NULL"); n != 1 {
-			t.Fatalf("items = %d", n)
-		}
-	})
-
-	t.Run("R-REPO-025 R-REPO-029 a request for the artifact alone heals the mark when the package comes back", func(t *testing.T) {
+	t.Run("R-REPO-025 R-REPO-029 a request for an uncached artifact alone heals the mark when the package comes back", func(t *testing.T) {
 		up.Set("/pkg/gone", proxytest.Route{Body: doc, Type: "application/json"})
 		time.Sleep(2200 * time.Millisecond) // the negative entry of the document expires
 		before := up.Count("GET", "/pkg/gone")
-		s := a.artifact(rem, "pkg/gone/-/gone-1.0.0.tgz")
-		if s.status != 200 || !bytes.Equal(s.body, tarball) {
+		s := a.artifact(rem, "pkg/gone/-/gone-2.0.0.tgz")
+		if s.status != 200 || string(s.body) != "late" {
 			t.Fatalf("%d %s", s.status, s.body)
 		}
 		if n := up.Count("GET", "/pkg/gone") - before; n != 1 {
 			t.Fatalf("the heal caused %d requests for the document, want 1", n)
 		}
-		if up.Count("GET", "/pkg/gone/-/gone-1.0.0.tgz") != asked {
-			t.Fatal("the cached artifact was fetched again")
-		}
 		if n := e.number("SELECT count(*) FROM remote_cache_entries WHERE upstream_gone_at IS NOT NULL"); n != 0 {
 			t.Fatalf("the mark stayed: %d", n)
 		}
-		waitFor(t, "b to serve the artifact again", 2*time.Second, func() bool { return b.artifact(rem, "pkg/gone/-/gone-1.0.0.tgz").status == 200 })
 	})
-}
-
-// TestGoneWithRemovalTracking is the opt-out: a format that tracks removal per version
-// replaces the generic rule, so the artifact of a package with a gone document is still
-// served by the engine and the format reads the mark itself (R-REPO-029).
-func TestGoneWithRemovalTracking(t *testing.T) {
-	e := newEnv(t)
-	up := e.upstream()
-	up.Set("/pkg/tracked", proxytest.Route{Body: []byte(`{}`), Type: "application/json"})
-	up.Set("/pkg/tracked/-/tracked-1.tgz", proxytest.Route{Body: []byte("bytes"), Type: "application/octet-stream"})
-	rem := e.remote("tracked", up, func(s *repository.RemoteSettings) { s.Cache.MetadataTTLSeconds = 1 })
-	a := e.newReplica("a", replicaOpts{})
-	removal := func(rq *proxy.Request) { rq.Adapter = &proxytest.Adapter{Removal: true} }
-	_ = a.metadata(rem, "pkg/tracked", removal)
-	_ = a.artifact(rem, "pkg/tracked/-/tracked-1.tgz", removal)
-	time.Sleep(1200 * time.Millisecond)
-	up.Remove("/pkg/tracked")
-	_ = a.metadata(rem, "pkg/tracked", removal)
-
-	st, err := a.engine.EntryState(context.Background(), rem.ID(), "pkg/tracked")
-	if err != nil || !st.Stored || st.GoneAt.IsZero() {
-		t.Fatalf("EntryState = %+v, %v: the format reads the core's mark", st, err)
-	}
-	if s := a.artifact(rem, "pkg/tracked/-/tracked-1.tgz", removal); s.status != 200 {
-		t.Fatalf("the engine served %d; the format decides for a package it tracks", s.status)
-	}
 }

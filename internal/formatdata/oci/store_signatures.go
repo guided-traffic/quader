@@ -84,3 +84,14 @@ func (s *Store) EnqueueSignatureFetch(ctx context.Context, tx meta.Tx, repoID in
 	}
 	return s.o.Signatures.Enqueue(ctx, tx, repoID, "oci", target, subject, refresh)
 }
+
+// HeldTags reads the tags of an image name the remote repository holds, in byte order (R-OCI-024, Q-REPO-494).
+func (s *Store) HeldTags(ctx context.Context, repoID int64, name string) ([]string, error) {
+	var out []string
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		var err error
+		out, err = qs.OCIRemoteHeldTags(ctx, q.OCIRemoteHeldTagsParams{RepoID: repoID, Name: name})
+		return err
+	})
+	return out, err
+}

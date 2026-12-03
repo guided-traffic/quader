@@ -41,9 +41,6 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		return errs.E(errs.Internal, errs.CodeInternal, "proxy: an artifact request needs a Serve function")
 	}
 	rem := rq.Remote
-	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
-		return firstError(err, blocked)
-	}
 	it, state, err := e.lookupHit(ctx, rq, true)
 	if err != nil {
 		return err
@@ -65,6 +62,14 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 			e.m.lookup(rem.Repo.Name.String(), Artifact, resultHit)
 			return e.serveItem(ctx, rq, w, CacheStatus{Hit: true, TTL: -1}, it, true)
 		}
+	}
+	// Gone packages (R-REPO-029): a cached artifact was served above whatever the upstream deleted; one that is not cached, or whose
+	// stored copy is lost, is not asked of an upstream that no longer has its package.
+	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
+		if err == nil && state == hitDamaged {
+			return lostContent("the upstream no longer has its package", errLost)
+		}
+		return firstError(err, blocked)
 	}
 	// Step 5a (R-CUR-003): an artifact that is not stored, or whose stored copy is lost, of a version the rules do not deliver is
 	// refused before anything is asked of the upstream; a stored one was decided at the serve point above.
@@ -280,7 +285,8 @@ func (e *Engine) lookupHit(ctx context.Context, rq Request, asEntry bool) (items
 }
 
 // Cached reads the cache tier of an artifact and never contacts the upstream. The
-// item is returned unless the entry is marked gone or the package is gone. An item
+// item is returned also when the upstream deleted its package: what the cache holds stays
+// served (R-REPO-029, Q-REPO-494). An item
 // whose object is missing or damaged, and not back (Q-STOR-153), is not served by the
 // cache tier: the answer is a 503 content_unavailable that [IsLost] recognises. A
 // caller that can fill the item again treats it as a miss, and the request path fills
@@ -288,9 +294,6 @@ func (e *Engine) lookupHit(ctx context.Context, rq Request, asEntry bool) (items
 // never the 404 of an item the cache does not hold (Q-REPO-205).
 func (e *Engine) Cached(ctx context.Context, rq Request) (items.Item, bool, error) {
 	if err := e.validate(rq, Artifact); err != nil {
-		return items.Item{}, false, err
-	}
-	if gone, err := e.packageGone(ctx, rq); err != nil || gone {
 		return items.Item{}, false, err
 	}
 	it, state, err := e.lookupHit(ctx, rq, false)

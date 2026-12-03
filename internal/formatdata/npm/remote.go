@@ -132,7 +132,7 @@ func (s *Store) TarballFacts(ctx context.Context, repoID int64, name, version st
 		r := rs[0]
 		out = rows.TarballFacts{
 			Known: r.Known, Listed: r.Listed, Integrity: r.Integrity, Shasum: r.Shasum,
-			DocStored: r.DocStored, DocCurrent: r.DocCurrent, ServeRemoved: r.ServeRemoved,
+			DocStored: r.DocStored, DocCurrent: r.DocCurrent, RefuseRemoved: r.RefuseRemoved,
 		}
 		if r.GoneUs != 0 {
 			out.DocGone = time.UnixMicro(r.GoneUs).UTC()
@@ -160,6 +160,30 @@ func (s *Store) AuditNames(ctx context.Context, remoteID, virtualID int64, names
 		out = make([]rows.AuditName, len(rs))
 		for i, r := range rs {
 			out[i] = rows.AuditName{Name: r.Name, Proxied: r.Proxied, Local: r.Local, Claimed: r.Claimed, Pinned: r.Pinned}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// HeldRemoved reads, in one statement, the versions of a package that the upstream's document no longer lists and that the
+// remote repository holds (R-NPM-026, Q-REPO-494).
+func (s *Store) HeldRemoved(ctx context.Context, repoID int64, name string) ([]rows.HeldVersion, error) {
+	var out []rows.HeldVersion
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		out = nil
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		rs, err := qs.NPMRemoteHeldRemoved(ctx, q.NPMRemoteHeldRemovedParams{RepoID: repoID, Name: name})
+		if err != nil {
+			return err
+		}
+		for _, r := range rs {
+			out = append(out, rows.HeldVersion{
+				Version: r.Version, Manifest: r.Manifest, Integrity: r.Integrity, Shasum: r.Shasum, Published: r.Published,
+			})
 		}
 		return nil
 	})

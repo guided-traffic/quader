@@ -1,4 +1,4 @@
-contract version 18
+contract version 19
 formats.Action: alias authz.Action
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
@@ -406,7 +406,6 @@ formats.RemoteAdapter: method OnFill(context.Context, Tx, FillEvent) (FillDecisi
 formats.RemoteAdapter: method PrepareFill(context.Context, RemoteContext, Path, string, io.ReaderAt, int64) (Prepared, error)
 formats.RemoteAdapter: method ProbeContent(context.Context, discover.Upstream, Probe) ([]discover.Item, error)
 formats.RemoteAdapter: method Rewrite(context.Context, RemoteContext, Path, []byte, LinkBuilder) ([]byte, error)
-formats.RemoteAdapter: method TracksVersionRemoval() bool
 formats.RemoteAdapter: method UpstreamQuery(context.Context, RemoteContext, Query) (*http.Request, error)
 formats.RemoteAdapter: method UpstreamRequest(context.Context, RemoteContext, Path, string) (*http.Request, error)
 formats.RemoteBase: method BeforeArtifact(context.Context, Host, *Request, Path) (Digests, error)
@@ -768,7 +767,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 18
+formats.ContractVersion: value = 19
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

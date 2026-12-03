@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
+	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 )
 
 // publishDoc is the body of a publish of name@version with a generated tarball.
@@ -278,6 +280,21 @@ func conformance(t *testing.T) formattest.Fixture {
 			Package: "left-pad", Refused: "2.0.0", Kept: "1.0.0",
 			Documents: []string{"left-pad", "-/package/left-pad/dist-tags", "left-pad/latest"},
 			Artifact:  "left-pad/-/left-pad-2.0.0.tgz",
+			// Check 24 (R-NPM-026, Q-REPO-494): the upstream dropped 2.0.0, whose tarball the remote cached and described.
+			Held: &formattest.HeldFixture{
+				Dropped: func() *formattest.MemRemote {
+					return &formattest.MemRemote{Docs: map[string][]byte{"left-pad": upstreamDocument("left-pad", "https://registry.example.org/left-pad/-/", "1.0.0")}}
+				},
+				Hold: func(h *formattest.Host) error {
+					st, ok := h.FormatData(ID).(*npmtest.Store)
+					if !ok {
+						return errors.New("the host's npm data port is no twin")
+					}
+					st.SetHeld(h.Ref().ID, "left-pad", []rows.HeldVersion{{Version: "2.0.0", Manifest: `{"name":"left-pad","version":"2.0.0"}`}})
+					return nil
+				},
+				Lists: []string{"left-pad"},
+			},
 		},
 		Merge: &formattest.MergeFixture{
 			Cases: []formattest.MergeCase{

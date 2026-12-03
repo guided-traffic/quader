@@ -87,7 +87,7 @@ func itemFrom(repoKey qname.Repo, key servefacts.Key, r q.GetLiveItemRow) Item {
 			Key: key, Tombstoned: r.FactTombstoned, OCIManifest: r.FactOciManifest, OCIBlobServed: r.FactOciBlobServed, Stored: r.FactNugetStored, Listed: r.FactNugetListed,
 			NPMRemote: servefacts.NPMRemoteFacts{
 				Known: r.FactNpmKnown, Listed: r.FactNpmListed, Integrity: r.FactNpmIntegrity, Shasum: r.FactNpmShasum,
-				DocStored: r.FactNpmDocStored, DocCurrent: r.FactNpmDocCurrent, DocGoneUs: r.FactNpmGoneUs, ServeRemoved: r.FactNpmServeRemoved,
+				DocStored: r.FactNpmDocStored, DocCurrent: r.FactNpmDocCurrent, DocGoneUs: r.FactNpmGoneUs, RefuseRemoved: r.FactNpmRefuseRemoved,
 			},
 			DebRemote: debRemoteFacts(r),
 		}

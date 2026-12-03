@@ -827,7 +827,6 @@ SELECT DISTINCT ON (e.path) e.path::text, e.blob_sha256::bytea, b.size::bigint, 
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = $1::bigint AND e.path = ANY($2::text[]) AND e.kind = 'metadata'
-   AND e.upstream_gone_at IS NULL
    AND NOT EXISTS (SELECT 1 FROM items x WHERE x.repo_id = e.repo_id AND x.path = e.path AND x.kind = 'file' AND x.trashed_at IS NULL)
  ORDER BY 1
 `

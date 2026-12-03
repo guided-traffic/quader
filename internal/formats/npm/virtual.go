@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm/document"
 	"github.com/guided-traffic/quader/internal/formats/npm/merge"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
+	"github.com/guided-traffic/quader/internal/formats/npm/remote"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -109,6 +110,16 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 	var emptied *formats.MemberRules
 	for _, d := range docs {
 		doc := d.Doc
+		if d.Member.Class == formats.Remote {
+			kept, ok, err := a.f.remoteMemberDoc(ctx, rq, d, n.String())
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+			doc = kept
+		}
 		if m := memberWithRules(rq, d.Member); m != nil {
 			// Each remote member's part lists what that member's rules deliver (R-NPM-049, R-CUR-003 point 3).
 			kept, ok, err := a.f.deliveredPart(ctx, n.String(), doc, m)
@@ -157,4 +168,32 @@ func shadowing(out formats.ShadowOutcome) rows.Shadowing {
 		s.Shadowed = append(s.Shadowed, rows.ShadowPair{Virtual: x.Virtual, Remote: x.Remote})
 	}
 	return s
+}
+
+// remoteMemberDoc is a remote member's document as the merge takes it (R-NPM-026, Q-REPO-494): with the member's
+// serveRemovedVersions (the default) the stored document keeps the versions the upstream no longer lists that the member holds;
+// they are cached, so a member the caller may not fill supplies them too. With the switch false the document is the upstream's,
+// and a package the upstream deleted contributes nothing (ok false).
+func (f *Format) remoteMemberDoc(ctx context.Context, rq *formats.Request, d formats.MemberDocument, pkg string) ([]byte, bool, error) {
+	ms := rq.Repo.Members()
+	for i := range ms {
+		if ms[i].Name != d.Member.Name || settingsOf(ms[i].Config).ServeRemovedVersions {
+			continue
+		}
+		mrq, err := rq.Member(&ms[i])
+		if err != nil {
+			return nil, false, err
+		}
+		st, err := rq.Host.Remote().EntryState(ctx, mrq, formats.Path{Path: pkg})
+		if err != nil {
+			return nil, false, err
+		}
+		return d.Doc, st.GoneAt.IsZero(), nil
+	}
+	held, _, err := heldOf(ctx, rq.Host, d.Member.ID, pkg)
+	if err != nil {
+		return nil, false, err
+	}
+	doc, err := remote.WithHeld(d.Doc, held)
+	return doc, err == nil, err
 }

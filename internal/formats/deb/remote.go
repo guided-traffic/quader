@@ -38,9 +38,6 @@ var (
 	_ formats.Revalidator   = remoteAdapter{}
 )
 
-// TracksVersionRemoval is false: an APT archive has no removal marks (R-REPO-029).
-func (remoteAdapter) TracksVersionRemoval() bool { return false }
-
 // remoteKind is how a path of a remote repository behaves (R-DEB-021, R-DEB-022).
 type remoteKind int
 

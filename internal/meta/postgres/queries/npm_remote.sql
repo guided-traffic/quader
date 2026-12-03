@@ -73,10 +73,9 @@ ON CONFLICT (repo_id, name, version) DO UPDATE
    SET integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum, published_at = EXCLUDED.published_at;
 
 -- name: NPMRemoteTarballFacts :many
--- Everything the serving of one tarball reads, in one statement (R-NPM-025, R-NPM-026): the
--- version's record, the state of the package document's cache entry (stored, gone, current
--- = not expired and validated after the last restore, Q-NPM-13) and the repository's
--- serveRemovedVersions. No row: the repository does not exist.
+-- Everything the serving of one tarball reads, in one statement (R-NPM-025, R-NPM-026): the version's record, the state of the
+-- package document's cache entry (stored, gone, current = not expired and validated after the last restore, Q-NPM-13) and the
+-- repository's serveRemovedVersions set to false (refuse_removed; the default serves removed versions, Q-REPO-494). No row: the repository does not exist.
 SELECT (v.version IS NOT NULL)::boolean AS known,
        COALESCE(v.listed, false)::boolean AS listed,
        COALESCE(v.integrity, '')::text AS integrity,
@@ -86,13 +85,30 @@ SELECT (v.version IS NOT NULL)::boolean AS known,
        COALESCE(e.expires_at > clock_timestamp()
                 AND e.validated_at > COALESCE((SELECT (s.value #>> '{}')::timestamptz FROM system_state s WHERE s.key = 'restored_at'), '-infinity'::timestamptz),
                 false)::boolean AS doc_current,
-       COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'true' AS serve_removed
+       COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'false' AS refuse_removed
   FROM repositories r
   LEFT JOIN remote_cache_entries e
          ON e.repo_id = r.id AND e.path = sqlc.arg(name)::text COLLATE "C" AND e.variant = 'full' AND e.kind = 'metadata'
   LEFT JOIN npm_remote_versions v
          ON v.repo_id = r.id AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
  WHERE r.id = sqlc.arg(repo_id)::bigint;
+
+-- name: NPMRemoteHeldRemoved :many
+-- The versions of a package that the upstream's document no longer lists and that the remote repository holds, with what the
+-- served document needs of them (R-NPM-026, Q-REPO-494): the version's row of npm_versions (R-NPM-050), whose manifest is the
+-- entry the stored document had, and the digests of the cached tarball. A held version without that row yet (the job writes it
+-- seconds after the tarball's commit) joins the document once it has one. Few rows: the partial index on unlisted versions.
+SELECT v.version::text AS version,
+       nv.manifest::text AS manifest,
+       nv.integrity::text AS integrity,
+       nv.shasum::text AS shasum,
+       to_char(nv.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')::text AS published
+  FROM npm_remote_versions v
+  JOIN packages p ON p.repo_id = v.repo_id AND p.name = v.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+  JOIN npm_versions nv ON nv.version_id = pv.id
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND NOT v.listed
+ ORDER BY v.version;
 
 -- name: NPMAuditNames :many
 -- What decides the forwarded set of an audit request (R-NPM-038), in one statement for the

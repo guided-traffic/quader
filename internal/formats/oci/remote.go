@@ -64,10 +64,6 @@ var (
 	_ formats.StoodChallengeReader = remoteAdapter{}
 )
 
-// TracksVersionRemoval is false: a registry has no removal marks, so the generic gone-package rule applies to a name the upstream
-// no longer has (R-REPO-029).
-func (remoteAdapter) TracksVersionRemoval() bool { return false }
-
 // target is a canonical path of the layout taken apart: the image name, the part of the layout and what follows it.
 type target struct {
 	name, kind, tail string

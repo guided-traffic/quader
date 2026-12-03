@@ -45,6 +45,23 @@ type DeliveryFixture struct {
 	// Seed stores what the format reads besides the fake upstream (a remote's parsed rows), in a Host built for the request; nil
 	// stores nothing.
 	Seed func(h *Host) error
+	// Held is the case of check 24 where the upstream stopped listing Refused while the remote holds it (repositories-and-proxy.md
+	// Q-REPO-494): every version list of the format still lists it. A format whose lists cannot keep a held version names the reason
+	// in NoHeld instead.
+	Held   *HeldFixture
+	NoHeld string
+}
+
+// HeldFixture is the held case of check 24.
+type HeldFixture struct {
+	// Dropped returns the fake upstream after it dropped Refused from its version lists; its files stay as they were.
+	Dropped func() *MemRemote
+	// Hold stores what the remote holds of Refused once its file was cached (the format's rows of a cached version), in a Host
+	// built for the request, after the fixture's Seed.
+	Hold func(h *Host) error
+	// Lists are the escaped request paths of the documents that list the package's versions; each lists Refused under Hold, and
+	// none does without it (which shows that Dropped dropped it).
+	Lists []string
 }
 
 // DeliveryRules are the delivery mode and rules of the kit's remote repository (HostOptions.Delivery); the rules are in their

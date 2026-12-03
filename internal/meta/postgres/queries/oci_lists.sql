@@ -152,6 +152,16 @@ SELECT COALESCE(NOT EXISTS (SELECT 1 FROM oci_references r
                      AND s.digest = sqlc.arg(digest)::bytea AND s.state IN ('open', 'completing', 'assembled')), false)::boolean
   AS unreferenced;
 
+-- name: OCIRemoteHeldTags :many
+-- The tags of an image name a remote repository holds: its stored tag documents (`<name>/_tags/<tag>`, R-OCI-007), also those whose
+-- document the upstream deleted, which stay served (repositories-and-proxy.md R-REPO-029, Q-REPO-494). The tags list a remote serves
+-- adds those the upstream's list lacks (R-OCI-024). The index remote_cache_entries_tag answers it.
+SELECT e.tag::text AS tag
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text
+   AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+ ORDER BY e.tag;
+
 -- name: OCITagTargets :many
 -- The manifests the tags at the paths point at: a local tag item's blob, or a remote's stored tag document (whose bytes are the
 -- manifest). The removal of a manifest takes its attachment tags and the manifests they point at (signatures.md R-SIG-025).

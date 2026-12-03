@@ -36,10 +36,6 @@ var (
 	_ FillCommitter         = remoteAdapter{}
 )
 
-// TracksVersionRemoval is false: a version the upstream drops from its list leaves the served list at the next revalidation and its
-// cached archive stays downloadable by path (R-ANS-017, H-848).
-func (remoteAdapter) TracksVersionRemoval() bool { return false }
-
 // AcceptResponse lets every 2xx response through, except a role archive that declares more than ansible.role_archive_max_bytes
 // (R-ANS-020, R-ANS-031); a body of unknown length is bounded as it is read. A media type that does not belong (an HTML page in place
 // of a document) is refused by the engine's block list before a byte is stored (R-REPO-042), and a body that is no document by

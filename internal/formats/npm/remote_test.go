@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -78,9 +79,6 @@ func TestR_NPM_024_TheRemoteClassIsRegisteredWithItsAdapter(t *testing.T) {
 	}
 	if err := formats.Validate(f); err != nil {
 		t.Fatal(err)
-	}
-	if !f.Remote().TracksVersionRemoval() {
-		t.Error("npm tracks the removal of versions itself (R-REPO-029)")
 	}
 }
 
@@ -204,9 +202,8 @@ func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 	if keep != formats.FillKeepStored || len(twin.Fills) != 2 {
 		t.Errorf("a stale copy was stored: decision %v, %d fills", keep, len(twin.Fills))
 	}
-	facts, _ := twin.TarballFacts(context.Background(), 9, "react", "19.0.0")
-	if !facts.Known || !facts.Listed {
-		t.Errorf("19.0.0 = %+v: the stale copy marked a version removed", facts)
+	if vs, _, _ := twin.ViewStored(context.Background(), 9, "react", true, 10, false); !slices.Contains(vs, "19.0.0") {
+		t.Errorf("the versions %v: the stale copy marked 19.0.0 removed", vs)
 	}
 
 	// Documents of one time.modified are ordered by fetch time (R-REPO-026): the format
@@ -227,12 +224,13 @@ func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 		t.Errorf("a newer document fetched earlier: decision %v, %d fills", keep, len(twin.Fills))
 	}
 
-	// The upstream drops 18.1.0: it is marked, once.
+	// The upstream drops 18.1.0: it is marked, and keeps its record (a version nobody cached is not served any more).
 	fill(t, f, twin, upstreamBody("react", "2026-10-30T14:00:00.000Z", "18.0.0", "19.0.0"), formats.FillEvent{
 		Digest: [32]byte{4}, FetchedAt: t0.Add(20 * time.Second),
 	})
-	if facts, _ := twin.TarballFacts(context.Background(), 9, "react", "18.1.0"); !facts.Known || facts.Listed {
-		t.Errorf("18.1.0 = %+v", facts)
+	vs, _, _ := twin.ViewStored(context.Background(), 9, "react", true, 10, false)
+	if facts, _ := twin.TarballFacts(context.Background(), 9, "react", "18.1.0"); !facts.Known || slices.Contains(vs, "18.1.0") {
+		t.Errorf("18.1.0 = %+v, versions served %v", facts, vs)
 	}
 }
 
@@ -246,7 +244,124 @@ func requestFor(t *testing.T, h *formattest.Host, path string) *formats.Request 
 	return rq
 }
 
-func TestR_NPM_025_TheGateRevalidatesAStaleDocumentAndAppliesTheMarks(t *testing.T) {
+// TestR_NPM_025_TheGateRevalidatesOnlyForATarballThatIsNotCached: a cached tarball is served as cached, whatever the upstream deleted
+// since (R-NPM-026, Q-REPO-494); for one that is not cached, a document that is not current or does not know the version is
+// revalidated first, and a recorded version's digests decide when the upstream cannot be asked.
+func TestR_NPM_025_TheGateRevalidatesOnlyForATarballThatIsNotCached(t *testing.T) {
+	ctx := context.Background()
+	eng := &scriptedRemote{}
+	h, twin, f := remoteHost(t, eng)
+	gate := f.Remote().(formats.FactsGate)
+	path := formats.Path{Path: "evil/-/evil-1.0.1.tgz"}
+	rq := requestFor(t, h, "evil/-/evil-1.0.1.tgz")
+
+	record := func(listed bool) {
+		vs := []string{"1.0.0"}
+		if listed {
+			vs = append(vs, "1.0.1")
+		}
+		body := upstreamBody("evil", "2026-10-30T11:00:00.000Z", vs...)
+		rc := formats.RemoteContext{Upstream: mustURL(t, "https://registry.example.org/")}
+		prep, err := f.Remote().PrepareFill(ctx, rc, formats.Path{Path: "evil"}, "full", bytes.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.Remote().OnFill(ctx, nil, formats.FillEvent{
+			Repo: h.Ref(), Path: formats.Path{Path: "evil"}, Variant: "full", Prepared: prep, Data: twin, Packages: &fakeWriter{},
+			FetchedAt: time.Now(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("a version the repository has no record of asks the upstream for the document first", func(t *testing.T) {
+		eng.ensure = func(string) (*formats.RemoteDocument, formats.Currency, error) {
+			record(true)
+			twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true})
+			return &formats.RemoteDocument{}, formats.Revalidated, nil
+		}
+		d, err := f.Remote().BeforeArtifact(ctx, h, rq, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(eng.ensured) != 1 || eng.ensured[0] != "evil full" {
+			t.Errorf("ensured = %v", eng.ensured)
+		}
+		if !bytes.Equal(d.SHA512[:8], mustDigest(sriOf("evil1.0.1"))[:8]) {
+			t.Errorf("the announced digest is not the document's: %x", d.SHA512)
+		}
+		if d.SHA1 != nil {
+			t.Errorf("R-NPM-025: the shasum is announced next to the sha512: %x", d.SHA1)
+		}
+	})
+	t.Run("a current document is not asked again", func(t *testing.T) {
+		eng.ensured = nil
+		if _, err := f.Remote().BeforeArtifact(ctx, h, rq, path); err != nil || len(eng.ensured) != 0 {
+			t.Errorf("err %v, ensured %v", err, eng.ensured)
+		}
+	})
+	t.Run("an expired document is revalidated, and a version it stopped listing keeps its digests", func(t *testing.T) {
+		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false})
+		eng.ensured = nil
+		eng.ensure = func(string) (*formats.RemoteDocument, formats.Currency, error) {
+			record(false)
+			twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true})
+			return &formats.RemoteDocument{}, formats.Revalidated, nil
+		}
+		d, err := f.Remote().BeforeArtifact(ctx, h, rq, path)
+		if err != nil || len(eng.ensured) != 1 || !bytes.Equal(d.SHA512[:8], mustDigest(sriOf("evil1.0.1"))[:8]) {
+			t.Errorf("err %v, ensured %v, digest %x", err, eng.ensured, d.SHA512)
+		}
+	})
+	t.Run("a cached tarball is served on the rows read with it and asks nothing, recorded or not", func(t *testing.T) {
+		eng.ensured = nil
+		eng.ensure = func(string) (*formats.RemoteDocument, formats.Currency, error) {
+			t.Fatal("the upstream was asked before a cached tarball was served")
+			return nil, 0, nil
+		}
+		for _, v := range []string{"1.0.1", "7.7.7"} {
+			p := formats.Path{Path: "evil/-/evil-" + v + ".tgz"}
+			key := f.ServeFactsKey(nil, h.Ref(), p)
+			facts, _ := twin.TarballFacts(ctx, h.Ref().ID, "evil", v)
+			have := formats.ServeFacts{Key: key, NPMRemote: formats.ServeNPMRemoteFacts{Known: facts.Known, Integrity: facts.Integrity, Shasum: facts.Shasum}}
+			if _, _, err := gate.BeforeArtifactWith(ctx, h, requestFor(t, h, p.Path), p, have); err != nil {
+				t.Errorf("%s: %v", v, err)
+			}
+		}
+	})
+	t.Run("when the upstream cannot be asked, a recorded version's digests decide and an unknown one gets the engine's error", func(t *testing.T) {
+		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false})
+		eng.ensure = func(string) (*formats.RemoteDocument, formats.Currency, error) {
+			return nil, 0, errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline, "offline")
+		}
+		if _, err := f.Remote().BeforeArtifact(ctx, h, rq, path); err != nil {
+			t.Errorf("a recorded version was refused because the upstream is down: %v", err)
+		}
+		_, err := f.Remote().BeforeArtifact(ctx, h, requestFor(t, h, "evil/-/evil-7.7.7.tgz"), formats.Path{Path: "evil/-/evil-7.7.7.tgz"})
+		if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable {
+			t.Errorf("err = %v", err)
+		}
+	})
+	t.Run("the cache view never contacts the upstream", func(t *testing.T) {
+		eng.ensured = nil
+		cv := requestFor(t, h, "evil/-/evil-7.7.7.tgz")
+		cv.CacheView = true
+		if _, err := f.Remote().BeforeArtifact(ctx, h, cv, formats.Path{Path: "evil/-/evil-7.7.7.tgz"}); errs.KindOf(err) != errs.NotFound || len(eng.ensured) != 0 {
+			t.Errorf("err %v, ensured %v", err, eng.ensured)
+		}
+	})
+	t.Run("a file that is no tarball is 404", func(t *testing.T) {
+		_, err := f.Remote().BeforeArtifact(ctx, h, rq, formats.Path{Path: "evil/-/evil-1.0.0.sigstore"})
+		if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound {
+			t.Errorf("err = %v", err)
+		}
+	})
+}
+
+// TestR_NPM_026_RefusingRemovedVersionsTheGateRevalidatesAndAppliesTheMarks: with serveRemovedVersions false every tarball waits
+// for a current document, and a version the upstream stopped listing or a package it withdrew is 404, cached or not (Q-NPM-13).
+func TestR_NPM_026_RefusingRemovedVersionsTheGateRevalidatesAndAppliesTheMarks(t *testing.T) {
 	ctx := context.Background()
 	eng := &scriptedRemote{}
 	h, twin, f := remoteHost(t, eng)
@@ -277,7 +392,7 @@ func TestR_NPM_025_TheGateRevalidatesAStaleDocumentAndAppliesTheMarks(t *testing
 	t.Run("a version the repository has no record of asks the upstream for the document first", func(t *testing.T) {
 		eng.ensure = func(string) (*formats.RemoteDocument, formats.Currency, error) {
 			record(true)
-			twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true})
+			twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true, RefuseRemoved: true})
 			return &formats.RemoteDocument{}, formats.Revalidated, nil
 		}
 		d, err := gate.BeforeArtifact(ctx, h, rq, path)
@@ -301,10 +416,10 @@ func TestR_NPM_025_TheGateRevalidatesAStaleDocumentAndAppliesTheMarks(t *testing
 		}
 	})
 	t.Run("an expired document is revalidated, and a version it stopped listing is 404", func(t *testing.T) {
-		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false})
+		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false, RefuseRemoved: true})
 		eng.ensure = func(string) (*formats.RemoteDocument, formats.Currency, error) {
 			record(false)
-			twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true})
+			twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true, RefuseRemoved: true})
 			return &formats.RemoteDocument{}, formats.Revalidated, nil
 		}
 		_, err := gate.BeforeArtifact(ctx, h, rq, path)
@@ -319,21 +434,21 @@ func TestR_NPM_025_TheGateRevalidatesAStaleDocumentAndAppliesTheMarks(t *testing
 			t.Errorf("err = %v, ensured %v", err, eng.ensured)
 		}
 	})
-	t.Run("serveRemovedVersions keeps it served", func(t *testing.T) {
-		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true, ServeRemoved: true})
+	t.Run("the default serveRemovedVersions keeps it served", func(t *testing.T) {
+		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true})
 		if _, err := gate.BeforeArtifact(ctx, h, rq, path); err != nil {
 			t.Errorf("err = %v", err)
 		}
 	})
-	t.Run("a gone package is 404 unless removed versions are served", func(t *testing.T) {
-		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true, DocGone: true})
+	t.Run("a gone package is 404", func(t *testing.T) {
+		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: true, DocGone: true, RefuseRemoved: true})
 		_, err := gate.BeforeArtifact(ctx, h, requestFor(t, h, "evil/-/evil-1.0.0.tgz"), formats.Path{Path: "evil/-/evil-1.0.0.tgz"})
 		if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound {
 			t.Errorf("err = %v", err)
 		}
 	})
 	t.Run("when the upstream cannot be asked the stored marks decide", func(t *testing.T) {
-		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false})
+		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false, RefuseRemoved: true})
 		eng.ensure = func(string) (*formats.RemoteDocument, formats.Currency, error) {
 			return nil, 0, errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline, "offline")
 		}
@@ -348,7 +463,7 @@ func TestR_NPM_025_TheGateRevalidatesAStaleDocumentAndAppliesTheMarks(t *testing
 	})
 	t.Run("the cache view never contacts the upstream", func(t *testing.T) {
 		eng.ensured = nil
-		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false})
+		twin.SetRemoteState(npmtest.RemoteState{DocStored: true, DocCurrent: false, RefuseRemoved: true})
 		cv := requestFor(t, h, "evil/-/evil-1.0.0.tgz")
 		cv.CacheView = true
 		if _, err := gate.BeforeArtifact(ctx, h, cv, formats.Path{Path: "evil/-/evil-1.0.0.tgz"}); err != nil || len(eng.ensured) != 0 {
@@ -368,7 +483,9 @@ func mustDigest(integrity string) []byte {
 	return raw
 }
 
-func TestR_NPM_026_ServeCheckOfARemoteRepositoryAppliesTheStoredMarks(t *testing.T) {
+// TestR_NPM_026_ServeCheckOfARemoteRepositoryAppliesTheSwitch: a cached tarball of a version the upstream no longer lists is served
+// with the default serveRemovedVersions (Q-REPO-494) and refused with the switch false.
+func TestR_NPM_026_ServeCheckOfARemoteRepositoryAppliesTheSwitch(t *testing.T) {
 	h, twin, f := remoteHost(t, &scriptedRemote{})
 	body := upstreamBody("evil", "2026-10-30T11:00:00.000Z", "1.0.0")
 	rc := formats.RemoteContext{Upstream: mustURL(t, "https://registry.example.org/")}
@@ -395,12 +512,16 @@ func TestR_NPM_026_ServeCheckOfARemoteRepositoryAppliesTheStoredMarks(t *testing
 	if _, err := f.Remote().OnFill(context.Background(), nil, formats.FillEvent{Repo: h.Ref(), Path: formats.Path{Path: "evil"}, Variant: "full", Prepared: prep, Data: twin, Packages: &fakeWriter{}, FetchedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := check("evil/-/evil-1.0.0.tgz"); err == nil {
-		t.Error("a removed version is served")
-	}
-	twin.SetRemoteState(npmtest.RemoteState{ServeRemoved: true})
 	if err := check("evil/-/evil-1.0.0.tgz"); err != nil {
-		t.Errorf("serveRemovedVersions: %v", err)
+		t.Errorf("a version the upstream removed: %v", err)
+	}
+	// With serveRemovedVersions false the stored marks refuse it (R-NPM-026).
+	twin.SetRemoteState(npmtest.RemoteState{RefuseRemoved: true})
+	if err := check("evil/-/evil-1.0.0.tgz"); err == nil {
+		t.Error("a removed version is served although serveRemovedVersions is false")
+	}
+	if err := check("evil/-/evil-1.1.0.tgz"); err != nil {
+		t.Errorf("a listed version with serveRemovedVersions false: %v", err)
 	}
 	if err := check("evil"); err != nil {
 		t.Errorf("a document is no item to check: %v", err)

@@ -107,6 +107,10 @@ type Store interface {
 	// tarball of a remote repository decides on: the version's record, the state of the
 	// package document's cache entry and npm.serveRemovedVersions (R-NPM-025, R-NPM-026).
 	TarballFacts(ctx context.Context, repoID int64, name, version string) (rows.TarballFacts, error)
+	// HeldRemoved reads, outside a transaction and in one statement, the versions of a package
+	// that the upstream's document no longer lists and that the remote repository holds, in
+	// version order: the served document keeps them (R-NPM-026, Q-REPO-494).
+	HeldRemoved(ctx context.Context, repoID int64, name string) ([]rows.HeldVersion, error)
 	// AuditNames reads, outside a transaction and in one statement for the whole request,
 	// what decides the forwarded set of an audit (R-NPM-038): one row per distinct name.
 	// remoteID is the forwarding remote, virtualID the requesting virtual repository whose

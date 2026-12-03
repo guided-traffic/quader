@@ -348,8 +348,24 @@ func parseTaglist(doc []byte) (storedTaglist, error) {
 	return out, nil
 }
 
+// withHeldTags is a stored tags list with the tags the remote holds that it lacks (HeldTags), sorted and without repeats: a tag the
+// upstream removed stays listed while the remote holds its document (R-OCI-024, Q-REPO-494).
+func withHeldTags(ctx context.Context, rq *formats.Request, name string, tags []string) ([]string, error) {
+	st, err := storeOf(rq.Host)
+	if err != nil {
+		return nil, err
+	}
+	held, err := st.HeldTags(ctx, rq.RepoRef().ID, name)
+	if err != nil || len(held) == 0 {
+		return tags, err
+	}
+	out := append(append([]string(nil), tags...), slices.DeleteFunc(held, func(t string) bool { return !ValidTag(t) })...)
+	sort.Strings(out)
+	return slices.Compact(out), nil
+}
+
 // remoteTagsList is the tags list of a name of a remote repository (R-OCI-024): the page the client asks for, cut from the stored
-// document of the upstream's answer, and, when the upstream cut its answer and the window reaches beyond what is stored, continued
+// document of the upstream's answer with the tags the remote holds that it lacks (withHeldTags), and, when the upstream cut its answer and the window reaches beyond what is stored, continued
 // with the upstream's own pages, passed through. A tag the caller may not read is not listed and its name is in no Link: the page is
 // filled from the readable tags, as the local class does (Q-OCI-76). Offline, with the circuit open, or for a caller who may not fill
 // the repository, the stored window answers.
@@ -393,6 +409,9 @@ func (f *Format) remoteTagsList(ctx context.Context, rq *formats.Request, w http
 	}
 	stored, err := parseTaglist(raw)
 	if err != nil {
+		return err
+	}
+	if stored.Tags, err = withHeldTags(ctx, rq, name, stored.Tags); err != nil {
 		return err
 	}
 	src := &tagSource{rq: rq, name: name, client: clientName, chunk: stored.Tags[sort.SearchStrings(stored.Tags, last+"\x00"):], cut: stored.Truncated, cursor: last}

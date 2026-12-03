@@ -274,6 +274,63 @@ func (q *Queries) NPMPutCachedVersion(ctx context.Context, arg NPMPutCachedVersi
 	return result.RowsAffected(), nil
 }
 
+const nPMRemoteHeldRemoved = `-- name: NPMRemoteHeldRemoved :many
+SELECT v.version::text AS version,
+       nv.manifest::text AS manifest,
+       nv.integrity::text AS integrity,
+       nv.shasum::text AS shasum,
+       to_char(nv.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')::text AS published
+  FROM npm_remote_versions v
+  JOIN packages p ON p.repo_id = v.repo_id AND p.name = v.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+  JOIN npm_versions nv ON nv.version_id = pv.id
+ WHERE v.repo_id = $1::bigint AND v.name = $2::text AND NOT v.listed
+ ORDER BY v.version
+`
+
+type NPMRemoteHeldRemovedParams struct {
+	RepoID int64
+	Name   string
+}
+
+type NPMRemoteHeldRemovedRow struct {
+	Version   string
+	Manifest  string
+	Integrity string
+	Shasum    string
+	Published string
+}
+
+// The versions of a package that the upstream's document no longer lists and that the remote repository holds, with what the
+// served document needs of them (R-NPM-026, Q-REPO-494): the version's row of npm_versions (R-NPM-050), whose manifest is the
+// entry the stored document had, and the digests of the cached tarball. A held version without that row yet (the job writes it
+// seconds after the tarball's commit) joins the document once it has one. Few rows: the partial index on unlisted versions.
+func (q *Queries) NPMRemoteHeldRemoved(ctx context.Context, arg NPMRemoteHeldRemovedParams) ([]NPMRemoteHeldRemovedRow, error) {
+	rows, err := q.db.Query(ctx, nPMRemoteHeldRemoved, arg.RepoID, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMRemoteHeldRemovedRow{}
+	for rows.Next() {
+		var i NPMRemoteHeldRemovedRow
+		if err := rows.Scan(
+			&i.Version,
+			&i.Manifest,
+			&i.Integrity,
+			&i.Shasum,
+			&i.Published,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nPMRemoteInsertPackage = `-- name: NPMRemoteInsertPackage :execrows
 
 INSERT INTO npm_remote_packages (repo_id, name, doc_sha256, doc_modified)
@@ -466,7 +523,7 @@ SELECT (v.version IS NOT NULL)::boolean AS known,
        COALESCE(e.expires_at > clock_timestamp()
                 AND e.validated_at > COALESCE((SELECT (s.value #>> '{}')::timestamptz FROM system_state s WHERE s.key = 'restored_at'), '-infinity'::timestamptz),
                 false)::boolean AS doc_current,
-       COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'true' AS serve_removed
+       COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'false' AS refuse_removed
   FROM repositories r
   LEFT JOIN remote_cache_entries e
          ON e.repo_id = r.id AND e.path = $1::text COLLATE "C" AND e.variant = 'full' AND e.kind = 'metadata'
@@ -482,20 +539,19 @@ type NPMRemoteTarballFactsParams struct {
 }
 
 type NPMRemoteTarballFactsRow struct {
-	Known        bool
-	Listed       bool
-	Integrity    string
-	Shasum       string
-	DocStored    bool
-	GoneUs       int64
-	DocCurrent   bool
-	ServeRemoved bool
+	Known         bool
+	Listed        bool
+	Integrity     string
+	Shasum        string
+	DocStored     bool
+	GoneUs        int64
+	DocCurrent    bool
+	RefuseRemoved bool
 }
 
-// Everything the serving of one tarball reads, in one statement (R-NPM-025, R-NPM-026): the
-// version's record, the state of the package document's cache entry (stored, gone, current
-// = not expired and validated after the last restore, Q-NPM-13) and the repository's
-// serveRemovedVersions. No row: the repository does not exist.
+// Everything the serving of one tarball reads, in one statement (R-NPM-025, R-NPM-026): the version's record, the state of the
+// package document's cache entry (stored, gone, current = not expired and validated after the last restore, Q-NPM-13) and the
+// repository's serveRemovedVersions set to false (refuse_removed; the default serves removed versions, Q-REPO-494). No row: the repository does not exist.
 func (q *Queries) NPMRemoteTarballFacts(ctx context.Context, arg NPMRemoteTarballFactsParams) ([]NPMRemoteTarballFactsRow, error) {
 	rows, err := q.db.Query(ctx, nPMRemoteTarballFacts, arg.Name, arg.Version, arg.RepoID)
 	if err != nil {
@@ -513,7 +569,7 @@ func (q *Queries) NPMRemoteTarballFacts(ctx context.Context, arg NPMRemoteTarbal
 			&i.DocStored,
 			&i.GoneUs,
 			&i.DocCurrent,
-			&i.ServeRemoved,
+			&i.RefuseRemoved,
 		); err != nil {
 			return nil, err
 		}

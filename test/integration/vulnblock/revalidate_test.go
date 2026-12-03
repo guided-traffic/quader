@@ -10,12 +10,15 @@ import (
 	"github.com/guided-traffic/quader/test/npmstub"
 )
 
-// R-VULN-015, R-ARCH-027: a cached tarball whose package document is expired is served only after the document was revalidated,
-// and what the lookup of the item read before that (the item, its cache entry, the verdict of the scanning) is read again after
-// it. A finding that blocks the version while the conditional request to the upstream runs refuses the download, on the remote
-// repository's own route and on the tier of a virtual repository alike.
+// R-VULN-015, R-ARCH-027: in a remote repository that refuses removed versions (npm.serveRemovedVersions false, R-NPM-026), a cached
+// tarball whose package document is expired is served only after the document was revalidated, and what the lookup of the item read
+// before that (the item, its cache entry, the verdict of the scanning) is read again after it. A finding that blocks the version
+// while the conditional request to the upstream runs refuses the download, on the remote repository's own route and on the tier of
+// a virtual repository alike.
 func TestR_VULN_015_AVersionBlockedDuringARevalidationIsRefused(t *testing.T) {
 	e := newEnv(t, options{})
+	// Before the first replica starts, so that none holds the repository's settings from before.
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{npm}', '{"serveRemovedVersions": false}') WHERE key = $1`, rRemote)
 	r := e.replica("web-1")
 	if a := e.do(r, "GET", "/api/npm/it/"+rRemote+"/"+e.pkg, e.tokReader); a.Status != 200 {
 		t.Fatalf("document: %d %s", a.Status, a.Body)

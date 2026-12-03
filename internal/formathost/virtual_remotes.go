@@ -153,7 +153,7 @@ func (v *vremotes) Cached(ctx context.Context, rc virtual.RemoteCall) (bool, err
 		return ok, err
 	}
 	st, err := v.rd.EntryState(ctx, rq.Remote.ID(), rc.Path)
-	return st.Stored && st.GoneAt.IsZero(), err
+	return st.Stored, err // a document the upstream deleted is still served (R-REPO-029, Q-REPO-494)
 }
 
 // Metadata implements [virtual.Remotes].
@@ -182,7 +182,7 @@ func (v *vremotes) EntryState(ctx context.Context, repoID int64, path string) (v
 	if err != nil {
 		return virtual.EntryState{}, err
 	}
-	out := virtual.EntryState{Stored: st.Stored, GoneAt: st.GoneAt}
+	out := virtual.EntryState{Stored: st.Stored}
 	repo, ok, err := v.byID(ctx, repoID)
 	if err != nil || !ok {
 		return out, err

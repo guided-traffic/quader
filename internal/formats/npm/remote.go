@@ -44,10 +44,6 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 	return formats.ProbeFiles(p), nil
 }
 
-// TracksVersionRemoval is true: npm's removal marks (npm_remote_versions.listed)
-// replace the generic gone-package rule (R-REPO-029, R-NPM-026).
-func (remoteAdapter) TracksVersionRemoval() bool { return true }
-
 // target resolves a canonical path of a remote repository: the package, and whether it
 // is the package document. Anything else the engine asks for is a tarball.
 func (a remoteAdapter) target(p formats.Path) (n name.Name, document bool, err error) {
@@ -206,14 +202,15 @@ func (a remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p for
 }
 
 // BeforeArtifact is the road every tarball of a remote repository takes (R-NPM-025,
-// R-NPM-026, Q-NPM-13): it applies the removal marks and returns the digests the
-// document announced. A cached tarball is served only while its package document is
-// current, so a document that is expired, or was last validated before a restore,
-// is revalidated first (one conditional request in one flight, whichever replicas ask),
-// and so is the document of a version the repository has no record of yet: a lockfile
-// install asks for tarballs without documents. When the upstream cannot be asked the
-// stored marks decide, as stale serving does. The cache view never contacts the
-// upstream.
+// R-NPM-026): it returns the digests the document announced. With serveRemovedVersions
+// (the default, Q-REPO-494) a cached tarball is served as it is cached, without asking the
+// upstream, whatever the upstream deleted since. A tarball that is not cached, and with the
+// switch false every tarball, waits for a current package document: one that is expired,
+// was last validated before a restore, or does not know the version yet is revalidated
+// first (one conditional request in one flight, whichever replicas ask), and with the switch
+// false the removal marks then refuse a version the upstream withdrew (Q-NPM-13). When the
+// upstream cannot be asked, a recorded version's stored facts decide. The cache view never
+// contacts the upstream.
 func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	d, _, err := a.BeforeArtifactWith(ctx, h, rq, p, formats.ServeFacts{})
 	return d, err
@@ -242,9 +239,22 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 	var facts rows.TarballFacts
 	if have.For(key) {
 		facts = tarballFactsOf(have)
+		if !facts.RefuseRemoved {
+			// The rows read with the cached tarball of a repository that serves removed versions (the default): it is served as
+			// cached, and the digests are only compared with the stored ones (R-REPO-041), so an announcement the integrity check
+			// could not use refuses nothing here.
+			d, err := announcedDigests(facts)
+			if err != nil {
+				d = formats.Digests{}
+			}
+			return d, have, nil
+		}
 	} else if facts, err = st.TarballFacts(ctx, repo.ID, key.Package, key.Version); err != nil {
 		return formats.Digests{}, have, err
 	}
+	// A tarball that is not cached, and a cached one of a repository that refuses removed versions (serveRemovedVersions false):
+	// the document is revalidated first when it is not current, so that the digests, and the removal marks of R-NPM-026, are the
+	// upstream's now (Q-NPM-13).
 	refreshed := false
 	if !rq.CacheView && (!facts.Known || !facts.DocStored || !facts.DocCurrent) {
 		refreshed = true
@@ -274,6 +284,19 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 	return d, current, err
 }
 
+// refuseRemoved is the rule of R-NPM-026 for a repository that sets serveRemovedVersions false: a version the upstream's document
+// no longer lists, and every version of a package the upstream withdrew, answer 404, cached or not. With the default true it
+// refuses nothing (Q-REPO-494).
+func refuseRemoved(facts rows.TarballFacts) error {
+	if !facts.RefuseRemoved {
+		return nil
+	}
+	if (facts.Known && !facts.Listed) || !facts.DocGone.IsZero() {
+		return errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
+	}
+	return nil
+}
+
 // announcedDigests is what R-NPM-025 hands to the integrity check: the strongest digest of dist.integrity among those the
 // spool computes (sha512, then sha256, then sha1), dist.shasum (SHA-1) only when dist.integrity carries none, so a legacy
 // shasum a stronger digest outvotes refuses nothing. An integrity that announces sha384 and nothing the spool computes is
@@ -293,19 +316,6 @@ func announcedDigests(facts rows.TarballFacts) (formats.Digests, error) {
 		return formats.Digests{SHA1: sum}, nil
 	}
 	return formats.Digests{SHA1: remote.SHA1(facts.Shasum)}, nil
-}
-
-// refuseRemoved is the rule of R-NPM-026: with serveRemovedVersions off, a version the
-// upstream's document no longer lists and every version of a package the upstream
-// withdrew answer 404, cached or not.
-func refuseRemoved(facts rows.TarballFacts) error {
-	if facts.ServeRemoved {
-		return nil
-	}
-	if (facts.Known && !facts.Listed) || !facts.DocGone.IsZero() {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
-	}
-	return nil
 }
 
 // lastSegment is the last segment of a canonical path.

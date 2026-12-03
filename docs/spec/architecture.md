@@ -1474,8 +1474,10 @@ package formats
 // carries the test of a path pattern inside a package (catalog.Entry.InPackage). Version 17 is the audit's reach (ADR-150,
 // vulnerability-scanning.md R-VULN-010, Q-VULN-301): VulnerabilityData.InternalNames and PageKey take the audited repository. Version 18
 // is the withheld image's blobs' (ADR-150, formats/oci.md R-OCI-033, Q-OCI-278): ServeFactsKeyer.ServeFactsKey takes the data ports, so
-// a key may depend on what a format's port keeps in memory. A format declares the literal it was written against.
-const ContractVersion = 18
+// a key may depend on what a format's port keeps in memory. Version 19 is the cache that keeps what the upstream deleted (ADR-324,
+// repositories-and-proxy.md R-REPO-029, Q-REPO-494): RemoteAdapter.TracksVersionRemoval goes. A format declares
+// the literal it was written against.
+const ContractVersion = 19
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -1759,13 +1761,12 @@ type RemoteAdapter interface {
 	OnFill(ctx context.Context, tx Tx, f FillEvent) (FillDecision, error)
 	// Rewrite renders a stored upstream document for one response (repositories-and-proxy.md).
 	Rewrite(ctx context.Context, rc RemoteContext, p Path, doc []byte, links LinkBuilder) ([]byte, error)
-	// TracksVersionRemoval says that the format's removal marks replace the generic gone-package rule (R-REPO-029).
-	TracksVersionRemoval() bool
 	// ExpectsType declares the media types the format expects for a path; the engine does not block them (R-REPO-042).
 	ExpectsType(p Path, mediaType string) bool
 	// BeforeArtifact runs before the engine looks at or fetches an artifact (also for a remote member of a virtual
-	// repository, on the request derived through Member): the format decides whether its stored marks allow it and
-	// which digests its metadata announces (R-NPM-025, R-NPM-026, Q-NPM-13). Both have defaults in the embeddable
+	// repository, on the request derived through Member): the format decides which digests its metadata announces
+	// (R-NPM-025); by default a cached artifact is never refused for what the upstream deleted (R-REPO-029), and npm's
+	// serveRemovedVersions false refuses it on its stored marks (R-NPM-026, Q-NPM-13). Both have defaults in the embeddable
 	// RemoteBase. They were optional interfaces found by type assertion; they are methods of the contract so that a
 	// format cannot forget them unnoticed (Q-ARCH-254).
 	BeforeArtifact(ctx context.Context, h Host, rq *Request, p Path) (Digests, error)
@@ -2764,12 +2765,14 @@ Normative rules:
   `/files/<projectKey>/<repoKey>/<path>`, a remote's cache view, virtual tier resolution and the format's own
   routes. The mode says what the route may do: `ServeStored` decides on the stored marks only and
   never contacts an upstream (`/files/`, the cache view, virtual tiers 1 and 2);
-  `ServeMayRevalidate` lets the format's own route revalidate a stale document first (Q-NPM-13). The
+  `ServeMayRevalidate` lets the format's own route revalidate a stale document first (npm with `serveRemovedVersions` false,
+  Q-NPM-13). The
   generic layer reaches the check through the `files.Formats` seam, implemented over the registry by
   `internal/formathost`. Through it a format refuses an item with `404` because of format state the generic item
   row does not carry. npm refuses items of tombstoned versions, including versions withheld by a
-  restore's replay ([formats/npm.md](formats/npm.md) R-NPM-047, Q-NPM-12), and of versions removed
-  upstream (R-NPM-026).
+  restore's replay ([formats/npm.md](formats/npm.md) R-NPM-047, Q-NPM-12), and, in a remote with `serveRemovedVersions` false,
+  of versions removed upstream (R-NPM-026); with the default what an upstream removed is never refused
+  ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494).
   - The hook reads through `Host` like every other format access, and runs no SQL itself.
   - The in-process state a format's check uses is listed in R-ARCH-032 like any other per-replica
     state. npm uses none: it reads PostgreSQL per request.
@@ -3207,6 +3210,14 @@ shapes, [bastion.md](bastion.md) R-BAS-086) are specified on their pages. Two mo
     code (or the refusal's text) in the format's shape, and a package whose every version is refused answers that refusal at its
     document. A document the remote passes unchanged because its upstream signs it (Debian's `InRelease`, Q-CUR-9) is a `Passthrough`
     document of the fixture: it answers the upstream's bytes under both rules. A format without the class remote skips it with the reason.
+24. The upstream deleted the package ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-029, Q-REPO-494), for a format with
+    the class remote, over check 23's fixture: every document of the package, handed over as the engine hands the stored copy of a
+    document the upstream deleted (`GoneAt` set, `detail=upstream-gone`), answers `200` with the body it has when nothing was deleted; the
+    cached file of a version answers `200` and the format's gate asks the upstream for no document before it is served; a file the cache
+    does not hold answers `404`. And when the upstream only dropped `Refused` while the remote holds it (the fixture's `Held`: the upstream
+    without it, the format's rows of the cached version, the version lists), every version list still names it, and none does without
+    the rows; a format whose lists cannot names why (`NoHeld`: Debian's signed indexes). A format without the class remote skips it with
+    the reason.
 
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
@@ -5565,7 +5576,7 @@ describe the policy from the first stable release on.
 | Token formats | `qdr_*_` prefixes (INV-8) | A prefix never changes meaning. New token types get new prefixes. |
 | Metrics, log and audit fields | Names and labels | Stable within a major. A renamed metric is emitted under both names for at least 2 minors ([operations-and-observability.md](operations-and-observability.md)). |
 | Bastion interface | `bastion.InterfaceVersion`, an integer of its own, carried in `Quader-Bastion-Interface` ([bastion.md](bastion.md) R-BAS-009) | Main installation and Bastion talk only at the same version; every change of the interface raises it, guarded by its surface file; a release that raises it says so in its notes |
-| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
+| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
 
 **Major version 0.** Quader releases stay on major version 0 until the owner decides otherwise
 ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)); Semantic Release sets each version from the
@@ -5913,9 +5924,10 @@ Database budget per request, used to size P-1 to P-8:
   `HeadObject` and no statement (Q-STOR-470). Measured once on 2026-11-23 (`GetLiveItem`, `InsertAuditEvents`) and held at the unit tier,
   where `CopyDataKey` runs no transaction and the trace is one; a handover of a plain copy, like a link, costs the lookup alone;
 - remote hit: 1 query, the same lookup, which also reads whether the artifact's cache entry exists and, for npm, the facts
-  of the remote version (Q-ARCH-291) that the artifact gate (R-NPM-025, R-NPM-026, Q-NPM-13) and the serve check decide on; a hit
-  of a package whose document is expired or was validated before a restore revalidates the document first and costs the
-  statements of that revalidation besides;
+  of the remote version (Q-ARCH-291) that the artifact gate (R-NPM-025, R-NPM-026) and the serve check decide on; a hit asks the
+  upstream nothing, whatever the upstream deleted (Q-REPO-494), except in an npm remote with `serveRemovedVersions` false, where a
+  hit of a package whose document is expired or was validated before a restore revalidates the document first (Q-NPM-13) and
+  costs the statements of that revalidation besides;
 - file of a virtual repository: 1 query per member the resolution asks until one has the file (R-REPO-019), the last of them
   being the hit above, so a file of the second member costs 2 (Q-ARCH-290);
 - computed local document: 1 query (`rev_seq`) when the rendition is cached, for every caller: no grant decides a version

@@ -224,7 +224,8 @@ func storedDocument(ctx context.Context, rq *formats.Request, path string) (*for
 func digestHex(d [32]byte) string { return hex.EncodeToString(d[:]) }
 
 // remoteFlatIndex serves the version list of an ID of a remote repository (R-NUGET-008): the
-// stored list, rendered in URL form and ascending by precedence.
+// stored list with the versions the remote holds that it lacks (held.go), rendered in URL form
+// and ascending by precedence.
 func (f *Format) remoteFlatIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	lowerID := rq.Params.Get("id")
 	filter := newDocumentFilter(rq, lowerID)
@@ -238,8 +239,12 @@ func (f *Format) remoteFlatIndex(ctx context.Context, rq *formats.Request, w htt
 			if err != nil {
 				return remoteSource{}, err
 			}
+			held, heldFp, err := heldOf(ctx, rq.Host, rq.RepoRef().ID, lowerID)
+			if err != nil {
+				return remoteSource{}, err
+			}
 			return remoteSource{
-				fingerprint: digestHex(doc.Digest), status: doc.Status.Header,
+				fingerprint: digestHex(doc.Digest) + heldFp, status: doc.Status.Header,
 				render: func(ctx context.Context) ([]byte, bool, error) {
 					raw, err := doc.Bytes(ctx)
 					if err != nil {
@@ -249,7 +254,7 @@ func (f *Format) remoteFlatIndex(ctx context.Context, rq *formats.Request, w htt
 					if err != nil {
 						return nil, false, err
 					}
-					return renderVersionList(list, keep)
+					return renderVersionList(withHeldList(list, held), keep)
 				},
 			}, nil
 		},
@@ -352,18 +357,23 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 			if err != nil {
 				return remoteSource{}, err
 			}
+			held, heldFp, err := heldOf(ctx, rq.Host, rq.RepoRef().ID, lowerID)
+			if err != nil {
+				return remoteSource{}, err
+			}
 			h := sha256.New()
 			h.Write(idx.Digest[:])
 			for _, p := range pages {
 				h.Write(p.Digest[:])
 			}
 			return remoteSource{
-				fingerprint: hex.EncodeToString(h.Sum(nil)), status: idx.Status.Header,
+				fingerprint: hex.EncodeToString(h.Sum(nil)) + heldFp, status: idx.Status.Header,
 				render: func(ctx context.Context) ([]byte, bool, error) {
 					vs, err := remoteVersions(ctx, lowerID, idx, pages)
 					if err != nil {
 						return nil, false, err
 					}
+					vs = withHeldRegistration(vs, held)
 					return renderRegistration(registrationRender{
 						feed: feed, hive: hive, lowerID: lowerID, paging: pg, versions: vs, keep: keep,
 						kind: kind, lower: lower, upper: upper, version: ver,

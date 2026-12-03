@@ -61,15 +61,11 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 		return nil, rq.Undelivered
 	}
 	rem := rq.Remote
-	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
-		return nil, firstError(err, blocked)
-	}
+	// Step 4. An entry marked upstream gone is a stored entry like any other: what the cache holds stays served when the upstream
+	// deletes it (R-REPO-029, Q-REPO-494).
 	en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant)
 	if err != nil {
 		return nil, err
-	}
-	if found && en.Gone() {
-		found = false // counts as absent in every later step (R-REPO-025 step 4)
 	}
 	// A document whose object is missing or damaged serves nobody: it counts as absent in every later step and is filled
 	// again; a client's request that cannot fill it is answered 503 content_unavailable (R-STOR-027, Q-REPO-202).
@@ -96,6 +92,15 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultMiss)
 		return nil, lostOr(rq, lost, "this request is answered from the cache alone", notStored(rq.Mode))
 	}
+	// Gone packages (R-REPO-029): a stored document of a package the upstream deleted is served without asking the upstream again,
+	// anything else of the package is 404.
+	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
+		if err == nil && found {
+			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+			return e.storedDocument(rq, restoredAt, en, servedGone()), nil
+		}
+		return nil, firstError(err, blocked)
+	}
 	// Step 6: offline.
 	if e.offline(rem) {
 		if found {
@@ -110,7 +115,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 		return nil, err
 	}
 	if open {
-		if found && e.withinMaxStale(rem, en) {
+		if found && e.mayServeStale(rem, en) {
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return e.storedDocument(rq, restoredAt, en, servedStale()), nil
 		}
@@ -146,6 +151,12 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 	rem := rq.Remote
 	// Step 8: the negative entry, the replica's L1 first and then Valkey.
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
+		if held.found {
+			// The upstream answered 404 for a document the cache holds: the stored copy is served, and the upstream is not asked
+			// again while the negative entry stands (R-REPO-029, Q-REPO-494).
+			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+			return held.doc(servedGone()), true, nil
+		}
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultNegative)
 		if held.lost && !rq.background() {
 			// The entry is stored, not gone, and lost, and a negative entry stands for the path (a 404 of another flight
@@ -221,7 +232,7 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 	case st.budget != nil:
 		// Step 9a refused the request's own fetch: an expired document is served stale within maxStaleSeconds without
 		// contacting the upstream, otherwise the answer is 429 (R-LIM-022, Q-LIM-9).
-		if held.found && e.withinMaxStale(rem, held.en) {
+		if held.found && e.mayServeStale(rem, held.en) {
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return held.doc(CacheStatus{Hit: true, Stale: true, Detail: detailStaleBudget}), nil
 		}
@@ -229,11 +240,16 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 	case res.own != nil:
 		return nil, res.own // a background request's own outcome: pre-empted, the circuit is open, the spool is busy, rate-limited
 	case res.err != nil:
-		if held.found && e.withinMaxStale(rem, held.en) {
+		if held.found && e.mayServeStale(rem, held.en) {
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return held.doc(staleAfterFailure(res.status)), nil
 		}
 		return nil, withStatus(lostOr(rq, held.lost, "the upstream could not serve it again", res.err), CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status})
+	case res.negative && held.found:
+		// The upstream deleted a document the cache holds: the stored copy is served, with the mark the 404 set (R-REPO-029,
+		// Q-REPO-494).
+		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+		return e.goneCopy(ctx, rq, held, res.status, st.collapsed), nil
 	case res.negative:
 		return negativeDocument(st.collapsed), nil
 	case res.doc != nil:
@@ -266,6 +282,28 @@ func (e *Engine) fresh(rem Remote, path string, en entry, restoredAt time.Time) 
 func (e *Engine) withinMaxStale(rem Remote, en entry) bool {
 	max := time.Duration(rem.Settings.Cache.MaxStaleSeconds) * time.Second
 	return max <= 0 || -en.TTL <= max
+}
+
+// mayServeStale says whether an expired document may answer when the upstream cannot be asked: within cache.maxStaleSeconds, and
+// always when the upstream deleted it. The bound waits for a newer copy the upstream may have; of a deleted document it has none,
+// and the stored copy is what the cache keeps (R-REPO-029, Q-REPO-494).
+func (e *Engine) mayServeStale(rem Remote, en entry) bool {
+	return en.Gone() || e.withinMaxStale(rem, en)
+}
+
+// goneCopy is the stored copy a request held when the upstream answered 404 or 410 for its document, read again for the gone mark
+// the answer set, so that a caller sees the document as deleted upstream ([Engine.goneGate]).
+func (e *Engine) goneCopy(ctx context.Context, rq Request, held heldCopy, status int, collapsed bool) *Document {
+	cs := servedGone()
+	if status > 0 {
+		cs = goneAfterAsking(status)
+	}
+	cs.Collapsed = collapsed
+	d := held.doc(cs)
+	if en, found, err := e.getEntry(ctx, rq.Remote.id, rq.Path, rq.Variant); err == nil && found && en.Digest == held.en.Digest {
+		d.GoneAt = en.GoneAt
+	}
+	return d
 }
 
 // storedStatus is the status of a stored entry served from storage alone: a hit,

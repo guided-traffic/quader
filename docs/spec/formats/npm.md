@@ -1477,7 +1477,11 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
   the records of R-NPM-024. If the document is not stored or does not list the version, the plug-in
   first fetches or refreshes the document; still unknown: 404. This serves lockfile-driven installs
   (`npm ci`), which request tarballs without documents.
-- **A cached tarball waits for a current document** (Q-NPM-13). A cached tarball is served only
+- **A cached tarball** (R-NPM-026, [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)). With
+  `serveRemovedVersions: true` (the default) it is served from the cache on every road without asking the upstream, whatever the
+  upstream deleted since and however old its package document is; the digests it was verified against are compared with those the
+  stored document announces (R-REPO-041).
+- **With `serveRemovedVersions: false` a cached tarball waits for a current document** (Q-NPM-13). It is served only
   while its package document's cache entry is current: not expired, and validated (a 200 or 304
   from the upstream, `validated_at`) after the last restore of the installation
   (`system_state.restored_at`, [backup-and-restore.md](../backup-and-restore.md) R-BAK-022), both on
@@ -1489,6 +1493,9 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
   open, offline, a failure of R-REPO-029), the stored marks decide, as stale serving does. The
   check is one more indexed row in the lookup that serves the tarball, on any replica, and costs at
   most one conditional upstream request per package and metadata period.
+- Before a tarball that is not cached is fetched, a package document that is expired, was validated before the last
+  restore or does not list the version is revalidated first (one conditional request in one flight), so the fetch is checked against
+  what the upstream announces now; when the upstream cannot be asked, a recorded version's digests decide.
 - Expected digests handed to the integrity check (R-REPO-041): the `sha512` entry of
   `dist.integrity`; when it has none, the strongest other entry the blob pass computes (`sha256`, then `sha1`); `dist.shasum`
   (SHA-1) only when `dist.integrity` carries no entry at all, so a legacy or wrong `shasum` next to a valid
@@ -1512,69 +1519,68 @@ Acceptance criteria:
 - A test upstream serving a tarball that does not match its integrity makes `npm install` fail
   with 502 and leaves no item; once fixed, a retry succeeds.
 - `npm ci` with a lockfile against an empty remote cache installs every package.
-- The test upstream drops `evil@1.0.1`, whose tarball is cached, and the metadata period passes.
-  `npm ci` with a lockfile pinning `evil@1.0.1` (no document request) fails with 404, the test
-  upstream records one conditional document request, and `npm_remote_versions` marks the version
-  unlisted. Repeated within the period, the upstream records no request.
+- The test upstream drops a version whose tarball is cached, and the metadata period passes. A lockfile install of it (no
+  document request) is served from the cache, and the test upstream records no request. With `serveRemovedVersions: false` it
+  fails with 404, the test upstream records one conditional document request, and `npm_remote_versions` marks the version
+  unlisted; repeated within the period, the upstream records no request.
 
 ### R-NPM-026 · Versions removed upstream
 Priority: **MVP** · Covers: quader-only
 
-Public registries remove malicious versions and packages. A cache that keeps serving them after
-the upstream removed them preserves exactly what the upstream took down.
+By default a remote keeps what it cached (owner, 2026-12-02 and 2026-12-03, [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)):
+a version or a package the upstream removes stays served and listed, so that a build that pinned it keeps working, and a malicious
+version is stopped by the malware gate, the vulnerability block and the delivery rules. The switch `npm.serveRemovedVersions`
+(default `true`) says so; set to `false`, the remote stops serving what the upstream removed.
 
-- When a refreshed document no longer lists a version, the version is marked `listed = false`.
-  When the upstream answers 404 or 410 for a stored document, the core marks the package
-  document's cache entry `upstream_gone_at` (R-REPO-029); npm keeps no second copy of that mark.
-- With `npm.serveRemovedVersions: false` (the default, Q-NPM-2), unlisted versions disappear
-  from served documents and their tarballs answer 404 even if cached, also for lockfile-driven
-  requests; a gone package answers 404. Both hold on every route that serves the tarball: the npm
-  routes, `/files` and the cache view (R-NPM-003). With `true` they stay served (availability over
-  takedown) and are marked in the cache view; this replaces the core's gone-package rule for npm,
-  as R-REPO-029 provides. A version that the upstream lists again is served again
-  (`listed = true`). With `true`, a document never lists a version the current upstream document
-  lacks: the tarball of an unlisted version stays served on every route and a gone package keeps
-  serving its cached tarballs, but the version does not reappear in documents (Q-NPM-35).
-- A stale upstream copy (R-NPM-024, older `time.modified`) never marks a version removed.
-- A build that needs a version the upstream withdrew legitimately keeps it by publishing the
-  tarball to a local repository (R-NPM-036) or by setting `serveRemovedVersions: true` on that
-  remote.
-- Each `listed` transition writes the audit event `npm.remote.version_removed`, so operators can
-  find the clients that downloaded a version later removed (download audit is R-AUTHZ-029's). The
-  event is written by the transaction that changes the mark, and a mark changes only in a fill that
-  replaces the stored document (R-NPM-024), so duplicate fills on several replicas write it once.
-  A gone package is recorded by the core's `proxy.upstream_gone` event on the first such answer
-  (R-REPO-029).
-- The marks are PostgreSQL state (`npm_remote_versions.listed`, the core's `upstream_gone_at`),
-  not negative-cache entries, and every replica applies them as soon as they are committed: a
-  tarball request reads its version's `listed` flag and the package document's cache entry (its
-  `upstream_gone_at`, `expires_at` and `validated_at`) in the lookup that serves it, and a document
-  request reads that entry anyway (R-REPO-025 step 4). Neither is cached per replica or read from
-  Valkey, so a loss of Valkey's data never makes a removed version servable again (INV-3). A
-  restore of a backup can return the marks to its snapshot; the next tarball request revalidates
-  the document first (R-NPM-025, Q-NPM-13).
-- The delay between an upstream removal and its effect on documents and tarballs is bounded by the
-  remote's metadata period: a merged entry never outlives the remote entry it was built from
-  (R-REPO-020, R-NPM-032), and a document or tarball request after the period refreshes the
-  document first (R-NPM-025). See H-33.
+- When a refreshed document no longer lists a version, the version is marked `listed = false`, and the audit event
+  `npm.remote.version_removed` is written in the transaction of the fill that replaces the stored document (R-NPM-024), so
+  duplicate fills on several replicas write it once; a version the upstream lists again is marked `listed = true`. A stale
+  upstream copy (R-NPM-024, older `time.modified`) never marks a version removed.
+- **With `true`, the served document keeps what the repository holds.** The document of a remote, and a remote member's part of a virtual
+  repository's merge, is the stored upstream document plus every version it no longer lists that the repository holds: a live
+  version row of a cached tarball with its row of `npm_versions` (R-NPM-050). Its entry is that row's manifest, the entry the
+  stored document had (from the tarball's `package.json` when the job read none), with `dist.integrity` and `dist.shasum` of the
+  cached tarball where the manifest has none and `time[<version>]` from its time; `dist.tarball` is rewritten as for every
+  version (R-NPM-025). A version cached seconds ago joins the document once the job wrote its row. The versions are read with
+  every document request (`NPMRemoteHeldRemoved`, one indexed statement over the unlisted versions of the package), and what they
+  add is part of the validator and of the rendition key, so a version that joins changes the ETag.
+- **With `true`, a deleted package stays served.** When the upstream answers 404 or 410 for the package document, the core marks
+  its entry gone and serves the stored copy (R-REPO-029); its cached tarballs are served, and a tarball that is not cached answers
+  404 without an upstream request while the mark's negative entry stands. The cached tarball of a removed version is served on
+  every road (the npm routes, `/files`, the cache view, the tiers of a virtual repository, R-NPM-003) and asks the upstream nothing
+  (R-NPM-025).
+- **With `false`, removed versions are refused.** Unlisted versions disappear from served documents and their tarballs answer 404
+  even if cached, also for lockfile-driven requests; a gone package answers 404, its document included, and a virtual
+  repository's merge leaves that member's part out. Both hold on every route that serves the tarball: the npm routes, `/files`, the
+  cache view and the tiers of a virtual repository (R-NPM-003). A cached tarball waits for a current document (R-NPM-025,
+  Q-NPM-13), so the delay between an upstream removal and its effect is bounded by the remote's metadata period (H-33). The marks
+  (`npm_remote_versions.listed`, the core's `upstream_gone_at`) are PostgreSQL state read in the lookup that serves the tarball,
+  never cached per replica or read from Valkey, so a loss of Valkey's data never makes a removed version servable again (INV-3).
+  A build that needs a version the upstream withdrew legitimately keeps it by publishing the tarball to a local repository
+  (R-NPM-036) or by the default.
 
 Configuration (`npm` section of a remote repository):
 
 ```yaml
 npm:
-  serveRemovedVersions: false   # default (proposed); a member of the repository document (Q-NPM-59)
+  serveRemovedVersions: true   # default; a member of the repository document (Q-NPM-59)
+```
+
+```mermaid
+flowchart LR
+  U["upstream document without 1.0.1"] --> F["fill: 1.0.1 listed = false, npm.remote.version_removed"]
+  F --> D["served document = stored document + held 1.0.1 (npm_versions manifest)"]
+  T["GET evil-1.0.1.tgz"] --> C["cached tarball, upstream not asked"]
 ```
 
 Acceptance criteria:
 
-- The test upstream drops `evil@1.0.1` from its document; after the period, `npm view evil
-  versions` through Quader no longer lists it and its cached tarball answers 404, through
-  `/files/web/npm-remote/evil/-/evil-1.0.1.tgz` as well and on every replica; the audit log has the
-  event. After `valkey-cli FLUSHALL`, the tarball still answers 404. With
-  `serveRemovedVersions: true` the tarball is still served.
-- The test upstream then answers one refresh with an older copy of the document (lower
-  `time.modified`) that lacks the newest version: Quader keeps listing that version, and
-  `quader_npm_stale_upstream_documents_total` increments.
+- The test upstream drops a version whose tarball is cached; after the period the tarball is served without an upstream request,
+  the document still lists the version on every replica, through the cache view, `/files` and a virtual repository, and the audit
+  log has the event once. With `serveRemovedVersions: false` the document leaves it out and its cached tarball answers 404, through
+  `/files` as well and on every replica, also after `valkey-cli FLUSHALL`; a deleted package's document and tarballs answer 404.
+- The test upstream then answers one refresh with an older copy of the document (lower `time.modified`) that lacks the newest
+  version: Quader keeps listing that version, and `quader_npm_stale_upstream_documents_total` increments.
 
 ### R-NPM-027 · Signatures, attestations and publisher fields
 Priority: **MVP** · Covers: PKG-NPM-038
@@ -2388,7 +2394,7 @@ described.
 | Section | Classes | What it says |
 |---|---|---|
 | `npm.local.what` | local | Immutability (`npm_version_exists`, the acknowledged retry), tombstones (`npm_version_unpublished`, no time window), the latest guard and its notice, package ownership, the rules for new names and look-alikes, the manifest and integrity checks of a publish |
-| `npm.remote.what` | remote | Pull-through of the upstream, rewritten tarball addresses, read-only (`npm_class_not_writable`), the metadata and negative periods (defaults 2 h and 30 min), tarballs cached for good and checked against the upstream's integrity, invalid upstream documents, stale serving while the upstream is down and the `502`/`503`/`504` of what was never cached, an offline repository, versions removed upstream on every route and for lockfile installs, `serveRemovedVersions`, cache invalidation by a holder of `manage`, global claims and remote refusal |
+| `npm.remote.what` | remote | Pull-through of the upstream, rewritten tarball addresses, read-only (`npm_class_not_writable`), the metadata and negative periods (defaults 2 h and 30 min), tarballs cached for good and checked against the upstream's integrity, invalid upstream documents, stale serving while the upstream is down and the `502`/`503`/`504` of what was never cached, an offline repository, versions and packages removed upstream that stay served from the cache, `serveRemovedVersions` and what turning it off refuses, cache invalidation by a holder of `manage`, global claims and remote refusal |
 | `npm.virtual.what` | virtual | Members in order; the per-version source rule of R-NPM-030; the dist-tag merge (`latestStrategy`, `distTagStrategy`); read on the members; freshness through the virtual repository; writes through the deployment target (named when the reader may deploy there) and the refusal without one; namespace claims, pin rules and the shadowing check (`shadows_remote_package`, `shadow_check_unavailable`) |
 | `npm.configure` (configure snippets) | all | Per client: where the snippet goes (`.npmrc`, `~/.npmrc` for pnpm 11 and 12, `.yarnrc.yml`), the keyed credential line, `${QUADER_TOKEN}` expanded by the client, `npmAlwaysAuth` and `always-auth` and why, how to print the address in use, Yarn's `npmMinimalAgeGate`; the scoped registry (`@your-scope:registry=`, `npmScopes`) |
 | `npm.authenticate` | all | Personal and service-account tokens and their scope; Bearer or Basic with any user name; `QUADER_TOKEN` and never committing a token; CI with a masked variable, the GitLab CI exchange as coming; `whoami` and `ping`; no one-time password; the client's login command not supported yet. For an anonymous reader only that no credential is needed and that writes need one |
@@ -2594,7 +2600,7 @@ requests keeps its state in PostgreSQL or in the request itself:
 | A publish retried after a lost answer | The same `PUT` twice | Whether the first attempt committed | The version's publisher, publish time, integrity, provenance digest and `publish_tag` (R-NPM-007 step 4) |
 | A revisioned write retried after a lost answer | The same `PUT` or `DELETE …/-rev/{rev}` twice | Whether its effect is in force | The package rows, compared inside the retry (R-NPM-009) |
 | Conditional revalidation | `GET` with `If-None-Match` | The validator | Computed from PostgreSQL and configuration, the same on every replica; dates are not used (R-NPM-013) |
-| Lockfile install (`npm ci`) | Parallel tarball `GET`s without documents | Expected digests, upstream URLs, removal marks, document freshness | `npm_remote_versions` and the cache entries (R-NPM-024 to R-NPM-026) |
+| Lockfile install (`npm ci`) | Parallel tarball `GET`s without documents | Expected digests, upstream URLs; with `serveRemovedVersions` false removal marks and document freshness | `npm_remote_versions` and the cache entries (R-NPM-024 to R-NPM-026) |
 | Remote miss from many clients | Concurrent `GET`s on several replicas | The running upstream fetch | The flight lock in Valkey; the entry in PostgreSQL (R-NPM-024) |
 | Trusted publishing (P1) | Exchange `POST`, then the publish `PUT` | The issued token | Token row (INV-8, R-NPM-022) |
 | Web login (P1) | Start `POST`, approval page requests, polls `GET /auth/cli/…` | The login | `cli_login` row (R-NPM-020, R-AUTH-034) |
@@ -2629,7 +2635,7 @@ Rules:
   | Upstream 404 of a document | Remembered cluster-wide for `notFoundTtlSeconds` | Remembered per replica (L1) |
   | Merged document after a remote refresh | Evicted on every replica within milliseconds | Rebuilt when the merged entry expires, no later than the remote entry it was built from (R-REPO-020) |
   | Rendered or merged document after a local write | Exact on every replica through `rev_seq` | The same |
-  | Removal marks and takedowns (R-NPM-026) | Read from PostgreSQL by every request | The same |
+  | Versions removed upstream: the held versions of a document, and with `serveRemovedVersions` false the removal marks (R-NPM-026) | Read from PostgreSQL by every request | The same |
   | Web-login start and exchange limits | Cluster-wide | A per-replica share of the limit (R-ARCH-034) |
 
 - **Valkey loses its data** (a Sentinel failover that drops acknowledged writes, a flush, a
@@ -2739,11 +2745,12 @@ A backup holds a transactionally consistent snapshot of PostgreSQL and every blo
     repository's storage like a live one;
   - dist-tag moves and deprecations made after it are undone (H-51).
 - **A restore returns npm remote repositories to the snapshot as well**, removal marks included. A
-  version the upstream withdrew after the snapshot is `listed` again in the restored rows. Its
-  cached tarball is not served on that basis: every package document validated before
-  `system_state.restored_at` counts as not current, so the first tarball request for the package
-  revalidates the document and re-applies the marks (R-NPM-025, Q-NPM-13). While the upstream
-  cannot be reached, the restored marks decide (H-51).
+  version the upstream withdrew after the snapshot is `listed` again in the restored rows until the
+  next fill of its document marks it again. With `serveRemovedVersions` (the default) it is served
+  either way, as every cached version is (R-NPM-026). With `false` its cached tarball is not served
+  on that basis: every package document validated before `system_state.restored_at` counts as not
+  current, so the first tarball request for the package revalidates the document and re-applies the
+  marks (R-NPM-025, Q-NPM-13). While the upstream cannot be reached, the restored marks decide (H-51).
 - **Remote caches left out of a backup** (R-BAK-008). The npm rows of a remote repository describe
   its stored documents (R-NPM-024). The restore step that deletes a remote repository's cache
   entries also deletes that repository's `npm_remote_packages` rows, and their
@@ -2904,11 +2911,11 @@ Acceptance criteria:
 - **Per-caller documents.** Merged documents depend on the caller's readable members; documents
   are always `Cache-Control: private` (R-NPM-013) so no shared HTTP cache hands one caller's view
   to another, in addition to R-AUTHZ-009 rule 4.
-- **Takedown propagation.** Versions an upstream removes stop being served from cache by default
-  (R-NPM-026), on every route including `/files`, so a pull-through cache does not keep
-  distributing malware the upstream withdrew. A cached tarball waits for a current document once
-  the metadata period has passed or a restore happened (R-NPM-025, Q-NPM-13), so lockfile installs
-  and restored marks do not bypass a takedown while the upstream is reachable.
+- **Upstream removals** (R-NPM-026, owner's Q-REPO-494). By default a version an upstream removes stays served from the cache on
+  every route; a malicious one is refused by the malware gate, the vulnerability block or the delivery rules, which apply to cached
+  tarballs on every road (H-33). With `serveRemovedVersions: false` removed versions stop being served on every route including
+  `/files`, and a cached tarball waits for a current document once the metadata period has passed or a restore happened
+  (R-NPM-025, Q-NPM-13), so lockfile installs and restored marks do not bypass a takedown while the upstream is reachable.
 - **Audit forwarding** sends a dependency name to the provider only if the forwarding remote has
   already fetched it from its upstream and no local repository, claim, pin rule or pattern marks it
   internal (R-NPM-038); see H-34. The forward runs through the remote's upstream client, so the
@@ -2943,9 +2950,9 @@ Acceptance criteria:
   `/files/` takes no file and no folder into an npm repository ([architecture.md](../architecture.md) Q-ARCH-223), so no raw path can block a version's tarball path.
 - **Takedowns and restores.** Unpublishes made after a backup's snapshot are re-applied from the
   journal after a restore by withholding the version, which deletes nothing, so a forged journal
-  entry cannot destroy restored content (R-NPM-047, Q-NPM-12). Upstream withdrawals made after the
-  snapshot are re-checked against the upstream before a cached tarball is served (Q-NPM-13). What a
-  restore still reverts is H-51.
+  entry cannot destroy restored content (R-NPM-047, Q-NPM-12). With `serveRemovedVersions: false`, upstream withdrawals made
+  after the snapshot are re-checked against the upstream before a cached tarball is served (Q-NPM-13). What a restore still
+  reverts is H-51.
 
 ## Decisions
 
@@ -3011,7 +3018,7 @@ audience default, R-ARCH-005, R-HA-037 and Q-HA-4.
 
 ### Q-NPM-2 · Serve versions the upstream removed
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Default changed by the owner** in [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) (2026-12-02, corrected 2026-12-03): `serveRemovedVersions` stays and defaults to `true`, so a remote serves and lists what it cached; `false` behaves as chosen here. Was: decided by the development agent with the default `false`.
 
 Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. Its premise, that hiding reaches lockfile installs, now holds on n replicas and across a restore: every request reads the marks from PostgreSQL, the gone mark is the core's single `upstream_gone_at`, the stale-copy cap uses PostgreSQL's clock, and Q-NPM-13 makes a cached tarball wait for a current document.
 
@@ -3420,7 +3427,7 @@ lets a format refuse an item on `/files`).
 
 ### Q-NPM-13 · Removal marks after a restore and for cached tarballs
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent**, since the owner's [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) for `serveRemovedVersions: false` only: with the default `true` a cached tarball is served without waiting for a current document.
 
 A restore returns `npm_remote_versions` and the core's gone marks to the backup's snapshot like
 every other table (INV-19). A version the upstream withdrew after the snapshot is `listed` again,
@@ -4022,7 +4029,7 @@ R-NPM-024 wants the stored document and its records to describe one document whi
 
 ### Q-NPM-33 · How tarballs meet the removal marks and the currency of the document
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent**, since the owner's [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) for `serveRemovedVersions: false` only: with the default `true` the serve check of a remote refuses nothing, and the gate asks nothing for a cached tarball.
 
 R-NPM-025 and R-NPM-026 apply the marks on every road to a stored tarball: the npm route, `/files/`, the cache view and the tiers of a virtual repository (Q-NPM-13).
 
@@ -4059,7 +4066,7 @@ R-NPM-025 and R-REPO-043 put every `dist.tarball` on the serving repository's re
 
 ### Q-NPM-35 · serveRemovedVersions and the document (D-16), and where the setting is read
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded in part** by the owner's [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted): with `serveRemovedVersions: true`, now the default, the document lists the versions the repository holds, from their rows of `npm_versions` (R-NPM-050), so option (a) no longer holds for `true`; where the setting is read stands. Was: decided by the development agent.
 
 R-NPM-026 says unlisted versions stay served with `true`; Q-NPM-5 stores only the current upstream document, which has no manifest for a dropped version. The repository document has no format section yet (Q-NPM-23).
 
@@ -5458,12 +5465,14 @@ identity; there a version reads as missing only in the moments before it is sign
 
 ### H-33 · Takedown delay and earlier downloads
 
-When an upstream removes a malicious version, Quader stops serving it (R-NPM-026) only after the
-remote's metadata period and the document refresh, which the next document or tarball request
-after the period triggers (R-NPM-025). Until then, and for every client that installed it
-earlier, the version stays reachable; while the upstream is unreachable, the stored marks keep
-deciding. Malware scanning ([malware-scanning.md](../malware-scanning.md)) refuses a version whose files the scanner recognises,
-whatever the upstream does.
+With `serveRemovedVersions` (the default, the owner's [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)),
+when an upstream removes a malicious version, Quader keeps serving what it cached of it (R-NPM-026): the removal is
+recorded (`npm.remote.version_removed`), and stops nothing. Malware scanning ([malware-scanning.md](../malware-scanning.md))
+refuses a version whose files the scanner recognises, the vulnerability block one with a blocking advisory, and the delivery rules
+one an administrator refuses, whatever the upstream does; a malicious version none of them knows stays served, and every client
+that installed it earlier keeps its copy. With `false`, Quader stops serving it only after the remote's metadata period and the
+document refresh, which the next document or tarball request after the period triggers (R-NPM-025); until then the version stays
+reachable, and while the upstream is unreachable the stored marks keep deciding.
 
 ### H-34 · Audit forwarding discloses the dependency set
 
@@ -5503,9 +5512,9 @@ What a restore still reverts or leaves behind:
 - a withheld version's bytes stay in the blob store until an administrator deletes its items, so a
   version unpublished because it leaked a secret is unreachable for clients but still readable to
   object-store principals ([storage.md](../storage.md) H-11) until then;
-- a version an upstream withdrew after the snapshot is served from the cache again while that
-  upstream cannot be reached after the restore, because the restored marks decide until the
-  package document is revalidated (R-NPM-025, Q-NPM-13).
+- with `serveRemovedVersions` false, a version an upstream withdrew after the snapshot is served from the cache again while that
+  upstream cannot be reached after the restore, because the restored marks decide until the package document is revalidated
+  (R-NPM-025, Q-NPM-13).
 
 What makes it real: a harmful version withdrawn by a tag move or a deprecation instead of an
 unpublish, followed by a restore to a snapshot older than the withdrawal; or a restore while the

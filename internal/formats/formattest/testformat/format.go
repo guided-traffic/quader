@@ -1242,8 +1242,6 @@ func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (for
 	return formats.FillByFetchTime, nil
 }
 
-func (remoteAdapter) TracksVersionRemoval() bool { return false }
-
 // ExpectsType and BeforeArtifact are the defaults of the contract.
 func (remoteAdapter) ExpectsType(formats.Path, string) bool { return false }
 

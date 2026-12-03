@@ -283,7 +283,9 @@ func TestR_NUGET_015_AnIdentityMismatchIs502AndStoresNothing(t *testing.T) {
 	}
 }
 
-func TestR_NUGET_015_AWithdrawnIDIsGoneUntilTheUpstreamServesItAgain(t *testing.T) {
+// TestR_NUGET_015_R_REPO_029_AnIDTheUpstreamDeletedStaysServedFromTheCache: what the cache holds of an ID the upstream deleted stays
+// served (Q-REPO-494), what it does not hold is 404 without an upstream request, and the ID comes back when the upstream serves it again.
+func TestR_NUGET_015_R_REPO_029_AnIDTheUpstreamDeletedStaysServedFromTheCache(t *testing.T) {
 	e := newRemoteEnv(t, remoteOptions{})
 	rep := e.start(1)[0]
 	if a := e.get(rep, rFast, nupkgPath("Newtonsoft.Json", "13.0.1")); a.Status != 200 {
@@ -295,38 +297,32 @@ func TestR_NUGET_015_AWithdrawnIDIsGoneUntilTheUpstreamServesItAgain(t *testing.
 	if err := e.stub.SetMode(nugetstub.Mode{NotFound: []string{"Newtonsoft.Json"}}); err != nil {
 		t.Fatal(err)
 	}
-	// The version list is the package document: its refresh finds the ID gone.
-	eventually(t, 20*time.Second, "the version list answers 404", func() bool {
-		return e.get(rep, rFast, "v3/flatcontainer/newtonsoft.json/index.json").Status == 404
+	// The version list is the package document: its refresh finds the ID deleted, and the stored list answers.
+	eventually(t, 20*time.Second, "the version list to be served as the upstream deleted it", func() bool {
+		a := e.get(rep, rFast, "v3/flatcontainer/newtonsoft.json/index.json")
+		return a.Status == 200 && strings.Contains(a.Header.Get("Cache-Status"), "detail=upstream-gone")
 	})
 	before := e.stub.Counts().Total()
 	for _, repo := range []string{rFast, rFast + "~cache"} {
-		for _, p := range []string{
-			"v3/registration-semver2/newtonsoft.json/index.json", "v3/registration/newtonsoft.json/13.0.1.json",
-			"v3/flatcontainer/newtonsoft.json/13.0.1/newtonsoft.json.nuspec", nupkgPath("Newtonsoft.Json", "13.0.1"),
-		} {
-			if a := e.get(rep, repo, p); a.Status != 404 {
-				t.Errorf("%s %s: %d, want 404", repo, p, a.Status)
+		for _, p := range []string{"v3/flatcontainer/newtonsoft.json/index.json", nupkgPath("Newtonsoft.Json", "13.0.1")} {
+			if a := e.get(rep, repo, p); a.Status != 200 {
+				t.Errorf("%s %s: %d, want the cached copy", repo, p, a.Status)
 			}
+		}
+		if a := e.get(rep, repo, "v3/registration-semver2/newtonsoft.json/index.json"); a.Status != 404 {
+			t.Errorf("%s: the registration the cache does not hold answered %d, want 404", repo, a.Status)
 		}
 	}
 	if got := e.stub.Counts().Total(); got != before {
-		t.Errorf("%d requests reached the upstream for a gone ID", got-before)
+		t.Errorf("%d requests reached the upstream for a deleted ID", got-before)
 	}
-	// The cached package stays stored and listed.
-	if got := e.itemCount(rFast, newtonsoft+"/13.0.1/"); got != 1 {
-		t.Errorf("%d items of the gone ID, want the cached package to stay", got)
-	}
-	// The upstream serves the ID again: after the negative period it is back.
+	// The upstream serves the ID again: after the negative period what the cache did not hold is fetched again.
 	if err := e.stub.SetMode(nugetstub.Mode{}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, 30*time.Second, "the ID is served again", func() bool {
-		return e.get(rep, rFast, "v3/flatcontainer/newtonsoft.json/index.json").Status == 200
+		return e.get(rep, rFast, "v3/registration-semver2/newtonsoft.json/index.json").Status == 200
 	})
-	if a := e.get(rep, rFast, nupkgPath("Newtonsoft.Json", "13.0.1")); a.Status != 200 {
-		t.Errorf("package after the ID is back: %d", a.Status)
-	}
 }
 
 // TestR_NUGET_015_ABlockingRuleKeepsAnIDAwayFromTheUpstreamAndLeavesTheServiceIndex: a section rule that blocks Contoso.Core.* (what
@@ -839,5 +835,34 @@ func TestR_NUGET_015_APageOfMoreLeavesThanQuaderReadsIs502AndMapsNothing(t *test
 	}
 	if n := e.st.Number(`SELECT count(*) FROM remote_url_map m JOIN repositories r ON r.id = m.repo_id WHERE r.key = $1`, rRemote); n != 0 {
 		t.Errorf("%d URL-map rows, want none", n)
+	}
+}
+
+// TestR_NUGET_015_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndRestores: the upstream withdraws a version whose package the remote
+// cached; the version list and the registration still list it, and a restore of that exact version is served from the cache without an
+// upstream request for the package (Q-REPO-494). Seconds, packages of a few hundred bytes.
+func TestR_NUGET_015_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndRestores(t *testing.T) {
+	e := newRemoteEnv(t, remoteOptions{})
+	rep := e.start(1)[0]
+	const held = "13.0.1"
+	if a := e.get(rep, rFast, nupkgPath("Newtonsoft.Json", held)); a.Status != 200 {
+		t.Fatalf("cache the package: %d %s", a.Status, a.Body)
+	}
+	if err := e.stub.Drop("Newtonsoft.Json", held); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2200 * time.Millisecond) // the stored documents expire
+	e.stub.Reset()
+	for _, p := range []string{"v3/flatcontainer/newtonsoft.json/index.json", "v3/registration-semver2/newtonsoft.json/index.json"} {
+		a := e.get(rep, rFast, p, "Accept-Encoding", "identity")
+		if a.Status != 200 || !strings.Contains(string(a.Body), `"`+held) {
+			t.Errorf("%s after the upstream dropped %s: %d %.300s", p, held, a.Status, a.Body)
+		}
+	}
+	if a := e.get(rep, rFast, nupkgPath("Newtonsoft.Json", held)); a.Status != 200 {
+		t.Errorf("the restore of the dropped version: %d", a.Status)
+	}
+	if n := e.stub.Counts().Nupkg("Newtonsoft.Json", held); n != 0 {
+		t.Errorf("the upstream was asked %d times for a package the cache holds", n)
 	}
 }

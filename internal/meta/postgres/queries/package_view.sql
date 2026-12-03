@@ -349,7 +349,7 @@ SELECT pv.version::text AS version, pv.created_at
 SELECT e.tag::text AS version, e.fetched_at AS created_at
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+   AND e.kind = 'metadata' AND e.variant = ''
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -369,7 +369,7 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
 SELECT e.tag::text AS version, e.fetched_at AS created_at
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+   AND e.kind = 'metadata' AND e.variant = ''
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -443,7 +443,7 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
           FROM remote_cache_entries e
          WHERE r.class = 'remote' AND r.format = 'oci'
            AND e.repo_id = p.repo_id AND e.tag_name = p.name
-           AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+           AND e.kind = 'metadata' AND e.variant = ''
            AND NOT e.tag_prerelease
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -462,7 +462,7 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
           FROM remote_cache_entries e
          WHERE r.class = 'remote' AND r.format = 'oci'
            AND e.repo_id = p.repo_id AND e.tag_name = p.name
-           AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+           AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_prerelease
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -481,7 +481,7 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
           FROM remote_cache_entries e
          WHERE r.class = 'remote' AND r.format = 'oci'
            AND e.repo_id = p.repo_id AND e.tag_name = p.name
-           AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+           AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND e.tag_sort_key < '\x01'::bytea
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -558,7 +558,7 @@ UNION ALL
 SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+   AND e.kind = 'metadata' AND e.variant = ''
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND e.tag_sort_key < sqlc.arg(after_key)::bytea AND e.tag_sort_key >= '\x01'::bytea
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -578,7 +578,7 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
 SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+   AND e.kind = 'metadata' AND e.variant = ''
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND e.tag_sort_key > sqlc.arg(after_key)::bytea AND e.tag_sort_key >= '\x01'::bytea
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -639,7 +639,7 @@ UNION ALL
 SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL AND e.tag_sort_key < '\x01'::bytea
+   AND e.kind = 'metadata' AND e.variant = '' AND e.tag_sort_key < '\x01'::bytea
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -659,7 +659,7 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
 SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL AND e.tag_sort_key < '\x01'::bytea
+   AND e.kind = 'metadata' AND e.variant = '' AND e.tag_sort_key < '\x01'::bytea
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -698,7 +698,7 @@ UNION ALL
 SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
   FROM packages p
   JOIN remote_cache_entries e ON e.repo_id = p.repo_id AND e.tag_name = p.name
-   AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL AND e.tag_sort_key < '\x01'::bytea
+   AND e.kind = 'metadata' AND e.variant = '' AND e.tag_sort_key < '\x01'::bytea
  WHERE p.id = ANY(sqlc.arg(package_ids)::bigint[])
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -741,7 +741,7 @@ SELECT c.i::int AS idx
                         AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])) OFFSET 0)
              OR (sqlc.arg(remote)::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
                       WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = c.digest
-                       AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+                       AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key > c.key
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -766,7 +766,7 @@ SELECT c.i::int AS idx
                         AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])) OFFSET 0))
              OR (sqlc.arg(remote)::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
                       WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = c.digest
-                       AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+                       AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key >= '\x01'::bytea
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -779,7 +779,7 @@ SELECT c.i::int AS idx
                                            AND i.trashed_at IS NULL AND st.downloads > 0 OFFSET 0)) OFFSET 0))
              OR (sqlc.arg(remote)::boolean AND sqlc.arg(by_time)::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
                       WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = c.digest
-                       AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+                       AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key < '\x01'::bytea
                         AND (e.fetched_at, e.tag) > (c.at, (c.version COLLATE "C"))
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
@@ -832,7 +832,7 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
          WHERE sqlc.arg(remote)::boolean AND e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = d.digest
-           AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+           AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key >= '\x01'::bytea
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
@@ -847,7 +847,7 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
          WHERE sqlc.arg(remote)::boolean AND e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = d.digest
-           AND e.kind = 'metadata' AND e.variant = '' AND e.upstream_gone_at IS NULL
+           AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key < '\x01'::bytea
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))

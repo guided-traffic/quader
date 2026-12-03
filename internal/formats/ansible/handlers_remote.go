@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -201,11 +202,17 @@ func (f *Format) remoteCollection(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	parts := []string{hexSum(doc.Digest)}
+	// The versions the remote holds count for highest_version as well (held.go, Q-REPO-494).
+	held, heldFp, err := heldOf(ctx, rq.Host, rq.RepoRef().ID, ns+"."+name)
+	if err != nil {
+		return err
+	}
+	parts := []string{hexSum(doc.Digest), heldFp}
+	set := formats.Delivery(rq)
 	// The delivery rules (R-ANS-047): highest_version is the highest delivered version, which the version list says when the
 	// upstream's highest is refused; a collection none of whose versions is delivered answers the refusal.
 	highest := ""
-	if set := formats.Delivery(rq); set != nil {
+	if set != nil {
 		raw, err := doc.Bytes(ctx)
 		if err != nil {
 			return err
@@ -219,7 +226,7 @@ func (f *Format) remoteCollection(ctx context.Context, rq *formats.Request, w ht
 			if err != nil {
 				return err
 			}
-			kept, err := deliveredEntries(rq, set, ns+"."+name, l.entries)
+			kept, err := deliveredEntries(rq, set, ns+"."+name, withHeldEntries(l.entries, held))
 			if err != nil {
 				return err
 			}
@@ -242,6 +249,9 @@ func (f *Format) remoteCollection(ctx context.Context, rq *formats.Request, w ht
 		if highest != "" {
 			s.HighestVersion = highest
 		}
+		if h := heldHighest(held, set, ns+"."+name); h != "" && (s.HighestVersion == "" || newer(h, s.HighestVersion)) {
+			s.HighestVersion = h
+		}
 		return galaxydoc.RenderCollection(s, remoteAddr(rq)), nil
 	})
 }
@@ -262,8 +272,13 @@ func (f *Format) remoteVersions(ctx context.Context, rq *formats.Request, w http
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	offset, _ := strconv.Atoi(q.Get("offset"))
 	limit, offset = galaxydoc.PageLimit(limit), max(offset, 0)
-	if set := formats.Delivery(rq); set != nil {
-		return f.remoteDeliveredVersions(ctx, rq, w, ns, name, set, limit, offset)
+	// A list with versions the remote holds, or under delivery rules, is computed over every stored page (held.go, R-ANS-047).
+	held, heldFp, err := heldOf(ctx, rq.Host, rq.RepoRef().ID, ns+"."+name)
+	if err != nil {
+		return err
+	}
+	if set := formats.Delivery(rq); set != nil || len(held) > 0 {
+		return f.remoteWholeVersions(ctx, rq, w, ns, name, set, held, heldFp, limit, offset)
 	}
 
 	first, err := storedDocument(ctx, rq, path, offsetVariant(0))
@@ -335,18 +350,21 @@ func (f *Format) remoteVersions(ctx context.Context, rq *formats.Request, w http
 	})
 }
 
-// remoteDeliveredVersions answers the version list of a repository with delivery rules (R-ANS-047): every stored page is read, the
-// versions the rules refuse are left out, and the page of the request, meta.count and the links are computed over the delivered ones.
-func (f *Format) remoteDeliveredVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ns, name string, set *rules.Set, limit, offset int) error {
+// remoteWholeVersions answers the version list of a repository with delivery rules (R-ANS-047) or with versions it holds that the
+// upstream's list lacks (held.go): every stored page is read, the held versions are added, the versions the rules refuse are left out,
+// and the page of the request, meta.count and the links are computed over what is left.
+func (f *Format) remoteWholeVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ns, name string, set *rules.Set, held []rows.VersionRow, heldFp string, limit, offset int) error {
 	l, err := remoteListEntries(ctx, rq, VersionsDocumentPath(ns, name))
 	if err != nil {
 		return err
 	}
-	kept, err := deliveredEntries(rq, set, ns+"."+name, l.entries)
-	if err != nil {
-		return err
+	kept := withHeldEntries(l.entries, held)
+	if set != nil {
+		if kept, err = deliveredEntries(rq, set, ns+"."+name, kept); err != nil {
+			return err
+		}
 	}
-	tag := etag(rq, "versions", strings.Join(l.digests, ","), strconv.Itoa(limit), strconv.Itoa(offset), "delivered")
+	tag := etag(rq, "versions", strings.Join(l.digests, ","), strconv.Itoa(limit), strconv.Itoa(offset), "whole", heldFp, strconv.FormatBool(set != nil))
 	return remoteReply(rq, w, tag, l.status, func() ([]byte, error) {
 		var window []galaxydoc.VersionEntry
 		if offset < len(kept) {

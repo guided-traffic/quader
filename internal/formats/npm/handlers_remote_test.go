@@ -1,17 +1,20 @@
 package npm
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
+	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 )
 
 // stored is a document of the engine's cache.
@@ -346,5 +349,76 @@ func TestR_AUTHZ_008_AMergeListsOnlyTheCachedVersionsOfAMemberTheCallerMayNotFil
 	}
 	if v := merge(false); len(v) != 3 {
 		t.Errorf("a caller who may fill sees %d versions", len(v))
+	}
+}
+
+// TestR_NPM_026_TheServedDocumentKeepsAVersionTheUpstreamDroppedThatTheRepositoryHolds: a version the stored document no longer lists
+// and the repository holds (its row of npm_versions) is in the document a remote serves, with its tarball on the repository and the
+// cached tarball's digests, and the validator changes with it (Q-REPO-494); with serveRemovedVersions false the document is the
+// upstream's and a deleted package is 404. Microseconds, documents of a few hundred bytes.
+func TestR_NPM_026_TheServedDocumentKeepsAVersionTheUpstreamDroppedThatTheRepositoryHolds(t *testing.T) {
+	now := upstreamBody("evil", "2026-12-02T09:00:00.000Z", "1.0.0")
+	eng := &scriptedRemote{metadata: func(string) (*formats.RemoteDocument, error) { return stored(now), nil }}
+	h, twin, f := remoteHost(t, eng)
+	ref := h.Ref()
+	for _, body := range [][]byte{upstreamBody("evil", "2026-12-01T09:00:00.000Z", "1.0.0", "1.0.1"), now} {
+		rc := formats.RemoteContext{Upstream: mustURL(t, "https://registry.example.org/")}
+		prep, err := f.Remote().PrepareFill(context.Background(), rc, formats.Path{Path: "evil"}, "full", bytes.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Remote().OnFill(context.Background(), nil, formats.FillEvent{
+			Repo: ref, Path: formats.Path{Path: "evil"}, Variant: "full", Prepared: prep, Data: twin, Packages: &fakeWriter{}, FetchedAt: time.Now(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := get(t, h, "evil")
+	if strings.Contains(before.Body.String(), `"1.0.1"`) {
+		t.Fatalf("a version nobody cached is listed: %s", before.Body)
+	}
+	twin.SetHeld(ref.ID, "evil", []rows.HeldVersion{{
+		Version: "1.0.1", Manifest: `{"name":"evil","version":"1.0.1","dependencies":{"left-pad":"^1.0.0"}}`,
+		Integrity: sriOf("evil1.0.1"), Shasum: shasumOf("evil1.0.1"), Published: "2026-11-30T09:00:00.000Z",
+	}})
+	after := get(t, h, "evil")
+	var d struct {
+		Versions map[string]struct {
+			Dependencies map[string]string
+			Dist         struct{ Tarball, Integrity, Shasum string }
+		}
+		Time map[string]string
+	}
+	if err := json.Unmarshal(after.Body.Bytes(), &d); err != nil {
+		t.Fatal(err)
+	}
+	held := d.Versions["1.0.1"]
+	if after.Code != 200 || held.Dependencies["left-pad"] != "^1.0.0" || held.Dist.Integrity != sriOf("evil1.0.1") ||
+		held.Dist.Shasum != shasumOf("evil1.0.1") || held.Dist.Tarball != formattest.DefaultBaseURL+"/api/npm/it/main/evil/-/evil-1.0.1.tgz" ||
+		d.Time["1.0.1"] != "2026-11-30T09:00:00.000Z" || len(d.Versions) != 2 {
+		t.Errorf("%d: %s", after.Code, after.Body)
+	}
+	if after.Header().Get("ETag") == before.Header().Get("ETag") {
+		t.Error("the validator did not change with the held version")
+	}
+	if ab := get(t, h, "evil", "Accept", "application/vnd.npm.install-v1+json"); !strings.Contains(ab.Body.String(), `"1.0.1"`) {
+		t.Errorf("the abbreviated document lacks the held version: %s", ab.Body)
+	}
+	// With serveRemovedVersions false the document is the upstream's, and a package the upstream deleted is missing (R-NPM-026).
+	h.Repo().Config = []byte(`{"npm":{"serveRemovedVersions":false}}`)
+	if off := get(t, h, "evil"); off.Code != 200 || strings.Contains(off.Body.String(), `"1.0.1"`) {
+		t.Errorf("serveRemovedVersions false lists the held version: %d %s", off.Code, off.Body)
+	}
+	eng.metadata = func(string) (*formats.RemoteDocument, error) {
+		doc := stored(now)
+		doc.GoneAt = time.Now()
+		return doc, nil
+	}
+	if gone := get(t, h, "evil"); gone.Code != 404 {
+		t.Errorf("serveRemovedVersions false serves the document of a deleted package: %d", gone.Code)
+	}
+	h.Repo().Config = nil
+	if kept := get(t, h, "evil"); kept.Code != 200 || !strings.Contains(kept.Body.String(), `"1.0.1"`) {
+		t.Errorf("the default serves no document of a deleted package it holds: %d %s", kept.Code, kept.Body)
 	}
 }
