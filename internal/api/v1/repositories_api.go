@@ -873,7 +873,7 @@ func (s *Server) visibleKeys(ctx context.Context, acc *edge.Access, keys []qname
 // path names the project (see [Server.CreateProjectRepository]).
 
 // CreateProjectRepository implements POST /api/v1/projects/{projectKey}/repositories (R-REPO-009).
-func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request, projectKey string, _ gen.CreateProjectRepositoryParams) {
+func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request, projectKey string, params gen.CreateProjectRepositoryParams) {
 	svc, err := s.repositoryService()
 	if err == nil && s.idem == nil {
 		err = unavailable("The repository service")
@@ -893,22 +893,27 @@ func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request,
 	var caller repository.Caller
 	if err == nil {
 		caller, err = s.writeCaller(r)
+		caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	err = s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
-		st, err := svc.CreateTx(ctx, tx, caller, projectKey, doc)
-		if err != nil {
-			return Outcome{}, err
-		}
-		return Outcome{
-			Status: http.StatusCreated,
-			Header: map[string]string{"Location": repositoryURL(r, st.Repository.Name), "ETag": ETag(st.Repository.Version, "")},
-			Body:   toRep(s.listedBastions(st), cfg, true),
-		}, nil
-	}})
+	// A create of a virtual repository whose shadowing check asks the remote members runs again once they answered (R-REPO-048):
+	// the run that asked rolled back, the Idempotency-Key included.
+	err = svc.WithShadowing(r.Context(), caller, func(caller repository.Caller) error {
+		return s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			st, err := svc.CreateTx(ctx, tx, caller, projectKey, doc)
+			if err != nil {
+				return Outcome{}, err
+			}
+			return Outcome{
+				Status: http.StatusCreated,
+				Header: map[string]string{"Location": repositoryURL(r, st.Repository.Name), "ETag": ETag(st.Repository.Version, "")},
+				Body:   toRep(s.listedBastions(st), cfg, true),
+			}, nil
+		}})
+	})
 	if err != nil {
 		httpserver.Problem(w, r, err)
 	}
@@ -1015,13 +1020,14 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 }
 
 // ReplaceRepository implements PUT /api/v1/projects/{projectKey}/repositories/{repoKey} (R-REPO-011).
-func (s *Server) ReplaceRepository(w http.ResponseWriter, r *http.Request, projectKey, repoKey string, _ gen.ReplaceRepositoryParams) {
+func (s *Server) ReplaceRepository(w http.ResponseWriter, r *http.Request, projectKey, repoKey string, params gen.ReplaceRepositoryParams) {
 	name := qname.Repo{Project: projectKey, Key: repoKey}
 	s.writeRepository(w, r, name, func(svc *repository.Service, pre repository.Precondition, doc []byte) (repository.Stored, error) {
 		caller, err := s.writeCaller(r)
 		if err != nil {
 			return repository.Stored{}, err
 		}
+		caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
 		return svc.Replace(r.Context(), caller, name, pre, doc)
 	}, func() ([]byte, *string, error) {
 		_, doc, project, err := s.documentBody(w, r)
@@ -1030,15 +1036,24 @@ func (s *Server) ReplaceRepository(w http.ResponseWriter, r *http.Request, proje
 }
 
 // UpdateRepository implements PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (R-REPO-011).
-func (s *Server) UpdateRepository(w http.ResponseWriter, r *http.Request, projectKey, repoKey string, _ gen.UpdateRepositoryParams) {
+func (s *Server) UpdateRepository(w http.ResponseWriter, r *http.Request, projectKey, repoKey string, params gen.UpdateRepositoryParams) {
 	name := qname.Repo{Project: projectKey, Key: repoKey}
 	s.writeRepository(w, r, name, func(svc *repository.Service, pre repository.Precondition, patch []byte) (repository.Stored, error) {
 		caller, err := s.writeCaller(r)
 		if err != nil {
 			return repository.Stored{}, err
 		}
+		caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
 		return svc.Patch(r.Context(), caller, name, pre, MergePatcher(patch))
 	}, func() ([]byte, *string, error) { return s.patchBody(w, r) })
+}
+
+// confirmed reads the query parameter confirmShadowing, the token of the refusal it confirms (R-REPO-048, Q-REPO-502).
+func confirmed(p *gen.ConfirmShadowing) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
 // writeRepository is the shape of PUT and PATCH: 428 without If-Match before the body is read, the

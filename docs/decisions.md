@@ -5365,7 +5365,8 @@ every consumer, is narrowed by R-REPO-048:
 
 What H-10 still records:
 - deliberate shadowing by a `manage` holder;
-- configuration changes that make existing names shadow without a decision;
+- configuration changes that make existing names shadow: since [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first)
+  they answer 409 with the names until the caller confirms, and each name is audited;
 - remotes in offline mode;
 - the `403` as an existence oracle;
 - probes that disclose a new name to the upstream once. Pre-claiming an internal prefix removes
@@ -13118,10 +13119,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-255 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+256 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 255 questions</summary>
+<summary>Q-REPO: 256 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13380,6 +13381,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-498](spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own) | The circuit counts distinct paths, and pass-through queries have a circuit and a slot share of their own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Count distinct paths in the row; queries get an in-memory circuit per replica and a quarter of the repository's slot share | — |
 | [Q-REPO-499](spec/repositories-and-proxy.md#q-repo-499--a-connect-timeout-gets-no-retry-and-a-code-of-its-own) | A connect timeout gets no retry and a code of its own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A code `connect_timeout` for a dial that timed out, and no retry for it; the default stays 10 s | — |
 | [Q-REPO-501](spec/repositories-and-proxy.md#q-repo-501--stored-already-counts-what-the-stored-manifests-name) | Stored already counts what the stored manifests name | Decided by the development agent under the owner's rule of 2026-11-19 | (a) When every named file is stored, the format's `ProbeContent` expands them over the cache alone and every file it names must be stored too | — |
+| [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a) The save answers 409 with the names and goes through when sent again confirmed; each name is audited | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
 
 </details>
 

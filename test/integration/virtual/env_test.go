@@ -235,6 +235,8 @@ type replicaOpts struct {
 	grants grants
 	remote *vt.Remote
 	poll   time.Duration
+	// recorder takes the audit events of the repository service; nil records none.
+	recorder audit.Recorder
 }
 
 func (e *env) newReplica(name string, o replicaOpts) *replica {
@@ -279,7 +281,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if r.svc, err = repository.NewService(repository.Options{Runner: r.db, Catalog: cat, Notifier: r.changes, Log: quiet}); err != nil {
+	if r.svc, err = repository.NewService(repository.Options{Runner: r.db, Catalog: cat, Notifier: r.changes, Recorder: o.recorder, Log: quiet}); err != nil {
 		t.Fatal(err)
 	}
 	if r.routing, err = repository.NewRouting(repository.RoutingOptions{
@@ -295,6 +297,8 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	vo := virtual.Options{
 		Router: r.routing, Decider: o.grants, Locals: formathost.NewVirtualLocals(r.pkgs, noItems{}),
 		Caches: r.caches, CacheBytes: 1 << 20, Signals: r.signals, Metrics: r.reg,
+		// The test format's package document is the package name (the shadowing check of a configuration change).
+		Documents: func(_, name string) (string, bool) { return name, true },
 	}
 	if o.remote != nil {
 		vo.Remotes = o.remote
@@ -305,6 +309,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if err := r.engine.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
+	r.svc.BindShadowGuard(r.engine)
 	return r
 }
 

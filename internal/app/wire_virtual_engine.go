@@ -81,7 +81,8 @@ func (a *App) wireVirtualEngine(ctx context.Context, in infra, v virtualArea, az
 	}
 	o := virtual.Options{
 		Router: v.routing, Decider: az.engine, Locals: formathost.NewVirtualLocals(pkgs, store),
-		Remotes: remotes, Names: formathost.NewNameServers(fm.deps.Bindings), Caches: in.caches, CacheBytes: int64(a.cfg.Proxy.MergedMetadataCacheBytes),
+		Remotes: remotes, Names: formathost.NewNameServers(fm.deps.Bindings), Documents: formathost.ShadowDocuments(nil),
+		Caches: in.caches, CacheBytes: int64(a.cfg.Proxy.MergedMetadataCacheBytes),
 		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "virtual"),
 		FillRefused: fillRefused,
 	}
@@ -93,6 +94,11 @@ func (a *App) wireVirtualEngine(ctx context.Context, in infra, v virtualArea, az
 		return virtualEngineArea{}, err
 	}
 	a.tele.metrics.Repos().OnForget(eng.Forget)
+	// The repository service is wired before the engine: the shadowing check of a configuration change asks the engine
+	// (R-REPO-048, Q-REPO-502).
+	if repo.service != nil {
+		repo.service.BindShadowGuard(eng)
+	}
 	if err := a.startComponent(ctx, &virtualComponent{engine: eng}); err != nil {
 		return virtualEngineArea{}, err
 	}

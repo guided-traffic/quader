@@ -144,9 +144,10 @@ export class ApiClient {
     return this.send<T>('PUT', url, body, { headers: { 'If-Match': etag } });
   }
 
-  /** JSON Merge Patch of a resource (R-API-013) with the loaded `ETag`. */
-  patch<T>(url: string, patch: unknown, etag: string): Promise<ApiResponse<T>> {
+  /** JSON Merge Patch of a resource (R-API-013) with the loaded `ETag`; `params` are the query of an operation that takes one. */
+  patch<T>(url: string, patch: unknown, etag: string, params?: QueryParams): Promise<ApiResponse<T>> {
     return this.send<T>('PATCH', url, patch, {
+      params,
       headers: { 'If-Match': etag, 'Content-Type': 'application/merge-patch+json' },
     });
   }

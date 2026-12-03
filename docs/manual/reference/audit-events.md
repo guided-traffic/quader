@@ -194,7 +194,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.moved` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
 | `repository.moved_in` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
 | `repository.narrowed` | with the change | `class`, `format`, `parts`, `project` |
-| `repository.remote_package_shadowed` | with the change | `exposure`, `package` |
+| `repository.remote_package_shadowed` | with the change | `change`, `claimedBy`, `exposure`, `package`, `unchecked` |
 | `repository.updated` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.upstream_account.credential_changed` | with the change | `file`, `replaced`, `secretName` |
 | `vulnerability.claimed_name_match` | after the request | `advisory`, `claimRepository`, `kind`, `package` |

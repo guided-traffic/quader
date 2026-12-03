@@ -657,7 +657,7 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
 |---|---|
 | Request | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` with `Content-Type: application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)); or `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}` with a complete document (omitted settings revert to defaults). `If-Match: "<config_version>"` required (428 without it; `If-Match: *` for a deliberate blind write). |
 | Success | 200, new `ETag`, body: the stored document plus `warnings` |
-| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required` |
+| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `shadowing_unconfirmed` without the confirmation of its names in `confirmShadowing` (R-REPO-048 "Configuration changes"); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required` |
 | Permission | as create (R-REPO-009); the authorization members (`cacheFillAction`, `packageOwnership`, `ownershipDomain`, `hideExistence`) per [R-AUTHZ-012](authorization.md) |
 
 - Merge-patch semantics: arrays (members, patterns, headers, pin rules) are replaced as a whole;
@@ -1149,7 +1149,9 @@ Priority: **MVP** · Covers: REPO-033
 - Members and their order can change without touching client configuration; a change takes effect
   on all replicas within 2 seconds and drops the repository's merged-metadata cache (R-REPO-020).
   A member taken out records `repository.narrowed`, and a restore takes it out again or, where its claims would leave effect
-  beside another member, disables the virtual repository (R-REPO-061).
+  beside another member, disables the virtual repository (R-REPO-061). A member added that lets a local package replace what a
+  remote member or another repository's claim serves answers 409 `shadowing_unconfirmed` until sent with the confirmation of those names
+  (R-REPO-048 "Configuration changes").
 - Recommended practice, shown in the UI: clients use a virtual repository; local members come first.
 - The members, the deploy target and the pin rules are rows (the data model below), not part of `repositories.config`: a
   read renders them into `virtual`, an update replaces them in the transaction that raises `config_version`, and the grant
@@ -1750,8 +1752,52 @@ before the operation's transaction. No database transaction is held open during 
 - The check reads L's committed versions and claims before the commit transaction and needs no
   lock. A concurrent first publish of the same name can at worst make the check run once more than
   needed; an uncommitted publish never causes it to be skipped.
-- Membership and other configuration changes do not re-run the check for names a local member
-  already holds (H-10).
+
+**Configuration changes** ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first)). A change of a
+repository's configuration can make the same shadowing without a publish. Create, replace and update of a repository run the check
+on the names the local members of a virtual repository hold when the change can move that virtual repository's routing:
+
+| Change | What it shadows |
+|---|---|
+| A local repository added to a virtual repository with remote members, or a virtual repository created with both | Each held name that a remote member serves |
+| A remote member added, or switched on again; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
+| A local repository whose exact claim of a name joins a virtual repository where another repository's claim covers it | The name: the more specific claim now decides it (no question to a remote member) |
+
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant S as Repository service
+  participant G as Virtual engine
+  C->>S: PATCH virtual.members
+  S->>S: write, compare the routing before and after (one transaction)
+  S-->>S: questions to remote members: roll back
+  S->>G: stored documents first, then at most 50 probes
+  G-->>S: served, not served, unchecked
+  S->>S: write again; names that shadow?
+  S-->>C: 409 shadowing_unconfirmed (names), nothing stored
+  C->>S: PATCH again with confirmShadowing=<confirmation>
+  S-->>C: 200; repository.remote_package_shadowed per name
+```
+
+- A name counts when a local member serves it in the virtual repository after the change in front of what the virtual repository
+  would resolve it from without that member: a remote member (also one the member's own exact claim now leaves out, the usual case
+  with `autoClaim`), or another repository whose claim decides it there. What the member displaced before the change was decided
+  then, by the check of its publish or an earlier change, and is not asked again. Switching a virtual repository itself on again
+  restores routing it had and asks nothing.
+- Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with two bounds per change: the
+  stored state of at most 10,000 (remote member, name) pairs, then at most 50 probes, 8 at once. A name beyond a bound, an
+  undetermined probe and a replica without the remote engine (role `api`) are **unchecked**.
+- A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
+  `shadowed` and `unchecked` (every name, each list sorted) and `confirmation`, the SHA-256 of the two lists. Sent again with
+  `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the
+  pairs and `change`, the repository whose configuration changed. The decision is the caller's: `repositories:write-config`, which a
+  project's Owner holds there ([authorization.md](authorization.md)).
+- A confirmation covers exactly the names its answer listed. Where the set differs when the change is sent again (the routing
+  changed, or a remote member that could not be asked answered), the resend answers 409 again with the new set and its
+  confirmation, and nothing is stored. The dialog of the screens lists every name of both lists, each in a bounded box that
+  scrolls (R-UI-215), with the count in its heading.
+- Not checked: a write of the product (the reconcile, the operations of the project `upstream`, R-REPO-073), a change of claims
+  (R-REPO-023), and a remote's delivery rules, which are no part of the exposure set (as at a publish).
 
 Acceptance criteria (`npm-all` = [`npm-local`, `npm-remote`], `nuget-all` = [`nuget-local`,
 `nuget-remote`], counting stub upstreams; `ci-bot` holds `deploy` but not `manage` on the local
@@ -1782,6 +1828,10 @@ plays no part):
 - P1, with copy: `ci-bot` publishes `lodash@4.17.22` to `npm-sandbox` (succeeds, nothing exposed)
   and then copies it to `npm-local` with `POST /api/v1/content/copy`: the item is reported with
   `shadows_remote_package`, and `npm-local` holds no `lodash`.
+- `npm-sandbox` holds `lodash` and `left-pad`, the stub serves both. `PATCH …/repositories/npm-all` that adds `npm-sandbox` answers
+  409 `shadowing_unconfirmed` with `shadowed: ["left-pad", "lodash"]` and `npm-all`'s members stay; the same `PATCH` with
+  `?confirmShadowing=<the confirmation of that answer>` answers 200 and records two `repository.remote_package_shadowed` events with `change: "web/npm-all"`
+  (`TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`).
 
 ## The built-in project `upstream`
 
@@ -11234,6 +11284,30 @@ operator chose: the image scan of such an image ends `layer_missing` and `onMiss
 **Applied in the spec:** R-REPO-065 step 4. Code: `probeContentStored` and `cacheUpstream` in
 [probe.go](../../internal/formathost/probe.go). Test: `TestR_REPO_065_AProbeOfAStoredIndexWhosePlatformLacksALayerStartsTheDownload`.
 
+### Q-REPO-502 · A configuration change that would shadow asks first
+
+Status: **Decided by the development agent under Q-REPO-6's line** — deliberate shadowing is allowed and audited, a silent side
+effect is not.
+
+Context: the check of R-REPO-048 ran at a publish only. Adding a local repository to a virtual repository with remote members, adding
+or switching on a remote member, widening patterns, and a local repository whose exact claims join a virtual repository where another
+repository's prefix claim decided those names, each replaced packages for every client without any decision (H-10).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The save answers 409 with the names and goes through when sent again confirmed; each name is audited (chosen) | A deliberate act with its consequence named; nothing to configure; the dialog appears only when there is something to say | A second request; a large local repository's names beyond the probe bound are confirmed unchecked |
+| (b) Refuse such a change, claims first | Nothing shadows silently | Blocks legitimate forks and team repositories; a claim step for every name |
+| (c) Warn after the save | One request | The packages are replaced before anyone reads the warning |
+| (d) A setting that turns the check off | Fewer questions | A setting nobody asked for; reopens H-10 |
+
+**Choice:** (a). The routing before and after the write is compared in the write's transaction; the remote members are asked outside
+it, the stored documents first and at most 50 probes per change, and the write runs again with the answers. The answer lists every
+name, and its confirmation is the digest of those names, so a resend confirms exactly what its sender was shown (the owner, on the
+dialog's first preview: "Wie soll ein Leser sonst wissen welche Pakete er gerade absegnet"). No new setting. **Applied
+in the spec:** R-REPO-048 "Configuration changes", H-10; the API's `confirmShadowing` and `409 shadowing_unconfirmed`; the event
+`repository.remote_package_shadowed` (`change`, `unchecked`, `claimedBy`). Code: [repository/shadowing.go](../../internal/repository/shadowing.go),
+[virtual/shadow_config.go](../../internal/virtual/shadow_config.go); the dialog `shadowing-dialog.ts` of the repository screens.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -11300,15 +11374,11 @@ remains, live with the MVP:
 - **Deliberate shadowing.** A `manage` holder, or a `deploy` holder inside a manual claim, still
   replaces the public package for every client. This is by design, since patched forks are
   legitimate. It is audited (`repository.remote_package_shadowed`), not prevented.
-- **Configuration changes are not checked.** The check runs at publish time only. A local
-  repository that collected names while no containing virtual repository had remote members, a
-  sandbox for example, shadows without any decision once it is added to a virtual repository with
-  remote members. The same happens when a remote member is added next to it, re-enabled, or its
-  patterns are widened, and when a local repository whose auto claims are exact names joins a
-  virtual repository in which another repository claims a prefix covering them (R-REPO-023 skips
-  the auto claim only for claims in effect at publish time). These changes need
-  `repositories:write-config`. What makes it real: adding sandbox or team repositories, or new
-  remotes, to a shared virtual repository.
+- **Configuration changes ask first.** Closed by [Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first): a
+  change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
+  until the caller confirms it, and each confirmed name is audited. What stays: names beyond the bound of 50 probes, and every name
+  on a replica without the remote engine, are confirmed unchecked; the operations of the project `upstream` that switch a
+  well-known repository on do not ask.
 - **Offline remotes count as not serving.** A remote in offline mode (R-REPO-030, R-REPO-031) that
   holds no stored document of a name does not count. A name published while it is offline shadows
   that remote's package once it is back online.

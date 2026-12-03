@@ -3071,6 +3071,13 @@ export interface paths {
          *     An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
          *     `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
          *     caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+         *     A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+         *     claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+         *     repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+         *     stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+         *     read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+         *     `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+         *     own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
          */
         post: operations["createProjectRepository"];
         delete?: never;
@@ -3113,6 +3120,12 @@ export interface paths {
          *     An Owner's replace that weakens the member `vulnerabilities`, which includes leaving out a member that sets
          *     stricter values than the defaults, answers `403 vulnerability_weakening_refused` unless the caller also holds
          *     `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+         *     A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+         *     claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+         *     repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+         *     stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+         *     read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+         *     `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
          */
         put: operations["replaceRepository"];
         post?: never;
@@ -3140,6 +3153,12 @@ export interface paths {
          *     An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
          *     matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
          *     unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+         *     A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+         *     claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+         *     repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+         *     stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+         *     read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+         *     `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
          */
         patch: operations["updateRepository"];
         trace?: never;
@@ -21775,6 +21794,15 @@ export interface components {
         SignatureAnchorId: string;
         /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
         IfMatch: string;
+        /**
+         * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+         *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+         *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+         *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+         *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+         *     `confirmation`. A change that shadows nothing ignores it.
+         */
+        ConfirmShadowing: string;
         /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
         IfMatchOptional: string;
         /** @description An ETag the client holds; a match answers `304` (R-API-012). */
@@ -28371,7 +28399,17 @@ export interface operations {
     };
     createProjectRepository: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+                 *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+                 *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+                 *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+                 *     `confirmation`. A change that shadows nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+            };
             header?: {
                 /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -28486,7 +28524,17 @@ export interface operations {
     };
     replaceRepository: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+                 *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+                 *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+                 *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+                 *     `confirmation`. A change that shadows nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+            };
             header: {
                 /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
                 "If-Match": components["parameters"]["IfMatch"];
@@ -28583,7 +28631,17 @@ export interface operations {
     };
     updateRepository: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+                 *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+                 *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+                 *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+                 *     `confirmation`. A change that shadows nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+            };
             header: {
                 /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
                 "If-Match": components["parameters"]["IfMatch"];

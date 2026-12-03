@@ -1,0 +1,164 @@
+import { Component, Injectable, computed, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ApiError } from '../../api/problem';
+import { asApiError } from '../../shared/paged-resource';
+import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
+import { groupedCount } from './upstream/upstream-package';
+
+/**
+ * What a refusal `shadowing_unconfirmed` names (R-REPO-048, Q-REPO-502): every name whose local package would replace, in a virtual
+ * repository, what a remote member or another repository's claim serves today, every name whose remote members could not be asked,
+ * and the confirmation that covers exactly these names.
+ */
+export interface ShadowingData {
+  readonly shadowed: readonly string[];
+  readonly unchecked: readonly string[];
+  readonly confirmation: string;
+  /** The names changed since the caller confirmed the ones shown before: the dialog says so. */
+  readonly changed?: boolean;
+}
+
+/** The names of a refusal `shadowing_unconfirmed`; null for every other error. */
+export function shadowingOf(error: ApiError): ShadowingData | null {
+  const p = error.problem;
+  if (error.status !== 409 || p?.code !== 'shadowing_unconfirmed' || typeof p['confirmation'] !== 'string') return null;
+  const names = (v: unknown): readonly string[] => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string') : []);
+  return { shadowed: names(p['shadowed']), unchecked: names(p['unchecked']), confirmation: p['confirmation'] };
+}
+
+/**
+ * Asks before a configuration change lets local packages replace what serves those names in a virtual repository (R-REPO-048,
+ * Q-REPO-502): the dialog opens only on the server's refusal, so a change that shadows nothing is saved as it always was (simple by
+ * default, R-UI-067). It lists every name the confirmation covers, each kind in a bounded box that scrolls on its own (the boxed list
+ * of R-UI-215) under a heading with its count, so the reader sees each package they approve. Closes with `true` for the change to be
+ * saved with the confirmation, without a result when cancelled.
+ */
+@Component({
+  selector: 'quader-shadowing-dialog',
+  imports: [DialogClose, DialogTitle],
+  template: `
+    <h2 quaderDialogTitle i18n="@@shadowing.title">Replace packages in the virtual repository?</h2>
+    <div class="dialog-body" data-testid="shadowing-dialog">
+      @if (data.changed) {
+        <p class="changed" data-testid="shadowing-changed" i18n="@@shadowing.changed">The names changed since you were asked. Check them again.</p>
+      }
+      <p i18n="@@shadowing.what">After this change, a local package answers for these names in place of what clients receive today.</p>
+      @if (data.shadowed.length > 0) {
+        <h3 id="shadowing-shadowed-head">{{ shadowedHead() }}</h3>
+        <div class="names" [class.both]="both()" role="region" tabindex="0" aria-labelledby="shadowing-shadowed-head" data-testid="shadowing-shadowed">
+          <ul>
+            @for (name of data.shadowed; track name) {
+              <li translate="no">{{ name }}</li>
+            }
+          </ul>
+        </div>
+      }
+      @if (data.unchecked.length > 0) {
+        <h3 id="shadowing-unchecked-head">{{ uncheckedHead() }}</h3>
+        <p class="hint" i18n="@@shadowing.unchecked">A remote repository could not be asked whether it serves these; they may be replaced as well.</p>
+        <div class="names" [class.both]="both()" role="region" tabindex="0" aria-labelledby="shadowing-unchecked-head" data-testid="shadowing-unchecked">
+          <ul>
+            @for (name of data.unchecked; track name) {
+              <li translate="no">{{ name }}</li>
+            }
+          </ul>
+        </div>
+      }
+      <p class="hint" i18n="@@shadowing.hint">The audit log records each name.</p>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@confirm.cancel">Cancel</button>
+      <button class="btn btn-confirm" type="button" data-testid="shadowing-confirm" (click)="confirm()" i18n="@@shadowing.confirm">
+        Save and replace
+      </button>
+    </div>
+  `,
+  styles: `
+    .dialog-body p {
+      margin-block: 0 var(--quader-space-2);
+    }
+    h3 {
+      margin-block: var(--quader-space-3) var(--quader-space-1);
+      font-size: var(--quader-text-size);
+      font-weight: var(--quader-heading-weight);
+    }
+    .names {
+      max-block-size: min(16rem, 40vh);
+      overflow-y: auto;
+      border: 1px solid var(--quader-border);
+      border-radius: var(--quader-control-radius);
+      overflow-wrap: anywhere;
+    }
+    .names.both {
+      max-block-size: min(10rem, 18vh);
+    }
+    .names ul {
+      margin: 0;
+      padding: var(--quader-space-1) var(--quader-space-3);
+      list-style: none;
+    }
+    .names li {
+      padding-block: 2px;
+    }
+    .dialog-body .hint {
+      margin-block-start: var(--quader-space-2);
+    }
+    .dialog-body .names + .hint {
+      margin-block-start: var(--quader-space-3);
+    }
+    .changed {
+      font-weight: var(--quader-heading-weight);
+    }
+  `,
+})
+export class ShadowingDialog {
+  protected readonly data = inject<ShadowingData>(DIALOG_DATA);
+  private readonly ref = inject<DialogRef<true, ShadowingDialog>>(DialogRef);
+
+  protected readonly both = computed(() => this.data.shadowed.length > 0 && this.data.unchecked.length > 0);
+
+  protected readonly shadowedHead = computed(() => {
+    const n = this.data.shadowed.length;
+    return n === 1
+      ? $localize`:@@shadowing.shadowed-one:1 name replaced`
+      : $localize`:@@shadowing.shadowed-many:${groupedCount(n)}:count: names replaced`;
+  });
+
+  protected readonly uncheckedHead = computed(() => {
+    const n = this.data.unchecked.length;
+    return n === 1
+      ? $localize`:@@shadowing.unchecked-one:1 name not checked`
+      : $localize`:@@shadowing.unchecked-many:${groupedCount(n)}:count: names not checked`;
+  });
+
+  protected confirm(): void {
+    this.ref.close(true);
+  }
+}
+
+/**
+ * Runs a configuration write; a refusal `shadowing_unconfirmed` opens the dialog and, confirmed, runs the write again with the
+ * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where the names changed by then, the server refuses again and the dialog
+ * opens again with the new names. Every other failure is thrown as it came.
+ */
+@Injectable({ providedIn: 'root' })
+export class ShadowingConfirm {
+  private readonly dialog = inject(QuaderDialog);
+
+  /** The write's result, or null when the dialog was cancelled. */
+  async run<T>(write: (confirmation: string | null) => Promise<T>): Promise<T | null> {
+    let confirmation: string | null = null;
+    for (;;) {
+      try {
+        return await write(confirmation);
+      } catch (e) {
+        const data = shadowingOf(asApiError(e));
+        if (!data) throw e;
+        const shown = { ...data, changed: confirmation !== null };
+        const ref = this.dialog.open<ShadowingDialog, ShadowingData, true>(ShadowingDialog, { data: shown, width: '36rem' });
+        if (!(await firstValueFrom(ref.closed))) return null;
+        confirmation = data.confirmation;
+      }
+    }
+  }
+}

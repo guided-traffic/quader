@@ -653,6 +653,9 @@ const (
 const (
 	CodeShadowsRemotePackage   = "shadows_remote_package"
 	CodeShadowCheckUnavailable = "shadow_check_unavailable"
+	// CodeShadowingUnconfirmed is the answer of a configuration change that would put local packages in front of what served
+	// them in a virtual repository, sent without the confirmation of that set (R-REPO-048, Q-REPO-502).
+	CodeShadowingUnconfirmed = "shadowing_unconfirmed"
 )
 
 // <<< M2 virtual
@@ -1180,6 +1183,7 @@ var registry = []CodeInfo{
 	// >>> M2 virtual
 	{CodeShadowsRemotePackage, Forbidden, "Shadows a remote package", "The first publish of this package name into a local repository would replace, for the clients of the virtual repositories that contain it, a package that a remote repository serves. A holder of manage on the package decides that; otherwise a holder of manage claims the name on the repository first (R-REPO-048). Nothing was stored."},
 	{CodeShadowCheckUnavailable, Unavailable, "Shadowing check unavailable", "Whether a remote repository serves this package name could not be determined, for example because its upstream is unreachable or its circuit is open, and the caller does not hold manage. Retry after the Retry-After period; nothing was stored."},
+	{CodeShadowingUnconfirmed, Conflict, "Shadowing not confirmed", "The configuration change would let local packages replace, in a virtual repository, packages that a remote member serves or that another repository's claim decided; shadowed lists them and unchecked the names whose remote members could not be asked. Nothing was stored. Send the same change again with confirmShadowing set to the answer's confirmation, which covers exactly these names, to make it; each name is then audited."},
 	// <<< M2 virtual
 	// >>> M2 npm
 	{CodeNPMInvalidName, Invalid, "Invalid npm package name", "The package name breaks the rules of R-NPM-002: an empty, \".\" or \"..\" segment, a control character, a percent sign left after decoding, more than one \"/\", or, for a name being published, npm's rules for new names or a look-alike of an existing name."},

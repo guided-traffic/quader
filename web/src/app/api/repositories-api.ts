@@ -114,13 +114,18 @@ export abstract class RepositoriesApi {
   abstract listAll(): Promise<readonly RepositorySummary[]>;
   /** `ref` is the qualified name `<project>/<key>`; so it is in every method below. */
   abstract get(ref: string): Promise<Versioned<Repository | RepositoryConsumerView>>;
-  /** `POST /api/v1/projects/{project}/repositories`: the repository is created in the project (R-REPO-001). */
-  abstract create(project: string, doc: Repository, idempotencyKey: string): Promise<Versioned<Repository>>;
-  /** JSON merge patch with the loaded ETag. */
+  /**
+   * `POST /api/v1/projects/{project}/repositories`: the repository is created in the project (R-REPO-001). `confirmShadowing`
+   * is the `confirmation` of a refusal `shadowing_unconfirmed`: it confirms exactly the names that refusal listed (R-REPO-048,
+   * Q-REPO-502).
+   */
+  abstract create(project: string, doc: Repository, idempotencyKey: string, confirmShadowing?: string | null): Promise<Versioned<Repository>>;
+  /** JSON merge patch with the loaded ETag; `confirmShadowing` as for `create`. */
   abstract patch(
     ref: string,
     patch: Readonly<Record<string, unknown>>,
     etag: string,
+    confirmShadowing?: string | null,
   ): Promise<Versioned<Repository>>;
   /** `detach` also removes the repository from the virtual repositories that include it. */
   abstract delete(ref: string, idempotencyKey: string, detach?: boolean): Promise<DeleteOutcome>;
@@ -178,11 +183,11 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     return { value: r.body, etag: r.etag ?? '' };
   }
 
-  async create(project: string, doc: Repository, idempotencyKey: string): Promise<Versioned<Repository>> {
+  async create(project: string, doc: Repository, idempotencyKey: string, confirmShadowing: string | null = null): Promise<Versioned<Repository>> {
     const r = await this.client.post<Repository>(
       `/api/v1/projects/${seg(project)}/repositories`,
       doc,
-      { idempotencyKey },
+      { idempotencyKey, params: confirmShadowing ? { confirmShadowing } : undefined },
     );
     return { value: r.body, etag: r.etag ?? '' };
   }
@@ -200,8 +205,9 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     ref: string,
     patch: Readonly<Record<string, unknown>>,
     etag: string,
+    confirmShadowing: string | null = null,
   ): Promise<Versioned<Repository>> {
-    const r = await this.client.patch<Repository>(repositoryUrl(ref), patch, etag);
+    const r = await this.client.patch<Repository>(repositoryUrl(ref), patch, etag, confirmShadowing ? { confirmShadowing } : undefined);
     return { value: r.body, etag: r.etag ?? '' };
   }
 

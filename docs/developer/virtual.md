@@ -259,6 +259,7 @@ what it needs of its neighbours it declares as interfaces ([Q-REPO-111](../spec/
 | [metadata.go](../../internal/virtual/metadata.go) | `Metadata`: strategy, cache lookup and validation, `build` (one goroutine per member), `mergeFingerprint`, `firstMatch` |
 | [mcache.go](../../internal/virtual/mcache.go) | the registered cache `merged_metadata`: key, entry, `weigh`, `onMergedChange`, the payload of `metadata_changed` |
 | [shadow.go](../../internal/virtual/shadow.go) | `ShadowCheck`, `ShadowOutcome` and its error |
+| [shadow_config.go](../../internal/virtual/shadow_config.go) | `ShadowAnswers`: the questions of a configuration change and their bounds |
 | [explain.go](../../internal/virtual/explain.go) | `Explain` and the `Explanation` of the API; a member of `upstream` as `upstream/<key>`, named to every caller, a placeholder with `upstreamState` |
 | [metrics.go](../../internal/virtual/metrics.go) | `quader_virtual_resolutions_total`, `quader_shadow_checks_total` |
 | [virtualtest](../../internal/virtual/virtualtest/) | the fakes and fixtures: repositories with members, `Rows` (package rows), `Merger` (a test format), `Remote` (a programmable remote engine), `Artifacts` (tiers), `Router`, `NewDecider` (the real decision point over a few grants) |
@@ -391,6 +392,15 @@ with the pairs in `Shadowed` for the audit event of the commit transaction. The 
 `shadow_check_unavailable`). A format calls `Host.Resolver().ShadowCheck(ctx, rq, name)` for a first version of a name and answers `Refusal` when
 `Proceed` is false.
 
+**A configuration change** (Q-REPO-502) runs the same question from the other side. `repository.Service` compares, in the write's
+transaction, the routing before and after the write (`shadowCandidates` of [repository/shadowing.go](../../internal/repository/shadowing.go):
+every held name of each local member of the virtual repositories the write can move). Questions to remote members roll the transaction
+back (`shadowAsk`); `WithShadowing` asks the bound `ShadowGuard`, the engine's `ShadowAnswers` ([shadow_config.go](../../internal/virtual/shadow_config.go):
+stored state first, at most `ConfigShadowProbes` probes), outside every transaction and runs the write again. A change
+that shadows answers 409 `shadowing_unconfirmed` with every name and `shadowToken` of them, unless `Caller.ConfirmShadowing` is that
+token: a confirmation covers exactly the names it was given for. The engine is wired after the repository area,
+so `wireVirtualEngine` binds it (`BindShadowGuard`); `Options.Documents` names a format's package document (`formathost.ShadowDocuments`).
+
 ### The explanation API
 
 `Explain` is `Plan` for every member of the list, then `decide` for each: the reasons of the route, `hit`/`miss` for a local member
@@ -464,11 +474,12 @@ The management API already takes the engine (`Options.Resolution`, set in `start
 | [artifact_test.go](../../internal/virtual/artifact_test.go) | R-REPO-019 tiers, header, 404 and 502, step 1 to 5, R-AUTHZ-009 rules 3 and 5 to 8 with the real decision point (rules 2 and 4 are in the next row) |
 | [metadata_test.go](../../internal/virtual/metadata_test.go) | R-REPO-020 (different readable members, shared entries, the rev_seq check without any signal, partial merges, the fingerprint of D-7, expiry, early eviction, the areas), R-ARCH-015 across two engines |
 | [shadow_test.go](../../internal/virtual/shadow_test.go) | R-REPO-048: every outcome row, one probe per remote repository, no negative entry, concurrent probes |
+| [shadow_config_test.go](../../internal/virtual/shadow_config_test.go) | R-REPO-048 of a configuration change: stored state answers without a probe, the bound of the probes, unchecked beyond it |
 | [explain_test.go](../../internal/virtual/explain_test.go) | R-REPO-019 decisions, hidden members, `decidedBy` |
 | [upstream_test.go](../../internal/virtual/upstream_test.go) | R-AUTHZ-041's seven rows through the engine with the real decision point (a CI token, a service account's token, a user flagged external), and R-REPO-072: the sentence per state in a merge and in the tiers, none where the member's patterns keep the name away or on an endpoint with exposure rules, several placeholders, the explanation; under 1 s |
 | [exposure_test.go](../../internal/virtual/exposure_test.go) | R-EP-018: a member's failure of an artifact and of a document names only the addressed repository on an endpoint with rules and keeps code and `Retry-After`, a missing item is the one 404, the member stays visible elsewhere; R-EP-019: the members skipped on an endpoint without cache fill are counted, a subject's missing populate right is not |
 | [virtual_test.go (formathost)](../../internal/formathost/virtual_test.go) | the bridge: caller, descriptor, tiers on a request of the member, merger, deploy target, shadow outcome |
 | [resolution_api_test.go](../../internal/api/v1/resolution_api_test.go) | the operation: declared permission, descriptor, 400, 404, 503, answers validated against the document |
-| [virtual_test.go (integration)](../../test/integration/virtual/virtual_test.go) | three replicas on PostgreSQL without Valkey: publish on A visible on B and C at once (50 iterations), claims reaching the merged entries, the explanation against the real routing, the shadowing check against the real exposure set and with no transaction open while a probe runs |
+| [virtual_test.go (integration)](../../test/integration/virtual/virtual_test.go) | three replicas on PostgreSQL without Valkey: publish on A visible on B and C at once (50 iterations), claims reaching the merged entries, the explanation against the real routing, the shadowing check against the real exposure set and with no transaction open while a probe runs; [shadowing_config_test.go](../../test/integration/virtual/shadowing_config_test.go): each trigger of a configuration change, the refusal, the confirmation and its events |
 
 **Bind a format to the engine.** Implement `VirtualAdapter` as above, list `Virtual` in the descriptor's classes, and run check 5 of the conformance kit ([formattest](../../internal/formats/formattest/), the per-version source rule). The kit does not test `Restricted` yet: add a merge case with a restricted part in the format's own tests. Add nothing to `internal/virtual`.

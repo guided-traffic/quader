@@ -100,8 +100,11 @@ type Remote struct {
 	cached map[string]map[string]bool // repo key -> artifact path
 	states map[string]virtual.EntryState
 	probes map[string]virtual.ProbeResult
-	ids    map[int64]string
-	calls  []string
+	// pathStates and pathProbes answer for one path of a repository (docKey), before what a repository answers for every path.
+	pathStates map[string]virtual.EntryState
+	pathProbes map[string]virtual.ProbeResult
+	ids        map[int64]string
+	calls      []string
 	// OnProbe runs at the start of every probe; the shadowing tests use it to look at what is open.
 	OnProbe func(rc virtual.RemoteCall)
 	// OnMetadata runs at the start of every Metadata call; a test that stands for a format's code panicking on an upstream's
@@ -129,7 +132,8 @@ var _ virtual.Remotes = (*Remote)(nil)
 func NewRemote() *Remote {
 	return &Remote{
 		docs: map[string]*doc{}, cached: map[string]map[string]bool{}, states: map[string]virtual.EntryState{},
-		probes: map[string]virtual.ProbeResult{}, ids: map[int64]string{}, MetadataErr: map[string]error{}, ProbeErr: map[string]error{}, StateErr: map[string]error{},
+		probes: map[string]virtual.ProbeResult{}, pathStates: map[string]virtual.EntryState{}, pathProbes: map[string]virtual.ProbeResult{},
+		ids: map[int64]string{}, MetadataErr: map[string]error{}, ProbeErr: map[string]error{}, StateErr: map[string]error{},
 	}
 }
 
@@ -174,6 +178,20 @@ func (f *Remote) SetState(repo string, st virtual.EntryState) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.states[repo] = st
+}
+
+// SetPathState sets what EntryState answers for one path of a repository.
+func (f *Remote) SetPathState(repo, path string, st virtual.EntryState) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pathStates[docKey(repo, path)] = st
+}
+
+// SetPathProbe sets what a probe of one path of a repository answers.
+func (f *Remote) SetPathProbe(repo, path string, r virtual.ProbeResult) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pathProbes[docKey(repo, path)] = r
 }
 
 // SetProbe sets what a probe of a repository answers.
@@ -260,6 +278,9 @@ func (f *Remote) EntryState(_ context.Context, id int64, path string) (virtual.E
 	if err := f.StateErr[key]; err != nil {
 		return virtual.EntryState{}, err
 	}
+	if st, ok := f.pathStates[docKey(key, path)]; ok {
+		return st, nil
+	}
 	return f.states[key], nil
 }
 
@@ -273,6 +294,9 @@ func (f *Remote) Probe(_ context.Context, rc virtual.RemoteCall) (virtual.ProbeR
 	f.inflight++
 	f.MaxInflight = max(f.MaxInflight, f.inflight)
 	res, delay, perr := f.probes[rc.Remote.Name.Key], f.ProbeDelay, f.ProbeErr[rc.Remote.Name.Key]
+	if pr, ok := f.pathProbes[docKey(rc.Remote.Name.Key, rc.Path)]; ok {
+		res = pr
+	}
 	f.mu.Unlock()
 	if delay > 0 {
 		time.Sleep(delay)

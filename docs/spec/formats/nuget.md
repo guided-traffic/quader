@@ -2984,7 +2984,7 @@ Acceptance criteria:
   (R-REPO-048). Client setup recommends one virtual source with `<clear />` (R-NUGET-026). The
   remaining exposure is tracked where the mechanism lives: IDs that no claim in effect and no pin
   rule covers, `members` claims that do not protect virtual repositories without the claiming
-  repository (H-9), and deliberate or configuration-driven shadowing (H-10), in
+  repository (H-9), and deliberate shadowing, by a publish or a confirmed configuration change (H-10), in
   [repositories-and-proxy.md](../repositories-and-proxy.md); prefixes without an owner in
   [authorization.md](../authorization.md) (H-21).
 - **Search terms leave the network.** With `forwardSearch` on, search terms typed by users go to

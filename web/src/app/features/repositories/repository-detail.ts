@@ -68,6 +68,7 @@ import { SettingSchema, errorTarget, settingNodes } from './settings-schema';
 import { upstreamDefaultsOf } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
+import { ShadowingConfirm } from './shadowing-dialog';
 import { RepositoryServiceAccounts } from '../service-accounts/repository-service-accounts';
 import { RepositoryLimitsSection } from '../limits/repository-limits-section';
 import { UpstreamApi, UpstreamRepository } from '../../api/upstream-api';
@@ -631,7 +632,9 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   private async send(section: SettingsSection, patch: JsonObject, etag: string): Promise<void> {
-    const saved = await this.api.patch(this.ref(), patch, etag);
+    // A change that lets local packages replace what serves them in a virtual repository asks first (R-REPO-048, Q-REPO-502).
+    const saved = await this.shadowing.run((confirm) => this.api.patch(this.ref(), patch, etag, confirm));
+    if (!saved) return;
     this.takeStored(saved.value, saved.etag, section);
     this.warnings.set((saved.value.warnings ?? []).map((w) => repositoryWarningText(w)));
     this.notifier.status($localize`:@@repo.edit.saved:Repository saved.`);
@@ -978,6 +981,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
   // <<< T-24 delivery
 
+  private readonly shadowing = inject(ShadowingConfirm);
   protected readonly membersSaving = signal(false);
   protected readonly membersFailure = signal<ApiError | null>(null);
 
@@ -990,11 +994,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
     this.membersSaving.set(true);
     this.membersFailure.set(null);
     try {
-      const saved = await this.api.patch(
-        this.ref(),
-        { virtual: { members: [...change.members], deployTarget: change.deployTarget } },
-        this.etag,
+      // Members that let a local package replace what a remote member or a claim serves ask first (R-REPO-048, Q-REPO-502).
+      const saved = await this.shadowing.run((confirm) =>
+        this.api.patch(this.ref(), { virtual: { members: [...change.members], deployTarget: change.deployTarget } }, this.etag, confirm),
       );
+      if (!saved) return;
       this.takeStored(saved.value, saved.etag);
       // A member that is not switched on is accepted with the warning `member_inactive` (R-REPO-071), said in words (R-UI-189).
       this.warnings.set(
@@ -1134,7 +1138,9 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   private async sendDisabled(disabled: boolean, etag: string): Promise<void> {
-    const saved = await this.api.patch(this.ref(), { disabled }, etag);
+    // Switching a member on again can let local packages replace what serves them in a virtual repository (R-REPO-048, Q-REPO-502).
+    const saved = await this.shadowing.run((confirm) => this.api.patch(this.ref(), { disabled }, etag, confirm));
+    if (!saved) return;
     this.takeStored(saved.value, saved.etag);
     this.notifier.status(
       disabled

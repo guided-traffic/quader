@@ -166,6 +166,8 @@ type Service struct {
 	// accounts and readFile are Options.UpstreamAccounts and Options.ReadFile.
 	accounts ConfiguredAccounts
 	readFile func(string) ([]byte, error)
+	// guard answers the shadowing check of a configuration change (BindShadowGuard).
+	guard atomic.Pointer[ShadowGuard]
 }
 
 // NewService creates the service.
@@ -222,6 +224,13 @@ type Caller struct {
 	// (Q-AUTHZ-283): it may choose a level the installation restricts (R-AUTHZ-037). Everyone else keeps and lowers such a
 	// level but does not choose it anew.
 	MayChooseRestricted bool
+	// ConfirmShadowing is the request's confirmation of the shadowing a configuration change makes (confirmShadowing, R-REPO-048,
+	// Q-REPO-502): the token of the refusal shadowing_unconfirmed whose names the caller was shown. A change whose set differs
+	// from the one the token confirms answers 409 again with the new set; nothing is stored.
+	ConfirmShadowing string
+
+	// shadow are the guard's answers that the next run of the write decides with (Service.WithShadowing).
+	shadow map[ShadowKey]ShadowAnswer
 
 	// product is set by this package for a write of the product itself in the project upstream: the reconcile and the
 	// operations of R-REPO-073 (upstream_ops.go). The refusals of R-REPO-069 hold for every other write.
@@ -283,10 +292,12 @@ func stale(current int64) error { return errs.Stale("The repository", current) }
 // repository being deleted, answers 409 already_exists.
 func (s *Service) Create(ctx context.Context, c Caller, project string, body []byte) (Stored, error) {
 	var out Stored
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
-		var err error
-		out, err = s.CreateTx(ctx, tx, c, project, body)
-		return err
+	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		return s.run.InTx(ctx, func(tx meta.Tx) error {
+			var err error
+			out, err = s.CreateTx(ctx, tx, c, project, body)
+			return err
+		})
 	})
 	if err != nil {
 		return Stored{}, err
@@ -384,6 +395,10 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		if _, _, err := writeVirtual(ctx, qs, rows[0].ID, rel, nil); err != nil {
 			return Stored{}, err
 		}
+		// A new virtual repository puts its local members in front of its remote members (R-REPO-048, Q-REPO-502).
+		if err := s.shadowAfter(ctx, tx, qs, c, createBaseline(c, d.Class, rel), rows[0].ID); err != nil {
+			return Stored{}, err
+		}
 	}
 	// <<< M2 virtual
 	if err := s.createBastions(ctx, tx, qs, c, rows[0], project, d.Bastions); err != nil {
@@ -474,10 +489,12 @@ func (s *Service) update(ctx context.Context, c Caller, name qname.Repo, pre Pre
 	build func(cur Document) (Document, error),
 ) (Stored, error) {
 	var out Stored
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
-		var err error
-		out, err = s.updateTx(ctx, tx, c, name, pre, build)
-		return err
+	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		return s.run.InTx(ctx, func(tx meta.Tx) error {
+			var err error
+			out, err = s.updateTx(ctx, tx, c, name, pre, build)
+			return err
+		})
 	})
 	if err != nil {
 		return Stored{}, err
@@ -533,6 +550,11 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if len(changes) == 0 {
 		return s.stored(ctx, qs, row, name.Project, v.warnings) // nothing to write: same version, no event
 	}
+	// The shadowing check compares the routing before the write with the routing after it (R-REPO-048, Q-REPO-502).
+	shadowBase, err := s.shadowBaseline(ctx, qs, c, before.Class, changes, row.ID)
+	if err != nil {
+		return Stored{}, err
+	}
 	updated, err := qs.UpdateRepositoryConfig(ctx, q.UpdateRepositoryConfigParams{
 		ID: row.ID, Version: row.ConfigVersion, Config: string(newCfg), Actor: c.principalID(),
 		VisibilityArtifacts: nd.Visibility.Artifacts, VisibilityWiki: nd.Visibility.Wiki,
@@ -560,6 +582,9 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		if _, pinsChanged, err = writeVirtual(ctx, qs, row.ID, rel, curRel); err != nil {
 			return Stored{}, err
 		}
+	}
+	if err := s.shadowAfter(ctx, tx, qs, c, shadowBase, row.ID); err != nil {
+		return Stored{}, err
 	}
 	// <<< M2 virtual
 	out, err := s.stored(ctx, qs, updated[0], name.Project, v.warnings)

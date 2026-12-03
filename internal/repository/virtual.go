@@ -296,21 +296,30 @@ func readSnapshot(ctx context.Context, run meta.Runner) (snapshotRows, error) {
 		if err != nil {
 			return err
 		}
-		if out.rows, err = qs.ListRepositories(ctx); err != nil {
-			return err
-		}
-		if out.projects, err = projectKeys(ctx, qs); err != nil {
-			return err
-		}
-		if out.upstream, err = upstreamFactsByID(ctx, qs); err != nil {
-			return err
-		}
-		if out.rules, err = rulesByRepository(ctx, qs); err != nil {
-			return err
-		}
-		out.rels, err = loadVirtualRels(ctx, qs, virtualIDs(out.rows))
+		out, err = readSnapshotRows(ctx, qs)
 		return err
 	})
+	return out, err
+}
+
+// readSnapshotRows reads the rows of a snapshot through qs: in a transaction of their own (readSnapshot), or in the
+// transaction of a configuration write, which sees the write (the shadowing check of a configuration change, R-REPO-048).
+func readSnapshotRows(ctx context.Context, qs *q.Queries) (snapshotRows, error) {
+	var out snapshotRows
+	var err error
+	if out.rows, err = qs.ListRepositories(ctx); err != nil {
+		return out, err
+	}
+	if out.projects, err = projectKeys(ctx, qs); err != nil {
+		return out, err
+	}
+	if out.upstream, err = upstreamFactsByID(ctx, qs); err != nil {
+		return out, err
+	}
+	if out.rules, err = rulesByRepository(ctx, qs); err != nil {
+		return out, err
+	}
+	out.rels, err = loadVirtualRels(ctx, qs, virtualIDs(out.rows))
 	return out, err
 }
 

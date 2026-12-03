@@ -140,6 +140,36 @@ func (q *Queries) ListClaimsOfRepositories(ctx context.Context, repoIds []int64)
 	return items, nil
 }
 
+const listHeldPackageNames = `-- name: ListHeldPackageNames :many
+SELECT p.name
+  FROM packages p
+ WHERE p.repo_id = $1::bigint
+   AND EXISTS (SELECT 1 FROM package_versions pv WHERE pv.package_id = p.id AND pv.trashed_at IS NULL)
+ ORDER BY p.name COLLATE "C"
+`
+
+// The names of the packages of a repository that hold a live version, in byte order: what a local member would serve once a
+// configuration change puts it in front of a remote member or a claim in a virtual repository (R-REPO-048, Q-REPO-502).
+func (q *Queries) ListHeldPackageNames(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, listHeldPackageNames, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNamespaceClaims = `-- name: ListNamespaceClaims :many
 
 SELECT c.repo_id, r.format, c.pattern, c.source, c.scope

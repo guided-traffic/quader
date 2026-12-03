@@ -5,6 +5,7 @@ import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeDeliveryRulesApi } from '../../api/testing/fakes-upstream-catalogue';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { DeliveryModeData, DeliveryModeDialog } from './delivery-mode-dialog';
+import { ShadowingDialog } from './shadowing-dialog';
 import { FilesApi } from '../../api/files-api';
 import { ApiError } from '../../api/problem';
 import { RemoteDownloadsApi } from '../../api/remote-downloads-api';
@@ -287,6 +288,29 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
         width: '36rem',
         data: { repository: 'platform-engineering/npmjs-remote', to: 'onlyAllowed' },
         setup: (get) => failAlways(get(DeliveryRulesApi), 'summary', serverFailure()),
+      }),
+    );
+  });
+
+  it('A configuration change that shadows: every name of both kinds in boxes of their own, long names (R-REPO-048)', async () => {
+    const long = (i: number) => `@platform-engineering/kubernetes-infrastructure-operators-${i}`;
+    await expectState('shadowing-dialog', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: {
+          shadowed: Array.from({ length: 3412 }, (_, i) => long(i)),
+          unchecked: Array.from({ length: 9 }, (_, i) => long(5000 + i)),
+          confirmation: 'a'.repeat(64),
+        },
+      }),
+    );
+  });
+
+  it('A configuration change that shadows, asked again after its names changed: one list (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-changed', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: { shadowed: Array.from({ length: 86 }, (_, i) => `@acme/widget-${i}`), unchecked: [], confirmation: 'b'.repeat(64), changed: true },
       }),
     );
   });

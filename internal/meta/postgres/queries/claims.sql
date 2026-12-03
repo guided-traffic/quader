@@ -56,6 +56,15 @@ ON CONFLICT (repo_id, pattern) DO UPDATE
 -- repository's claim be in effect together with its own (R-REPO-023).
 SELECT EXISTS (SELECT 1 FROM virtual_members WHERE member_id = sqlc.arg(repo_id)::bigint) AS is_member;
 
+-- name: ListHeldPackageNames :many
+-- The names of the packages of a repository that hold a live version, in byte order: what a local member would serve once a
+-- configuration change puts it in front of a remote member or a claim in a virtual repository (R-REPO-048, Q-REPO-502).
+SELECT p.name
+  FROM packages p
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint
+   AND EXISTS (SELECT 1 FROM package_versions pv WHERE pv.package_id = p.id AND pv.trashed_at IS NULL)
+ ORDER BY p.name COLLATE "C";
+
 -- name: LockRepositoryForAutoClaim :one
 -- The row lock of the claim count: two auto claims of one repository decide one after the
 -- other, so the repository cannot pass MaxClaims. FOR NO KEY UPDATE conflicts with itself and

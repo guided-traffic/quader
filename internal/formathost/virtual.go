@@ -473,3 +473,22 @@ func (l virtualLocals) HoldsVersion(ctx context.Context, m repository.Repository
 	vs, _, err := l.pkgs.Versions(ctx, id, name)
 	return len(vs) > 0, err
 }
+
+// ShadowDocuments is the Documents of the virtual engine (virtual.Options) for the shadowing check of a configuration change
+// (R-REPO-048, Q-REPO-502), the same decision ShadowCheck makes for a publish: the format's package document of a name, or "" for a
+// format whose remote members answer by a name server; ok is false for a format with neither. find is nil for formats.Lookup.
+func ShadowDocuments(find func(id string) (formats.Format, bool)) func(format, name string) (string, bool) {
+	if find == nil {
+		find = formats.Lookup
+	}
+	return func(format, name string) (string, bool) {
+		f, ok := find(format)
+		if !ok {
+			return "", false
+		}
+		if doc, has := f.PackageDocumentPath(name); has {
+			return doc.Path, true
+		}
+		return "", formats.RemoteCapabilities(formats.ID(format)).Names != nil
+	}
+}

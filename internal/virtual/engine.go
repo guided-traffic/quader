@@ -39,6 +39,10 @@ type Options struct {
 	// Names answers the shadowing check for a format without a package document (R-REPO-048, Q-REPO-270); nil makes the check
 	// undetermined for such a format.
 	Names NameServers
+	// Documents names the package document of a name for the shadowing check of a configuration change (R-REPO-048,
+	// Q-REPO-502): its canonical path, or "" for a format whose remote members are asked by Names; ok is false for a format with
+	// neither, whose names shadow nothing. Nil leaves every remote member of such a check unchecked.
+	Documents func(format, name string) (path string, ok bool)
 	// Caches registers the merged-metadata cache (CacheMerged); nil keeps none.
 	Caches *cache.Registry
 	// CacheBytes is proxy.merged_metadata_cache_bytes; 0 turns the cache off.

@@ -237,20 +237,31 @@ func (r *SnapshotReader) load(ctx context.Context) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	s, repos := buildSnapshot(sr, r.cat, r.log)
+	if r.onLoad != nil {
+		created := slices.Clone(repos)
+		sort.Slice(created, func(i, j int) bool { return created[i].rid < created[j].rid })
+		r.onLoad(created)
+	}
+	return s, nil
+}
+
+// buildSnapshot builds a snapshot from its rows; it returns the repositories in the order of the rows as well.
+func buildSnapshot(sr snapshotRows, cat *catalog.Registry, log *slog.Logger) (*snapshot, []Repository) {
 	rows := sr.rows
 	repos := make([]Repository, 0, len(rows))
 	for _, row := range rows {
-		repo, err := toRepository(row, sr.projects[row.ProjectID.String()], r.cat)
+		repo, err := toRepository(row, sr.projects[row.ProjectID.String()], cat)
 		if err == nil {
-			err = withRules(&repo, sr.rules[row.ID], r.cat)
+			err = withRules(&repo, sr.rules[row.ID], cat)
 		}
 		if err != nil {
-			r.log.Error("repository: stored configuration does not load; the repository is disabled", "name", repo.Name.String(), "error", err)
+			log.Error("repository: stored configuration does not load; the repository is disabled", "name", repo.Name.String(), "error", err)
 		}
 		withUpstream(&repo, sr.upstream)
 		repos = append(repos, repo)
 	}
-	linkVirtual(repos, sr.rels, r.cat, r.log)
+	linkVirtual(repos, sr.rels, cat, log)
 	s := &snapshot{
 		byName: make(map[qname.Repo]Repository, len(rows)), list: make([]Repository, 0, len(rows)),
 		keys: make(map[int64]qname.Repo, len(rows)), containing: map[int64][]Repository{},
@@ -272,12 +283,7 @@ func (r *SnapshotReader) load(ctx context.Context) (*snapshot, error) {
 		}
 		return a.Key < b.Key
 	})
-	if r.onLoad != nil {
-		created := slices.Clone(repos)
-		sort.Slice(created, func(i, j int) bool { return created[i].rid < created[j].rid })
-		r.onLoad(created)
-	}
-	return s, nil
+	return s, repos
 }
 
 var errPresent = errors.New("repository: the key exists")

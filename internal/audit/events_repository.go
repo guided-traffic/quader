@@ -145,18 +145,24 @@ func init() {
 
 // >>> M2 npm
 
-// EventRepositoryRemotePackageShadowed is the security event of a first publish of a
-// name that a remote member of a containing virtual repository serves, made on the
-// strength of manage (R-REPO-048). The local repository is the event's repository,
-// package the name, exposure the pairs (virtual, remote) that serve it.
+// EventRepositoryRemotePackageShadowed is the security event of a name that a local repository
+// serves in front of what served it in a virtual repository (R-REPO-048): a first publish made on
+// the strength of manage, or a configuration change the caller confirmed (Q-REPO-502). The local
+// repository is the event's repository, package the name, exposure the pairs (virtual, remote)
+// that serve it. A configuration change adds change (the repository whose configuration changed),
+// unchecked (the pairs whose remote member could not be asked) and claimedBy (the pairs (virtual,
+// repository) whose claim the local repository's own claim outranks).
 const EventRepositoryRemotePackageShadowed = "repository.remote_package_shadowed"
 
 func init() {
+	pairs := func(other string) string {
+		return `{"type":"array","maxItems":1000,"items":{"type":"object","properties":{` +
+			`"virtual":{"type":"string"},"` + other + `":{"type":"string"}},"required":["virtual","` + other + `"],"additionalProperties":false}}`
+	}
 	Register(EventType{
 		Name: EventRepositoryRemotePackageShadowed, Category: CategoryRepository, Mode: Transactional,
-		Schema: `{"type":"object","properties":{"package":{"type":"string"},` +
-			`"exposure":{"type":"array","maxItems":1000,"items":{"type":"object","properties":{` +
-			`"virtual":{"type":"string"},"remote":{"type":"string"}},"required":["virtual","remote"],"additionalProperties":false}}},` +
+		Schema: `{"type":"object","properties":{"package":{"type":"string"},"exposure":` + pairs("remote") +
+			`,"change":{"type":"string"},"unchecked":` + pairs("remote") + `,"claimedBy":` + pairs("repository") + `},` +
 			`"required":["package","exposure"],"additionalProperties":false}`,
 	})
 }

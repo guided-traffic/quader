@@ -1,0 +1,281 @@
+//go:build integration
+
+package virtual
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/virtual"
+	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
+)
+
+// shadowEvents keeps the repository.remote_package_shadowed events the repository service records.
+type shadowEvents struct {
+	audit.Nop
+	mu     sync.Mutex
+	events []map[string]any
+}
+
+func (s *shadowEvents) RecordTx(_ context.Context, _ meta.Tx, ev audit.Event) error {
+	if ev.Type != audit.EventRepositoryRemotePackageShadowed {
+		return nil
+	}
+	var d map[string]any
+	if err := json.Unmarshal(ev.Details, &d); err != nil {
+		return err
+	}
+	d["repository"] = ev.Repository
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.events = append(s.events, d)
+	return nil
+}
+
+func (s *shadowEvents) take() []map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.events
+	s.events = nil
+	return out
+}
+
+// patchDoc changes a repository's stored document with fn, with the confirmation token of a refusal or none.
+func (r *replica) patchDoc(key, token string, fn func(doc map[string]any)) error {
+	r.t.Helper()
+	c := caller
+	c.ConfirmShadowing = token
+	_, err := r.svc.Patch(context.Background(), c, qr(key), repository.MatchAny(), func(cur []byte) ([]byte, error) {
+		var doc map[string]any
+		if err := json.Unmarshal(cur, &doc); err != nil {
+			return nil, err
+		}
+		fn(doc)
+		return json.Marshal(doc)
+	})
+	return err
+}
+
+// confirmPatch sends the change, reads the confirmation of its refusal and sends it again with it.
+func (r *replica) confirmPatch(key string, fn func(doc map[string]any)) error {
+	r.t.Helper()
+	err := r.patchDoc(key, "", fn)
+	e, ok := errs.As(err)
+	if !ok || e.Code != errs.CodeShadowingUnconfirmed {
+		return err
+	}
+	return r.patchDoc(key, e.Extensions["confirmation"].(string), fn)
+}
+
+func setMembers(members ...string) func(map[string]any) {
+	return func(doc map[string]any) { doc["virtual"].(map[string]any)["members"] = members }
+}
+
+// unconfirmed reads the refusal shadowing_unconfirmed: the names it lists as shadowed and as unchecked.
+func unconfirmed(t *testing.T, err error) (shadowed, unchecked []string) {
+	t.Helper()
+	e, ok := errs.As(err)
+	if !ok || e.Code != errs.CodeShadowingUnconfirmed || e.Status() != 409 {
+		t.Fatalf("want 409 shadowing_unconfirmed, got %v", err)
+	}
+	names := func(k string) []string {
+		v, _ := e.Extensions[k].([]string)
+		return v
+	}
+	return names("shadowed"), names("unchecked")
+}
+
+func errToken(t *testing.T, err error) string {
+	t.Helper()
+	e, _ := errs.As(err)
+	token, _ := e.Extensions["confirmation"].(string)
+	if len(token) != 64 {
+		t.Fatalf("no confirmation in %v", err)
+	}
+	return token
+}
+
+func membersOf(t *testing.T, r *replica, key string) []string {
+	t.Helper()
+	st, err := r.svc.Get(context.Background(), qr(key))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.Document.Virtual.Members
+}
+
+// TestR_REPO_048_ConfigurationChangesThatShadowAskFirst is the shadowing check of a configuration change (Q-REPO-502): each
+// trigger of H-10 answers 409 with the names and stores nothing, goes through when the names shown are confirmed, and audits each
+// name; the confirmation of another set confirms nothing. Two or three
+// one-version names per local repository; the remote member is the fake engine.
+func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
+	e := newEnv(t)
+	remote := vt.NewRemote()
+	rec := &shadowEvents{}
+	a := e.newReplica("virt-a", replicaOpts{grants: standardGrants(), remote: remote, recorder: rec})
+	a.create("team-local", "local", `"local":{"autoClaim":false}`)
+	a.create("upstream", "remote", "")
+	remote.Register(a.repo("upstream"))
+	for _, n := range []string{"lodash", "left-pad", "internal-x"} {
+		a.publish("team-local", n, "1.0.0")
+	}
+	// The remote member stores the document of lodash, serves left-pad when asked, and does not know internal-x.
+	remote.SetPathState("upstream", "lodash", virtual.EntryState{Stored: true})
+	remote.SetPathProbe("upstream", "left-pad", virtual.ProbeResult{Outcome: virtual.Served})
+	remote.OnProbe = func(virtual.RemoteCall) {
+		if n := a.runner.open.Load(); n != 0 {
+			t.Errorf("%d transactions were open while a probe of a configuration change ran", n)
+		}
+	}
+	a.create("all", "virtual", `"virtual":{"members":["upstream"]}`)
+
+	t.Run("R-REPO-048 a local repository added to a virtual repository with a remote member asks first and names what it shadows", func(t *testing.T) {
+		probes := remote.Count("probe:")
+		err := a.patchDoc("all", "", setMembers("team-local", "upstream"))
+		shadowed, unchecked := unconfirmed(t, err)
+		if !slices.Equal(shadowed, []string{"left-pad", "lodash"}) || len(unchecked) != 0 {
+			t.Fatalf("shadowed %v unchecked %v", shadowed, unchecked)
+		}
+		// lodash is answered by the stored document; left-pad and internal-x are probed.
+		if got := remote.Count("probe:") - probes; got != 2 {
+			t.Fatalf("%d probes, want 2: %v", got, remote.Calls())
+		}
+		if m := membersOf(t, a, "all"); !slices.Equal(m, []string{"upstream"}) || len(rec.take()) != 0 {
+			t.Fatalf("the refused change stored members %v or audited", m)
+		}
+		// The confirmation covers the names shown: once the upstream serves internal-x as well, it confirms nothing.
+		token := errToken(t, err)
+		remote.SetPathProbe("upstream", "internal-x", virtual.ProbeResult{Outcome: virtual.Served})
+		again := a.patchDoc("all", token, setMembers("team-local", "upstream"))
+		if shadowed, _ := unconfirmed(t, again); !slices.Equal(shadowed, []string{"internal-x", "left-pad", "lodash"}) || errToken(t, again) == token {
+			t.Fatalf("a stale confirmation: shadowed %v", shadowed)
+		}
+		if m := membersOf(t, a, "all"); !slices.Equal(m, []string{"upstream"}) || len(rec.take()) != 0 {
+			t.Fatalf("a stale confirmation stored members %v or audited", m)
+		}
+		remote.SetPathProbe("upstream", "internal-x", virtual.ProbeResult{Outcome: virtual.NotServed})
+		if err := a.confirmPatch("all", setMembers("team-local", "upstream")); err != nil {
+			t.Fatal(err)
+		}
+		evs := rec.take()
+		if len(evs) != 2 || evs[0]["package"] != "left-pad" || evs[1]["package"] != "lodash" || evs[0]["change"] != "it/all" ||
+			evs[0]["repository"] != "it/team-local" {
+			t.Fatalf("events %v", evs)
+		}
+		exp, _ := evs[1]["exposure"].([]any)
+		if len(exp) != 1 || exp[0].(map[string]any)["remote"] != "it/upstream" || exp[0].(map[string]any)["virtual"] != "it/all" {
+			t.Fatalf("exposure %v", evs[1]["exposure"])
+		}
+	})
+
+	t.Run("R-REPO-048 a local repository whose first publishes claimed their names asks too: its claim leaves the remote member out", func(t *testing.T) {
+		a.create("claimed-local", "local", `"local":{"autoClaim":true}`)
+		a.publish("claimed-local", "lodash", "2.0.0")
+		if err := a.db.InTx(context.Background(), func(tx meta.Tx) error {
+			_, err := a.routing.AutoClaim(context.Background(), tx, a.repo("claimed-local"), "lodash", caller)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		a.create("all3", "virtual", `"virtual":{"members":["upstream"]}`)
+		shadowed, _ := unconfirmed(t, a.patchDoc("all3", "", setMembers("claimed-local", "upstream")))
+		if !slices.Equal(shadowed, []string{"lodash"}) {
+			t.Fatalf("shadowed %v", shadowed)
+		}
+	})
+
+	t.Run("R-REPO-048 a change that shadows nothing needs no confirmation", func(t *testing.T) {
+		a.create("plain-local", "local", `"local":{"autoClaim":false}`)
+		a.publish("plain-local", "internal-y", "1.0.0")
+		if err := a.patchDoc("all", "", setMembers("team-local", "plain-local", "upstream")); err != nil {
+			t.Fatalf("a change that shadows nothing was refused: %v", err)
+		}
+	})
+
+	t.Run("R-REPO-048 a remote member added beside a local one, and switched on again, asks first", func(t *testing.T) {
+		a.create("all2", "virtual", `"virtual":{"members":["team-local"]}`)
+		shadowed, _ := unconfirmed(t, a.patchDoc("all2", "", setMembers("team-local", "upstream")))
+		if !slices.Equal(shadowed, []string{"left-pad", "lodash"}) {
+			t.Fatalf("added: shadowed %v", shadowed)
+		}
+		if err := a.confirmPatch("all2", setMembers("team-local", "upstream")); err != nil {
+			t.Fatal(err)
+		}
+		rec.take()
+		// Switching the remote member off asks nothing; switching it on again shadows in both virtual repositories.
+		if err := a.patchDoc("upstream", "", func(d map[string]any) { d["disabled"] = true }); err != nil {
+			t.Fatalf("switching off: %v", err)
+		}
+		shadowed, _ = unconfirmed(t, a.patchDoc("upstream", "", func(d map[string]any) { d["disabled"] = false }))
+		if !slices.Equal(shadowed, []string{"left-pad", "lodash"}) {
+			t.Fatalf("switched on: shadowed %v", shadowed)
+		}
+		if err := a.confirmPatch("upstream", func(d map[string]any) { d["disabled"] = false }); err != nil {
+			t.Fatal(err)
+		}
+		evs := rec.take()
+		if len(evs) != 2 {
+			t.Fatalf("events %v", evs)
+		}
+		if exp, _ := evs[0]["exposure"].([]any); len(exp) != 2 || evs[0]["change"] != "it/upstream" {
+			t.Fatalf("switched on: the event names %v by %v, want both virtual repositories", exp, evs[0]["change"])
+		}
+	})
+
+	t.Run("R-REPO-048 an upstream that cannot be asked leaves the name unchecked, which the change confirms too", func(t *testing.T) {
+		a.create("third-local", "local", `"local":{"autoClaim":false}`)
+		a.publish("third-local", "flaky", "1.0.0")
+		remote.SetPathProbe("upstream", "flaky", virtual.ProbeResult{Outcome: virtual.Undetermined})
+		shadowed, unchecked := unconfirmed(t, a.patchDoc("all2", "", setMembers("team-local", "third-local", "upstream")))
+		if len(shadowed) != 0 || !slices.Equal(unchecked, []string{"flaky"}) {
+			t.Fatalf("shadowed %v unchecked %v", shadowed, unchecked)
+		}
+	})
+
+	t.Run("R-REPO-048 a local repository whose exact claim joins a virtual repository where another repository's prefix claim decided asks first", func(t *testing.T) {
+		a.create("team-acme", "local", `"local":{"autoClaim":false}`)
+		if _, err := a.svc.PutClaims(context.Background(), caller, qr("team-acme"), repository.MatchAny(),
+			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "acme-*"}}}, allowGlobal); err != nil {
+			t.Fatal(err)
+		}
+		a.create("sandbox", "local", `"local":{"autoClaim":true}`)
+		a.publish("sandbox", "acme-util", "1.0.0")
+		// The first publish into a repository in no virtual repository claims the name exactly (R-REPO-023).
+		if err := a.db.InTx(context.Background(), func(tx meta.Tx) error {
+			res, err := a.routing.AutoClaim(context.Background(), tx, a.repo("sandbox"), "acme-util", caller)
+			if err == nil && !res.Created {
+				t.Errorf("auto claim: %v", res)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		a.create("acme-all", "virtual", `"virtual":{"members":["team-acme","upstream"]}`)
+		probes := remote.Count("probe:")
+		shadowed, _ := unconfirmed(t, a.patchDoc("acme-all", "", setMembers("sandbox", "team-acme", "upstream")))
+		if !slices.Equal(shadowed, []string{"acme-util"}) {
+			t.Fatalf("shadowed %v", shadowed)
+		}
+		if remote.Count("probe:") != probes {
+			t.Fatalf("a name a claim decides was probed: %v", remote.Calls())
+		}
+		if err := a.confirmPatch("acme-all", setMembers("sandbox", "team-acme", "upstream")); err != nil {
+			t.Fatal(err)
+		}
+		evs := rec.take()
+		if len(evs) != 1 {
+			t.Fatalf("events %v", evs)
+		}
+		by, _ := evs[0]["claimedBy"].([]any)
+		if len(by) != 1 || by[0].(map[string]any)["repository"] != "it/team-acme" || evs[0]["repository"] != "it/sandbox" {
+			t.Fatalf("claimedBy %v", evs[0])
+		}
+	})
+}
