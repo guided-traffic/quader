@@ -1523,10 +1523,29 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **#36's second preview approved by the owner, 2026-12-03: "#36 freigegeben"** — lands as Q-REPO-502: the dialog lists every name
   in a bounded box per kind with its count; the answer carries every name; the confirmation covers exactly the set shown (a value
   over both lists), and a set changed before saving is asked again with nothing stored.
+- **The owner on the Debian class hint's first preview, 2026-12-03: "Nope, muss differenziert mit Orangem Ausrufezeichen wie dieser
+  Tooltip an Remote und Virtuell seperat stehen"** — the single "?" after "Klasse" goes; the Remote and the Virtual option each get an
+  orange exclamation mark with a tooltip of its own, in the app's existing pattern.
+- **Second preview approved by the owner, 2026-12-03: "Debian · Hinweis bei der Wahl der Klasse freigegeben"** — lands with the
+  manual section "Remote or virtual: who signs, what is listed", D11c (a virtual Debian repository created after the upstream dropped a
+  package lists what its remote member holds; migration 00192) and H-2560 (the recorded paragraph's fields other than size and digests
+  are signed without a digest check).
 - **Finding, 2026-12-03: integration shard a red on the #40/#41 push (run 47125586324, released all the same).**
   `TestR_REPO_051_NpmPublicRegistryFeed` still expects 404 for a package the upstream feed deleted; since D11 the remote keeps serving
   it (200 from the cache). A test left behind by D11, not a product defect; it and any other expectation D11 outdated are corrected
   by the builder of the conncap finding.
+- **Follow-ups decided by the development agent, 2026-12-03.** #14b (under the contract's "every version a document lists can be
+  downloaded"): the cached-only index variant is built for every virtual Debian repository with a remote member, not only where a
+  member's `cacheFillAction` or an endpoint's `cache_fill` asks for it, because callers who never fill exist wherever readers do and
+  reader rules change at runtime; it costs two signatures and a small index per suite. #84b (under D11): a member left out of a partial
+  merge because its upstream document cannot be read still lists what it cached; only when no member holds anything is the first
+  failure the answer. The conncap finding was the test's (net/http marks a connection idle after it writes the answer, so the order is
+  as fine as one scheduling step; Q-ARCH-1081), and the npm feed test is brought to D11.
+- **Finding, 2026-12-03: three more non-gating jobs red on the UI batch's push (run 47133261684, released all the same).** The docs
+  shot `search-open` is stale after the artifact sizes; the e2e journey R-UI-041 looks for the project's "Storage" figure the sizes
+  change moved; `TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped` (shard c, red since #62/#63's push) finds a group's new
+  members in the Bastion feed, which #62 may have meant. One builder takes the three; product or test decided per item against the
+  spec.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
