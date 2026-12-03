@@ -75,6 +75,7 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
   and whoever reads the registry pulls with it. **Test connection** tests the saved or the typed settings.
 - An account goes only to the hosts it was entered for. Saving an address on other hosts asks you to enter the account again or remove
   it; a release that moves the registry removes it, and the row says so.
+- **Details** names the virtual repositories that list the registry and shows the **Size** of its cache, as the list does.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
 Upstream registries." Download limits apply as to every repository ([Download limits](download-limits.md)).

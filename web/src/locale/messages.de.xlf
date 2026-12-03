@@ -31551,7 +31551,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:122,123</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:67,68</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:214</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:215</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -31786,7 +31786,7 @@
     <unit id="repo.detail.created">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:534,535</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:545,546</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:549,550</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -31796,7 +31796,7 @@
     <unit id="repo.detail.updated">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:538,539</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:549,550</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:553,554</note>
       </notes>
       <segment>
         <source>Last changed</source>
@@ -34382,7 +34382,7 @@
     <unit id="upstream.password.stored">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:253,255</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:689</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:690</note>
       </notes>
       <segment>
         <source>A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</source>
@@ -34553,7 +34553,7 @@
     <unit id="upstream.credential-hosts">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:639</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:332</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:333</note>
       </notes>
       <segment>
         <source>The credential is sent to <ph id="0" equiv="hosts" disp="list"/>.</source>
@@ -53877,6 +53877,7 @@
     <unit id="wellknown.col.size">
       <notes>
         <note category="location">src/app/features/upstream/upstream-registries.ts:377</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:525,526</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -54328,7 +54329,7 @@
     <unit id="wellknown.details.narrowing">
       <notes>
         <note category="location">src/app/features/upstream/upstream-registry.html:502,504</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:523,525</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:527,529</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -54349,13 +54350,13 @@
         <note category="location">src/app/features/upstream/upstream-registry.html:517,518</note>
       </notes>
       <segment>
-        <source>Who lists the registry, its settings for teams, its limits and its dates.</source>
-        <target>Wer die Registry aufnimmt, ihre Einstellungen für Teams, ihre Limits und ihre Daten.</target>
+        <source>Who lists the registry, the size of its cache, its settings for teams, its limits and its dates.</source>
+        <target>Wer die Registry aufnimmt, die Größe ihres Caches, ihre Einstellungen für Teams, ihre Limits und ihre Daten.</target>
       </segment>
     </unit>
     <unit id="wellknown.details.narrowing-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:525,527</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:529,531</note>
       </notes>
       <segment>
         <source>Offline and the administrator&apos;s notes</source>
@@ -54364,7 +54365,7 @@
     </unit>
     <unit id="wellknown.details.limits">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:527,529</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:531,533</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -54373,7 +54374,7 @@
     </unit>
     <unit id="wellknown.details.limits-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:529,531</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:533,535</note>
       </notes>
       <segment>
         <source>The repository&apos;s limits, on its settings page</source>
@@ -54382,7 +54383,7 @@
     </unit>
     <unit id="upstream.registry.loading">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:538,541</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:542,545</note>
       </notes>
       <segment>
         <source>Loading the registry.</source>
@@ -54391,7 +54392,7 @@
     </unit>
     <unit id="clamav.setup.without">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:205</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:206</note>
       </notes>
       <segment>
         <source>Without freshclam</source>
@@ -54400,7 +54401,7 @@
     </unit>
     <unit id="clamav.cert.address">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:206</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:207</note>
       </notes>
       <segment>
         <source>Address of the endpoint for client certificates</source>
@@ -54409,7 +54410,7 @@
     </unit>
     <unit id="clamav.cert.address.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:207</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:208</note>
       </notes>
       <segment>
         <source>Copy the address of the endpoint for client certificates</source>
@@ -54418,7 +54419,7 @@
     </unit>
     <unit id="clamav.setup.copy-script">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:208</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:209</note>
       </notes>
       <segment>
         <source>Copy the script</source>
@@ -54427,7 +54428,7 @@
     </unit>
     <unit id="clamav.setup.copy-certificate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:209</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:210</note>
       </notes>
       <segment>
         <source>Copy the setup</source>
@@ -54436,7 +54437,7 @@
     </unit>
     <unit id="clamav.address">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:210</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:211</note>
       </notes>
       <segment>
         <source>Address of the endpoint</source>
@@ -54445,7 +54446,7 @@
     </unit>
     <unit id="clamav.address.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:211</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:212</note>
       </notes>
       <segment>
         <source>Copy the address of the endpoint</source>
@@ -54454,7 +54455,7 @@
     </unit>
     <unit id="clamav.setup.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:212</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:213</note>
       </notes>
       <segment>
         <source>Copy the line</source>
@@ -54463,7 +54464,7 @@
     </unit>
     <unit id="clamav.setup.authenticate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:213</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:214</note>
       </notes>
       <segment>
         <source>Authenticate</source>
@@ -54472,7 +54473,7 @@
     </unit>
     <unit id="clamav.updater.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:257</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:258</note>
       </notes>
       <segment>
         <source>No updater runs: this installation takes its definitions from <ph id="0" equiv="repository" disp="repo"/>.</source>
@@ -54481,7 +54482,7 @@
     </unit>
     <unit id="clamav.updater.off">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:261</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:262</note>
       </notes>
       <segment>
         <source>The malware scan is off, so the definitions are not updated.</source>
@@ -54490,7 +54491,7 @@
     </unit>
     <unit id="clamav.updater.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:262</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:263</note>
       </notes>
       <segment>
         <source>No updater reports: the definitions are not updated.</source>
@@ -54499,7 +54500,7 @@
     </unit>
     <unit id="wellknown.account.remove.helm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:301</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:302</note>
       </notes>
       <segment>
         <source>Set in secrets.upstreamAccounts of the Helm configuration: change or remove it there.</source>
@@ -54508,7 +54509,7 @@
     </unit>
     <unit id="wellknown.address.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:532</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:533</note>
       </notes>
       <segment>
         <source>The account of this registry comes from the Helm configuration, so an address that sends it to other hosts is changed there too.</source>
@@ -54517,7 +54518,7 @@
     </unit>
     <unit id="wellknown.address.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:545</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:546</note>
       </notes>
       <segment>
         <source>Address saved.</source>
@@ -54526,8 +54527,8 @@
     </unit>
     <unit id="wellknown.address.reset-done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:561</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:579</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:562</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:580</note>
       </notes>
       <segment>
         <source>The address is Quader&apos;s again.</source>
@@ -54536,7 +54537,7 @@
     </unit>
     <unit id="wellknown.reset.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:572</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:573</note>
       </notes>
       <segment>
         <source>Reset the address and remove the account?</source>
@@ -54545,7 +54546,7 @@
     </unit>
     <unit id="wellknown.reset.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:573</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:574</note>
       </notes>
       <segment>
         <source>The account goes to <ph id="0" equiv="hosts" disp="hosts"/> only, and Quader&apos;s address uses other hosts. The reset removes it; enter it again afterwards if Quader&apos;s address needs one.</source>
@@ -54554,7 +54555,7 @@
     </unit>
     <unit id="wellknown.reset.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:574</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:575</note>
       </notes>
       <segment>
         <source>Reset and remove the account</source>
@@ -54563,7 +54564,7 @@
     </unit>
     <unit id="wellknown.account.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:630</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:631</note>
       </notes>
       <segment>
         <source>Account saved.</source>
@@ -54572,7 +54573,7 @@
     </unit>
     <unit id="wellknown.account.removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:645</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:646</note>
       </notes>
       <segment>
         <source>Account removed.</source>
@@ -54581,7 +54582,7 @@
     </unit>
     <unit id="wellknown.listed.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:693</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:700</note>
       </notes>
       <segment>
         <source>No virtual repository lists it.</source>
@@ -54590,7 +54591,7 @@
     </unit>
     <unit id="wellknown.listed.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:694</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:701</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it.</source>
@@ -54599,7 +54600,7 @@
     </unit>
     <unit id="wellknown.listed.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:696</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:703</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it.</source>
@@ -54608,7 +54609,7 @@
     </unit>
     <unit id="wellknown.listed.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:697</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:704</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it.</source>
@@ -54617,7 +54618,7 @@
     </unit>
     <unit id="wellknown.listed.other">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:703</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:710</note>
       </notes>
       <segment>
         <source>And 1 more virtual repository.</source>
@@ -54626,7 +54627,7 @@
     </unit>
     <unit id="wellknown.listed.others">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:704</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:711</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="n"/> more virtual repositories.</source>

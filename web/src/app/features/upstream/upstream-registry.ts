@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
 import { failureMayPass } from '../../shared/none-on-refusal';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -44,6 +44,7 @@ import { ValueList, ValueText, ValueTextView, aroundValue, valueText } from '../
 import { AuthMode, HostRow, authOptions, credentialHostsOf, hostOf, sameHosts } from './upstream-account';
 import { UpstreamActions } from './upstream-actions';
 import { UpstreamStatus } from './upstream-status';
+import { formatSize } from '../packages/format-size';
 import {
   accountFilesText,
   accountFilesWarning,
@@ -687,6 +688,12 @@ export class UpstreamRegistry {
   protected readonly grouped = groupedFingerprint;
 
   protected readonly storedHint = $localize`:@@upstream.password.stored:A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.`;
+
+  protected readonly size = formatSize;
+  /** The exact bytes of a size, the title of its fact: "734,003,200 B". */
+  protected exactBytes(bytes: number): string {
+    return `${formatNumber(bytes, this.locale, '1.0-0')} B`;
+  }
 
   /** "3 virtual repositories in 2 projects list it." (R-UI-188 Details: `listedBy` and `listedByProjects`, Q-API-363). */
   protected listedText(n: number, projects: number): string {

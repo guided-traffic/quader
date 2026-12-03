@@ -9851,7 +9851,8 @@ Priority: **MVP** · Covers: quader-only
      never breaks at one of its hyphens.
   4. **Details**, closed: **Virtual**, the label of the list's column (the virtual repositories by qualified name, as links to their settings, as far as the caller
      reads them, and the number of the others: `listedByNames` and `listedBy` of the item read,
-     [Q-API-363](#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)), the settings an
+     [Q-API-363](#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)); **Size**, the
+     figure and the form of the list's column (`storedBytes`, the exact bytes as its title, R-UI-187); the settings an
      administrator narrows (a link to the repository's settings page, R-UI-190, for offline and the notes), the
      limits of the repository (a link to the same page, whose section R-UI-180 is), created and last changed (read from the
      repository's document when Details is first opened).

@@ -278,6 +278,22 @@ describe("A well-known repository's page (R-UI-188)", () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-188 R-STOR-049 Details shows the gross size of the cache beside Virtual, on or off, in the form and with the figure of the list', async () => {
+    for (const [state, bytes, shown, exact] of [
+      ['active', 9_000_000, '8.6 MiB', '9,000,000 B'],
+      ['switched-off', 1_610_612_736, '1.5 GiB', '1,610,612,736 B'],
+    ] as const) {
+      const { fixture, root } = await render('nuget-org', { setup: (a) => a.set('nuget-org', { state, storedFiles: 12, storedBytes: bytes }) });
+      button(root, /Details/).click();
+      await settle(fixture);
+      const terms = [...root.querySelectorAll('dl.facts dt')];
+      expect(terms.map((dt) => text(dt)).slice(0, 2)).toEqual(['Virtual', 'Size']);
+      const value = terms[1]!.nextElementSibling!;
+      expect(text(value)).toBe(shown);
+      expect(value.getAttribute('title')).toBe(exact);
+    }
+  });
+
   it('R-UI-188 the section Updater lists the updater\'s replicas, or says why there is none, and leads to the versions', async () => {
     const withRow = await renderScreen(UpstreamRegistry, {
       inputs: { key: 'clamav' },

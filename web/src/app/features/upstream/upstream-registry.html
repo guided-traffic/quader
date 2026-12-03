@@ -514,12 +514,16 @@
           i18n-heading="@@repo.settings.details"
           heading="Details"
           i18n-hint="@@wellknown.details.hint"
-          hint="Who lists the registry, its settings for teams, its limits and its dates."
+          hint="Who lists the registry, the size of its cache, its settings for teams, its limits and its dates."
           [(expanded)]="detailsOpen"
         >
           <dl class="facts">
             <dt i18n="@@wellknown.col.virtual">Virtual</dt>
             <dd><ng-container *ngTemplateOutlet="listed; context: { $implicit: r }" /></dd>
+            <!-- The gross size of what the cache holds, the figure and the form of the list's column Size (R-UI-187), the exact bytes its
+                 title. -->
+            <dt i18n="@@wellknown.col.size">Size</dt>
+            <dd [attr.title]="exactBytes(r.storedBytes)">{{ size(r.storedBytes) }}</dd>
             <dt i18n="@@wellknown.details.narrowing">Settings</dt>
             <dd>
               <a [routerLink]="settingsLink()" i18n="@@wellknown.details.narrowing-link">Offline and the administrator's notes</a>

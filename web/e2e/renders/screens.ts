@@ -2424,6 +2424,30 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
   await page.unroute('**/api/v1/upstream-repositories');
 }
 
+/**
+ * The size of a registry's cache in its page's Details (R-UI-188, the development agent after the owner's sizes of 2026-12-03): Docker Hub
+ * on with 9 GiB in its cache, then off with the same cache, answered in the browser from the server's own item. Details is opened by its
+ * place, so the German pass walks it too.
+ */
+async function* registrySizeWalk(page: Page): AsyncGenerator<string> {
+  let state = 'active';
+  await page.route('**/api/v1/upstream-repositories/docker-hub', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch();
+    const item = (await res.json()) as Record<string, unknown>;
+    await route.fulfill({ response: res, body: JSON.stringify({ ...item, state, storedFiles: 1840, storedBytes: 9_663_676_416 }) });
+  });
+  for (const [s, name] of [['active', 'on'], ['switched-off', 'off']] as const) {
+    state = s;
+    await page.reload();
+    const toggle = page.locator('main .details quader-disclosure button[aria-expanded]').first();
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+    await expect(page.locator('main .details dl.facts dd[title$=" B"]')).toHaveCount(1);
+    yield name;
+  }
+  await page.unroute('**/api/v1/upstream-repositories/docker-hub');
+}
+
 /** The section without a registry of the installation: the list answered empty (R-UI-195). */
 async function* registryPresetsEmpty(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/settings/registry-presets', (route) =>
@@ -4477,6 +4501,8 @@ export const screens: readonly Screen[] = [
   // their place beside it, a notice with an action and an error.
   { id: 'admin-upstream-toasts', path: '/ui/admin/upstream', kinds: ['admin'], walk: toastsWalk, de: true },
   { id: 'admin-upstream-registry', path: '/ui/admin/upstream/debian', kinds: admins },
+  // The size of the cache in Details beside Virtual, on and off (R-UI-188), in German too.
+  { id: 'admin-upstream-registry-size', path: '/ui/admin/upstream/docker-hub', kinds: ['admin'], walk: registrySizeWalk, only: narrowAndWide, de: true },
   // Docker Hub's account (R-REPO-077, R-UI-188, Q-UI-1160 to Q-UI-1162): none, with the sentence that an account allows more; one the Helm
   // values declare, read-only with its files readable; and one whose Secret is missing on the server, answered in the browser
   // (upstream-accounts.ts).
