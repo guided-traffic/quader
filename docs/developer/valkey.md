@@ -264,7 +264,7 @@ A Bastion never uses the main installation's Valkey (R-BAS-136). The one key out
 | Side | Option | When | What |
 |---|---|---|---|
 | Main installation (`wireValkey`) | `WithInstallationMark` | first connection (`checkAccess`), every probe | `SET quader:installation:v1 main PX 86400000`; never reads it |
-| Bastion (`shared.Open`) | `WithMarkRefusal` | every attempt after `HELLO` and before any write, every primary change, every probe | `GET`; a key found calls `refuse`: the client closes, `v.cancel()` ends every loop, no reconnect, one ERROR, `Refused()` true, code `foreign_installation` |
+| Bastion (`shared.Open`) | `WithMarkRefusal` | every attempt after `HELLO` and before any write, every primary change, every probe | `GET`; a key found calls `refuse`: `wires.cut` closes every connection the client dialed and every later dial (valkey-go's close would still send `UNSUBSCRIBE`, `DISCARD` and `PING`), then the client closes, `v.cancel()` ends every loop, no reconnect, one ERROR, `Refused()` true, code `foreign_installation` |
 
 `compute` checks `refused` before `closed`, so a refused client keeps its code through the shutdown. A read that does not answer fails the
 attempt (`connectFailed`) and never lets the writes through. `shared.Open` returns `NewLocal` with the word `refused` when the first attempt

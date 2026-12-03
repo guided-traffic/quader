@@ -21,6 +21,7 @@ type fakeServer struct {
 	mu    sync.Mutex
 	cmds  [][]string
 	conns int // connections accepted
+	open  int // connections not closed yet
 }
 
 func newFakeServer(t *testing.T, handler func(args []string) string) *fakeServer {
@@ -39,6 +40,7 @@ func newFakeServer(t *testing.T, handler func(args []string) string) *fakeServer
 			}
 			s.mu.Lock()
 			s.conns++
+			s.open++
 			s.mu.Unlock()
 			go s.serve(conn, handler)
 		}
@@ -53,6 +55,14 @@ func (s *fakeServer) accepted() int {
 	return s.conns
 }
 
+// openConns is the number of accepted connections whose peer has not closed them: at 0 the server has read every
+// command the client sent.
+func (s *fakeServer) openConns() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.open
+}
+
 func (s *fakeServer) addr() string { return s.ln.Addr().String() }
 
 func (s *fakeServer) seen() [][]string {
@@ -62,7 +72,12 @@ func (s *fakeServer) seen() [][]string {
 }
 
 func (s *fakeServer) serve(conn net.Conn, handler func([]string) string) {
-	defer conn.Close()
+	defer func() {
+		_ = conn.Close()
+		s.mu.Lock()
+		s.open--
+		s.mu.Unlock()
+	}()
 	r := bufio.NewReader(conn)
 	for {
 		args, err := readCommand(r)

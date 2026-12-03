@@ -726,7 +726,7 @@ flowchart LR
 | Layer | What it holds | What passes it |
 |---|---|---|
 | The network | The main installation's Valkey admits only the main installation's pods (its ingress policy, the operator's manifest); a Bastion's connection is dropped | A cluster-wide allow ([H-2451](#h-2451--the-mark-refuses-a-mistaken-valkey-not-an-operator-who-means-it)) |
-| The mark | A Bastion that reaches a marked Valkey writes nothing to it, closes its client for the life of the process and counts per replica; one ERROR, `foreign_installation`, `quader_bastion_shared_state{state="refused"}` | An operator who means it ([H-2451](#h-2451--the-mark-refuses-a-mistaken-valkey-not-an-operator-who-means-it)); a Valkey not marked yet ([H-2452](#h-2452--a-valkey-the-main-installation-has-not-marked-yet-is-used-until-its-first-mark)) |
+| The mark | A Bastion that reaches a marked Valkey writes nothing to it, cuts its connections, closes its client for the life of the process and counts per replica; one ERROR, `foreign_installation`, `quader_bastion_shared_state{state="refused"}` | An operator who means it ([H-2451](#h-2451--the-mark-refuses-a-mistaken-valkey-not-an-operator-who-means-it)); a Valkey not marked yet ([H-2452](#h-2452--a-valkey-the-main-installation-has-not-marked-yet-is-used-until-its-first-mark)) |
 | Prefixes and ACL users | Where a path exists anyway, the keys stay apart (`quader-bastion:*`; the Bastion's user only reads the mark) | The guided-traffic operator has no ACL users |
 
 The refusal is one way. The main installation never reads a Bastion's keys and never refuses anything a Bastion writes: a mark a Bastion

@@ -116,23 +116,30 @@ func TestR_BAS_136_ABastionReadsTheMarkBeforeItWritesAndRefusesAMarkedValkey(t *
 }
 
 func TestR_BAS_136_AMarkThatAppearsLaterClosesTheBastionsClient(t *testing.T) {
-	var marked atomic.Bool
-	srv := markServer(t, func() string {
+	var (
+		marked   atomic.Bool
+		markedAt atomic.Int64 // the number of commands the server had read when it answered the mark
+		srv      *fakeServer
+	)
+	srv = markServer(t, func() string {
 		if marked.Load() {
+			markedAt.CompareAndSwap(0, int64(len(srv.seen())))
 			return markedMain
 		}
 		return "_\r\n"
 	})
 	var logs syncBuf
 	v := newBastionValkey(t, bastionCfg(srv.addr()), &logs)
-	eventually(t, "the unmarked Valkey available", 3*time.Second, v.Available)
+	// Quiet before the mark: the Pub/Sub connection subscribed and every command answered, so whatever the server reads
+	// after the GET that finds the mark was sent after it.
+	eventually(t, "the unmarked Valkey available and subscribed", 10*time.Second, func() bool { return v.Available() && v.Status().Subscribed })
 	marked.Store(true)
-	eventually(t, "the refusal at a probe", 3*time.Second, v.Refused)
+	eventually(t, "the refusal at a probe", 10*time.Second, v.Refused)
 	mustRefuse(t, v, &logs)
-	w, seen := len(writes(srv)), len(srv.seen())
-	time.Sleep(600 * time.Millisecond) // two ticks of the monitor, each a probe
-	if n, m := len(writes(srv)), len(srv.seen()); n != w || m != seen {
-		t.Fatalf("after the refusal: %d writes and %d commands, want %d and %d", n, m, w, seen)
+	// Every connection closed at the server: it has read all the client sent, no wall-clock window.
+	eventually(t, "every connection closed", 10*time.Second, func() bool { return srv.openConns() == 0 })
+	if after := srv.seen()[markedAt.Load():]; len(after) != 0 {
+		t.Fatalf("the client sent %d commands to the marked Valkey after the GET that found the mark: %v", len(after), after)
 	}
 }
 

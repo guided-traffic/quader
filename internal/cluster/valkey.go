@@ -51,6 +51,8 @@ type Valkey struct {
 	scriptCheck bool
 	// markInstallation and refuseMarked are set by WithInstallationMark and WithMarkRefusal (valkey_mark.go, R-BAS-136).
 	markInstallation, refuseMarked bool
+	// wires are the data client's connections while refuseMarked, which a refusal cuts (valkey_mark.go).
+	wires wires
 
 	// answered is closed at the first answer of Valkey, accepted or refused (Answered, valkey_answer.go).
 	answered   chan struct{}
@@ -455,6 +457,9 @@ func (v *Valkey) clientOption() valkey.ClientOption {
 		}
 	} else {
 		opt.ForceSingleClient = true
+	}
+	if v.refuseMarked {
+		opt.DialCtxFn = v.wires.gate(opt.DialCtxFn)
 	}
 	return opt
 }
