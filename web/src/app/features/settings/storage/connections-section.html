@@ -29,7 +29,7 @@
                 ><span class="material-icons" aria-hidden="true">error</span
                 ><ng-container i18n="@@storage.state.unreachable">Unreachable</ng-container></span
               >
-              <span class="state-words" i18n="@@storage.state.unreachable-on">on {{ u.open }} of {{ u.of }} replicas</span>
+              <span class="state-words" i18n="@@storage.state.unreachable-on">{u.of, plural, =1 {on {{ u.open }} of 1 replica} other {on {{ u.open }} of {{ u.of }} replicas}}</span>
             </div>
           }
           <div class="state-line">
@@ -83,7 +83,7 @@
             }
           </div>
           @if (partlyConfigured(c); as p) {
-            <span class="line state-words" i18n="@@storage.state.partly">Configured on {{ p.configured }} of {{ p.live }} replicas</span>
+            <span class="line state-words" i18n="@@storage.state.partly">{p.live, plural, =1 {Configured on {{ p.configured }} of 1 replica} other {Configured on {{ p.configured }} of {{ p.live }} replicas}}</span>
           }
         </div>
       </td>

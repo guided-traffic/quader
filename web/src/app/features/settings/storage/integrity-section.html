@@ -34,7 +34,7 @@
             <span class="line meter-line">
               <quader-storage-meter [ratio]="cov" [label]="coverageLabel(c)" />
               @if (periodDays(c); as days) {
-                <span class="figure" i18n="@@storage.scrub.coverage">{{ percent(cov) }} % within {{ days }} days</span>
+                <span class="figure" i18n="@@storage.scrub.coverage">{days, plural, =1 {{{ percent(cov) }} % within 1 day} other {{{ percent(cov) }} % within {{ days }} days}}</span>
               } @else {
                 <span class="figure">{{ percent(cov) }} %</span>
               }

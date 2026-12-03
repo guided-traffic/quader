@@ -100,7 +100,10 @@ export function stateInfo(status: MirrorStatus, canSetBound = false): StateInfo 
         label: $localize`:@@mirror.state.failing:Failing`,
         icon: 'error',
         tone: 'bad',
-        sentence: $localize`:@@mirror.state.failing.text:The last passes failed ${status.errors.consecutiveFailures}:count: times in a row.`,
+        sentence:
+          status.errors.consecutiveFailures === 1
+            ? $localize`:@@mirror.state.failing.text-one:The last pass failed.`
+            : $localize`:@@mirror.state.failing.text:The last passes failed ${status.errors.consecutiveFailures}:count: times in a row.`,
       };
     default:
       return {

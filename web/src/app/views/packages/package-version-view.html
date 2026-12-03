@@ -525,7 +525,7 @@
                   <dt i18n="@@clamav.signature">Detached signature</dt>
                   <dd>
                     @if (c.detachedSignature.present) {
-                      <span i18n="@@clamav.signature.present">Present, {{ c.detachedSignature.signatures ?? 0 }} signatures. Quader passes it on; ClamAV checks it.</span>
+                      <span i18n="@@clamav.signature.present">{c.detachedSignature.signatures ?? 0, plural, =1 {Present, 1 signature. Quader passes it on; ClamAV checks it.} other {Present, {{ c.detachedSignature.signatures ?? 0 }} signatures. Quader passes it on; ClamAV checks it.}}</span>
                     } @else {
                       <span i18n="@@clamav.signature.none">None</span>
                     }

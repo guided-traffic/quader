@@ -180,11 +180,11 @@
             <dd>
               @if (l.cpuLimitCores !== null) {
                 <ng-container i18n="@@dashboard.cpu.of"
-                  >{{ l.cpuCores | number: '1.1-2' }} of {{ l.cpuLimitCores }} cores</ng-container
+                  >{l.cpuLimitCores, plural, =1 {{{ l.cpuCores | number: '1.1-2' }} of 1 core} other {{{ l.cpuCores | number: '1.1-2' }} of {{ l.cpuLimitCores }} cores}}</ng-container
                 >
               } @else {
                 <ng-container i18n="@@dashboard.cpu.used"
-                  >{{ l.cpuCores | number: '1.1-2' }} cores</ng-container
+                  >{l.cpuCores, plural, =1 {1 core} other {{{ l.cpuCores | number: '1.1-2' }} cores}}</ng-container
                 >
               }
               @if (percent(l.cpuCores, l.cpuLimitCores); as p) {
@@ -209,9 +209,12 @@
           </div>
         </dl>
         @if (l.reporting < l.live) {
-          <p class="note" i18n="@@dashboard.role.reporting">
-            {{ l.reporting }} of {{ l.live }} replicas reported measurements.
-          </p>
+          <!-- The verb agrees with the replicas that reported, the noun with the live ones: one ICU each, never nested. -->
+          @if (l.reporting === 1) {
+            <p class="note" i18n="@@dashboard.role.reporting-one">{l.live, plural, =1 {1 of 1 replica reported measurements.} other {1 of {{ l.live }} replicas reported measurements.}}</p>
+          } @else {
+            <p class="note" i18n="@@dashboard.role.reporting">{l.live, plural, =1 {{{ l.reporting }} of 1 replica reported measurements.} other {{{ l.reporting }} of {{ l.live }} replicas reported measurements.}}</p>
+          }
         }
       }
     </section>
@@ -483,10 +486,7 @@
       </div>
     </section>
   </div>
-  <p class="note" i18n="@@dashboard.counted">
-    Counted {{ o.computedAt | time: 'time' }}; the counts are reused for
-    {{ o.cacheSeconds }} seconds.
-  </p>
+  <p class="note" i18n="@@dashboard.counted">{o.cacheSeconds, plural, =1 {Counted {{ o.computedAt | time: 'time' }}; the counts are reused for 1 second.} other {Counted {{ o.computedAt | time: 'time' }}; the counts are reused for {{ o.cacheSeconds }} seconds.}}</p>
 }
 
 <!-- A dependency's readiness check over the live replicas: its state, and how long the slowest run took. -->
@@ -506,9 +506,12 @@
     @case ('bad') {
       <span class="state bad"
         ><span class="material-icons" aria-hidden="true">error</span
-        ><ng-container i18n="@@dashboard.check.bad"
-          >{{ c.failing }} of {{ c.reporting }} replicas fail</ng-container
-        ></span
+        ><!-- The verb agrees with the failing replicas, the noun with the reporting ones: one ICU each, never nested. -->
+        @if (c.failing === 1) {
+          <ng-container i18n="@@dashboard.check.bad-one">{c.reporting, plural, =1 {1 of 1 replica fails} other {1 of {{ c.reporting }} replicas fails}}</ng-container>
+        } @else {
+          <ng-container i18n="@@dashboard.check.bad">{c.reporting, plural, =1 {{{ c.failing }} of 1 replica fail} other {{{ c.failing }} of {{ c.reporting }} replicas fail}}</ng-container>
+        }</span
       >
     }
     @case ('none') {

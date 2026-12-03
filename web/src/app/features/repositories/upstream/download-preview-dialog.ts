@@ -166,7 +166,7 @@ function count(n: number): string {
                 <span i18n="@@upstream.preview.size-unknown">Not told by the upstream</span>
               }
               @if (p.sizeUnknown > 0) {
-                <span [class.secondary]="p.bytes !== null && p.bytes > 0" i18n="@@upstream.preview.size-unknown-of">Size of {{ p.sizeUnknown }} versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.</span>
+                <span [class.secondary]="p.bytes !== null && p.bytes > 0" i18n="@@upstream.preview.size-unknown-of">{p.sizeUnknown, plural, =1 {Size of 1 version not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.} other {Size of {{ p.sizeUnknown }} versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.}}</span>
               }
             </dd>
             <dt i18n="@@upstream.preview.stored">Stored already</dt>

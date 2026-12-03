@@ -6799,7 +6799,12 @@ Priority: **MVP** · Covers: quader-only
 
 - English (source and default) and German ship with the MVP. Every UI text is translatable; no
   sentence is concatenated from fragments; counts use ICU plural and select messages ("1 Version",
-  "3 Versionen").
+  "3 Versionen"). A count of one is said in the singular everywhere ("1 filter active", never "1 filters active"): a template takes an
+  ICU plural, a text of the code (where `$localize` evaluates no ICU) a text of its own for one, chosen by the count. A sentence with
+  several counts takes each count's words as a phrase chosen so (`of 1 artifact`, `of 3 artifacts`), in a whole translated sentence that
+  orders them; the noun follows the count before it, the verb its subject's count ("1 of 3 files matches"). `npm run lint` refuses a
+  text of the source with a count before a plural noun and no such choice ([plural-rule.mjs](../../web/scripts/plural-rule.mjs),
+  its reviewed exceptions each with the reason the count is never one).
 - Mechanism (Q-UI-5): Angular's compile-time i18n (`@angular/localize`,
   [Angular i18n](https://angular.dev/guide/i18n)) with one build per locale, served at `/ui/en/` and
   `/ui/de/` (R-UI-001). No runtime translation library is used; switching the language reloads the
@@ -6840,6 +6845,8 @@ Acceptance criteria:
   not a valid session, is redirected to `/ui/en/`.
 - Removing one German translation unit makes the build fail.
 - Unit test (`formal-german.spec.ts`): no German target uses "Token" as a masculine noun.
+- Lint test (`lint-rules.test.mjs`): a count before a plural noun without a choice for one is named; an ICU plural, a choice by the
+  count in the code and a name before a noun pass.
 
 ### R-UI-046 · State management with signals
 Priority: **MVP** · Covers: quader-only

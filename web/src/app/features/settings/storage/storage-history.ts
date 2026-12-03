@@ -211,20 +211,96 @@ export function cellStart(b: StorageHistoryBucket, bucketSeconds: number): strin
  */
 export function cellParts(b: StorageHistoryBucket): readonly string[] {
   const out: string[] = [];
+  // A count of one is a word of its own in each language: "1 copy damaged", not "1 copies damaged".
+  const one = (count: number, single: string, many: string): string => (count === 1 ? single : many);
   if (b.unreachableSeconds > 0) {
-    out.push($localize`:@@storage.cell.unreachable:unreachable ${durationText(b.unreachableSeconds)}:duration: on ${b.replicas}:replicas: replicas`);
+    const duration = durationText(b.unreachableSeconds);
+    out.push(
+      one(
+        b.replicas,
+        $localize`:@@storage.cell.unreachable-one:unreachable ${duration}:duration: on 1 replica`,
+        $localize`:@@storage.cell.unreachable:unreachable ${duration}:duration: on ${b.replicas}:replicas: replicas`,
+      ),
+    );
   }
-  if (b.startChecksFailed > 0) out.push($localize`:@@storage.cell.start-checks:${b.startChecksFailed}:count: failed start checks`);
+  if (b.startChecksFailed > 0) {
+    out.push(
+      one(
+        b.startChecksFailed,
+        $localize`:@@storage.cell.start-checks-one:1 failed start check`,
+        $localize`:@@storage.cell.start-checks:${b.startChecksFailed}:count: failed start checks`,
+      ),
+    );
+  }
   if (b.damagedCopies > 0) {
-    out.push($localize`:@@storage.cell.damaged:${b.damagedCopies}:count: copies damaged (${formatSize(b.damagedBytes)}:size:)`);
+    const size = formatSize(b.damagedBytes);
+    out.push(
+      one(
+        b.damagedCopies,
+        $localize`:@@storage.cell.damaged-one:1 copy damaged (${size}:size:)`,
+        $localize`:@@storage.cell.damaged:${b.damagedCopies}:count: copies damaged (${size}:size:)`,
+      ),
+    );
   }
-  if (b.unavailableBlobs > 0) out.push($localize`:@@storage.cell.unavailable:${b.unavailableBlobs}:count: blobs without another copy`);
-  if (b.readsUnavailable > 0) out.push($localize`:@@storage.cell.reads-unavailable:${b.readsUnavailable}:count: reads not served`);
-  if (b.uploadsRefused > 0) out.push($localize`:@@storage.cell.uploads-refused:${b.uploadsRefused}:count: uploads refused`);
-  if (b.readFallovers > 0) out.push($localize`:@@storage.cell.read-fallovers:${b.readFallovers}:count: reads from another copy`);
-  if (b.writeFallovers > 0) out.push($localize`:@@storage.cell.write-fallovers:${b.writeFallovers}:count: writes to the next connection`);
-  if (b.copiesFailed > 0) out.push($localize`:@@storage.cell.copies-failed:${b.copiesFailed}:count: copies failed`);
-  if (b.readsRefused > 0) out.push($localize`:@@storage.cell.reads-refused:${b.readsRefused}:count: reads refused by the format`);
+  if (b.unavailableBlobs > 0) {
+    out.push(
+      one(
+        b.unavailableBlobs,
+        $localize`:@@storage.cell.unavailable-one:1 blob without another copy`,
+        $localize`:@@storage.cell.unavailable:${b.unavailableBlobs}:count: blobs without another copy`,
+      ),
+    );
+  }
+  if (b.readsUnavailable > 0) {
+    out.push(
+      one(
+        b.readsUnavailable,
+        $localize`:@@storage.cell.reads-unavailable-one:1 read not served`,
+        $localize`:@@storage.cell.reads-unavailable:${b.readsUnavailable}:count: reads not served`,
+      ),
+    );
+  }
+  if (b.uploadsRefused > 0) {
+    out.push(
+      one(
+        b.uploadsRefused,
+        $localize`:@@storage.cell.uploads-refused-one:1 upload refused`,
+        $localize`:@@storage.cell.uploads-refused:${b.uploadsRefused}:count: uploads refused`,
+      ),
+    );
+  }
+  if (b.readFallovers > 0) {
+    out.push(
+      one(
+        b.readFallovers,
+        $localize`:@@storage.cell.read-fallovers-one:1 read from another copy`,
+        $localize`:@@storage.cell.read-fallovers:${b.readFallovers}:count: reads from another copy`,
+      ),
+    );
+  }
+  if (b.writeFallovers > 0) {
+    out.push(
+      one(
+        b.writeFallovers,
+        $localize`:@@storage.cell.write-fallovers-one:1 write to the next connection`,
+        $localize`:@@storage.cell.write-fallovers:${b.writeFallovers}:count: writes to the next connection`,
+      ),
+    );
+  }
+  if (b.copiesFailed > 0) {
+    out.push(
+      one(b.copiesFailed, $localize`:@@storage.cell.copies-failed-one:1 copy failed`, $localize`:@@storage.cell.copies-failed:${b.copiesFailed}:count: copies failed`),
+    );
+  }
+  if (b.readsRefused > 0) {
+    out.push(
+      one(
+        b.readsRefused,
+        $localize`:@@storage.cell.reads-refused-one:1 read refused by the format`,
+        $localize`:@@storage.cell.reads-refused:${b.readsRefused}:count: reads refused by the format`,
+      ),
+    );
+  }
   return out;
 }
 
@@ -240,5 +316,7 @@ export function stripSummary(buckets: readonly StorageHistoryBucket[]): string {
   const warn = buckets.filter((b) => b.tone === 'warning').length;
   const bad = buckets.filter((b) => b.tone === 'error').length;
   if (warn === 0 && bad === 0) return $localize`:@@storage.strip.quiet:Nothing happened in this period.`;
-  return $localize`:@@storage.strip.summary:${buckets.length}:cells: cells: ${bad}:errors: with clients refused, ${warn}:warnings: absorbed by Quader.`;
+  return buckets.length === 1
+    ? $localize`:@@storage.strip.summary-one:1 cell: ${bad}:errors: with clients refused, ${warn}:warnings: absorbed by Quader.`
+    : $localize`:@@storage.strip.summary:${buckets.length}:cells: cells: ${bad}:errors: with clients refused, ${warn}:warnings: absorbed by Quader.`;
 }

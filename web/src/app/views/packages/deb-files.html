@@ -29,7 +29,12 @@
       }
       <p class="deb-files-count secondary-inline" role="status">
         @if (filtered()) {
-          <ng-container i18n="@@deb.files.matching">{{ f.matched | number }} of {{ f.kept | number }} files match</ng-container>
+          <!-- The verb agrees with the files that match, the noun with the files kept: one ICU each, never nested. -->
+          @if (f.matched === 1) {
+            <ng-container i18n="@@deb.files.matching-one">{f.kept, plural, =1 {1 of 1 file matches} other {1 of {{ f.kept | number }} files matches}}</ng-container>
+          } @else {
+            <ng-container i18n="@@deb.files.matching">{f.kept, plural, =1 {{{ f.matched | number }} of 1 file match} other {{{ f.matched | number }} of {{ f.kept | number }} files match}}</ng-container>
+          }
         } @else {
           <ng-container i18n="@@deb.files.count">{f.total, plural, =1 {1 file} other {{{ f.total | number }} files}}</ng-container>
         }

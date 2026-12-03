@@ -1,0 +1,93 @@
+// A count is said in the singular for one (#107b): "1 filter active", never "1 filters active". A text of the translation source in which
+// a placeholder stands before a plural English noun ("{count} filters", "{shown} of {total} entries") is either an ICU plural of its
+// template, or its code chooses the text by the count (a `=== 1`, `> 1` or the like in the lines before it, or a call of `one(`), or it
+// is a reviewed exception below. Run by check-rules.mjs over src/locale/messages.xlf, tested by lint-rules.test.mjs.
+
+/** Words after a placeholder that make it no count before a noun: a verb or a word that follows a name. */
+const NOT_NOUN = new Set(
+  'is was has does applies allows stops waits starts limits fails becomes includes cannot in sync scanner updater instead its this ones lies takes refuses installs serves it'.split(
+    ' ',
+  ),
+);
+
+/** A choice by the count in the code before the text. */
+const GUARD = /===\s*1\b|!==\s*1\b|(?<![-=])>\s*1\b|<\s*2\b|>=\s*2\b|<=\s*1\b|\bone\(/;
+
+/** The lines before a text in which its choice by the count stands. */
+const LOOKBACK = 15;
+
+/**
+ * The texts whose count before a plural noun is never one, or is no count: each with the reason. A new entry needs a reason a reader
+ * can check against the code it names.
+ */
+export const NEVER_ONE = new Map([
+  ['limits.wait.minutes', 'from 90 seconds on, so at least 2 minutes'],
+  ['bastion.replicas.ok-half', 'two addresses share the Bastion (sharing 2)'],
+  ['bastion.replicas.ok-part', 'more than two addresses share the Bastion'],
+  ['bastion.projects.all', 'shown when the projects are more than the rows shown'],
+  ['guides.format.heading', "a format's name, no count"],
+  ['ns.description.project', "a format's name, no count"],
+  ['ns.description.all', "a format's name, no count"],
+  ['repo.settings.format-heading', "a format's name, no count"],
+  ['repo.links.not-applicable', "a format's name, no count"],
+  ['repo.list.ask', 'the owners by name, no count'],
+  ['repo.format.heading-plain', "a format's name, no count"],
+  ['general.banner.message-hint', 'a bound of characters, a constant'],
+  ['general.mode.message-hint', 'a bound of characters, a constant'],
+  ['upstream.results.total-window', 'shown when the hits pass the window, so at least 2'],
+  ['audit.download.all', 'shown when the items are more than the rows shown'],
+  ['audit.download.items-more', 'more than the rows shown, a count of at least one row and more'],
+  ['storage.tile.problems.worst-damaged', "a connection's ID, no count"],
+  ['storage.tile.problems.worst-uploads', "a connection's ID, no count"],
+  ['storage.tile.problems.worst-reads', "a connection's ID, no count"],
+  ['storage.tile.availability.every', 'a target of one store is "No copy elsewhere", so at least 2'],
+  ['user.delete-text', "a user's name, no count"],
+  ['document.shortened', 'the length of a shortened document, thousands of characters'],
+  ['failure.body-cut', 'the length of a cut body, larger than the part shown'],
+  ['list-head.more-label', 'shown when chips are hidden beside a shown one, so at least 2'],
+  ['files.filter-partial', 'the entries of a full first page, while more are to load'],
+  ['repo.content.grade-sort-partial', 'the entries of a full first page, while more are to load'],
+  ['repo.content.oci.all-versions', "an image's tags beyond a full page, so at least 2"],
+  ['repo.content.all-versions', 'the versions beyond a full page, so at least 2'],
+  ['deb.files.cut', 'the files of a package beyond the first ones kept, so more than one'],
+  ['pkg.history.show-all', 'shown when steps are hidden beside the shown ones'],
+  ['sig.block.releases-all', 'shown when the releases are more than the rows shown'],
+  ['sig.gate.platforms-all', 'shown when platforms are hidden beside the shown ones'],
+]);
+
+const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
+const UNIT = /<unit id="([^"]+)">([\s\S]*?)<\/unit>/g;
+const COUNT_NOUN = /\{\{PH\}\}\s+((?:[a-z-]+\s+){0,2}?)([a-z-]+s)\b/g;
+
+/**
+ * The units of the translation source whose source puts a placeholder before a plural noun without a choice by the count: their IDs
+ * with the words. `lines(file)` answers the lines of a file of the web workspace (relative to it), or null.
+ * @param {string} xlf
+ * @param {(file: string) => string[] | null} lines
+ * @returns {{ id: string, words: string }[]}
+ */
+export function countsWithoutOne(xlf, lines) {
+  const out = [];
+  for (const [, id, body] of xlf.matchAll(UNIT)) {
+    if (id.endsWith('-one') || NEVER_ONE.has(id)) continue;
+    const source = /<source>([\s\S]*?)<\/source>/.exec(body)?.[1] ?? '';
+    if (/\bplural\s*,/.test(source)) continue;
+    const plain = source
+      .replace(/<ph [^>]*\/>/g, '{{PH}}')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&(amp|lt|gt|quot|apos);/g, (e) => ENTITIES[e]);
+    const hit = [...plain.matchAll(COUNT_NOUN)].find((m) => {
+      const words = `${m[1]}${m[2]}`.trim().split(/\s+/);
+      return !words.some((w) => NOT_NOUN.has(w));
+    });
+    if (!hit) continue;
+    const guarded = [...body.matchAll(/<note category="location">([^<:]+):([\d,]+)<\/note>/g)].some(([, file, at]) => {
+      const text = lines(file);
+      if (!text) return false;
+      const line = Number(at.split(',')[0]);
+      return GUARD.test(text.slice(Math.max(0, line - 1 - LOOKBACK), line + 1).join('\n'));
+    });
+    if (!guarded) out.push({ id, words: hit[0].replace('{{PH}}', '{n}') });
+  }
+  return out;
+}

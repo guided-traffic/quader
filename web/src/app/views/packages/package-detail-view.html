@@ -53,13 +53,9 @@
       </div>
       @if (draft().trim() !== '') {
         @if (images()) {
-          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching-images">
-            {{ matching().length | number }} of {{ rows().length | number }} images
-          </p>
+          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching-images">{rows().length, plural, =1 {{{ matching().length | number }} of 1 image} other {{{ matching().length | number }} of {{ rows().length | number }} images}}</p>
         } @else {
-          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching">
-            {{ matching().length | number }} of {{ rows().length | number }} versions
-          </p>
+          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching">{rows().length, plural, =1 {{{ matching().length | number }} of 1 version} other {{{ matching().length | number }} of {{ rows().length | number }} versions}}</p>
         }
       }
     </div>

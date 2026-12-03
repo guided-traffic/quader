@@ -68,7 +68,7 @@ interface Tile {
           @if (!compact()) {
             @for (u of o.connections.unreachable; track u.id) {
               <span class="figure muted" i18n="@@storage.tile.connections.unreachable-on"
-                ><span translate="no">{{ u.id }}</span> unreachable on {{ u.circuitOpen }} of {{ u.configured }} replicas</span
+                >{u.configured, plural, =1 {<span translate="no">{{ u.id }}</span> unreachable on {{ u.circuitOpen }} of 1 replica} other {<span translate="no">{{ u.id }}</span> unreachable on {{ u.circuitOpen }} of {{ u.configured }} replicas}}</span
               >
             }
             @if (o.connections.detached.length > 0) {
@@ -95,7 +95,7 @@ interface Tile {
         }
         @case ('encryption') {
           <span class="figure" i18n="@@storage.tile.encryption.connections"
-            >{{ o.encryption.encrypted.length }} of {{ o.encryption.encrypted.length + o.encryption.plain.length }} connections</span
+            >{o.encryption.encrypted.length + o.encryption.plain.length, plural, =1 {{{ o.encryption.encrypted.length }} of 1 connection} other {{{ o.encryption.encrypted.length }} of {{ o.encryption.encrypted.length + o.encryption.plain.length }} connections}}</span
           >
           @if (!compact() && o.encryption.encrypted.length > 0) {
             <span class="figure muted" i18n="@@storage.tile.encryption.share">{{ percent(o.encryption.encryptedShare) }} % of the bytes</span>

@@ -195,7 +195,9 @@ export class AnsibleDocs {
     if (this.searchPending()) return $localize`:@@docs.search.pending:Searching.`;
     if (!t || !n || n.matchCount === undefined) return '';
     const total = (t.groups ?? []).reduce((sum, g) => sum + g.count, 0);
-    return $localize`:@@docs.search.count:${n.matchCount}:matches: of ${total}:total: entries`;
+    return total === 1
+      ? $localize`:@@docs.search.count-one:${n.matchCount}:matches: of 1 entry`
+      : $localize`:@@docs.search.count:${n.matchCount}:matches: of ${total}:total: entries`;
   });
   protected readonly noMatch = computed(() => {
     const n = this.narrowed();

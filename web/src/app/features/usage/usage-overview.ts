@@ -411,7 +411,7 @@ export class UsageOverview {
   }
 
   protected exactBytes(n: number): string {
-    return $localize`:@@usage.exact-bytes:${formatCount(n, this.locale)}:bytes: bytes`;
+    return n === 1 ? $localize`:@@usage.exact-bytes-one:1 byte` : $localize`:@@usage.exact-bytes:${formatCount(n, this.locale)}:bytes: bytes`;
   }
 
   /** The meter's tooltip: "From the cache per hour at the instance: 82 %". */

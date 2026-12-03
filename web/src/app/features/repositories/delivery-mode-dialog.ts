@@ -60,7 +60,7 @@ export const SHOWN_NAMES = 6;
             } @else if (!mayWriteRules()) {
               <p class="hint" data-testid="delivery-mode-no-offer" i18n="@@delivery.change.no-right">Only those who manage the repository may allow them. Ask them before you change the mode, or allow the packages afterwards.</p>
             } @else {
-              <p class="hint" data-testid="delivery-mode-beyond" i18n="@@delivery.change.beyond">The repository may hold {{ roomText() }} more rules (proxy.delivery.max_rules), too few to allow every one of them. Allow the packages you need on the tab Upstream, before or after the change.</p>
+              <p class="hint" data-testid="delivery-mode-beyond" i18n="@@delivery.change.beyond">{room(), plural, =1 {The repository may hold 1 more rule (proxy.delivery.max_rules), too few to allow every one of them. Allow the packages you need on the tab Upstream, before or after the change.} other {The repository may hold {{ roomText() }} more rules (proxy.delivery.max_rules), too few to allow every one of them. Allow the packages you need on the tab Upstream, before or after the change.}}</p>
             }
           }
         } @else {
@@ -130,7 +130,9 @@ export class DeliveryModeDialog {
     const count = groupedCount(s.unruled.count);
     if (!s.unruled.counted) {
       // The count stopped at the bound of the rules plus one: more than the repository could allow, and no exact number.
-      return $localize`:@@delivery.change.unruled-uncounted:The repository stores more than ${groupedCount(s.maxRules)}:max: packages that no rule allows or blocks, among them ${names}:names:. They are delivered today because of the mode and refused after the change.`;
+      return s.maxRules === 1
+        ? $localize`:@@delivery.change.unruled-uncounted-one:The repository stores more than 1 package that no rule allows or blocks, among them ${names}:names:. They are delivered today because of the mode and refused after the change.`
+        : $localize`:@@delivery.change.unruled-uncounted:The repository stores more than ${groupedCount(s.maxRules)}:max: packages that no rule allows or blocks, among them ${names}:names:. They are delivered today because of the mode and refused after the change.`;
     }
     if (s.unruled.count === 1) {
       return $localize`:@@delivery.change.unruled-one:The repository stores one package that no rule allows or blocks, ${names}:names:. It is delivered today because of the mode and refused after the change.`;

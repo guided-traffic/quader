@@ -850,7 +850,7 @@ describe('The page of a version (R-UI-111)', () => {
       vi.useRealTimers();
       await settle(r.fixture);
       expect(rows()).toHaveLength(1);
-      expect(text(r.root.querySelector('.deb-files-count')!)).toBe('1 of 3 files match');
+      expect(text(r.root.querySelector('.deb-files-count')!)).toBe('1 of 3 files matches');
 
       await set(r, { tab: 'details' });
       const fold = r.root.querySelector('.deb-copyright-fold button')!;

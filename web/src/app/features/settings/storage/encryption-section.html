@@ -97,7 +97,7 @@
                 @for (k of c.storageKeys; track k.id) {
                   <li>
                     <code translate="no">{{ k.id }}</code>&ngsp;<span class="secondary" i18n="@@storage.keys.item"
-                      >generation {{ k.generation }}, {{ keyState(k.state) }}, created {{ k.createdAt | time: 'date' }}, {{ k.copies === null ? '–' : (k.copies | number) }} copies</span
+                      >{k.copies, plural, =1 {generation {{ k.generation }}, {{ keyState(k.state) }}, created {{ k.createdAt | time: 'date' }}, 1 copy} other {generation {{ k.generation }}, {{ keyState(k.state) }}, created {{ k.createdAt | time: 'date' }}, {{ k.copies === null ? '–' : (k.copies | number) }} copies}}</span
                     >
                   </li>
                 }

@@ -70,7 +70,7 @@ describe('The tab Vulnerabilities of a visitor without a session (R-UI-224)', ()
     // The project's report needs a session: the card offers no link to it.
     expect(text(panel.querySelector('quader-grade-card')!)).not.toContain('Findings in');
     expect(r.fake.listed).toHaveLength(0);
-    expect(text(panel.querySelector('.vuln-findings-total')!)).toBe('1 open findings, the worst first.');
+    expect(text(panel.querySelector('.vuln-findings-total')!)).toBe('1 open finding.');
     await expectAccessible(r.root);
   });
 

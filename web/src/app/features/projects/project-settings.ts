@@ -311,7 +311,9 @@ export class ProjectSettings {
   /** The tooltip of the size: the exact bytes, gross (Q-STOR-155, R-STOR-049), and what the figure counts. */
   protected exactBytes(p: Project): string {
     const bytes = formatNumber(p.logicalBytes, this.locale, '1.0-0');
-    return $localize`:@@project.size-title:${bytes}:bytes: bytes, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`;
+    return p.logicalBytes === 1
+      ? $localize`:@@project.size-title-one:1 byte, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`
+      : $localize`:@@project.size-title:${bytes}:bytes: bytes, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`;
   }
 
   constructor() {

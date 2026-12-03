@@ -459,7 +459,7 @@ export class RemoteUpstream {
     if (p.truncated && window !== null) {
       return $localize`:@@upstream.results.total-window:${groupedCount(p.total)}:total: hits; the upstream shows at most the first ${groupedCount(window)}:window:`;
     }
-    return $localize`:@@upstream.results.total:${groupedCount(p.total)}:total: hits`;
+    return p.total === 1 ? $localize`:@@upstream.results.total-one:1 hit` : $localize`:@@upstream.results.total:${groupedCount(p.total)}:total: hits`;
   }
 
   /** In mode `onlyAllowed` the hits a reader does not see (Q-CUR-14). */

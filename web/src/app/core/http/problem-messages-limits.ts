@@ -93,7 +93,11 @@ export function limitNotice(problem: Partial<Problem> | null, retryAfter: number
     case 'too_many_parallel_transfers':
       if (limit !== null) {
         // Transfers, not downloads: a pull or an install of another client of the caller holds several (R-LIM-007, Q-LIM-293).
-        return $localize`:@@limits.notice.parallel:You have ${limit}:count: transfers running, the most you may have at once; each layer of an image and each package of an install is one.` + again;
+        return (
+          (limit === 1
+            ? $localize`:@@limits.notice.parallel-one:You have 1 transfer running, the most you may have at once; each layer of an image and each package of an install is one.`
+            : $localize`:@@limits.notice.parallel:You have ${limit}:count: transfers running, the most you may have at once; each layer of an image and each package of an install is one.`) + again
+        );
       }
       break;
     case 'rate_limited':

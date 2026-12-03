@@ -13,6 +13,7 @@ import { offTheLine } from './line-rule.mjs';
 import { separatorsOutsideTheRules } from './separator-rule.mjs';
 import { ownMonospace } from './mono-rule.mjs';
 import { LONG_WORD, compare, longWords, rewrite, shapes } from './i18n-check.mjs';
+import { countsWithoutOne } from './plural-rule.mjs';
 import { journeyTextFindings } from './journey-texts-rule.mjs';
 import { decisionNumbersInTestNames } from './test-names-rule.mjs';
 import { tabStripFindings } from './tab-strip-rule.mjs';
@@ -269,6 +270,25 @@ test('R-UI-047 a German target keeps its source\'s placeholders and elements, ea
   assert.deepEqual(
     shapes(german).map((u) => u.id),
     ['dropped', 'moved'],
+  );
+});
+
+test('R-UI-047 a count before a plural noun without a choice for one is named; an ICU plural, a choice in the code and a name pass', () => {
+  const ph = (id, name) => `<ph id="${id}" equiv="${name}" disp="{{ ${name} }}"/>`;
+  const source = xliff('', [
+    ['bare', 'src/a.ts:3', `${ph('0', 'count')} filters active`],
+    ['chosen', 'src/b.ts:3', `${ph('0', 'count')} filters active`],
+    ['icu', 'src/c.html:1', `{VAR_PLURAL, plural, =1 {1 member} other {${ph('0', 'INTERPOLATION')} members}}`],
+    ['name', 'src/d.ts:1', `${ph('0', 'name')} is released.`],
+    ['of', 'src/e.html:1', `${ph('0', 'shown')} of ${ph('1', 'total')} entries`],
+  ]);
+  const files = {
+    'src/a.ts': ['', '', '  return $localize`…`;'],
+    'src/b.ts': ['', '  return count === 1', '    ? $localize`…` : $localize`…`;'],
+  };
+  assert.deepEqual(
+    countsWithoutOne(source, (f) => files[f] ?? []).map((f) => f.id),
+    ['bare', 'of'],
   );
 });
 

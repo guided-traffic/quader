@@ -725,6 +725,9 @@ export class BastionCard {
       case 'shared':
         return $localize`:@@bastion.replicas.shared-help:The replicas count every limit and block together, through the Bastion's own Valkey.`;
       case 'per-replica':
+        if (s.replicas === 1) {
+          return $localize`:@@bastion.replicas.per-replica-help-one:Without Valkey the one replica counts alone, at the whole of each figure.`;
+        }
         return $localize`:@@bastion.replicas.per-replica-help:Without Valkey each replica counts alone: each figure divided by ${s.replicas}:count: replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.`;
       case 'unavailable':
         return $localize`:@@bastion.replicas.unavailable-help:While the Bastion's Valkey cannot be reached, each replica counts alone at its share of each figure.`;

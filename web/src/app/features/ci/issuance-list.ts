@@ -104,7 +104,7 @@ export interface IssuanceDetailData {
         @if (usage(); as u) {
           <dt i18n="@@ci.issuance.usage">Usage</dt>
           <dd>
-            <ng-container i18n="@@ci.issuance.usage-text">{{ u.requests }} requests, last used</ng-container>
+            <ng-container i18n="@@ci.issuance.usage-text">{u.requests, plural, =1 {1 request, last used} other {{{ u.requests }} requests, last used}}</ng-container>
             {{ u.lastUsedAt ? (u.lastUsedAt | time) : '–' }}
             @if (u.packagesDeployed.length > 0) {
               <div translate="no">{{ u.packagesDeployed.join(', ') }}</div>

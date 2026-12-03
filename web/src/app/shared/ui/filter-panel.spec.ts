@@ -168,6 +168,19 @@ describe('Filter drawer and the head of a list', () => {
     expect(host.dismissed).toBe(0);
   });
 
+  it('R-UI-100 the count beside Filters names one filter in the singular and more in the plural', async () => {
+    const { root, host, settle } = await render();
+    host.chips.set([{ key: 'format', label: 'Format', value: 'OCI (Docker)' }]);
+    await settle();
+    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('1 filter active');
+    host.chips.set([
+      { key: 'format', label: 'Format', value: 'OCI (Docker)' },
+      { key: 'class', label: 'Class', value: 'Remote' },
+    ]);
+    await settle();
+    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('2 filters active');
+  });
+
   it('R-UI-100 a set filter is a chip beside Filters with its name, its value and a button that removes it', async () => {
     const { root, host, settle } = await render();
     host.chips.set([

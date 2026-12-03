@@ -50,12 +50,12 @@ export function componentsText(f: Pick<VulnerabilityFinding, 'components'>): str
   template: `
     <p class="vuln-findings-total">
       @if (severity(); as s) {
-        <span i18n="@@pkg.vuln.findings-filtered">{{ shown() | number }} of {{ total() | number }} open findings: {{ severityName(s) }}.</span>
+        <span i18n="@@pkg.vuln.findings-filtered">{total(), plural, =1 {{{ shown() | number }} of 1 open finding: {{ severityName(s) }}.} other {{{ shown() | number }} of {{ total() | number }} open findings: {{ severityName(s) }}.}}</span>
         <a [routerLink]="[]" [queryParams]="{ severity: null }" queryParamsHandling="merge" i18n="@@pkg.vuln.findings-all">Show all</a>
       } @else if (bounded()) {
-        <span i18n="@@pkg.vuln.findings-bounded">{{ rows()!.length | number }} of {{ total() | number }} open findings shown, the worst first.</span>
+        <span i18n="@@pkg.vuln.findings-bounded">{total(), plural, =1 {{{ rows()!.length | number }} of 1 open finding shown.} other {{{ rows()!.length | number }} of {{ total() | number }} open findings shown, the worst first.}}</span>
       } @else {
-        <span i18n="@@pkg.vuln.findings-total">{{ total() | number }} open findings, the worst first.</span>
+        <span i18n="@@pkg.vuln.findings-total">{total(), plural, =1 {1 open finding.} other {{{ total() | number }} open findings, the worst first.}}</span>
       }
     </p>
     <quader-data-table

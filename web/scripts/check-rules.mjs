@@ -33,6 +33,8 @@
 //    toLocale(Date|Time)String outside src/app/shared/time-format.ts (time-format-rule.mjs).
 //  - R-UI-171: a marked value before a full stop, a comma, a colon, a semicolon or a closing parenthesis stands with its mark in
 //    <span class="with-stop">, in a template and in a German target (with-stop-rule.mjs).
+//  - R-UI-047: a count before a plural noun is said in the singular for one: an ICU plural in a template, a choice by the count in
+//    the code, or a reviewed exception of the rule (plural-rule.mjs).
 //  - a test's name carries a requirement ID, never a decision's number: no `describe`, `it` or `test` title of a spec, a journey or
 //    a script's test names a `Q-…` or an `ADR-…` (test-names-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -55,6 +57,7 @@ import { busyFindings } from './busy-rule.mjs';
 import { viewFindings } from './views-rule.mjs';
 import { directTimeFormatting } from './time-format-rule.mjs';
 import { unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
+import { countsWithoutOne } from './plural-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -272,6 +275,16 @@ for (const file of sources.filter((p) => p.endsWith('.ts'))) {
       failed = true;
       console.error(`Q-UI-1046: ${relative(root, file)}:${line}: ui('${id}'): ${problem}`);
     }
+  }
+}
+
+// A count of one is said in the singular ("1 filter active"): every text of the source with a count before a plural noun.
+{
+  const source = readFileSync(join(root, 'src/locale/messages.xlf'), 'utf8');
+  const lines = (file) => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8').split('\n') : null);
+  for (const { id, words } of countsWithoutOne(source, lines)) {
+    failed = true;
+    console.error(`R-UI-047: ${id}: "${words}" says "1 …s" for one; use an ICU plural or choose a text for one by the count (plural-rule.mjs)`);
   }
 }
 

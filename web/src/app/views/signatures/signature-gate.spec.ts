@@ -51,7 +51,7 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
     );
     const block = root.querySelector('[data-testid="gate-platform-decisions"]')!;
     expect(text(block.querySelector('.gate-platforms-head')!)).toBe(
-      '1 of 2 platforms pass. A platform that passes is still served when a client pulls it by its digest.',
+      '1 of 2 platforms passes. A platform that passes is still served when a client pulls it by its digest.',
     );
     expect(rows(root)).toEqual([
       `linux/amd64 Passes A signature this repository accepts verifies it. ${AMD}`,
@@ -74,7 +74,7 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
       ]),
     );
     expect(text(root.querySelector('.gate-platforms-head')!)).toBe(
-      '1 of 3 platforms pass. A platform that passes is still served when a client pulls it by its digest.',
+      '1 of 3 platforms passes. A platform that passes is still served when a client pulls it by its digest.',
     );
     expect(rows(root)).toEqual([
       `linux/amd64 Passes Released for this repository ${AMD}`,
@@ -85,7 +85,7 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
 
   it('R-SIG-074 no platform passes: the count alone, without the sentence about digests', async () => {
     const { root } = await gate(refusedIndex([platform('linux/amd64', AMD, { decision: 'refused', reason: 'missing', passedBy: null })]));
-    expect(text(root.querySelector('.gate-platforms-head')!)).toBe('0 of 1 platforms pass.');
+    expect(text(root.querySelector('.gate-platforms-head')!)).toBe('0 of 1 platform pass.');
   });
 
   it('R-UI-215 an index of many platforms lists ten and grows the page with the rest on request', async () => {

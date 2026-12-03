@@ -81,7 +81,7 @@ export function matchingFormats(formats: readonly FormatDescriptor[], query: str
         } @else if (shown().length === 0) {
           <ng-container i18n="@@repo.new.none">No format matches the search.</ng-container>
         } @else {
-          <ng-container i18n="@@repo.new.count">{{ shown().length }} of {{ all().length }} formats</ng-container>
+          <ng-container i18n="@@repo.new.count">{all().length, plural, =1 {{{ shown().length }} of 1 format} other {{{ shown().length }} of {{ all().length }} formats}}</ng-container>
         }
       </p>
       <quader-format-tiles [formats]="shown()" [linkOf]="linkFn" [label]="tilesLabel" />

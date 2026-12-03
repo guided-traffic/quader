@@ -219,9 +219,14 @@ export class ReportSummary {
     const c = valueOf(this.summary)?.coverage;
     if (!c) return null;
     // A repository of images waits for the database for images, not for advisory data (Q-VULN-273); its part is there while one does.
+    // "1 internal name only": the count before a noun is said in the singular for one.
+    const internal =
+      c.internal === 1
+        ? $localize`:@@vuln.coverage.internal-one:1 internal name only`
+        : $localize`:@@vuln.coverage.internal:${c.internal}:count: internal names only`;
     return c.pendingDatabase > 0
-      ? $localize`:@@vuln.coverage.with-database:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${c.internal}:internal: internal names only, ${c.pendingData}:pending: waiting for advisory data, ${c.pendingDatabase}:pendingDatabase: waiting for the vulnerability database for images, ${c.notCovered}:notCovered: not covered.`
-      : $localize`:@@vuln.coverage:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${c.internal}:internal: internal names only, ${c.pendingData}:pending: waiting for advisory data, ${c.notCovered}:notCovered: not covered.`;
+      ? $localize`:@@vuln.coverage.with-database:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.pendingDatabase}:pendingDatabase: waiting for the vulnerability database for images, ${c.notCovered}:notCovered: not covered.`
+      : $localize`:@@vuln.coverage:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.notCovered}:notCovered: not covered.`;
   });
 }
 
@@ -275,7 +280,10 @@ export function dataNotices(
       const name = s.ecosystem || s.source;
       out.push({
         key: `${name}:failing`,
-        text: $localize`:@@vuln.banner.failing:The last ${s.failures}:failures: synchronisations of ${name}:ecosystem: failed.`,
+        text:
+          s.failures === 1
+            ? $localize`:@@vuln.banner.failing-one:The last synchronisation of ${name}:ecosystem: failed.`
+            : $localize`:@@vuln.banner.failing:The last ${s.failures}:failures: synchronisations of ${name}:ecosystem: failed.`,
       });
     }
   }

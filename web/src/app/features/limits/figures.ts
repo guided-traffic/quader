@@ -257,7 +257,11 @@ export function compactFigures(figures: Figures | FigureOverrides, locale: strin
   if (up.length) parts.push($localize`:@@limits.compact.upstream:upstream ${up.join(', ')}:values:`);
   const par = v('parallelTransfers');
   // The figure's words stay on one line ("64 parallel transfers" never breaks before its last word).
-  if (par !== null) parts.push($localize`:@@limits.compact.parallel:${c(par)}:n: parallel transfers`.replace(/ /g, ' '));
+  if (par !== null) {
+    const words =
+      par === 1 ? $localize`:@@limits.compact.parallel-one:1 parallel transfer` : $localize`:@@limits.compact.parallel:${c(par)}:n: parallel transfers`;
+    parts.push(words.replace(/ /g, ' '));
+  }
   const day = v('bytesPerDay');
   // The day is a word of the language ("GB/Tag"); the hour and the second keep their units' signs, which German writes alike.
   if (day !== null) parts.push($localize`:@@limits.compact.day:${gb(day)}:n: GB/day`);

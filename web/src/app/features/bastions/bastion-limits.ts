@@ -57,7 +57,7 @@ const MB = 1e6;
     @if (edge(); as e) {
       <p class="hint warn line" data-testid="bastion-edge-warning">
         <span class="material-icons inline" aria-hidden="true">warning</span
-        ><span i18n="@@bastion.limits.edge">The ingress refuses more than {{ edgeText(e) }} requests a second per address, below this Bastion's flood figures.</span>
+        ><span i18n="@@bastion.limits.edge">{e, plural, =1 {The ingress refuses more than 1 request a second per address, below this Bastion's flood figures.} other {The ingress refuses more than {{ edgeText(e) }} requests a second per address, below this Bastion's flood figures.}}</span>
       </p>
     }
     <quader-bastion-egress part="warnings" [bastion]="bastion()" (changed)="changed.emit()" />

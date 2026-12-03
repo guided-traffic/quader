@@ -35,7 +35,8 @@ export class FilterToggle {
   readonly controls = input<string | null>(null);
 
   protected countLabel(): string {
-    return $localize`:@@filters.active-count:${this.activeCount()}:count: filters active`;
+    const count = this.activeCount();
+    return count === 1 ? $localize`:@@filters.active-count-one:1 filter active` : $localize`:@@filters.active-count:${count}:count: filters active`;
   }
 }
 

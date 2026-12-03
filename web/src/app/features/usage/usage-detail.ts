@@ -269,7 +269,9 @@ export class UsageDetailPage {
     const time = formatTime(until, { part: 'time' });
     const b = this.block();
     return b
-      ? $localize`:@@usage.block.text:Blocked until ${time}:time: after ${formatCount(b.refused, this.locale)}:count: refused requests in an hour`
+      ? b.refused === 1
+        ? $localize`:@@usage.block.text-one:Blocked until ${time}:time: after 1 refused request in an hour`
+        : $localize`:@@usage.block.text:Blocked until ${time}:time: after ${formatCount(b.refused, this.locale)}:count: refused requests in an hour`
       : $localize`:@@usage.block.text-short:Blocked until ${time}:time: after too many refused requests`;
   }
 

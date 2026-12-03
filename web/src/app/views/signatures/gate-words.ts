@@ -78,12 +78,37 @@ export function previewStateLine(p: SignatureGatePreview): string {
   const pass = n(p.pass);
   const of = n(p.artifacts);
   const refused = n(previewRefused(p));
-  const head = p.complete
-    ? $localize`:@@sig.gate.state:${pass}:pass: of ${of}:artifacts: artifacts pass. ${refused}:refused: are refused.`
-    : $localize`:@@sig.gate.state-partial:Of the first ${of}:artifacts: artifacts read, ${pass}:pass: pass and ${refused}:refused: are refused; the preview stopped before the end.`;
-  if (p.pending === 0) return head;
-  const pending = n(p.pending);
-  return `${head} ${$localize`:@@sig.gate.state-pending:${pending}:pending: are still being checked.`}`;
+  // Each count agrees with its own noun or verb: "1 of 1 artifact passes", "1 is refused".
+  let head: string;
+  if (p.complete) {
+    const ofArtifacts =
+      p.artifacts === 1 ? $localize`:@@sig.gate.line.of-one:of 1 artifact` : $localize`:@@sig.gate.line.of:of ${of}:artifacts: artifacts`;
+    const passes =
+      p.pass === 1 ? $localize`:@@sig.gate.line.pass-one:1 ${ofArtifacts}:artifacts: passes.` : $localize`:@@sig.gate.line.pass:${pass}:pass: ${ofArtifacts}:artifacts: pass.`;
+    const refusals =
+      previewRefused(p) === 1 ? $localize`:@@sig.gate.line.refused-one:1 is refused.` : $localize`:@@sig.gate.line.refused:${refused}:refused: are refused.`;
+    head = $localize`:@@sig.gate.state:${passes}:pass: ${refusals}:refused:`;
+  } else {
+    const first =
+      p.artifacts === 1
+        ? $localize`:@@sig.gate.line.first-one:Of the first artifact read`
+        : $localize`:@@sig.gate.line.first:Of the first ${of}:artifacts: artifacts read`;
+    const passes = p.pass === 1 ? $localize`:@@sig.gate.line.partial-pass-one:1 passes` : $localize`:@@sig.gate.line.partial-pass:${pass}:pass: pass`;
+    const refusals =
+      previewRefused(p) === 1 ? $localize`:@@sig.gate.line.partial-refused-one:1 is refused` : $localize`:@@sig.gate.line.partial-refused:${refused}:refused: are refused`;
+    head = $localize`:@@sig.gate.state-partial:${first}:first:, ${passes}:pass: and ${refusals}:refused:; the preview stopped before the end.`;
+  }
+  return `${head}${pendingLine(p)}`;
+}
+
+/** " 3 are still being checked." after a preview's line, or nothing. */
+function pendingLine(p: SignatureGatePreview): string {
+  if (p.pending === 0) return '';
+  const line =
+    p.pending === 1
+      ? $localize`:@@sig.gate.state-pending-one:1 is still being checked.`
+      : $localize`:@@sig.gate.state-pending:${n(p.pending)}:pending: are still being checked.`;
+  return ` ${line}`;
 }
 
 /**
@@ -93,12 +118,26 @@ export function previewStateLine(p: SignatureGatePreview): string {
 export function previewQuestion(p: SignatureGatePreview): string {
   const refused = n(previewRefused(p));
   const of = n(p.artifacts);
-  const head = p.complete
-    ? $localize`:@@sig.gate.ask:${refused}:refused: of ${of}:artifacts: artifacts in this repository have no verified signature that this setting accepts and will be refused.`
-    : $localize`:@@sig.gate.ask-partial:At least ${refused}:refused: of the first ${of}:artifacts: artifacts read in this repository have no verified signature that this setting accepts and will be refused. The preview stopped before the end.`;
-  if (p.pending === 0) return head;
-  const pending = n(p.pending);
-  return `${head} ${$localize`:@@sig.gate.state-pending:${pending}:pending: are still being checked.`}`;
+  const one = previewRefused(p) === 1;
+  let head: string;
+  if (p.complete) {
+    const ofArtifacts =
+      p.artifacts === 1
+        ? $localize`:@@sig.gate.ask-of-one:of 1 artifact in this repository`
+        : $localize`:@@sig.gate.ask-of:of ${of}:artifacts: artifacts in this repository`;
+    head = one
+      ? $localize`:@@sig.gate.ask-one:1 ${ofArtifacts}:artifacts: has no verified signature that this setting accepts and will be refused.`
+      : $localize`:@@sig.gate.ask:${refused}:refused: ${ofArtifacts}:artifacts: have no verified signature that this setting accepts and will be refused.`;
+  } else {
+    const ofFirst =
+      p.artifacts === 1
+        ? $localize`:@@sig.gate.ask-first-one:of the first artifact read in this repository`
+        : $localize`:@@sig.gate.ask-first:of the first ${of}:artifacts: artifacts read in this repository`;
+    head = one
+      ? $localize`:@@sig.gate.ask-partial-one:At least 1 ${ofFirst}:artifacts: has no verified signature that this setting accepts and will be refused. The preview stopped before the end.`
+      : $localize`:@@sig.gate.ask-partial:At least ${refused}:refused: ${ofFirst}:artifacts: have no verified signature that this setting accepts and will be refused. The preview stopped before the end.`;
+  }
+  return `${head}${pendingLine(p)}`;
 }
 
 /** The refused counts per reason, one line each: "1,180 · No publisher's signature". */

@@ -762,7 +762,14 @@ export class RemoteDownloads {
   }
 
   protected bulkCounts(b: RemoteDownloadBulk): string {
-    return $localize`:@@downloads.bulk.counts:${b.versionsQueued}:queued: of ${b.versionsFound}:found: versions found are queued`;
+    // The noun follows the versions found, the verb the versions queued: "1 of 3 versions found is queued".
+    const found =
+      b.versionsFound === 1
+        ? $localize`:@@downloads.bulk.found-one:of 1 version found`
+        : $localize`:@@downloads.bulk.found:of ${b.versionsFound}:found: versions found`;
+    return b.versionsQueued === 1
+      ? $localize`:@@downloads.bulk.counts-one:1 ${found}:found: is queued`
+      : $localize`:@@downloads.bulk.counts:${b.versionsQueued}:queued: ${found}:found: are queued`;
   }
 
   /** What a bulk of a package was asked for by version (Q-CUR-193): "From 5.0.0 up to 5.4.7"; null without a range. */
@@ -772,6 +779,11 @@ export class RemoteDownloads {
 
   protected bulkBounds(b: RemoteDownloadBulk): string {
     const bytes = formatSize(b.bounds.maxBytes);
+    if (b.bounds.maxVersions === 1) {
+      return b.bounds.includePrereleases
+        ? $localize`:@@downloads.bulk.bounds-one:At most 1 version and ${bytes}:bytes:, pre-releases included`
+        : $localize`:@@downloads.bulk.bounds-no-pre-one:At most 1 version and ${bytes}:bytes:, without pre-releases`;
+    }
     return b.bounds.includePrereleases
       ? $localize`:@@downloads.bulk.bounds:At most ${b.bounds.maxVersions}:versions: versions and ${bytes}:bytes:, pre-releases included`
       : $localize`:@@downloads.bulk.bounds-no-pre:At most ${b.bounds.maxVersions}:versions: versions and ${bytes}:bytes:, without pre-releases`;

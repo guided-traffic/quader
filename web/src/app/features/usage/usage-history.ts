@@ -413,7 +413,7 @@ export class UsageHistory {
     const p = i === null ? null : this.points()[i];
     if (!p) return '';
     const parts = [
-      $localize`:@@usage.history.read-requests:${this.count(p.requests)}:n: requests`,
+      p.requests === 1 ? $localize`:@@usage.history.read-requests-one:1 request` : $localize`:@@usage.history.read-requests:${this.count(p.requests)}:n: requests`,
       $localize`:@@usage.history.read-cached:${this.bytes(p.cachedBytes)}:n: from the cache`,
       $localize`:@@usage.history.read-uncached:${this.bytes(p.uncachedBytes)}:n: from the upstream`,
     ];
@@ -421,7 +421,9 @@ export class UsageHistory {
       parts.push($localize`:@@usage.history.read-refused:${this.count(p.refused)}:n: refused`);
     const events = p.limitedEvents + p.wouldLimitEvents;
     if (events > 0)
-      parts.push($localize`:@@usage.history.read-events:${this.count(events)}:n: limit events`);
+      parts.push(
+        events === 1 ? $localize`:@@usage.history.read-events-one:1 limit event` : $localize`:@@usage.history.read-events:${this.count(events)}:n: limit events`,
+      );
     return `${this.time(p.start)}: ${parts.join(' · ')}`;
   });
 

@@ -217,6 +217,8 @@ export function receiptVulnerabilityWords(v: SignatureReceipt['vulnerabilities']
       const open = c ? c.critical + c.high + c.medium + c.low + c.unknown : 0;
       return open === 0
         ? $localize`:@@sig.receipt.vuln-none:Grade ${grade}:grade:, no open finding`
+        : open === 1
+        ? $localize`:@@sig.receipt.vuln-open-one:Grade ${grade}:grade:, 1 open finding`
         : $localize`:@@sig.receipt.vuln-open:Grade ${grade}:grade:, ${open}:count: open findings`;
     }
     case 'pending_scan':
@@ -366,6 +368,11 @@ export function certificateWords(
   const end = Date.parse(after);
   if (e.certificateNotBefore) {
     const minutes = Math.round((end - Date.parse(e.certificateNotBefore)) / 60000);
+    if (minutes === 1) {
+      if (e.timeProof === 'log') return $localize`:@@sig.cert.short-log-one:valid for 1 minute at signing; covered by the log entry`;
+      if (e.timeProof === 'timestamp') return $localize`:@@sig.cert.short-timestamp-one:valid for 1 minute at signing; covered by the timestamp`;
+      return $localize`:@@sig.cert.short-one:valid for 1 minute at signing`;
+    }
     if (minutes > 0 && minutes <= 60) {
       if (e.timeProof === 'log') return $localize`:@@sig.cert.short-log:valid for ${minutes}:minutes: minutes at signing; covered by the log entry`;
       if (e.timeProof === 'timestamp') return $localize`:@@sig.cert.short-timestamp:valid for ${minutes}:minutes: minutes at signing; covered by the timestamp`;

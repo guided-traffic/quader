@@ -70,7 +70,9 @@ export function limitText(figure: Figure, value: number | null | undefined, loca
     case 'bytesPerDay':
       return $localize`:@@limits.limit.per-day:${amount}:amount: per day`;
     case 'parallelTransfers':
-      return $localize`:@@limits.limit.parallel:${amount}:amount: transfers in parallel`;
+      return value === 1
+        ? $localize`:@@limits.limit.parallel-one:1 transfer in parallel`
+        : $localize`:@@limits.limit.parallel:${amount}:amount: transfers in parallel`;
     default:
       return $localize`:@@limits.limit.per-hour:${amount}:amount: per hour`;
   }
