@@ -192,6 +192,28 @@ test.describe("a fact's value broken inside a word (G4-10, R-UI-171)", () => {
   });
 });
 
+test.describe('a term and its value side by side start on one line (R-UI-175)', () => {
+  // The mirror status at 390 px in German (2026-12-03): the app's facts in the content panel narrower than 36 rem, a panel that keeps
+  // two columns there, and a term that wraps.
+  const mirrorFacts = (css: string): string =>
+    `<style>.panel { container: content / inline-size; inline-size: 340px; } .panel .facts { grid-template-columns: fit-content(40%) minmax(0, 1fr); } ${css}</style>` +
+    '<div class="panel"><dl class="facts"><dt>Ergebnis</dt><dd>Vollständig</dd><dt>Gespeicherte Einträge</dt><dd>318</dd>' +
+    '<dt>Letzter vollständiger Durchlauf</dt><dd>30.11.2026 02:00:00 (Mo.)</dd></dl></div>';
+
+  test('R-UI-175 two columns kept under the narrow lists\' rule put each value above its term, and are found', async ({ page }) => {
+    const found = await check(page, mirrorFacts(''), '', true);
+    expect(only(found, 'facts-apart'), describe(found)).toHaveLength(1);
+    expect(only(found, 'facts-apart')[0]!.count).toBe(2);
+  });
+
+  test('R-UI-175 the same columns without the space above a term, and the stacked facts, pass', async ({ page }) => {
+    const fixed = await check(page, mirrorFacts('.panel .facts { row-gap: 4px; } .panel .facts dd + dt { margin-block-start: 0; }'), '', true);
+    expect(only(fixed, 'facts-apart'), describe(fixed)).toEqual([]);
+    const stacked = await check(page, mirrorFacts('.panel .facts { grid-template-columns: minmax(0, 1fr); }'), '', true);
+    expect(only(stacked, 'facts-apart'), describe(stacked)).toEqual([]);
+  });
+});
+
 test.describe("a cell's content running into the next cell (R-UI-173)", () => {
   // The System page's replicas at 1,280 px (2026-11-23): the checks' grid column had a least width of 0, the table made the State
   // column narrower than "malwareUpdaterFreshclam" beside its icon, and the words ran under the heartbeat.

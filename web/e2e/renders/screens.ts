@@ -1361,7 +1361,7 @@ async function* mirrorUnbounded(page: Page): AsyncGenerator<string> {
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
   await section.getByRole('button', { name: 'Mirror', exact: true }).click();
   await expect(section.locator('[data-testid="mirror-state"][data-state="unbounded"]')).toBeVisible();
-  await expect(section.getByRole('button', { name: 'Run a pass now' })).toBeDisabled();
+  await expect(section.locator('quader-mirror-status .split .btn-confirm').first()).toBeDisabled();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'unbounded';
 }
@@ -1424,7 +1424,8 @@ async function* storedMirror(page: Page): AsyncGenerator<string> {
     };
   };
   const open = async (state: string): Promise<void> => {
-    await section.getByRole('button', { name: 'Mirror', exact: true }).click();
+    // The section's own toggle, by its place: the German pass walks the same page (Q-UI-1048).
+    await section.locator('.toggle').first().click();
     await expect(section.locator(`[data-testid="mirror-state"][data-state="${state}"]`)).toBeVisible();
     await expect(section.locator('quader-format-settings')).toBeVisible();
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -1437,7 +1438,7 @@ async function* storedMirror(page: Page): AsyncGenerator<string> {
   await page.route(`${repo}/mirror`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(unboundedStatus) }));
   await answerWith(page, repo, stored(false));
   await open('unbounded');
-  await expect(section.getByRole('button', { name: 'Run a pass now' })).toBeDisabled();
+  await expect(section.locator('quader-mirror-status .split .btn-confirm').first()).toBeDisabled();
   yield 'stored-unbounded';
 }
 
@@ -4511,7 +4512,7 @@ export const screens: readonly Screen[] = [
     walk: withStates(storedMirror, { stored: mirrorRunMenu }),
     states: overlays('run-menu'),
   },
-  { id: 'repository-settings-deb-mirror-stored', path: `${O}/repositories/debian/settings`, kinds: ['admin'], walk: storedMirror },
+  { id: 'repository-settings-deb-mirror-stored', path: `${O}/repositories/debian/settings`, kinds: ['admin'], walk: storedMirror, de: true },
   { id: 'repository-settings-ansible', path: `${O}/repositories/collections/settings`, kinds: all, walk: allSections },
   { id: 'repository-settings-ansible-remote', path: `${O}/repositories/galaxy/settings`, kinds: admins, walk: remoteSections },
   { id: 'repository-settings-ansible-virtual', path: `${O}/repositories/ansible/settings`, kinds: admins, walk: allSections },

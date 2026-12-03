@@ -552,6 +552,12 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
     /* A term takes at most 40 % of a narrow list, so that a time keeps its one line beside "Discovery saw everything" at 390 px. */
     .facts {
       grid-template-columns: fit-content(40%) minmax(0, 1fr);
+      row-gap: var(--quader-space-1);
+    }
+    /* Two columns at every width, so not the narrow lists' space above a term (facts-stacked of _catalog-screens.scss): it put each
+       value 8 px above its term at 390 px. The value starts on its term's first line, as in every list of two columns. */
+    .facts dd + dt {
+      margin-block-start: 0;
     }
     /* A time after words ("HTTP 429 at …") moves to the next line whole (R-UI-171). */
     .facts time {

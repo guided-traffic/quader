@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `switch-apart`.
+   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`.
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -1923,6 +1923,37 @@ export function layoutFindings(): LayoutFinding[] {
         cell.textContent ?? '',
         `in column ${index + 1} the ${apart.map(([what, d]) => `${what} ${what === 'switches with their words' ? 'differ in width by' : 'start'} ${Math.round(d as number)} px${what === 'switches with their words' ? '' : ' apart'}`).join(', the ')}: a switch and its word take one width and start on one line whatever the word, saving or not`,
       );
+    }
+  }
+
+  // ---- facts-apart: a term and its value side by side start on one line (R-UI-175) --------------------------------------------
+  // A list of facts laid out as a grid of terms and values, the two side by side and stretched in their row: the value's first line
+  // stands on its term's first line, also where the term wraps. The mirror status at 390 px in German (2026-12-03): the narrow lists'
+  // rule put a space above each term (`dd + dt`) while the panel kept two columns, and every value stood 8 px above its term. A term
+  // above its value (one column), a list that centres or aligns its rows by baseline, and a hidden pair are left out: measured, not
+  // named by a selector.
+  const contentTop = (el: Element, r: DOMRect): number => {
+    const s = getComputedStyle(el);
+    return r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop);
+  };
+  const stretched = (el: Element): boolean => ['normal', 'stretch', 'start', 'flex-start', 'self-start', 'auto'].includes(getComputedStyle(el).alignSelf);
+  for (const dl of document.querySelectorAll('dl')) {
+    if (getComputedStyle(dl).display !== 'grid') continue;
+    for (const dt of dl.querySelectorAll(':scope > dt')) {
+      const dd = dt.nextElementSibling;
+      if (!dd || dd.tagName !== 'DD' || !stretched(dt) || !stretched(dd)) continue;
+      const t = dt.getBoundingClientRect();
+      const d = dd.getBoundingClientRect();
+      if (t.width === 0 || d.width === 0 || t.height === 0 || d.height === 0 || d.left < t.right - 1) continue;
+      const off = contentTop(dd, d) - contentTop(dt, t);
+      if (Math.abs(off) > LINE_TOLERANCE) {
+        add(
+          'facts-apart',
+          dd,
+          `${dt.textContent ?? ''}: ${dd.textContent ?? ''}`,
+          `the value starts ${Math.round(Math.abs(off))} px ${off < 0 ? 'above' : 'below'} its term "${(dt.textContent ?? '').trim().slice(0, 40)}" beside it`,
+        );
+      }
     }
   }
 
