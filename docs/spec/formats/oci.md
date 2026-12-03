@@ -4721,6 +4721,14 @@ requested name's own blob, never the other name's. The answer is `Cache-Status: 
 the item as present, with no bytes. Whatever fails (no such manifest, a damaged source, a failed read) leaves the request to fetch. No
 setting, no migration.
 
+**Amended on 2026-12-03 (decision #105b, under D11: a remote serves what it holds while its upstream is down):** the link is also made
+when the upstream cannot be asked. A client's miss on a remote that is offline or whose circuit is open is linked and served the same way,
+instead of `404 not_cached_offline` or `503 upstream_assumed_offline`, after the checks a fill passes first (the negative entry, the
+populate check, the vulnerability gate); the requested name's own recorded manifest must still name the digest, so another digest is
+refused as before. The global offline switch links nothing, since read-only maintenance without cache filling raises it and a link writes
+an item (R-OPS-024). A `HEAD` of a blob that is not cached and a mirror's pass are unchanged (`linkOrRefuse` in
+[shared.go](../../../internal/proxy/shared.go); `TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItHolds`).
+
 **Applied in the spec:** [R-OCI-023](#r-oci-023--remote-repository-blobs); [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-025 step 10 and R-REPO-047. Code: `SharedSource` in [remote.go](../../../internal/formats/oci/remote.go), `SharedBlob` in
 [store_removal.go](../../../internal/formatdata/oci/store_removal.go), `OCISharedBlob` in

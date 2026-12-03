@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 
 	"github.com/guided-traffic/quader/internal/blob"
@@ -10,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
 // linkShared is the first act of the fetch of an artifact (Q-OCI-280): when the adapter names another path of the repository whose
@@ -63,6 +65,33 @@ func (f *fetcher) linkShared(ctx context.Context) (res flightResult, linked bool
 		return flightResult{}, false
 	}
 	return flightResult{stored: true, linked: true}, true
+}
+
+// linkOrRefuse answers a client's miss the upstream cannot be asked for, because the repository is offline or its circuit is open
+// (R-REPO-025 steps 6 and 7): content the repository holds under another path the format names is linked and served, as a remote serves
+// what it holds while its upstream is down (Q-OCI-280); otherwise refusal is the answer. The link writes an item, so it passes what a fill
+// passes first (the negative entry, the populate check, the vulnerability gate) and is never made where writing is not allowed: may is
+// false under the global offline switch, which read-only maintenance without cache filling raises too (R-OPS-024). A HEAD and a
+// background request are refused as before.
+func (e *Engine) linkOrRefuse(ctx context.Context, rq Request, w http.ResponseWriter, r *http.Request, may bool, refusal error) error {
+	if !may || r.Method == http.MethodHead || rq.background() {
+		return refusal
+	}
+	if _, hit := e.neg.lookup(ctx, rq.Remote, rq.Path, rq.Variant); hit || !e.mayFill(ctx, rq) {
+		return refusal
+	}
+	rem := rq.Remote
+	if err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
+		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
+		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
+	}); err != nil {
+		return err
+	}
+	f := &fetcher{e: e, rq: rq, st: &reqState{role: roleLeader}}
+	if _, linked := f.linkShared(ctx); !linked {
+		return refusal
+	}
+	return e.serveStored(ctx, rq, w, CacheStatus{Hit: true, Stored: true, Detail: detailShared})
 }
 
 // wouldAsk is the upstream address of the request's own path, without user info and query; "" when the adapter cannot name it.

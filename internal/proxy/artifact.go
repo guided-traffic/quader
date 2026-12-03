@@ -92,7 +92,7 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	}
 	// Step 6.
 	if e.offline(rem) {
-		return offlineMiss(rem)
+		return e.linkOrRefuse(ctx, rq, w, r, !e.o.GlobalOffline(), offlineMiss(rem))
 	}
 	// Step 7.
 	open, retry, err := e.circuitPeek(ctx, rem)
@@ -100,7 +100,7 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		return err
 	}
 	if open {
-		return circuitOpenError(rq, retry)
+		return e.linkOrRefuse(ctx, rq, w, r, true, circuitOpenError(rq, retry))
 	}
 	// Step 8.
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {

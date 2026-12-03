@@ -81,7 +81,8 @@ A blob another name holds is linked to the requested name instead of fetched onl
 only when a manifest recorded for the requested name names the digest
 ([Q-OCI-280](../spec/formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)): asking for
 another name's digest under one's own name links nothing and goes to the upstream, and the linked item's `upstream_url` names the requested
-name's address, never the other name. What remains visible is in [H-714](#h-714--a-layer-two-remotes-share-is-fetched-once-per-remote).
+name's address, never the other name. The same link answers while the remote is offline or its circuit is open, with the same checks;
+under the global offline switch nothing is linked, since a link writes an item. What remains visible is in [H-714](#h-714--a-layer-two-remotes-share-is-fetched-once-per-remote).
 
 ## The mirror
 

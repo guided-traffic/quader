@@ -2986,9 +2986,11 @@ execute these steps in order:
    ([signatures.md](signatures.md) R-SIG-069).
 6. R offline, global offline (R-REPO-031), or read-only maintenance mode with `cacheFill: false`
    ([R-OPS-024](operations-and-observability.md)) → serve an existing entry as stale, otherwise 404
-   `not_cached_offline`.
+   `not_cached_offline`. R offline by its own mode: an artifact R holds under another path the format names is linked and served first
+   (as at step 10, after steps 8 and 9; [formats/oci.md](formats/oci.md) Q-OCI-280); never under the global switch.
 7. R's circuit open (R-REPO-029) → serve an existing entry as stale, otherwise 503
-   `upstream_assumed_offline` with `Retry-After`.
+   `upstream_assumed_offline` with `Retry-After`; an artifact R holds under another path the format names is linked and served first,
+   as at step 6.
 8. A valid negative entry (R-REPO-028; the replica's L1 first, then Valkey) → 404,
    `Cache-Status: quader; hit; detail=negative`. While Valkey is unavailable, only the L1 answers.
 9. c fails the cache-fill check ([R-AUTHZ-008](authorization.md)), which every caller fails on an

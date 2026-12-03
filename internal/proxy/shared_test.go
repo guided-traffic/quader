@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -159,6 +160,119 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 			}
 		})
 	}
+}
+
+// mayPopulate is a populate check that allows every fill.
+type mayPopulate struct{}
+
+func (mayPopulate) May(context.Context) bool              { return true }
+func (mayPopulate) Deny(context.Context) error            { return nil }
+func (mayPopulate) Record(context.Context, meta.Tx) error { return nil }
+func (mayPopulate) Endpoint() (string, bool)              { return "default", true }
+
+// linkingItems is sharedItems whose linked items are live afterwards, so that the answer serves them.
+type linkingItems struct{ sharedItems }
+
+func (s *linkingItems) Live(ctx context.Context, ref items.RepoRef, path string) (items.Item, bool, error) {
+	for _, l := range s.links {
+		if l.Path.Path == path {
+			it := s.item
+			it.Path = path
+			return it, true, nil
+		}
+	}
+	return s.sharedItems.Live(ctx, ref, path)
+}
+
+// R-REPO-025 steps 6 and 7, Q-OCI-280 (decision #105b under D11): a remote serves what it holds while its upstream is down, so an offline
+// remote and one whose circuit is open link content another path of the repository holds and serve it, instead of 404 not_cached_offline
+// and 503 upstream_assumed_offline; a path the format names no source for (a digest no manifest of the name names) is refused as before,
+// and so is every link under the global offline switch, which read-only maintenance without cache filling raises. No upstream is
+// involved: the requests never reach a fetch. Unit tier, milliseconds, a body of 5 bytes.
+func TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItHolds(t *testing.T) {
+	body := []byte("layer")
+	sum := sha256.Sum256(body)
+	const (
+		src  = "library/app/_blobs/sha256:shared"
+		want = "app/_blobs/sha256:shared"
+	)
+	held := items.Item{Path: src, Kind: items.KindFile, Size: int64(len(body)), Digest: sum, ContentStatus: "ok"}
+	cfg := hsProxyConfig(t)
+	engine := func(t *testing.T, global bool) (*Engine, *linkingItems) {
+		t.Helper()
+		reg, err := cache.NewRegistry(nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := &linkingItems{sharedItems{held: src, item: held}}
+		e, err := newEngine(Options{
+			Runner: nothingStored{}, Items: st, Caches: reg, Config: cfg, GlobalOffline: func() bool { return global },
+		}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(e.cancel)
+		return e, st
+	}
+	request := func(mode, source string, served *int) Request {
+		rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote}, id: 7}
+		rem.Settings.URL = "https://upstream.invalid/"
+		rem.Settings.Availability.Mode = mode
+		rem.Settings.Availability.CircuitOpenSeconds = 300
+		return Request{
+			Remote: rem, Path: want, Kind: Artifact, Adapter: sharingAdapter{source: source}, Expected: Digests{SHA256: sum[:]},
+			Populate: mayPopulate{},
+			Serve:    func(context.Context, http.ResponseWriter, items.Item) error { *served++; return nil },
+		}
+	}
+	get := httptest.NewRequest(http.MethodGet, "/v2/app/blobs/x", nil)
+	codeOf := func(err error) string {
+		if ee, ok := errs.As(err); ok {
+			return ee.Code
+		}
+		return ""
+	}
+
+	t.Run("offline", func(t *testing.T) {
+		e, st := engine(t, false)
+		e.state.Set(7, &repoState{gone: map[string]string{}})
+		served := 0
+		rec := httptest.NewRecorder()
+		if err := e.Artifact(context.Background(), request(repository.AvailabilityOffline, src, &served), rec, get); err != nil {
+			t.Fatalf("an offline remote refused content it holds under another name: %v", err)
+		}
+		if served != 1 || len(st.links) != 1 || rec.Header().Get("Cache-Status") != "quader; hit; stored; detail=shared" {
+			t.Fatalf("served %d, %d links, Cache-Status %q", served, len(st.links), rec.Header().Get("Cache-Status"))
+		}
+		err := e.Artifact(context.Background(), request(repository.AvailabilityOffline, "", &served), httptest.NewRecorder(), get)
+		if codeOf(err) != errs.CodeNotCachedOffline || len(st.links) != 1 {
+			t.Fatalf("a path with no source offline: %v, %d links", err, len(st.links))
+		}
+	})
+	t.Run("the circuit is open", func(t *testing.T) {
+		e, st := engine(t, false)
+		e.state.Set(7, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
+		served := 0
+		if err := e.Artifact(context.Background(), request(repository.AvailabilityOnline, src, &served), httptest.NewRecorder(), get); err != nil {
+			t.Fatalf("a remote whose circuit is open refused content it holds under another name: %v", err)
+		}
+		if served != 1 || len(st.links) != 1 {
+			t.Fatalf("served %d, %d links", served, len(st.links))
+		}
+		err := e.Artifact(context.Background(), request(repository.AvailabilityOnline, "", &served), httptest.NewRecorder(), get)
+		if codeOf(err) != errs.CodeUpstreamAssumedOffline {
+			t.Fatalf("a path with no source behind an open circuit: %v", err)
+		}
+	})
+	t.Run("the global offline switch links nothing", func(t *testing.T) {
+		e, st := engine(t, true)
+		e.state.Set(7, &repoState{gone: map[string]string{}})
+		served := 0
+		err := e.Artifact(context.Background(), request(repository.AvailabilityOnline, src, &served), httptest.NewRecorder(), get)
+		if codeOf(err) != errs.CodeNotCachedOffline || len(st.links) != 0 {
+			t.Fatalf("under the global switch: %v, %d links", err, len(st.links))
+		}
+	})
 }
 
 // Q-OCI-280: the Cache-Status of an answer linked from what the cache held says that nothing was forwarded.
