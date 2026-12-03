@@ -1570,6 +1570,20 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   Bastion's card names per object-store connection whether its direct reads work, fail with the store's answer, or were not tried
   (Bastion interface 22); a refused image index lists each platform's signature decision; an open window takes a new build at its next
   navigation, a failed side read heals itself and shows its failure where a fact would stand (#109b).
+- **Finding, 2026-12-03: e2e (oci) red after batch five (run 47190749246, released all the same).** Two cases expect a layer fetched once
+  per image name (curation's download ahead, six concurrent pulls); since #105 a layer another name of the remote holds is linked and
+  fetched 0 times. Tests that predate #105; corrected by its builder against the set. Shard b in the same run was #15's plan test, fixed
+  in batch six.
+- **Finding, 2026-12-03, by #107's first German states pass:** the German signing dialog "Schlüssel und Zertifikat importieren"
+  fails to render (`currentTNode should have a parent`), because the German target of `signing.import.key-hint` drops the markup span
+  around the openssl code; and "Revoke 1 tokens?" has no singular. Both fixed with #107, every German target checked for dropped spans.
+- **#114, found while building (2026-12-03):** the version cell already wraps between its marks and badges on main; every format's version
+  table falls into blocks at 1,024 px for another reason: sortable headers never wrap, and the Install and Malware-scan columns came
+  after the table last stood there. The renders now hold the version tables at 1,440 px; which column leaves or moves at 1,024 px is a
+  decision for the owner, presented on its own.
+- **#129b, decided by the development agent (what the API lets a person do, the screen offers):** found while building #129 — a
+  `manage` holder may run a mirror pass through the API but the screen offers it only to editors of the settings; import tasks the API
+  lets a reader see are missing from the reduced view. Run goes to `manage`, Pause stays with editors; import tasks are shown.
 - **#106b, decided by the development agent (every place that shows the same thing):** #106 sorts a repository's packages by grade on
   the server over the whole list; the project's, namespace's and search's package lists, which show the same grades, get the same sort.
   #117: a deployer may add a signature without owning the collection, as on a local repository; a signature only lets the gate pass when
@@ -1586,7 +1600,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **Finding, 2026-12-03 (one line, not chased in this run):** `web/src/app/features/…/mirror-status.spec.ts` failed one assertion
   ("expected 2 to be greater than 2") while `make test` loaded the machine; alone it passes. A timing assertion for the list of tests
   that hold on a loaded host. The same for `search-field.spec.ts` ("an anonymous caller waits for three characters and 500 ms…":
-  3993.45 ms measured against at least 3995) at load ~40 during batch six's gate.
+  3993.45 ms measured against at least 3995) at load ~40 during batch six's gate, and `bastions.spec.ts` ("R-BAS-075 each connection a
+  Bastion can read says…", from #94) once under load in #106's gate; alone each passes.
 - **Finding, 2026-12-03: three more non-gating jobs red on the UI batch's push (run 47133261684, released all the same).** The docs
   shot `search-open` is stale after the artifact sizes; the e2e journey R-UI-041 looks for the project's "Storage" figure the sizes
   change moved; `TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped` (shard c, red since #62/#63's push) finds a group's new
