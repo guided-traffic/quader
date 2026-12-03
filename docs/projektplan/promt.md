@@ -1544,7 +1544,31 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **Finding, 2026-12-03: e2e (npm) red after #36 landed (run 47153379909, released all the same).** Every create of a virtual npm
   repository with a remote and a local member answers 409 "…changed while the shadowing check asked their remote members…"; the
   in-process test ran with a stub guard. A product defect of #36, fixed by its builder at once; the cause (answers that never satisfy
-  the candidates, or unrelated concurrent changes) is named with the fix.
+  the candidates, or unrelated concurrent changes) is named with the fix. Cause, found by the builder: the remote members' answers were
+  kept under the new repository's id, and a create's first run rolls back while the sequence does not, so every round missed its own
+  answers; updates were never affected. Answers are now kept under the name, and the last round counts still-open names as unchecked, so
+  no save ends in that conflict. The e2e (nuget) leg of batch three's run (47164410150) was red for the same cause; its other legs are
+  green again after the test fixes.
+- **The owner on Q-ANS-44, 2026-12-03: "Q-ANS-44: Option B"** — a virtual Ansible repository whose remote member cannot be asked
+  serves the partial list, uncached and marked `Cache-Status: partial`, as the NuGet class does (R-NUGET-017): the other members'
+  versions and, since #84b, the versions the left-out member holds. The 503 goes. Built on #84b by its builder.
+- **#39 preview approved by the owner, 2026-12-03: "Ein eingefrorenes Mitglied eines virtuellen Debian-Repositorys wird sichtbar —
+  abgenommen"** — lands with #39b: the member list of a virtual Debian repository shows each remote member's merged release date and
+  its age; the build records members by their full name.
+- **The owner on the sizes follow-up's preview, 2026-12-03: "Der Toggel liegt hier im Text / Der Rest ist abgenommen"** (on the
+  System-Repositories table, column Clients, row ClamAV-Definitionen: the switch overlaps its sentence). The Size column of the upstream
+  registries, the Size on a registry's page and the project list's size for every reader land; the overlap is fixed first and shown.
+- **Follow-ups decided by the development agent, 2026-12-03 (later).** #39b: a virtual Debian build records its members by their full
+  name, because a project remote and an `upstream/` registry of the same key overwrote each other's record. #105b (under D11): an OCI
+  remote links a layer another of its image names holds also while it is offline or its circuit is open, since a link needs no upstream.
+  #15's measurement (200,000 versions, narrowed reader) found the per-version check past the 5 s statement timeout; the builder moved
+  it to one set-based check per package (count 63 ms instead of 3.4 s); H-299 and H-335 stay open, narrowed, with the numbers on H-299.
+- **#109b, decided by the development agent under Q-UI-1196:** found while building #109 — while a page's formats read has failed, the
+  repository page states "This package type is not scanned for vulnerabilities yet", a false fact; the failure is shown where the fact
+  stands, and every other statement derived from a failed side read the same way.
+- **Finding, 2026-12-03 (one line, not chased in this run):** `web/src/app/features/…/mirror-status.spec.ts` failed one assertion
+  ("expected 2 to be greater than 2") while `make test` loaded the machine; alone it passes. A timing assertion for the list of tests
+  that hold on a loaded host.
 - **Finding, 2026-12-03: three more non-gating jobs red on the UI batch's push (run 47133261684, released all the same).** The docs
   shot `search-open` is stale after the artifact sizes; the e2e journey R-UI-041 looks for the project's "Storage" figure the sizes
   change moved; `TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped` (shard c, red since #62/#63's push) finds a group's new
