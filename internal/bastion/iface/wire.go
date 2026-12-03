@@ -422,6 +422,9 @@ type DownloadsRequest struct {
 // DownloadEvent is one artifact the Bastion served from its cache (R-BAS-016,
 // R-BAS-039). The Bastion knows no item path; Path is the request path.
 type DownloadEvent struct {
+	// ID is the UUID a replica gives the event when it spools it (R-BAS-039), carried unchanged by every later delivery of the spool's
+	// line; the main installation records an ID once (Q-BAS-546). Empty for an event sent from the buffer.
+	ID string    `json:"id,omitempty"`
 	At time.Time `json:"at"`
 	// TokenID and PrincipalID are empty for an anonymous caller.
 	TokenID       string `json:"tokenId,omitempty"`

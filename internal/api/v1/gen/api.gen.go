@@ -11199,6 +11199,10 @@ type BastionDownloadEvent struct {
 	At            time.Time `json:"at"`
 	ClientAddress string    `json:"clientAddress"`
 
+	// Id The ID a replica gives a spooled event (R-BAS-039, Q-BAS-546), absent on an event sent from its buffer. The main installation
+	// records an ID once: a spool line delivered again records nothing. An ID that is no lowercase UUID makes the event invalid.
+	Id *openapi_types.UUID `json:"id,omitempty"`
+
 	// LinkId The link's ID of a file served through a link (R-BAS-139, storage.md R-STOR-113); `path` is then `/files/-/<name>`, the
 	// route without the link. A Bastion sends such an event whether or not downloads are recorded: the main installation counts
 	// it for the link's publisher.

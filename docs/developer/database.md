@@ -716,6 +716,13 @@ the journaled removals are replayed ([distribution_replay.go](../../internal/bas
 `bastion_distribution`. The statements are in [bastion_distribution.sql](../../internal/meta/postgres/queries/bastion_distribution.sql). Expand
 phase only.
 
+**00184_bastion_spooled_event** ([bastion.md](../spec/bastion.md) R-BAS-016, R-BAS-039, Q-BAS-546): the IDs of the download events a
+Bastion spooled. `bastion_spooled_event` (`id uuid` primary key, `keep_until`, indexed) holds each ID the intake took; the intake records
+only the events whose ID its insert wrote (`BastionSpooledEventsInsert`, `ON CONFLICT DO NOTHING RETURNING id`), so a spool line delivered
+twice is recorded once, and deletes the rows past `keep_until` every ten minutes (`BastionSpooledEventsPrune`), both in
+[bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql) through `SpooledLedger` of
+[spooled.go](../../internal/bastionmain/spooled.go). Data in backups, as the audit trail it matches. Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image

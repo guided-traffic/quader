@@ -446,6 +446,11 @@ type BastionProject struct {
 	AllowedBy string
 }
 
+type BastionSpooledEvent struct {
+	ID        pgtype.UUID
+	KeepUntil pgtype.Timestamptz
+}
+
 type BastionStatus struct {
 	BastionID  pgtype.UUID
 	Replica    string

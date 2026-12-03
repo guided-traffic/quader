@@ -1,4 +1,4 @@
-interface version 17
+interface version 18
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -336,6 +336,7 @@ type Display: field TimeFormat string `json:"timeFormat"`
 type DownloadEvent struct
 type DownloadEvent: field At time.Time `json:"at"`
 type DownloadEvent: field ClientAddress string `json:"clientAddress"`
+type DownloadEvent: field ID string `json:"id,omitempty"`
 type DownloadEvent: field LinkID string `json:"linkId,omitempty"`
 type DownloadEvent: field Path string `json:"path"`
 type DownloadEvent: field PrincipalID string `json:"principalId,omitempty"`

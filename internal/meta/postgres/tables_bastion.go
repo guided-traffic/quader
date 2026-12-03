@@ -18,6 +18,8 @@ import "github.com/guided-traffic/quader/internal/backup/tables"
 //   - bastion_project, repository_bastion (00159): data. What a Bastion may distribute (R-BAS-134): the projects an administrator
 //     allowed and the repositories their Owners chose. A restore brings them back as they were at its point; the journaled removals
 //     after it are replayed (Q-BAS-521), so a restore never widens what a Bastion distributes.
+//   - bastion_spooled_event (00184): data. The IDs of the spooled download events the intake recorded (Q-BAS-546); a restore brings
+//     them back with the audit trail of its point, so a spool line delivered again after it is not recorded a second time.
 //
 // The registration has no revision column of its own: principal.revision is its ETag (00013).
 func init() {
@@ -29,4 +31,5 @@ func init() {
 	tables.Register("bastion_status", tables.Transient, tables.Options{})
 	tables.Register("bastion_project", tables.Data, tables.Options{})
 	tables.Register("repository_bastion", tables.Data, tables.Options{})
+	tables.Register("bastion_spooled_event", tables.Data, tables.Options{})
 }

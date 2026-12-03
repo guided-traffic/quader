@@ -44,7 +44,10 @@ type IntakeOptions struct {
 	Usage UsageOptions
 	// Links counts a download through a link for its publisher (storage.md R-STOR-113, R-BAS-139); nil counts none.
 	Links interface{ NoteUse(id string) }
-	Now   func() time.Time
+	// Spooled keeps the IDs of spooled events once (R-BAS-039, Q-BAS-546), so a spool line delivered again records nothing; nil
+	// keeps none and records every event.
+	Spooled SpooledIDs
+	Now     func() time.Time
 }
 
 // details is the data of the event of one reported download: the item, the Bastion, the replica that served it, and the unit
@@ -107,6 +110,9 @@ type Outcome struct {
 	// UsageDropped are the usage rows and overflow rows that broke a rule of R-LIM-045 (a subject, credential or repository that does
 	// not read, a time older than max_age) and were not stored.
 	UsageDropped int
+	// Repeated events carry the ID of a spooled event the intake took before (Q-BAS-546): a spool line delivered again. They are not
+	// recorded, not counted for a link and not counted as dropped.
+	Repeated int
 }
 
 // Accept records the events of a batch (R-BAS-016) and stores its usage and state (R-LIM-045). A batch above max_batch is refused as
@@ -116,7 +122,8 @@ type Outcome struct {
 // of receipt, one older than max_age or one that breaks the contract of the event is dropped and counted. A batch that reports lost
 // events, or loses events here, writes one bastion.downloads.dropped with the total, so the loss is in the audit trail itself. The
 // usage and the state are stored whether or not downloads are recorded, after every refusal was decided, so a batch sent again after
-// a refusal is never counted twice.
+// a refusal is never counted twice. A spooled event whose ID the intake took before is a repeat and changes nothing (Q-BAS-546); the
+// IDs are kept after the last step that can fail, so a batch refused or failed here is taken whole when it is sent again.
 func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.DownloadsRequest) (Outcome, error) {
 	if err := req.Usage.Validate(); err != nil {
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage breaks a rule of the interface.",
@@ -138,13 +145,74 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 	if err := in.acceptStatus(ctx, rec, req.Status, now); err != nil {
 		return Outcome{}, err
 	}
-	out := Outcome{UsageDropped: in.acceptUsage(ctx, rec, req.Usage, now)}
-	in.noteLinks(req.Events, now)
+	var kinds map[string]string
+	if in.o.Record {
+		var err error
+		if kinds, err = in.kinds(ctx, req.Events); err != nil {
+			return Outcome{}, err
+		}
+	}
+	events, repeated, err := in.once(ctx, req.Events, now)
+	if err != nil {
+		return Outcome{}, err
+	}
+	out := Outcome{Repeated: repeated, UsageDropped: in.acceptUsage(ctx, rec, req.Usage, now)}
+	in.noteLinks(events, now)
 	if !in.o.Record {
 		out.Disabled = true
 		return out, nil
 	}
-	return in.record(ctx, rec, req, now, out)
+	return in.record(ctx, rec, req, events, kinds, now, out), nil
+}
+
+// once leaves out the events whose ID the ledger held before, a spool line delivered again, and the second of one ID in the batch, and
+// returns the rest with the count it left out (Q-BAS-546). An event without an ID, one that is dropped anyway (it breaks its contract or
+// is older than max_age) and one that changes nothing (recording off, no link) asks the ledger nothing.
+func (in *Intake) once(ctx context.Context, events []iface.DownloadEvent, now time.Time) ([]iface.DownloadEvent, int, error) {
+	if in.o.Spooled == nil {
+		return events, 0, nil
+	}
+	asks := func(e iface.DownloadEvent) bool {
+		return e.ID != "" && validEvent(e) && now.Sub(e.At) <= in.o.MaxAge && (in.o.Record || e.LinkID != "")
+	}
+	first := map[string]int{} // ID -> the index of its first event
+	var ids []string
+	var until []time.Time
+	for i, e := range events {
+		if !asks(e) {
+			continue
+		}
+		if _, ok := first[e.ID]; ok {
+			continue
+		}
+		first[e.ID] = i
+		ids = append(ids, e.ID)
+		until = append(until, keepUntil(e.At, now, in.o.MaxAge))
+	}
+	if len(ids) == 0 {
+		return events, 0, nil
+	}
+	fresh, err := in.o.Spooled.Fresh(ctx, ids, until)
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]iface.DownloadEvent, 0, len(events))
+	for i, e := range events {
+		if j := first[e.ID]; asks(e) && (j != i || !fresh[e.ID]) {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out, len(events) - len(out), nil
+}
+
+// keepUntil is how long the ledger keeps a spooled event's ID: until the event is older than maxAge, when a delivery of it again is
+// dropped as expired anyway. A time ahead of now counts at most maxAge ahead, so no row is kept beyond twice maxAge.
+func keepUntil(at, now time.Time, maxAge time.Duration) time.Time {
+	if limit := now.Add(maxAge); at.After(limit) {
+		at = limit
+	}
+	return at.Add(maxAge)
 }
 
 // admit refuses a batch of events the intake does not take (R-BAS-016, Q-BAS-117): above max_batch, a negative count of dropped
@@ -168,13 +236,12 @@ func (in *Intake) admit(ctx context.Context, rec Recognition, req iface.Download
 	return nil
 }
 
-// record writes the events of an admitted batch as artifact.downloaded, and bastion.downloads.dropped for what was lost.
-func (in *Intake) record(ctx context.Context, rec Recognition, req iface.DownloadsRequest, now time.Time, out Outcome) (Outcome, error) {
-	kinds, err := in.kinds(ctx, req.Events)
-	if err != nil {
-		return Outcome{}, err
-	}
-	for _, e := range req.Events {
+// record writes the events of an admitted batch as artifact.downloaded, and bastion.downloads.dropped for what was lost; events are
+// the batch's without its repeats, kinds the principals' kinds.
+func (in *Intake) record(ctx context.Context, rec Recognition, req iface.DownloadsRequest, events []iface.DownloadEvent, kinds map[string]string,
+	now time.Time, out Outcome,
+) Outcome {
+	for _, e := range events {
 		switch {
 		case !validEvent(e):
 			out.Invalid++
@@ -209,7 +276,7 @@ func (in *Intake) record(ctx context.Context, rec Recognition, req iface.Downloa
 			Details: mustJSON(d),
 		})
 	}
-	return out, nil
+	return out
 }
 
 // noteLinks counts the downloads through links a Bastion served from its cache for the links' publishers (R-BAS-139, storage.md
@@ -226,10 +293,11 @@ func (in *Intake) noteLinks(events []iface.DownloadEvent, now time.Time) {
 	}
 }
 
-// validEvent reports whether the event keeps the contract of R-BAS-016: a time, a repository, a path and the
-// digest of the bytes served.
+// validEvent reports whether the event keeps the contract of R-BAS-016: a time, a repository, a path, the
+// digest of the bytes served, and no ID or a UUID in its canonical form (Q-BAS-546).
 func validEvent(e iface.DownloadEvent) bool {
-	return !e.At.IsZero() && e.Repository != "" && e.Path != "" && sha256Pattern.MatchString(e.SHA256) && len(e.Repository) <= 1024
+	return !e.At.IsZero() && e.Repository != "" && e.Path != "" && sha256Pattern.MatchString(e.SHA256) && len(e.Repository) <= 1024 &&
+		(e.ID == "" || uuidPattern.MatchString(e.ID))
 }
 
 // kinds resolves the principals the batch names to their kinds, one query for the batch. A principal that no

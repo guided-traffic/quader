@@ -66,4 +66,7 @@ package iface
 //
 // Version 17 (R-BAS-083, Q-BAS-545): the check's member packages, in the request and in the answer, is gone; no Bastion asked
 // about a package since Q-BAS-544, whose conditional request's marking carries the package answer.
-const InterfaceVersion = 17
+//
+// Version 18 (R-BAS-016, R-BAS-039, Q-BAS-546): the download event's [DownloadEvent.ID], the ID a replica gives an event when it spools
+// it, which the main installation records once.
+const InterfaceVersion = 18

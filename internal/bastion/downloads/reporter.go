@@ -3,6 +3,7 @@ package downloads
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -326,7 +327,18 @@ func (r *Reporter) Drain(ctx context.Context) error {
 	return r.spool(ctx, events, dropped, since)
 }
 
-// spool writes the events into one file of the audit spool, one batch per line.
+// eventID returns a random UUID (RFC 9562, version 4): the ID of a spooled event, which every delivery of its line carries, so that
+// the main installation records the event once however often the line is delivered (Q-BAS-546).
+func eventID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:]) // crypto/rand does not fail on supported platforms
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	h := hex.EncodeToString(b[:])
+	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// spool writes the events into one file of the audit spool, one batch per line, each event with its ID (Q-BAS-546).
 func (r *Reporter) spool(ctx context.Context, events []iface.DownloadEvent, dropped int, since time.Time) error {
 	m := r.o.Metrics
 	keep := min(len(events), r.o.Config.SpoolMaxEvents)
@@ -337,7 +349,11 @@ func (r *Reporter) spool(ctx context.Context, events []iface.DownloadEvent, drop
 	var reqs []iface.DownloadsRequest
 	for i := 0; i < keep; i += r.o.Config.BatchSize {
 		end := min(i+r.o.Config.BatchSize, keep)
-		reqs = append(reqs, iface.DownloadsRequest{Events: append(make([]iface.DownloadEvent, 0, end-i), events[i:end]...)})
+		batch := append(make([]iface.DownloadEvent, 0, end-i), events[i:end]...)
+		for j := range batch {
+			batch[j].ID = eventID()
+		}
+		reqs = append(reqs, iface.DownloadsRequest{Events: batch})
 	}
 	if dropped > 0 && r.o.Spool != nil {
 		if len(reqs) == 0 {
@@ -454,7 +470,9 @@ func (r *Reporter) adoptFile(ctx context.Context, f cache.SpoolFile) error {
 }
 
 // keepRest replaces a file of which the first lines were delivered by one with the lines that were not, so that
-// the next delivery does not send the first ones again (H-444). The caller passes the line that failed first.
+// the next delivery does not send the first ones again. The lines are copied as they are, so their events keep their IDs: a crash
+// between the write and the delete, or two replicas without a claim, deliver a line twice, and the main installation records each
+// ID once (Q-BAS-546). The caller passes the line that failed first.
 func (r *Reporter) keepRest(ctx context.Context, f cache.SpoolFile, rest [][]byte) {
 	data := append(bytes.Join(rest, []byte("\n")), '\n')
 	if err := r.o.Spool.SpoolWrite(ctx, r.o.Replica, data); err != nil {

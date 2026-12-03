@@ -120,3 +120,34 @@ func TestR_BAS_016_ABatchAboveMaxBatchIsRefused(t *testing.T) {
 		return e.number("SELECT count(*) FROM audit_event WHERE action = 'artifact.downloaded'") == 3
 	})
 }
+
+// TestR_BAS_016_ASpooledLineDeliveredTwiceIsRecordedOnce (Q-BAS-546): the same batch of spooled events, delivered twice (two replicas
+// without Valkey on a shared bucket, or a crash between the rewrite of a spool file and the delete of the old one), gives one
+// artifact.downloaded row per event; an event without an ID in the same batch is recorded each time.
+func TestR_BAS_016_ASpooledLineDeliveredTwiceIsRecordedOnce(t *testing.T) {
+	s, e, bst := downloadsFixture(t, siteOpts{recordDownloads: true})
+	at := time.Now().Add(-5 * time.Second).UTC().Truncate(time.Millisecond)
+	ids := []string{"6f1c2a3b-4d5e-4f60-8a1b-2c3d4e5f6a7b", "7a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d"}
+	spooled := []iface.DownloadEvent{downloadEvent(1, at), downloadEvent(2, at)}
+	spooled[0].ID, spooled[1].ID = ids[0], ids[1]
+	batch := iface.DownloadsRequest{Events: append(spooled, downloadEvent(3, at))}
+	for i := range 2 {
+		if rp := s.iface(bst, http.MethodPost, iface.PathDownloads, batch); rp.Status != http.StatusNoContent {
+			t.Fatalf("delivery %d: %d %s", i+1, rp.Status, rp.Body)
+		}
+	}
+	waitFor(t, "the event without an ID twice", 10*time.Second, func() bool {
+		return e.number("SELECT count(*) FROM audit_event WHERE action = 'artifact.downloaded' AND path LIKE '%/pkg-3-%'") == 2
+	})
+	for _, pkg := range []string{"pkg-1", "pkg-2"} {
+		if n := e.number("SELECT count(*) FROM audit_event WHERE action = 'artifact.downloaded' AND path LIKE '%/" + pkg + "-%'"); n != 1 {
+			t.Errorf("the spooled event of %s has %d rows, want 1", pkg, n)
+		}
+	}
+	if n := e.number("SELECT count(*) FROM bastion_spooled_event WHERE id = ANY($1::uuid[]) AND keep_until > now()", ids); n != 2 {
+		t.Errorf("the ledger keeps %d of the two IDs", n)
+	}
+	if n := e.number("SELECT count(*) FROM audit_event WHERE action = 'bastion.downloads.dropped'"); n != 0 {
+		t.Errorf("a repeat was counted as lost (%d events)", n)
+	}
+}

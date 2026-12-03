@@ -59,6 +59,9 @@ func (s *Server) BastionDownloads(w http.ResponseWriter, r *http.Request, _ gen.
 	if out.UsageDropped > 0 {
 		bastionLog(r).Warn("a Bastion reported usage rows that were not stored", "bastion", rec.Bastion, "replica", rec.Replica, "rows", out.UsageDropped)
 	}
+	if out.Repeated > 0 {
+		bastionLog(r).Info("a Bastion delivered spooled download events again; they were recorded before", "bastion", rec.Bastion, "replica", rec.Replica, "events", out.Repeated)
+	}
 	w.Header().Set(iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNoContent)

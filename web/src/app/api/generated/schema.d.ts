@@ -5761,8 +5761,8 @@ export interface paths {
          * Report downloads served from a Bastion's cache
          * @description The Bastion interface (R-BAS-016). A batch of at most `bastions.downloads.max_batch` events, each recorded as an
          *     asynchronous `artifact.downloaded` with `details.origin: bastion`; an event older than `bastions.downloads.max_age` is
-         *     not recorded and counts as dropped, one in the future is recorded at the time of receipt. A non-zero `dropped` records
-         *     `bastion.downloads.dropped`. With `audit.record_downloads: false` the answer is `204` and nothing is recorded. The batch
+         *     not recorded and counts as dropped, one in the future is recorded at the time of receipt. A spooled event's `id` is taken
+         *     once: a spool line delivered again records nothing (Q-BAS-546). A non-zero `dropped` records `bastion.downloads.dropped`. With `audit.record_downloads: false` the answer is `204` and nothing is recorded. The batch
          *     also carries the replica's `usage` and `status` (R-LIM-045), valid without an event; their bounds are checked (`422`
          *     beyond them). The usage rows go into the usage store at the place `bastion:<id>` through the replica's usage buffer, and
          *     the status replaces the replica's row of `bastion_status`, whether or not downloads are recorded; a batch refused for its
@@ -16341,6 +16341,12 @@ export interface components {
             };
         };
         BastionDownloadEvent: {
+            /**
+             * Format: uuid
+             * @description The ID a replica gives a spooled event (R-BAS-039, Q-BAS-546), absent on an event sent from its buffer. The main installation
+             *     records an ID once: a spool line delivered again records nothing. An ID that is no lowercase UUID makes the event invalid.
+             */
+            id?: string;
             /** Format: date-time */
             at: string;
             /** Format: uuid */

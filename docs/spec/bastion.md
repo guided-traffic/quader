@@ -658,7 +658,8 @@ The Bastion interface has a version of its own, separate from the release number
   built on 2026-11-27 by W-41's E); 14, the status's `sharedState`, how a replica counts its limits (R-BAS-137, built on 2026-11-28 by
   Bastion Valkey P4); 15, the configuration's `deployments`, the registration's live deployments (R-BAS-138, built on 2026-11-28 by
   Bastion Valkey P5; 14 was released with P4 before it); 16, a link to one stored file through a Bastion (R-BAS-139, built on 2026-12-01);
-  17, the check's member `packages` removed (R-BAS-083, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)). The version is `iface.InterfaceVersion`; the comment beside it names
+  17, the check's member `packages` removed (R-BAS-083, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package));
+  18, the download event's `id`, given when it is spooled (R-BAS-039, [Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)). The version is `iface.InterfaceVersion`; the comment beside it names
   the same list.
 
 Acceptance criteria:
@@ -1068,6 +1069,11 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   path), `details.sha256`, `details.origin: "bastion"`, `details.bastion: <registration name>`, `details.replica`, and
   `occurred_at = at`. An event whose `at` lies in the future is recorded at the time of receipt; one older than
   `bastions.downloads.max_age` is not recorded and is counted as dropped.
+- **A spooled event once** ([Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)).
+  An event a replica spooled carries `id`, a lowercase UUID (R-BAS-039). The intake inserts each `id` into `bastion_spooled_event`
+  (`ON CONFLICT DO NOTHING`) after every refusal of the batch was decided and records only the events whose `id` it inserted; an `id` it
+  held is a repeat, which is not recorded, not counted for a link and not counted as dropped. An `id` is kept until its event is older
+  than `max_age` (a time ahead counts at most `max_age` ahead); an `id` that is no lowercase UUID makes the event invalid.
 - `dropped` counts the events the Bastion lost since `droppedSince` (R-BAS-039); a non-zero value writes
   `bastion.downloads.dropped` with the count and the period, so the loss is in the audit trail itself.
 - With `audit.record_downloads: false` the operation answers `204` and records nothing; the Bastion learns the switch from the
@@ -1116,6 +1122,8 @@ Acceptance criteria:
 - A batch with `"dropped": 7` yields one `bastion.downloads.dropped` event with count 7.
 - With the defaults, two batches of 1,000 events are recorded and a third within the window answers `429` with `Retry-After` and records
   nothing; another registration is not slowed down (`TestR_BAS_016_DownloadEventsAreChargedToTheRegistrationByTheirCount`).
+- A batch of two spooled events and one without an `id`, sent twice, yields one `artifact.downloaded` per spooled event and two for the
+  other (`TestR_BAS_016_ASpooledLineDeliveredTwiceIsRecordedOnce`, area `bastioniface`).
 
 ### R-BAS-017 · The real client and the Bastion's host at the main installation
 Priority: **MVP** · Covers: quader-only
@@ -2531,6 +2539,9 @@ Priority: **MVP** · Covers: RMT-041
   line; `spool_max_events` bounds one drain's file. A batch the main installation refuses as a whole (`400`, `413`, `422`) is
   dropped and counted, every other failure is retried; a spool file of which some lines were delivered is replaced by one with
   the rest ([Q-BAS-78](#q-bas-78--a-refused-batch-is-dropped-everything-else-is-retried-and-a-spool-file-is-one-drain)).
+- A drain gives every event it spools an `id` (a random UUID), which the rest file copies unchanged, so a line delivered twice is
+  recorded once by the main installation (R-BAS-016, [Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once));
+  an event sent from the buffer carries none.
 
 ```yaml
 bastion:
@@ -2548,6 +2559,8 @@ Acceptance criteria:
   `bastion.downloads.dropped` event whose count equals the Bastion's counter.
 - A drain of a replica during a main installation outage leaves its events in `audit-spool/`, and another replica delivers
   them.
+- Every spooled event carries an `id` of its own, and a partly delivered file's rest holds the undelivered lines byte for byte
+  (`TestR_BAS_039_ASpooledEventCarriesAnIDThatEveryDeliveryKeeps`).
 
 ### R-BAS-040 · Metrics
 Priority: **MVP** · Covers: quader-only
@@ -10189,7 +10202,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `400`, `413` and `422` for a batch drop it, count it and report the count; everything else keeps the events; a drain writes one file, a batch per line; a file of which some lines were delivered is replaced by the rest; a spool file is claimed through the flight lock (chosen) | The buffer cannot be blocked by one malformed batch; delivery is at least once | No poison batch; no duplicate lines after a partial failure | A replica without Valkey on a shared bucket can deliver a file twice (H-444) |
+| (a) `400`, `413` and `422` for a batch drop it, count it and report the count; everything else keeps the events; a drain writes one file, a batch per line; a file of which some lines were delivered is replaced by the rest; a spool file is claimed through the flight lock (chosen) | The buffer cannot be blocked by one malformed batch; delivery is at least once | No poison batch; no duplicate lines after a partial failure | A replica without Valkey on a shared bucket can deliver a file twice, which the IDs of Q-BAS-546 keep out of the audit |
 | (b) Retry every failure | Nothing is dropped | Simple | A batch the main installation will never take stops every later one |
 | (c) One file per batch | Atomic per file | No rewrite | A thousand files per drain; a name collision per millisecond in a backend that names files by time |
 
@@ -10198,7 +10211,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** the loss is in the audit trail itself (`bastion.downloads.dropped`), which is what R-BAS-039 asks of a loss. The
 development agent would revisit the claim if package 5's backends offer an atomic move, which would replace the flight lock.
 
-**Applied in the spec:** R-BAS-039; H-444; code: `internal/bastion/downloads/reporter.go`.
+**Applied in the spec:** R-BAS-039; Q-BAS-546; code: `internal/bastion/downloads/reporter.go`.
 
 ### Q-BAS-79 · The link is one state machine per replica, run by the server
 
@@ -17275,6 +17288,43 @@ that credential receives (R-BAS-082), no more than the credential's own request 
 `iface.CheckRequest` and `iface.CheckAnswer` in [wire.go](../../internal/bastion/iface/wire.go), `BastionCheck` in
 [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go).
 
+### Q-BAS-546 · A spooled download event carries an ID, and the main installation records each ID once
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): an audit trail that counts a download twice gives a wrong answer. It closes
+H-444.
+
+Context: a spool line could reach the main installation twice. Two replicas without Valkey on a bucket they share list a file in the same
+moment and both send it, since the claim of Q-BAS-78 needs the flight lock; and a replica that crashes after it wrote the rest of a partly
+delivered file and before it deleted the old one leaves both. The events carried nothing the intake could tell a repeat by.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The replica gives each event an ID when it spools it; the intake inserts each ID once into a ledger of its own (chosen) | `id` on the event, `bastion_spooled_event`, `ON CONFLICT DO NOTHING` | Covers both causes without Valkey; also the link counts of R-BAS-139, which no audit row holds; a ledger only of spooled events, rows bounded by `spool_max_events` per drain | The interface changes (version 18); a table and one statement per batch with spooled events |
+| (b) The ID as the audit row's ID | The primary key `(occurred_at, id)` of `audit_event` and the insert's `ON CONFLICT DO NOTHING` | No table | The intake records an event from the future at the time of receipt, which differs between two deliveries, so the key does not meet; a link's count and a delivery while recording is off have no row |
+| (c) An ID on every event | Also a batch sent again after an ambiguous failure | One rule | The ledger holds every download served from a cache for `max_age` (30 days by default) |
+| (d) An atomic move of the spool file instead of the claim | No second delivery from a shared bucket | No interface change | Not every backend has one, and the crash between rewrite and delete stays |
+
+**Choice:** (a). The audit table holds no column the Bastion's ID could use alone: its key is `(occurred_at, id)` (00006), unique only
+with a time the intake may change. What holds now:
+
+| Step | Where | What |
+|---|---|---|
+| Spool | the draining replica, `spool` of [reporter.go](../../internal/bastion/downloads/reporter.go) | every spooled event gets `id`, a random UUID; an event sent from the buffer gets none |
+| Rest of a partly delivered file | `keepRest` | the undelivered lines are copied byte for byte, so their IDs stay |
+| Intake | `Intake.Accept` of [downloads.go](../../internal/bastionmain/downloads.go) | after the refusals, the status and the principals' kinds, the IDs of the batch's valid, unexpired events go into `bastion_spooled_event` in one statement; an ID the insert did not write, and the second of one ID in a batch, is a repeat, left out of the audit, the link counts and the dropped count |
+| Keep | `SpooledLedger` of [spooled.go](../../internal/bastionmain/spooled.go) | until the event is older than `max_age` (a time ahead counts at most `max_age` ahead), deleted every ten minutes |
+
+Nothing after the insert can fail, so a batch refused or failed before it is taken whole when it is sent again. Two replicas of the main
+installation that receive one line at the same moment insert each ID once between them. **A version skew during a rollout** fails as every
+interface change does (R-BAS-009): `400 bastion_interface_mismatch` before a body is read, which the Bastion does not count as a refusal of
+the batch, so its buffer and its spool keep the events until the versions agree (`TestR_BAS_009_AnInterfaceMismatchKeepsTheEventsAndTheSpool`).
+A line spooled by a replica of version 17 has no IDs and is recorded as it always was.
+
+**Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-039, Q-BAS-78; H-444 closed; code: `iface.DownloadEvent.ID` in
+[wire.go](../../internal/bastion/iface/wire.go), `spool` and `keepRest` in [reporter.go](../../internal/bastion/downloads/reporter.go),
+`once` in [downloads.go](../../internal/bastionmain/downloads.go), [spooled.go](../../internal/bastionmain/spooled.go), migration 00184.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -17520,17 +17570,6 @@ callers; the failed-authentication timeout of R-BAS-036 counts credentials the m
 knows from the request it sent (a credential present) and not from this header. What makes it real: a change of the Bastion that
 reads the header for that count. Narrowed on 2026-11-22: a `401` whose challenge says `insufficient_scope`, the refusal of a registry
 token whose grant lacks the route's action, carries the subject the authentication stage accepted (R-BAS-052).
-
-### H-444 · Download events spooled by a draining replica can be delivered twice
-
-Stage: R-BAS-039, the audit spool. Subject: the uniqueness of the main installation's download audit for downloads served by a Bastion.
-
-Dormant until a Bastion drains during an outage of the main installation; then live with `audit.record_downloads: true`. Replicas
-claim a spool file through the flight lock before they send it: with Valkey two replicas do not take one file, without it on a
-bucket shared by several replicas nothing coordinates, and two replicas that list the file in the same moment both send it. The
-events carry no ID the main installation could deduplicate on. A file of which some lines were delivered is replaced by a file with
-the rest, written before the old one is deleted; a crash between the two sends those lines again. What makes it real: a drain
-during an outage, the bucket backend without Valkey, several replicas becoming reachable together.
 
 ### H-445 · A Bastion clock ahead of the main installation's shortens the feed lookback
 
