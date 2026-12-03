@@ -85,7 +85,7 @@ func TestMeasureUsedBy(t *testing.T) {
 			"whole": "'" + whole + "'::bigint[]", "rows": "'{}'::text[]", "readable": "'{}'", "q": "''", "q_ids": "'{}'::bigint[]", "q_ranks": "'{}'::integer[]",
 			"keyword": "''", "keyword_ids": "'{}'::bigint[]", "signed": "false", "deprecated": "false", "deprecated_ids": "'{}'::bigint[]",
 			"depends": "true", "depends_ids": "'" + ids + "'::bigint[]", "has_from": "false", "created_from": "''", "has_to": "false",
-			"created_to": "''", "has_after": "false", "after_name": "''", "after_format": "''", "after_time": "''", "after_relevance": "0",
+			"created_to": "''", "has_after": "false", "after_name": "''", "after_format": "''", "after_time": "''", "after_relevance": "0", "after_grade": "0",
 			"any_file": "'{}'::text[]", "document": "'{oci}'::text[]", "walk": "false", "walk_repos": "'{}'::bigint[]", "names": "'{}'::text[]",
 		})
 		versions := testenv.QueryText(t, "package_view.sql", "PackageViewDependentVersions", map[string]string{
