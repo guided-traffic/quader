@@ -35,13 +35,14 @@ func (a *virtAdapter) Strategy(formats.Path) formats.Strategy { return a.strateg
 // ArtifactPrefix: the format's own layout, a directory the test can change.
 func (a *virtAdapter) ArtifactPrefix(name string) string { return a.dir + name + "/" }
 
-// Merge leaves out every remote part whose document is "r", as a format leaves out a member it cannot read.
+// Merge leaves out every remote part whose document is "r", as a format leaves out a member it cannot read, and says it still lists
+// the versions the member holds when it has cached some.
 func (a *virtAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	a.gotParts = parts
 	res := formats.MergeResult{Doc: []byte("merged")}
 	for _, p := range parts {
 		if p.Tier != formats.TierLocal && string(p.Doc) == "r" {
-			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: p.Member, Cause: errors.New("unreadable")})
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: p.Member, Cause: errors.New("unreadable"), Held: len(p.CachedVersions) > 0})
 		}
 	}
 	return res, nil
@@ -381,8 +382,9 @@ func TestR_ARCH_015_BridgeMetadata(t *testing.T) {
 	if r.Tier != formats.TierRemote || r.Position != 1 || r.Revision.Digest[0] != 1 || !r.Restricted || !r.Stale || !r.CachedVersions["1.0.0"] || r.Member.Class != formats.Remote {
 		t.Fatalf("remote part = %+v", r)
 	}
-	// The member the format left out reaches the engine as the engine's member (R-REPO-020, ADR-325).
-	if l := b.eng.leftOut; len(l) != 1 || l[0].Member.ID != 2 || l[0].Member.Repo.Name != qr("member-remote") || l[0].Cause == nil {
+	// The member the format left out reaches the engine as the engine's member, with whether it still lists what it holds (R-REPO-020,
+	// ADR-325, Q-REPO-500).
+	if l := b.eng.leftOut; len(l) != 1 || l[0].Member.ID != 2 || l[0].Member.Repo.Name != qr("member-remote") || l[0].Cause == nil || !l[0].Held {
 		t.Fatalf("left out = %+v", l)
 	}
 

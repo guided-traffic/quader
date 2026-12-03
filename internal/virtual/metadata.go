@@ -205,8 +205,8 @@ func (r *Resolver) build(ctx context.Context, c Caller, p *Plan, m Merger, ttl t
 	if len(res.LeftOut) > 0 {
 		e.partial = true
 		r.leftOut(ctx, p, res.LeftOut)
-		if len(res.LeftOut) == len(parts) {
-			// No member contributed: step 7 answers the first failure.
+		if len(res.LeftOut) == len(parts) && !slices.ContainsFunc(res.LeftOut, func(l LeftOut) bool { return l.Held }) {
+			// No member contributed, not even what it holds (Q-REPO-500): step 7 answers the first failure.
 			e.source = sourceNone
 			return nil, cmp.Or(failure, res.LeftOut[0].Cause)
 		}
@@ -224,11 +224,12 @@ func (r *Resolver) build(ctx context.Context, c Caller, p *Plan, m Merger, ttl t
 }
 
 // leftOut logs the members the format left out of a merge that went on without them (R-REPO-020): the response says only
-// that it is partial, so the log names the member and the cause for the operator.
+// that it is partial, so the log names the member, the cause and whether the versions it holds are still listed (held).
 func (r *Resolver) leftOut(ctx context.Context, p *Plan, out []LeftOut) {
 	for _, l := range out {
 		r.o.Log.WarnContext(ctx, "a member was left out of a virtual repository's merged document",
-			"repo", p.Virtual.Name.String(), "member", l.Member.Repo.Name.String(), "path", p.Descriptor.Path, "cause", l.Cause)
+			"repo", p.Virtual.Name.String(), "member", l.Member.Repo.Name.String(), "path", p.Descriptor.Path, "cause", l.Cause,
+			"held", l.Held)
 	}
 }
 

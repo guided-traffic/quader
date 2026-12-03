@@ -91,6 +91,7 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		{"R-ARCH-010 a merge in which another member wins a version fails check 5", testformat.MergeLastWins, formattest.CheckMerge, "per-version source rule", nil},
 		{"R-REPO-020 a merge that one unreadable remote member fails whole fails check 5", testformat.MergeFailsWhole, formattest.CheckMerge, "it is left out", nil},
 		{"R-AUTHZ-008 a merge that lists what a member the caller may not fill has not cached fails check 5", testformat.MergeIgnoresRestricted, formattest.CheckMerge, "lists only its cached versions", nil},
+		{"R-REPO-020 a merge that drops what a member it left out holds fails check 5", testformat.MergeDropsHeld, formattest.CheckMerge, "what it holds still listed", nil},
 		{"R-ARCH-010 an Inspect that accepts crafted input fails check 6", testformat.InspectAccepts, formattest.CheckInspect, "accepted the input", nil},
 		{"R-ARCH-010 an Inspect that answers 400 for a bound crossed fails check 6", testformat.InspectWrongKind, formattest.CheckInspect, "want 413 or 422", nil},
 		{"R-ARCH-010 an Inspect that holds 640 MiB before it refuses fails check 6", testformat.InspectHeap, formattest.CheckInspect, "the heap grew", nil},

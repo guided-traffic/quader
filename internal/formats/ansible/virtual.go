@@ -205,7 +205,8 @@ func postedSignatures(in []rows.PostedSignature) []json.RawMessage {
 // Merge applies the per-version source rule (R-ANS-022): the entry of a version comes from the lowest (tier, position) member that
 // holds it, a remote member the caller may not fill supplies the versions it has cached only (R-AUTHZ-008), and the versions the
 // members hold with different archive digests are counted. A remote member whose list, one of its pages or its collection document
-// cannot be read is left out (ADR-325); the merge is then partial, which the handlers answer with 503 (Q-ANS-44).
+// cannot be read is left out (ADR-325), with the versions it holds still listed (Q-REPO-500); the merge is then partial, which the
+// handlers answer with 503 (Q-ANS-44).
 func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	kind, ns, name, _, ok := documentOf(p)
 	switch {
@@ -222,18 +223,27 @@ func (a virtualAdapter) mergeVersions(ctx context.Context, rq *formats.Request, 
 	budget := newPageBudget()
 	var res formats.MergeResult
 	var in []merge.Part
+	read := make([]formats.MemberDocument, 0, len(parts)) // the members whose documents were read
 	for _, d := range parts {
 		ps, err := a.f.memberParts(ctx, rq, d, ns, name, budget)
 		switch {
 		case formats.LeavesOut(ctx, d, err):
-			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err})
+			// The member is left out, but what it holds stays listed (Q-REPO-500, D11): its parts are its held versions alone.
+			held, herr := a.f.remoteParts(ctx, rq, d, ns, name, nil)
+			if herr != nil {
+				return formats.MergeResult{}, herr
+			}
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err, Held: listsAny(held)})
+			in = append(in, held...)
 			continue
 		case err != nil:
 			return formats.MergeResult{}, err
 		}
 		in = append(in, ps...)
+		read = append(read, d)
 	}
-	a.f.recordCollisions(ctx, rq, ns, name, parts, in, budget)
+	// A member left out is not read again for a digest: its upstream just failed.
+	a.f.recordCollisions(ctx, rq, ns, name, read, in, budget)
 	m := merge.MergeLists(in)
 	out := listDoc{Entries: make([]listEntry, len(m.Entries))}
 	for i, e := range m.Entries {

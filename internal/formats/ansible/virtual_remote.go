@@ -76,7 +76,14 @@ func (f *Format) memberParts(ctx context.Context, rq *formats.Request, d formats
 	if err != nil {
 		return nil, err
 	}
-	// The versions the member holds that its upstream no longer lists stay in its part (held.go, Q-REPO-494); they are cached.
+	return f.remoteParts(ctx, rq, d, ns, name, entries)
+}
+
+// remoteParts are the parts of the remote member d with the entries read from its documents: the member's cached versions and the
+// others. The versions the member holds that the entries lack stay in its parts (held.go, Q-REPO-494); they are cached. A member
+// left out of the merge has no entries and is its held versions alone (Q-REPO-500).
+func (f *Format) remoteParts(ctx context.Context, rq *formats.Request, d formats.MemberDocument, ns, name string, entries []galaxydoc.VersionEntry) ([]merge.Part, error) {
+	key := d.Member.Name.Key
 	held, _, err := heldOf(ctx, rq.Host, d.Member.ID, ns+"."+name)
 	if err != nil {
 		return nil, err
@@ -100,6 +107,16 @@ func (f *Format) memberParts(ctx context.Context, rq *formats.Request, d formats
 		}
 	}
 	return []merge.Part{cached, rest}, nil
+}
+
+// listsAny says whether one of the parts lists a version.
+func listsAny(parts []merge.Part) bool {
+	for _, p := range parts {
+		if len(p.Entries) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // announcedSums reads the digests the remote member's version documents announced, the digests of the archives a client would get

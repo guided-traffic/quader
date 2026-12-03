@@ -317,7 +317,7 @@ func sameHost(link string, up *url.URL) bool {
 // merge is check 5: Merge is deterministic and a version entry comes from the
 // lowest (tier, position) member that holds it; a remote member the caller may not fill
 // supplies only what it has cached (restricted); a remote member whose document the
-// format cannot read is left out, and the others are merged (leftOut).
+// format cannot read is left out, and the others are merged (leftOut) with what it holds (heldStays).
 func (r *run) merge() {
 	va := r.f.Virtual()
 	fx := r.fx.Merge
@@ -429,10 +429,14 @@ func (r *run) mergeSources(fx *MergeFixture, c MergeCase, name string, parts []f
 const unreadable = "\x00\xff\x00 this is no member document {["
 
 // leftOut is the second part of check 5 (repositories-and-proxy.md R-REPO-020, ADR-325): in each merge case, the last remote
-// member's document is replaced by one the format cannot read. The merge does not fail: it names that member as left out, and
-// every version the other members hold comes from the member the source rule picks among them. A case whose other members hold
-// no version is not asked; the fixture needs one case that is.
+// member's document is replaced by one the format cannot read. The merge does not fail: it names that member as left out, holding
+// nothing, and every version the other members hold comes from the member the source rule picks among them. A case whose other
+// members hold no version is not asked; the fixture needs one case that is. With the fixture's Hold, the member left out then
+// holds the versions of its document, and the merge lists them (heldStays, Q-REPO-500).
 func (r *run) leftOut(va formats.VirtualAdapter, h *Host, fx *MergeFixture) {
+	if fx.Hold == nil && fx.NoHold == "" {
+		r.failf("the Merge fixture names neither Hold nor NoHold, so check 5 cannot ask whether a member left out keeps listing what it holds")
+	}
 	asked := false
 	for _, c := range fx.Cases {
 		bad := -1
@@ -463,11 +467,49 @@ func (r *run) leftOut(va formats.VirtualAdapter, h *Host, fx *MergeFixture) {
 			continue
 		case len(out.LeftOut) != 1 || out.LeftOut[0].Member.Name != parts[bad].Member.Name || out.LeftOut[0].Cause == nil:
 			r.failf("merge case %q: the merge left out %v, want %s with its cause", c.Name, out.LeftOut, parts[bad].Member.Name)
+		case out.LeftOut[0].Held:
+			r.failf("merge case %q: the merge says it lists what %s holds, which holds nothing", c.Name, parts[bad].Member.Name)
 		}
 		r.sources(fx, c, out.Doc, held, " without the member left out")
+		if fx.Hold != nil {
+			r.heldStays(va, fx, c, clean, bad)
+		}
 	}
 	if !asked {
 		r.failf("the Merge fixture has no case with a remote member beside members that hold a version, so check 5 cannot leave one out")
+	}
+}
+
+// heldStays is the third part of check 5 (repositories-and-proxy.md Q-REPO-500): the member left out of case c, the part at bad,
+// holds the versions of its document in a Host of its own. Its document cannot be read; the merge leaves it out, says that it still
+// lists what the member holds, and lists every one of those versions.
+func (r *run) heldStays(va formats.VirtualAdapter, fx *MergeFixture, c MergeCase, clean formats.Path, bad int) {
+	h := r.host(formats.Virtual)
+	versions := fx.Versions(c.Parts[bad].Doc)
+	if err := fx.Hold(h, c.Parts[bad].Member, versions); err != nil {
+		r.failf("merge case %q: Hold fails: %v", c.Name, err)
+		return
+	}
+	parts := slices.Clone(c.Parts)
+	parts[bad].Doc = []byte(unreadable)
+	parts[bad].CachedVersions = map[string]bool{} // what a remote holds is cached
+	for _, v := range versions {
+		parts[bad].CachedVersions[v] = true
+	}
+	rq := h.bareRequest(context.Background(), http.MethodGet, c.Path)
+	out, err := va.Merge(rq.Context(), rq, clean, parts)
+	switch {
+	case err != nil:
+		r.failf("merge case %q: a remote member that holds versions and whose document cannot be read fails the merge (%v)", c.Name, err)
+		return
+	case len(out.LeftOut) != 1 || !out.LeftOut[0].Held:
+		r.failf("merge case %q: the merge left out %v, want %s with what it holds still listed (Held, Q-REPO-500)", c.Name, out.LeftOut, parts[bad].Member.Name)
+	}
+	listed := fx.Versions(out.Doc)
+	for _, v := range versions {
+		if !slices.Contains(listed, v) {
+			r.failf("merge case %q: version %s, which %s holds, is not listed after the member was left out (Q-REPO-500)", c.Name, v, parts[bad].Member.Name)
+		}
 	}
 }
 

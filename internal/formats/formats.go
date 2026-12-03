@@ -59,7 +59,8 @@ import (
 // RemoteAdapter.TracksVersionRemoval goes, since no format replaces the gone rule and a document the upstream deleted is stored and
 // served like any other. Version 20 is the partial merge's (repositories-and-proxy.md R-REPO-020, ADR-325): [VirtualAdapter.Merge]
 // returns a [MergeResult] that names the remote members it left out because it could not read them ([LeavesOut]), and the engine
-// serves the others as a partial merge. A format declares the literal it was written against in [Descriptor.ContractVersion],
+// serves the others as a partial merge; [LeftOutMember.Held], an addition (Q-REPO-500), says that the merge still lists what such a
+// member holds. A format declares the literal it was written against in [Descriptor.ContractVersion],
 // and Register panics on a mismatch.
 const ContractVersion = 20
 

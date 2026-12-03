@@ -3,6 +3,7 @@ package virtualtest
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -170,7 +171,7 @@ func (m *Merger) LocalDocument(ctx context.Context, mem virtual.Member, d virtua
 }
 
 // Merge implements virtual.Merger. A remote member's document that is no document of the test format leaves the member out
-// (R-REPO-020); a local member's fails the merge.
+// (R-REPO-020), and the versions it holds - its cached artifacts - stay listed (Q-REPO-500); a local member's fails the merge.
 func (m *Merger) Merge(_ context.Context, _ virtual.Descriptor, parts []virtual.Part) (virtual.MergeResult, error) {
 	m.Merges.Add(1)
 	var res virtual.MergeResult
@@ -188,8 +189,8 @@ func (m *Merger) Merge(_ context.Context, _ virtual.Descriptor, parts []virtual.
 				return virtual.MergeResult{}, err
 			}
 			cause := errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The member's document is no document of the test format.", errs.WithCause(err))
-			res.LeftOut = append(res.LeftOut, virtual.LeftOut{Member: p.Member, Cause: cause})
-			continue
+			res.LeftOut = append(res.LeftOut, virtual.LeftOut{Member: p.Member, Cause: cause, Held: len(p.CachedVersions) > 0})
+			doc.Versions = slices.Sorted(maps.Keys(p.CachedVersions))
 		}
 		for _, v := range doc.Versions {
 			rank := 0

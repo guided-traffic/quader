@@ -3638,6 +3638,12 @@ list with 503 as before (Q-ANS-44), now also for a page that cannot be read.
 **Alternatives considered.** An empty document from the format for a failed member (the engine could not tell it from an empty one, and
 would cache the merge as complete). Reading the pages in the engine (the engine would know each format's documents).
 
+**Amendment (2026-12-03, Q-REPO-500, under D11).** A member left out keeps listing the versions it holds: `LeftOutMember` gains `Held`,
+an addition to the frozen surface that keeps `ContractVersion` at 20 (a format that never sets it behaves as before). The engine answers
+the first failure only when every member was left out and none is `Held`. NuGet and Ansible merge a left-out member's held versions;
+check 5 asks it through the fixture's `Hold`, and a fixture without it names why in `NoHold`. The alternative, each format answering
+the first failure itself when it lists nothing, would put the engine's step 7 into every format.
+
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-020, Q-REPO-500;
 [spec/architecture.md](spec/architecture.md) R-ARCH-008; [security/nuget-remote.md](security/nuget-remote.md).
 

@@ -93,6 +93,10 @@ type MergeResult struct {
 type LeftOutMember struct {
 	Member RepoRef
 	Cause  error
+	// Held says that the merge still lists the versions the member holds, read from the remote's own rows (repositories-and-proxy.md
+	// Q-REPO-494, Q-REPO-500): a remote keeps listing what it cached while its upstream's documents cannot be read. A merge whose every
+	// member is left out is served when one of them is Held, and answers the first failure otherwise.
+	Held bool
 }
 
 // LeavesOut reports whether a merge leaves the member of d out for err, met while it read d's document or a document

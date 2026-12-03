@@ -2,6 +2,7 @@ package nuget
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -71,6 +72,14 @@ func mergeFixture() *formattest.MergeFixture {
 				}
 			}
 			return out
+		},
+		Hold: func(h *formattest.Host, member formats.RepoRef, versions []string) error {
+			ds, ok := h.FormatData(ID).(*docStore)
+			if !ok {
+				return fmt.Errorf("the host's NuGet data port is %T, no twin", h.FormatData(ID))
+			}
+			holdVersions(ds.Store, member.ID, versions...)
+			return nil
 		},
 		VersionSource: func(merged []byte, version string) string {
 			es, err := merge.Decode(merged)

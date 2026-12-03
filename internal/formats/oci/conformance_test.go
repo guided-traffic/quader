@@ -209,6 +209,8 @@ func conformance() formattest.Fixture {
 		// The one document the members of a virtual repository contribute to is the tags list of an image name (R-OCI-027): the union of
 		// the members' tags, each attributed to the member the tier resolution picks.
 		Merge: &formattest.MergeFixture{
+			NoHold: "the tags list hands the merge the documents the format writes from each member's tags, the held ones included " +
+				"(R-OCI-024); a member whose tags cannot be read never reaches the merge",
 			Cases: []formattest.MergeCase{
 				{
 					Name: "a local and a remote member that share a tag", Path: "app/_taglist", Request: "app/tags/list",

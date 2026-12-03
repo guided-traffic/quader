@@ -297,6 +297,8 @@ func conformance(t *testing.T) formattest.Fixture {
 			},
 		},
 		Merge: &formattest.MergeFixture{
+			NoHold: "the merge reads nothing of a remote member but its stored package document, which a fill stores only after reading it " +
+				"(R-NPM-024), and the versions the member holds are that document's entries and the removed ones beside it (R-NPM-026)",
 			Cases: []formattest.MergeCase{
 				{
 					Name: "a local member and a remote member that share a version", Path: "lodash",

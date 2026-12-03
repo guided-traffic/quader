@@ -26,6 +26,7 @@ import (
 	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -69,6 +70,8 @@ const (
 	MergeFailsWhole Defect = "merge-fails-whole"
 	// MergeIgnoresRestricted lets a part the caller may not fill supply every version it holds: check 5 (R-AUTHZ-008).
 	MergeIgnoresRestricted Defect = "merge-ignores-restricted"
+	// MergeDropsHeld drops what a remote member holds with the member a merge leaves out: check 5.
+	MergeDropsHeld Defect = "merge-drops-held"
 	// InspectAccepts makes Inspect accept every input: check 6.
 	InspectAccepts Defect = "inspect-accepts"
 	// InspectWrongKind makes Inspect answer 400 for what is a bound crossed: check 6.
@@ -323,12 +326,39 @@ type Store interface {
 	Tags(pkg string) map[string]string
 	// Names are the packages that hold a tag, sorted; only the defect ListsAnotherPackage reads them.
 	Names() []string
+	// Hold records that the remote repository member holds a version of pkg (repositories-and-proxy.md Q-REPO-494); Held reads
+	// them back, sorted.
+	Hold(member int64, pkg, version string)
+	Held(member int64, pkg string) []string
 }
 
 // MemStore is the in-memory twin of the port.
 type MemStore struct {
 	mu   sync.Mutex
 	tags map[string]map[string]string
+	held map[int64]map[string][]string
+}
+
+// Hold implements Store.
+func (m *MemStore) Hold(member int64, pkg, version string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.held == nil {
+		m.held = map[int64]map[string][]string{}
+	}
+	if m.held[member] == nil {
+		m.held[member] = map[string][]string{}
+	}
+	m.held[member][pkg] = append(m.held[member][pkg], version)
+}
+
+// Held implements Store.
+func (m *MemStore) Held(member int64, pkg string) []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := slices.Clone(m.held[member][pkg])
+	slices.Sort(out)
+	return out
 }
 
 var _ Store = (*MemStore)(nil)
@@ -1293,8 +1323,8 @@ type virtualAdapter struct{ f Format }
 func (virtualAdapter) Strategy(formats.Path) formats.Strategy { return formats.Merge }
 
 // Merge takes every version from the lowest (tier, position) part that holds it, and leaves out a remote member whose
-// document it cannot read.
-func (a virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
+// document it cannot read; the versions that member holds stay listed (Q-REPO-500).
+func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	var res formats.MergeResult
 	sorted := append([]formats.MemberDocument(nil), parts...)
 	sort.SliceStable(sorted, func(i, j int) bool {
@@ -1308,6 +1338,7 @@ func (a virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats
 			sorted[i], sorted[j] = sorted[j], sorted[i]
 		}
 	}
+	pkg := a.f.norm(p.Path)
 	versions := map[string]any{}
 	for _, p := range sorted {
 		var d struct {
@@ -1318,8 +1349,9 @@ func (a virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats
 			if !formats.LeavesOut(ctx, p, err) || a.f.has(string(MergeFailsWhole)) {
 				return formats.MergeResult{}, err
 			}
-			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: p.Member, Cause: err})
-			continue
+			held := a.held(rq, p.Member, pkg)
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: p.Member, Cause: err, Held: len(held) > 0})
+			d.Versions = held
 		}
 		for v, e := range d.Versions {
 			if p.Restricted && !p.CachedVersions[v] && !a.f.has(string(MergeIgnoresRestricted)) {
@@ -1333,6 +1365,19 @@ func (a virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats
 	doc, err := json.Marshal(map[string]any{"versions": versions})
 	res.Doc = doc
 	return res, err
+}
+
+// held are the entries of the versions of pkg the remote member holds, marked "held"; none with MergeDropsHeld.
+func (a virtualAdapter) held(rq *formats.Request, member formats.RepoRef, pkg string) map[string]any {
+	st, ok := rq.Host.FormatData(ID).(Store)
+	if !ok || a.f.has(string(MergeDropsHeld)) {
+		return nil
+	}
+	out := map[string]any{}
+	for _, v := range st.Held(member.ID, pkg) {
+		out[v] = map[string]any{"source": "held"}
+	}
+	return out
 }
 
 // ArtifactPrefix: the artifacts of a package are below the path of its document.

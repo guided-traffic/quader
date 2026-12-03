@@ -1382,9 +1382,9 @@ Priority: **MVP** · Covers: REPO-037
   stored copy is left out of the merge; the result MUST NOT be cached, and the response carries
   `Cache-Status: quader; detail=partial` (R-REPO-047). A remote member whose document the format's merge
   cannot read, or a document it reads through the member (a page), or that exceeds what one merge reads,
-  is left out alike and logged with its cause ([Q-REPO-500](#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge)). A member that answers "not found", or that
+  is left out alike and logged with its cause, but the versions it holds stay listed ([Q-REPO-500](#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge)). A member that answers "not found", or that
   the caller may not populate and that has nothing stored, is a miss and does not make the merge
-  partial. If no member contributes, the answer is 404 when every consulted member said "not found"
+  partial. If no member contributes, not even what a left-out member holds, the answer is 404 when every consulted member said "not found"
   and the failure of the first member that failed otherwise (R-REPO-019 step 7). Pin rules and claims keep internal names independent of remote members, so a partial
   merge cannot switch a package's origin.
 
@@ -11287,10 +11287,25 @@ request fail the merge. NuGet gives a left-out member's share of the budget back
 asked. A merge whose every member was left out answers the first failure (R-REPO-019 step 7). The response is partial, uncached, and the
 engine logs the member and its cause; NuGet counts it in `quader_nuget_virtual_member_skipped_total{reason="unavailable"}`. Ansible
 answers a partial list with 503 as before (Q-ANS-44). No setting is added.
+
+*Amended on 2026-12-03 (D11: a remote keeps listing what it cached when its upstream fails or deletes it, Q-REPO-494):* a member left
+out still lists the versions it holds, read from the remote's own rows, and `LeftOutMember.Held` says so. The engine answers the first
+failure only when every member was left out and none of them holds anything; otherwise what they hold is the answer, partial.
+
+| Merge | Answer |
+|---|---|
+| a member left out, others contribute | the others' versions and what the member holds, partial |
+| every member left out, one holds versions | what they hold, partial |
+| every member left out, none holds anything | the first failure (R-REPO-019 step 7) |
+
+NuGet and Ansible read a member's documents in their merge and keep its held versions; npm, OCI and Debian do not need to, since their
+merge never meets a member it cannot read with what it holds (the npm fill stores only a document it read, R-NPM-024; the OCI tags
+list is written from the members' rows with the held tags, R-OCI-024; Debian serves the job's index, Q-REPO-271). Check 5 of the kit
+asks it of every format whose fixture names `Hold`.
 **Applied in the spec:** R-REPO-020, R-ARCH-008 (contract version 20,
 [ADR-325](../decisions.md#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing)). Code: `build` of
 [metadata.go](../../internal/virtual/metadata.go), `LeavesOut` of [virtual.go](../../internal/formats/virtual.go), check 5 of the
-conformance kit ([checks.go](../../internal/formats/formattest/checks.go) `leftOut`).
+conformance kit ([checks.go](../../internal/formats/formattest/checks.go) `leftOut`, `heldStays`).
 
 ### Q-REPO-501 · Stored already counts what the stored manifests name
 

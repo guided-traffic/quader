@@ -308,12 +308,27 @@ func TestR_REPO_020_AMemberTheFormatCannotReadIsLeftOut(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-019 step 7 the member the format left out was the only one: its failure", func(t *testing.T) {
+	t.Run("R-REPO-019 step 7 the member the format left out was the only one and holds nothing: its failure", func(t *testing.T) {
 		w := newWorld(t)
 		w.remote.SetRawDoc("npm-remote", "lodash", "no document", future(w, time.Hour))
 		_, err := w.metadata(alice, "lodash")
 		if k, _ := kind(err); k != errs.UpstreamFailed {
 			t.Fatalf("err = %v", err)
+		}
+	})
+
+	// Q-REPO-500 (D11: a remote keeps what it cached): every member the merge had is left out, but the format still lists what
+	// one of them holds; that is the answer, partial and uncached, where the first failure answered before.
+	t.Run("R-REPO-019 step 7 the member the format left out was the only one and holds a version: that version, partial", func(t *testing.T) {
+		w := newWorld(t)
+		w.remote.SetRawDoc("npm-remote", "lodash", "no document", future(w, time.Hour))
+		w.remote.CacheArtifact("npm-remote", "lodash/-/2.0.0.tgz")
+		m, err := w.metadata(alice, "lodash")
+		if v := versionsOf(t, m, err); len(v) != 1 || v["2.0.0"] != "npm-remote" || !m.Partial || m.CacheStatus != "quader; detail=partial" {
+			t.Fatalf("merged %v partial %v status %q", v, m.Partial, m.CacheStatus)
+		}
+		if entries(w) != 0 {
+			t.Fatalf("a partial merge was cached (%d entries)", entries(w))
 		}
 	})
 }

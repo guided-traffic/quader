@@ -2683,8 +2683,9 @@ remote one; the host then decides on the member that serves the probe's content 
 all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (1,000) bounds the files of one
 background download.
 `VirtualAdapter.Merge` returns a `MergeResult`: the merged document and, as `LeftOutMember`s, the remote members it left out because
-`LeavesOut` holds for what it met reading them (a member failure while the request goes on); the engine serves such a merge as partial
-(R-REPO-020, contract version 20, [ADR-325](../decisions.md#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing)).
+`LeavesOut` holds for what it met reading them (a member failure while the request goes on), each `Held` when the merge still lists the
+versions that member holds; the engine serves such a merge as partial, and answers the first failure only when every member was left
+out and none is `Held` (R-REPO-020, Q-REPO-500, contract version 20, [ADR-325](../decisions.md#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing)).
 `Resolver.Plan` returns a `VirtualPlan` of `PlannedMember`s (member, tier, position, whether the caller may fill it);
 `Resolver.KeepsAway` answers whether a claim, pin rule or exclude pattern keeps a search term away from a member;
 `Resolver.Resolved` counts a resolution a format walked itself by its `ResolutionSource` (`ResolvedLocal`, `ResolvedCache`,

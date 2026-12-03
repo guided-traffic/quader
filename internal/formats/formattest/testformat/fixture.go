@@ -112,6 +112,16 @@ func Fixture() formattest.Fixture {
 				_ = json.Unmarshal(merged, &d)
 				return d.Versions[version].Source
 			},
+			Hold: func(h *formattest.Host, member formats.RepoRef, versions []string) error {
+				st, ok := h.FormatData(ID).(Store)
+				if !ok {
+					return fmt.Errorf("the host's data port is %T, no Store", h.FormatData(ID))
+				}
+				for _, v := range versions {
+					st.Hold(member.ID, "left-pad", v)
+				}
+				return nil
+			},
 		},
 		Inspect: concat(
 			formattest.InspectTarGz("left-pad/-/left-pad-1.0.0.tgz", "package/package.json"),

@@ -213,6 +213,8 @@ func conformance(t testing.TB) formattest.Fixture {
 		// The merge of a virtual repository's indexes is the job's; the adapter applies its rule to documents (Q-DEB-38): the first member in
 		// the order of the tiers keeps a package, version and architecture, and its Filename becomes the member path (R-DEB-025).
 		Merge: &formattest.MergeFixture{
+			NoHold: "the served index is the job's, which publishes nothing it cannot merge whole and keeps what a member holds " +
+				"(Q-REPO-271, R-DEB-025); no request serves this merge",
 			Cases: []formattest.MergeCase{{
 				Name: "two members that list a version in common", Path: "dists/stable/main/binary-amd64/Packages",
 				Parts: []formats.MemberDocument{

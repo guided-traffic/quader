@@ -435,7 +435,7 @@ func (m merger) Merge(ctx context.Context, _ virtual.Descriptor, parts []virtual
 		if !ok {
 			return virtual.MergeResult{}, errs.E(errs.Internal, errs.CodeInternal, "The format left a member out of a merge that took no part in it.")
 		}
-		out.LeftOut = append(out.LeftOut, virtual.LeftOut{Member: mem, Cause: l.Cause})
+		out.LeftOut = append(out.LeftOut, virtual.LeftOut{Member: mem, Cause: l.Cause, Held: l.Held})
 	}
 	return out, nil
 }

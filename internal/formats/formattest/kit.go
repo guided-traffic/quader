@@ -268,6 +268,12 @@ type MergeFixture struct {
 	// came from. The fixture marks the entries of each member document so that this
 	// can be read back; "" for a version the document does not hold.
 	VersionSource func(merged []byte, version string) string
+	// Hold stores, in a Host built for the merge, that the remote member holds the versions (the format's rows of a cached version,
+	// repositories-and-proxy.md Q-REPO-494): check 5 then leaves the member out with a document it cannot read and wants those
+	// versions listed all the same (Q-REPO-500). A format whose merge never meets a member it cannot read with what that member
+	// holds names the reason in NoHold instead.
+	Hold   func(h *Host, member formats.RepoRef, versions []string) error
+	NoHold string
 }
 
 // MergeCase is one merge: the member documents in the core's order (R-REPO-019

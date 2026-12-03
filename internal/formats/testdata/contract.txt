@@ -290,6 +290,7 @@ formats.ItemsEvent: field Reason string
 formats.ItemsEvent: field Repo RepoRef
 formats.ItemsRestorer: method OnItemsRestored(context.Context, Tx, ItemsEvent) error
 formats.LeftOutMember: field Cause error
+formats.LeftOutMember: field Held bool
 formats.LeftOutMember: field Member RepoRef
 formats.Limits: alias untrusted.Limits
 formats.LinkBuilder: method Base() string

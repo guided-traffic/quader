@@ -182,10 +182,12 @@ type MergeResult struct {
 	LeftOut []LeftOut
 }
 
-// LeftOut is a member the format left out of a merge, and why.
+// LeftOut is a member the format left out of a merge, and why. Held says that the merge still lists the versions the member
+// holds (Q-REPO-500): a merge whose every member is left out is served when one of them is Held.
 type LeftOut struct {
 	Member Member
 	Cause  error
+	Held   bool
 }
 
 // Merger is what a format contributes to the merge; formathost builds it from the format's

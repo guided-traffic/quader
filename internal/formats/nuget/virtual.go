@@ -143,7 +143,8 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 // merge (Q-NUGET-83). A remote member that cannot be read (its document or a page is no
 // document of NuGet, a page cannot be fetched, or it is larger than what is left of the
 // budget) is left out, and what it spent of the budget is given back, so that the members after
-// it are read as if it had not been asked (ADR-325).
+// it are read as if it had not been asked (ADR-325); the versions it holds stay listed
+// (Q-REPO-500).
 func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, docs []formats.MemberDocument) (formats.MergeResult, error) {
 	kind, id, ok := a.f.documentOf(p)
 	if !ok {
@@ -184,9 +185,13 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 		entries, err := a.f.remoteMemberPart(ctx, rq, d, kind, id, budget)
 		switch {
 		case formats.LeavesOut(ctx, d, err):
+			// The member is left out, but what it holds stays listed (Q-REPO-500, D11): its part is its held versions alone.
 			*budget = before
-			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err})
-			continue
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err, Held: len(held) > 0})
+			if len(held) == 0 {
+				continue
+			}
+			entries = nil
 		case err != nil:
 			return formats.MergeResult{}, err
 		}

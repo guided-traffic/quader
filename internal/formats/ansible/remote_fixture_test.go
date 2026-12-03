@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/ansibletest"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
@@ -167,4 +168,25 @@ func discoveryFixture() []formattest.DiscoveryCase {
 		{Name: "available_versions of the wrong type", Doc: root(`["v3"]`)},
 		{Name: "deeply nested", Doc: []byte(`{"available_versions":{"v3":"v3/"},"x":` + strings.Repeat("[", 100000) + strings.Repeat("]", 100000) + `}`)},
 	}
+}
+
+// holdMerged is the Hold of check 5's fixture (Q-REPO-500): the rows of acme.tools that a cached archive of each version writes in the
+// remote member.
+func holdMerged(h *formattest.Host, member formats.RepoRef, versions []string) error {
+	st, ok := h.FormatData(ID).(*ansibletest.Store)
+	if !ok {
+		return fmt.Errorf("the host's Ansible data port is %T, no twin", h.FormatData(ID))
+	}
+	for _, s := range versions {
+		v, err := version.Parse(s)
+		if err != nil {
+			return err
+		}
+		if err := st.PutCachedVersion(context.Background(), nil, rows.VersionRow{
+			RepoID: member.ID, Name: "acme.tools", Version: s, SortKey: version.SortKey(v), PublishedAt: time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

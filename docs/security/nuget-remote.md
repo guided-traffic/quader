@@ -54,7 +54,8 @@ the upstream's JSON-LD `@id` and `@type` at any depth (they name the upstream's 
 the `advisoryUrl` of an advisory is kept as a fourth web link for people when it is an absolute `http` or `https` address without user info, and dropped
 otherwise (Q-NUGET-85). A virtual repository with a remote member renders the same entries: its merge reads the member's stored index and pages with the
 remote's own reading and conversion, within the same bounds (Q-NUGET-82). A member whose page cannot be read, or that exceeds the bounds, is left out of
-the merge alone, which is then partial and not cached: the other members' versions stay served (H-348 closed on 2026-12-03, Q-REPO-500).
+the merge alone, which is then partial and not cached: the other members' versions and the versions the member holds stay served (H-348 closed on
+2026-12-03, Q-REPO-500).
 
 ## The identity of a cached package
 

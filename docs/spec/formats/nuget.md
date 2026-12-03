@@ -1622,7 +1622,7 @@ metadata cache (R-REPO-020) and dependency-confusion protection (R-REPO-023) are
   stored index lists by address through the member, as the remote itself reads them, and converts the
   leaves with the remote's conversion, so a version shows the same entry through the remote and through
   the virtual repository (Q-NUGET-82). A member whose page cannot be read, or that exceeds what is left
-  of the merge's budget, is left out and the merge is partial ([Q-REPO-500](../repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge));
+  of the merge's budget, is left out and the merge is partial, while the versions the member holds stay listed ([Q-REPO-500](../repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge));
   a member the caller may not fill contributes the pages it has stored. The merged document is neutral: it holds
   no address and no hive, so one cache entry serves the three hives and every serving address; the
   handler renders the version list, the index, the pages and the leaves from it for the repository the

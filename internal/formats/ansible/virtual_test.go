@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -160,8 +161,8 @@ func (r *fakeResolver) Metadata(ctx context.Context, rq *formats.Request, p form
 	switch {
 	case err != nil:
 		return nil, err
-	case len(b.LeftOut) == len(parts):
-		// As the engine: no member contributed, and the first failure answers (R-REPO-019 step 7).
+	case len(b.LeftOut) == len(parts) && !slices.ContainsFunc(b.LeftOut, func(l formats.LeftOutMember) bool { return l.Held }):
+		// As the engine: no member contributed, not even what it holds, and the first failure answers (R-REPO-019 step 7, Q-REPO-500).
 		return nil, b.LeftOut[0].Cause
 	}
 	return &formats.Merged{Bytes: b.Doc, Partial: r.partial || len(b.LeftOut) > 0}, nil
@@ -554,6 +555,65 @@ func TestR_ANS_023_AMergeThatCouldNotAskAMemberIsRefusedAsPartialAndNeverServed(
 	w.res.partial = false
 	if r := w.get(versionsPath); r.Code != http.StatusOK {
 		t.Errorf("after the member is back: %d", r.Code)
+	}
+}
+
+// TestR_REPO_020_ARemoteMemberLeftOutOfTheMergeKeepsListingWhatItHolds (Q-REPO-500, D11: a remote keeps what it cached): a remote
+// member whose second page cannot be read is left out of the merged list, but the versions it holds stay in it, and the member is not
+// asked again for a digest; the handlers answer the partial merge with 503 as before (Q-ANS-44). Unit, milliseconds, bytes.
+func TestR_REPO_020_ARemoteMemberLeftOutOfTheMergeKeepsListingWhatItHolds(t *testing.T) {
+	loc, rem := local("loc", 1, 0), remote("rem", 2, 1)
+	w := newWorld(t, loc, rem)
+	first := make([]string, 100)
+	for i := range first {
+		first[i] = "0.1." + strconv.Itoa(i)
+	}
+	published := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
+	w.store.versions[2] = []rows.VersionRow{
+		{RepoID: 2, Name: "acme.tools", Version: "1.1.0", PublishedAt: published},
+		{RepoID: 2, Name: "acme.tools", Version: "1.0.0", PublishedAt: published},
+	}
+	merge := func(parts ...formats.MemberDocument) (formats.MergeResult, map[string]string) {
+		t.Helper()
+		w.rem.asks = nil
+		res, err := virtualAdapter{f: w.f}.Merge(context.Background(), w.mustRequest(versionsPath), formats.Path{Path: "collections/acme/tools/versions.json"}, parts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m listDoc
+		if err := json.Unmarshal(res.Doc, &m); err != nil {
+			t.Fatal(err)
+		}
+		from := map[string]string{}
+		for _, e := range m.Entries {
+			from[e.Version] = e.Member
+		}
+		return res, from
+	}
+	// The first page announces 150 versions; the page at offset 100 is not there upstream.
+	down := formats.MemberDocument{Member: rem.ref(), Tier: formats.TierRemote, Position: 1, Doc: listPage(150, first...), CachedVersions: map[string]bool{"1.0.0": true, "1.1.0": true}}
+
+	res, from := merge(formats.MemberDocument{Member: loc.ref(), Tier: formats.TierLocal, Position: 0, Doc: localList(t, listEntry{Version: "1.0.0"})}, down)
+	if len(from) != 2 || from["1.0.0"] != "loc" || from["1.1.0"] != "rem" {
+		t.Errorf("versions by member %v, want the local 1.0.0 and the held 1.1.0", from)
+	}
+	if len(res.LeftOut) != 1 || res.LeftOut[0].Member.Name != rem.ref().Name || !res.LeftOut[0].Held || res.LeftOut[0].Cause == nil {
+		t.Errorf("left out %+v, want the member with its cause, its held versions listed", res.LeftOut)
+	}
+	if got := strings.Join(w.rem.asks, ","); got != rkey("rem", "collections/acme/tools/versions.json", "offset=100") {
+		t.Errorf("asked of the member: %s, want the page that failed alone", got)
+	}
+
+	// Every member is left out and one holds versions: they are the merge's.
+	res, from = merge(down)
+	if len(from) != 2 || from["1.0.0"] != "rem" || len(res.LeftOut) != 1 || !res.LeftOut[0].Held {
+		t.Errorf("versions by member %v, left out %+v", from, res.LeftOut)
+	}
+
+	// A member that holds nothing is left out with nothing listed, and the engine answers the first failure.
+	w.store.versions[2] = nil
+	if res, from = merge(down); len(from) != 0 || len(res.LeftOut) != 1 || res.LeftOut[0].Held {
+		t.Errorf("versions by member %v, left out %+v", from, res.LeftOut)
 	}
 }
 
@@ -1098,5 +1158,6 @@ func mergeFixture() *formattest.MergeFixture {
 			}
 			return ""
 		},
+		Hold: holdMerged,
 	}
 }
