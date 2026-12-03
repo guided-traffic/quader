@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
@@ -26,7 +27,7 @@ import (
 //
 //   - listProjects and getProject are public in the declaration and decided here: a holder of projects:read sees every
 //     project, a member its own, any caller the projects its level admits (R-AUTHZ-035 rule 8); membership=true keeps the
-//     caller's own.
+//     caller's own. The counts of repositories and the size are the caller's (forCaller, Q-STOR-545).
 //   - the member operations are the project service's (last Owner, group and user only, the audit event);
 //     the handler maps the body and the status (201 added, 200 role set).
 //   - the writes: the declaration is the capability or an Owner of the project. They answer
@@ -123,6 +124,10 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		if rows = append(rows, p); len(rows) == lq.FetchLimit() {
 			break
 		}
+	}
+	if err := s.forCaller(r.Context(), sight.all, rows); err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "projects.list"))
+		return
 	}
 	page := NewPage(lq, rows, func(p project.Project) []string { return []string{p.Key} })
 	WritePage(w, r, MapPage(page, func(p project.Project) gen.Project { return toProject(p, sight.roles[p.Key]) }))
@@ -257,6 +262,100 @@ func (s *Server) memberProjects(ctx context.Context, capability string) (roles m
 	return roles, all, nil
 }
 
+// forCaller narrows the repository count and the gross size of the projects to the repositories the caller's list of each
+// project shows (listRepositories, R-STOR-049, Q-STOR-545), so that a project's figures tell nobody of a repository it may not
+// read. A holder of projects:read (all) keeps the stored figures over every repository. A project without a repository has
+// nothing to narrow; for the others the page costs one read of the repository snapshot, one batch of decisions and one read of
+// the counters by primary key, never a sum over items.
+func (s *Server) forCaller(ctx context.Context, all bool, ps []project.Project) error {
+	var keys []string
+	for _, p := range ps {
+		if p.Repositories > 0 {
+			keys = append(keys, p.Key)
+		}
+	}
+	if all || len(keys) == 0 {
+		return nil
+	}
+	shares, err := s.readableShares(ctx, keys)
+	if err != nil {
+		return err
+	}
+	for i := range ps {
+		sh := shares[ps[i].Key]
+		ps[i].Repositories, ps[i].LogicalBytes = sh.repositories, sh.bytes
+	}
+	return nil
+}
+
+// oneForCaller is forCaller for one project.
+func (s *Server) oneForCaller(ctx context.Context, all bool, p project.Project) (project.Project, error) {
+	ps := []project.Project{p}
+	err := s.forCaller(ctx, all, ps)
+	return ps[0], err
+}
+
+// projectForCaller is oneForCaller for the answer of a write that has committed: a failed read cannot undo the write, so it
+// answers the project with no repository counted and logs why, and the next read shows the figures.
+func (s *Server) projectForCaller(r *http.Request, p project.Project) project.Project {
+	all, err := s.holds(r.Context(), string(authz.ProjectsRead))
+	if err == nil {
+		var narrowed project.Project
+		if narrowed, err = s.oneForCaller(r.Context(), all, p); err == nil {
+			return narrowed
+		}
+	}
+	httpserver.Logger(r.Context()).Warn("project figures: the readable repositories could not be read, the answer counts none",
+		"project", p.Key, "error", err)
+	p.Repositories, p.LogicalBytes = 0, 0
+	return p
+}
+
+// readableShare is what a project's figures count for a caller: the repositories its list of the project shows, and their
+// gross size.
+type readableShare struct {
+	repositories int
+	bytes        int64
+}
+
+// readableShares reads the readableShare of each of the projects, by key: the repositories of listRepositories' summary for
+// the caller (visibleRepositories), and their folded counters (repository_usage, R-STOR-003).
+func (s *Server) readableShares(ctx context.Context, keys []string) (map[string]readableShare, error) {
+	svc, err := s.repositoryService()
+	if err != nil {
+		return nil, err
+	}
+	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz)
+	if err != nil {
+		return nil, err
+	}
+	own, err := s.configScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f := repository.ListFilter{Projects: keys, IncludeDeleting: own.global || own.anyOwned()}
+	rows, err := s.visibleRepositories(ctx, acc, svc, f, own, false)
+	if err != nil {
+		return nil, err
+	}
+	repos := make([]repository.Repository, 0, len(rows))
+	for _, st := range rows {
+		repos = append(repos, st.Repository)
+	}
+	sizes, err := svc.LogicalBytes(ctx, repos)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]readableShare, len(keys))
+	for _, r := range repos {
+		sh := out[r.Name.Project]
+		sh.repositories++
+		sh.bytes += sizes[r.ID]
+		out[r.Name.Project] = sh
+	}
+	return out, nil
+}
+
 // projectBody is what the create and the replace read: the members a client writes,
 // with the read-only ones of a representation obtained by GET ignored.
 type projectBody = gen.ProjectInput
@@ -345,6 +444,9 @@ func (s *Server) GetProject(w http.ResponseWriter, r *http.Request, key string) 
 	if err == nil && !sight.listed(caller(r), p, false) {
 		err = notFoundProject(key)
 	}
+	if err == nil {
+		p, err = s.oneForCaller(r.Context(), sight.all, p)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -390,7 +492,7 @@ func (s *Server) ReplaceProject(w http.ResponseWriter, r *http.Request, key stri
 	}
 	SetETag(w, p.Version, "")
 	setEpoch(w, epoch)
-	writeJSON(w, r, http.StatusOK, toProject(p, authz.ProjectRoleNone))
+	writeJSON(w, r, http.StatusOK, toProject(s.projectForCaller(r, p), authz.ProjectRoleNone))
 }
 
 // DeleteProject implements DELETE /api/v1/projects/{key}; If-Match is optional.

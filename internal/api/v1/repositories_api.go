@@ -627,7 +627,7 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	if project != "" {
-		f.Project = project
+		f.Projects = []string{project}
 	}
 	if len(lq.After) > 1 {
 		httpserver.Problem(w, r, invalidCursor())
@@ -723,7 +723,7 @@ func (s *Server) projectSeen(ctx context.Context, acc *edge.Access, svc *reposit
 		}
 		return nil
 	}
-	rows, err := s.visibleRepositories(ctx, acc, svc, repository.ListFilter{Project: project}, own, false)
+	rows, err := s.visibleRepositories(ctx, acc, svc, repository.ListFilter{Projects: []string{project}}, own, false)
 	if err != nil {
 		return err
 	}
@@ -777,7 +777,10 @@ func (s *Server) configScope(ctx context.Context) (*configScope, error) {
 func repositoryFilter(lq ListQuery) (repository.ListFilter, string, error) {
 	f := repository.ListFilter{
 		Classes: splitValues(lq.Filter["class"]), Formats: splitValues(lq.Filter["format"]),
-		Query: lq.First("q"), State: lq.First("state"), Project: lq.First("project"), Visibility: splitValues(lq.Filter["visibility"]),
+		Query: lq.First("q"), State: lq.First("state"), Visibility: splitValues(lq.Filter["visibility"]),
+	}
+	if p := lq.First("project"); p != "" {
+		f.Projects = []string{p}
 	}
 	for _, l := range f.Visibility {
 		if _, ok := authz.ParseLevel(l); !ok {

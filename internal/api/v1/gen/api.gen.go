@@ -17228,8 +17228,10 @@ type Project struct {
 	// LogicalBytes The size the project is charged (Q-STOR-155): the sum of the sizes of the files in its repositories, in bytes, each
 	// file counted in full whether another repository or project holds the same content. It is the sum of the repositories'
 	// folded usage counters (R-STOR-003), so it lags a write by at most one fold interval, and it follows a repository
-	// that moves to another project. The object store's physical size is a figure of the whole installation
-	// (`storage.bytes` of `GET /api/v1/system/overview`), not of a project.
+	// that moves to another project. A holder of `projects:read` reads the sum over every repository; any other caller the
+	// sum over the repositories its list of the project shows, so the figure discloses no repository it may not read
+	// (Q-STOR-545). The object store's physical size is a figure of the whole installation (`storage.bytes` of
+	// `GET /api/v1/system/overview`), not of a project.
 	LogicalBytes int64 `json:"logicalBytes"`
 
 	// Members The number of members, users and groups.
@@ -17239,7 +17241,8 @@ type Project struct {
 	Owners   []string `json:"owners"`
 	Policies int      `json:"policies"`
 
-	// Repositories Repositories of the project, those being deleted included.
+	// Repositories Repositories of the project, those being deleted included, for a holder of `projects:read`; for any other caller the
+	// repositories its list of the project shows (Q-STOR-545).
 	Repositories int `json:"repositories"`
 
 	// Role The caller's own role in the project, absent for a caller that is no member (a holder of `projects:read`).

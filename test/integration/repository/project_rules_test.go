@@ -78,7 +78,7 @@ func TestR_REPO_002_AKeyIsUniqueWithinItsProject(t *testing.T) {
 	})
 
 	t.Run("R-REPO-012 the list of a project holds its own repositories, the instance list both, each with its project", func(t *testing.T) {
-		only, err := a.svc.List(ctx, repository.ListFilter{Project: "other"})
+		only, err := a.svc.List(ctx, repository.ListFilter{Projects: []string{"other"}})
 		if err != nil || len(only.Items) != 1 || only.Items[0].Repository.Name.Project != "other" {
 			t.Fatalf("list of other: %+v, %v", only.Items, err)
 		}

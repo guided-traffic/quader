@@ -1009,9 +1009,9 @@ type ListFilter struct {
 	// State "inactive" keeps disabled repositories. Offline and circuit-open remote
 	// repositories (R-REPO-029) are inactive too once remote repositories exist.
 	State string
-	// Project keeps the repositories assigned to the project with this key; an unknown
-	// key keeps none (R-REPO-012, Q-REPO-22).
-	Project string
+	// Projects keeps the repositories assigned to the projects with these keys; an unknown
+	// key keeps none (R-REPO-012, Q-REPO-22). Empty keeps every project.
+	Projects []string
 	// Visibility keeps the repositories whose artifacts level is one of these (R-API-057); empty keeps every level.
 	Visibility []string
 	// Names keeps the named repositories (R-API-063); empty keeps every one.
@@ -1062,7 +1062,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 		if len(f.Formats) > 0 && !slices.Contains(f.Formats, row.Format) {
 			continue
 		}
-		if f.Project != "" && project != f.Project {
+		if len(f.Projects) > 0 && !slices.Contains(f.Projects, project) {
 			continue
 		}
 		if len(f.Visibility) > 0 && !slices.Contains(f.Visibility, row.VisibilityArtifacts) {

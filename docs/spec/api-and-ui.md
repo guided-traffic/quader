@@ -6578,14 +6578,14 @@ the model gives the screens:
   (R-UI-054), and a caller with exactly one project starts in it; inside a project the project switcher at the top of the side bar changes it. There is no project filter in the top
   bar, and no list of a project's content is narrowed by a stored choice.
 - Start page: the project (its mark, its display name and its key under it, R-UI-102), description, the visibility, the caller's
-  role (for a member), the number of repositories and of members; the head's search by key or name and **Your projects** (R-UI-100).
+  role (for a member), the number of repositories (those the caller reads, [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)) and of members; the head's search by key or name and **Your projects** (R-UI-100).
   It is the one list of projects: the admin area has none (the owner's T-25,
   [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). A holder of
   `projects:read` sees the column **Size** at the row's end, always (the owner, 2026-12-03: "Die größe aller Artefakte zusammen für ein
   projekt fehlt"): the gross size of the project's repositories (`logicalBytes`, [R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project)),
   in binary units with the exact bytes as its title, read again every minute while the list is seen (R-UI-213). The head holds the
   check box **Show Owners**, which adds the column **Owners** (by name, the dash for none); the choice is kept for the viewer as an
-  opened Details section is (Q-UI-967). A plain user's list stays as it is: a project's size sums repositories the user may not read
+  opened Details section is (Q-UI-967). A plain user's list stays as it is
   ([Q-UI-1041](#q-ui-1041--the-owners-and-the-storage-are-columns-on-demand-of-the-start-page-for-the-holder-of-projectsread)).
 - Create dialog (administrators, `projects:write`), opened by **New project** on the start page: key
   (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$`, immutable), display name, description, the visibility level (R-UI-054), and the first Owner;

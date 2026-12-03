@@ -459,6 +459,8 @@ add a column `logical_bytes`: `sum(repository_usage.logical_bytes)` over the rep
 by primary key, so no item is scanned and a repository that moves ([move.go](../../internal/project/move.go)) takes its share with
 it, with no bookkeeping. `project.Project.LogicalBytes` carries it and `toProject` in
 [projects_api.go](../../internal/api/v1/projects_api.go) serves it as `logicalBytes`; it lags a write like the repository counters do.
+For a caller without `projects:read`, `forCaller` there replaces it and the repository count by the sum over the repositories the
+caller's list shows (`visibleRepositories`, `repository.Service.LogicalBytes`, Q-STOR-545).
 It counts untrashed rows; when the trash can is built, the trashed bytes need a counter of their own in the deltas and in
 `repository_usage` (Q-STOR-158 names the condition). The physical figure of the dashboard is `storage_usage_totals`
 (`OverviewStorage`), unrelated to this sum. The integration test is

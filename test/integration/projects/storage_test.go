@@ -258,3 +258,74 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 		}
 	})
 }
+
+// projectFigures reads the repository count and the gross size of the project as the person, from the list and from the read;
+// the test fails unless both answer the same.
+func (f *fixture) projectFigures(person stack.Person, project string, hdr ...string) (repos, bytes int64) {
+	f.t.Helper()
+	read := f.cl.Do(person.Name, "GET", base+"/"+project, nil, hdr...)
+	wantStatus(f.t, read, 200, "")
+	doc := read.JSON(f.t)
+	list := f.cl.Do(person.Name, "GET", base, nil, hdr...)
+	wantStatus(f.t, list, 200, "")
+	for _, it := range list.Items(f.t) {
+		if it["key"] == project && (it["repositories"] != doc["repositories"] || it["logicalBytes"] != doc["logicalBytes"]) {
+			f.t.Fatalf("the list counts %v repositories of %v bytes, the read %v of %v", it["repositories"], it["logicalBytes"],
+				doc["repositories"], doc["logicalBytes"])
+		}
+	}
+	r, okR := doc["repositories"].(float64)
+	b, okB := doc["logicalBytes"].(float64)
+	if !okR || !okB {
+		f.t.Fatalf("%s carries no figures: %s", project, read.Body)
+	}
+	return int64(r), int64(b)
+}
+
+// TestR_STOR_049_AProjectsFiguresCountWhatTheCallerReads: a public project with a public, an internal and a private repository
+// counts for each caller the repositories its list of the project shows, and their gross size (Q-STOR-545): an anonymous
+// caller the public one, a signed-in user who is no member the public and the internal one, a member and a holder of
+// projects:read all three. The figures equal the sum of the caller's list of the project's repositories.
+func TestR_STOR_049_AProjectsFiguresCountWhatTheCallerReads(t *testing.T) {
+	f := newFixture(t)
+	f.create("pub", map[string]any{"visibility": "public"})
+	sizes := map[string]int64{"npm-open": 1000, "npm-team": 200, "npm-closed": 30}
+	for key, level := range map[string]string{"npm-open": "public", "npm-team": "internal", "npm-closed": "private"} {
+		wantStatus(t, f.repo("pub", key, level, ""), 201, "")
+		f.seedFile("pub", key, "a.tgz", f.seedBlob("caller-"+key, sizes[key]), sizes[key])
+	}
+	f.fold()
+	added := f.member("pub", "user:alice", "reader")
+	wantStatus(t, added, 201, "")
+	minEpoch := []string{authz.HeaderMinEpoch, fmt.Sprint(added.Epoch())}
+
+	for _, c := range []struct {
+		name         string
+		person       stack.Person
+		repos, bytes int64
+	}{
+		{"an anonymous caller counts the public repository", stack.Person{}, 1, 1000},
+		{"a signed-in user who is no member counts the public and the internal one", f.bob, 2, 1200},
+		{"a member counts every repository", f.alice, 3, 1230},
+		{"the auditor, a holder of projects:read, counts every repository", f.auditor, 3, 1230},
+		{"the admin counts every repository", f.admin, 3, 1230},
+	} {
+		t.Run("R-STOR-049 "+c.name, func(t *testing.T) {
+			hdr := minEpoch
+			if c.person.Name == "" {
+				hdr = nil // the minimum epoch applies to an authenticated caller only
+			}
+			repos, bytes := f.projectFigures(c.person, "pub", hdr...)
+			if repos != c.repos || bytes != c.bytes {
+				t.Errorf("counts %d repositories of %d bytes, want %d of %d", repos, bytes, c.repos, c.bytes)
+			}
+			var listed int64
+			for _, b := range f.listedSizes(c.person, base+"/pub/repositories", hdr...) {
+				listed += b
+			}
+			if listed != bytes {
+				t.Errorf("the caller's list of the repositories adds up to %d, the project's figure is %d", listed, bytes)
+			}
+		})
+	}
+}

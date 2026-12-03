@@ -2751,7 +2751,8 @@ export interface paths {
          * @description The projects the caller can see, ordered by key, with cursor pagination (R-API-010). A holder of `projects:read` (the
          *     roles `admin`, `security-admin`, `repository-admin` and `auditor`) sees every project; any other caller sees the
          *     projects it is a member of (Q-AUTHZ-207) and no other. The answer carries the owners, the counts, the logical size
-         *     the project is charged (`logicalBytes`, Q-STOR-155) and, for a member, the caller's own role in `role`. `q` matches the key and the display name case-insensitively.
+         *     the project is charged (`logicalBytes`, Q-STOR-155; `repositories` and `logicalBytes` count the repositories the caller
+         *     reads, Q-STOR-545) and, for a member, the caller's own role in `role`. `q` matches the key and the display name case-insensitively.
          *     Every item carries the project's `visibility` (R-AUTHZ-033). A project that the caller's level admits (`internal` for an
          *     internal subject, `public` for everyone) is listed without a role (R-AUTHZ-035 rule 8); `membership=true` keeps the
          *     projects the caller is a member of. The operation is open to every caller and decides here; a caller without a credential
@@ -2792,7 +2793,8 @@ export interface paths {
         };
         /**
          * Read a project
-         * @description The project with its owners, counts, logical size (`logicalBytes`, Q-STOR-155) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
+         * @description The project with its owners, counts, logical size (`logicalBytes`, Q-STOR-155; over the repositories the caller reads,
+         *     Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
          *     of the project and by any caller the project's level admits (`internal` for an internal subject, `public` for every
          *     request, R-AUTHZ-035 rule 8); any other caller, also for a project that does not exist, gets `404`. The `ETag` is the version of the
          *     fields `PUT` replaces; the body also holds members and counts, which do not move it (Q-AUTHZ-185), so the read ignores
@@ -11473,7 +11475,10 @@ export interface components {
             members: number;
             /** @description The caller's own role in the project, absent for a caller that is no member (a holder of `projects:read`). */
             role?: components["schemas"]["ProjectRole"];
-            /** @description Repositories of the project, those being deleted included. */
+            /**
+             * @description Repositories of the project, those being deleted included, for a holder of `projects:read`; for any other caller the
+             *     repositories its list of the project shows (Q-STOR-545).
+             */
             repositories: number;
             serviceAccounts: number;
             policies: number;
@@ -11482,8 +11487,10 @@ export interface components {
              * @description The size the project is charged (Q-STOR-155): the sum of the sizes of the files in its repositories, in bytes, each
              *     file counted in full whether another repository or project holds the same content. It is the sum of the repositories'
              *     folded usage counters (R-STOR-003), so it lags a write by at most one fold interval, and it follows a repository
-             *     that moves to another project. The object store's physical size is a figure of the whole installation
-             *     (`storage.bytes` of `GET /api/v1/system/overview`), not of a project.
+             *     that moves to another project. A holder of `projects:read` reads the sum over every repository; any other caller the
+             *     sum over the repositories its list of the project shows, so the figure discloses no repository it may not read
+             *     (Q-STOR-545). The object store's physical size is a figure of the whole installation (`storage.bytes` of
+             *     `GET /api/v1/system/overview`), not of a project.
              */
             logicalBytes: number;
             /** Format: int64 */

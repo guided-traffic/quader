@@ -3238,10 +3238,17 @@ figure of the installation.
   fold interval plus one iteration, as the repository counters do. A repository that is being deleted counts until its row is
   gone (R-REPO-013).
 - **Where it is served.** The `Project` representation of [api-and-ui.md](api-and-ui.md) carries it as the integer
-  `logicalBytes` in the list (`GET /api/v1/projects`), the read and the answers of create and replace. It follows the read
-  rules of the project itself (R-AUTHZ-026): a member reads the figure of its project, a holder of `projects:read` the figure
-  of every project, and a project the caller may not read answers `404` with no figure. The project's settings page shows it
-  as **Size**, and the project list as the column **Size** for a holder of `projects:read` (R-UI-041).
+  `logicalBytes` in the list (`GET /api/v1/projects`), the read and the answers of create, replace and the level's change. A
+  project the caller may not read answers `404` with no figure (R-AUTHZ-026). The figure counts what the caller reads
+  ([Q-STOR-545](#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)):
+
+  | Caller | `logicalBytes` and `repositories` count |
+  |---|---|
+  | Holder of `projects:read` (the admin view) | Every repository of the project, those being deleted included |
+  | Any other caller (a member, a signed-in user, an anonymous visitor of a `public` project) | The repositories its list of the project's repositories shows (R-REPO-012) |
+
+  The project's settings page shows it as **Size**, and the project list as the column **Size** for a holder of
+  `projects:read` (R-UI-041).
 - **Gross, everywhere** (the owner, 2026-12-03: "Immer Brutto, also ohne die Deduplizierung im Backend hinzuzunehmen"). The same
   counter is each repository's `logicalBytes` in the repository list ([repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-012, the column **Size** of R-UI-020), and its sum over the installation is the dashboard's `artifacts.bytes`
@@ -3265,6 +3272,9 @@ Acceptance criteria:
 - After a repository with 10 MiB moves from project `a` to project `b` and one fold interval passed, `a` shows 10 MiB less
   and `b` 10 MiB more.
 - A member of a project without a system role reads the figure of its project and gets `404` for another.
+- In a `public` project with a `public` repository of 1,000 bytes, an `internal` one of 200 and a `private` one of 30, an anonymous
+  caller reads 1 repository and 1,000 bytes, a signed-in user who is no member 2 and 1,200, a member and the auditor 3 and 1,230,
+  each equal to the sum of the caller's list of the repositories (`TestR_STOR_049_AProjectsFiguresCountWhatTheCallerReads`).
 
 ## Object-store configuration
 
@@ -12049,6 +12059,28 @@ A refusal is any answer that is not transient, as in Q-STOR-543; for `DeleteObje
 `5xx`, throttling or an open circuit keep the behaviour of R-STOR-057. **Applied in the spec:** R-STOR-057; code:
 [gc.go](../../internal/blob/gc.go) (`deleteOn`, `deleteBatches`, `everyCopyRefused`, `recordDeleted`), `UnclaimRefusedBlobs` in
 [sweep.sql](../../internal/meta/postgres/queries/sweep.sql).
+### Q-STOR-545 · A project's figures count the repositories the caller reads
+
+Status: **Decided by the development agent** under the permission model (a listing contains only what the caller may read,
+R-REPO-012); it stands until the owner objects. Built: [R-STOR-049](#r-stor-049--the-storage-of-a-project).
+
+Context: the project representation carried `logicalBytes` and `repositories` over every repository of the project to every
+caller who sees the project, an anonymous visitor of a `public` project included. Both told the size and the number of `private`
+repositories the caller may not read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The figures over the repositories the caller's list of the project shows; over all for a holder of `projects:read` (chosen) | The project's figure is the sum of the list the caller can open; one rule for size and count; no new state | A request of a caller without the capability reads the repository snapshot and decides its repositories |
+| (b) The figures only to a member and a holder of `projects:read`, none to anyone else | Cheap | A member still sees the size of a repository a narrowed token cannot read; a visitor of a public project sees no size at all |
+| (c) The figures over the `public` repositories for everyone without the capability | No decision per caller | Wrong for a member and an internal user, who read more |
+
+**Choice:** (a). `forCaller` in [projects_api.go](../../internal/api/v1/projects_api.go) takes the repositories of the list's own
+filter (`visibleRepositories`) and their counters (`repository_usage`, one read by primary key, R-STOR-003), never a sum over
+items; a project without a repository and a holder of `projects:read` cost nothing more. The answer of a write that committed
+counts no repository when that read fails, rather than refusing the write. The dashboard's `artifacts.bytes` is not narrowed:
+it needs `settings:read`, which every role holds only with `projects:read`, and which reads every repository's figure in the
+storage summary anyway (R-OPS-004, R-STOR-028).
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
