@@ -147,8 +147,11 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   members, whether the caller may fill each remote member and the endpoint (Q-REPO-110), so a caller who may not fill a mirror, or who
   is on an endpoint with `cache_fill: false`, never receives the entry of one who may. The entry validates itself against the
   `rev_seq` of the local members on every hit and lives in the replica's memory only.
-- **A caller who may not fill a mirror is offered only what it can download.** The engine marks the part `Restricted`; honouring it is the
-  format's merge, which npm's does (H-283 names the formats to come).
+- **A caller who may not fill a mirror is offered only what it can download.** The engine marks the part `Restricted`, and the format's merge
+  lists of it only what the member has cached. Check 5 of the conformance kit holds every format with a virtual adapter to it
+  ([Q-EP-97](../spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted); H-283 closed on 2026-12-03): npm, NuGet
+  and Ansible by their merges, OCI by the tags whose manifest the member stored ([oci-virtual.md](oci-virtual.md)), Debian, whose index is
+  one signed document for every caller, by a cached-only index the build writes where such a caller can exist ([deb-virtual.md](deb-virtual.md)).
 - **The explanation names no member the caller cannot read.** Such members are a count, the claimants of `decidedBy` are filtered by `read`, and
   the keys appear only for a holder of `repositories:read-config`. The claim or pin pattern itself is shown (H-7 names the same disclosure).
 - **The shadowing check fails closed.** An upstream that cannot be asked, a stored-state read that fails and a replica without the remote engine
@@ -214,26 +217,6 @@ refuses a schema member marked `writeOnly` or `format: password` ([settings.go](
 secret never becomes a setting. Dormant: npm's settings are switches and strategies, and its `providerURL` refuses user information by its
 pattern. What makes it real: a format that adds an unmarked setting carrying a credential, for example a token for an outside service; a
 review of every change of a `settings.schema.json` is the remaining guard.
-
-### H-283 · Honouring `Restricted` is up to the format's merge
-
-Component: `VirtualAdapter.Merge` of a format ([virtual.md](../developer/virtual.md) "The contract of a format's merge"). Subject: the versions
-a caller who may not fill a remote member is offered. The engine decides the populate right per member, keeps merges of different rights apart
-(Q-REPO-110) and marks the part `Restricted`, but only the format can drop the versions of its own document. npm does: a part the caller may not fill supplies only the versions whose tarball is cached ([merge.go](../../internal/formats/npm/merge/merge.go),
-`member.eligible`; `TestR_AUTHZ_008_AMergeListsOnlyTheCachedVersionsOfAMemberTheCallerMayNotFill`,
-`TestR_AUTHZ_008_ACallerWhoMayNotFillSeesOnlyTheCachedVersionsOfARemoteMember`), and so does NuGet: a restricted part contributes only
-its cached versions ([nuget/merge/merge.go](../../internal/formats/nuget/merge/merge.go), `Do`;
-`TestR_AUTHZ_008_ARestrictedMemberListsOnlyWhatItHasCached`, `TestR_NUGET_017_AMemberTheCallerMayNotFillListsItsCachedVersionsOnly`,
-`TestR_AUTHZ_008_ARestrictedRemoteMemberContributesTheCachedVersionsOfTheStoredPages`), and so does Ansible's
-([ansible/virtual_remote.go](../../internal/formats/ansible/virtual_remote.go)). OCI's and Debian's merges do not read the flag
-([oci/virtual.go](../../internal/formats/oci/virtual.go), [deb/class_virtual.go](../../internal/formats/deb/class_virtual.go)). Check 5 of the
-conformance kit ([formattest/checks.go](../../internal/formats/formattest/checks.go), `merge`) does not cover `Restricted`, so a merge
-that ignores the flag passes the kit, lists versions of an upstream that the caller
-cannot download (a read-only caller of a frozen mirror then sees 404 for a version the document announced) and, for a caller on an endpoint
-with `cache_fill: false`, reveals what the mirror's upstream publishes. Nothing is stolen and nothing is stored, but R-EP-018 ("every version
-a filtered document lists is downloadable") is broken. Dormant for npm, NuGet and Ansible. Live for an OCI virtual repository with a remote
-member a caller may not fill, unless the member's tags list given to such a caller holds only cached tags (not verified); Debian's merged
-index is built by a job for every caller, so a filter per caller is a design question there.
 
 ### H-329 · A format that reads a member without `rq.Member` skips the per-member read check
 

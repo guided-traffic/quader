@@ -34,6 +34,9 @@ type VirtualStore interface {
 	RecordedCandidates(ctx context.Context, memberID int64, suite, component string, architectures []string, after int64, limit int) ([]rows.RecordedCandidate, error)
 	// RecordedFiles reads the paragraphs of a remote member's recorded package files by item id, in item order (R-DEB-025).
 	RecordedFiles(ctx context.Context, memberID int64, itemIDs []int64) ([]rows.RecordedFile, error)
+	// CacheState is a value that changes whenever a file enters or leaves a remote member's cache: an input of a virtual repository's
+	// cached-only index (Q-DEB-148).
+	CacheState(ctx context.Context, memberID int64) (string, error)
 	// RecordCheck records that a build checked its members without a change: the inputs it compared (the fingerprint of each
 	// member's input, R-DEB-026) and the time, in deb_suites.inputs and checked_at, and nothing else.
 	RecordCheck(ctx context.Context, tx formats.Tx, repoID int64, suite string, inputs json.RawMessage, at time.Time) error

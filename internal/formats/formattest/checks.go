@@ -314,7 +314,8 @@ func sameHost(link string, up *url.URL) bool {
 }
 
 // merge is check 5: Merge is deterministic and a version entry comes from the
-// lowest (tier, position) member that holds it; a remote member whose document the
+// lowest (tier, position) member that holds it; a remote member the caller may not fill
+// supplies only what it has cached (restricted); a remote member whose document the
 // format cannot read is left out, and the others are merged (leftOut).
 func (r *run) merge() {
 	va := r.f.Virtual()
@@ -328,6 +329,7 @@ func (r *run) merge() {
 		return
 	}
 	h := r.host(formats.Virtual)
+	restricted := false
 	for _, c := range fx.Cases {
 		if len(c.Sources) != len(c.Parts) || len(c.Parts) < 2 {
 			r.failf("merge case %q needs at least two parts and one source marker per part", c.Name)
@@ -355,8 +357,71 @@ func (r *run) merge() {
 			r.failf("merge case %q: no member document holds a version", c.Name)
 		}
 		r.sources(fx, c, out1.Doc, held, "")
+		restricted = r.restrictedMerge(va, rq, clean, fx, c, held) || restricted
+	}
+	if !restricted {
+		r.failf("no merge case has a remote member that supplies a version, which the case of a member the caller may not fill needs (R-AUTHZ-008)")
 	}
 	r.leftOut(va, h, fx)
+}
+
+// restrictedMerge is check 5's case of a remote member the caller may not fill (R-AUTHZ-008, endpoints.md Q-EP-97), derived from the
+// fixture's case for every remote part that supplies a version: once with nothing cached, once with the first version it supplies cached.
+// The part then supplies its cached versions only, and a version it held besides comes from the next part that holds it, or from none, so
+// that every version the merged document lists can be downloaded by the caller. It reports whether the case had such a part.
+func (r *run) restrictedMerge(va formats.VirtualAdapter, rq *formats.Request, clean formats.Path, fx *MergeFixture, c MergeCase, held map[string]int) bool {
+	checked := false
+	for i, p := range c.Parts {
+		if p.Tier == formats.TierLocal {
+			continue
+		}
+		var supplied []string
+		for v, j := range held {
+			if j == i {
+				supplied = append(supplied, v)
+			}
+		}
+		if len(supplied) == 0 {
+			continue
+		}
+		checked = true
+		slices.Sort(supplied)
+		for _, cached := range []map[string]bool{nil, {supplied[0]: true}} {
+			parts := slices.Clone(c.Parts)
+			parts[i].Restricted, parts[i].CachedVersions = true, cached
+			name := fmt.Sprintf("%s, %s restricted with %d cached", c.Name, c.Sources[i], len(cached))
+			out, err := va.Merge(rq.Context(), rq, clean, parts)
+			if err != nil {
+				r.failf("merge case %q: Merge fails: %v", name, err)
+				continue
+			}
+			r.mergeSources(fx, c, name, parts, out.Doc, heldBy(fx, parts, -1))
+		}
+	}
+	return checked
+}
+
+// mergeSources checks a merged document against the source rule: every version a part may supply comes from the part sources picks, and a
+// version no part may supply is not listed.
+func (r *run) mergeSources(fx *MergeFixture, c MergeCase, name string, parts []formats.MemberDocument, out []byte, want map[string]int) {
+	seen := map[string]bool{}
+	for _, p := range parts {
+		for _, v := range fx.Versions(p.Doc) {
+			if seen[v] {
+				continue
+			}
+			seen[v] = true
+			i, ok := want[v]
+			switch got := fx.VersionSource(out, v); {
+			case !ok && got != "":
+				r.failf("merge case %q: version %s came from %q, though no member may supply it: a member the caller may not fill lists only its cached versions",
+					name, v, got)
+			case ok && got != c.Sources[i]:
+				r.failf("merge case %q: version %s came from %q, the per-version source rule picks %q (tier %d, position %d)",
+					name, v, got, c.Sources[i], parts[i].Tier, parts[i].Position)
+			}
+		}
+	}
 }
 
 // unreadable is a member document no format reads: it is neither JSON nor a document of lines.
@@ -405,7 +470,8 @@ func (r *run) leftOut(va formats.VirtualAdapter, h *Host, fx *MergeFixture) {
 	}
 }
 
-// heldBy maps each version the parts hold, but the part at skip, to the index of the lowest part that holds it.
+// heldBy maps each version the parts may supply, but the part at skip, to the index of the lowest part that holds it; a part marked
+// Restricted supplies only its CachedVersions (R-AUTHZ-008).
 func heldBy(fx *MergeFixture, parts []formats.MemberDocument, skip int) map[string]int {
 	held := map[string]int{}
 	for i, p := range parts {
@@ -413,6 +479,9 @@ func heldBy(fx *MergeFixture, parts []formats.MemberDocument, skip int) map[stri
 			continue
 		}
 		for _, v := range fx.Versions(p.Doc) {
+			if p.Restricted && !p.CachedVersions[v] {
+				continue
+			}
 			if j, ok := held[v]; !ok || less(p, parts[j]) {
 				held[v] = i
 			}

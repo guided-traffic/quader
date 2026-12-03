@@ -193,6 +193,31 @@ func TestATagsListUnionIsSortedWithoutRepeatsAndNamesTheMemberOfEachTag(t *testi
 	}
 }
 
+// TestR_AUTHZ_008_ARemoteMemberTheCallerMayNotFillListsOnlyTheTagsWhoseManifestItStored: a tag of a remote member the caller may not
+// fill that the member has not stored is left out, and a tag another member holds comes from that member (Q-EP-97).
+func TestR_AUTHZ_008_ARemoteMemberTheCallerMayNotFillListsOnlyTheTagsWhoseManifestItStored(t *testing.T) {
+	hub := formats.MemberDocument{
+		Member: formats.RepoRef{Name: qname.Repo{Project: "it", Key: "hub"}}, Tier: formats.TierRemote, Position: 0,
+		Doc: taglistDoc("app", "1", "2", "latest"), Restricted: true, CachedVersions: map[string]bool{"2": true},
+	}
+	mirror := formats.MemberDocument{Member: formats.RepoRef{Name: qname.Repo{Project: "it", Key: "mirror"}}, Tier: formats.TierRemote, Position: 1, Doc: taglistDoc("app", "1")}
+	out, err := virtualAdapter{}.Merge(context.Background(), nil, formats.Path{Path: "app/_taglist"}, []formats.MemberDocument{hub, mirror})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got mergedTaglist
+	if err := json.Unmarshal(out.Doc, &got); err != nil {
+		t.Fatal(err)
+	}
+	source := map[string]string{}
+	for i, tag := range got.Tags {
+		source[tag] = got.Members[got.From[i]]
+	}
+	if want := map[string]string{"1": "mirror", "2": "hub"}; !reflect.DeepEqual(source, want) {
+		t.Fatalf("tags and their members = %v, want %v: latest is not stored by the member the caller may not fill", source, want)
+	}
+}
+
 func TestOnlyTheTagsListIsAMergedDocument(t *testing.T) {
 	va := virtualAdapter{}
 	for _, p := range []string{"app/_manifests/" + digestZero, "app/_blobs/" + digestZero, "app/_tags/1", "team/app/_manifests/" + digestZero} {

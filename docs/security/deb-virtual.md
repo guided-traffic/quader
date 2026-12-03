@@ -50,6 +50,7 @@ patterns let the member serve. The virtual repository signs the result and nothi
 | The merge | at most 1,000,000 distinct packages per index (`ErrTooMany`); a remote index is read at most 1 GiB | `index.Seen`, `maxIndexRead` |
 | The result | signed by the virtual repository's own key; `Valid-Until` is the earliest of the members' | `virtualSuite`, `index.Assemble` |
 | A read of a generated file | read on the virtual repository and on every member without package restriction (403 `deb_members_unreadable`; anonymous 401) | `virtualGate` |
+| A read of a generated file by a caller who may not fill a remote member of the plan | the cached-only index answers once built (Q-DEB-148): a remote member's paragraph only where the member holds the file with its `SHA256`, signed like the suite; a client path never names `dists/<suite>/_cached/` (404) | `cachedOnly`, `index.Variant`, `HeldLive` |
 | A read of a package file | the member path names a member of the virtual repository; read on it for the coordinate; for a remote member its `cacheFillAction` | `handleMember` |
 | A write | the dispatcher sends it to the deploy target; a grant of `deploy` or `delete` on the virtual repository itself has no effect (R-AUTHZ-009 rule 5) | `redirectClass`, `TestR_AUTHZ_007_DebActionMapOfTheVirtualClass` |
 | A generated item | the publication port is the only writer of a virtual repository's items | `checkPublishTarget` |
@@ -57,6 +58,16 @@ patterns let the member serve. The virtual repository signs the result and nothi
 **What the claims do.** The order of the members and the names each serves are decided on stored configuration, never by the caller
 (Q-DEB-63): a name claimed by a local member loses every remote paragraph, which is the protection against a remote member that offers an
 internal name with a higher version. `TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut` shows the paragraph leaving the index.
+
+**A caller who may not fill reads what it can download.** The merged index is one for every caller, but a remote member's file is downloadable
+only for a caller who may fill the member (R-AUTHZ-008). Where such a caller can exist (a remote member whose `cacheFillAction` is not `read`, an
+endpoint with `cache_fill: false`), the build writes a cached-only index beside each suite and serves it to that caller at the suite's own paths
+(R-DEB-025, [Q-DEB-148](../spec/formats/debian.md#q-deb-148--a-caller-who-may-not-fill-a-remote-member-reads-a-cached-only-index-signed-like-the-suite)),
+so the index shows it no upstream file it would get a `404` for, nor what the member's upstream publishes beyond the cache (H-283 closed on
+2026-12-03). It is the same signature over a subset of the same paragraphs. A virtual repository where no such caller is configured builds none,
+and a caller who never fills for another reason (a session cookie, the certificate subject, a link, an anonymous caller through a Bastion) reads
+the suite's own index there, as before. A file brought into the cache reaches the cached-only index at the next check
+(`virtual.mergedMetadataTtlSeconds`), not at once.
 
 **A build that cannot merge a member publishes nothing.** The suite keeps its previous signed generation and its state says `failed` with the
 reason (`member_unverified`, `member_expired`, `member_rollback`, `member_unavailable`), because a signed index without a member's packages would
@@ -68,7 +79,8 @@ counting stub and a real signature check: the merge and the signature with the v
 and the anonymous caller, the member paths, the upload through the deploy target, a key change that unverifies a stored release, a release older
 than the recorded `Date`, the carried-over `Valid-Until`, the shadowing check through a real virtual repository, a package the upstream dropped
 that stays listed while the remote member holds its file and leaves with it, the same package listed by a virtual repository created after the
-drop, and `apt-get update` and
+drop, a reader who may not fill the remote member reading the signed cached-only index and the file it lists once an administrator
+stored it, and `apt-get update` and
 `apt-get install` from `debian:13` and `ubuntu:22.04`. **Not verified end to end:** `member_expired` (the stub can serve a `Valid-Until` in the past
 or six days ahead, not one that passes between two builds; `TestAdmitRelease…` in
 [virtual_build_test.go](../../internal/formatdata/deb/virtual_build_test.go) holds the rule) and the dropping of the recorded `Date` when a member

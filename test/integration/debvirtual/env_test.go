@@ -301,12 +301,18 @@ func find(ps []control.Paragraph, name, version string) (control.Paragraph, bool
 // verifies checks InRelease and Release.gpg of a suite against the signing key of the repository.
 func (e *venv) verifies(repo, suite string) control.Paragraph {
 	e.t.Helper()
+	return e.verifiesAs(repo, suite, e.admin)
+}
+
+// verifiesAs checks InRelease and Release.gpg of a suite, as the caller of token reads them, against the signing key of the repository.
+func (e *venv) verifiesAs(repo, suite, token string) control.Paragraph {
+	e.t.Helper()
 	key := e.get(repo, "signing-key.asc", e.admin)
 	certs, err := openpgp.ParseCertificates(key.Body, time.Now(), openpgp.DefaultLimits())
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	in, rel, gpg := e.get(repo, "dists/"+suite+"/InRelease", e.admin), e.get(repo, "dists/"+suite+"/Release", e.admin), e.get(repo, "dists/"+suite+"/Release.gpg", e.admin)
+	in, rel, gpg := e.get(repo, "dists/"+suite+"/InRelease", token), e.get(repo, "dists/"+suite+"/Release", token), e.get(repo, "dists/"+suite+"/Release.gpg", token)
 	for _, a := range []testenv.Answer{in, rel, gpg} {
 		if a.Status != 200 {
 			e.t.Fatalf("a release document of %s = %d %s", repo, a.Status, a.Body)

@@ -11886,10 +11886,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-119 questions on [spec/formats/debian.md](spec/formats/debian.md).
+120 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 119 questions</summary>
+<summary>Q-DEB: 120 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12012,15 +12012,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-144](spec/formats/debian.md#q-deb-144--files-stored-before-the-reader-are-read-by-the-task-describe) | Files stored before the reader are read by the task describe | Decided by the development agent | (c); the task, once named `remote-describe`, is named `describe` since it walks local repositories too. | — |
 | [Q-DEB-145](spec/formats/debian.md#q-deb-145--the-contents-are-those-of-one-package-file-chosen-by-its-architecture) | The contents are those of one package file, chosen by its architecture | Decided by the development agent | (b) One answer per file, chosen by `architecture=`, the first by default | — |
 | [Q-DEB-146](spec/formats/debian.md#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster) | A failed verification is counted wherever it is met, and its event is claimed once an hour for the cluster | Decided by the development agent under the owner's rule of 2026-12-02 | (a), as the signing failures claim theirs (`SigningClaimFailedReport`, R-SIG-057). | — |
+| [Q-DEB-148](spec/formats/debian.md#q-deb-148--a-caller-who-may-not-fill-a-remote-member-reads-a-cached-only-index-signed-like-the-suite) | A caller who may not fill a remote member reads a cached-only index, signed like the suite | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format, and D11: nothing cached stops being served) | (a) The job writes a second, cached-only index per suite in the same pass, signed with the suite's key, and serves it to a caller who may not fill a remote member of the request's plan; only where such a caller can exist | — |
 
 </details>
 
 ### Q-EP
 
-54 questions on [spec/endpoints.md](spec/endpoints.md).
+55 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 54 questions</summary>
+<summary>Q-EP: 55 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12078,6 +12079,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-87](spec/endpoints.md#q-ep-87--a-host-root-binding-and-an-exposure-rule-name-a-well-known-repository-as-any-repository) | A host-root binding and an exposure rule name a well-known repository as any repository | Decided by the development agent | (a) Nothing new: `host_roots` may bind `upstream/docker-hub`, and an exposure rule may name `upstream/<key>` or a pattern over it; exposure through a team's virtual repository is decided on the addressed repository (Q-EP-11) | — |
 | [Q-EP-95](spec/endpoints.md#q-ep-95--the-endpoint-scan-admits-a-blob-token-and-on-the-database-routes-a-certificate-name) | The endpoint `scan` admits a blob token, and on the database routes a certificate name | Decided by the development agent | (a) One endpoint `scan`: an image scan token below `/v2/`, a blob token on `/scan/v1/blobs/`, the malware scanner's certificate name on the database routes | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
 | [Q-EP-96](spec/endpoints.md#q-ep-96--an-endpoints-ingress-passes-tls-through-by-one-key-that-the-chart-renders-per-controller) | An endpoint's Ingress passes TLS through by one key that the chart renders per controller | Decided by the development agent | (a); (c) stays possible with the keys there are. | [ADR-225](#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format) |
+| [Q-EP-97](spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted) | The conformance kit holds every format's merge to `Restricted` | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format) | (a) Check 5 derives a restricted case from every merge case of the fixture: for each remote part that supplies a version, once with nothing cached and once with one of its versions cached | — |
 
 </details>
 
@@ -13176,10 +13178,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-256 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+257 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 256 questions</summary>
+<summary>Q-REPO: 257 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|

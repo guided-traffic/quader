@@ -67,6 +67,8 @@ const (
 	MergeLastWins Defect = "merge-last-wins"
 	// MergeFailsWhole lets a remote member whose document cannot be read fail the whole merge: check 5.
 	MergeFailsWhole Defect = "merge-fails-whole"
+	// MergeIgnoresRestricted lets a part the caller may not fill supply every version it holds: check 5 (R-AUTHZ-008).
+	MergeIgnoresRestricted Defect = "merge-ignores-restricted"
 	// InspectAccepts makes Inspect accept every input: check 6.
 	InspectAccepts Defect = "inspect-accepts"
 	// InspectWrongKind makes Inspect answer 400 for what is a bound crossed: check 6.
@@ -1320,6 +1322,9 @@ func (a virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats
 			continue
 		}
 		for v, e := range d.Versions {
+			if p.Restricted && !p.CachedVersions[v] && !a.f.has(string(MergeIgnoresRestricted)) {
+				continue // a member the caller may not fill supplies only what it has cached (R-AUTHZ-008)
+			}
 			if _, ok := versions[v]; !ok {
 				versions[v] = e
 			}

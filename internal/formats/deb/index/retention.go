@@ -42,6 +42,11 @@ func Retain(gens []Generation, now time.Time, keep time.Duration) (kept, dropped
 	return kept, dropped
 }
 
+// CachedOnlyDir is the directory below dists/<suite>/ of a virtual repository that holds the suite's cached-only index: its release
+// documents and index files at the paths a client asks for below dists/<suite>/ (Q-DEB-148). A suite or a component of a local or
+// virtual repository starts with a letter or a digit, so no client path names it; it is served only in place of the suite's own files.
+const CachedOnlyDir = "_cached"
+
 // ByHashPath is the path of an index file's by-hash copy relative to dists/<suite>/: the file's directory, then by-hash/SHA256/<hex>.
 func ByHashPath(file, sha256hex string) string {
 	dir := path.Dir(file)

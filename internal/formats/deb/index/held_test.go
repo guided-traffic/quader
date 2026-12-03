@@ -28,7 +28,7 @@ func TestR_DEB_025_TheMergeKeepsAHeldParagraphAndDropsOneWhosePoolFileIsGone(t *
 	}, "\n")
 	seen := NewSeen(0)
 	var out Plain
-	if _, err := MergeMember(context.Background(), &out, seen, "debian", strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll); err != nil {
+	if _, err := MergeMember(context.Background(), &out, seen, "debian", strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll, nil); err != nil {
 		t.Fatal(err)
 	}
 	var asked []string
@@ -41,7 +41,7 @@ func TestR_DEB_025_TheMergeKeepsAHeldParagraphAndDropsOneWhosePoolFileIsGone(t *
 		}
 		return live, nil
 	}
-	got, err := MergeHeld(context.Background(), &out, seen, strings.NewReader(prev), keep, holds)
+	got, err := MergeHeld(context.Background(), &out, seen, strings.NewReader(prev), keep, holds, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,10 +91,10 @@ func TestR_DEB_025_TheMergeListsARecordedFileNoMemberListsNow(t *testing.T) {
 	}
 	seen := NewSeen(0)
 	var out Plain
-	if _, err := MergeMember(context.Background(), &out, seen, "debian", strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll); err != nil {
+	if _, err := MergeMember(context.Background(), &out, seen, "debian", strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll, nil); err != nil {
 		t.Fatal(err)
 	}
-	kept, err := MergeRecorded(&out, seen, "debian", files)
+	kept, err := MergeRecorded(&out, seen, "debian", files, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

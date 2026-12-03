@@ -327,10 +327,12 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 }
 
 // memberTags are the tags of an image name one member holds and the caller may read there; held says that the member holds anything of
-// the name (a tags list, a manifest or a blob).
+// the name (a tags list, a manifest or a blob). cached are the tags whose manifest a remote member has stored, for a member the caller may
+// not fill: the only tags the caller can pull from it (R-AUTHZ-008, Q-EP-97).
 type memberTags struct {
-	tags []string
-	held bool
+	tags   []string
+	held   bool
+	cached map[string]bool
 }
 
 // localMemberTags reads every tag of the name a local member holds and the caller may read in it.
@@ -374,8 +376,10 @@ func (f *Format) localMemberTags(ctx context.Context, st Store, mrq *formats.Req
 
 // remoteMemberTags reads the stored tags list of the name from a remote member (what its cache holds or, for a caller who may fill it,
 // what its upstream answers for the metadata period), without the upstream's further pages: a list the upstream cut is continued only
-// when a client addresses the remote itself (H-701). A member that cannot be asked or has no such image holds nothing.
-func (f *Format) remoteMemberTags(ctx context.Context, mrq *formats.Request, client string) (memberTags, error) {
+// when a client addresses the remote itself (H-701). A member that cannot be asked or has no such image holds nothing, unless the caller
+// may not fill it (restricted): then the tags whose manifest it has stored are what it holds, with or without a stored list, and they are
+// the tags it contributes (Q-EP-97).
+func (f *Format) remoteMemberTags(ctx context.Context, mrq *formats.Request, client string, restricted bool) (memberTags, error) {
 	gate, err := readable(ctx, mrq, client, []string{""}, func(n, _ string) string { return TaglistPath(n) })
 	if err != nil {
 		return memberTags{}, err
@@ -383,38 +387,67 @@ func (f *Format) remoteMemberTags(ctx context.Context, mrq *formats.Request, cli
 	if !gate[0] {
 		return memberTags{}, nil
 	}
-	d, err := mrq.Host.Remote().Metadata(ctx, mrq, formats.Path{Path: TaglistPath(remoteName(mrq, client))}, "")
+	name := remoteName(mrq, client)
+	st, err := storeOf(mrq.Host)
 	if err != nil {
-		if unreachable(err) || isMemberMiss(err) {
-			return memberTags{}, nil
-		}
 		return memberTags{}, err
 	}
-	if d.Status.Negative {
+	held, err := st.HeldTags(ctx, mrq.RepoRef().ID, name)
+	if err != nil {
+		return memberTags{}, err
+	}
+	held = slices.DeleteFunc(held, func(t string) bool { return !ValidTag(t) })
+	listed, found, err := memberTaglist(ctx, mrq, name)
+	if err != nil {
+		return memberTags{}, err
+	}
+	if !found && (!restricted || len(held) == 0) {
 		return memberTags{}, nil
 	}
-	raw, err := d.Bytes(ctx)
-	if err != nil {
-		return memberTags{}, err
-	}
-	stored, err := parseTaglist(raw)
-	if err != nil {
-		return memberTags{}, err
-	}
-	if stored.Tags, err = withHeldTags(ctx, mrq, remoteName(mrq, client), stored.Tags); err != nil {
-		return memberTags{}, err
-	}
-	allowed, err := readableMask(ctx, mrq, client, stored.Tags)
+	tags := append(listed, held...)
+	sort.Strings(tags)
+	tags = slices.Compact(tags)
+	allowed, err := readableMask(ctx, mrq, client, tags)
 	if err != nil {
 		return memberTags{}, err
 	}
 	out := memberTags{held: true}
-	for i, t := range stored.Tags {
+	for i, t := range tags {
 		if allowed[i] {
 			out.tags = append(out.tags, t)
 		}
 	}
+	if restricted {
+		out.cached = make(map[string]bool, len(held))
+		for _, t := range held {
+			out.cached[t] = true
+		}
+	}
 	return out, nil
+}
+
+// memberTaglist reads the tags of the stored tags list of a remote member's name; found is false when the member cannot be asked, has no
+// such image or, for a caller who may not fill it, holds no list.
+func memberTaglist(ctx context.Context, mrq *formats.Request, name string) (tags []string, found bool, err error) {
+	d, err := mrq.Host.Remote().Metadata(ctx, mrq, formats.Path{Path: TaglistPath(name)}, "")
+	if err != nil {
+		if unreachable(err) || isMemberMiss(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	if d.Status.Negative {
+		return nil, false, nil
+	}
+	raw, err := d.Bytes(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	stored, err := parseTaglist(raw)
+	if err != nil {
+		return nil, false, err
+	}
+	return stored.Tags, true, nil
 }
 
 // virtualTagsList is the tags list of an image name through a virtual repository (R-OCI-027): the union of the tags of the members the
@@ -451,7 +484,7 @@ func (f *Format) virtualTagsList(ctx context.Context, rq *formats.Request, w htt
 		if m.pm.Tier == formats.TierLocal {
 			mt, err = f.localMemberTags(ctx, st, m.rq, name)
 		} else {
-			mt, err = f.remoteMemberTags(ctx, m.rq, name)
+			mt, err = f.remoteMemberTags(ctx, m.rq, name, !m.pm.MayFill)
 		}
 		if err != nil {
 			if !isMemberFailure(err) {
@@ -465,7 +498,10 @@ func (f *Format) virtualTagsList(ctx context.Context, rq *formats.Request, w htt
 		if err != nil {
 			return errs.E(errs.Internal, errs.CodeInternal, "The registry could not encode its answer.", errs.WithCause(err))
 		}
-		docs = append(docs, formats.MemberDocument{Member: m.pm.Member, Tier: m.pm.Tier, Position: m.pm.Position, Doc: doc})
+		docs = append(docs, formats.MemberDocument{
+			Member: m.pm.Member, Tier: m.pm.Tier, Position: m.pm.Position, Doc: doc,
+			CachedVersions: mt.cached, Restricted: m.pm.Tier != formats.TierLocal && !m.pm.MayFill,
+		})
 	}
 	if !held && failure != nil {
 		return asAddressed(rq, failure)

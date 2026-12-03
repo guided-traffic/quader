@@ -82,6 +82,7 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 		return debdata.VirtualRepo{}, false, err
 	}
 	fp := "v" + strconv.FormatInt(repo.Version, 10) + "|" + claims
+	noFill := r.endpointWithoutFill()
 	for _, m := range route.Members {
 		vm := debdata.VirtualMember{
 			ID: m.NumericID(), Key: m.Name.Key, Class: string(m.Class),
@@ -91,12 +92,24 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 			vm.URL = rs.URL
 			// The merge drops the rows a remote member's delivery rules refuse (R-DEB-036, Q-CUR-9).
 			vm.Delivery = m.Delivery()
+			// A caller who may not fill the member can exist: its reads do not fill it, or an endpoint fills no cache (Q-DEB-148).
+			out.CachedOnly = out.CachedOnly || noFill || rs.CacheFillAction != "" && rs.CacheFillAction != repository.FillRead
 		}
 		fp += "|" + m.Name.Key + ":" + strconv.FormatInt(m.Version, 10)
 		out.Members = append(out.Members, vm)
 	}
 	out.Fingerprint = fp
 	return out, true, nil
+}
+
+// endpointWithoutFill reports whether an endpoint of the installation fills no cache (R-EP-019): its callers may not fill a remote member.
+func (r debVirtualRepos) endpointWithoutFill() bool {
+	for _, e := range r.a.cfg.Server.ResolveEndpoints() {
+		if !e.CacheFill {
+			return true
+		}
+	}
+	return false
 }
 
 // Allowed implements [debdata.VirtualRepos]: the keys of the members that serve a package name.

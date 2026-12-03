@@ -37,7 +37,7 @@ func TestMergeMemberStopsWhenItsContextEnds(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		sink := &countdown{n: 10, cancel: cancel}
-		_, err := MergeMember(ctx, sink, NewSeen(0), "m", strings.NewReader(doc.String()), keepAll)
+		_, err := MergeMember(ctx, sink, NewSeen(0), "m", strings.NewReader(doc.String()), keepAll, nil)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v, want context.Canceled", err)
 		}

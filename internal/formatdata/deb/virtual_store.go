@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -157,6 +158,17 @@ func (s virtualStore) RecordedFiles(ctx context.Context, memberID int64, itemIDs
 		for _, r := range list {
 			out = append(out, rows.RecordedFile{ItemID: r.ItemID, Path: r.Path, Control: r.Control, Size: r.Size, MD5: r.Md5, SHA256: r.Sha256})
 		}
+		return err
+	})
+	return out, err
+}
+
+// CacheState is the count of a remote member's live files and the highest id among them, as "<count>:<id>" (Q-DEB-148).
+func (s virtualStore) CacheState(ctx context.Context, memberID int64) (string, error) {
+	var out string
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		st, err := qs.DebVirtualCacheState(ctx, memberID)
+		out = strconv.FormatInt(st.Files, 10) + ":" + strconv.FormatInt(st.LastID, 10)
 		return err
 	})
 	return out, err

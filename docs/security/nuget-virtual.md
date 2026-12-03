@@ -90,8 +90,7 @@ search scan for a caller whose reads are decided row by row
 only where its handler calls the filter
 ([H-295](endpoints-and-exposure.md#h-295--a-merged-or-rewritten-document-is-filtered-only-where-its-handler-calls-the-filter)); the rank of a search result
 ([H-345](endpoints-and-exposure.md#h-345--the-rank-of-a-nuget-search-result-can-follow-the-id-casing-of-a-hidden-version)); a format that reads a member
-without `rq.Member` ([H-329](repository-model.md#h-329--a-format-that-reads-a-member-without-rqmember-skips-the-per-member-read-check)); a merge that
-ignores `Restricted` ([H-283](repository-model.md#h-283--honouring-restricted-is-up-to-the-formats-merge)).
+without `rq.Member` ([H-329](repository-model.md#h-329--a-format-that-reads-a-member-without-rqmember-skips-the-per-member-read-check)).
 
 ### H-351 · The merged search and registration of a NuGet virtual repository look only at its direct members
 

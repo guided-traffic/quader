@@ -72,6 +72,10 @@ type VirtualRepo struct {
 	Suites, Components, Architectures []string
 	Members                           []VirtualMember
 	Fingerprint                       string
+	// CachedOnly says that a caller who may not fill a remote member can exist (a remote member whose cacheFillAction is not read, or an
+	// endpoint with cache_fill false): the build then writes, beside every suite's index, its cached-only index, which lists of a remote
+	// member only the files it holds (R-DEB-025, Q-DEB-148). False costs nothing.
+	CachedOnly bool
 }
 
 // VirtualRepos looks a virtual repository up and answers which members serve a package name, on stored configuration only: the patterns,
@@ -115,6 +119,9 @@ type memberRecord struct {
 	// Held are the files of a remote member the build kept listing after its upstream's index dropped them (R-DEB-025, Q-REPO-494),
 	// sorted: the next build's check asks whether the member still holds them, so a file that leaves the cache rebuilds the index.
 	Held []rows.HeldFile `json:"held,omitempty"`
+	// Cache is the state of a remote member's cache (VirtualStore.CacheState) when the build writes the cached-only index: a file that
+	// enters or leaves the cache rebuilds it (Q-DEB-148).
+	Cache string `json:"cache,omitempty"`
 }
 
 func (x *Indexer) snapshotVirtual(ctx context.Context, vr VirtualRepo) (rows.VirtualInputs, error) {
@@ -227,6 +234,11 @@ func (x *Indexer) memberInputs(ctx context.Context, vr VirtualRepo, in rows.Virt
 		if part == nil {
 			continue
 		}
+		if vr.CachedOnly && part.local == nil {
+			if rec.Cache, err = x.Store.CacheState(ctx, m.ID); err != nil {
+				return nil, nil, err
+			}
+		}
 		parts = append(parts, *part)
 		records[m.Key] = rec
 		if until != nil && (validUntil == nil || until.Before(*validUntil)) {
@@ -270,16 +282,14 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	sm := &suiteMerge{
 		x: x, vr: vr, suite: suite, parts: parts, current: currentFiles(vs.Generations),
 		allowed: map[string]map[string]bool{}, held: map[string][]rows.HeldFile{},
+		cachedOnly: vr.CachedOnly && slices.ContainsFunc(parts, func(p memberInput) bool { return p.local == nil }),
 	}
-	var listed, files []index.File
+	var main, cached mergedFiles
 	for _, comp := range vr.Components {
 		for _, arch := range append(slices.Clone(archs), index.All) {
-			l, fs, err := sm.index(ctx, comp, arch)
-			if err != nil {
+			if err := sm.index(ctx, comp, arch, &main, &cached); err != nil {
 				return OutcomeFailed, err
 			}
-			listed = append(listed, l)
-			files = append(files, fs...)
 		}
 	}
 	date, err := x.chooseDate(ctx, in.Now, vs.Suite.ReleaseDate, earliestOf(keys))
@@ -288,9 +298,15 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	}
 	set := vr.Settings
 	set.Description = vr.Project + "/" + vr.Key + " " + suite
-	built, err := index.Assemble(suite, archs, vr.Components, listed, files, set, date, validUntil)
+	built, err := index.Assemble(suite, archs, vr.Components, main.listed, main.files, set, date, validUntil)
 	if err != nil {
 		return OutcomeFailed, err
+	}
+	var cachedOnly *index.Suite
+	if sm.cachedOnly {
+		if cachedOnly, err = index.Assemble(suite, archs, vr.Components, cached.listed, cached.files, set, date, validUntil); err != nil {
+			return OutcomeFailed, err
+		}
 	}
 	// The record names the files this generation holds, so that the next check asks about them (stillHeld).
 	for key, rec := range curr.Members {
@@ -302,7 +318,7 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 		return OutcomeFailed, err
 	}
 	repo := IndexRepo{Ref: vr.Ref, Project: vr.Project, Key: vr.Key, Settings: vr.Settings}
-	outcome, err := x.publishBuilt(ctx, pub, repo, vs.Suite, vs.Generations, in.Now, built, date, keys, true, raw, nil, sm.current)
+	outcome, err := x.publishBuilt(ctx, pub, repo, vs.Suite, vs.Generations, in.Now, built, cachedOnly, date, keys, true, raw, nil, sm.current)
 	if err != nil || outcome != OutcomePublished {
 		return outcome, err
 	}
@@ -333,6 +349,17 @@ type suiteMerge struct {
 	// err is the first failure of a decision; the merge that asked stops with it.
 	err  error
 	held map[string][]rows.HeldFile
+	// cachedOnly says that the merge writes the cached-only index beside each index (VirtualRepo.CachedOnly, and a remote member takes
+	// part in the suite).
+	cachedOnly bool
+}
+
+// mergedFiles collects the indexes of a suite's merge: the entries of the Release's hash lists and the files a generation publishes.
+type mergedFiles struct{ listed, files []index.File }
+
+func (f *mergedFiles) add(listed index.File, files []index.File) {
+	f.listed = append(f.listed, listed)
+	f.files = append(f.files, files...)
 }
 
 // keeps decides a member's paragraph: a remote member's delivery rules first, which read no row (R-DEB-036), then the patterns, pin rules
@@ -352,19 +379,27 @@ func (m *suiteMerge) keeps(ctx context.Context, mem VirtualMember, name, version
 	return allowed[mem.Key]
 }
 
-// index merges the index of one component and architecture: the members' paragraphs in member order, then what a remote member holds
-// that no member lists now: the paragraphs its previous generation listed (mergeHeld), then the files whose suite and component the
-// member recorded when it cached them (mergeRecorded).
-func (m *suiteMerge) index(ctx context.Context, comp, arch string) (index.File, []index.File, error) {
+// index merges the index of one component and architecture into main: the members' paragraphs in member order, then what a remote member
+// holds that no member lists now: the paragraphs its previous generation listed (mergeHeld), then the files whose suite and component the
+// member recorded when it cached them (mergeRecorded). With cachedOnly, the same pass writes the cached-only index into cached (Q-DEB-148).
+func (m *suiteMerge) index(ctx context.Context, comp, arch string, main, cached *mergedFiles) error {
 	if err := ctx.Err(); err != nil {
-		return index.File{}, nil, err
+		return err
 	}
 	base := comp + "/binary-" + arch + "/Packages"
 	w, err := index.NewPackagesWriter(m.vr.Settings.XZ)
 	if err != nil {
-		return index.File{}, nil, err
+		return err
 	}
 	seen := index.NewSeen(0)
+	var variant *index.Variant
+	var wv *index.PackagesWriter
+	if m.cachedOnly {
+		if wv, err = index.NewPackagesWriter(m.vr.Settings.XZ); err != nil {
+			return err
+		}
+		variant = &index.Variant{W: wv, Seen: index.NewSeen(0)}
+	}
 	// The index of an architecture lists the architecture all packages too (Q-DEB-110): a member's own index of the architecture first,
 	// then its binary-all, in which an upstream may keep them alone. The set of kept packages drops what both list.
 	sources := []string{base}
@@ -372,30 +407,57 @@ func (m *suiteMerge) index(ctx context.Context, comp, arch string) (index.File, 
 		sources = append(sources, comp+"/binary-"+index.All+"/Packages")
 	}
 	for _, part := range m.parts {
+		pv := m.variantOf(ctx, part, variant)
 		for _, source := range sources {
 			r, ok, err := m.x.openMemberIndex(ctx, part, m.suite, source)
 			if err != nil {
-				return index.File{}, nil, err
+				return err
 			}
 			if !ok {
 				continue
 			}
-			_, err = index.MergeMember(ctx, w, seen, part.m.Key, r, func(name, version string) bool { return m.keeps(ctx, part.m, name, version) })
+			_, err = index.MergeMember(ctx, w, seen, part.m.Key, r, func(name, version string) bool { return m.keeps(ctx, part.m, name, version) }, pv)
 			_ = r.Close()
 			if err = errors.Join(err, m.err); err != nil {
-				return index.File{}, nil, err
+				return err
 			}
 		}
 	}
 	if _, ok := m.current[base+".gz"]; ok {
-		if err := errors.Join(m.mergeHeld(ctx, "dists/"+m.suite+"/"+base+".gz", w, seen), m.err); err != nil {
-			return index.File{}, nil, err
+		if err := errors.Join(m.mergeHeld(ctx, "dists/"+m.suite+"/"+base+".gz", w, seen, variant), m.err); err != nil {
+			return err
 		}
 	}
-	if err := m.mergeRecorded(ctx, comp, arch, w, seen); err != nil {
-		return index.File{}, nil, err
+	if err := m.mergeRecorded(ctx, comp, arch, w, seen, variant); err != nil {
+		return err
 	}
-	return w.Close(base)
+	listed, files, err := w.Close(base)
+	if err != nil {
+		return err
+	}
+	main.add(listed, files)
+	if wv == nil {
+		return nil
+	}
+	listed, files, err = wv.Close(base)
+	if err != nil {
+		return err
+	}
+	cached.add(listed, files)
+	return nil
+}
+
+// variantOf is the cached-only index as one member's merge writes it: a local member's paragraphs as they are, a remote member's where
+// the member holds the file (HeldLive, a batch at a time). Nil when the merge writes no cached-only index.
+func (m *suiteMerge) variantOf(ctx context.Context, part memberInput, v *index.Variant) *index.Variant {
+	if v == nil {
+		return nil
+	}
+	pv := &index.Variant{W: v.W, Seen: v.Seen}
+	if part.local == nil {
+		pv.Holds = func(files []rows.HeldFile) ([]bool, error) { return m.x.Store.HeldLive(ctx, part.m.ID, files) }
+	}
+	return pv
 }
 
 // base lists the index paths of a suite a member's rows are parsed for.
@@ -576,7 +638,8 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 
 // fingerprintOf is the digest of what decides the merge of a suite: the configuration, the settings of its indexes, each remote member's
 // delivery rules (R-DEB-036), for each member the generation or the release it merges (R-DEB-026) and the files it holds that its
-// upstream's index dropped (R-DEB-025). A member without rules adds nothing, so a virtual repository none of whose members has rules
+// upstream's index dropped (R-DEB-025), and, with the cached-only index, the state of each remote member's cache (Q-DEB-148). A member
+// without rules adds nothing, and a build without the cached-only index adds nothing for it, so a virtual repository that has neither
 // keeps the fingerprint it had.
 func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord, until *time.Time, signers []string) string {
 	h := sha256.New()
@@ -598,9 +661,15 @@ func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord
 		for _, f := range r.Held {
 			fmt.Fprintf(h, "held %s %s %s\n", k, f.SHA256, f.Path)
 		}
+		if r.Cache != "" {
+			fmt.Fprintf(h, "cache %s %s\n", k, r.Cache)
+		}
 	}
 	if until != nil {
 		fmt.Fprintf(h, "until %d\n", until.Unix())
+	}
+	if vr.CachedOnly {
+		fmt.Fprintf(h, "cached-only\n")
 	}
 	// A change of the keys re-signs: the signers are an input like the members (R-DEB-017).
 	fmt.Fprintf(h, "signers %s\n", strings.Join(signers, ","))

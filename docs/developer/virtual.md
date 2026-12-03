@@ -358,7 +358,7 @@ engine requires:
 - `Merge` gets the parts in resolution order. A part has `Tier` `Local` or `Remote`; the version entry comes from the lowest (tier, position)
   that holds it, where a remote part's version is in the second tier when `CachedVersions` has it (R-REPO-020). A part with `Restricted` set
   lists **only** `CachedVersions` of its document (R-AUTHZ-008, Q-REPO-113): the field is the only thing that stops a caller who may not fill a
-  mirror from being offered a version it cannot download.
+  mirror from being offered a version it cannot download. Check 5 of the conformance kit holds every format to it (Q-EP-97).
 - The merged bytes hold no absolute link: the format rewrites links to the response base URL after the cache, which is why the base URL is not in
   the key.
 - `ArtifactPrefix` is the virtual adapter's (`VirtualAdapter.ArtifactPrefix(name)`, Q-ARCH-272): the bridge knows no layout. npm answers the name and a slash,
@@ -482,4 +482,4 @@ The management API already takes the engine (`Options.Resolution`, set in `start
 | [resolution_api_test.go](../../internal/api/v1/resolution_api_test.go) | the operation: declared permission, descriptor, 400, 404, 503, answers validated against the document |
 | [virtual_test.go (integration)](../../test/integration/virtual/virtual_test.go) | three replicas on PostgreSQL without Valkey: publish on A visible on B and C at once (50 iterations), claims reaching the merged entries, the explanation against the real routing, the shadowing check against the real exposure set and with no transaction open while a probe runs; [shadowing_config_test.go](../../test/integration/virtual/shadowing_config_test.go): each trigger of a configuration change, the refusal, the confirmation and its events |
 
-**Bind a format to the engine.** Implement `VirtualAdapter` as above, list `Virtual` in the descriptor's classes, and run check 5 of the conformance kit ([formattest](../../internal/formats/formattest/), the per-version source rule). The kit does not test `Restricted` yet: add a merge case with a restricted part in the format's own tests. Add nothing to `internal/virtual`.
+**Bind a format to the engine.** Implement `VirtualAdapter` as above, list `Virtual` in the descriptor's classes, and run check 5 of the conformance kit ([formattest](../../internal/formats/formattest/), the per-version source rule and `Restricted`, derived from the fixture's cases: give one a remote part that supplies a version). Add nothing to `internal/virtual`.

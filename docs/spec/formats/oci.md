@@ -1089,7 +1089,9 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
 - **Lists** ([Q-OCI-161](#q-oci-161--the-tags-list-and-the-referrers-of-a-virtual-repository-are-unions-decided-for-the-caller-in-every-member-and-on-the-virtual-repository)).
   The tags list is the union of the tags each member holds and the caller may read in it, read again on the virtual repository itself, sorted, without repeats,
   paged as R-OCI-015 (`404 NAME_UNKNOWN` when no member holds anything of the name). A remote member contributes the tags list it stores (or, for a caller
-  who may fill it, what its upstream answers for the metadata period) and not the upstream's further pages. The referrers are the union of the members'
+  who may fill it, what its upstream answers for the metadata period) and not the upstream's further pages. A remote member the caller may not fill
+  contributes only the tags whose manifest it has stored, the tags the caller can pull from it
+  ([endpoints.md](../endpoints.md) Q-EP-97). The referrers are the union of the members'
   descriptors, deduplicated by digest, in digest order, filtered and paged as R-OCI-016; a virtual repository without a local member whose remote members
   have no referrers API answers `404`, as a remote does.
 

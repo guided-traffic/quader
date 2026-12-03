@@ -56,7 +56,8 @@ type mergedTaglist struct {
 
 // Merge unions the tags lists of the members of a virtual repository (R-OCI-027). The documents are `{"name":…,"tags":[…]}`; the result is
 // deterministic, and a tag that several members hold is attributed to the member the tier resolution would pick. A remote member whose
-// tags list is no document of the registry is left out (ADR-325).
+// tags list is no document of the registry is left out (ADR-325). A remote member the caller may not fill (Restricted) contributes only the
+// tags whose manifest it has stored (CachedVersions), the tags the caller can pull from it (R-AUTHZ-008, Q-EP-97).
 func (virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	order := slices.Clone(parts)
 	slices.SortStableFunc(order, func(a, b formats.MemberDocument) int {
@@ -87,6 +88,9 @@ func (virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats.P
 		i := len(out.Members)
 		out.Members = append(out.Members, p.Member.Name.Key)
 		for _, t := range doc.Tags {
+			if p.Restricted && !p.CachedVersions[t] {
+				continue
+			}
 			if _, ok := supplier[t]; !ok {
 				supplier[t] = i
 			}

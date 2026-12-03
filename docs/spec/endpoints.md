@@ -1293,7 +1293,14 @@ type ExposureView interface {
   version lists, registrations, single-version and tag documents, search and autocomplete results.
   Counts (`totalHits`, `count`) count exposed items only. Every version a filtered document lists is
   downloadable by the same caller on the same endpoint, and a version no document lists is refused
-  as an artifact (R-EP-013).
+  as an artifact (R-EP-013). The same holds for what a virtual repository's merge lists of a remote
+  member the caller may not fill (on an endpoint with `cache_fill: false`, or by the member's
+  `cacheFillAction`, R-AUTHZ-008): only what the member has cached. The format contract marks such a
+  part `Restricted`, and check 5 of the conformance kit holds every format with a virtual adapter to it
+  ([Q-EP-97](#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted)): OCI lists the
+  tags whose manifest the member stored (R-OCI-027), and Debian,
+  whose index is one signed document, serves such a caller a cached-only index
+  ([formats/debian.md](formats/debian.md) Q-DEB-148).
 - **Order.** Filtering runs on every response, after the merge of a virtual repository and after
   the rewrite of a remote document, and before compression. Stored upstream documents stay
   unchanged.
@@ -2742,6 +2749,37 @@ none.
 | (c) Only a Service of its own (`service.type: LoadBalancer`) | No Ingress | Works with every controller | A load balancer and an address of its own per endpoint, which the owner's installations route through HAProxy Ingress |
 
 **Choice:** (a); (c) stays possible with the keys there are. **Applied in the spec:** R-EP-008.
+
+### Q-EP-97 · The conformance kit holds every format's merge to `Restricted`
+
+Status: **Decided by the development agent** under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every
+format); it stands until the owner objects.
+
+Context: honouring `Restricted` was each format's own test (npm, NuGet, Ansible); OCI's and Debian's merges ignored the flag and passed the
+kit, whose check 5 tested the per-version source rule only.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Check 5 derives a restricted case from every merge case of the fixture: for each remote part that supplies a version, once with nothing cached and once with one of its versions cached (chosen) | The source rule with the part supplying its cached versions only; a version it held besides comes from the next part that holds it, or is not listed | No fixture changes; every format is held to it, a new one too | The fixture needs a remote part that supplies a version (every format's has one) |
+| (b) A restricted case each fixture declares | Per format | Format-shaped cases | A format can leave it out |
+
+**Choice:** (a). A fixture without a remote part that supplies a version fails the check. The test format's defect
+`merge-ignores-restricted` proves that the check catches a merge that ignores the flag. Run time: the kit runs Merge two more times per
+remote part of a case, microseconds each.
+
+**What it took per format.** npm, NuGet and Ansible passed as they were. OCI's tags list read no `Restricted`: a reader of a member whose
+`cacheFillAction` is `deploy`, or a caller on an endpoint with `cache_fill: false`, saw every tag of the member's stored list and got
+`404 MANIFEST_UNKNOWN` for each one the member had not stored. Such a member now contributes only the tags whose tag document, the manifest
+itself, it stores (`HeldTags`), and those also when it stores no tags list ([formats/oci.md](formats/oci.md) R-OCI-027): the remote serves
+them to such a caller from its cache (R-OCI-022). A pull of such a tag can still need a layer the member has not stored, which answers
+`403 populate_not_permitted` as before; the rule is about the tags a list names. Debian's adapter honours the flag; its job's index is
+[formats/debian.md](formats/debian.md) Q-DEB-148.
+
+**Applied in the spec:** R-EP-018; [authorization.md](authorization.md) R-AUTHZ-008; [formats/oci.md](formats/oci.md) R-OCI-027. Code: `merge`
+and `restrictedMerge` of [checks.go](../../internal/formats/formattest/checks.go); `Merge` of [oci/virtual.go](../../internal/formats/oci/virtual.go)
+and `remoteMemberTags` of [oci/virtual_read.go](../../internal/formats/oci/virtual_read.go). Tests: `TestR_ARCH_010_Conformance` of each format,
+the defect table of [format_test.go](../../internal/formats/formattest/testformat/format_test.go),
+`TestR_AUTHZ_008_ARemoteMemberTheCallerMayNotFillListsOnlyTheTagsWhoseManifestItStored`.
 
 ## What this does not cover
 

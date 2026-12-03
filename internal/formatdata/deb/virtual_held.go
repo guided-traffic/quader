@@ -20,8 +20,8 @@ import (
 
 // mergeHeld writes, after the members' current paragraphs of one index, the paragraphs of the previous generation's index at path
 // (dists/<suite>/<component>/binary-<arch>/Packages.gz) that a remote member of this build still holds and no member lists now, and adds
-// the files it kept to m.held, by member key.
-func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.ParagraphSink, seen *index.Seen) error {
+// the files it kept to m.held, by member key. v, the cached-only index of the same merge or nil, takes them too (Q-DEB-148).
+func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.ParagraphSink, seen *index.Seen, v *index.Variant) error {
 	remotes := map[string]VirtualMember{}
 	for _, p := range m.parts {
 		if p.local == nil {
@@ -65,7 +65,7 @@ func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.Paragra
 		}
 		return out, nil
 	}
-	got, err := index.MergeHeld(ctx, w, seen, untrusted.Limit(zr, maxIndexRead), keep, holds)
+	got, err := index.MergeHeld(ctx, w, seen, untrusted.Limit(zr, maxIndexRead), keep, holds, v)
 	if err != nil {
 		return err
 	}
@@ -82,8 +82,9 @@ const recordedPage = 1000
 // build holds that an index of this suite and component listed when the member cached it (deb_remote_coordinates, R-DEB-025, Q-DEB-13)
 // and that no member lists now, when the member's delivery rules, patterns and claims admit it, and adds the files it kept to m.held. It
 // is how a virtual repository created, or a member added, after the upstream dropped a package lists what the member still holds: no
-// generation of its own listed it. The index of an architecture asks for the files of that architecture and of all (Q-DEB-110).
-func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w index.ParagraphSink, seen *index.Seen) error {
+// generation of its own listed it. The index of an architecture asks for the files of that architecture and of all (Q-DEB-110). v, the
+// cached-only index of the same merge or nil, takes them too, by its own set of what it kept (Q-DEB-148): a recorded file is cached.
+func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w index.ParagraphSink, seen *index.Seen, v *index.Variant) error {
 	archs := []string{arch}
 	if arch != index.All {
 		archs = append(archs, index.All)
@@ -103,7 +104,7 @@ func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w ind
 			var want []int64
 			for _, c := range page {
 				after = c.ItemID
-				if !seen.Has(c.Package, c.Version, c.Architecture) && m.keeps(ctx, p.m, c.Package, c.Version) {
+				if (!seen.Has(c.Package, c.Version, c.Architecture) || v != nil && !v.Seen.Has(c.Package, c.Version, c.Architecture)) && m.keeps(ctx, p.m, c.Package, c.Version) {
 					want = append(want, c.ItemID)
 				}
 			}
@@ -115,7 +116,7 @@ func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w ind
 				if err != nil {
 					return err
 				}
-				kept, err := index.MergeRecorded(w, seen, p.m.Key, files)
+				kept, err := index.MergeRecorded(w, seen, p.m.Key, files, v)
 				if err != nil {
 					return err
 				}

@@ -18,6 +18,7 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 )
 
 // MaxMergedParagraphs bounds one merged index (R-DEB-034): the set of the packages kept so far holds at most this many 128-bit hashes.
@@ -208,10 +209,12 @@ type MergeResult struct {
 // admits its binary package name and version (the member's patterns, the pin rules and claims, R-DEB-025, and a remote member's delivery
 // rules, R-DEB-036) and no earlier member kept the same package, version and architecture. The Filename of a kept paragraph becomes the
 // member path; every other field stays as the member serves it. A paragraph that does not validate is left out and counted, as the parse
-// of a remote does (R-DEB-034).
-func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey string, r io.Reader, keep func(name, version string) bool) (MergeResult, error) {
+// of a remote does (R-DEB-034). With v, the paragraphs keep admits go into the cached-only index too, by its own set of what it kept
+// (Variant).
+func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey string, r io.Reader, keep func(name, version string) bool, v *Variant) (MergeResult, error) {
 	var res MergeResult
 	rd := control.NewReader(r, false)
+	var batch []HeldCandidate
 	for n := 0; ; n++ {
 		// A merge of a large index is CPU work between reads: the cancellation of a shutdown is looked at every few paragraphs, so the
 		// job that runs it stops in a moment and is released instead of holding the shutdown past its deadline (F-124).
@@ -222,7 +225,7 @@ func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey str
 		}
 		p, err := rd.Next()
 		if errors.Is(err, io.EOF) {
-			return res, nil
+			return res, v.flush(batch)
 		}
 		if err != nil {
 			return res, fmt.Errorf("index: the index of member %s does not read: %w", memberKey, err)
@@ -241,7 +244,7 @@ func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey str
 		if err != nil {
 			return res, err
 		}
-		if !added {
+		if !added && v == nil {
 			res.Others++
 			continue
 		}
@@ -250,9 +253,88 @@ func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey str
 			res.Skipped++
 			continue
 		}
-		if err := w.Paragraph(b); err != nil {
-			return res, err
+		if added {
+			if err := w.Paragraph(b); err != nil {
+				return res, err
+			}
+			res.Kept++
+		} else {
+			res.Others++
 		}
-		res.Kept++
+		if v == nil {
+			continue
+		}
+		c := HeldCandidate{
+			Member: memberKey, File: rows.HeldFile{Path: strings.TrimPrefix(filename, "members/"+memberKey+"/"), SHA256: strings.ToLower(p.Value("SHA256"))},
+			name: name, version: version, arch: arch, paragraph: b,
+		}
+		if v.Holds == nil {
+			if err := v.add(c); err != nil {
+				return res, err
+			}
+			continue
+		}
+		if batch = append(batch, c); len(batch) == heldBatch {
+			if err := v.flush(batch); err != nil {
+				return res, err
+			}
+			batch = batch[:0]
+		}
 	}
+}
+
+// Variant is the second index a merge of a virtual repository writes beside the one it builds for every caller: the cached-only index,
+// which a caller who may not fill a remote member reads (R-DEB-025, Q-DEB-148). It lists a local member's paragraphs as the main index
+// does, and a remote member's only where the member holds the file the paragraph names with its SHA-256, so that every file it lists can be
+// downloaded without the upstream. Its set of what it kept is its own: a package a remote member lists without holding it can come from a
+// later member that holds it.
+type Variant struct {
+	W    ParagraphSink
+	Seen *Seen
+	// Holds answers, for a batch of a remote member's files, whether the member holds each; nil for a local member.
+	Holds func([]rows.HeldFile) ([]bool, error)
+}
+
+// add writes a paragraph into the variant unless it kept the same package, version and architecture already; a nil variant takes nothing.
+func (v *Variant) add(c HeldCandidate) error {
+	if v == nil {
+		return nil
+	}
+	added, err := v.Seen.Add(c.name, c.version, c.arch)
+	if err != nil || !added {
+		return err
+	}
+	return v.W.Paragraph(c.paragraph)
+}
+
+// lacks reports whether the variant has not kept the package, version and architecture of c; a nil variant lacks nothing.
+func (v *Variant) lacks(c HeldCandidate) bool {
+	return v != nil && !v.Seen.Has(c.name, c.version, c.arch)
+}
+
+// flush asks Holds about a batch of a remote member's paragraphs and writes those whose file the member holds, in the member's order.
+func (v *Variant) flush(batch []HeldCandidate) error {
+	if v == nil || len(batch) == 0 {
+		return nil
+	}
+	files := make([]rows.HeldFile, len(batch))
+	for i, c := range batch {
+		files[i] = c.File
+	}
+	held, err := v.Holds(files)
+	if err != nil {
+		return err
+	}
+	if len(held) != len(batch) {
+		return fmt.Errorf("index: %d answers for %d files of a member", len(held), len(batch))
+	}
+	for i, c := range batch {
+		if !held[i] {
+			continue
+		}
+		if err := v.add(c); err != nil {
+			return err
+		}
+	}
+	return nil
 }

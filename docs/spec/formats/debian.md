@@ -1328,6 +1328,16 @@ flowchart LR
   C -- "file still cached, rules admit it" --> M
   M --> N["next generation, signed"]
 ```
+- **A caller who may not fill reads what it can download** ([Q-DEB-148](#q-deb-148--a-caller-who-may-not-fill-a-remote-member-reads-a-cached-only-index-signed-like-the-suite)).
+  The merged index is one for every caller, but a remote member's files are downloadable only for a caller who may fill the member
+  (R-AUTHZ-008). Where such a caller can exist (a remote member whose `cacheFillAction` is not `read`, or an endpoint of the installation with
+  `cache_fill: false`), the build writes beside every suite's index a cached-only index in the same pass: a local member's paragraphs as
+  the suite lists them, a remote member's only where the member holds the file with the paragraph's `SHA256`, so a version the member lists
+  without holding it comes from a later member that holds it. It is signed like the suite and stored below `dists/<suite>/_cached/`, which no
+  client path names; a caller for whom a remote member of the request's plan is not fillable reads its files at the suite's own paths
+  (`InRelease`, `Packages.gz`, by-hash). The state of each remote member's cache (its live files' count and highest id) is an input of the
+  build, so a file brought into the cache reaches that index at the next check (`virtual.mergedMetadataTtlSeconds`) and a file that left it
+  leaves it. Every other virtual repository builds nothing more. Nothing cached stops being served (Q-REPO-494).
 - **Member paths.** The `Filename` of every kept paragraph becomes `members/<memberKey>/<the member's Filename>`; every other
   field is kept as the member serves it. The client then downloads each file from exactly the member whose paragraph it read
   (R-DEB-027), so the digest it checks and the bytes it gets come from one member (R-REPO-020).
@@ -1364,6 +1374,9 @@ Acceptance criteria:
 - `quader-hello 1.0-1` read once through `apt-ro`, the stub drops `quader-hello` and `quader-tools`, then a virtual repository with the
   member `debian` is created: its first generation lists `quader-hello 1.0-1` with the `Filename`, `Size` and `SHA256` the upstream
   listed, not `quader-tools`, and serves the file.
+- `debian` with `cacheFillAction: deploy`: a reader of `apt` reads an `InRelease` signed with `apt`'s key whose `Packages.gz` lists
+  `deb-local`'s package and no file `debian` has not stored; once an administrator stored `quader-hello`, the reader's next generation lists
+  it and the reader downloads it. `dists/stable/_cached/InRelease` answers `404`.
 
 ### R-DEB-026 · Virtual repository: index builds and remote members
 Priority: **P2** · Covers: PKG-DEB-023
@@ -1415,7 +1428,8 @@ Priority: **P2** · Covers: PKG-DEB-023
   otherwise), with the member's own checks: `read` on the member for the coordinate, the cache-fill check of a remote member
   (R-AUTHZ-008: not stored and not fillable by the caller is 404), the member's serve check, its patterns, and the virtual
   repository's pin rules and claims for the name. The answer carries `Quader-Resolved-From: <memberKey>`. A local member's file costs
-  one statement (R-ARCH-027).
+  one statement (R-ARCH-027). A caller who may not fill a remote member reads the cached-only index where it is built (R-DEB-025,
+  Q-DEB-148), which names none of the files such a request refuses.
 - A `pool/<path>` request to a virtual repository (a client with an index from elsewhere) is resolved by the artifact tiers of
   R-REPO-019.
 - Raw access through `/files/` to a virtual repository resolves through the members only; its generated items are served on the
@@ -2012,7 +2026,7 @@ IDs of other pages below are reserved for those edits and recorded there by the 
 | [ha-and-helm.md](../ha-and-helm.md) | R-HA-054: the journal flags of `deb.package.deleted`, `deb.coordinates.removed`, `deb.signing_key.promoted` and `deb.signing_key.retired`; R-HA-052: the Debian rows of `mirror-long` (no set `deb-long`, Q-DEB-59) | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
 | [api-and-ui.md](../api-and-ui.md) | The management operations of R-DEB-009, R-DEB-014 and R-DEB-015 (with confirm and reinstate of a withheld key); the `apt` setup templates and guide; the signing key panel and the index state on the repository screen | Q-DEB-12 |
 | [operations-and-observability.md](../operations-and-observability.md) | The audit events and metrics of R-DEB-033; the job kinds `deb-index`, `deb-remote-parse` and the task `deb-index-refresh` | — |
-| [endpoints.md](../endpoints.md) | R-EP-018: the format has no exposure adapter, so an endpoint with exposure rules does not serve it | Q-DEB-26 |
+| [endpoints.md](../endpoints.md) | R-EP-018: the format has no exposure adapter, so an endpoint with exposure rules does not serve it; a caller who may not fill a remote member reads the cached-only index, so every file a merged index shows it can be downloaded | Q-DEB-26, Q-DEB-148 |
 | [vulnerability-scanning.md](../vulnerability-scanning.md) | Deferred: Debian packages are not matched in this phase | Q-DEB-26 |
 | [decisions.md](../../decisions.md) | ADR-170, ADR-171, ADR-172 and the table rows of Q-DEB-1 to Q-DEB-43 | — |
 
@@ -4360,6 +4374,49 @@ directory bounds what a broken upstream costs the database while every client's 
 [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go) `document`, [bind.go](../../../internal/formats/deb/bind.go).
 Tests: `TestR_DEB_020_AFailedVerificationAJobMeetsIsCounted` (unit), `TestR_DEB_020_TwoReplicasWriteTheEventOfAFailedVerificationOnce`
 (integration).
+
+### Q-DEB-148 · A caller who may not fill a remote member reads a cached-only index, signed like the suite
+
+Status: **Decided by the development agent** under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every
+format, and D11: nothing cached stops being served); it stands until the owner objects.
+
+Context: a virtual repository's merged index is one document a job builds for every caller (Q-DEB-19), and its merge read no `Restricted`
+(R-AUTHZ-008). A caller who may not fill a remote member (a reader of a member whose `cacheFillAction` is `deploy`, a caller on an endpoint
+with `cache_fill: false`) was shown every file of the member's upstream and got `404` for each one the member had not stored
+(R-DEB-027). A filter per request cannot help: the index is signed, and its `Release` names the digests of the `Packages` files.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The job writes a second, cached-only index per suite in the same pass, signed with the suite's key, and serves it to a caller who may not fill a remote member of the request's plan; only where such a caller can exist (chosen) | The caller's `Release` and `Packages` list what it can download | The contract's rule (R-EP-018); one read of each member's index; every other installation pays nothing | Per suite one more pair of signatures and the index files of the cached subset; a caller who may fill one remote member and not another reads the cached-only index of both |
+| (b) An index per combination of fillable members | Exact per caller | Lists what each caller can fetch | 2ⁿ indexes for n remote members |
+| (c) Keep, and document the `404` | Nothing | No work | The contract's rule stays broken for Debian |
+
+**Choice:** (a). The cached-only index is built when a remote member's `cacheFillAction` is not `read` or an endpoint has `cache_fill: false`
+(`VirtualRepo.CachedOnly`), and only for a suite a remote member takes part in. A caller for whom the request's plan holds a remote member
+it may not fill reads it once the build wrote it; until then, and for every other caller, the suite's own index answers. Callers who may
+never fill for another reason (a session cookie, the certificate subject, a link, an anonymous caller through a Bastion, R-AUTHZ-008) read
+it where it is built; where it is not, they read the suite's index as before.
+
+**How it is built.** `index.MergeMember` writes each paragraph its rules admit into the suite's index and into the cached-only one
+(`index.Variant`), which keeps its own set of what it kept and asks the member's store, a batch of 500 files at a time
+(`VirtualStore.HeldLive`), whether a remote member holds the file at the paragraph's path with its `SHA256`; the paragraphs of the previous
+generation that a remote member still holds (Q-REPO-494) and the files it recorded (Q-DEB-13), which are cached files, go into both, each index by
+its own set of what it kept. `publishBuilt` signs it like the suite and publishes its files
+below `dists/<suite>/_cached/` (`index.CachedOnlyDir`) with the generation's files, so retention keeps and removes its by-hash copies as
+the suite's; a build without it removes what a previous one published. Each remote member's record holds its cache state
+(`VirtualStore.CacheState`: the count of its live files and their highest id), an input of the suite's fingerprint.
+
+**Cost** (derived from the code, not measured): per suite build, two signatures and the cached-only index files (their size is the local
+members' paragraphs and the cached files' paragraphs, compressed as the suite's); one `HeldLive` statement per 500 paragraphs of each remote
+member's index; one `CacheState` statement per remote member per check, a count over the member's live items.
+
+**Applied in the spec:** R-DEB-025, R-DEB-027; [endpoints.md](../endpoints.md) R-EP-018. Code:
+[merge.go](../../../internal/formats/deb/index/merge.go) (`Variant`), [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go),
+[build.go](../../../internal/formatdata/deb/build.go) (`signedSuite`), [handlers_dists.go](../../../internal/formats/deb/handlers_dists.go)
+(`cachedOnly`), [wire_deb_virtual.go](../../../internal/app/wire_deb_virtual.go). Tests:
+`TestR_DEB_025_TheCachedOnlyIndexListsOfARemoteMemberOnlyTheFilesItHolds` (unit),
+`TestR_DEB_027_AReaderWhoMayNotFillReadsTheCachedOnlyIndexAndGetsEveryFileItLists` (integration), check 5 of the conformance kit
+([endpoints.md](../endpoints.md) Q-EP-97).
 
 ## What this does not cover
 

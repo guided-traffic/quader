@@ -134,6 +134,27 @@ func (q *Queries) DebRepositoryMeta(ctx context.Context, ids []int64) ([]DebRepo
 	return items, nil
 }
 
+const debVirtualCacheState = `-- name: DebVirtualCacheState :one
+SELECT count(*)::bigint AS files, COALESCE(max(i.id), 0)::bigint AS last_id
+  FROM items i
+ WHERE i.repo_id = $1::bigint AND i.trashed_at IS NULL AND i.kind = 'file'
+`
+
+type DebVirtualCacheStateRow struct {
+	Files  int64
+	LastID int64
+}
+
+// What a remote member's cache holds, as two numbers that change whenever a file enters or leaves it: the count of its live files and the
+// highest id among them. The build of a virtual repository's cached-only index compares them (R-DEB-025, Q-DEB-148), so a file a caller
+// who may fill brought into the cache reaches that index at the next check, and one that left it leaves the index.
+func (q *Queries) DebVirtualCacheState(ctx context.Context, repoID int64) (DebVirtualCacheStateRow, error) {
+	row := q.db.QueryRow(ctx, debVirtualCacheState, repoID)
+	var i DebVirtualCacheStateRow
+	err := row.Scan(&i.Files, &i.LastID)
+	return i, err
+}
+
 const debVirtualHeldLive = `-- name: DebVirtualHeldLive :many
 SELECT h.ord::bigint AS ord
   FROM unnest($1::text[]) WITH ORDINALITY AS h(path, ord)

@@ -32,9 +32,11 @@ type HeldCandidate struct {
 // and writes each paragraph again, unchanged, whose package, version and architecture no member listed this time (seen), whose member
 // keep admits for the package name and version (a remote member that is still a member, its delivery rules, patterns and claims), and
 // whose file the member still holds with the paragraph's SHA-256 (holds, asked per batch). A paragraph that names no member path is left
-// out. It returns the files it kept, by member.
+// out. It returns the files it kept, by member. A held file can be downloaded without the upstream, so v, the cached-only index of the
+// same build (Q-DEB-148), takes each such paragraph by its own set of what it kept: also one whose package another member lists without
+// holding it.
 func MergeHeld(ctx context.Context, w ParagraphSink, seen *Seen, prev io.Reader, keep func(member, name, version string) bool,
-	holds func([]HeldCandidate) ([]bool, error),
+	holds func([]HeldCandidate) ([]bool, error), v *Variant,
 ) (map[string][]rows.HeldFile, error) {
 	out := map[string][]rows.HeldFile{}
 	var batch []HeldCandidate
@@ -52,6 +54,9 @@ func MergeHeld(ctx context.Context, w ParagraphSink, seen *Seen, prev io.Reader,
 		for i, c := range batch {
 			if !held[i] {
 				continue
+			}
+			if err := v.add(c); err != nil {
+				return err
 			}
 			added, err := seen.Add(c.name, c.version, c.arch)
 			if err != nil {
@@ -82,7 +87,7 @@ func MergeHeld(ctx context.Context, w ParagraphSink, seen *Seen, prev io.Reader,
 		if err != nil {
 			return nil, err
 		}
-		if !ok || seen.Has(c.name, c.version, c.arch) || !keep(c.Member, c.name, c.version) {
+		if !ok || seen.Has(c.name, c.version, c.arch) && !v.lacks(c) || !keep(c.Member, c.name, c.version) {
 			continue
 		}
 		batch = append(batch, c)
@@ -104,8 +109,10 @@ func MergeHeld(ctx context.Context, w ParagraphSink, seen *Seen, prev io.Reader,
 // passes the files it asked for (live, admitted by the member's rules, listed by no member now); the paragraph is the file's control
 // paragraph with the member path as Filename and the Size, MD5sum and SHA256 of the stored file, as a local repository lists an upload,
 // so the digests are the ones the file was verified against when it was cached (R-DEB-022). A file whose paragraph does not read, whose
-// package, version or architecture is outside the grammar, or that an earlier source kept is left out. It returns the files it kept.
-func MergeRecorded(w ParagraphSink, seen *Seen, member string, files []rows.RecordedFile) ([]rows.HeldFile, error) {
+// package, version or architecture is outside the grammar, or that an earlier source kept is left out. It returns the files it kept. A
+// recorded file is a cached file, so v, the cached-only index of the same build (Q-DEB-148), takes each paragraph by its own set of what it
+// kept.
+func MergeRecorded(w ParagraphSink, seen *Seen, member string, files []rows.RecordedFile, v *Variant) ([]rows.HeldFile, error) {
 	var out []rows.HeldFile
 	for _, f := range files {
 		p, err := control.Parse([]byte(f.Control))
@@ -129,6 +136,9 @@ func MergeRecorded(w ParagraphSink, seen *Seen, member string, files []rows.Reco
 		b, err := p.Bytes()
 		if err != nil {
 			continue
+		}
+		if err := v.add(HeldCandidate{name: name, version: version, arch: arch, paragraph: b}); err != nil {
+			return nil, err
 		}
 		added, err := seen.Add(name, version, arch)
 		if err != nil {

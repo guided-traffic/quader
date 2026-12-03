@@ -30,8 +30,9 @@ func (virtualAdapter) Strategy(formats.Path) formats.Strategy { return formats.F
 // and within a part its own order; a paragraph is kept when no earlier part kept the same package, version and architecture, and its
 // Filename becomes members/<memberKey>/<Filename>. The job streams its members' indexes through the same function; this is the form
 // the contract's per-request merge takes for a document that is small. A remote member's paragraphs that its delivery rules refuse are
-// left out, as the job leaves them out (R-DEB-036). A remote member whose index does not merge is left out (ADR-325); the job, which
-// publishes nothing it cannot merge whole (Q-REPO-271), does not use this.
+// left out, as the job leaves them out (R-DEB-036), and so are those of a member the caller may not fill (Restricted) whose version it
+// has not cached, as the job's cached-only index leaves them out (R-AUTHZ-008, Q-DEB-148). A remote member whose index does not merge is
+// left out (ADR-325); the job, which publishes nothing it cannot merge whole (Q-REPO-271), does not use this.
 func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, _ formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	sorted := slices.Clone(parts)
 	slices.SortStableFunc(sorted, func(a, b formats.MemberDocument) int {
@@ -45,11 +46,13 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, _ formats.
 	seen := index.NewSeen(0)
 	for _, p := range sorted {
 		set := memberDelivery(rq, p.Member.Name)
-		keep := func(name, version string) bool { return set == nil || set.Decide(name, version).Delivered }
+		keep := func(name, version string) bool {
+			return (!p.Restricted || p.CachedVersions[version]) && (set == nil || set.Decide(name, version).Delivered)
+		}
 		// A remote member's index is read once on its own first, so that a member left out adds no paragraph and marks no package as
 		// kept before the one that does not read; the documents of the per-request merge are small.
 		if p.Tier != formats.TierLocal {
-			if _, err := index.MergeMember(ctx, &index.Plain{}, index.NewSeen(0), p.Member.Name.Key, bytes.NewReader(p.Doc), keep); err != nil {
+			if _, err := index.MergeMember(ctx, &index.Plain{}, index.NewSeen(0), p.Member.Name.Key, bytes.NewReader(p.Doc), keep, nil); err != nil {
 				err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's index does not merge.", errs.WithCause(err))
 				if !formats.LeavesOut(ctx, p, err) {
 					return formats.MergeResult{}, err
@@ -58,7 +61,7 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, _ formats.
 				continue
 			}
 		}
-		if _, err := index.MergeMember(ctx, &out, seen, p.Member.Name.Key, bytes.NewReader(p.Doc), keep); err != nil {
+		if _, err := index.MergeMember(ctx, &out, seen, p.Member.Name.Key, bytes.NewReader(p.Doc), keep, nil); err != nil {
 			return formats.MergeResult{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's index does not merge.", errs.WithCause(err))
 		}
 	}

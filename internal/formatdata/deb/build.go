@@ -357,37 +357,37 @@ func (x *Indexer) publishSuite(ctx context.Context, repo IndexRepo, bs rows.Buil
 	if err != nil {
 		return OutcomeFailed, err
 	}
-	return x.publishBuilt(ctx, pub, repo, bs.Suite, bs.Generations, bs.Now, built, date, keys, full, nil, bs.Suite.DirtySince, current.Files)
+	return x.publishBuilt(ctx, pub, repo, bs.Suite, bs.Generations, bs.Now, built, nil, date, keys, full, nil, bs.Suite.DirtySince, current.Files)
 }
 
 // publishBuilt signs a rendered suite and publishes it through the port in one transaction with the record of its generation (R-DEB-010,
 // R-DEB-016). row is the suite's row as the snapshot read it, gens its generations, currentFiles the index files of the generation it
-// replaces; inputs is what a virtual build compared (R-DEB-026). The blobs are written by the port before its transaction.
+// replaces; inputs is what a virtual build compared (R-DEB-026). cachedOnly is a virtual suite's cached-only index or nil (Q-DEB-148): it
+// is signed like the suite and published below dists/<suite>/_cached/, and its files are the generation's under that prefix, so retention
+// keeps and gives up its by-hash copies as the suite's. The blobs are written by the port before its transaction.
 func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo IndexRepo, row rows.Suite, genRows []rows.GenerationRow, now time.Time,
-	built *index.Suite, date time.Time, keys []*openpgp.Key, full bool, inputs json.RawMessage, dirty *time.Time, currentFiles map[string]string,
+	built, cachedOnly *index.Suite, date time.Time, keys []*openpgp.Key, full bool, inputs json.RawMessage, dirty *time.Time, currentFiles map[string]string,
 ) (string, error) {
 	suite := row.Suite
 	gens := generationsOf(genRows)
 	prefix := "dists/" + suite + "/"
-	inRelease, err := openpgp.ClearSign(built.Release, keys, date)
-	if err != nil {
-		return OutcomeFailed, err
-	}
-	detached, err := openpgp.DetachSign(built.Release, keys, date)
-	if err != nil {
-		return OutcomeFailed, err
-	}
 	newFiles := make(map[string]string, len(built.Files))
-	files := []items.GeneratedFile{
-		generated(prefix+"Release", built.Release, mediaRelease, date),
-		generated(prefix+"InRelease", inRelease, mediaRelease, date),
-		generated(prefix+"Release.gpg", detached, mediaSignature, date),
+	files, err := signedSuite(prefix, "", built, keys, date, newFiles)
+	if err != nil {
+		return OutcomeFailed, err
 	}
-	for _, f := range built.Files {
-		newFiles[f.Path] = f.SHA256
-		files = append(files,
-			generated(prefix+f.Path, f.Body, mediaOf(f.Path), date),
-			generated(prefix+index.ByHashPath(f.Path, f.SHA256), f.Body, mediaOf(f.Path), date))
+	var gone []repository.Cleaned
+	if cachedOnly != nil {
+		cached, err := signedSuite(prefix, index.CachedOnlyDir+"/", cachedOnly, keys, date, newFiles)
+		if err != nil {
+			return OutcomeFailed, err
+		}
+		files = append(files, cached...)
+	} else if hasCachedOnly(currentFiles) {
+		// The cached-only index is no longer built: its release documents go with its index files (GivenUp).
+		for _, doc := range releaseDocs {
+			gone = append(gone, repository.Cleaned{Path: prefix + index.CachedOnlyDir + "/" + doc})
+		}
 	}
 
 	// Retention runs here and nowhere else (Q-DEB-33): the generation this build replaces is superseded now, the new one is current.
@@ -403,10 +403,11 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 	all = append(all, index.Generation{Number: next, Files: newFiles})
 	kept, dropped := index.Retain(all, now, x.ByHashKeep)
 	given := index.GivenUp(kept, dropped, currentFiles, newFiles)
-	remove := make([]repository.Cleaned, 0, len(given))
+	remove := make([]repository.Cleaned, 0, len(given)+len(gone))
 	for _, p := range given {
 		remove = append(remove, repository.Cleaned{Path: prefix + p})
 	}
+	remove = append(remove, gone...)
 	rec := rows.GenerationRecord{
 		RepoID: row.RepoID, Suite: suite, ReadSeq: row.ChangeSeq, Generation: next, PrevGeneration: row.Generation, Full: full, Inputs: inputs,
 		ReleaseDate: date, Files: newFiles,
@@ -448,15 +449,61 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 	return OutcomePublished, nil
 }
 
+// releaseDocs are the release documents of a suite, relative to dists/<suite>/ (or to the cached-only index's directory below it).
+var releaseDocs = [...]string{"Release", "InRelease", "Release.gpg"}
+
+// signedSuite signs a rendered suite and returns its generated files below prefix+dir: the release documents, then each index file and
+// its by-hash copy, which it records in files by its path relative to prefix.
+func signedSuite(prefix, dir string, s *index.Suite, keys []*openpgp.Key, date time.Time, files map[string]string) ([]items.GeneratedFile, error) {
+	inRelease, err := openpgp.ClearSign(s.Release, keys, date)
+	if err != nil {
+		return nil, err
+	}
+	detached, err := openpgp.DetachSign(s.Release, keys, date)
+	if err != nil {
+		return nil, err
+	}
+	out := []items.GeneratedFile{
+		generated(prefix+dir+"Release", s.Release, mediaRelease, date),
+		generated(prefix+dir+"InRelease", inRelease, mediaRelease, date),
+		generated(prefix+dir+"Release.gpg", detached, mediaSignature, date),
+	}
+	for _, f := range s.Files {
+		files[dir+f.Path] = f.SHA256
+		out = append(out,
+			generated(prefix+dir+f.Path, f.Body, mediaOf(f.Path), date),
+			generated(prefix+index.ByHashPath(dir+f.Path, f.SHA256), f.Body, mediaOf(f.Path), date))
+	}
+	return out, nil
+}
+
+// hasCachedOnly reports whether a generation's files hold a cached-only index (Q-DEB-148).
+func hasCachedOnly(files map[string]string) bool {
+	for f := range files {
+		if strings.HasPrefix(f, index.CachedOnlyDir+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // dropSuite removes a suite that has no files from a full build: its generated items and its rows (R-DEB-014).
 func (x *Indexer) dropSuite(ctx context.Context, pub items.Publisher, repo IndexRepo, row rows.Suite, gens []index.Generation) error {
 	suite := row.Suite
 	prefix := "dists/" + suite + "/"
-	paths := map[string]bool{"Release": true, "InRelease": true, "Release.gpg": true}
+	paths := map[string]bool{}
+	for _, doc := range releaseDocs {
+		paths[doc] = true
+	}
 	for _, g := range gens {
 		for file, sum := range g.Files {
 			paths[file] = true
 			paths[index.ByHashPath(file, sum)] = true
+		}
+		if hasCachedOnly(g.Files) {
+			for _, doc := range releaseDocs {
+				paths[index.CachedOnlyDir+"/"+doc] = true
+			}
 		}
 	}
 	remove := make([]repository.Cleaned, 0, len(paths))

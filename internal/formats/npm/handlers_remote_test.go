@@ -321,37 +321,6 @@ func TestR_NPM_030_TheMergeAppliesTheStrategiesOfTheVirtualRepositoryAndCountsCo
 	}
 }
 
-func TestR_AUTHZ_008_AMergeListsOnlyTheCachedVersionsOfAMemberTheCallerMayNotFill(t *testing.T) {
-	// H-283: the conformance kit does not check the restriction yet, so the npm adapter is
-	// checked here: a caller who may read a remote member and not fill its cache sees only the
-	// versions whose tarball is cached, so that every version a document lists can be installed.
-	f := New()
-	h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Virtual, RepoKey: "npm-all", Data: npmtest.New()})
-	rq := requestFor(t, h, "lodash")
-	remoteDoc := upstreamBody("lodash", "2026-10-30T11:00:00.000Z", "1.0.0", "1.1.0", "1.2.0")
-	merge := func(restricted bool) map[string]json.RawMessage {
-		t.Helper()
-		out, err := f.Virtual().Merge(context.Background(), rq, formats.Path{Path: "lodash"}, []formats.MemberDocument{{
-			Member: formats.RepoRef{Name: qr("npmjs")}, Tier: formats.TierRemote, Doc: remoteDoc, Restricted: restricted,
-			CachedVersions: map[string]bool{"1.1.0": true},
-		}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var d struct {
-			Versions map[string]json.RawMessage `json:"versions"`
-		}
-		_ = json.Unmarshal(out.Doc, &d)
-		return d.Versions
-	}
-	if v := merge(true); len(v) != 1 || v["1.1.0"] == nil {
-		t.Errorf("a caller who may not fill sees %d versions", len(v))
-	}
-	if v := merge(false); len(v) != 3 {
-		t.Errorf("a caller who may fill sees %d versions", len(v))
-	}
-}
-
 // TestR_NPM_026_TheServedDocumentKeepsAVersionTheUpstreamDroppedThatTheRepositoryHolds: a version the stored document no longer lists
 // and the repository holds (its row of npm_versions) is in the document a remote serves, with its tarball on the repository and the
 // cached tarball's digests, and the validator changes with it (Q-REPO-494); with serveRemovedVersions false the document is the
