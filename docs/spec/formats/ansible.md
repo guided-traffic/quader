@@ -4313,6 +4313,27 @@ built in Python was listed without documentation and without a word of why.
 attribute assigned that way warns `docs_fragment_not_read` with the same text. `docgen.Version` is 5, so the reindex adds the warning to the stored `warnings` of versions
 published before. **Applied in the spec:** R-ANS-034 (H-892 closed).
 
+### Q-ANS-151 · A remote collection's documentation is fetched with the version a client installs, not with its version list
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** on 2026-12-03 (decision queue #89, H-2156 closed): no wrong
+answers. Context: H-2156 said that a remote's documentation is fetched only when a person opens a version, so the search across collections
+(R-ANS-058) would miss a collection the remote holds. The code does not do that: the search reads the newest version the remote holds, which
+is a cached archive; an archive is fetched only after its version document (R-ANS-018: the gate fills the version document for the digest),
+and that fill queues `ansible-docs-fill` (R-ANS-042), as a mirror pass does (R-ANS-040).
+
+| Path to a cached archive | What fills the version document | Who queues `ansible-docs-fill` |
+|---|---|---|
+| `ansible-galaxy collection install` | the client's request for it, before the archive | the fill of the version document |
+| a request for the archive alone, a download ahead (R-CUR-010) | the gate of the archive (`BeforeArtifact`) | the same fill |
+| a mirror pass | the pass's plan | the pass, after the archive |
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep R-ANS-042: the fill of a version document queues the job (chosen) | Every version a remote holds has its documentation fetched | Already built and tested (`TestR_ANS_042_TheVersionDocumentQueuesTheFetchAndTheJobFillsTheRows`, `TestR_CUR_010_ADownloadAheadOfAVersionStoresItsArchive`) | — |
+| (b) The fill of a version list also queues the job for its newest version | Decision queue #89 as asked | — | The newest version of the list is one the remote may not hold: the search does not read it, and the job ends at once for a version without a version document, leaving a fetch row `queued`; a newest version the remote holds has its job already |
+
+**Choice:** (a), nothing is queued at a version list's fill.
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -4381,12 +4402,6 @@ common word on a large mirror; the top bar's suggestions of collections do not r
 Galaxy's keyword search answers no `download_count`, so a hit of the tab Upstream's search shows none; a namespace's listing and an opened
 collection do ([Q-ANS-129](#q-ans-129--the-upstreams-tags-downloads-and-signed-state-are-optional-members-of-every-formats-catalogue)).
 Live for every Galaxy upstream.
-
-### H-2156 · A remote collection's newest version is searched only once its documentation was read
-
-The documentation of a remote's version is fetched when someone opens it (R-ANS-033); the search across collections reads the newest version
-of each collection and finds nothing in one whose documentation was never fetched (R-ANS-058). Live for every remote collection nobody has
-opened; a version's page fills it.
 
 ### H-2162 · A remote knows its upstream's deprecation only from a collection document it fetched
 
