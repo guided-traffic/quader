@@ -40,7 +40,7 @@ This page specifies how Quader stays available, scales out and is deployed. It c
 Semantics owned elsewhere are referenced, not repeated. The probe endpoints and replica registry
 are in [operations-and-observability.md](operations-and-observability.md). Blob commit, garbage
 collection and the object-store client are in [storage.md](storage.md). Secret sealing and
-outbound TLS are in [repositories-and-proxy.md](repositories-and-proxy.md). The break-glass account
+outbound TLS are in [repositories-and-proxy.md](repositories-and-proxy.md). The local administrator
 is in [identity-and-authentication.md](identity-and-authentication.md).
 
 Covers: the catalog pages [ha-and-deployment.md](../features/ha-and-deployment.md) (`HA`, all MVP
@@ -68,7 +68,7 @@ through workload identity). The storage entries themselves belong to [storage.md
 | Cross-replica fetch collapse and its Valkey lock (INV-11) | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 |
 | What Valkey holds and what it never holds, its key layout and keyspace, the change log and signals, the Valkey client library and its command list | [architecture.md](architecture.md) R-ARCH-018, R-ARCH-030, R-ARCH-031, R-ARCH-033, R-ARCH-034 |
 | Backup format, `quader backup create` and `quader backup restore`, consistency with garbage collection, retention semantics, what "empty installation" means | [backup-and-restore.md](backup-and-restore.md) |
-| Break-glass account, `quader admin` bootstrap commands, session table | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-014, R-AUTH-015, R-AUTH-010 |
+| Local administrator, `quader admin` bootstrap commands, session table | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-014, R-AUTH-015, R-AUTH-010 |
 | Authorization cache staleness and fail-closed behavior | [authorization.md](authorization.md) |
 | Job queue schema, worker loop, in-process caches, server shutdown timeout | [architecture.md](architecture.md) |
 | Scheduled task catalog | [operations-and-observability.md](operations-and-observability.md) |
@@ -93,7 +93,7 @@ behind the Service `<fullname>` that served every path; no Quader release has th
      │ :8080 :8081 │ │ :8080 :8081 │   │ :8080 :8081 │ │ :8080 :8081 │ │ :8080 :8081 │  <fullname>-packages; spool: emptyDir
      └─────────────┘ └─────────────┘   └─────────────┘ └─────────────┘ └─────────────┘
        UI, management API, sessions,     package protocols, raw files, tokens only,
-       OIDC and break-glass secrets      the fills of client misses
+       OIDC and local admin secrets      the fills of client misses
      ┌─────────────┐         ┌─────────────┐
      │ worker pod  │   ...   │ worker pod  │  Deployment <fullname>-worker: jobs, :8081 only;
      └──────┬──────┘         └─────────────┘  optional pools by queue <fullname>-worker-<pool> (R-HA-062)
@@ -4030,7 +4030,7 @@ and an entry for a connection of the configuration `skipped` with its note, its 
 format page specifies (the two rows above). An entry of a format without a replay handler is
 reported `skipped`. Access entries are replayed by the rules below.
 
-The break-glass account's `enabled` state lives in the configuration file, not in PostgreSQL, so a
+The local administrator's `enabled` state lives in the configuration file, not in PostgreSQL, so a
 restore does not revive it and it is not journaled.
 
 **Replay rules.**
@@ -4124,7 +4124,7 @@ restore does not revive it and it is not journaled.
   replay lists object versions as well, so a delete marker set with the runtime credential cannot
   hide an entry. Without versioning, a holder of the runtime credential can delete journal objects
   and so revive what they recorded.
-- If replay leaves no `admin` role binding, the output says so. The break-glass account
+- If replay leaves no `admin` role binding, the output says so. The local administrator
   (R-AUTH-014) is the way back in.
 
 **Residual gap.** Entries not yet shipped when the old database stopped (normally less than one
@@ -4242,7 +4242,7 @@ from it, R-HA-029 and [Q-HA-374](#q-ha-374--the-chart-refuses-a-fullname-too-lon
 - The pod template carries `checksum/config` (hash of the rendered ConfigMap), so every
   configuration change rolls the pods. Secret contents are not hashed, because the chart does not
   read them. Rotated Secret files are re-read by their consumers where the owning page says so
-  (database password, OIDC client secret, CA bundles, break-glass password). Other changes need
+  (database password, OIDC client secret, CA bundles, local administrator password). Other changes need
   `kubectl rollout restart`.
 
 Acceptance criteria:
@@ -4373,7 +4373,7 @@ Quader pod.
 
 **Secret propagation time.** A rotated Secret reaches the mounted files of every pod within
 2 minutes (the kubelet's sync period plus its cache delay). [identity-and-authentication.md](identity-and-authentication.md)
-R-AUTH-014: a replica that still holds a rotated break-glass password refuses the local login for at most this time.
+R-AUTH-014: a replica that still holds a rotated local administrator password refuses the local login for at most this time.
 
 | Value | Keys (default names) | Mount path | Configuration key set by the chart |
 |---|---|---|---|
@@ -4408,9 +4408,9 @@ R-AUTH-014: a replica that still holds a rotated break-glass password refuses th
   or a Pod Identity association grants the role without one
   ([EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)).
   Static keys use an entry of `secrets.storageConnections` (R-HA-072).
-- **Bootstrap (HA-037).** The break-glass administrator is the first-start credential (R-AUTH-014).
+- **Bootstrap (HA-037).** The local administrator is the first-start credential (R-AUTH-014).
   Further bootstrapping is `kubectl exec deploy/quader-api -- quader admin …` (R-AUTH-015), in the role that mounts the
-  break-glass secret (`deploy/quader-web` before phase 6a). The chart
+  local administrator secret (`deploy/quader-web` before phase 6a). The chart
   renders no Job that writes tokens into Secrets: such a Job would need `create` on Secrets in the
   namespace, a permission the chart otherwise never needs. Operators store the printed token with
   their own secret tooling.
@@ -5004,7 +5004,7 @@ config:
     retention_days: 365                 # written to audit_policy by the migration Job (R-HA-014)
   auth:                                 # identity-and-authentication.md (OIDC providers, breakGlass.username, …)
     login_page:
-      auto_redirect: true               # true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto_sign_in=false still shows the page with the break-glass form. false: the page lists the providers
+      auto_redirect: true               # true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto_sign_in=false still shows the page with the local administrator form. false: the page lists the providers
   authz: {}                             # empty; authorization.md
   ci: {}                                # empty; gitlab-ci-oidc.md
   # The signatures on artifacts (docs/spec/signatures.md R-SIG-040). Every key has a default and is rendered only when set here; the
@@ -5141,7 +5141,7 @@ secrets:
   #    usernameKey: username            # default; basic only
   #    passwordKey: token               # example; default password
   breakGlass:
-    existingSecret: ""                  # empty disables the break-glass account; example: quader-break-glass
+    existingSecret: ""                  # empty disables the local administrator; example: quader-break-glass
     key: password                       # plaintext or Argon2id PHC hash
   encryption:
     existingSecret: ""                  # required; example: quader-encryption-keys
@@ -6748,7 +6748,7 @@ kubectl -n quader port-forward svc/quader-api 8080:8080   # phase 6a; svc/quader
 - **AWS S3.** The AWS S3 leg is not in the pipeline. It needs an AWS account and a CI role, which the
   repository does not have. Until the owner provides them, no job runs R-STOR-035 against AWS S3, and
   no run reports AWS S3 as passed ([Q-HA-25](#q-ha-25--aws-leg-of-the-nightly-run-when-no-aws-account-is-configured)).
-- The break-glass password is printed once by the target (`kubectl get secret … | base64 -d`).
+- The local administrator's password is printed once by the target (`kubectl get secret … | base64 -d`).
   OIDC is optional in dev. An optional Dex overlay belongs to
   [identity-and-authentication.md](identity-and-authentication.md).
 - Running the binary outside the cluster (`quader serve --role all` from an IDE, R-HA-001) uses the
@@ -6865,14 +6865,14 @@ management).
   - the database password;
   - the encryption keys, which together with database read access unseal every stored upstream
     credential;
-  - the break-glass password;
+  - the local administrator's password;
   - the Valkey password, which allows deleting fetch locks, resetting rate-limit counters and
     publishing forged change messages within the ACL's key pattern, all of which cost
     availability only (R-ARCH-030);
   - the backup target's static keys, if used, which reach every backup.
 
   Restrict `get`/`list` on Secrets in that namespace to the platform team. Enable encryption at
-  rest for Secrets in etcd. Prefer an Argon2id hash for the break-glass Secret (R-AUTH-014).
+  rest for Secrets in etcd. Prefer an Argon2id hash for the local administrator Secret (R-AUTH-014).
 - **Least privilege in the database.** The runtime role is not a superuser and, in two-role mode,
   has no DDL rights (R-HA-014). It can neither change nor delete audit rows, nor shorten their
   retention, so a compromised replica or a SQL injection cannot erase its traces in the database
@@ -6929,7 +6929,7 @@ management).
   connections are checked by the address policy of R-REPO-038 in every role either way (R-HA-042,
   [H-516](../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)).
 - **The cut into roles keeps the login secrets out of `packages`** (phase 6a, specified): the OIDC client secrets and the
-  break-glass password mount only into `api` pods (R-HA-030), and `packages` evaluates no session cookie. It does not
+  local administrator password mount only into `api` pods (R-HA-030), and `packages` evaluates no session cookie. It does not
   narrow the database, object-store or Valkey credentials or the key ring, which every role holds
   ([architecture.md](architecture.md) H-517).
 
@@ -7268,7 +7268,7 @@ user and service-account disables and deletions, group deletion and membership r
 source, role unbinding, policy deletion and updates, ownership removal, CI issuer and mapping
 changes, access settings), the outbox table, the object layout, the replay rules with the
 comparator and suspension, the configuration `backup.revocation_journal.*` and acceptance criteria
-that include forged entries. The break-glass `enabled` state is excluded, because it lives in the
+that include forged entries. The local administrator `enabled` state is excluded, because it lives in the
 configuration file. R-HA-025 step 4 replays the journal and reports suspended objects, and the
 drill criterion expects a revoked token to stay revoked. R-HA-031 adds the
 `backup.revocation_journal` values, R-HA-045 adds `QuaderRevocationJournalBacklog`, and H-37 and the
@@ -7953,7 +7953,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: E1.8, E1.11 and E1.14 test "with Valkey stopped" for the whole of a criterion, E1.8 tests per-address limits whose
 bucket every other test of the run shares (the address of the host behind the edge), and E1.1 needs the OIDC provider and the
-break-glass password in the dev values while the chart has no value for either.
+local administrator password in the dev values while the chart has no value for either.
 
 | Question | Options | Choice |
 |---|---|---|
@@ -7969,7 +7969,7 @@ conditions: the chart gains the two secret values (then the projected volume goe
 `CLIENT PAUSE` (then a proxy).
 
 **Revisit applied:** the chart has the values `secrets.oidc` and `secrets.breakGlass` (built); values-dev.yaml uses them and no longer
-projects the client secret and the break-glass password. The Keycloak CA went through `extraVolumes` until `trustedCA` (R-HA-043) was built; it is the value `trustedCA` of the dev values now.
+projects the client secret and the local administrator's password. The Keycloak CA went through `extraVolumes` until `trustedCA` (R-HA-043) was built; it is the value `trustedCA` of the dev values now.
 
 **Applied in the spec:** none; [../developer/local-profile.md](../developer/local-profile.md) and
 [../developer/e2e.md](../developer/e2e.md#m1-tests).

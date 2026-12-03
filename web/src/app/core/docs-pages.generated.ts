@@ -181,7 +181,7 @@ export interface DocPages {
     | 'internal-and-external-users'
     | 'public-content-and-requests-without-a-credential'
     | 'sessions'
-    | 'the-break-glass-administrator'
+    | 'the-local-administrator'
     | 'users-from-claims'
     | 'users-groups-and-service-accounts'
     | 'where-the-settings-live';

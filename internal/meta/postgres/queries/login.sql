@@ -340,7 +340,7 @@ RETURNING id::text AS id;
 
 -- name: InsertBreakGlassUser :exec
 INSERT INTO app_user (principal_id, origin, is_break_glass, display_name)
-VALUES (sqlc.arg(principal_id)::text::uuid, 'system', true, 'Break-glass administrator')
+VALUES (sqlc.arg(principal_id)::text::uuid, 'system', true, 'Local administrator')
 ON CONFLICT DO NOTHING;
 
 -- name: RenameBreakGlassUser :execrows

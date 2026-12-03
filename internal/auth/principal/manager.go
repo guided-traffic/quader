@@ -698,7 +698,7 @@ func (m *Manager) setExternal(ctx context.Context, tx meta.Tx, qs *q.Queries, c 
 		return false, NotFound("The user")
 	}
 	if cur[0].IsBreakGlass {
-		return false, errs.E(errs.Conflict, errs.CodeBreakGlassImmutable, "The break-glass account is never external.")
+		return false, errs.E(errs.Conflict, errs.CodeBreakGlassImmutable, "The local administrator is never external.")
 	}
 	before := cur[0].External
 	if before == *p.External {

@@ -63,7 +63,7 @@ describe('Authentication settings (R-UI-031)', () => {
     expect(text(superseded.root)).toContain('This replica still holds a replaced password.');
     expect(text(superseded.root)).toContain('Every local sign-in here is refused until the rotated Secret reaches it');
     expect(helpSigns(superseded.root)).toContainEqual([
-      'About Replaced break-glass password',
+      'About Replaced password of the local administrator',
       'Kubernetes brings a rotated Secret to each pod within about two minutes. If this stays, restart the pod of this replica.',
     ]);
     expect(await seriousViolations(superseded.root)).toEqual([]);

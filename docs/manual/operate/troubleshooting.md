@@ -57,7 +57,7 @@ it. A package client hides it: give the time, the address, the command and your 
 | `vulnerability_data_unavailable` | The advisory data of the ecosystem is not imported yet | Wait for the first import |
 | `malware_check_pending`, `signature_check_pending` | Only checked artifacts are served, and the check runs | [Below](#a-download-is-refused) |
 | `provider_unavailable` | Browser sign-in cannot start now; tokens keep working | Retry; check the identity provider |
-| `break_glass_rotating` | The server that answered still holds a replaced break-glass password | Retry after `Retry-After`; if it stays, restart that pod |
+| `break_glass_rotating` | The server that answered still holds a replaced local administrator password | Retry after `Retry-After`; if it stays, restart that pod |
 | `temporarily_unavailable` | The CI token exchange could not finish; `reason` says why | [Refused exchanges](../administer/gitlab-ci.md#troubleshoot-refused-exchanges) |
 | `busy` | A Bastion's budget of requests to the main installation is used up | [Run a Bastion](../bastion/run-a-bastion.md#alerts) |
 

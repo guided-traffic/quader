@@ -1,7 +1,7 @@
 # Login and sessions
 
 Status: implemented in M1 (WP1.1) for the browser login through OpenID Connect, the server-side UI session, CSRF, logout and
-the break-glass account, in [internal/auth/oidc](../../internal/auth/oidc) (the flow), [internal/api/login](../../internal/api/login)
+the local administrator, in [internal/auth/oidc](../../internal/auth/oidc) (the flow), [internal/api/login](../../internal/api/login)
 (the routes under `/auth/`: cookies, redirects, the error page, the origin check) and [internal/auth/session](../../internal/auth/session).
 The authentication stage that reads the session cookie on every request belongs to the identity area and calls
 [`session.Validator`](../../internal/auth/session/session.go); the provisioner that creates users and synchronizes groups is the
@@ -29,7 +29,7 @@ lock or a rotation reaches every replica.
 |---|---|---|
 | The IdP | the identity (`iss`, `sub`), the mapped claims, through group rules possibly administrator rights | the redirect target (Quader derives every URL from `server.base_url`), the algorithm (`allowed_signing_algs`, never `none` or `HS*`) |
 | The browser | holding the three `__Host-` cookies and, for 10 minutes, the sealed flow cookie of each sign-in it started | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
-| PostgreSQL | every login state but the browser flow: sessions, lockout, the order of the break-glass passwords | — |
+| PostgreSQL | every login state but the browser flow: sessions, lockout, the order of the local administrator's passwords | — |
 | Valkey | nothing of the login: it carries the change messages of the area `auth` as early evictions | sessions, flows, locks; a lost or forged message neither hides nor delays an end |
 | A sibling subdomain | nothing | planting or shadowing a cookie: the `__Host-` prefix refuses `Domain` and a path other than `/` (Q-AUTH-2) |
 
@@ -45,7 +45,7 @@ lock or a rotation reaches every replica.
 | The provider's ID token | `ui_session.id_token`, the `id_token_hint` of RP-initiated logout (R-AUTH-013) | every API answer; backups (`transient`) |
 | The provider's access and refresh token | the callback's memory until userinfo has answered | anywhere afterwards (INV-8) |
 | OIDC client secret | a mounted file, read again when its modification time or size changes ([provider.go](../../internal/auth/oidc/provider.go), `secretSource`), or one environment variable | PostgreSQL, the configuration file |
-| Break-glass password | a mounted file on `api` replicas; the replica keeps the Argon2id salt and key and the SHA-256 of the file, never the plaintext ([argon.go](../../internal/auth/oidc/argon.go)); PostgreSQL keeps the file's HMAC-SHA-256 under a random key the key ring seals (`break_glass_password`, Q-AUTH-610), which without the ring gives no offline guess | the password or an unkeyed hash of it in PostgreSQL, `packages` and `worker` pods, logs and events (an event records whether the presented username was the account's, never the value, so a password typed into the username field stays out; `TestR_AUTH_014_TheBreakGlassEventDoesNotKeepThePresentedUsername`) |
+| Local administrator password | a mounted file on `api` replicas; the replica keeps the Argon2id salt and key and the SHA-256 of the file, never the plaintext ([argon.go](../../internal/auth/oidc/argon.go)); PostgreSQL keeps the file's HMAC-SHA-256 under a random key the key ring seals (`break_glass_password`, Q-AUTH-610), which without the ring gives no offline guess | the password or an unkeyed hash of it in PostgreSQL, `packages` and `worker` pods, logs and events (an event records whether the presented username was the account's, never the value, so a password typed into the username field stays out; `TestR_AUTH_014_TheBreakGlassEventDoesNotKeepThePresentedUsername`) |
 
 ## Checks a login passes
 
@@ -75,7 +75,7 @@ lock or a rotation reaches every replica.
   the token's; a JWK that carries private key material is never used; `crit` refused; no key or URL from the token header; then `iss`, `aud` and `azp`, `exp`/`nbf` with
   `clock_skew`, `iat` within `max_id_token_age`, the nonce compared by hash in constant time, `sub` present (Q-AUTH-31).
 - **Claims and gates** ([claims.go](../../internal/auth/oidc/claims.go)): the username in NFC, lower case, with the prefix,
-  against the pattern and the reserved names (the break-glass username among them); `require_verified_email`;
+  against the pattern and the reserved names (the local administrator username among them); `require_verified_email`;
   `login_requires_groups`; the group rules, whose results outside the group-name rule are dropped. All of this runs before the
   provisioner sees the login, so a gated identity creates no user (Q-AUTH-36). Without `require_verified_email` an account may
   claim any address: no decision reads it, and the administrators' user list and user page mark an address the provider did not
@@ -117,14 +117,14 @@ lock or a rotation reaches every replica.
   leaves open is H-1004.
 - **Withdrawals and successors** ([end.go](../../internal/auth/session/end.go), [standing.go](../../internal/auth/session/standing.go),
   Q-AUTHZ-262): a sign-out, the end of one or of the other own sessions, an administrator's end, a disable, the end of every session
-  and a change or rotation of the break-glass password mark every session they reach `withdrawn_at`, ended ones included, in a
+  and a change or rotation of the local administrator's password mark every session they reach `withdrawn_at`, ended ones included, in a
   second statement of their transaction that reads anew, under the principal's row lock for one principal's sessions; a
   re-authentication and a sign-in of the same principal in the same browser name their successor on the session they replace, and a
   planted session of another principal that a sign-in ends is withdrawn. No request reads either: the delete job of R-STOR-018 does,
   so that a session that ended quietly (by a deadline, the session limit or a re-authentication) and then was withdrawn stops the job
   it queued. The end of the other own sessions keeps only the current session and withdraws the sessions it replaced too, so a stolen
   copy of the browser's earlier session loses its delete jobs (the user's own jobs queued before the sign-in stop with it). The end of
-  every break-glass session takes the break-glass principal's row lock first. `auth.session.ended` names the sessions a withdrawal
+  every local administrator session takes the local administrator principal's row lock first. `auth.session.ended` names the sessions a withdrawal
   ended and, apart (`withdrawn_ids`), those it withdrew after they had ended.
 
 ## CSRF
@@ -138,9 +138,10 @@ whose SHA-256 is the session's (constant-time compare) and an `Origin` equal to 
 (`AdmitLocalLogin`, Q-AUTH-176) come before the body is read, so a request over the limit or to a disabled login never reaches the JSON
 decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
 
-## The break-glass account
+## The local administrator
 
-[breakglass.go](../../internal/auth/oidc/breakglass.go):
+An administrator who does not sign in through OIDC: one local account with a password from a mounted Secret
+([breakglass.go](../../internal/auth/oidc/breakglass.go)):
 
 - Every attempt reads the `auth_lockout` row; a lock answers 429 even for the right password. An attempt is
   counted in one `INSERT … ON CONFLICT DO UPDATE` **before** its password is verified (`reserveAttempt`), so attempts on several
@@ -154,24 +155,24 @@ decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
 - One Argon2id verification per attempt, for unknown usernames too, at least `m=65536,t=3,p=4`, in one of
   `max_concurrent_verifications` slots of the replica; no slot within 1 s gives 503 `server_busy`.
 - A replica records its file at start and on every change ([breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)). The
-  record of a password no replica had recorded ends every break-glass session in one transaction, before
+  record of a password no replica had recorded ends every local administrator session in one transaction, before
   the replica switches to the file, so a pod of a rollout that starts with the new Secret ends them as a running replica does. A replica
   whose file holds an older password than the newest recorded answers 503 `break_glass_rotating` (its settings status says
   `superseded`), and a session carries its password's
   generation, checked under the principal row lock at the sign-in and refused on every replica once it is not the newest (Q-AUTH-14,
   Q-AUTH-610, `TestR_AUTH_014_ARotationNoRunningReplicaNotices`). A rotated file that holds no usable password refuses every local
   login instead of keeping the old one.
-- A replica with the account disabled ends the remaining break-glass sessions at start and every break-glass session presented
+- A replica with the account disabled ends the remaining local administrator sessions at start and every local administrator session presented
   to it.
 - Every login decision is recorded: `auth.login.succeeded` and `auth.login.failed`, `auth.breakglass.login` and
   `auth.breakglass.locked`, `auth.logout` and `auth.session.ended` go to the audit recorder of the replica
-  ([events_login.go](../../internal/audit/events_login.go)). No event of the break-glass account is recorded as a success: a
+  ([events_login.go](../../internal/audit/events_login.go)). No event of the local administrator is recorded as a success: a
   sign-in with it, a lock and an unlock have the outcome `warning`, which the audit log marks and its outcome filter finds, and a
   refused sign-in `failure` ([R-AUTH-041](../spec/identity-and-authentication.md#r-auth-041--authentication-audit-events)); the `quader admin` commands write their events (actor `admin-cli`,
   pod and OS user) through an audit writer of their own, in the transaction of the change.
 - The single factor and the IdP's authentication strength are gaps of the spec, linked at the end of this page.
 
-## Sessions and the break-glass lock through the API
+## Sessions and the local administrator lock through the API
 
 [sessions_api.go](../../internal/api/v1/sessions_api.go), [test/integration/login/api_test.go](../../test/integration/login/api_test.go).
 
@@ -194,7 +195,7 @@ decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader without SCIM; open sessions run until their timeout.
-- [H-17](../spec/identity-and-authentication.md#h-17--break-glass-account-is-single-factor): the break-glass account is single-factor.
+- [H-17](../spec/identity-and-authentication.md#h-17--local-administrator-is-single-factor): the local administrator is single-factor.
 - [H-18](../spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked): the authentication strength at the IdP is not checked.
 
 ### H-91 · Provisioning and the session commit in two transactions
@@ -208,14 +209,14 @@ force without a session. The memberships are those the IdP vouched for at that m
 abandoned after the callback; no user is half-created. What makes it real: an administrator who relies on "group changes reach
 Quader only with a completed login" (R-AUTH-008) to time a membership change.
 
-### H-93 · An enabled break-glass account without a password file starts silently
+### H-93 · An enabled local administrator without a password file starts silently
 
 Stage: the start of an `api` replica ([breakglass.go](../../internal/auth/oidc/breakglass.go), `newBreakGlass`). Subject: the
 recovery path. Live whenever `auth.break_glass.enabled` is true (the default) and `password_file` is empty.
 
 R-AUTH-014 asks the replica to refuse to start without a readable password file; it starts instead, logs a warning, and refuses
 every local login with 403 `local_login_disabled` (Q-AUTH-33). A configured file that cannot be read, a weak plaintext and a
-weak hash still stop the replica. What makes it real: an operator who believes the break-glass account works because the
+weak hash still stop the replica. What makes it real: an operator who believes the local administrator works because the
 default says enabled and finds out during the outage that needs it. The replica still starts; what changed is that the settings
 status names the cause for an administrator who looks (`status.breakGlass.passwordStatus` is `not_configured`, `unusable` after a
 rotated file that holds no usable password, or `superseded` on a replica that still holds a replaced one, Q-AUTH-179), and the member carries no part of the password.
@@ -234,18 +235,18 @@ looks the cookie up too, and that path is open to every request, it is a second 
 load and not exposure: no cookie can be guessed (256 bits), and a refused cookie answers the same `401 session_expired` whatever it was. What makes
 it real is a deployment without an edge rate limit in front of the client listener.
 
-### H-210 · Anyone who reaches the local login can keep the break-glass account locked
+### H-210 · Anyone who reaches the local login can keep the local administrator locked
 
 Stage: `POST /auth/local/login` ([login.go](../../internal/api/login/login.go), [breakglass.go](../../internal/auth/oidc/breakglass.go)). Subject: the recovery path. Live
-whenever the break-glass account is enabled. The lockout counts every failure, from any address and with any username, because it
+whenever the local administrator is enabled. The lockout counts every failure, from any address and with any username, because it
 guards the one password in the system (R-AUTH-038; `login` in [breakglass.go](../../internal/auth/oidc/breakglass.go) counts the attempt
 before it compares name and password), so the attacker needs no account name; five failed attempts lock the account for `lockout.duration`, and during the lock the right
 password gets `429` as well. Someone who sends five guesses every 15 minutes keeps the account locked for as long as they like;
 five requests per lock stay far below the `starts_per_address` budget of one address. Locks expire on their own, and an administrator or
-`quader admin break-glass unlock` clears one, but an operator who needs the break-glass account because no administrator can sign
+`quader admin break-glass unlock` clears one, but an operator who needs the local administrator because no administrator can sign
 in has only the command. Exempting `auth.rate_limit.exempt_cidrs` from the lock would let guesses from those networks through
 unbounded, so the lock stays as specified. What makes it real: a local login reachable from networks other than the operators'.
-Keep the break-glass account disabled outside recovery, or restrict `/auth/local/` at the edge.
+Keep the local administrator disabled outside recovery, or restrict `/auth/local/` at the edge.
 
 ### H-1004 · A `whoami` in flight with an ended session's cookie clears the sign-in of another tab
 

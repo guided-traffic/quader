@@ -71,7 +71,7 @@ tags:
   #
   # >>> M1 identity
   - name: users
-    description: Users, their groups, disabling, deletion and the break-glass unlock (R-AUTH-016).
+    description: Users, their groups, disabling, deletion and the local administrator unlock (R-AUTH-016).
   - name: groups
     description: Groups and their memberships (R-AUTH-018).
   - name: service-accounts
@@ -2184,7 +2184,7 @@ paths:
       tags: [users]
       summary: List users
       description: |
-        Users ordered by username (R-AUTH-016). `status=locked` lists the break-glass account while its lockout is
+        Users ordered by username (R-AUTH-016). `status=locked` lists the local administrator while its lockout is
         in force (R-AUTH-038); `admin=true` keeps the users that hold the role `admin` directly or through a group;
         `external=true` keeps the external users, by their own flag or a group that marks its members external (R-AUTH-044).
         Cursor pagination (R-API-010) over `username`.
@@ -2257,7 +2257,7 @@ paths:
       description: |
         Creates a user with origin `admin`; `external` sets the user's own external flag (R-AUTH-044, default `false`).
         A pending identity link (`subject: null`) is completed by the user's first
-        login at that provider (R-AUTH-007). A username that is reserved, such as `me` or the break-glass account's,
+        login at that provider (R-AUTH-007). A username that is reserved, such as `me` or the local administrator's,
         answers `422 reserved_name`; an existing one `409`. Optional `Idempotency-Key`.
       x-quader-permission:
         permission: identities:write
@@ -2543,7 +2543,7 @@ paths:
       description: |
         An administrator can correct `displayName`, `email` and the pending `identities` until the user's next login
         overwrites the first two (R-AUTH-016), and sets the user's own `external` flag (R-AUTH-044): a change of it writes
-        `user.external_changed` and answers `409` for the break-glass account. A pending link hands the account to the next login
+        `user.external_changed` and answers `409` for the local administrator. A pending link hands the account to the next login
         that claims it and clearing the flag widens what the user reads, so a session needs recent authentication
         (`401 reauthentication_required`, R-API-007). The body is a JSON merge patch; the read-only members of the user
         record are accepted and ignored, so a body obtained by `GET` can be sent back.
@@ -2606,7 +2606,7 @@ paths:
       summary: Delete a user
       description: |
         Ends the user's sessions and deletes its tokens, identity links and memberships; role bindings go with it
-        (R-AUTH-016). A later login of the same identity creates a new user with a new `id`. The break-glass account
+        (R-AUTH-016). A later login of the same identity creates a new user with a new `id`. The local administrator
         cannot be deleted (`409 break_glass_immutable`). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170).
       x-quader-permission:
         permission: identities:write
@@ -2644,7 +2644,7 @@ paths:
       description: |
         Ends all sessions of the user and makes every token of the user fail with `401 principal_disabled`. With
         `revokeTokens: true` (the default) the tokens are also revoked with reason `principal_disabled`; enabling the
-        user again does not bring them back (R-AUTH-016). The break-glass account answers `409 break_glass_immutable`.
+        user again does not bring them back (R-AUTH-016). The local administrator answers `409 break_glass_immutable`.
       x-quader-permission:
         permission: identities:write
       parameters:
@@ -2779,9 +2779,9 @@ paths:
     post:
       operationId: unlockBreakGlass
       tags: [users]
-      summary: Clear the lockout of the break-glass account
+      summary: Clear the lockout of the local administrator
       description: |
-        Clears a lockout of the break-glass account at once on every replica (R-AUTH-014, R-AUTH-038) and writes
+        Clears a lockout of the local administrator at once on every replica (R-AUTH-014, R-AUTH-038) and writes
         `auth.breakglass.unlocked` with the outcome `warning`. Any other username answers `404`. The answer is `204`
         whether or not a lock was in force.
       x-quader-permission:
@@ -3806,7 +3806,7 @@ paths:
         Creates a PAT for the caller (R-AUTH-027). The caller is a user with a session whose last interactive
         authentication is recent (`401 reauthentication_required` otherwise), or a PAT under the derivation rule:
         the new token has the presenting token's type and owner, expires no later than it and carries no broader
-        scope (`403 derivation_exceeds_parent`). A CI token, the break-glass account and an `owner` naming anyone but
+        scope (`403 derivation_exceeds_parent`). A CI token, the local administrator and an `owner` naming anyone but
         the caller are refused (`ci_token_restricted`, `break_glass_restricted`, `forbidden`).
 
         The token value is in this answer only; no other operation returns it. The answer is never cached
@@ -5674,7 +5674,7 @@ paths:
       summary: Read the runtime authentication settings
       description: |
         The effective runtime values, the YAML ceilings they are bound by, and read-only status: providers with their
-        discovery state, the break-glass account and the state of its password, session timeouts and the client switches
+        discovery state, the local administrator and the state of its password, session timeouts and the client switches
         (R-AUTH-040). `ETag` is the tag for `PATCH`: the revision of the settings and a digest of the read-only status, which
         can change without a write (a lockout, a provider's discovery), so `If-None-Match` is never answered `304` for a
         status that moved. A write takes only the revision out of the tag (Q-API-185).
@@ -5889,7 +5889,7 @@ paths:
       summary: Read what the sign-in screen offers
       description: |
         The sign-in screen renders only from this answer (R-AUTH-009): the providers in configuration order, whether
-        the local break-glass form is offered, whether some repository's artifacts are `public` (`publicContent`), and the provider
+        the local local administrator form is offered, whether some repository's artifacts are `public` (`publicContent`), and the provider
         to redirect to at once.
         It names no issuer, client ID or error detail.
       x-quader-permission:
@@ -7306,7 +7306,7 @@ paths:
       summary: Remove a role binding
       description: |
         Removes the binding (`authz.role.unbound`, journaled). Removing the last `admin` binding while
-        the break-glass administrator is disabled answers `409 last_admin`; a binding that
+        the local administrator is disabled answers `409 last_admin`; a binding that
         `authz.role_bindings` of the system configuration declares answers `409
         role_binding_managed_by_configuration` (R-AUTHZ-010, Q-AUTHZ-170); a binding that does not
         exist answers `404`.
@@ -8059,7 +8059,7 @@ paths:
         How an Owner of a project without `identities:read` finds the principals it adds as members and names in project
         policies (Q-AUTHZ-182, R-API-077): the active principals whose name, or a word of it, starts with `q` (at least 2
         characters), at most 20, ranked and cut together. A user is matched by its username and by the words of its display
-        name; the break-glass account, disabled principals and auto-join groups are never offered. Service accounts are the
+        name; the local administrator, disabled principals and auto-join groups are never offered. Service accounts are the
         project's own, which its Owner reads anyway, and for a holder of `identities:read` the instance-wide ones too. An item
         holds what a member's row shows: the kind, the reference, the name, and for a user the display name, the ID that seeds
         its generated avatar and the path of its uploaded avatar; no e-mail address, status, origin, sign-in time or membership.
@@ -12765,7 +12765,7 @@ paths:
         publish, the shadowing probes of a first version among them (R-ARCH-001: the role `api` asks no upstream). The token is an
         ordinary personal access token: it is in the caller's list of tokens until it expires, its creation is the audit event
         `token.created`, and it can be revoked. A remote repository, a virtual repository without a deployment target and a repository
-        of a format whose packages are not uploaded on the screen answer `405 not_applicable`; the break-glass account holds no token
+        of a format whose packages are not uploaded on the screen answer `405 not_applicable`; the local administrator holds no token
         (`403`). Only a browser's session is answered: a caller with a token is refused `403` (a client publishes with its own token, and
         a token may not mint the next one). The dialog revokes the token (`DELETE /api/v1/tokens/{id}`) once the publish answered, so
         five minutes is its longest life. Needs `deploy` on the repository.
@@ -27052,7 +27052,7 @@ components:
         lockedUntil:
           type: [string, "null"]
           format: date-time
-          description: The end of the lockout of the break-glass account while it is in force (R-AUTH-038).
+          description: The end of the lockout of the local administrator while it is in force (R-AUTH-038).
         lastLoginAt:
           type: [string, "null"]
           format: date-time
@@ -28775,7 +28775,7 @@ components:
           description: Whether the replica that answers holds the provider's discovery document.
     AuthSettingsStatus:
       type: object
-      description: Read-only status (R-AUTH-040). The break-glass password and the issuer details are not part of it.
+      description: Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
       required: [providers, breakGlass, sessions, clients]
       properties:
         providers:
@@ -28792,7 +28792,7 @@ components:
               type: string
               enum: [ok, not_configured, unusable, superseded, not_applicable]
               description: |
-                Whether the replica that answers can verify the break-glass password (R-AUTH-014). `ok`: the account is
+                Whether the replica that answers can verify the local administrator's password (R-AUTH-014). `ok`: the account is
                 enabled and holds the newest password. `not_configured`: the account is enabled but
                 `auth.break_glass.password_file` is empty, so every local sign-in is refused with `403 local_login_disabled`.
                 `unusable`: a file is configured but the replica holds no usable password because a rotated file did not
@@ -28902,7 +28902,7 @@ components:
             $ref: "#/components/schemas/LoginProvider"
         localLogin:
           type: boolean
-          description: The break-glass form is offered on the page; it is reachable with `?auto_sign_in=false` regardless.
+          description: The local administrator form is offered on the page; it is reachable with `?auto_sign_in=false` regardless.
         publicContent:
           type: boolean
           description: |

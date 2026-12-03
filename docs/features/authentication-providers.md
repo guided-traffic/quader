@@ -32,7 +32,7 @@ validation (see [access-tokens.md](access-tokens.md)).
 
 | Method | Typical use | Mechanism | Entry |
 |---|---|---|---|
-| Internal username and password | Bootstrap, break-glass, small installations | Password check against the internal store | AUTHN-003 |
+| Internal username and password | Bootstrap, local administrator, small installations | Password check against the internal store | AUTHN-003 |
 | OAuth 2.0 / OpenID Connect | Browser single sign-on with an enterprise or public IdP | Authorization code flow, optionally with PKCE | AUTHN-007 … AUTHN-014 |
 | SAML 2.0 | Browser single sign-on with an enterprise IdP | Signed assertion validated with the IdP certificate | AUTHN-015 … AUTHN-021 |
 | LDAP / Active Directory | Directory-backed login and groups | Bind and search | AUTHN-022 … AUTHN-027 |

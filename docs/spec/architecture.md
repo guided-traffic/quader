@@ -109,7 +109,7 @@ Deployment per role (WP6a.3). What is left of phase 6a is its tests and the dev 
 | `quader serve --role bastion` | Runs one replica of the Bastion, deployed only by the chart `quader-bastion` ([bastion.md](bastion.md) R-BAS-001, phase 5b). |
 | `quader migrate [up\|status]` | Applies or lists the embedded migrations behind the compatibility gate (R-ARCH-026). |
 | `quader backup create\|list\|verify\|delete\|prune\|restore` | The `backup` role: creates a consistent backup into the configured S3 target, lists, verifies, deletes or prunes the backups there, or restores one into an empty installation, then exits (INV-19, [backup-and-restore.md](backup-and-restore.md) R-BAK-009, R-BAK-016, R-BAK-018 to R-BAK-021). It has no client listener and uses no Valkey. The chart runs `create` as a CronJob and `restore` as a Job. |
-| `quader admin …` | Bootstrap and recovery: break-glass administrator ([identity-and-authentication.md](identity-and-authentication.md)), `admin config validate` ([operations-and-observability.md](operations-and-observability.md)), `admin secrets status` (R-ARCH-021; the same status is served by `GET /api/v1/system/encryption`). The break-glass commands run in an `api` pod, the only role that mounts the break-glass secret. |
+| `quader admin …` | Bootstrap and recovery: local administrator ([identity-and-authentication.md](identity-and-authentication.md)), `admin config validate` ([operations-and-observability.md](operations-and-observability.md)), `admin secrets status` (R-ARCH-021; the same status is served by `GET /api/v1/system/encryption`). The local administrator commands run in an `api` pod, the only role that mounts the local administrator secret. |
 | `quader --version` | Version, commit, build date. |
 
 **Roles** (INV-2, Q-ARCH-294, Q-ARCH-295). A role is a set of enabled subsystems and wiring areas. Every replica of a
@@ -117,7 +117,7 @@ role runs the same ones and is interchangeable with any other replica of that ro
 
 | Role | Serves | Holds | Deployed by the chart as |
 |---|---|---|---|
-| `api` | the route families `ui`, `api`, `ci_exchange` of every endpoint whose surface holds them ([endpoints.md](endpoints.md) R-EP-005) | the session store, the OIDC client secrets, the break-glass password | `<fullname>-api`, its pools and the `api` part of endpoint pools ([ha-and-helm.md](ha-and-helm.md) R-HA-002, R-HA-062) |
+| `api` | the route families `ui`, `api`, `ci_exchange` of every endpoint whose surface holds them ([endpoints.md](endpoints.md) R-EP-005) | the session store, the OIDC client secrets, the local administrator's password | `<fullname>-api`, its pools and the `api` part of endpoint pools ([ha-and-helm.md](ha-and-helm.md) R-HA-002, R-HA-062) |
 | `packages` | the route families `packages`, `files`; tokens only, a session cookie is ignored as absent; the fills of client misses and the shadowing probes | no session store, no login secret | `<fullname>-packages`, its pools and the `packages` part of endpoint pools |
 | `worker` | the job queue, its leases and the scheduler, the mirror's passes, the advisory sync; the queues it claims are configurable (R-ARCH-016) | the lease pool | `<fullname>-worker` and its pools by queue |
 | `scanner` | a scanning tool's wrapper, called by the worker over its own listener: the analysis of container images or the malware scan, by `process.scanner_kind` (R-ARCH-036; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-041; [malware-scanning.md](malware-scanning.md) R-MAL-005) | nothing of PostgreSQL, the object store, Valkey or the key ring: the TLS pair and the internal CA only | `<fullname>-vuln-scanner-trivy` while the image scanning is on, `<fullname>-malware-scanner-clamav` while the malware scanning is on ([ha-and-helm.md](ha-and-helm.md) R-HA-065, R-HA-068, Q-HA-372) |
@@ -161,7 +161,7 @@ routes read them. The areas of the client listener are split by route family:
 | `packages-api` | the services of the package screens of the management API (R-API-029, R-API-030); in `worker` for the renderer of the Bastions' public catalogue ([bastion.md](bastion.md) R-BAS-104) | yes | **no** | yes | yes |
 | `vuln-api` | the services of the vulnerability operations of the management API; in `worker` for the same renderer | yes | **no** | yes | yes |
 | `sessions` | the session store (R-AUTH-001) | yes | **no** | no | yes |
-| `login` | the OIDC and break-glass login with its browser routes | yes | **no** | no | yes |
+| `login` | the OIDC and local administrator login with its browser routes | yes | **no** | no | yes |
 | `auth` | the authentication stage of the chain | with the session credential | tokens only: no session store, a session cookie is ignored as absent | no | with the session credential |
 | `endpoints` | the rate-limit classes of the endpoints (R-EP-015) | yes | yes | no | yes |
 | `api` | stage 7 of the chain: CORS and the request limits of R-API-016, applied on every endpoint chain despite the name | yes | yes | no | yes |
@@ -172,7 +172,7 @@ routes read them. The areas of the client listener are split by route family:
 | `mirror-engine` | the remote engine and the format host behind `mirror.Host` and the upstream catalogue's lent upstream: in `web` and `all` the engine and host of the client path, in `worker` and `api` an engine of its own for background requests, built at its first use (Q-ARCH-316, Q-ARCH-317, [remote-curation.md](remote-curation.md) Q-CUR-60) | yes | **no** | yes | yes |
 
 - A `packages` replica MUST NOT build the areas `sessions`, `login`, `ci_exchange`, `packages-api` and `vuln-api`, MUST NOT
-  read the OIDC client-secret or break-glass files (the chart does not mount them, [ha-and-helm.md](ha-and-helm.md) R-HA-030),
+  read the OIDC client-secret or local administrator files (the chart does not mount them, [ha-and-helm.md](ha-and-helm.md) R-HA-030),
   and evaluates no session cookie on any endpoint ([endpoints.md](endpoints.md) R-EP-010). Its identity loops are the
   last-used flush of tokens only ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031).
 - An `api` replica MUST NOT build the areas `proxy-engine` and `formathost`, so no route it serves can fill a cache or
@@ -223,7 +223,7 @@ routes read them. The areas of the client listener are split by route family:
       ([operations-and-observability.md](operations-and-observability.md) R-OPS-015);
     - on `api`, the identity loops of [identity-and-authentication.md](identity-and-authentication.md)
       R-AUTH-042: the OIDC discovery refresh and JWKS refetch (R-AUTH-004), the re-read of the
-      client-secret and break-glass files including the break-glass rotation check (R-AUTH-014),
+      client-secret and local administrator files including the local administrator rotation check (R-AUTH-014),
       the last-used flush (R-AUTH-031); on `packages`, the last-used
       flush;
   - leave work running after a response that a later request depends on.
@@ -510,7 +510,7 @@ connection through an edge proxy that balances per request.
 | Caches of external documents: OIDC discovery and JWKS of the login providers ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-004) | Until their refresh | A copy of what the provider publishes. An unknown `kid` makes the replica refetch, at most once per provider and replica per 60 s, so right after a provider signs with a new key, one replica may reject a login that another accepts, for at most that throttle. A provider that publishes a key before signing with it never opens this window. The GitLab issuer keys live in PostgreSQL and are a registered cache above ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-003). On an unknown `kid`, a CI issuer re-reads its `ci_issuer_keys` row at most once per issuer and replica per `cluster.epoch_poll_interval`, then refetches under the same kind of per-replica throttle (`ci.signing_keys.unknown_kid_refresh_interval`). A key that any replica has stored is accepted on every replica within one poll interval, and a forged `kid` costs no PostgreSQL query of its own ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-003, Q-CI-12). |
 | The tokens of upstream handshakes and the last challenge of each repository, the registered caches `proxy_upstream_tokens` and `proxy_upstream_challenges` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-033, [formats/oci.md](formats/oci.md) R-OCI-021, [Q-ARCH-350](#q-arch-350--the-tokens-of-upstream-handshakes-are-a-registered-per-replica-cache-never-stored)) | A token until 10 s before the lifetime the token service named (60 s when it named none), at most one hour; a challenge 5 minutes, or until evicted or invalidated | The token authenticates the repository's request to its upstream; any replica may use its own or ask the token service for another, so both answers meet the same contract. The key carries the repository's configuration version, a digest of the token service and of the credential in effect, and a change of `repo_config` drops the entries of the older versions. A challenge is a hint and never the answer: it is learned from the origin only, after its token was accepted, and forgotten when it fails. Both caches are shared by the repositories of the replica, bounded by count ([H-613](../security/remote-repositories.md#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache)). Neither is written to PostgreSQL or Valkey. |
 | Pass-through answers of remote repositories, the registered cache `proxy_query_results` (R-ARCH-013 step 6, Q-ARCH-270): the forwarded NuGet search results ([formats/nuget.md](formats/nuget.md) R-NUGET-016) | At most the period the format asks (`nuget.search.remote_result_ttl`), and never more than one hour | A copy of an upstream answer, stored unfiltered; patterns, claims and permissions are applied on every use. Any replica may answer from its copy or ask the upstream within the period, so both answers meet the same contract. |
-| Break-glass verifier and OIDC client secrets read from Secret files, and the loaded break-glass file content ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-004, R-AUTH-014) | Until the file changes | Replicas switch at different moments on a rotation. The session end of a break-glass rotation is one PostgreSQL transaction, so no replica keeps a session that another has ended (R-AUTH-014, Q-AUTH-14). |
+| Local administrator verifier and OIDC client secrets read from Secret files, and the loaded local administrator file content ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-004, R-AUTH-014) | Until the file changes | Replicas switch at different moments on a rotation. The session end of a local administrator rotation is one PostgreSQL transaction, so no replica keeps a session that another has ended (R-AUTH-014, Q-AUTH-14). |
 | Pending-flow count ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038) | At most 5 s old | A copy of a PostgreSQL count that bounds a `503` decision. |
 | Per session, the newest `last_seen_at` a replica has read ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-010) | While the replica holds the session | A lower bound of the row that only saves touch statements and never decides an end; the session's deadlines are decided from its row. |
 | In-process single-flight groups (R-ARCH-033), and the credential lookups shared while the freshness gate is closed ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023) | One flight; a shared credential lookup at most `auth.revocation_bound` old | Only concurrent requests join; nothing outlives the flight, and a shared lookup is never cached. |
@@ -4258,7 +4258,7 @@ The owning page may move one of its areas to the other class. Until it does, thi
 |---|---|---|---|
 | `jobs` | this page | signal | Wake the workers of a queue; the payload names the queues |
 | `cache` | this page | change | System settings, and flush requests: the installation-wide cache flush of [operations-and-observability.md](operations-and-observability.md) R-OPS-047 (P1) writes the flush entries, counted as `quader_cache_flushes_total{reason="admin"}` |
-| `auth` | [identity-and-authentication.md](identity-and-authentication.md) | change | Token revocation and rotation, session end, principal status (disable, enable, delete), membership changes, runtime auth settings, and the break-glass rotation end. The payload carries the token ID with the hash of the ended credential, the session ID or the principal ID (R-AUTH-023). |
+| `auth` | [identity-and-authentication.md](identity-and-authentication.md) | change | Token revocation and rotation, session end, principal status (disable, enable, delete), membership changes, runtime auth settings, and the local administrator rotation end. The payload carries the token ID with the hash of the ended credential, the session ID or the principal ID (R-AUTH-023). |
 | `authz` | [authorization.md](authorization.md) | change | Policies (entries, selectors, patterns), role bindings, projects and their members with their roles. Its epoch is the authorization epoch of R-AUTHZ-028 and of the `Quader-Authz-Epoch` header (R-AUTHZ-032); the grant index also rebuilds on `repo_config`. |
 | `repo_config`, `claims`, `cache_invalidation` | [repositories-and-proxy.md](repositories-and-proxy.md) | change | Repository snapshot, claims and pin rules, cache invalidation (RMT-026). `claims` is also written by the auto claim of a first publish and by the repository-delete job, `cache_invalidation` by the fold job (change-area step 1 above). |
 | `upstream_state` | [repositories-and-proxy.md](repositories-and-proxy.md) | change | Circuit state, the global offline switch (R-REPO-031) and the reload of one repository's gone packages (R-REPO-029). Moved from the hot-path class: its transitions are rare, and R-REPO-029's 2 s bound then holds without Valkey. |
@@ -4517,7 +4517,7 @@ The keys are shown with the default prefix `quader:`.
 | Token, session, permission, CI-mapping and issuer-key caches | In-process only; Valkey carries only their change messages | — | The owner's `SafetyTTL` | Unaffected: the change-log poll keeps the bound | Unaffected | R-AUTH-023, R-AUTHZ-028, R-CI-003 |
 | Browser login flows, npm web login and device login polling, UI sessions | PostgreSQL | — | — | Unaffected | Unaffected | R-AUTH-006, R-AUTH-010, R-AUTH-034, R-AUTH-036 |
 | Job queue, scheduler slots, named and singleton leases, migration lock, configuration locks | PostgreSQL | — | — | Unaffected | Unaffected | R-ARCH-016, R-ARCH-017 |
-| Replica registry, break-glass lockout and password ledger (R-AUTH-014, R-AUTH-038), multi-request upload sessions (P1), download statistics, CI subject-token replay set, its restore cut-off and CI issuance records | PostgreSQL | — | — | Unaffected | Unaffected | R-OPS-003, R-AUTH-014, R-AUTH-038, R-STOR-011, [storage.md](storage.md), [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-018, R-CI-020 |
+| Replica registry, local administrator lockout and password ledger (R-AUTH-014, R-AUTH-038), multi-request upload sessions (P1), download statistics, CI subject-token replay set, its restore cut-off and CI issuance records | PostgreSQL | — | — | Unaffected | Unaffected | R-OPS-003, R-AUTH-014, R-AUTH-038, R-STOR-011, [storage.md](storage.md), [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-018, R-CI-020 |
 | Live downloads from upstreams and the last 100 finished | PostgreSQL | `upstream_download_live`, `upstream_download_finished` | three publication intervals; 100 rows | Unaffected | Unaffected | [operations-and-observability.md](operations-and-observability.md) R-OPS-050, R-OPS-051 |
 
 `<ks>` is the keyspace: the first 12 hex digits of `system_state.keyspace_id` after its dashes are removed
@@ -4888,7 +4888,7 @@ The owning pages define the limit classes, their bucket keys and their values
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-043, P1).
 - Bucket keys are hashed (R-ARCH-030). A counter lost in a failover restarts, which admits at most
   one extra window of requests.
-- The cluster-wide break-glass lockout stays in PostgreSQL
+- The cluster-wide local administrator lockout stays in PostgreSQL
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038). It guards a
   credential, so it must survive a loss of Valkey's data.
 
@@ -5074,7 +5074,7 @@ the encrypted connections (`storage_keys.sealed_key`) and the data key of an ope
 (`upload_sessions.sealed_data_key`), registered like every other sealed column, so that the steps below
 rotate them and no object of a bucket is touched ([storage.md](storage.md) R-STOR-083, R-STOR-084). It seals the links to stored
 files too (`file_link.sealed_secret`), so that their publisher is shown them again; a link is looked up by its hash, never by the seal
-([storage.md](storage.md) R-STOR-112). It seals the random keys of the break-glass password fingerprints
+([storage.md](storage.md) R-STOR-112). It seals the random keys of the local administrator's password fingerprints
 (`break_glass_fingerprint_key.sealed_key`, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-610) and of the
 declared accounts' fingerprints (`upstream_account_fingerprint_key.sealed_key`, [repositories-and-proxy.md](repositories-and-proxy.md)
 Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint.
@@ -6902,7 +6902,7 @@ the degraded mode while Valkey is unavailable, which makes cluster-wide limits t
 - The round trip is pipelined, bounded by `valkey.command_timeout`, and skipped while the breaker is
   open (R-ARCH-031). It is budgeted in R-ARCH-027.
 - Limits that protect the replica itself, such as `server.max_in_flight`, stay per replica.
-- The break-glass lockout stays in PostgreSQL: it guards a credential and must survive a loss of
+- The local administrator lockout stays in PostgreSQL: it guards a credential and must survive a loss of
   Valkey's data.
 - Revisit if the limiter's round trip shows up in P-2. Read classes could then check a local bucket
   first and consult Valkey only near the limit.
@@ -8408,7 +8408,7 @@ Context: `TestJobPickup` with Valkey failed in Test and Release 42894886354 (sha
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: In `e2e (access-long)` of run 42894886354 the journey "R-AUTH-014 the local sign-in waits out the break-glass rotation hold" failed once with a timeout of `page.waitForResponse` for the login POST in `submitLocalForm` ([support.ts](../../web/e2e/support.ts)), after its two stubbed `503 break_glass_rotating` answers; green in the runs before. Read, not run (the journey needs the cluster): after a stubbed 503 the form is ready again, because `Login.submitLocal` ([login.ts](../../web/src/app/features/login/login.ts)) sets `busy` back in `finally` and the button stays in the DOM when the error line appears; the helper waits `Retry-After` plus 1 s (2 s) before it clicks again, and Playwright's click waits for the button to be enabled, so a click on a disabled button fails with a click timeout, not with the timeout of the response. The `.last()` locator names the one button of the form (a provider button is named by its provider). The HTTP layer repeats no POST on a 503 (`retryDelaySeconds` in [interceptors.ts](../../web/src/app/core/http/interceptors.ts)). What is left is the third request, the real one: it was awaited for 15 s, the default of a UI action, while the server verifies the password and writes its lockout and session rows, on a cluster that stalled for 10 s and more in the same family of runs.
+Context: In `e2e (access-long)` of run 42894886354 the journey "R-AUTH-014 the local sign-in waits out the local administrator rotation hold" failed once with a timeout of `page.waitForResponse` for the login POST in `submitLocalForm` ([support.ts](../../web/e2e/support.ts)), after its two stubbed `503 break_glass_rotating` answers; green in the runs before. Read, not run (the journey needs the cluster): after a stubbed 503 the form is ready again, because `Login.submitLocal` ([login.ts](../../web/src/app/features/login/login.ts)) sets `busy` back in `finally` and the button stays in the DOM when the error line appears; the helper waits `Retry-After` plus 1 s (2 s) before it clicks again, and Playwright's click waits for the button to be enabled, so a click on a disabled button fails with a click timeout, not with the timeout of the response. The `.last()` locator names the one button of the form (a provider button is named by its provider). The HTTP layer repeats no POST on a 503 (`retryDelaySeconds` in [interceptors.ts](../../web/src/app/core/http/interceptors.ts)). What is left is the third request, the real one: it was awaited for 15 s, the default of a UI action, while the server verifies the password and writes its lockout and session rows, on a cluster that stalled for 10 s and more in the same family of runs.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14066,8 +14066,8 @@ Live for every installation that runs the roles `api` and `packages`. Subject: t
 stored-secret key ring, and through it the upstream credentials of every remote repository (R-ARCH-021), all of which a
 `packages` replica holds as an `api` replica does.
 
-The cut keeps the session store, the OIDC client secrets and the break-glass password out of `packages`, so a flaw reachable
-through a package protocol cannot forge or read a session or sign in as the break-glass administrator. It does not narrow what
+The cut keeps the session store, the OIDC client secrets and the local administrator's password out of `packages`, so a flaw reachable
+through a package protocol cannot forge or read a session or sign in as the local administrator. It does not narrow what
 the process reaches in PostgreSQL: every role connects with the same runtime login and the same grants
 ([ha-and-helm.md](ha-and-helm.md) R-HA-014), and every role builds the key ring (the area `keyring`), so a compromised
 `packages` replica reads the session table, the token hashes and the sealed upstream credentials as any other replica could.

@@ -134,14 +134,14 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 
 | Code | Title and meaning |
 |---|---|
-| `break_glass_restricted` | **Not allowed for the break-glass account.** The break-glass account can neither own nor create tokens nor approve command-line logins. |
+| `break_glass_restricted` | **Not allowed for the local administrator.** The local administrator can neither own nor create tokens nor approve command-line logins. |
 | `ci_token_restricted` | **CI token restricted.** A CI token cannot create or rotate tokens. |
 | `csrf_failed` | **CSRF check failed.** A cookie-authenticated request that changes state needs the X-CSRF-Token header of the session and a same-origin Origin or Sec-Fetch-Site. |
 | `deb_members_unreadable` | **Debian members unreadable.** The index of a virtual Debian repository is one for every caller, so reading it needs read without package restriction on every member. |
 | `derivation_exceeds_parent` | **Derivation exceeds the presenting token.** A token created with a token must not outlive or outrank it. |
 | `endpoint_read_only` | **Endpoint is read-only.** This endpoint serves content under exposure rules and takes no writes; deploy through the default endpoint. |
 | `forbidden` | **Forbidden.** The credential is valid but the operation is not permitted. |
-| `local_login_disabled` | **Local login disabled.** The break-glass account is disabled or has no password configured. |
+| `local_login_disabled` | **Local login disabled.** The local administrator is disabled or has no password configured. |
 | `malware_found` | **Malware found.** Quader's malware scan found a signature of ClamAV in the stored bytes, and no instance auditor released them. The problem names the signature and the date of the signature database; the response is never cached. |
 | `malware_not_checked` | **Not checked for malware.** Only checked artifacts can be downloaded here, and the malware scan could not check these bytes (too large, past a limit, encrypted, or the scans failed). An instance auditor can release them on the page Malware under Security audit. The response is never cached. |
 | `malware_weakening_refused` | **Malware setting cannot be weakened.** The write would switch the repository's setting malware.onlyChecked off. That needs the capability repositories:write-config or vulnerabilities:triage; a project Owner's manageRepositories does not carry it. |
@@ -219,7 +219,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `auto_join_member_conflict` | **Auto-join conflicts with a project membership.** A group that is a member of a project cannot be an auto-join group. |
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
-| `break_glass_immutable` | **Break-glass account is immutable.** The break-glass account cannot be deleted or renamed through the API; it is set in the Helm configuration. |
+| `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
 | `connection_unavailable` | **Connection unavailable.** The connection to the object store is failing on the replica that answered (its circuit is open, or the probe could not be written), so no test link was made. Try again when the connection works; the System page shows its state. |
 | `database_repository_invalid` | **Database repository invalid.** vulnerabilities.images.database.repository names a repository that does not exist, is not of the format oci, or is virtual; every run of vuln-sync-trivy-db fails until it names a local or remote OCI repository, and the database in use stays in force. |
@@ -405,7 +405,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 |---|---|
 | `address_blocked` | **Address blocked.** The address was blocked for sending too many refused requests; retry after the Retry-After. |
 | `auth_timeout` | **Authentication timeout.** Too many failed authentications came from this address; unverified credentials are refused until the Retry-After has passed. |
-| `break_glass_locked` | **Break-glass account locked.** Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it. |
+| `break_glass_locked` | **Local administrator locked.** Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it. |
 | `catalogue_budget_exhausted` | **Catalogue budget used up.** The upstream catalogue's requests of this repository or of this person within the last minute reached their bound, or the upstream rate limits Quader. Try again after the Retry-After period; an answer from the catalogue's cache costs nothing. |
 | `download_queue_full` | **Download queue full.** The repository's download queue holds as many waiting downloads as it may (proxy.downloads.max\_waiting\_per\_repository). Wait until rows finish, or cancel some. |
 | `rate_limited` | **Too many requests.** Retry after the period in the Retry-After header. |
@@ -493,7 +493,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 |---|---|
 | `authz_stale` | **Authorization state not confirmed.** The replica could not confirm that its grant index is current within the wait of R-AUTHZ-028; retry after the Retry-After period, the request can succeed on another replica. |
 | `bastion_disabled` | **Bastion disabled.** An administrator has disabled the Bastion's registration: the main installation answers none of its forwards, checks and catalogue reads until it is enabled again. It concerns the Bastion, not the caller, and the Bastion never passes it on. |
-| `break_glass_rotating` | **Break-glass password rotation in progress.** The break-glass password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period. |
+| `break_glass_rotating` | **The local administrator's password is being rotated.** The local administrator's password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period. |
 | `busy` | **Busy.** A Bastion's budget of concurrent requests behind it is used up; retry after the Retry-After. |
 | `content_unavailable` | **Content unavailable.** The stored object of the file is missing (503, retry: it can come back through a restore or a replication) or failed verification (500). |
 | `database_timeout` | **Database timeout.** A statement exceeded its time limit (statement\_timeout or lock\_timeout); retry after the Retry-After period. |

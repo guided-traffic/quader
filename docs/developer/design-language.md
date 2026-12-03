@@ -385,7 +385,7 @@ never asks which scheme is on.
 Computed on 2026-11-06 from the values in `main.scss` and `_tokens.scss` (WCAG 2 relative luminance; a translucent fill
 is composited over the surface beneath it in sRGB, as a browser paints it), for the same pairs `palette.spec.ts` holds.
 The browser tier's axe `color-contrast` confirmed the green palette of Q-UI-88 on 2026-11-01 (a local Quader process, the
-break-glass administrator, 108 checks: 28 routes with the manual's pages, the new-group dialog, the new-token form
+local administrator, 108 checks: 28 routes with the manual's pages, the new-group dialog, the new-token form
 unfocused, focused and invalid, a form field touched while empty, the help opened by "Documentation", and the list, detail and
 audit screens with data, light in English and dark in German; no violation and no "incomplete" result).
 

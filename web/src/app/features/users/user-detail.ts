@@ -150,7 +150,7 @@ export class UserDetail {
   });
   /** The break-glass account is never external (R-AUTH-044); every other user's flag is edited with `identities:write`. */
   protected readonly canEditExternal = this.canEdit;
-  protected readonly neverExternal = $localize`:@@user.external-system:The break-glass account is never external.`;
+  protected readonly neverExternal = $localize`:@@user.external-system:The local administrator is never external.`;
   /** The groups that mark the user external (R-AUTH-044), named under the box: they make the user external whatever it says. */
   protected readonly markedGroups = computed(() => {
     const u = this.user();

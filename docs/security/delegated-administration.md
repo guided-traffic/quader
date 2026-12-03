@@ -111,7 +111,7 @@ display name and the avatar so that the field shows a person's row. The bounds:
   avatar) and the path of its uploaded avatar; for a service account its project. Never the e-mail address, the status, the origin,
   a sign-in time or a membership: those stay with `identities:read` and `GET /api/v1/users`. The avatar's path names a picture that
   every authenticated caller may read anyway ([user-avatars.md](user-avatars.md)).
-- **What is never offered.** A disabled principal, the break-glass account and an auto-join group. Service accounts are the project's
+- **What is never offered.** A disabled principal, the local administrator and an auto-join group. Service accounts are the project's
   own, which the Owner lists anyway; the instance-wide ones only to a holder of `identities:read`, which lists them anyway.
 - **How much.** A prefix of 2 characters or more, compared as the start of the name or of one of its words and never as a pattern, at
   most 20 results per call, at most four statements per call, and the general rate limit of the `read` class (R-API-016).

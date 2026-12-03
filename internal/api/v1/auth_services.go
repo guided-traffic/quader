@@ -123,7 +123,7 @@ func failIdentity(w http.ResponseWriter, r *http.Request, err error) {
 func identityErr(err error) error {
 	switch {
 	case errors.Is(err, principal.ErrBreakGlass):
-		return errs.E(errs.Conflict, errs.CodeBreakGlassImmutable, "The break-glass account cannot be disabled or deleted; it is managed by configuration.")
+		return errs.E(errs.Conflict, errs.CodeBreakGlassImmutable, "The local administrator cannot be disabled or deleted; it is managed by configuration.")
 	case errors.Is(err, principal.ErrAdminBinding):
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The administrator role binding is not available on this replica.")
 	}

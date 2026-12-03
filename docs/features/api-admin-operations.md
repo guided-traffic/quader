@@ -104,7 +104,7 @@ Creates an internal user (the realm is always the internal one).
 Output (201): the user record of ADMAPI-005. Errors: 400 invalid input; 401; 403; 409 user
 exists. Privilege: administrator.
 
-Interactions: IAM-009. For Quader, INV-7 limits internal users to the break-glass administrator
+Interactions: IAM-009. For Quader, INV-7 limits internal users to the local administrator
 and service accounts; OIDC users are created just in time (AUTHN-005).
 
 UI: administration area, user management, users list and user dialog (IAM-001).

@@ -941,7 +941,7 @@ rule for the request figures).
   quota change between responses and tells clients not to expect the same fields on the next
   response, which covers a request that reaches a replica in fallback. The figures of
   [usage-and-limits.md](usage-and-limits.md) add their own members in `enforce` (R-LIM-020).
-- The one guessable credential, the break-glass password, is counted cluster-wide in PostgreSQL by
+- The one guessable credential, the local administrator's password, is counted cluster-wide in PostgreSQL by
   R-AUTH-038 in [identity-and-authentication.md](identity-and-authentication.md), because a lockout
   must survive a loss of Valkey's data. Administrators are not exempt by default; `exempt_admins` exempts the holders of the
   admin capability from these classes only, never from the figures of [usage-and-limits.md](usage-and-limits.md), where an
@@ -1354,7 +1354,7 @@ Priority: **MVP** · Covers: quader-only
 |---|---|---|---|---|
 | GET | `/api/v1/auth/whoami` | Principal and credential of the caller | authenticated | R-AUTH in [identity-and-authentication.md](identity-and-authentication.md) |
 | GET | `/api/v1/legal?locale=` | The imprint and the privacy notice as the locale shows them, `{html, lang}` or `null` per page (R-UI-225) | anonymous, always (R-AUTH-037) | R-UI-225 |
-| GET | `/api/v1/auth/login-options` | Providers, auto-redirect, break-glass visibility, `publicContent`; the sign-in screen renders only from it | anonymous | [identity-and-authentication.md](identity-and-authentication.md) |
+| GET | `/api/v1/auth/login-options` | Providers, auto-redirect, local administrator visibility, `publicContent`; the sign-in screen renders only from it | anonymous | [identity-and-authentication.md](identity-and-authentication.md) |
 | GET | `/api/v1/users/me` | Own user record | authenticated user | [identity-and-authentication.md](identity-and-authentication.md) |
 | GET | `/api/v1/users/me/sessions`, DELETE `/api/v1/users/me/sessions…` | Own sessions; end one or all | `self`, `x-quader-owner-rights` | R-AUTH-010 in [identity-and-authentication.md](identity-and-authentication.md) |
 | GET | `/api/v1/authz/me` | Effective capabilities, scope summary, principal set and the caller's project memberships with their roles (`projects`: `{key, role}`); drives navigation | authenticated | R-AUTHZ-022, R-AUTHZ-026 in [authorization.md](authorization.md) |
@@ -1365,7 +1365,7 @@ Priority: **MVP** · Covers: quader-only
 a profile resource is no repository right a scope can name. The operations that change, or expose beyond the
 user record, the caller's own account therefore declare `x-quader-owner-rights: required` and the shared
 authorization step refuses a token whose scope does not inherit the owner's rights (`scope.inherit` false) with
-`403 forbidden`, before the handler runs; a session, the break-glass session and a token with `inherit: true` pass
+`403 forbidden`, before the handler runs; a session, the local administrator session and a token with `inherit: true` pass
 (Q-API-214). The set is: `setAvatar`, `removeAvatar`, `updatePreferences`, `listOwnSessions`, `endOwnSession`,
 `endOwnSessions` and `revokeOwnTokens`. The reads `getCurrentUser`, `getPreferences`, `getWhoami` and `getAuthzMe`
 are not in it: they return what the credential itself is allowed to know about its principal, and the UI of a restricted
@@ -2253,7 +2253,7 @@ Q-STOR-166, Q-STOR-167.
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| PUT | `/api/v1/users/me/avatar` | Set the caller's avatar; the body is the image, `Content-Type` is `image/png`, `image/jpeg` or `image/webp`; answers the user record | authenticated; a user or the break-glass account |
+| PUT | `/api/v1/users/me/avatar` | Set the caller's avatar; the body is the image, `Content-Type` is `image/png`, `image/jpeg` or `image/webp`; answers the user record | authenticated; a user or the local administrator |
 | DELETE | `/api/v1/users/me/avatar` | Remove the caller's avatar; `204` also when there is none | as above |
 | DELETE | `/api/v1/users/{username}/avatar` | Remove another user's avatar (moderation); `204` also when there is none | `identities:write` (`admin`) |
 | GET | `/api/v1/avatars/{digest}` | The image, named by the lower-case hexadecimal SHA-256 of its bytes | authenticated |
@@ -2515,7 +2515,7 @@ callers, its minimum of 2 characters, its limit of 20 and the rate limit of its 
   username (split at every character that is no letter or digit) does; a group by its name or a word of it; a service account by
   its stored name, its name within the project, or a word of it. Ranked together: the name equal to `q`, then a name that starts with
   it, then a word that does; within a rank users, groups, service accounts; then by name.
-- **What is never offered.** A disabled principal, the break-glass account (an emergency sign-in, not a person to grant to), and an
+- **What is never offered.** A disabled principal, the local administrator (an emergency sign-in, not a person to grant to), and an
   auto-join group, which a project neither takes as a member nor names in a policy (R-AUTHZ-026, Q-AUTHZ-200).
 - **Service accounts** are the project's own, which its Owner lists anyway (`GET /api/v1/projects/{projectKey}/service-accounts`),
   and for a holder of `identities:read` also the instance-wide ones, which that capability lists anyway. Another project's accounts
@@ -3242,7 +3242,7 @@ username:
 | PATCH | `/api/v1/users/{username}/groups` | `{"add": [...], "remove": [...]}` on manual memberships | `admin`; recent authentication |
 | GET, DELETE | `/api/v1/users/{username}/sessions` | List or end a user's sessions | `admin` |
 | DELETE | `/api/v1/users/{username}/tokens` | Revoke all tokens of a user | `admin` |
-| POST | `/api/v1/users/{breakGlassName}/unlock` | Unlock the locked break-glass account | `admin` |
+| POST | `/api/v1/users/{breakGlassName}/unlock` | Unlock the locked local administrator | `admin` |
 | GET, POST | `/api/v1/groups` | List and create | `admin`; reads also `identities:read` |
 | GET, PATCH, DELETE | `/api/v1/groups/{name}` | Read, change (including rename), delete | as list; recent authentication for the change |
 | GET, PATCH | `/api/v1/groups/{name}/members` | Members with their sources; add and remove manual members | as list; recent authentication for the change |
@@ -3259,7 +3259,7 @@ A service account of a project is referenced as `sa:<projectKey>/<name>`, one of
 [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)).
 `/api/v1/service-accounts/{name}` never addresses an account of a project. System roles of users and groups are role
 bindings (R-API-033), not user fields. There are no user
-passwords (INV-7); the lockout of ADMAPI-012 exists only for the break-glass account (R-AUTH-038).
+passwords (INV-7); the lockout of ADMAPI-012 exists only for the local administrator (R-AUTH-038).
 
 Acceptance criteria:
 
@@ -3430,7 +3430,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 |---|---|---|
 | Token default and maximum lifetimes, expiry notices (ADMAPI-042, ADMAPI-047) | `GET`, `PATCH /api/v1/settings/auth`, bounded by YAML ceilings | R-AUTH-040 |
 | The installation's default visibility level, its restricted levels, whether `public` is available, what is `public` | `GET`, `PATCH /api/v1/settings/visibility`; the levels a caller may choose in `GET /api/v1/visibility-choices` | R-API-056, R-API-075, R-API-076, [authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037 |
-| Break-glass lockout (ADMAPI-050), client authentication switches including Basic (ADMAPI-055) | YAML; read-only in `GET /api/v1/settings/auth` | R-AUTH-038, R-AUTH-040 |
+| Local administrator lockout (ADMAPI-050), client authentication switches including Basic (ADMAPI-055) | YAML; read-only in `GET /api/v1/settings/auth` | R-AUTH-038, R-AUTH-040 |
 | Public base URL (ADMAPI-071) | YAML `server.base_url`; read-only in `GET /api/v1/system/info` | R-OPS-005 |
 | Hiding unauthorized resources | YAML `authz.hide_existence`, per-repository override | R-AUTHZ-017 |
 | Trash can, storage behavior | `GET`, `PUT /api/v1/settings/storage` | [storage.md](storage.md) |
@@ -4307,7 +4307,7 @@ The flow and its security properties are owned by
   the builds per locale, `/ui/…` on the development server (UI-A-49). With
   `autoRedirect` set, the page navigates at once unless the URL carries `?auto_sign_in=false`, or carries `ended=1` while
   `publicContent` is true, where the person chooses between signing in and continuing without (Q-UI-712). The
-  break-glass form appears when `localLogin` is true or the URL carries `?auto_sign_in=false`, and
+  local administrator form appears when `localLogin` is true or the URL carries `?auto_sign_in=false`, and
   posts to the local login endpoint of the owning page. The screen stands alone, without the shell,
   in one column: the form first, then the providers below "or sign in with" (Q-UI-125).
   A login notice is P2 ([operations-and-observability.md](operations-and-observability.md)).
@@ -5495,7 +5495,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-035, UI-036
 
 - List: username, display name, email, origin (identity provider, administrator-created, SCIM,
-  break-glass), status, the badge External (R-UI-056), last sign-in (relative, R-UI-103); the search by name or email in the
+  local administrator), status, the badge External (R-UI-056), last sign-in (relative, R-UI-103); the search by name or email in the
   list's head, the filters status, origin, group, administrator and external in its drawer (R-UI-100, R-UI-101); the user name
   column sorts (`sort=username`, `-username`).
 - An address with `emailVerified: false` carries the warning badge **Not verified** in the list and on the user page, its
@@ -5508,7 +5508,7 @@ Priority: **MVP** · Covers: UI-035, UI-036
   editable); system roles through role bindings (R-API-033) with the last-administrator guard; the
   user's tokens (a quiet section **Tokens** like the page's others, opened when the user holds a token and never closed by itself, [Q-UI-333](#q-ui-333--a-pages-sections-are-quiet-disclosures-tokens-too-open-while-there-is-a-token-the-profile-follows); **Revoke all
   tokens** a danger button in the page's section **Advanced**, last on the page) and sessions (list, end all); "Explain permissions" (P1); "Audit"
-  (audit log filtered on this actor). The break-glass account shows its lock state and "Unlock".
+  (audit log filtered on this actor). The local administrator shows its lock state and "Unlock".
 - The group claim on the user page ([Q-UI-610](#q-ui-610--the-user-pages-notice-of-a-missing-group-claim-says-since-when-and-what-the-policy-does)): while the record carries `groupClaimMissing`, the
   section **Groups** opens with a warning that names the provider, the reason in words, the date and time since which its
   sign-ins carry no usable group claim, and what the policy does at each of them: `clear` removes the memberships synchronized
@@ -5659,7 +5659,7 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
 - What the profile does not have (settles UI-053's open point on password changes): no unlock step,
   because the session already proves the login (R-AUTH-017 in
   [identity-and-authentication.md](identity-and-authentication.md)); no password section, because
-  users have no password in Quader (INV-7) and the break-glass password is changed by replacing its
+  users have no password in Quader (INV-7) and the local administrator's password is changed by replacing its
   Kubernetes Secret (R-AUTH-014); no editable email or display name, because both come from the
   identity provider at every login (R-AUTH-016 maps the catalog's "profile updatable" option to
   this). Nobody changes a password through Quader. An administrator's correction of email or
@@ -5724,13 +5724,13 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-043
 
 `/admin/settings/auth` (the sidebar's **Settings › Authentication**, Q-UI-326) renders `GET /api/v1/settings/auth`: token default
-and maximum lifetimes per token type, expiry notices, and the read-only status block (providers and discovery state, break-glass state, session
+and maximum lifetimes per token type, expiry notices, and the read-only status block (providers and discovery state, local administrator state, session
 timeouts, client switches including Basic, the command-line login poll binding mode, SCIM state).
 YAML-pinned and ceiling-bounded values show their source. Hiding unauthorized resources
 (`authz.hide_existence`) is shown read-only. Save sends `PATCH` with `If-Match`; recent
 authentication applies. The page is one column ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)):
 the token lifetimes are a section open from the start, the read-only status a section below it, which opens by itself while the
-break-glass account cannot sign in on the replica that answered (`passwordStatus` `not_configured`, `unusable` or `superseded`), as the
+local administrator cannot sign in on the replica that answered (`passwordStatus` `not_configured`, `unusable` or `superseded`), as the
 maintenance section does while the mode is on. Who is external is no setting of this
 page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056). Who may read without signing in is the visibility of the general settings
 (R-UI-053).
@@ -5751,7 +5751,7 @@ Acceptance criteria:
 ### R-UI-032 · Sign-in protection and public content
 Priority: **P1** · Covers: UI-038, UI-042
 
-- Break-glass lockout state and threshold (read-only, R-AUTH-038) with "Unlock".
+- Local administrator lockout state and threshold (read-only, R-AUTH-038) with "Unlock".
 - A summary of what anyone can read without signing in: the `publicObjects` of `GET /api/v1/settings/visibility` (R-API-056),
   linked to the general settings' Visibility section (R-UI-053).
 - Multi-factor authentication, password expiry and password rules belong to the identity provider
@@ -5759,7 +5759,7 @@ Priority: **P1** · Covers: UI-038, UI-042
 
 Acceptance criteria:
 
-- After the configured number of failed break-glass logins the account shows as locked, and
+- After the configured number of failed local administrator logins the account shows as locked, and
   "Unlock" unlocks it.
 
 ### R-UI-033 · General settings
@@ -6478,8 +6478,8 @@ A user is external through its own flag or a group that marks its members extern
   is "Sees only the projects it is a member of, what a policy grants it, and what is public. Internal projects and repositories stay
   hidden.", the same in **New user**; edited in place with its
   own **Save changes** ([Q-UI-232](#q-ui-232--the-external-flag-is-a-checkbox-in-place-on-the-user-page-and-a-badge-in-the-list)).
-  It is editable for a holder of `identities:write`; saving needs recent authentication; the break-glass account shows it
-  greyed out with "The break-glass account is never external." as its tooltip (R-UI-270, Q-UI-1654).
+  It is editable for a holder of `identities:write`; saving needs recent authentication; the local administrator shows it
+  greyed out with "The local administrator is never external." as its tooltip (R-UI-270, Q-UI-1654).
 - The users list shows a badge **External** next to the name of an external user and has the filter External (yes, no) in its
   filter drawer (`external=`).
 - **New user** has the same checkbox, unticked: nothing presets it (R-AUTH-044).
@@ -6934,7 +6934,7 @@ screens. The robot that a user without an image gets is R-UI-002. The developmen
 - **The new URL.** The answer of the upload is the user record; its `avatarUrl` replaces the image everywhere in the page. The
   shell keeps the signed-in user's `avatarUrl` (it reads `GET /api/v1/users/me` once per signed-in principal, because
   `whoami` does not carry it), so the top bar changes without a reload, and a removal puts the robot back. A principal
-  that is not a user or the break-glass account (a service account, a CI token) has no avatar and the shell does not ask. The
+  that is not a user or the local administrator (a service account, a CI token) has no avatar and the shell does not ask. The
   old URL is `404` after a replacement and is never requested again. The seed of the robot stays the principal's ID.
 - **Moderation.** On the administrator's user screen (R-UI-024) the **Attributes** show the user's avatar (48 px) and, for a
   holder of `identities:write` while an image is set, **Remove avatar**, which asks for a confirmation that names the user and then
@@ -12508,7 +12508,7 @@ zurückgeholt, ausgegraut und mit diesem Tooltip versehen. Ich weiß nicht wie d
   | **Settings › Signatures › Trust anchors**, an anchor of the Helm configuration ([Q-UI-1654](#q-ui-1654--the-last-places-of-r-ui-270-the-helm-configurations-trust-anchor-the-last-project-owner-and-the-boxes-that-said-why-they-are-off)) | its switch, **Remove** | "Set in signatures.anchors of the Helm configuration: change it there."; "Declared in signatures.anchors of the Helm configuration: remove it there." |
   | A project's **Members**, the last Owner, for an Owner (R-UI-005, Q-AUTHZ-217; an administrator keeps both) | the role, **Remove** | "A project keeps at least one Owner. Make another member an Owner first." |
   | A repository's **Malware scan** | the box | "The installation lets only checked artifacts be downloaded."; "Only an administrator or someone who triages vulnerabilities can switch this off." |
-  | A user's **External user**, the break-glass account | the box | "The break-glass account is never external." |
+  | A user's **External user**, the local administrator | the box | "The local administrator is never external." |
 
   A CI issuer of the Helm configuration keeps its fields as read-only fields (style guide) under the mark **Helm configuration** with its
   help, as a declared Bastion's (Q-UI-1629); an upstream registry's declared account shows its source and its Secret as facts. Read-only
@@ -13318,7 +13318,7 @@ whose owning page defers them. None has a requirement here.
 - **Rate limits across replicas.** The general limits count per caller across all replicas in
   Valkey (R-API-016), so adding replicas does not multiply a caller's budget. Valkey's content can
   raise or lower a budget but never grants access; a Valkey outage falls back to per-replica shares
-  (H-43, H-49 in [architecture.md](architecture.md)). The break-glass lockout stays in PostgreSQL.
+  (H-43, H-49 in [architecture.md](architecture.md)). The local administrator lockout stays in PostgreSQL.
 - **Backups through the API.** The API and UI only read backup runs from PostgreSQL. `web` replicas
   never hold the backup target's credentials, and no endpoint starts, deletes or restores a backup
   (R-API-050, Q-API-10), so neither a hijacked session nor a compromised `web` replica can read or
@@ -13453,7 +13453,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
   configured value instead of multiplying it, and the identity and CI pages use the same limiter,
   so one rule covers every class.
 - Credential guessing is still no argument either way: tokens are 256-bit random values, and the
-  break-glass lockout counts in PostgreSQL (R-AUTH-038) because it must survive a loss of Valkey's
+  local administrator lockout counts in PostgreSQL (R-AUTH-038) because it must survive a loss of Valkey's
   data.
 - The development agent revisits this if the limiter's round trip shows up in P-2
   ([architecture.md](architecture.md) R-ARCH-027): read classes would then check a local bucket
@@ -15339,7 +15339,7 @@ The request log (R-OPS-010) writes `principal`, `principal_type`, `principal_id`
 | (a) Move the log stage inside the authentication stage | The order of R-ARCH-005 changes | The record has the principal as a value | A request refused before the stage (421, 503 server busy, a panic) is not logged; the order is a contract |
 | (b) The authentication stage fills the holder (chosen) | `observability.RequestInfo` is the mutable holder the log stage put in the context before the request; `app.authenticate` calls `recordPrincipal` after a successful authentication, and the log stage reads the holder after the request | Nothing moves; the facts exist for every outcome, including a 401 after the stage | The composition root is the one place that knows both packages |
 
-**Choice:** (b). The values follow the log vocabulary of R-OPS-010: `principal_type` `breakglass` for the break-glass administrator (the kind is `break_glass`), `auth_method` `nuget_apikey` for the NuGet API key (the method is `api_key`), `token_id` only for a token credential. An anonymous caller and a request the stage refused keep the record's defaults (`anonymous`, `none`). `TestR_OPS_010_RequestLogRecordsThePrincipal` drives the chain order with the holder, and the E1.5 integration test finds the principal in the stream.
+**Choice:** (b). The values follow the log vocabulary of R-OPS-010: `principal_type` `breakglass` for the local administrator (the kind is `break_glass`), `auth_method` `nuget_apikey` for the NuGet API key (the method is `api_key`), `token_id` only for a token credential. An anonymous caller and a request the stage refused keep the record's defaults (`anonymous`, `none`). `TestR_OPS_010_RequestLogRecordsThePrincipal` drives the chain order with the holder, and the E1.5 integration test finds the principal in the stream.
 
 **Rationale:** a holder in the context is the idiom the record already uses for the handler, the address and the host. The development agent would revisit this if a second stage needs to publish facts, and would then give the holder a typed setter per stage.
 
@@ -15891,11 +15891,11 @@ R-AUTH-001 item 3 and ignores it on `/ui/`, so the principal of a `/ui/` request
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The redirect peeks at the session itself (chosen) | `Preference` reads `__Host-qdr_session`, resolves it with the read-only `Store.Peek` (the lookup, the freshness gate and the deadline check of `Validate`, without its writes and without filling the session cache, Q-AUTH-185), reads the stored locale of that user | Nothing else changes: the stage still ignores the cookie on `/ui/`; the same lookup and deadlines as everywhere else, so an ended or forged cookie names nobody; a redirect writes nothing: it does not extend the idle deadline, end an expired session or end the break-glass sessions of a disabled account | One session validation and one read of `user_preferences` per request for a locale-less UI path, which is a redirect, not a page |
+| (a) The redirect peeks at the session itself (chosen) | `Preference` reads `__Host-qdr_session`, resolves it with the read-only `Store.Peek` (the lookup, the freshness gate and the deadline check of `Validate`, without its writes and without filling the session cache, Q-AUTH-185), reads the stored locale of that user | Nothing else changes: the stage still ignores the cookie on `/ui/`; the same lookup and deadlines as everywhere else, so an ended or forged cookie names nobody; a redirect writes nothing: it does not extend the idle deadline, end an expired session or end the local administrator sessions of a disabled account | One session validation and one read of `user_preferences` per request for a locale-less UI path, which is a redirect, not a page |
 | (b) Let the stage accept the session cookie on `GET /ui/` | `sessionAllowed` returns true for the UI shell | The principal is there for any later UI code | An invalid cookie would answer `401 session_expired` for the UI shell, the dead-cookie lock-out of Q-AUTH-177 |
 | (c) Keep a `locale` cookie the UI sets | The redirect reads a plain cookie | No lookup | A second source of truth next to the preference, and a cookie that stays after the user changes the preference elsewhere |
 
-**Choice:** (a). `Validate` touches `last_seen_at`, ends expired sessions and ends break-glass sessions where the account is disabled, and a redirect to a page must do none of that, so `Peek` exists for it. The function is bounded by two seconds, which holds for the request that starts a shared lookup too (Q-AUTH-181); a failing session store or database, an unreadable row, a user without a
+**Choice:** (a). `Validate` touches `last_seen_at`, ends expired sessions and ends local administrator sessions where the account is disabled, and a redirect to a page must do none of that, so `Peek` exists for it. The function is bounded by two seconds, which holds for the request that starts a shared lookup too (Q-AUTH-181); a failing session store or database, an unreadable row, a user without a
 stored locale and a locale the build does not serve all fall back to `Accept-Language`. A replica without a session store (the
 shell profile) sets no preference function.
 
@@ -15911,7 +15911,7 @@ cache keyed by the session hash.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the ETag of `GET /api/v1/settings/auth` was the revision of the settings row, and `If-None-Match` was answered before the read-only
-status was computed. The status changes without the row (a lockout, a provider's discovery document, and now the state of the break-glass
+status was computed. The status changes without the row (a lockout, a provider's discovery document, and now the state of the local administrator
 password), so a client holding the tag was told `304` about a status that had moved.
 
 | Option | What it means | For | Against |
@@ -16696,13 +16696,13 @@ that waives it even when it is on.
 guard's redirect) does not decide the frame, the one that ends does. With anonymous access on, an anonymous visitor keeps
 the sidebar on every other screen, because there its entries work.
 
-The sign-in screen is one column of at most 25rem: the wordmark, the heading, the break-glass form when it is offered
+The sign-in screen is one column of at most 25rem: the wordmark, the heading, the local administrator form when it is offered
 (labels above the fields, a primary "Sign in" across the column), then the providers. Below the form a provider is a
 neutral button with its display name under a divider "or sign in with"; without the form each provider is a primary
 button "Sign in with <name>". "Continue without signing in" closes the column when anonymous access is on.
 
 `?auto_sign_in=false` replaces `?local=1` with the same meaning: no redirect to the single provider of `autoRedirect`, and
-the break-glass form shown whether or not `auth.break_glass.show_on_login_page` offers it. Only the value `false` waives
+the local administrator form shown whether or not `auth.break_glass.show_on_login_page` offers it. Only the value `false` waives
 the redirect. `?local=1` is not kept as a second name: the installations so far are the owner's, and two parameters for
 one switch would both have to be documented and tested. The automatic sign-in itself is `auth.login_page.auto_redirect`
 (R-AUTH-009), which the chart already passed through; `values.yaml` now shows it as
@@ -18081,7 +18081,7 @@ Context: [Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-
 | (b) Keep the lists as cards beside the moved fields | Mixed look on one page | Smaller change | A page with a column of fields and boxes under it |
 | (c) Show the endpoint's configuration as a collapsed section only | One section | Short | The base URL and the exposure mode, which a reader looks for first, would be hidden |
 
-**Choice:** (a). The user's attribute note stays: name and email come from the identity provider and are replaced at the next sign-in; the fields are read-only for a caller without `identities:write` and for the break-glass account. The endpoint's configuration comes from the configuration file and is read-only, as before. **Rationale:** the guide asks that a value that cannot change is a read-only field and that no key-value list holds what could be fields; a table or a list of rows is content and stays a table. The development agent would revisit the endpoint's split if the owner wants the whole configuration closed.
+**Choice:** (a). The user's attribute note stays: name and email come from the identity provider and are replaced at the next sign-in; the fields are read-only for a caller without `identities:write` and for the local administrator. The endpoint's configuration comes from the configuration file and is read-only, as before. **Rationale:** the guide asks that a value that cannot change is a read-only field and that no key-value list holds what could be fields; a table or a list of rows is content and stays a table. The development agent would revisit the endpoint's split if the owner wants the whole configuration closed.
 
 **Applied in the spec:** R-UI-024, R-UI-025, R-UI-026, R-EP-017. Code: `UserDetail`, `EndpointDetail`, `GroupDetail`, `PrincipalRoles`. Tests: the cases "R-UI-024 the user is one column" and "R-EP-017 the configuration is read-only fields in one column" in [users.spec.ts](../../web/src/app/features/users/users.spec.ts) and [endpoints.spec.ts](../../web/src/app/features/endpoints/endpoints.spec.ts).
 
@@ -18679,19 +18679,19 @@ an icon.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: rule 11 of the plan (owner, 2026-11-12): a UI change is rendered and looked at before it lands, as each kind of user of
-R-UI-067. The UI development profile ([web-ui.md](../developer/web-ui.md#local-ui-development)) had the break-glass account only:
-without an identity provider no other user can sign in, and the break-glass account cannot hold a token (`break_glass_restricted`)
+R-UI-067. The UI development profile ([web-ui.md](../developer/web-ui.md#local-ui-development)) had the local administrator only:
+without an identity provider no other user can sign in, and the local administrator cannot hold a token (`break_glass_restricted`)
 for the formats' upload routes.
 
 | Option | What happens | For | Against |
 |---|---|---|---|
-| (a) The dev server (`ng serve --configuration local`) in front of one Quader of the profile, a sign-in provider of the profile ([test/devidp](../../test/devidp/devidp.go)) that signs in `sam`, `priya` or `ada` without a password, a seed through the management API as the break-glass account and through the formats' routes with the power user's token (chosen) | The renders show the working tree as it is, in seconds after a change; the users are real users of Quader with real grants | No build of the embedded bundle (minutes) per change; the same login as an installation's (code flow, PKCE, the user created at the first sign-in) | English only and no CSP, the dev server's differences that web-ui.md lists |
+| (a) The dev server (`ng serve --configuration local`) in front of one Quader of the profile, a sign-in provider of the profile ([test/devidp](../../test/devidp/devidp.go)) that signs in `sam`, `priya` or `ada` without a password, a seed through the management API as the local administrator and through the formats' routes with the power user's token (chosen) | The renders show the working tree as it is, in seconds after a change; the users are real users of Quader with real grants | No build of the embedded bundle (minutes) per change; the same login as an installation's (code flow, PKCE, the user created at the first sign-in) | English only and no CSP, the dev server's differences that web-ui.md lists |
 | (b) The embedded build (`make web`) served by Quader | The installation's bundle | CSP and both locales | A localized production build and a rebuild of Quader for every look |
 | (c) Sessions written into the database for each user | No provider | Fast | Bypasses the login and ties the tool to the schema |
 | (d) The browser sends a token instead of the session | No provider | Simple | The UI decides what to show by the session (`whoami`, recent sign-in), so the screens would not be the user's |
 
 **Choice:** (a). The provider listens on `127.0.0.1:19090` only, starts and stops with `make ui-dev-backend`, and is in the
-profile's `quader.yaml` as the provider `ui-dev`; the sign-in screen of the profile offers it beside the break-glass form
+profile's `quader.yaml` as the provider `ui-dev`; the sign-in screen of the profile offers it beside the local administrator form
 (`auth.login_page.auto_redirect: false`). The profile's outbound configuration trusts its CA and allows the loopback addresses.
 The scheme is the browser's (`prefers-color-scheme`), which the app follows when no theme is stored, the way the theme button's
 "Follow the system" does; the seed clears a stored theme of the three users.
@@ -21757,7 +21757,7 @@ username may be `s.wagner`. A project policy names the project's service account
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Extend the lookup: a user's display name, ID and avatar path; words of the display name and of the names match; the project's own service accounts, the instance-wide ones for `identities:read`; no disabled principal, no break-glass account, no auto-join group (chosen) | Same callers, minimum, limit and rate limit | The row the owner asked for from the read an Owner already has; the accounts the Owner already lists; nothing offered that the write would refuse | Display names become readable by prefix to every Owner (H-392, widened) |
+| (a) Extend the lookup: a user's display name, ID and avatar path; words of the display name and of the names match; the project's own service accounts, the instance-wide ones for `identities:read`; no disabled principal, no local administrator, no auto-join group (chosen) | Same callers, minimum, limit and rate limit | The row the owner asked for from the read an Owner already has; the accounts the Owner already lists; nothing offered that the write would refuse | Display names become readable by prefix to every Owner (H-392, widened) |
 | (b) Keep kind and name only | As before | No widening | A row of usernames, not the owner's row; no service account |
 | (c) An open search for every internal user | GitLab's model | Every member could suggest | A new enumeration surface; withdrawn |
 
@@ -23721,7 +23721,7 @@ signing in, which an immediate redirect would never show.
 | (b) `ended=1` always waives it | The notice everywhere | The person always reads why | One click more on every installation with one provider and nothing public, for nothing to choose |
 | (c) It never waives it | As before | No special case | The choice of the owner's option is never offered on an installation with `autoRedirect` |
 
-**Choice:** (a). The break-glass form does not appear for `ended=1`; that stays `?auto_sign_in=false` (Q-UI-125).
+**Choice:** (a). The local administrator form does not appear for `ended=1`; that stays `?auto_sign_in=false` (Q-UI-125).
 **Rationale:** the notice exists to support a choice; where the operator removed the choice, the shortest way back in is the right
 one. The development agent would revisit this if people on such installations report not knowing why they passed the provider.
 
@@ -30293,7 +30293,7 @@ owner's "der OIDC Login ebenso".
 
 **Choice:** (a). The server renders no page of the sign-in path that loads: the provider's return is a redirect to the app, the failure
 page (`internal/api/login/page.go`) is final. The click on a provider shows "You are being redirected to sign in at <provider>." with the page's spinner until
-the page unloads (owner, 2026-11-30, R-UI-217); the break-glass form's **Sign in** is a busy button; the sign-out says "Signing out." with the spinner in the top bar.
+the page unloads (owner, 2026-11-30, R-UI-217); the local administrator form's **Sign in** is a busy button; the sign-out says "Signing out." with the spinner in the top bar.
 **Applied in the spec:** R-UI-217. Code: [index.html](../../web/src/index.html), [app.html](../../web/src/app/app.html),
 [login.ts](../../web/src/app/features/login/login.ts), [session-store.ts](../../web/src/app/core/session-store.ts).
 ### Q-UI-1240 · The panel of a version's commands is a tab per client and Set up client at the row's end
@@ -33063,7 +33063,7 @@ it was cut to the bubble's 200 characters. The texts:
 | Settings › **Authentication** · `auth-settings.new-users-external-note` | a paragraph under the checkbox | the box's help |
 | Settings › **Authentication** · `auth-settings.tokens-note` | the hint of **Token lifetimes**, two sentences | the input's format alone, "In days; fractions are allowed, at least 60 seconds." (R-UI-267 keeps a format visible); the ceiling's sentence goes, as every field's hint names its ceiling from the Helm configuration |
 | Settings › **Authentication** · `auth-settings.break-glass-no-password` | named `auth.break_glass.password_file`, a key of the configuration file | names `secrets.breakGlass` of the Helm configuration (R-UI-268): the chart sets the file from that Secret |
-| Users › a user, **New user** · `user.external-note`, `user-create.external-note` | a paragraph under the checkbox | the box's help; "The break-glass account is never external." stayed: why the box is off (since Q-UI-1654 the box's tooltip) |
+| Users › a user, **New user** · `user.external-note`, `user-create.external-note` | a paragraph under the checkbox | the box's help; "The local administrator is never external." stayed: why the box is off (since Q-UI-1654 the box's tooltip) |
 | A repository's **Malware scan** · `repo.malware.what`, `repo.malware.virtual` | lines under the box | the box's help; `repo.malware.installation-on` and `repo.malware.locked` stayed: why the box is off (since Q-UI-1654 the box's tooltip) |
 | A repository's **Download links** · `repo.links.virtual` | a line under the box | the box's help, and after a reader's state sentence; `repo.links.not-applicable`, `installation-on` and `installation-off` stay: whether the choice acts now |
 | A repository's **Signatures** · `repo.gate.what`, `repo.gate.virtual` | lines under the box | the box's help; `repo.gate.locked` and `repo.gate.fetch-off` stay |
@@ -34444,13 +34444,13 @@ is off, where the box could carry the reason.
 | A trust anchor of the Helm configuration | Its switch and **Remove** stay, unavailable (`<quader-switch [unavailable]>` puts the directive on its button) | The server refuses both (`anchor_managed`); the key that sets it is the reason, as at the other places |
 | The last Owner of a project, for an Owner | Its role's select and **Remove** unavailable with the sentence the refusal had (the directive holds a select: no opening, no key that changes the choice) | A self-lockout guard is shown before the API refuses it (R-UI-005); an administrator may leave a project without an Owner (Q-AUTHZ-217) and keeps both; the notice above the list stays for a refusal the list did not foresee (another Owner removed at the same moment) |
 | A repository's **Malware scan**, held on by the installation or not the caller's to loosen | The box carries the reason (`<quader-checkbox [unavailable]>`), the line goes | One box, one reason |
-| A user's **External user**, the break-glass account | The box carries the reason, the line goes | One box, one reason |
+| A user's **External user**, the local administrator | The box carries the reason, the line goes | One box, one reason |
 | A repository's **Signatures**, the gate an Owner may not loosen (`repo.gate.locked`) | The line stays | The lock holds three kinds of control: the box, **Any trust anchor of this repository** and each stored anchor's box; one line says it once, on the box alone the others would be greyed out without a reason |
 | A repository's **Download links** (`repo.links.not-applicable`, `installation-on`, `installation-off`) | The lines stay | They say whether the choice acts now; the box acts |
 | A repository's **Signatures**, `repo.gate.fetch-off` | The line stays | A warning of a consequence, not a reason the box is off |
 
 A reader without the right to change sees a box that cannot change as before (disabled, no reason), except where the reason is a fact of
-the thing itself (the installation's malware setting, the break-glass account), which every reader may read. The checkbox's unavailable
+the thing itself (the installation's malware setting, the local administrator), which every reader may read. The checkbox's unavailable
 look is the disabled colour as its fill and the box faded (`_controls.scss`): the browser draws a native box. **Applied in the spec:**
 R-UI-270's table, [signatures.md](signatures.md) R-SIG-036. Code: [switch.ts](../../web/src/app/shared/ui/switch.ts),
 [checkbox.ts](../../web/src/app/shared/ui/checkbox.ts), [unavailable.ts](../../web/src/app/shared/ui/unavailable.ts),
@@ -35326,7 +35326,7 @@ counters and lift every budget, or raise them and refuse a caller with `429`, an
 
 What makes it real: a client that wants more throughput than its budget, for example to scrape
 package metadata, and that can time its traffic to a Valkey outage or failover. It does not weaken
-credential guessing: tokens are 256-bit random values, and the break-glass lockout counts failures
+credential guessing: tokens are 256-bit random values, and the local administrator lockout counts failures
 in PostgreSQL (R-AUTH-038), which survives a loss of Valkey's data. Per-replica in-flight limits (`server.max_in_flight`) still protect each replica in
 every case.
 

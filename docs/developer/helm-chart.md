@@ -1247,12 +1247,12 @@ Security notes on the login secrets:
 - Both secrets are mounted as a directory of the Secret, read-only, without `subPath`, `defaultMode: 0440`, and only into `api`
   pods (the main Deployment, its pools and its endpoint pools): `packages`, `worker`, the migration Job and the backup pods never get them. A rotated Secret
   reaches the pods through the kubelet, Quader notices the new file within `auth.break_glass.check_interval` and ends the
-  break-glass sessions; a pod with the old file refuses the local login until it has the new one (Q-AUTH-610).
+  local administrator sessions; a pod with the old file refuses the local login until it has the new one (Q-AUTH-610).
 - `config.auth.break_glass.password_file` and `config.auth.oidc.providers.<id>.client_secret_file` are chart-managed
   for a provider named in `secrets.oidc`; setting them inside `config` fails the render. `client_secret_env` stays free for
   installations that read the secret from the environment.
 
-**First sign-in with the break-glass account.** Create the Secret before the install; the internal-secrets-operator
+**First sign-in with the local administrator.** Create the Secret before the install; the internal-secrets-operator
 generates and, with `iso.gtrfc.com/rotate`, rotates the password (a rotation opens the 2-minute hold above):
 
 ```shell

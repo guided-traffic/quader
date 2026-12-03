@@ -655,7 +655,7 @@ func (q *Queries) InsertBreakGlassPrincipal(ctx context.Context, arg InsertBreak
 
 const insertBreakGlassUser = `-- name: InsertBreakGlassUser :exec
 INSERT INTO app_user (principal_id, origin, is_break_glass, display_name)
-VALUES ($1::text::uuid, 'system', true, 'Break-glass administrator')
+VALUES ($1::text::uuid, 'system', true, 'Local administrator')
 ON CONFLICT DO NOTHING
 `
 

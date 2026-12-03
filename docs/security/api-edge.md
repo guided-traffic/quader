@@ -26,7 +26,7 @@ package classes only `api_package_write` is left, for the unsafe methods of a pr
 
 An attacker who can write to Valkey can reset or fill counters, which lets requests through or locks callers out of the API.
 It cannot read a credential from them and it cannot change what a caller may do: the effect is availability and abuse budget
-only. The break-glass lockout stays in PostgreSQL for that reason (R-AUTH-038).
+only. The local administrator lockout stays in PostgreSQL for that reason (R-AUTH-038).
 
 ## Replica load protection
 
@@ -110,7 +110,7 @@ only general limits; a route that needs its own bound registers its own limiter 
 Live whenever Valkey fails over or is written by someone other than Quader. A failover that loses recent counters admits at
 most one extra window of requests per bucket (R-ARCH-034). A party with write access to Valkey (its ACL user, the node, the
 network path if Valkey TLS is off) can reset any counter or fill one. The limiter is a fairness and abuse control, not a
-credential guard; the break-glass lockout is in PostgreSQL.
+credential guard; the local administrator lockout is in PostgreSQL.
 
 ### H-113 · The fallback share is approximate
 

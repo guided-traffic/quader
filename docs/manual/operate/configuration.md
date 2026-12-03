@@ -76,7 +76,7 @@ files changes. Files that hold credentials and certificates are read again while
 | The key ring (`secrets.encryption`) | At the next start |
 | Listener certificates and client CAs | Within `reload_interval` once the kubelet updated the mount ([TLS and certificates](tls-and-certificates.md#rotate-a-listener-certificate)) |
 | PostgreSQL, Valkey and object-store credentials and CA files, the OIDC client secret, the metrics token | At the next connection or use |
-| The break-glass password | Within `auth.break_glass.check_interval`; its sessions end |
+| The local administrator's password | Within `auth.break_glass.check_interval`; its sessions end |
 | A setting of **Admin area › Settings** | On every replica within `auth.revocation_bound` |
 
 ## Settings in the UI versus the configuration file
@@ -84,7 +84,7 @@ files changes. Files that hold credentials and certificates are read again while
 **Admin area › Settings › Authentication** holds settings stored in PostgreSQL, bounded by the file: a token lifetime saved there may
 not exceed `auth.tokens.pat.max_ttl` or `auth.tokens.sat.max_ttl`, and until one is saved the file's value applies
 ([Tokens](../administer/tokens.md)). Its read-only section **Status** shows what only the Helm configuration changes: the identity providers, the
-break-glass account, sessions and clients.
+local administrator, sessions and clients.
 
 ![Admin area, Settings, Authentication: the runtime settings and the read-only status that comes from the Helm configuration](../shots/auth-settings.light.png)
 

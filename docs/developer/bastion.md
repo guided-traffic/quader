@@ -1563,7 +1563,7 @@ beside it.
   contents, the Ansible docs tree, every entry with documentation and every file of it, the set-up snippets of every client of the
   format for that version), per package (package, the whole versions list), per repository (the set-up snippets of every client), the
   generic files (each folder's listing and each file's description and snippets), the signature objects, and the index of public
-  packages in pages of 100. The vulnerabilities document was read as the break-glass account, since the anonymous caller gets `401` until
+  packages in pages of 100. The vulnerabilities document was read as the local administrator, since the anonymous caller gets `401` until
   P3; every generated finding is open, so its bytes are those P3 will answer the anonymous caller for the generated set.
 - **The machine:** an Apple M1 Ultra with 20 cores shared with other builders: load average 32 to 56 during the passes (measured with
   `uptime`). The times below are slow by that load; their spread is given.
@@ -1672,7 +1672,7 @@ no scanner, so its change at a rescan is not measured.
 ### The builder's time (measured)
 
 Every document read through HTTPS on the loopback, one request at a time, as the anonymous caller (the vulnerabilities as the
-break-glass account). A builder in the process (P6) skips TLS, the edge chain, the limits and the request log, so these are upper
+local administrator). A builder in the process (P6) skips TLS, the edge chain, the limits and the request log, so these are upper
 bounds for one worker.
 
 | Pass | Documents | Sum of request times | Mean per document | Load average |

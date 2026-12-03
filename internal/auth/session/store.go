@@ -251,7 +251,7 @@ func (s *Store) Validate(ctx context.Context, cookie string) (Info, error) {
 		// R-AUTH-014: a replica that runs with the account disabled ends every
 		// break-glass session presented to it, whichever replica opened it.
 		if err := s.EndBreakGlass(ctx, EndRevoked, audit.Actor{Kind: "system"}); err != nil {
-			s.log.Warn("ending the break-glass sessions of a disabled account failed", "error", err)
+			s.log.Warn("ending the sessions of a disabled local administrator failed", "error", err)
 		}
 		return Info{}, ErrInvalid
 	}

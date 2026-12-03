@@ -2350,7 +2350,7 @@ on the repository's page, by the client's own publish (the owner, 2026-11-25: "d
 - **Refusals.** A publish refused before the archive was read answers in the Galaxy error shape; the dialog reads its first error as the problem
   of the management API's code (`version_exists` is `ansible_version_exists`) and keeps every other fact of the answer. A remote repository, a
   virtual repository without a deployment target and a repository of another format issue no token (`405 not_applicable`, or the decision
-  point's `403` for a virtual repository without a target); the break-glass account holds no token.
+  point's `403` for a virtual repository without a target); the local administrator holds no token.
 - **An installation with split roles** (the chart: the management API on `api`, the protocols on `packages`): step 1 and step 3 reach `api`,
   step 2 reaches `packages` through the edge's path rules, all on the origin of the page. A single replica of the role `web` or `all` serves
   the three. The UI of an endpoint whose surface holds no `packages` family has no publish route on its origin

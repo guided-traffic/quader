@@ -433,10 +433,10 @@ long reader).
 | `user_identity` | The (issuer, subject) link of an OIDC user; a NULL `subject` is a pending link | `user_id` (to `app_user`), `provider_id`, `issuer`, `subject`, `UNIQUE (issuer, subject)`, `UNIQUE (user_id, provider_id)` | data |
 | `ui_session` | Server-side UI sessions with the SHA-256 of the cookie secret and of the CSRF value | `id`, `secret_sha256`, `principal_id` (kind `user`), `authenticated_at`, `last_seen_at`, `idle_timeout`, `absolute_expires_at`, `ended_at`, `end_reason` | transient |
 | `cli_login` | Command-line logins (R-AUTH-034, R-AUTH-036; P1, created with the login state, Q-AUTH-17) | `id`, `public_id_sha256`, `poll_secret_sha256`, `status`, `decided_by`, `expires_at` | transient |
-| `auth_lockout` | The break-glass lockout, the only limiter counted in PostgreSQL (R-AUTH-038); one row `account_key = 'break-glass'` | `failures`, `window_started_at`, `locked_until` | data |
-| `break_glass_password` (00178) | The break-glass passwords the replicas mounted, as HMAC-SHA-256 under the sealed key of `break_glass_fingerprint_key`; the highest `generation` is the newest; `ui_session.break_glass_generation` names a session's (Q-AUTH-610) | `generation`, `fingerprint` (unique), `first_seen_at` | data |
+| `auth_lockout` | The local administrator lockout, the only limiter counted in PostgreSQL (R-AUTH-038); one row `account_key = 'break-glass'` | `failures`, `window_started_at`, `locked_until` | data |
+| `break_glass_password` (00178) | The local administrator's passwords the replicas mounted, as HMAC-SHA-256 under the sealed key of `break_glass_fingerprint_key`; the highest `generation` is the newest; `ui_session.break_glass_generation` names a session's (Q-AUTH-610) | `generation`, `fingerprint` (unique), `first_seen_at` | data |
 
-Provider configuration, the break-glass password and the other limiters (credential failures, flow starts, wrong
+Provider configuration, the local administrator's password and the other limiters (credential failures, flow starts, wrong
 device codes) have no table: the first two are YAML and mounted files (R-AUTH-004, R-AUTH-014), the limiters are
 counters in Valkey with per-replica fallback buckets (R-AUTH-038, Q-AUTH-11).
 
@@ -485,7 +485,7 @@ its own. `lower()`, `ILIKE` and the text search parser fold only ASCII letters u
 | `authz_role_binding` | A system role bound to a user, group or service account (R-AUTHZ-022) | `(role, principal_id)`, `granted_by`, `source`, `declared_name` (the name `authz.role_bindings` declared, set exactly for `source = 'configuration'`; R-AUTHZ-010, 00169) | data |
 
 There is no epoch table: the authorization epoch is the `authz` row of `cluster_epoch`. The role `admin` of the
-break-glass account has no row (R-AUTH-014).
+local administrator has no row (R-AUTH-014).
 
 ### 00012 · Endpoint exposure (WP1.9)
 

@@ -1,18 +1,18 @@
 # Sign-in and identities
 
-Connect an OpenID Connect provider, turn its claims into users and groups, keep a break-glass administrator, and manage users, groups and service accounts.
+Connect an OpenID Connect provider, turn its claims into users and groups, keep a local administrator, and manage users, groups and service accounts.
 
 ![A user's page in the admin area: name and e-mail from the identity provider, External user, its ID and origin, then its sections](../shots/admin-user.light.png)
 
 ## Where the settings live
 
 People sign in through an OpenID Connect provider such as Keycloak, Dex or GitLab; machines use service-account tokens; one local
-break-glass account covers recovery.
+local administrator covers recovery.
 
 | What | Where | Applies |
 |---|---|---|
 | Providers, claims, group synchronization | `auth.oidc` | When a replica starts; a client secret file when it changes |
-| Sessions, sign-in page, break-glass account | `auth.sessions`, `auth.login_page`, `auth.break_glass` | When a replica starts |
+| Sessions, sign-in page, local administrator | `auth.sessions`, `auth.login_page`, `auth.break_glass` | When a replica starts |
 | Default and restricted visibility levels | **Admin area › Settings › General** | For every level set from then on |
 | Token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
 | Users, groups, service accounts | **Admin area › Identity** | Within seconds, on every replica |
@@ -142,7 +142,7 @@ config:
 - A missing group is created empty; a missing user or service account fails the Job.
 - Declare a user after that person signed in; it keeps the name when the provider renames it (reason `declared`).
 - **System roles** shows these bindings as **Helm configuration**, without **Unbind**; a removed entry is unbound at the next upgrade,
-  never the last administrator while break-glass is disabled.
+  never the last administrator while the local administrator is disabled.
 - Whoever changes the group at the provider decides who administers Quader.
 
 ## Sessions
@@ -152,20 +152,20 @@ credentials and other sensitive changes need a sign-in within `recent_auth_windo
 entered. An ended session holds on all replicas within `auth.revocation_bound` (2 seconds). A provider removed from
 `auth.oidc.providers` loses its sessions at once and its synchronized memberships at the upgrade's `quader migrate`.
 
-## The break-glass administrator
+## The local administrator
 
-The one local account (`admin` by default) holds the `admin` role for setup and provider outages.
+The local administrator (`admin` by default) is an administrator who does not sign in through OIDC, for setup and provider outages.
 
 1. Put a password of 20 characters or more, or an Argon2id hash, in a Kubernetes Secret and name it in `secrets.breakGlass.existingSecret`;
    without it the account is disabled.
 2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
 3. Remove the Secret once a provider administrator signs in.
 
-- Five failed attempts in 15 minutes lock it for 15 minutes from any address; **Unlock** (user page) or
-  `quader admin break-glass unlock` ends that. Keep it disabled outside recovery.
+- Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (user page) or
+  `quader admin break-glass unlock` ends that.
 - Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`).
-- A rotation ends its sessions, and a replaced password never works again. **Authentication settings** says why the answering replica
-  refuses: no file, an unusable file, or an old file the rotated Secret has not reached yet.
+- A rotation ends its sessions, and a replaced password never works again. **Authentication settings** says why a replica
+  refuses: no file, an unusable one, or one the rotated Secret has not reached.
 
 ## Public content and requests without a credential
 
@@ -191,7 +191,7 @@ is in a group with **Members are external**. Tick it on the provider's partners 
 | **Groups** | **New group**; **Add a member** from a search. A group with **Every user joins this group automatically** holds no role and joins no project |
 | **Service accounts** | Accounts of no project, `sa:<name>`, with their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)); project accounts are their Owners' ([Projects](projects.md#policies-and-service-accounts-of-a-project)) |
 
-Nobody disables or deletes themself, nor the last administrator while the break-glass account is disabled (`last_admin`). A group a
+Nobody disables or deletes themself, nor the last administrator while the local administrator is disabled (`last_admin`). A group a
 restore marks **detached** is no longer filled by the provider until **Attach to group synchronization again**.
 
 For recovery, `quader admin` works on the database: `break-glass unlock`, `sessions end`, `service-account create`, `user disable`.

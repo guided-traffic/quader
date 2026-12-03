@@ -101,7 +101,7 @@ and every role the chart deploys runs as a Deployment of its own (the task areas
 and [ADR-155](../decisions.md#adr-155--three-roles-api-packages-and-worker-variants-are-pools), owner, 2026-11-04;
 built in phase 6a). Roles:
 - `api`: the route families `ui`, `api` and `ci_exchange` ([endpoints.md](endpoints.md) R-EP-005): the UI, the
-  management API, the sign-in with its sessions, the OIDC client secrets and the break-glass account, the CI token
+  management API, the sign-in with its sessions, the OIDC client secrets and the local administrator, the CI token
   exchange;
 - `packages`: the route families `packages` and `files`: the package protocols and the raw file transfer, with tokens
   only and no session evaluation, and the cache fills of client misses;
@@ -223,7 +223,7 @@ its root to one repository, for clients that cannot use a path (R-EP-006, Q-EP-6
 (authorization code flow with PKCE; e.g. Keycloak, Microsoft Entra ID, GitLab, Dex). Quader is a
 relying party and stores no user passwords. Users are created just in time from ID-token claims;
 group membership comes from a configurable claim and maps to Quader groups. One local
-break-glass administrator exists for bootstrap and recovery; its credential comes from a
+local administrator exists for bootstrap and recovery; its credential comes from a
 Kubernetes Secret and it can be disabled.
 
 **INV-8 · Tokens.** Quader issues its own credentials and never accepts an identity provider's

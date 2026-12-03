@@ -120,7 +120,7 @@ through the dev server works only against a Quader whose base URL is `https://lo
 |---|---|---|
 | PostgreSQL, Valkey (standalone), SeaweedFS | containers `quader-ui-dev-*`, volumes `quader-ui-dev_*` (instance n: `quader-ui-dev<n>-*`, [Instances](#instances-one-per-builder)); images `INTEGRATION_POSTGRES_IMAGE`, `VALKEY_91_IMAGE`, `SEAWEEDFS_IMAGE` of [tools/versions.env](../../tools/versions.env) | [compose.yaml](../../deploy/ui-dev/compose.yaml), [up.sh](../../deploy/ui-dev/up.sh) |
 | Certificates: a CA of its own, one certificate per service with the SANs `localhost` and `127.0.0.1` | `.dev/ui-dev/certs` | [test/integration/certs.sh](../../test/integration/certs.sh), called by `up.sh` |
-| Secret files, the key ring (`dev`), the break-glass password | `.dev/ui-dev/secrets`, written once | `up.sh` |
+| Secret files, the key ring (`dev`), the local administrator's password | `.dev/ui-dev/secrets`, written once | `up.sh` |
 | Quader's configuration | `.dev/ui-dev/quader.yaml`, rewritten from the paths of the state directory by every `up.sh` and every `serve.sh`, so a change of the profile's configuration reaches an existing `.dev/ui-dev` at the next `make ui-dev-backend`; it creates no certificate, secret or container, and fails naming the file when one `up.sh` writes is missing | [config.sh](../../deploy/ui-dev/config.sh), run by `up.sh` and `serve.sh` |
 | Quader binary | `.dev/ui-dev/bin/quader` | [serve.sh](../../deploy/ui-dev/serve.sh) |
 | The Docker Hub account of `upstream/docker-hub`, when the main checkout's `.dev/credentials/upstream-registries.env` holds one ([below](#the-docker-hub-account)) | `.dev/ui-dev/upstream-accounts/docker-hub/username` and `password` (`0600`), and their paths in `quader.yaml` | [upstream-accounts.sh](../../deploy/dev/upstream-accounts.sh), run by `up.sh` and `serve.sh`; `config.sh` declares the account |
@@ -135,7 +135,7 @@ through the dev server works only against a Quader whose base URL is `https://lo
   here and check German with `make web` and the embedded build.
 - No Content Security Policy. The dev server sends `index.html` without Quader's CSP header and leaves the nonce
   placeholder in place, so a CSP or Trusted Types violation shows only in the embedded build.
-- Break-glass sessions last 8 h idle and 24 h absolute instead of 15 min and 1 h, and sessions through the provider the same
+- Local administrator sessions last 8 h idle and 24 h absolute instead of 15 min and 1 h, and sessions through the provider the same
   instead of 1 h and 12 h, so the session-expiry dialogs do not appear during a normal working session, and the session
   `make ui-renders` signs the auditor in with at its start still holds when the auditor's screens come last, more than an
   hour later. The only OpenID provider is the profile's own, which asks for no
@@ -468,7 +468,7 @@ running and stops only what it started: Quader with the sign-in provider (`serve
 [web/e2e/playwright.renders.config.ts](../../web/e2e/playwright.renders.config.ts):
 
 1. **The seed** ([renders/seed.ts](../../web/e2e/renders/seed.ts), [setup.ts](../../web/e2e/renders/setup.ts)), idempotent, through
-   the public API. As the break-glass account: the projects `web-frontend`, `platform`, the empty `sandbox` and `customer-portal-release-delivery` (a long key and a long name); repositories of every
+   the public API. As the local administrator: the projects `web-frontend`, `platform`, the empty `sandbox` and `customer-portal-release-delivery` (a long key and a long name); repositories of every
    format and class with short and long keys, some with a description, an empty one (`scratch`); the address of
    `platform/collections`, `https://localhost:4200/api/ansible/platform/collections/` (56 characters), is as long as an
    installation's with a real host name (`https://quader.k8s-main.wds18.net/api/ansible/test/galaxy/`, 57), and the long keys give
@@ -548,7 +548,7 @@ running and stops only what it started: Quader with the sign-in provider (`serve
    | `auditor` | `noor` | the system role `auditor`; member of no project; the security dashboard's screens (`security…`), the auditor's read of the admin area's malware settings, the usage and the limits. Its cases ran from 2026-11-20 on: before, the run's configuration had no project for the kind, and they were skipped without a word |
    | `anonymous` | nobody | the sign-in and signed-out screens |
 
-   The break-glass account itself is not rendered: it signs in only through the local form and seeds the data.
+   The local administrator itself is not rendered: it signs in only through the local form and seeds the data.
 3. **The screens** ([renders/screens.ts](../../web/e2e/renders/screens.ts)): every route of the app with the seed's parameters,
    each with the kinds of user that reach it. For each width the screen is loaded, then every tab of it (`role=tab` inside
    `main`) is opened in turn; each view is taken light and dark (`prefers-color-scheme`, which the app follows while no theme is
@@ -906,7 +906,7 @@ instance its checkout claims. What one start does:
 1. builds the Bastion's application alone (`node scripts/build-embed.mjs bastion-gui`, about 7 s, with the bundle check of R-UI-228) into
    `internal/bastion/gui/dist/<locale>` (git ignores it) and a binary of its own, `<state>/bin/quader-bastion` (`UI_BASTION_BUILD=0`
    keeps both of the last start);
-2. registers the Bastion `ui-dev` at the instance through the management API as the break-glass account, switches `gui` and `docs` on,
+2. registers the Bastion `ui-dev` at the instance through the management API as the local administrator, switches `gui` and `docs` on,
    and issues a token into `<state>/bastion/token` once; a registration that exists is kept;
 3. writes `<state>/bastion/quader.yaml` (the instance's certificate on both listeners, the instance's quader as the main installation with
    the profile's CA, a volume cache of 1 GiB with a catalogue share of 128 MiB, a poll of 2 s, its own imprint in English and privacy
@@ -1651,7 +1651,7 @@ they read. **Before** is what showed between the act and the answer on 2026-11-2
 | Screen or dialog | What loads | Before | After |
 |---|---|---|---|
 | Before the app starts, and until its first screen stands (a cold load, the return from the identity provider, a reload, a change of language) | the scripts, the session, the caller's rights, the screen's code | a white page | *first paint*, "Loading Quader." |
-| Sign-in | the sign-in options; the break-glass form's submit; a provider's button | "Loading the sign-in options."; **Sign in** disabled; "Redirecting to the identity provider." | *page*; *button*; *page* "You are being redirected to sign in at UI development users." until the page unloads |
+| Sign-in | the sign-in options; the local administrator form's submit; a provider's button | "Loading the sign-in options."; **Sign in** disabled; "Redirecting to the identity provider." | *page*; *button*; *page* "You are being redirected to sign in at UI development users." until the page unloads |
 | Top bar | the sign-out | nothing until the page changed | *line* "Signing out." |
 | Top bar: search | the suggestions | "Searching…" | *line* in the list |
 | Top bar: Downloads panel | the downloads | "Loading the downloads." | *line* |
@@ -1993,7 +1993,7 @@ R-UI-024 to R-UI-027, R-UI-029 to R-UI-031, R-UI-042 to R-UI-045; decisions Q-UI
 
 | Route | Screen (folder under `web/src/app/features/`) | Requirement | Capability that shows the entry |
 |---|---|---|---|
-| `/login`, `/logged-out` | `login/` (`Login`, `LoggedOut`): screens without the shell (`data.bare`, Q-UI-125); providers from `login-options`, auto-redirect, `?auto_sign_in=false` (no redirect, break-glass form), `returnTo`, `reauth=1` notice, "continue without signing in" | R-UI-004, R-AUTH-009 | none |
+| `/login`, `/logged-out` | `login/` (`Login`, `LoggedOut`): screens without the shell (`data.bare`, Q-UI-125); providers from `login-options`, auto-redirect, `?auto_sign_in=false` (no redirect, local administrator form), `returnTo`, `reauth=1` notice, "continue without signing in" | R-UI-004, R-AUTH-009 | none |
 | `/legal/imprint`, `/legal/privacy` | `legal/` `LegalPage`: the heading and `<quader-legal-text>` of [shared/legal-text.ts](../../web/src/app/shared/legal-text.ts) (the operator's text of `LegalStore` through `<quader-package-readme>`, the note and `lang` of a text in the other language); in the shell for a caller who runs the application, alone with the wordmark for everyone else (the resolved `data.bare`, Q-UI-1421); **Page not found** while no language has a text (`legalPageGuard`). `<quader-legal-footer>` of [shared/legal-footer.ts](../../web/src/app/shared/legal-footer.ts) ends `main` in `app.html` on every screen, the bare ones included (`.content` and `.bare` of `_shell.scss` are columns, so it stands at the panel's end, Q-UI-1422); it holds `<quader-legal-bar>` of [shared/legal-bar.ts](../../web/src/app/shared/legal-bar.ts), the bar of both links (the mixins of `_legal-bar.scss`, which the docs site includes too) whose plain click opens the text in `<quader-drawer>`, and, with `[supportNote]`, the main application's support note left of them (R-UI-226: one line, or the break before the legal links); the Bastion's footer holds the same bar with its "As of" and no note | R-UI-225, R-UI-226 | none |
 | `/profile` | `profile/` `Profile`: identity, groups with source, missing-group-claim notice, system roles, preferences with `If-Match`; the three profile pages share `<quader-page-header>` and `ProfileNav`, the tab strip of links | R-UI-029 | none |
 | `/profile/tokens` | `profile/` `ProfileTokens` over `tokens/` `TokenManager` (`[createInToolbar]="false"`: **Create token** is the header's action, `openForm()`, `isFormOpen()`): list, create, one-time display, revoke, rotate; the empty text says whether revoked and expired tokens are hidden | R-UI-029 | none |

@@ -360,7 +360,7 @@ func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request, _ gen.Creat
 
 func refuseBreakGlass(p httpserver.Principal) error {
 	if p.Kind == httpserver.KindBreakGlass {
-		return errs.E(errs.Forbidden, errs.CodeBreakGlassRestricted, "The break-glass account holds no tokens.")
+		return errs.E(errs.Forbidden, errs.CodeBreakGlassRestricted, "The local administrator holds no tokens.")
 	}
 	return nil
 }

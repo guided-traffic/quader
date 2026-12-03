@@ -15,7 +15,7 @@ shows the sign-in screen with only what your administrators configured.
 | **Currently unavailable** beside a provider | Quader cannot reach it now; try later or use another one |
 | **Your session has ended.** | Your last session ended; sign in again, or continue without signing in where content is public |
 | **Continue without signing in** | Opens Quader anonymously, only where some content is **Public** |
-| **Local administrator** | The emergency account's form, not for regular users: they never have a password in Quader |
+| **Local administrator** | The form of the administrator who does not sign in through OIDC, for setup and emergencies; regular users never have a password in Quader |
 | **No sign-in method is configured.** | Ask your administrator |
 
 Without signing in you see only public projects, repositories and packages, and change nothing. A package shows its README and

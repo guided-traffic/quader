@@ -228,10 +228,10 @@ Go duration plus a `d` suffix, overwrites the field when the interval has passed
 `rotation.minInterval` (default `5m`; the profile installs it with the chart defaults) with a Warning Event on the Secret
 ([README of the operator](https://github.com/guided-traffic/internal-secrets-operator#automatic-rotation)). Each rotation
 reaches the pods through the kubelet (a directory mount, no `subPath`); Quader notices the new file within
-`auth.break_glass.check_interval` (10 s) and ends the break-glass sessions; a pod that still has the old file answers the local login
+`auth.break_glass.check_interval` (10 s) and ends the local administrator sessions; a pod that still has the old file answers the local login
 with 503 `break_glass_rotating` until it has the new one (Q-AUTH-610). A rotation that falls into an e2e run (E1.1, E1.11) does not fail it: the local sign-ins of the suite
-wait for the `Retry-After` of the 503, at most 3 minutes ([Q-AUTH-194](../spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-break-glass-rotation-hold),
-[e2e.md](e2e.md#the-break-glass-rotation)); a hand-made client has to do the same. To trigger a
+wait for the `Retry-After` of the 503, at most 3 minutes ([Q-AUTH-194](../spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-local-administrator-rotation-hold),
+[e2e.md](e2e.md#the-local-administrator-rotation)); a hand-made client has to do the same. To trigger a
 rotation on demand, set a short interval, wait until `generated-at` changes, and put it back; the sessions end when the first pod
 notices the new file (kubelet sync and `check_interval`, about a minute), not at the rotation:
 
@@ -240,7 +240,7 @@ kubectl --context kind-quader -n quader annotate secret quader-break-glass --ove
 kubectl --context kind-quader -n quader annotate secret quader-break-glass --overwrite iso.gtrfc.com/rotate=24h
 ```
 
-OIDC sign-in is not affected by a break-glass rotation. Do not set `rotate` on any other Secret of the profile.
+OIDC sign-in is not affected by a local administrator rotation. Do not set `rotate` on any other Secret of the profile.
 
 Never set `iso.gtrfc.com/rotate` on `quader-encryption-keys` (a rotation would destroy the encrypted data) or on
 `quader-valkey-auth` (a changed password reaches no running Valkey pod, the operator's documentation). The generator
@@ -462,7 +462,7 @@ kubectl --context kind-quader -n quader port-forward svc/quader-keycloak 8443:84
 kubectl --context kind-quader -n quader get secret quader-keycloak -o jsonpath='{.data.alice-password}' | base64 -d
 ```
 
-The provider entry is part of values-dev.yaml. The client secret (Secret `quader-keycloak`) and the break-glass password
+The provider entry is part of values-dev.yaml. The client secret (Secret `quader-keycloak`) and the local administrator's password
 (Secret `quader-break-glass`) are the chart values `secrets.oidc` and `secrets.breakGlass`, which mount them into the `api` pods
 and render `client_secret_file` and `password_file`. The CA of `quader-keycloak-tls` is the value `trustedCA` of the dev values
 (`existingSecret: quader-keycloak-tls`, `keys: [ca.crt]`, R-HA-043): the chart mounts it at `/etc/quader/ca/ca.crt` in every pod and lists it in

@@ -98,7 +98,7 @@ Subject (who, groups, credential scope, MinEpoch)  +  Coordinate (repository, pa
         virtual gate ► per action: content:bypass ► grants (principal set × index) ∩ token scope  ──► Decision
 ```
 
-- **Principal set** (`Index.principalIDs`): a user or break-glass subject is its own ID, its groups and the built-in
+- **Principal set** (`Index.principalIDs`): a user or local administrator subject is its own ID, its groups and the built-in
   `authenticated`; a service account its own ID and groups, never `authenticated`; a CI subject the IDs of its mapping
   references (looked up by the names the index saw in policy entries) and no `authenticated`; anonymous only the built-in
   `anonymous`. Groups come from `Subject.Groups`, resolved by the authentication stage at request time; tokens carry none.
@@ -120,7 +120,7 @@ Subject (who, groups, credential scope, MinEpoch)  +  Coordinate (repository, pa
 - **Hidden equals missing.** `authz.NotFound()` is the one error for both. Code that answers a missing resource on the same
   route builds its answer from it, so the bytes are identical by construction.
 - **System roles and capabilities.** Roles come from `authz_role_binding` rows of the subject and its groups; the
-  break-glass kind holds `admin` without a row. A session exercises every role of its user. A token exercises all roles
+  local administrator kind holds `admin` without a row. A session exercises every role of its user. A token exercises all roles
   only with `admin: true` and only if the subject holds `admin` at use time; otherwise its capabilities are the `system`
   items that one of the subject's roles grants, and `content:bypass` is never a system item. `content:bypass` makes
   `Decide` allow every action except where the ceiling refuses. `content:metadata-read` (the auditor's, Q-AUTHZ-172) makes

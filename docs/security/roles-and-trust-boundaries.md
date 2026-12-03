@@ -13,7 +13,7 @@ value crosses a boundary. The code that implements each rule is linked. Open gap
 
 | Role | Process | Serves | Background work and leases | Chart |
 |---|---|---|---|---|
-| `api` | `quader serve --role api` | the route families `ui`, `api`, `ci_exchange` on the endpoints whose surface holds them; the ops listener | none: no job loop, no lease pool; holds the session store, the OIDC client secrets and the break-glass password ([roles.go](../../internal/app/roles.go), `SubsystemsFor`) | Deployment `<fullname>-api`, its path pools and endpoint pools |
+| `api` | `quader serve --role api` | the route families `ui`, `api`, `ci_exchange` on the endpoints whose surface holds them; the ops listener | none: no job loop, no lease pool; holds the session store, the OIDC client secrets and the local administrator's password ([roles.go](../../internal/app/roles.go), `SubsystemsFor`) | Deployment `<fullname>-api`, its path pools and endpoint pools |
 | `packages` | `quader serve --role packages` | the route families `packages`, `files`; tokens only, a session cookie counts as absent; the ops listener | none; builds no session store, login or CI exchange and reads no login secret | Deployment `<fullname>-packages`, its path pools and endpoint pools |
 | `web` | `quader serve --role web` | every family: `api` and `packages` in one process | none; holds what `api` and `packages` hold ([H-518](#h-518--the-development-roles-web-and-all-hold-both-halves-of-the-cut)) | not rendered by the chart; the replica of the integration tests ([Q-HA-315](../spec/ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)) |
 | `worker` | `quader serve --role worker` | the ops listener only | the job claim loop, scheduler and reaper; the lease pool | Deployment `<fullname>-worker` |
@@ -103,7 +103,7 @@ their secrets; `packages` serves machine traffic with tokens. What the binary gu
 
 | Property | How | Test |
 |---|---|---|
-| `packages` builds no session store, login or CI exchange, and reads no OIDC or break-glass file | the areas `sessions`, `login`, `ci_exchange` are not in its role set; the chart does not mount the files | `TestR_ARCH_001_RoleTableIsData`, `TestR_ARCH_001_ReplicasBuildTheAreasOfTheirRole` |
+| `packages` builds no session store, login or CI exchange, and reads no OIDC or local administrator file | the areas `sessions`, `login`, `ci_exchange` are not in its role set; the chart does not mount the files | `TestR_ARCH_001_RoleTableIsData`, `TestR_ARCH_001_ReplicasBuildTheAreasOfTheirRole` |
 | a session cookie is ignored on `packages` | the authentication stage is built without a session validator (Q-ARCH-300) and the endpoint's surface lacks `ui` | `TestR_EP_010_PackagesIgnoresASessionCookie` |
 | `api` can fill no cache and forward to no upstream | the areas `proxy-engine`, `formathost` are not built; the explanation reads the remote members through `proxy.View`, which has no method that fetches (Q-ARCH-301) | `TestR_ARCH_001_ApiExplainsAVirtualRepositoryWithoutContactingTheUpstream`, `TestViewReadsWhatTheEngineStored` |
 | a route of the other role's family answers like an unknown path, with or without a credential | the effective surface of the endpoint, and the stage's `Served` rule (Q-ARCH-302) | `TestR_ARCH_001_AFamilyOfTheOtherRoleIsAnUnknownPath` |
@@ -251,7 +251,7 @@ Live wherever a process runs with `--role web` or `--role all`: on a developer's
 integration tests (`web`). Dormant on every installation of the chart, which renders neither role
 ([Q-HA-315](../spec/ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests));
 the binary still accepts both, so an operator who starts it by hand outside the chart with one of them makes it live. Subject: the
-session store, the OIDC client secrets and the break-glass password, together with the package protocols and the fill path.
+session store, the OIDC client secrets and the local administrator's password, together with the package protocols and the fill path.
 
 A `web` or `all` process builds every area of both roles, so the property of the cut does not hold in it: a flaw reachable through a package
 protocol sits in the process that holds the session store and the login secrets, and a session cookie is evaluated on the same replica that

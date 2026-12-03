@@ -52,7 +52,7 @@ second; one that cannot confirm its copy for `authz.cache.max_staleness` answers
 
 | Principal | Reference | Who |
 |---|---|---|
-| User | `user:alice` | A person, or the break-glass account |
+| User | `user:alice` | A person, or the local administrator |
 | Group | `group:web-devs` | Every member at the moment of the request |
 | Service account | `sa:partner`, `sa:web/partner` | The account and its tokens; the second belongs to project `web` |
 | CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([GitLab CI federation](gitlab-ci.md)) |
@@ -137,7 +137,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 | `webhook-admin` | Reserved |
 
 `vulnerabilities:triage` changes findings and so sets or lifts download blocks. The last administrator stays bound while the
-break-glass account is disabled (`last_admin`). A binding from the Helm values shows **Helm configuration** and no **Unbind**
+local administrator is disabled (`last_admin`). A binding from the Helm values shows **Helm configuration** and no **Unbind**
 ([Administrators from the Helm values](sign-in-and-identity.md#administrators-from-the-helm-values)).
 
 ## Write a policy

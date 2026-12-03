@@ -10642,7 +10642,7 @@ type AuthSettings struct {
 	// Ceilings The YAML values the runtime values are bound by.
 	Ceilings AuthSettingsCeilings `json:"ceilings"`
 
-	// Status Read-only status (R-AUTH-040). The break-glass password and the issuer details are not part of it.
+	// Status Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
 	Status AuthSettingsStatus `json:"status"`
 	Tokens AuthSettingsTokens `json:"tokens"`
 }
@@ -10681,13 +10681,13 @@ type AuthSettingsProvider struct {
 	Id          string `json:"id"`
 }
 
-// AuthSettingsStatus Read-only status (R-AUTH-040). The break-glass password and the issuer details are not part of it.
+// AuthSettingsStatus Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
 type AuthSettingsStatus struct {
 	BreakGlass struct {
 		Enabled     bool       `json:"enabled"`
 		LockedUntil *time.Time `json:"lockedUntil"`
 
-		// PasswordStatus Whether the replica that answers can verify the break-glass password (R-AUTH-014). `ok`: the account is
+		// PasswordStatus Whether the replica that answers can verify the local administrator's password (R-AUTH-014). `ok`: the account is
 		// enabled and holds the newest password. `not_configured`: the account is enabled but
 		// `auth.break_glass.password_file` is empty, so every local sign-in is refused with `403 local_login_disabled`.
 		// `unusable`: a file is configured but the replica holds no usable password because a rotated file did not
@@ -10709,7 +10709,7 @@ type AuthSettingsStatus struct {
 	} `json:"sessions"`
 }
 
-// AuthSettingsStatusBreakGlassPasswordStatus Whether the replica that answers can verify the break-glass password (R-AUTH-014). `ok`: the account is
+// AuthSettingsStatusBreakGlassPasswordStatus Whether the replica that answers can verify the local administrator's password (R-AUTH-014). `ok`: the account is
 // enabled and holds the newest password. `not_configured`: the account is enabled but
 // `auth.break_glass.password_file` is empty, so every local sign-in is refused with `403 local_login_disabled`.
 // `unusable`: a file is configured but the replica holds no usable password because a rotated file did not
@@ -14656,7 +14656,7 @@ type LoginOptions struct {
 	// AutoRedirect The provider ID to redirect to at once; `null` shows the buttons. `?auto_sign_in=false` on the sign-in page waives the redirect.
 	AutoRedirect *string `json:"autoRedirect"`
 
-	// LocalLogin The break-glass form is offered on the page; it is reachable with `?auto_sign_in=false` regardless.
+	// LocalLogin The local administrator form is offered on the page; it is reachable with `?auto_sign_in=false` regardless.
 	LocalLogin bool `json:"localLogin"`
 
 	// Providers In configuration order (`order`, then ID).
@@ -22387,7 +22387,7 @@ type User struct {
 	IsExternal  bool       `json:"isExternal"`
 	LastLoginAt *time.Time `json:"lastLoginAt"`
 
-	// LockedUntil The end of the lockout of the break-glass account while it is in force (R-AUTH-038).
+	// LockedUntil The end of the lockout of the local administrator while it is in force (R-AUTH-038).
 	LockedUntil *time.Time `json:"lockedUntil"`
 	Origin      UserOrigin `json:"origin"`
 	Status      UserStatus `json:"status"`
@@ -28713,7 +28713,7 @@ type ServerInterface interface {
 	// RevokeUserTokens Revoke all tokens of a user
 	// (DELETE /api/v1/users/{username}/tokens)
 	RevokeUserTokens(w http.ResponseWriter, r *http.Request, username string)
-	// UnlockBreakGlass Clear the lockout of the break-glass account
+	// UnlockBreakGlass Clear the lockout of the local administrator
 	// (POST /api/v1/users/{username}/unlock)
 	UnlockBreakGlass(w http.ResponseWriter, r *http.Request, username string)
 	// GetVisibilityChoices Read the visibility levels the caller may choose

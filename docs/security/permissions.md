@@ -311,7 +311,7 @@ it guards every change that can end the role: unbinding it, disabling or deletin
 from the group ([guards.go](../../internal/auth/principal/guards.go), `LastAdminGuard`). Each such change locks the `admin`
 binding rows first and counts in a statement of its own afterwards, so two of them on different replicas run one after the
 other (`TestR_AUTHZ_022_ConcurrentUnbindsLeaveAnAdministrator`, `TestR_AUTHZ_022_LastAdministratorAcrossTheIdentityOperations`).
-The guard steps aside while the break-glass administrator is enabled.
+The guard steps aside while the local administrator is enabled.
 
 ## Role bindings from the configuration
 
@@ -349,7 +349,7 @@ Who decides, and what makes it real:
 
 The rules of the API bind the declaration (Q-AUTHZ-171): a declared auto-join group stops the run
 (`auto_join_admin_conflict`), and so does a removal that would leave no active user or service account holding `admin` while
-the break-glass administrator is disabled (`last_admin`), with an error that names the binding. A declaration the binary
+the local administrator is disabled (`last_admin`), with an error that names the binding. A declaration the binary
 cannot accept (an unknown role, two principals, `anonymous` or `authenticated`) fails at configuration load in every process
 that reads the file. Tests: `TestR_AUTHZ_010_BindingsFromTheConfiguration`, `TestR_AUTHZ_022_DeclaredRemovalKeepsAnAdministrator`,
 `TestR_AUTHZ_010_MigrateCommandAppliesTheDeclaredBindings`, `TestR_AUTHZ_010_RoleBindingsFromTheConfiguration`.
@@ -524,9 +524,9 @@ last-Owner rule counts the rows under the project's lock, so the window widens w
 The `last_admin` guard runs in the management operations only. The group sync of a login (R-AUTH-008) removes a membership
 that the identity provider no longer reports, also the last membership in the group that carries `admin`, and the sync is
 not refused (Q-AUTHZ-70, option c). Live whenever an administrator group is synchronised from the identity provider and the
-break-glass administrator is disabled; what makes it real is a change of the group at the identity provider, by mistake or by
+local administrator is disabled; what makes it real is a change of the group at the identity provider, by mistake or by
 someone who administers the provider but not Quader. R-HA-054 reports an installation without an administrator; recovery is
-the break-glass administrator or `quader admin`.
+the local administrator or `quader admin`.
 
 ### H-686 · A removal refused for a file its route does not name tells that the file exists
 

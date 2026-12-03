@@ -2477,7 +2477,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 
 | Event | Mode | Hook | Recorded when | Key fields in `details` |
 |---|---|---|---|---|
-| `auth.login.succeeded` | A | — | Browser OIDC login or break-glass login succeeded (INV-7) | `method` (`oidc`, `breakglass`), `issuer`, `session_id` |
+| `auth.login.succeeded` | A | — | Browser OIDC login or local administrator login succeeded (INV-7) | `method` (`oidc`, `breakglass`), `issuer`, `session_id` |
 | `auth.login.failed` | A | — | Login failed | `reason` (`oidc_error`, `state_mismatch`, `user_disabled`, `breakglass_disabled`, `bad_credentials`) |
 | `auth.logout` | A | — | Session ended by the user | `session_id` |
 | `ci.exchange.succeeded`, `.denied`, `.replayed`, `.repeated` | T, A, A, A | — | A CI token exchange (INV-10): issued, refused, a used single-use `jti`, a `jti` exchanged more often than `ci.replay.warn_after_exchanges`; the full table is [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020 (it replaces the earlier `auth.ci_exchange_denied`) | `issuer`, `reason`, `token_id`, `mappings`, the claim snapshot after verification |
@@ -4173,7 +4173,7 @@ ready:
    with the CLI or API (R-OPS-030).
 
 Documents come from a ConfigMap and secret references from Secrets mounted under `secrets_dir`, each in the folder of its domain
-([ha-and-helm.md](ha-and-helm.md)). The break-glass administrator (INV-7) is not part of a
+([ha-and-helm.md](ha-and-helm.md)). The local administrator (INV-7) is not part of a
 document. Its credential comes from its own Kubernetes Secret
 ([identity-and-authentication.md](identity-and-authentication.md)).
 

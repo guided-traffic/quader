@@ -110,7 +110,7 @@ checked every earlier decision against them:
 | [ADR-044](#adr-044--a-trash-can-that-also-covers-overwrites-p1) | A trash can that also covers overwrites (P1) | Decided by the development agent — it stands until the owner objects |
 | [ADR-045](#adr-045--presigned-download-redirects-as-a-per-repository-opt-in-p2) | Presigned download redirects as a per-repository opt-in (P2) | Superseded by ADR-242 |
 | [ADR-046](#adr-046--server-side-ui-sessions-behind-an-opaque-cookie) | Server-side UI sessions behind an opaque cookie | Decided by the development agent — it stands until the owner objects |
-| [ADR-047](#adr-047--a-break-glass-administrator-outside-the-database) | A break-glass administrator outside the database | Decided by the development agent — it stands until the owner objects |
+| [ADR-047](#adr-047--a-local-administrator-outside-the-database) | A local administrator outside the database | Decided by the development agent — it stands until the owner objects |
 | [ADR-048](#adr-048--tokens-hashed-with-sha-256-a-positive-only-cache-bounded-revocation-latency) | Tokens hashed with SHA-256, a positive-only cache, bounded revocation latency | Decided by the development agent — it stands until the owner objects |
 | [ADR-049](#adr-049--command-line-login-through-the-browser-session-p1) | Command-line login through the browser session (P1) | Decided by the development agent — it stands until the owner objects |
 | [ADR-050](#adr-050--anonymous-access-is-off-by-default-and-needs-two-switches) | Anonymous access is off by default and needs two switches | Decided by the development agent — it stands until the owner objects |
@@ -178,7 +178,7 @@ checked every earlier decision against them:
 | [ADR-112](#adr-112--the-backup-cronjob-is-off-by-default-and-needs-its-own-target-when-turned-on) | The backup CronJob is off by default and needs its own target when turned on | Decided by the owner on 2026-11-07 (option (a) of Q-BAK-9, option (b) of Q-HA-17) |
 | [ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey) | Authentication state lives in PostgreSQL and in-process caches, never in Valkey | Decided by the development agent — it stands until the owner objects |
 | [ADR-114](#adr-114--authentication-caches-answer-only-while-the-change-log-is-fresh) | Authentication caches answer only while the change log is fresh | Decided by the development agent — it stands until the owner objects |
-| [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) | Brute-force counters count cluster-wide; the break-glass lockout and rotation stay in PostgreSQL | Decided by the development agent — it stands until the owner objects |
+| [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql) | Brute-force counters count cluster-wide; the local administrator lockout and rotation stay in PostgreSQL | Decided by the development agent — it stands until the owner objects |
 | [ADR-116](#adr-116--npm-documents-are-cached-per-replica-under-keys-read-from-postgresql) | npm documents are cached per replica under keys read from PostgreSQL | Decided by the development agent — it stands until the owner objects |
 | [ADR-117](#adr-117--an-identical-npm-publish-retried-after-a-lost-answer-is-acknowledged) | An identical npm publish retried after a lost answer is acknowledged | Decided by the development agent — it stands until the owner objects |
 | [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) | A restore withholds npm versions unpublished after the snapshot | Decided by the development agent — it stands until the owner objects |
@@ -789,7 +789,7 @@ has named queues with their own slots (`default`, `maintenance`, `index`, `deliv
 | Option | Roles | What it separates | Cost |
 |---|---|---|---|
 | (A) Minimal | `web` as today, `fetch`, `worker` with queue pools | Upstream contact and background queues; UI and package traffic keep sharing pods, load and secrets | Small |
-| **(B) By trust** | `api` (`ui`, `api`, `ci_exchange`), `packages` (`packages`, `files`), `fetch`, `worker` with queue pools | Humans, sessions, the OIDC client secret and break-glass in `api`; machine traffic with tokens only and no session evaluation in `packages`; the lease pool and session connections in `worker` | Medium |
+| **(B) By trust** | `api` (`ui`, `api`, `ci_exchange`), `packages` (`packages`, `files`), `fetch`, `worker` with queue pools | Humans, sessions, the OIDC client secret and the local administrator in `api`; machine traffic with tokens only and no session evaluation in `packages`; the lease pool and session connections in `worker` | Medium |
 | (C) Fine | As (B), and a role per format and per queue | As (B), with more Deployments whose subsystems are identical | Medium to large |
 
 **Decision.** Option (B). A role is a set of subsystems and secrets of its own; a variant of a role by path prefix or
@@ -797,7 +797,7 @@ queue is a pool of that role (R-HA-062), rendered from values without code.
 
 | Role | Serves | Holds | Admitted by its ingress rules (ADR-154) |
 |---|---|---|---|
-| `api` | route families `ui`, `api`, `ci_exchange` | sessions, the OIDC client secret, the break-glass password | 8080 from the edge, 8081 from monitoring |
+| `api` | route families `ui`, `api`, `ci_exchange` | sessions, the OIDC client secret, the local administrator's password | 8080 from the edge, 8081 from monitoring |
 | `packages` | route families `packages`, `files`; tokens only; the fills of client misses | no session store, no login secret | 8080 from the edge, 8081 from monitoring |
 | `worker` | the job queue, leases, the scheduler, the mirror's passes and the advisory sync; pools by queue (`maintenance`, `index`, `vuln`, `mirror`) | the lease pool | 8081 from monitoring |
 
@@ -3808,7 +3808,7 @@ seams only at trust or load boundaries ([ADR-153](#adr-153--quader-is-cut-into-t
 [R-ARCH-001](spec/architecture.md#r-arch-001--one-binary-identical-replicas-process-roles)'s (specified for phase 6a, not built
 yet):
 - **`api`** serves the route families `ui`, `api` and `ci_exchange` and holds the sessions, the OIDC client secrets and the
-  break-glass password;
+  local administrator password;
 - **`packages`** serves the route families `packages` and `files` with tokens only, evaluates no session cookie and fills the
   client misses;
 - **`worker`** runs the job queue, the leases, the scheduler, the mirror's passes and the advisory sync, split into pools by
@@ -4005,11 +4005,11 @@ and group management. A second password store duplicates all of that.
 **Decision.** Humans log in through an external OpenID Connect provider (authorization code flow
 with PKCE; for example Keycloak, Microsoft Entra ID, GitLab, Dex). Quader is a relying party and
 stores no user passwords. Users are created just in time from ID-token claims; group membership
-comes from a configurable claim and maps to Quader groups. One local break-glass administrator
-exists for bootstrap and recovery ([ADR-047](#adr-047--a-break-glass-administrator-outside-the-database)).
+comes from a configurable claim and maps to Quader groups. One local local administrator
+exists for bootstrap and recovery ([ADR-047](#adr-047--a-local-administrator-outside-the-database)).
 
 **Consequences.** An identity-provider outage blocks new UI logins; existing tokens and the
-break-glass account keep working. Offboarding depends on the provider; without SCIM (P1,
+local administrator keep working. Offboarding depends on the provider; without SCIM (P1,
 [R-AUTH-039](spec/identity-and-authentication.md#r-auth-039--scim-20-provisioning)) a removed user keeps tokens until dormancy or manual disabling ([H-16](spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim)).
 The strength of the provider's authentication is not checked ([H-18](spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked)). Decided:
 - **Missing group claim** ([Q-AUTH-4](spec/identity-and-authentication.md#q-auth-4--missing-group-claim), option (a)). A login without the group claim clears the
@@ -4029,7 +4029,7 @@ and secure. LDAP bind: user passwords pass through Quader. Protocols other than 
 specified; the named identity providers all speak OIDC.
 
 **Spec:** [INV-7](spec/README.md#design-invariants), [R-AUTH-004](spec/identity-and-authentication.md#r-auth-004--provider-configuration-and-discovery), [R-AUTH-006](spec/identity-and-authentication.md#r-auth-006--callback-handling-and-id-token-validation),
-[R-AUTH-007](spec/identity-and-authentication.md#r-auth-007--claim-mapping-and-just-in-time-provisioning), [R-AUTH-008](spec/identity-and-authentication.md#r-auth-008--group-synchronization-from-claims), [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--break-glass-administrator), [R-AUTH-021](spec/identity-and-authentication.md#r-auth-021--dormant-user-deactivation); decided:
+[R-AUTH-007](spec/identity-and-authentication.md#r-auth-007--claim-mapping-and-just-in-time-provisioning), [R-AUTH-008](spec/identity-and-authentication.md#r-auth-008--group-synchronization-from-claims), [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--local-administrator), [R-AUTH-021](spec/identity-and-authentication.md#r-auth-021--dormant-user-deactivation); decided:
 [Q-AUTH-1](spec/identity-and-authentication.md#q-auth-1--where-login-provider-configuration-lives), [Q-AUTH-4](spec/identity-and-authentication.md#q-auth-4--missing-group-claim), [Q-AUTH-5](spec/identity-and-authentication.md#q-auth-5--dormancy-default).
 
 ### ADR-019 · Quader issues opaque, prefixed tokens (INV-8)
@@ -4957,7 +4957,7 @@ The usage map that follows:
   health probe.
 - **PostgreSQL:** cache entries and stale copies of remote repositories, the upstream circuit, the
   job queue, leases and the migration lock, login flows and sessions, the replica registry, the
-  break-glass lockout and password ledger, upload sessions, download statistics, and the CI replay
+  local administrator lockout and password ledger, upload sessions, download statistics, and the CI replay
   set and issuance records.
 - **In process only:** rendered documents, merged metadata, and the token, session, permission,
   CI-mapping and issuer-key caches; Valkey carries only their change messages.
@@ -5105,12 +5105,12 @@ of its role. Every class that limits callers uses cluster scope:
 - the API classes `read`, `write` and `anonymous` ([Q-API-3](spec/api-and-ui.md#q-api-3--cluster-wide-rate-limiting), revisited on 2026-10-28: option (e)
   instead of (a));
 - the failed-credential throttle, the flow-start limit and the wrong-device-code limit
-  ([Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql));
+  ([Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql));
 - the CI exchange, per client address with exempt networks and per CI subject after validation,
   without the earlier per-issuer bucket ([Q-CI-14](spec/gitlab-ci-oidc.md#q-ci-14--exchange-rate-limits-across-replicas), option (c)).
 
 Limits that protect the replica itself, such as `server.max_in_flight` and
-`proxy.max_concurrent_fetches`, stay per replica. The break-glass lockout stays in PostgreSQL.
+`proxy.max_concurrent_fetches`, stay per replica. The local administrator lockout stays in PostgreSQL.
 
 **Consequences.** One budget at any replica count, and the same answer on every replica (INV-18).
 Each limited request costs one Valkey round trip, budgeted in [R-ARCH-027](spec/architecture.md#r-arch-027--performance-targets). The configuration keys
@@ -5729,7 +5729,7 @@ redirecting: exposes the object store to every client network.
 
 **Context.** The UI needs a login state that can be ended immediately, on every replica.
 
-**Decision.** A session is created only after a successful OIDC callback or break-glass login, and
+**Decision.** A session is created only after a successful OIDC callback or local administrator login, and
 any session cookie presented at that moment is replaced. The session secret is 32 random bytes;
 PostgreSQL stores only its SHA-256, and Valkey holds nothing of a session ([ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey)). The cookie is `__Host-qdr_session` with
 `Secure; HttpOnly; SameSite=Lax; Path=/`, without `Domain`, `Max-Age` or `Expires`. `Lax` is needed
@@ -5755,7 +5755,7 @@ subdomain can plant ([Q-AUTH-2](spec/identity-and-authentication.md#q-auth-2--se
 **Spec:** [R-AUTH-005](spec/identity-and-authentication.md#r-auth-005--authorization-request-with-pkce-state-and-nonce), [R-AUTH-010](spec/identity-and-authentication.md#r-auth-010--server-side-ui-sessions), [R-AUTH-011](spec/identity-and-authentication.md#r-auth-011--session-timeouts-and-recent-authentication), [R-AUTH-012](spec/identity-and-authentication.md#r-auth-012--csrf-protection-for-cookie-authenticated-requests), [R-AUTH-013](spec/identity-and-authentication.md#r-auth-013--logout-and-rp-initiated-logout); decided:
 [Q-AUTH-2](spec/identity-and-authentication.md#q-auth-2--session-cookie-name).
 
-### ADR-047 · A break-glass administrator outside the database
+### ADR-047 · A local administrator outside the database
 
 **Status:** Decided by the development agent — it stands until the owner objects
 
@@ -5766,18 +5766,18 @@ and repair Quader, without depending on the state being repaired.
 binding. Its password never enters PostgreSQL: it comes from a mounted Kubernetes Secret, preferably
 as an Argon2id hash (at least m=65536 KiB, t=3, p=4). A plaintext password must have at least 20
 characters and must not be on an embedded list of common passwords, or the replica refuses to start.
-A changed password file ends all break-glass sessions; since 2026-10-28 the first replica that
+A changed password file ends all local administrator sessions; since 2026-10-28 the first replica that
 notices the change does that in one PostgreSQL transaction
-([ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql)). The account can be disabled.
+([ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql)). The account can be disabled.
 
 **Consequences.** Recovery works with an empty or broken permission configuration. The account is
-single-factor ([H-17](spec/identity-and-authentication.md#h-17--break-glass-account-is-single-factor)), which is why it can be disabled and is meant for emergencies.
+single-factor ([H-17](spec/identity-and-authentication.md#h-17--local-administrator-is-single-factor)), which is why it can be disabled and is meant for emergencies.
 
 **Alternatives considered.** No local account: an identity-provider misconfiguration locks everyone
 out. A local administrator with a password in the database: recovery would depend on the database
 state it recovers.
 
-**Spec:** [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--break-glass-administrator), [R-AUTH-015](spec/identity-and-authentication.md#r-auth-015--bootstrap-and-recovery-commands).
+**Spec:** [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--local-administrator), [R-AUTH-015](spec/identity-and-authentication.md#r-auth-015--bootstrap-and-recovery-commands).
 
 ### ADR-048 · Tokens hashed with SHA-256, a positive-only cache, bounded revocation latency
 
@@ -5954,14 +5954,14 @@ Valkey again, against INV-3.
 **Spec:** [R-AUTH-010](spec/identity-and-authentication.md#r-auth-010--server-side-ui-sessions), [R-AUTH-023](spec/identity-and-authentication.md#r-auth-023--token-storage-validation-and-caching), [R-ARCH-018](spec/architecture.md#r-arch-018--in-process-caches-and-cross-replica-invalidation); decided:
 [Q-AUTH-10](spec/identity-and-authentication.md#q-auth-10--revocation-bound-when-a-replica-cannot-read-the-change-log).
 
-### ADR-115 · Brute-force counters count cluster-wide; the break-glass lockout and rotation stay in PostgreSQL
+### ADR-115 · Brute-force counters count cluster-wide; the local administrator lockout and rotation stay in PostgreSQL
 
 **Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting) counted rejected credentials and flow starts per replica and accepted a
 cluster-wide limit of the configured value times the replica count. It exempted credentials found
 in the replica's own positive cache, so whether a colleague behind a throttled address got `429`
-depended on the replica a request reached. A rotated break-glass Secret reaches each node on that
+depended on the replica a request reached. A rotated local administrator Secret reaches each node on that
 node's kubelet schedule, within about 2 minutes, so replicas hold the old and the new password side
 by side, and a drain can remove any replica at any time.
 
@@ -5972,19 +5972,19 @@ by side, and a drain can remove any replica at any time.
   replica within `recent_token_window` (10 minutes) stay exempt through a Valkey marker keyed by a
   hash of the stored secret hash. A marker only lets a credential be validated; it never accepts
   one. The throttle is consulted on cache misses only.
-- **Lockout.** The break-glass lockout stays in PostgreSQL, counted atomically and never cached.
-- **Rotation** ([Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--break-glass-password-rotation-across-replicas), option (b)). The first replica that notices a changed break-glass
-  password records `password_changed_at` in the lockout row and ends every earlier break-glass
+- **Lockout.** The local administrator lockout stays in PostgreSQL, counted atomically and never cached.
+- **Rotation** ([Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--local-administrator-password-rotation-across-replicas), option (b)). The first replica that notices a changed local administrator
+  password records `password_changed_at` in the lockout row and ends every earlier local administrator
   session in the same transaction. Every replica then refuses the local login with
   `503 break_glass_rotating` and `Retry-After` until `rotation_hold` (2 minutes) has passed.
 
 **Consequences.** One budget and one answer on every replica, and legitimate traffic, which hits
 the caches, pays no Valkey round trip. A failover that loses markers costs colleagues behind a
 throttled address some `429`s, and only while an attack throttles it. The lockout survives any loss
-of Valkey's data, and the end of old break-glass sessions no longer depends on the noticing replica
-surviving. Break-glass login is unavailable for 2 minutes after a rotation. A kubelet slower than
+of Valkey's data, and the end of old local administrator sessions no longer depends on the noticing replica
+surviving. Local administrator login is unavailable for 2 minutes after a rotation. A kubelet slower than
 the hold, or a rollout that replaces every pod before any of them notices, escaped the hold (H-52);
-[Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)
+[Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)
 closes that with a ledger of keyed password fingerprints that every replica, a starting one included, records.
 Since 2026-12-03 the hold is removed: with the ledger, a replica that holds the old file refuses on its own, so the 2 minutes
 protected nothing.
@@ -5998,8 +5998,8 @@ prevent; a verifier fingerprint in PostgreSQL, which puts a guessable verifier i
 ties it to the key ring's rotation; no automatic end, a step forgotten in the incident that needs
 it.
 
-**Spec:** [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--break-glass-administrator), [R-AUTH-036](spec/identity-and-authentication.md#r-auth-036--browser-login-handoff-for-other-command-line-tools), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-AUTH-042](spec/identity-and-authentication.md#r-auth-042--authentication-across-replicas-and-roles), [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters);
-decided: [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--break-glass-password-rotation-across-replicas), [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password).
+**Spec:** [R-AUTH-014](spec/identity-and-authentication.md#r-auth-014--local-administrator), [R-AUTH-036](spec/identity-and-authentication.md#r-auth-036--browser-login-handoff-for-other-command-line-tools), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-AUTH-042](spec/identity-and-authentication.md#r-auth-042--authentication-across-replicas-and-roles), [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters);
+decided: [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--local-administrator-password-rotation-across-replicas), [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password).
 
 ## Authorization
 
@@ -10272,7 +10272,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-331](spec/api-and-ui.md#q-api-331--restrictedlevels-is-a-set-that-a-merge-patch-replaces-whole) | `restrictedLevels` is a set that a merge patch replaces whole | Decided by the development agent | (a) An array of levels; a merge patch replaces it; duplicates count once; answered in the order of the levels | — |
 | [Q-API-332](spec/api-and-ui.md#q-api-332--one-audit-event-carries-both-settings-before-and-after) | One audit event carries both settings before and after | Decided by the development agent | (a) `settings.visibility.changed` with `defaultLevel` and `restrictedLevels` in `before` and `after` | [ADR-204](#adr-204--an-administrator-restricts-visibility-levels-to-administrators) |
 | [Q-API-335](spec/api-and-ui.md#q-api-335--the-admin-areas-fields-search-through-the-suggestions-which-gain-service-accounts-and-the-avatar) | The admin area's fields search through the suggestions, which gain service accounts and the avatar | Decided by the development agent | (a) The suggestions of R-API-060 with the kind `service_account` and the user's `avatarUrl` | — |
-| [Q-API-336](spec/api-and-ui.md#q-api-336--the-project-lookup-answers-the-rows-display-name-and-avatar-finds-the-projects-service-accounts-and-matches-words) | The project lookup answers the row's display name and avatar, finds the project's service accounts and matches words | Decided by the development agent | (a) Extend the lookup: a user's display name, ID and avatar path; words of the display name and of the names match; the project's own service accounts, the instance-wide ones for `identities:read`; no disabled principal, no break-glass account, no auto-join group | — |
+| [Q-API-336](spec/api-and-ui.md#q-api-336--the-project-lookup-answers-the-rows-display-name-and-avatar-finds-the-projects-service-accounts-and-matches-words) | The project lookup answers the row's display name and avatar, finds the project's service accounts and matches words | Decided by the development agent | (a) Extend the lookup: a user's display name, ID and avatar path; words of the display name and of the names match; the project's own service accounts, the instance-wide ones for `identities:read`; no disabled principal, no local administrator, no auto-join group | — |
 | [Q-API-340](spec/api-and-ui.md#q-api-340--the-format-contract-declares-what-a-fetch-of-a-version-is) | The format contract declares what a fetch of a version is | Decided by the development agent | (a) A required declaration in the descriptor, `Descriptor.VersionFetch` (`FetchLeadFile`, `FetchAnyFile`, `FetchDocument`); `Validate` refuses a format with a package view without one; a test of `formats/all` pins each format's rule | [ADR-205](#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5) |
 | [Q-API-341](spec/api-and-ui.md#q-api-341--sizebytes-is-null-when-the-size-is-not-known-and-sizepartial-marks-a-size-of-the-parts-held) | `sizeBytes` is null when the size is not known, and `sizePartial` marks a size of the parts held | Decided by the development agent | (a) `sizeBytes` nullable, `sizePartial` boolean, both required | [ADR-205](#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5) |
 | [Q-API-342](spec/api-and-ui.md#q-api-342--the-column-is-last-download-and-never-says-that-no-client-downloaded-the-version) | The column is Last download, and Never says that no client downloaded the version | Decided by the development agent | (a) **Last download**, **Never**, with a help text and a title on Never | — |
@@ -10672,10 +10672,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-8](spec/identity-and-authentication.md#q-auth-8--address-binding-of-the-npm-web-login-poll) | Address binding of the npm web-login poll | Decided by the development agent | (d) — `poll_binding.mode: network` by default (`ipv4_prefix: 24`, `ipv6_prefix: 56`, `equivalent_ranges: []`), with refused polls shown on the approval page, audited and counted, and a settings warning when the client address cannot be trusted. | [ADR-049](#adr-049--command-line-login-through-the-browser-session-p1) |
 | [Q-AUTH-9](spec/identity-and-authentication.md#q-auth-9--shared-valkey-cache-for-session-and-token-lookups) | Shared Valkey cache for session and token lookups | Decided by the development agent | (a) — sessions, tokens, principals and runtime settings are cached in each replica's memory only; Valkey carries their change messages and nothing else. | [ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey) |
 | [Q-AUTH-10](spec/identity-and-authentication.md#q-auth-10--revocation-bound-when-a-replica-cannot-read-the-change-log) | Revocation bound when a replica cannot read the change log | Decided by the development agent | (b) — the auth caches answer only while the replica's view of the change log is younger than `auth.revocation_bound` (2 s by default); otherwise the lookup goes to PostgreSQL, and a failed lookup gives 503, never a cached acceptance. | [ADR-048](#adr-048--tokens-hashed-with-sha-256-a-positive-only-cache-bounded-revocation-latency), [ADR-114](#adr-114--authentication-caches-answer-only-while-the-change-log-is-fresh) |
-| [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas) | Brute-force counters and the failed-credential throttle across replicas | Decided by the development agent | (c) — the failed-credential throttle, the flow-start limit and the wrong-device-code limit count cluster-wide in Valkey through R-ARCH-034, with per-replica shares while Valkey is unavailable. | [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback), [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) |
+| [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas) | Brute-force counters and the failed-credential throttle across replicas | Decided by the development agent | (c) — the failed-credential throttle, the flow-start limit and the wrong-device-code limit count cluster-wide in Valkey through R-ARCH-034, with per-replica shares while Valkey is unavailable. | [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback), [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql) |
 | [Q-AUTH-12](spec/identity-and-authentication.md#q-auth-12--where-multi-request-login-flows-keep-their-state) | Where multi-request login flows keep their state | Decided by the development agent | (a) — every multi-request login flow keeps its state in PostgreSQL, changes it with conditional statements, and keeps nothing in a replica's memory or in Valkey. | [ADR-096](#adr-096--no-state-between-requests-on-a-replica-inv-18), [ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey) |
 | [Q-AUTH-13](spec/identity-and-authentication.md#q-auth-13--idle-timeout-tracking-across-replicas) | Idle-timeout tracking across replicas | Decided by the development agent | (a) — `last_seen_at` is touched conditionally at most once per minute and session, and idle expiry is decided from the row, never from one replica's view. | [ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey) |
-| [Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--break-glass-password-rotation-across-replicas) | Break-glass password rotation across replicas | Decided by the development agent | (b) — the first replica that notices a changed break-glass password opens a rotation hold in PostgreSQL and ends every earlier break-glass session in the same transaction; every replica refuses the local login with 503 `break_glass_rotating` until the hold ends. | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) |
+| [Q-AUTH-14](spec/identity-and-authentication.md#q-auth-14--local-administrator-password-rotation-across-replicas) | Local administrator password rotation across replicas | Decided by the development agent | (b) — the first replica that notices a changed local administrator password opens a rotation hold in PostgreSQL and ends every earlier local administrator session in the same transaction; every replica refuses the local login with 503 `break_glass_rotating` until the hold ends. | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql) |
 | [Q-AUTH-15](spec/identity-and-authentication.md#q-auth-15--token-lineage-pointers-without-a-foreign-key) | Token lineage pointers without a foreign key | Decided by the development agent | (b) Both are plain `uuid` columns | — |
 | [Q-AUTH-16](spec/identity-and-authentication.md#q-auth-16--principal-integrity-enforced-in-the-database) | Principal integrity enforced in the database | Decided by the development agent | (b) `CHECK` per kind and guard triggers | — |
 | [Q-AUTH-17](spec/identity-and-authentication.md#q-auth-17--the-command-line-login-table-ships-with-the-login-state) | The command-line login table ships with the login state | Decided by the development agent | (b), in `00008_login.sql`, with the columns of R-AUTH-034 unchanged. | — |
@@ -10687,11 +10687,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-30](spec/identity-and-authentication.md#q-auth-30--provider-entries-as-a-list-or-a-map) | Provider entries as a list or a map | Decided by the development agent | (b) — `auth.oidc.providers` is a map keyed by the provider ID; the key `order` (default 0) sorts the login page, ties by ID. | — |
 | [Q-AUTH-31](spec/identity-and-authentication.md#q-auth-31--verifying-id-tokens-a-jose-library-or-a-minimal-verifier) | Verifying ID tokens: a JOSE library or a minimal verifier | Decided by the development agent | (b) — [internal/auth/oidc/jws.go](../internal/auth/oidc/jws.go) verifies ID tokens with the standard library only. | — |
 | [Q-AUTH-32](spec/identity-and-authentication.md#q-auth-32--provisioning-and-the-session-in-one-transaction-or-two) | Provisioning and the session in one transaction or two | Decided by the development agent | (b) — the provisioner and the session commit separately; both lock the user's `principal` row first. | — |
-| [Q-AUTH-33](spec/identity-and-authentication.md#q-auth-33--an-enabled-break-glass-account-without-a-password-file) | An enabled break-glass account without a password file | Decided by the development agent | (c) Enabled without a file means unusable | — |
+| [Q-AUTH-33](spec/identity-and-authentication.md#q-auth-33--an-enabled-local-administrator-without-a-password-file) | An enabled local administrator without a password file | Decided by the development agent | (c) Enabled without a file means unusable | — |
 | [Q-AUTH-34](spec/identity-and-authentication.md#q-auth-34--the-common-password-list-under-a-20-character-minimum) | The common-password list under a 20-character minimum | Decided by the development agent | (b) No list while the minimum is 20 | — |
 | [Q-AUTH-35](spec/identity-and-authentication.md#q-auth-35--the-test-idp-of-the-dev-profile) | The test IdP of the dev profile | Decided by the development agent | (b) — Keycloak in [deploy/dev/keycloak.yaml](../deploy/dev/keycloak.yaml), as E1.1 says. | — |
 | [Q-AUTH-36](spec/identity-and-authentication.md#q-auth-36--where-the-claim-mapping-the-gates-and-the-group-rules-run) | Where the claim mapping, the gates and the group rules run | Decided by the development agent | (a) — the login maps and gates, the provisioner writes. | — |
-| [Q-AUTH-37](spec/identity-and-authentication.md#q-auth-37--the-event-of-a-break-glass-unlock) | The event of a break-glass unlock | Decided by the development agent | (a) `auth.breakglass.unlocked` | — |
+| [Q-AUTH-37](spec/identity-and-authentication.md#q-auth-37--the-event-of-a-local-administrator-unlock) | The event of a local administrator unlock | Decided by the development agent | (a) `auth.breakglass.unlocked` | — |
 | [Q-AUTH-38](spec/identity-and-authentication.md#q-auth-38--a-namespaced-group-rule-on-a-public-issuer) | A namespaced group rule on a public issuer | Decided by the development agent | (a), checked with Go's `regexp.LiteralPrefix` on the anchored pattern. | — |
 | [Q-AUTH-39](spec/identity-and-authentication.md#q-auth-39--the-provider-label-of-the-group-claim-metric) | The provider label of the group-claim metric | Decided by the development agent | (a) `name` holds the provider ID | — |
 | [Q-AUTH-40](spec/identity-and-authentication.md#q-auth-40--who-owns-the-shared-authentication-metrics-and-in-which-order-the-login-is-wired) | Who owns the shared authentication metrics, and in which order the login is wired | Decided by the development agent | (b) The identity area owns the families | — |
@@ -10704,11 +10704,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-47](spec/identity-and-authentication.md#q-auth-47--creating-a-service-account-does-not-bind-a-role) | Creating a service account does not bind a role | Decided by the development agent | (b) No flag | — |
 | [Q-AUTH-48](spec/identity-and-authentication.md#q-auth-48--a-session-list-is-one-page) | A session list is one page | Decided by the development agent | (b) `{items, nextCursor: null}` | — |
 | [Q-AUTH-50](spec/identity-and-authentication.md#q-auth-50--users-groups-and-service-accounts-carry-a-revision-so-does-the-authentication-settings-row) | Users, groups and service accounts carry a revision, so does the authentication settings row | Decided by the development agent | (c) One column on `principal`, one on `auth_settings` | — |
-| [Q-AUTH-79](spec/identity-and-authentication.md#q-auth-79--how-the-end-to-end-tests-drive-the-browser-login-of-e11-and-disable-the-break-glass-account) | How the end-to-end tests drive the browser login of E1.1 and disable the break-glass account | Decided by the development agent | (b) for E1.1 and R-AUTH-042; (a) stays the tool of R-UI-047, whose journeys come with the screens (`TestE1_11Journeys` runs `web/e2e` when it exists). | — |
+| [Q-AUTH-79](spec/identity-and-authentication.md#q-auth-79--how-the-end-to-end-tests-drive-the-browser-login-of-e11-and-disable-the-local-administrator) | How the end-to-end tests drive the browser login of E1.1 and disable the local administrator | Decided by the development agent | (b) for E1.1 and R-AUTH-042; (a) stays the tool of R-UI-047, whose journeys come with the screens (`TestE1_11Journeys` runs `web/e2e` when it exists). | — |
 | [Q-AUTH-89](spec/identity-and-authentication.md#q-auth-89--a-rotated-token-keeps-its-lineage-and-lineage-changes-are-serialised) | A rotated token keeps its lineage, and lineage changes are serialised | Decided by the development agent | (b), together with: the creating transaction locks the tokens the new one hangs on with their `derived_from` chains (`FOR UPDATE`, in id order) and refuses when one is revoked or expired by then (401 `invalid_token` for the presenting token, 404 for the rotated one); a revocation locks the token's tree in a statement of its own before the cascade, which then sees every child that committed while it waited; a token that was already rotated is not rotated again (404); a rotation counts against `max_active_per_principal` except for the predecessor it replaces, and a PAT rotation applies `pat.allowed_groups`; a derived token may be `selfRotatable` only if its parent is. | — |
 | [Q-AUTH-90](spec/identity-and-authentication.md#q-auth-90--authflow_starts-counts-an-ipv6-client-per-64) | `auth.flow_starts` counts an IPv6 client per `/64` | Decided by the development agent | (b) (`auth.AddressBucket`). | — |
 | [Q-AUTH-151](spec/identity-and-authentication.md#q-auth-151--token-scope-patterns-are-validated-by-the-authorization-validators) | Token scope patterns are validated by the authorization validators | Decided by the development agent | (b) The validators of `internal/authz`, wired by the composition root | — |
-| [Q-AUTH-171](spec/identity-and-authentication.md#q-auth-171--a-break-glass-attempt-is-counted-before-it-is-verified) | A break-glass attempt is counted before it is verified | Decided by the development agent | (c) Reserve the attempt, then settle it | — |
+| [Q-AUTH-171](spec/identity-and-authentication.md#q-auth-171--a-local-administrator-attempt-is-counted-before-it-is-verified) | A local administrator attempt is counted before it is verified | Decided by the development agent | (c) Reserve the attempt, then settle it | — |
 | [Q-AUTH-172](spec/identity-and-authentication.md#q-auth-172--a-session-is-created-only-for-an-active-principal) | A session is created only for an active principal | Decided by the development agent | (b) Return the status with the lock and refuse | — |
 | [Q-AUTH-173](spec/identity-and-authentication.md#q-auth-173--no-basic-challenge-for-browsers) | No Basic challenge for browsers | Decided by the development agent | (b) Basic only on the package and raw-file routes, and only without Fetch Metadata | — |
 | [Q-AUTH-174](spec/identity-and-authentication.md#q-auth-174--the-identity-writes-take-the-callers-transaction-tx-forms) | The identity writes take the caller's transaction (Tx forms) | Decided by the development agent | (a) `…Tx` for exactly the calls the API makes idempotent, reading the returned record on the transaction | — |
@@ -10716,7 +10716,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-176](spec/identity-and-authentication.md#q-auth-176--the-local-login-is-admitted-before-its-body-is-read) | The local login is admitted before its body is read | Decided by the development agent | (b) The domain offers `AdmitLocalLogin` before the body and `LocalLogin` after it | — |
 | [Q-AUTH-177](spec/identity-and-authentication.md#q-auth-177--the-login-options-ignore-the-session-cookie) | The login options ignore the session cookie | Decided by the development agent | (a) The cookie is ignored on the login options | — |
 | [Q-AUTH-178](spec/identity-and-authentication.md#q-auth-178--the-last-use-of-a-token-is-recorded-through-a-write-only-buffer) | The last use of a token is recorded through a write-only buffer | Decided by the development agent | (a) Record it, as R-AUTH-031 designs it | — |
-| [Q-AUTH-179](spec/identity-and-authentication.md#q-auth-179--the-break-glass-status-names-the-state-of-the-password) | The break-glass status names the state of the password | Decided by the development agent | (a) A `passwordStatus` member with four values | — |
+| [Q-AUTH-179](spec/identity-and-authentication.md#q-auth-179--the-local-administrator-status-names-the-state-of-the-password) | The local administrator status names the state of the password | Decided by the development agent | (a) A `passwordStatus` member with four values | — |
 | [Q-AUTH-180](spec/identity-and-authentication.md#q-auth-180--what-counts-as-a-use-of-a-token-and-whose-clock-writes-it) | What counts as a use of a token, and whose clock writes it | Decided by the development agent | (a) The stage notes the use after the whole authentication; the shutdown ends the loop and waits for it; the statement caps the time at `now()` | — |
 | [Q-AUTH-181](spec/identity-and-authentication.md#q-auth-181--every-request-waits-for-a-shared-session-lookup-under-its-own-context) | Every request waits for a shared session lookup under its own context | Decided by the development agent | (a) The query runs in its own goroutine; every request, the starter too, waits under its own context | — |
 | [Q-AUTH-182](spec/identity-and-authentication.md#q-auth-182--the-endpoint-token-type-check-belongs-to-the-token-service-and-a-rotation-applies-it) | The endpoint token-type check belongs to the token service, and a rotation applies it | Decided by the development agent | (a) The check is in `prepareCreate`, after the scope parse; a rotation applies it to the scope it copies, refusing with `400 invalid_scope` | — |
@@ -10731,7 +10731,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-191](spec/identity-and-authentication.md#q-auth-191--a-project-service-account-joins-no-group-in-the-code-and-in-the-schema) | A project service account joins no group, in the code and in the schema | Decided by the development agent | (a) The membership writer refuses it before the insert, and the trigger's SQLSTATE is mapped to the same answer | — |
 | [Q-AUTH-192](spec/identity-and-authentication.md#q-auth-192--a-token-a-project-administrator-issues-is-not-self-rotatable) | A token a project administrator issues is not self-rotatable | Decided by the development agent | (a) Refuse `selfRotatable: true` for a delegated create | — |
 | [Q-AUTH-193](spec/identity-and-authentication.md#q-auth-193--the-key-and-the-hyphen-alone-are-no-project-name-and-the-schemas-refusal-answers-422) | The key and the hyphen alone are no project name, and the schema's refusal answers 422 | Decided by the development agent | (a) The code asks for at least one character after the hyphen, and `AI003` is mapped to the same 422 | — |
-| [Q-AUTH-194](spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-break-glass-rotation-hold) | The e2e sign-ins wait out the break-glass rotation hold | Decided by the development agent | (a) The sign-in helpers wait for the `Retry-After` and ask again | — |
+| [Q-AUTH-194](spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-local-administrator-rotation-hold) | The e2e sign-ins wait out the local administrator rotation hold | Decided by the development agent | (a) The sign-in helpers wait for the `Retry-After` and ask again | — |
 | [Q-AUTH-195](spec/identity-and-authentication.md#q-auth-195--any-authenticated-caller-reads-an-avatar) | Any authenticated caller reads an avatar | Decided by the development agent | (a) Every authenticated caller: a user, a service account, a CI token | — |
 | [Q-AUTH-196](spec/identity-and-authentication.md#q-auth-196--a-user-sets-and-removes-only-their-own-avatar-an-administrator-removes-any) | A user sets and removes only their own avatar, an administrator removes any | Decided by the development agent | (a) A user sets and removes their own; the holder of `identities:write` removes another's; nobody sets another's | — |
 | [Q-AUTH-197](spec/identity-and-authentication.md#q-auth-197--setting-and-removing-an-avatar-are-two-identity-events-without-image-bytes) | Setting and removing an avatar are two identity events without image bytes | Decided by the development agent | (a) `user.avatar.set` and `user.avatar.removed`, category identity, transactional, no journal entry | — |
@@ -10764,10 +10764,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-420](spec/identity-and-authentication.md#q-auth-420--the-delete-of-a-technical-token-is-declared-with-tokensrevoke) | The delete of a technical token is declared with tokens:revoke | Decided by the development agent | (a) `permission: tokens:revoke` (and an Owner below a project) in the declaration | — |
 | [Q-AUTH-421](spec/identity-and-authentication.md#q-auth-421--the-command-replaces-a-live-secret-only-when-it-is-told-to-with---replace) | The command replaces a live secret only when it is told to, with `--replace` | Decided by the development agent | (a) `--replace` revokes the live secrets of that technical token (reason `admin`) and issues the new one; without it the command refuses and its message names `--replace` and `--name` | — |
 | [Q-AUTH-422](spec/identity-and-authentication.md#q-auth-422--a-skipped-result-of-a-group-rule-is-an-event-of-its-own-recorded-when-the-identitys-set-of-them-changes) | A skipped result of a group rule is an event of its own, recorded when the identity's set of them changes | Decided by the development agent | (a) A new type `user.groups.result_skipped`, outcome `warning`, recorded when the identity's stored set of skipped results changes to another set that is not empty | — |
-| [Q-AUTH-423](spec/identity-and-authentication.md#q-auth-423--the-break-glass-events-are-warnings-the-audit-model-has-no-severity) | The break-glass events are warnings; the audit model has no severity | Decided by the development agent | (a) The specification follows the model: none of the three events is a `success`; a sign-in, a lock and an unlock have the outcome `warning`, a refused sign-in keeps `failure`; the constant detail goes | — |
+| [Q-AUTH-423](spec/identity-and-authentication.md#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity) | The local administrator events are warnings; the audit model has no severity | Decided by the development agent | (a) The specification follows the model: none of the three events is a `success`; a sign-in, a lock and an unlock have the outcome `warning`, a refused sign-in keeps `failure`; the constant detail goes | — |
 | [Q-AUTH-428](spec/identity-and-authentication.md#q-auth-428--the-administrator-role-of-a-token-owner-or-a-service-account-is-shown-only-to-a-holder-of-identitiesread-and-to-the-owner-itself) | The administrator role of a token owner or a service account is shown only to a holder of `identities:read` and to the owner itself | Decided by the development agent | (a) Both fields only for a holder of `identities:read`; `ownerIsAdmin` also on the caller's own tokens | — |
 | [Q-AUTH-609](spec/identity-and-authentication.md#q-auth-609--a-system-scope-item-is-declared-as-the-permission-of-x-quader-permission-not-in-an-extension-of-its-own) | A system scope item is declared as the permission of `x-quader-permission`, not in an extension of its own | Decided by the development agent | (a) The item is the `permission` of `x-quader-permission`; the specification drops `x-quader-system-scope` | — |
-| [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password) | A break-glass session carries the generation of its password | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A ledger of keyed fingerprints; the session carries its password's generation | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) |
+| [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password) | A local administrator session carries the generation of its password | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A ledger of keyed fingerprints; the session carries its password's generation | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql) |
 | [Q-AUTH-611](spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser) | A browser sign-in's flow state lives in a sealed cookie bound to the browser | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Seal the flow into a cookie bound to the browser binding | — |
 
 </details>
@@ -13993,7 +13993,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-301](spec/api-and-ui.md#q-ui-301--a-field-alone-on-its-line-fills-the-line-up-to-a-measure-of-70-characters) | A field alone on its line fills the line up to a measure of 70 characters | Decided by the development agent | (a) The field fills its line, at most `--quader-address-measure` (40 rem: 70 characters at 0.875rem with the padding and the button) | — |
 | [Q-UI-302](spec/api-and-ui.md#q-ui-302--the-repository-list-names-a-repository-by-key-and-description-in-its-first-column-and-puts-the-rows-actions-in-a-menu) | The repository list names a repository by key and description in its first column and puts the row's actions in a menu | Decided by the development agent | (a) The first column **Repository** holds the key and, as its muted second line, the description; the actions are one `more_vert` menu | [ADR-203](#adr-203--browse-goes-a-repositorys-files-live-on-its-page) |
 | [Q-UI-303](spec/api-and-ui.md#q-ui-303--the-repository-lists-key-breaks-after-a-hyphen-where-it-is-longer-than-its-column) | The repository list's key breaks after a hyphen where it is longer than its column | Decided by the development agent | (a) In the repository list the key in the first column (`th.wrap-name`) wraps where it must, after a hyphen; identifiers in other columns and the names of other lists stay on one line | — |
-| [Q-UI-304](spec/api-and-ui.md#q-ui-304--make-ui-renders-renders-the-working-tree-through-the-dev-server-signs-the-three-kinds-of-user-in-through-a-provider-of-the-profile-and-seeds-through-the-api) | make ui-renders renders the working tree through the dev server, signs the three kinds of user in through a provider of the profile, and seeds through the API | Decided by the development agent | (a) The dev server (`ng serve --configuration local`) in front of one Quader of the profile, a sign-in provider of the profile ([test/devidp](../test/devidp/devidp.go)) that signs in `sam`, `priya` or `ada` without a password, a seed through the management API as the break-glass account and through the formats' routes with the power user's token | — |
+| [Q-UI-304](spec/api-and-ui.md#q-ui-304--make-ui-renders-renders-the-working-tree-through-the-dev-server-signs-the-three-kinds-of-user-in-through-a-provider-of-the-profile-and-seeds-through-the-api) | make ui-renders renders the working tree through the dev server, signs the three kinds of user in through a provider of the profile, and seeds through the API | Decided by the development agent | (a) The dev server (`ng serve --configuration local`) in front of one Quader of the profile, a sign-in provider of the profile ([test/devidp](../test/devidp/devidp.go)) that signs in `sam`, `priya` or `ada` without a password, a seed through the management API as the local administrator and through the formats' routes with the power user's token | — |
 | [Q-UI-305](spec/api-and-ui.md#q-ui-305--the-repository-list-puts-format-and-class-in-one-cell-and-shows-the-date-of-the-last-activity) | The repository list puts format and class in one cell and shows the date of the last activity | Decided by the development agent | (a) One column **Format and class**: the format, the class with its icon muted under it; **Last activity** shows the date (`Nov 12, 2026`), the full time is its `title` | — |
 | [Q-UI-306](spec/api-and-ui.md#q-ui-306--below-48-rem-of-its-width-the-repository-list-stacks-each-row-with-the-address-across-the-row) | Below 48 rem of its width the repository list stacks each row, with the address across the row | Decided by the development agent | (a), for the repository list first; since fix wave 1 for every list of the data table ([Q-UI-308](spec/api-and-ui.md#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)), which names each cell by its column itself. | — |
 | [Q-UI-307](spec/api-and-ui.md#q-ui-307--a-pages-own-actions-are-buttons-at-the-right-end-of-its-header-views-of-the-same-thing-are-tabs) | A page's own actions are buttons at the right end of its header; views of the same thing are tabs | Decided by the development agent | (a) The header's right end holds the page's actions as buttons: at most one `btn btn-confirm` and `btn btn-default` beside it, more in a `more_vert` menu; a link to another view of the same thing (its files, its vulnerabilities, its settings) is a tab of the page; a link up to a list is the breadcrumb | — |

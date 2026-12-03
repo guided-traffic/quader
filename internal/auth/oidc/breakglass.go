@@ -86,7 +86,7 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 	b := &BreakGlass{s: s, cfg: cfg, log: s.log.With("account", "break-glass"), slots: make(chan struct{}, max(cfg.MaxConcurrentVerifications, 1))}
 	if !cfg.Enabled {
 		if err := s.o.Sessions.EndBreakGlass(ctx, session.EndRevoked, audit.Actor{Kind: "system"}); err != nil {
-			return nil, fmt.Errorf("ending the break-glass sessions of the disabled account: %w", err)
+			return nil, fmt.Errorf("ending the sessions of the disabled local administrator: %w", err)
 		}
 		return b, nil
 	}
@@ -95,7 +95,7 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 		b.log.Warn("auth.break_glass.enabled is true but auth.break_glass.password_file is empty: every local login is refused with 403 local_login_disabled")
 	} else {
 		if s.o.KeyRing == nil {
-			return nil, errors.New("the break-glass account needs the key ring: it seals the key of the password fingerprints (Q-AUTH-610)")
+			return nil, errors.New("the local administrator needs the key ring: it seals the key of the password fingerprints (Q-AUTH-610)")
 		}
 		var err error
 		if content, err = b.load(); err != nil {
@@ -110,7 +110,7 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 	b.userID = id
 	if content != nil {
 		if err := b.recordLoaded(ctx, content); err != nil {
-			return nil, fmt.Errorf("recording the break-glass password: %w", err)
+			return nil, fmt.Errorf("recording the local administrator's password: %w", err)
 		}
 	}
 	return b, nil
@@ -145,7 +145,7 @@ func (b *BreakGlass) load() ([]byte, error) {
 		return nil, err
 	}
 	if pw.hashed {
-		b.log.Warn("the break-glass password file holds a hash; its strength cannot be checked (R-AUTH-014)")
+		b.log.Warn("the local administrator's password file holds a hash; its strength cannot be checked (R-AUTH-014)")
 	}
 	b.mu.Lock()
 	b.pw, b.mtime, b.size = pw, fi.ModTime(), fi.Size()
@@ -157,7 +157,7 @@ func (b *BreakGlass) load() ([]byte, error) {
 // refuses the local login until its file holds the newest password.
 func (b *BreakGlass) warnReplaced(rec recorded) {
 	if rec.generation != rec.newest {
-		b.log.Warn("the break-glass password file holds a password that was replaced; this replica refuses the local login until the file holds the newest one (Q-AUTH-610)",
+		b.log.Warn("the local administrator's password file holds a password that was replaced; this replica refuses the local login until the file holds the newest one (Q-AUTH-610)",
 			"generation", rec.generation, "newest", rec.newest)
 	}
 }
@@ -246,7 +246,7 @@ func ensureUser(ctx context.Context, db *postgres.DB, name string) (string, erro
 			id = rows[0].ID
 			n, err := qs.RenameBreakGlassUser(ctx, q.RenameBreakGlassUserParams{ID: id, Name: name})
 			if err != nil {
-				return fmt.Errorf("renaming the break-glass user to %q (is the name taken by another user?): %w", name, err)
+				return fmt.Errorf("renaming the local administrator to %q (is the name taken by another user?): %w", name, err)
 			}
 			_ = n
 			return nil
@@ -289,7 +289,7 @@ func (b *BreakGlass) watch(ctx context.Context) {
 		case <-t.C:
 			ictx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			if err := b.CheckRotation(ictx); err != nil {
-				b.log.Warn("break-glass rotation check failed; retrying at the next interval", "error", err)
+				b.log.Warn("the check of the local administrator's password file failed; retrying at the next interval", "error", err)
 			}
 			cancel()
 		}
@@ -335,7 +335,7 @@ func (b *BreakGlass) CheckRotation(ctx context.Context) error {
 		b.mu.Lock()
 		b.mtime, b.size, b.pw, b.gen = fi.ModTime(), fi.Size(), nil, 0
 		b.mu.Unlock()
-		b.log.Error("the rotated break-glass password file is not usable; local login is refused", "error", perr)
+		b.log.Error("the local administrator's rotated password file is not usable; local login is refused", "error", perr)
 		return nil
 	}
 	rec, err := b.ledger.record(ctx, content)
@@ -345,7 +345,7 @@ func (b *BreakGlass) CheckRotation(ctx context.Context) error {
 	b.mu.Lock()
 	b.mtime, b.size, b.pw, b.gen = fi.ModTime(), fi.Size(), next, rec.generation
 	b.mu.Unlock()
-	b.log.Info("break-glass password rotated")
+	b.log.Info("the local administrator's password was rotated")
 	b.warnReplaced(rec)
 	return nil
 }
@@ -364,7 +364,7 @@ func (b *BreakGlass) admit(gen, newest int64) error {
 
 // replaced is the refusal of [BreakGlass.admit]; Retry-After is check_interval.
 func (b *BreakGlass) replaced() error {
-	return errs.E(errs.Unavailable, errs.CodeBreakGlassRotating, "The break-glass password was rotated and this server does not hold the new one yet; retry later.",
+	return errs.E(errs.Unavailable, errs.CodeBreakGlassRotating, "The local administrator's password was rotated and this server does not hold the new one yet; retry later.",
 		errs.WithRetryAfter(b.cfg.CheckInterval))
 }
 
@@ -495,7 +495,7 @@ func (b *BreakGlass) checkLockout(ctx context.Context) (int64, error) {
 	}
 	if l := rows[0].LockedForS; l > 0 {
 		b.s.m.RateLimited("break_glass_lockout")
-		return 0, errs.E(errs.RateLimited, errs.CodeBreakGlassLocked, "The break-glass account is locked after too many failed logins.",
+		return 0, errs.E(errs.RateLimited, errs.CodeBreakGlassLocked, "The local administrator is locked after too many failed logins.",
 			errs.WithRetryAfter(seconds(l)))
 	}
 	return rows[0].NewestGeneration, nil
@@ -542,7 +542,7 @@ func (b *BreakGlass) reserveAttempt(ctx context.Context) error {
 	}
 	if len(rows) == 1 && (rows[0].Locked || int(rows[0].Failures) > l.Threshold) {
 		b.s.m.RateLimited("break_glass_lockout")
-		return errs.E(errs.RateLimited, errs.CodeBreakGlassLocked, "The break-glass account is locked after too many failed logins.",
+		return errs.E(errs.RateLimited, errs.CodeBreakGlassLocked, "The local administrator is locked after too many failed logins.",
 			errs.WithRetryAfter(time.Second))
 	}
 	return nil

@@ -154,7 +154,7 @@ func (l *pgLedger) key(ctx context.Context, qs *q.Queries) ([]byte, error) {
 	}
 	k, err := l.ring.Open(fingerprintKeyColumn, fingerprintKeyRow, rows[0])
 	if err != nil {
-		return nil, fmt.Errorf("opening the break-glass fingerprint key with the key ring: %w", err)
+		return nil, fmt.Errorf("opening the fingerprint key of the local administrator's passwords with the key ring: %w", err)
 	}
 	return k, nil
 }

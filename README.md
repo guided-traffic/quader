@@ -171,7 +171,7 @@ kubectl -n quader rollout status deployment/quader-api
 curl -s -o /dev/null -w '%{http_code}\n' https://quader.example.com/api/v1/system/ping  # 200
 ```
 
-Sign in at `https://quader.example.com/ui/login?auto_sign_in=false` as `admin` with the break-glass password, give your own user the
+Sign in at `https://quader.example.com/ui/login?auto_sign_in=false` as `admin` with the local administrator's password, give your own user the
 administrator role, then sign in through your provider. Private CAs, client addresses, encryption by Quader and the first sign-in in
 detail: [Install](docs/manual/operate/installation.md).
 

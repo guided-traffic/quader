@@ -578,7 +578,7 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:12</note>
       </notes>
       <segment>
-        <source>The local account is locked after too many failed attempts. Try again later.</source>
+        <source>The local administrator is locked after too many failed attempts. Try again later.</source>
       </segment>
     </unit>
     <unit id="problem.break_glass_rotating">
@@ -586,7 +586,7 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:14</note>
       </notes>
       <segment>
-        <source>The local password was just replaced. Try again in a moment.</source>
+        <source>The local administrator&apos;s password was just replaced. Try again in a moment.</source>
       </segment>
     </unit>
     <unit id="problem.break_glass_restricted">
@@ -594,7 +594,7 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:16</note>
       </notes>
       <segment>
-        <source>The local account can neither own nor create tokens.</source>
+        <source>The local administrator can neither own nor create tokens.</source>
       </segment>
     </unit>
     <unit id="problem.break_glass_immutable">
@@ -602,7 +602,7 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:18</note>
       </notes>
       <segment>
-        <source>The local account cannot be changed here.</source>
+        <source>The local administrator cannot be changed here.</source>
       </segment>
     </unit>
     <unit id="problem.local_login_disabled">
@@ -3112,7 +3112,7 @@
         <note category="location">src/app/features/audit/audit-labels.ts:33</note>
       </notes>
       <segment>
-        <source>Break-glass account locked</source>
+        <source>Local administrator locked</source>
       </segment>
     </unit>
     <unit id="audit.action.auth.breakglass.login">
@@ -3120,7 +3120,7 @@
         <note category="location">src/app/features/audit/audit-labels.ts:35</note>
       </notes>
       <segment>
-        <source>Break-glass sign-in</source>
+        <source>Local administrator sign-in</source>
       </segment>
     </unit>
     <unit id="audit.action.auth.breakglass.unlocked">
@@ -3128,7 +3128,7 @@
         <note category="location">src/app/features/audit/audit-labels.ts:37</note>
       </notes>
       <segment>
-        <source>Break-glass account unlocked</source>
+        <source>Local administrator unlocked</source>
       </segment>
     </unit>
     <unit id="audit.action.auth.credential.rejected">
@@ -35105,7 +35105,7 @@
         <note category="location">src/app/features/settings/auth-settings.html:116,118</note>
       </notes>
       <segment>
-        <source>Break-glass account</source>
+        <source>Local administrator</source>
       </segment>
     </unit>
     <unit id="auth-settings.break-glass-on">
@@ -35225,7 +35225,7 @@
         <note category="location">src/app/features/settings/auth-settings.ts:78</note>
       </notes>
       <segment>
-        <source>Replaced break-glass password</source>
+        <source>Replaced password of the local administrator</source>
       </segment>
     </unit>
     <unit id="auth-settings.break-glass-superseded-note">
@@ -49309,7 +49309,7 @@
         <note category="location">src/app/features/users/user-detail.ts:153</note>
       </notes>
       <segment>
-        <source>The break-glass account is never external.</source>
+        <source>The local administrator is never external.</source>
       </segment>
     </unit>
     <unit id="user.saved">
@@ -49581,7 +49581,7 @@
         <note category="location">src/app/features/users/user-labels.ts:13</note>
       </notes>
       <segment>
-        <source>Break-glass</source>
+        <source>Local administrator</source>
       </segment>
     </unit>
     <unit id="user.external-why-both">
@@ -49762,7 +49762,7 @@
         <note category="location">src/app/features/users/user-list.ts:113</note>
       </notes>
       <segment>
-        <source>How the account came to exist: at first sign-in through the identity provider, created by an administrator, provisioned by SCIM, or the built-in break-glass account.</source>
+        <source>How the account came to exist: at first sign-in through the identity provider, created by an administrator, provisioned by SCIM, or the built-in local administrator, who does not sign in through OIDC.</source>
       </segment>
     </unit>
     <unit id="users.col.status">

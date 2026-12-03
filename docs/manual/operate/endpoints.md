@@ -107,7 +107,7 @@ management API with `"scope": {"endpoints": ["customers"]}` or with `quader admi
 On an endpoint in mode `rules` the rules are a ceiling on what anyone may read there; they never grant. A caller still needs read
 permission.
 
-- **Everyone is bound**, administrators and the break-glass account included.
+- **Everyone is bound**, administrators and the local administrator included.
 - **Hidden is missing:** unexposed content answers `404`, decided before the repository is looked up, audited as `deny.exposure`.
 - **Read-only:** every write answers `403 endpoint_read_only`.
 - **Rules add up:** a rule names one repository; content is exposed when any enabled rule admits it. An exclude beats an include; a rule

@@ -4,7 +4,7 @@ Status: built, except R-AUTH-034 (npm web login), R-AUTH-035 (npm legacy login a
 other command-line tools) and R-AUTH-039 (SCIM 2.0 provisioning), all P1.
 
 This page specifies how Quader establishes who is calling. It covers the browser login of humans
-through OpenID Connect, the server-side UI session, the break-glass administrator, and the
+through OpenID Connect, the server-side UI session, the local administrator, and the
 principals Quader knows: users with their `external` flag, groups, service accounts and the anonymous user. It also
 covers
 the credentials Quader issues itself (personal, service-account and CI tokens per INV-8) and
@@ -40,7 +40,7 @@ Covers: this page draws on these catalog pages:
 
 | Credential | Held by | Obtained through | Presented as | Lifetime (proposed) |
 |---|---|---|---|---|
-| UI session | user, break-glass administrator | OIDC login (R-AUTH-006), local form (R-AUTH-014) | `__Host-qdr_session` cookie | idle 1 h, absolute 12 h |
+| UI session | user, local administrator | OIDC login (R-AUTH-006), local form (R-AUTH-014) | `__Host-qdr_session` cookie | idle 1 h, absolute 12 h |
 | `qdr_pat_…` | user | UI or API (R-AUTH-027), npm web login (R-AUTH-034), device login (R-AUTH-036) | Bearer, Basic password, NuGet API key | default 90 days, maximum 365 days |
 | `qdr_sat_…` | service account | administrator API or `quader admin` (R-AUTH-015, R-AUTH-027) | same | default 90 days, maximum 365 days |
 | `qdr_cit_…` | CI identity mapping | CI exchange ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)) | same | at most 6 h |
@@ -149,7 +149,7 @@ Normative rules:
 - `Bearer` and Basic credentials MUST be Quader tokens (R-AUTH-022), or, as `Bearer` below `/v2/`, registry
   tokens (item 2). Any other value MUST be rejected without a database lookup; so MUST a registry token
   whose MAC, expiry or endpoint does not verify. This covers identity-provider access tokens and ID tokens,
-  JWTs in general, and passwords, including the break-glass password. There is one extension
+  JWTs in general, and passwords, including the local administrator's password. There is one extension
   point: when [gitlab-ci-oidc.md](gitlab-ci-oidc.md)'s optional job-token fallback is enabled,
   the stage hands a Basic credential whose username is `gitlab-ci-token` to that verifier.
 - **Endpoint rules.** After selecting the credential, the stage applies the rules of the endpoint
@@ -331,7 +331,7 @@ Priority: **MVP** · Covers: AUTHN-007, AUTHN-008
   configuration MUST be rejected. A provider that omits the field is accepted.
 - A provider whose discovery fails MUST NOT block startup or readiness. Its login button is
   shown disabled with the error, discovery is retried with backoff (at most 5 min), and package
-  traffic and break-glass login keep working.
+  traffic and local administrator login keep working.
 - `extra_auth_params` may add authorization request parameters, for example `kc_idp_hint` or
   `domain_hint`. It MUST NOT override `response_type`, `client_id`, `redirect_uri`, `scope`,
   `state`, `nonce`, `code_challenge` or `code_challenge_method`; such keys are rejected at
@@ -584,7 +584,7 @@ Two provider entries with the same issuer resolve to the same user.
 
 | Quader attribute | Default claim | Rule |
 |---|---|---|
-| Username | `preferred_username` | The value goes through Unicode NFC; a value that then holds a character outside ASCII is refused, so no other letter becomes an ASCII one (`ſam` is no `sam`, `İsmail` no `ismail`); then it is folded to lower case (the one fold of [ha-and-helm.md](ha-and-helm.md) Q-HA-511) and `username_prefix` is prepended. The result must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be reserved (`anonymous`, `authenticated`, `system`, `me`, the break-glass username; see below). Otherwise the login fails with `username_invalid`. |
+| Username | `preferred_username` | The value goes through Unicode NFC; a value that then holds a character outside ASCII is refused, so no other letter becomes an ASCII one (`ſam` is no `sam`, `İsmail` no `ismail`); then it is folded to lower case (the one fold of [ha-and-helm.md](ha-and-helm.md) Q-HA-511) and `username_prefix` is prepended. The result must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be reserved (`anonymous`, `authenticated`, `system`, `me`, the local administrator username; see below). Otherwise the login fails with `username_invalid`. |
 | Email | `email` | Stored together with `email_verified`. It never links an identity and grants nothing; the administrators' user search finds it and marks an unverified one (R-UI-024). An address an administrator changes loses the flag. |
 | Display name | `name` | Free text, at most 256 characters. |
 | Groups | `groups` | See R-AUTH-008. |
@@ -592,7 +592,7 @@ Two provider entries with the same issuer resolve to the same user.
 Claim names may be dotted paths into nested JSON objects, for example `realm_access.roles`.
 
 **Reserved usernames.** `anonymous`, `authenticated`, `system`, `me` and the configured
-break-glass username (`auth.break_glass.username`, R-AUTH-014) are reserved. `anonymous` names the
+local administrator username (`auth.break_glass.username`, R-AUTH-014) are reserved. `anonymous` names the
 subject of a request without a credential (R-AUTH-037) and `authenticated` the declaration of an
 operation open to every caller with a credential ([api-and-ui.md](api-and-ui.md) R-API-008); a user of
 either name could be mistaken for them wherever principals are shown by name, for example in the audit
@@ -607,7 +607,7 @@ for every source of a username:
   ([RFC 7644](https://www.rfc-editor.org/rfc/rfc7644) §3.12).
 
 The OpenAPI document lists them as `x-quader-reserved-names` of the username schema. A
-break-glass username of `anonymous`, `authenticated`, `system` or `me` makes startup fail.
+local administrator username of `anonymous`, `authenticated`, `system` or `me` makes startup fail.
 
 **First login of an identity.** No (`iss`, `sub`) link exists yet. Exactly one of these applies:
 
@@ -814,7 +814,7 @@ The user's profile (R-AUTH-017), `GET /api/v1/users/me` and the user's page in t
 claim; with two identities whose claim is missing, the one whose state began last. This makes a broken group mapper or an overage visible
 to administrators and to the affected users themselves, who can still log in with their direct grants. An
 administrator who loses rights this way sees why on the profile and recovers through the
-break-glass account (R-AUTH-014) or by fixing the IdP mapper.
+local administrator (R-AUTH-014) or by fixing the IdP mapper.
 
 **Administrator rights.** A group becomes an administrator group by a role binding in
 [authorization.md](authorization.md); there is no administrator flag on the group record. If a
@@ -891,12 +891,12 @@ Priority: **MVP** · Covers: AUTHN-007, AUTHN-037
   or error details. Those are for administrators (R-AUTH-040).
 - `auto_redirect` names the single provider to which the login page redirects immediately. It is
   set only when exactly one provider is configured and `auth.login_page.auto_redirect` is true.
-- `localLogin` is true only when the break-glass account is enabled and
+- `localLogin` is true only when the local administrator is enabled and
   `auth.break_glass.show_on_login_page` is true. Independently of that, the local form at
-  `/ui/login?auto_sign_in=false` is reachable whenever the break-glass account is enabled
+  `/ui/login?auto_sign_in=false` is reachable whenever the local administrator is enabled
   (R-AUTH-014); the parameter also waives `auto_redirect` for that visit (Q-UI-125).
 
-**A provider removed from `auth.oidc.providers`** ends what it created, as a disabled break-glass account ends its sessions
+**A provider removed from `auth.oidc.providers`** ends what it created, as a disabled local administrator ends its sessions
 (R-AUTH-014) and a CI issuer removed from `ci.issuers` revokes its tokens ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-001, R-CI-017):
 
 | What | When | Recorded |
@@ -932,7 +932,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: AUTHN-038, AUTHN-011
 
 **Creation.** A session is created only after a successful OIDC callback (R-AUTH-006) or a
-break-glass login (R-AUTH-014):
+local administrator login (R-AUTH-014):
 
 - A session cookie presented at that moment is ended and replaced, which prevents session
   fixation.
@@ -994,7 +994,7 @@ alike.
 **Concurrency.** A user may hold up to `max_per_user` concurrent sessions. Creating one more ends
 the oldest with reason `evicted`. The creating transaction locks the user's `principal` row
 (`SELECT … FOR UPDATE`) before it counts: an OIDC login takes the lock at the start of R-AUTH-006
-step 10, the break-glass login before it creates the session. Concurrent logins of one user on
+step 10, the local administrator login before it creates the session. Concurrent logins of one user on
 different replicas therefore cannot exceed the limit.
 
 **Housekeeping.** The `session-cleanup` task (R-AUTH-043) deletes ended and expired rows 30 days
@@ -1033,7 +1033,7 @@ The table has the backup export class `transient` ([backup-and-restore.md](backu
 R-BAK-004): it holds raw ID tokens, and a restore ends every session.
 
 A sign-out, the end of one or of the other own sessions, an administrator's end of a user's sessions, a disable, the end of every
-session and a change or rotation of the break-glass password withdraw the sessions they reach: the live ones end, and every one of
+session and a change or rotation of the local administrator's password withdraw the sessions they reach: the live ones end, and every one of
 them, a session that had already ended by time, by the session limit or by a re-authentication included, is marked `withdrawn_at`,
 in a second statement of the same transaction, under the principal's row lock where the withdrawal is of one principal's sessions.
 The end of the other own sessions keeps only the current session and withdraws the sessions it replaced as well, so a user's own
@@ -1086,7 +1086,7 @@ Priority: **MVP** · Covers: AUTHN-038
 
 **Timeouts.** A session ends at whichever comes first: `last_seen_at + idle_timeout` or
 `absolute_expires_at`, both as stored in the session row (R-AUTH-010), so every replica ends it
-at the same time. Break-glass sessions use their own shorter values (R-AUTH-014). Startup
+at the same time. Local administrator sessions use their own shorter values (R-AUTH-014). Startup
 MUST reject configured timeouts above the upper bounds of R-AUTH-010.
 
 **Recent authentication.** Some actions mint long-lived credentials or widen what a principal may do:
@@ -1222,12 +1222,13 @@ Acceptance criteria:
 - After logout, the old cookie gets 401 on every replica within the revocation bound of
   R-AUTH-023.
 
-## Break-glass administrator
+## Local administrator
 
-### R-AUTH-014 · Break-glass administrator
+### R-AUTH-014 · Local administrator
 Priority: **MVP** · Covers: IAM-002, IAM-010, AUTHN-003, IAM-036, IAM-069
 
-**The account.** There is exactly one local account (INV-7). It is a user row with
+**The account.** The local administrator is an administrator who does not sign in through OIDC. There is exactly one such local
+account (INV-7). It is a user row with
 `is_break_glass = true` and origin `system`, named `auth.break_glass.username`. It always holds
 system administration: [authorization.md](authorization.md) MUST treat it as administrator
 without a role binding, so that recovery cannot depend on the state it recovers.
@@ -1265,24 +1266,24 @@ period plus the cache propagation delay
 1 min in the
 [kubelet configuration](https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/)),
 so replicas switch to the new password at different moments, within the Secret propagation time
-of [ha-and-helm.md](ha-and-helm.md) R-HA-030 (2 minutes). A changed password ends all break-glass
+of [ha-and-helm.md](ha-and-helm.md) R-HA-030 (2 minutes). A changed password ends all local administrator
 sessions (reason `password_changed`). The change is coordinated in PostgreSQL, so it does not
 depend on any replica staying alive (Q-AUTH-14,
-[Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):
+[Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):
 - **The ledger.** A `web` replica records its file at start and whenever the content changes, in
   `break_glass_password`: the HMAC-SHA-256 of the content under a random key that the key ring seals
   (R-ARCH-021), never the password or an unkeyed hash of it. A content no replica had recorded gets the next
   generation; the highest generation is the newest password. The order is the order of the
   records' commits, so no replica's clock decides it.
-- **A new password.** The transaction that records it ends every break-glass session and records the
+- **A new password.** The transaction that records it ends every local administrator session and records the
   ends in the change area `auth` (R-AUTH-023), whether a running replica noticed the change or a replica
   of a rollout started with the new file. The replica that recorded it signs in with it at once.
 - **A replaced password.** A replica whose file holds an older generation than the newest answers 503
   `break_glass_rotating` with `Retry-After: check_interval` until its file changes, and its settings
   status says `superseded` (R-AUTH-040). A password once replaced never becomes the newest again: a
   rotation back to it needs a new password.
-- **The sessions.** A break-glass session stores the generation it was opened with. The sign-in
-  checks it against the newest under the break-glass principal's row lock, which the record takes
+- **The sessions.** A local administrator session stores the generation it was opened with. The sign-in
+  checks it against the newest under the local administrator principal's row lock, which the record takes
   too, and every replica refuses a session of an older generation with 401 `session_expired`.
 
 | Replica's file | Local login | Sessions of the old password |
@@ -1292,10 +1293,10 @@ depend on any replica staying alive (Q-AUTH-14,
 | Old (replaced) | 503 `break_glass_rotating`, `Retry-After: check_interval`; status `superseded` | Already ended |
 
 **Disabled account.** If `enabled` is false, the local login is refused with 403
-`local_login_disabled`, and a replica rejects every break-glass session presented to it with 401
+`local_login_disabled`, and a replica rejects every local administrator session presented to it with 401
 `session_expired` and ends it. The rule is checked on every request, so a session that a replica
 still running with `enabled: true` opened during the rollout of the change is ended on its next
-request to an updated replica. Startup also ends any remaining break-glass sessions. With
+request to an updated replica. Startup also ends any remaining local administrator sessions. With
 `enabled` true and a `password_file` that cannot be read, the replica refuses to start; with
 `enabled` true and no `password_file` configured, it starts, logs a warning and refuses every local
 login with 403 `local_login_disabled` (Q-AUTH-33).
@@ -1311,11 +1312,11 @@ login with 403 `local_login_disabled` (Q-AUTH-33).
   the account name.
 - Lockout follows R-AUTH-038.
 
-**Restrictions.** The break-glass password is accepted only by this endpoint, never as a Basic
+**Restrictions.** The local administrator's password is accepted only by this endpoint, never as a Basic
 password (R-AUTH-001). This is how Quader maps the catalog's switch for disabling Basic
 authentication with internal passwords (IAM-036): password Basic authentication does not exist.
 
-The break-glass account:
+The local administrator:
 
 - cannot own tokens;
 - cannot create tokens for anyone, including service accounts;
@@ -1324,11 +1325,11 @@ The break-glass account:
 
 Bootstrapping automation uses `quader admin` instead (R-AUTH-015).
 
-**Visibility.** Every break-glass login (success or failure) writes an `auth.breakglass.login` event. None of the events of
-the break-glass account is recorded as a `success`: a sign-in has the outcome `warning`, which is how the audit log says that an
+**Visibility.** Every local administrator login (success or failure) writes an `auth.breakglass.login` event. None of the events of
+the local administrator is recorded as a `success`: a sign-in has the outcome `warning`, which is how the audit log says that an
 administrator should look, and a refused one `failure` (R-AUTH-041,
-[Q-AUTH-423](#q-auth-423--the-break-glass-events-are-warnings-the-audit-model-has-no-severity)). The UI shows a permanent banner
-during a break-glass session.
+[Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)). The UI shows a permanent banner
+during a local administrator session.
 
 Configuration:
 
@@ -1350,24 +1351,24 @@ Acceptance criteria:
   with the same password succeeds.
 - Start a replica with a 12-character plaintext password. It exits with a non-zero status and
   names the strength rule.
-- `POST /api/v1/tokens` from a break-glass session gets 403 `break_glass_restricted`.
-- Rotate the Secret while three `web` replicas run and two break-glass sessions are open. The first
+- `POST /api/v1/tokens` from a local administrator session gets 403 `break_glass_restricted`.
+- Rotate the Secret while three `web` replicas run and two local administrator sessions are open. The first
   replica that notices the new file ends both sessions (401 `session_expired` on every replica) and
   signs in with the new password at once. A replica that has not noticed it yet answers 503
   `break_glass_rotating` with `Retry-After: check_interval` to either password, and its settings
   status says `superseded`, until it has. Afterwards the new password succeeds and the old one gets
   401 on every replica. The same holds when the replica that noticed the change first is deleted
   with `--grace-period=0 --force` right after it noticed.
-- A break-glass session is open, and the Secret changes together with a rollout that replaces every
+- A local administrator session is open, and the Secret changes together with a rollout that replaces every
   `web` pod before one looks at its file. The first pod that starts with the new file ends the
   session; a pod that still mounts the old file answers 503 `break_glass_rotating` to the local
   login, with either password.
-- A break-glass session is open, and `enabled: false` is rolled out. After the rollout, the
+- A local administrator session is open, and `enabled: false` is rolled out. After the rollout, the
   session's next request gets 401 `session_expired` on every replica.
 - 20 concurrent local-login attempts against one replica run at most 2 Argon2id verifications at
   a time; attempts that wait longer than 1 s get 503 `server_busy`, and the pod is not killed for
   memory.
-- A `worker` pod rendered by the chart has no break-glass Secret mounted and starts with
+- A `worker` pod rendered by the chart has no local administrator Secret mounted and starts with
   `auth.break_glass.enabled: true`.
 
 ### R-AUTH-015 · Bootstrap and recovery commands
@@ -1377,7 +1378,7 @@ The `quader admin` subcommands (INV-2) give an operator who can run commands in 
 (`kubectl exec deploy/quader-api`, `deploy/quader-web` before phase 6a; [ha-and-helm.md](ha-and-helm.md) R-HA-030) the bootstrap and
 recovery operations. They use that pod's configuration and open their own short-lived database
 connection; someone with that access already holds the database credentials. They load neither
-the OIDC providers nor the break-glass password, so they also run in `worker` pods, which have
+the OIDC providers nor the local administrator's password, so they also run in `worker` pods, which have
 neither Secret (R-AUTH-042). They need no Valkey:
 a revocation, a disable or a session end commits through the change log
 ([architecture.md](architecture.md) R-ARCH-018) and is in force on every replica within
@@ -1390,7 +1391,7 @@ a revocation, a disable or a session end commits through the change log
 | `quader admin service-account create <name> [--description …] [--admin]` | Creates a service account. `--admin` binds the system role `admin` ([authorization.md](authorization.md) R-AUTHZ-010) in the transaction that creates the account, and that transaction calls `cluster.Notify("authz", …)` exactly as the role-binding API does (R-AUTHZ-022, R-AUTHZ-028), so every replica rebuilds its grant index. The command is one of the writes of R-AUTHZ-028's completeness test. |
 | `quader admin token create --service-account <name\|project/name\|project/repository/name> [--name admin-cli] [--ttl 15m] [--scope-file scope.json]` | Creates a secret of the account's technical token `--name` (R-AUTH-045) and prints it once to stdout: a new technical token, or a new secret of the one of that name while it has no live secret (`409 technical_token_active` otherwise, [Q-AUTH-418](#q-auth-418--the-command-issues-a-secret-of-a-named-technical-token-and-the-migration-deletes-the-stored-sats)). A bare name is an instance-wide account, `<project>/<name>` (also `sa:<project>/<name>`) the account of a project (R-AUTHZ-026), `<project>/<repository>/<name>` the account of a repository (R-AUTH-046). The TTL defaults to 15 min; the maximum is the SAT maximum (R-AUTH-026). |
 | `quader admin token revoke --id <uuid>` or `--value-stdin` | Revokes a token (R-AUTH-029). |
-| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014) and the sessions, clears a lockout, or ends every break-glass session (reason `revoked`). |
+| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014) and the sessions, clears a lockout, or ends every local administrator session (reason `revoked`). |
 | `quader admin user disable <username> [--keep-tokens]` | Disables a user (R-AUTH-016). |
 | `quader admin sessions end --user <username>` or `--all` | Ends sessions. |
 
@@ -1403,7 +1404,7 @@ values are never logged.
 
 **After a restore.** `ui_session` (R-AUTH-010) and `cli_login` (R-AUTH-034) have the backup export class `transient`: no
 backup ever contains them ([backup-and-restore.md](backup-and-restore.md) R-BAK-004), and a restore leaves them empty
-(R-BAK-022). A restore therefore ends every UI session, break-glass sessions included, and every npm web or device login in
+(R-BAK-022). A restore therefore ends every UI session, local administrator sessions included, and every npm web or device login in
 progress. A browser login in progress lives in its flow cookie and completes; a re-authentication in progress fails, as its
 session is gone. Every user signs in again; a session cookie issued
 before the restore names no row and gets 401 (R-AUTH-001). Tokens and principals are `data` and
@@ -1458,9 +1459,9 @@ role binding, membership or owner record may name ([authorization.md](authorizat
 
 **User record:**
 
-- Users have no password; only the break-glass account has one, and it lives outside the
+- Users have no password; only the local administrator has one, and it lives outside the
   database.
-- Status is `active` or `disabled`. The break-glass lockout of R-AUTH-038 appears separately as
+- Status is `active` or `disabled`. The local administrator lockout of R-AUTH-038 appears separately as
   `lockedUntil`. A session is created only for an active principal, checked under the principal row
   lock: a login that waited for a disable creates none, so no session is valid again on the
   re-enable (Q-AUTH-172).
@@ -1481,7 +1482,7 @@ three switches; the table fixes the behavior that replaces each:
 | UI access disabled | No per-user switch. Every human user has UI access. API-only automation uses a service account (R-AUTH-020), which has no login, session or UI access. |
 | Internal password disabled | Not applicable: no user has an internal password, so there is nothing to fall back to. |
 | Profile updatable | No per-user switch. Users cannot edit their profile data in Quader: email and display name come from the IdP and are overwritten at every login (R-AUTH-007). An administrator can correct them through `PATCH /api/v1/users/{username}` until the next login; a display name with a bidirectional control (R-ARCH-005) answers 400. |
-| Password change (the catalog's open point under "profile updatable") | Not applicable: users have no password to change. The only password, the break-glass password, changes only by rotating its Kubernetes Secret (R-AUTH-014). No API changes it. |
+| Password change (the catalog's open point under "profile updatable") | Not applicable: users have no password to change. The only password, the local administrator's password, changes only by rotating its Kubernetes Secret (R-AUTH-014). No API changes it. |
 
 **Disable.** `POST /api/v1/users/{username}/disable` does the following:
 
@@ -1551,10 +1552,10 @@ API (administrator unless stated; read operations also accept the system scope
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
 | `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; `subject: null` is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 422 `reserved_name` (reserved username, R-AUTH-007) |
-| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities`, `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the break-glass account), 412, 428 |
-| `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (break-glass) |
+| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities`, `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the local administrator), 412, 428 |
+| `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (local administrator) |
 | `POST /api/v1/users/{username}/enable` | — (recent authentication, R-API-007) | — | 204, 401, 404 |
-| `DELETE /api/v1/users/{username}` | — | — | 204, 404, 409 (break-glass) |
+| `DELETE /api/v1/users/{username}` | — | — | 204, 404, 409 (local administrator) |
 | `PATCH /api/v1/users/{username}/groups` | `{"add": ["team-web"], "remove": ["old"]}`, which affects `manual` memberships only; recent authentication (R-API-007) | `{"groups": [{"name", "source"}]}` | 200, 404 (unknown user or group; nothing applied) |
 
 ```json
@@ -1620,7 +1621,7 @@ flowchart LR
 | Membership of a marked group | every membership source (manual, auto-join, group synchronization, SCIM) | as the membership | the membership's event, with `membersExternal: true` or `externalAdded: true` |
 
 - **Nothing else sets it.** A new user's flag is `false` unless an administrator names it in `POST /api/v1/users`; no
-  identity-provider claim, no SCIM attribute and no installation default writes it. The break-glass account is never external: its
+  identity-provider claim, no SCIM attribute and no installation default writes it. The local administrator is never external: its
   flag answers 409 and no group makes it so. A project Owner can neither set the flag nor turn a group's switch.
 - **Only users.** Service accounts, CI mappings and Bastion registrations carry no status (owner, 2026-11-20): a service account in a
   marked group stays internal, as its technical token and a CI token are; a Bastion registration is not internal, since it reads
@@ -1680,7 +1681,7 @@ becomes `auth.tokens.pat.allowed_groups`:
 
 Existing PATs of users who leave those groups keep working until they expire or are revoked.
 
-**Other principals.** Service accounts and the built-in principal `anonymous` have no profile. The break-glass account sees its profile without the tokens
+**Other principals.** Service accounts and the built-in principal `anonymous` have no profile. The local administrator sees its profile without the tokens
 section.
 
 Configuration:
@@ -1792,7 +1793,7 @@ Priority: **P1** · Covers: IAM-015
 
 - A group with `autoJoin: true` receives an `auto` membership for every user created afterwards:
   JIT, administrator and SCIM users alike. It is not applied retroactively, and never to
-  service accounts, the break-glass account or CI identities.
+  service accounts, the local administrator or CI identities.
 - Clearing the flag does not remove existing `auto` memberships. They can be removed per member
   like manual ones (`PATCH …/members` with `"source": "auto"`). Clearing it is journaled with
   `group.updated` (R-AUTH-041), so a restore to a point before it does not let the users created
@@ -2022,7 +2023,7 @@ Dormancy bounds that window:
   disables every active user with origin `jit` or `admin` whose `last_interactive_auth_at` (or
   `created_at` if they never logged in) is older than `dormancy_period`. The disable uses reason
   `dormant` and keeps the tokens.
-- Users managed by SCIM and the break-glass account are exempt.
+- Users managed by SCIM and the local administrator are exempt.
 - While a user is disabled, their tokens fail with `principal_disabled`.
 - A successful OIDC login re-enables a dormant user automatically, because the IdP has just
   vouched for the account. A user disabled by an administrator stays disabled.
@@ -2721,7 +2722,7 @@ token is revoked.
 | Caller or request | Code |
 |---|---|
 | A CIT | `ci_token_restricted` |
-| The break-glass account | `break_glass_restricted` |
+| The local administrator | `break_glass_restricted` |
 | The anonymous principal | `credentials_required` |
 | A PAT for a different user: an `owner` field naming anyone but the caller. Administrators cannot either, because there is no impersonation (Q-AUTH-7); automation uses service accounts. No other path creates or rotates a PAT for another user (R-AUTH-030). | `forbidden` |
 
@@ -2951,7 +2952,7 @@ R-AUTH-027, not the revocation rules of R-AUTH-029:
 
 Nobody else may rotate. Administrators and holders of the system item `tokens:revoke` can revoke
 another user's PAT but not rotate it, because the new secret would act as that user (Q-AUTH-7);
-they get 403 `forbidden`. The break-glass account gets 403 `break_glass_restricted`.
+they get 403 `forbidden`. The local administrator gets 403 `break_glass_restricted`.
 
 The request body is `{"overlapSeconds": 0}`, with a maximum of 86400.
 
@@ -3569,7 +3570,7 @@ flows or create rows without authentication.
 
 **Where the counters live (Q-AUTH-11).** Requests reach replicas at random and the replica count
 changes with autoscaling, so every limit on callers on this page counts cluster-wide and gives
-the same answer on every replica. The break-glass lockout counts in PostgreSQL; every other limit
+the same answer on every replica. The local administrator lockout counts in PostgreSQL; every other limit
 on callers is a cluster-scoped limiter of [architecture.md](architecture.md) R-ARCH-034, counted in
 Valkey. Only the Argon2id verification slots of R-AUTH-014 count per replica, because they protect
 the replica's own memory, as `server.max_in_flight` does.
@@ -3590,7 +3591,7 @@ divided by the live `web` replicas (R-ARCH-034), so the cluster-wide budget stay
 configured one, and `quader_ratelimit_fallback{limiter}` is 1. A limiter never fails a request
 because Valkey failed, and Valkey being unavailable never makes a replica unready (INV-12).
 
-**Break-glass lockout (cluster-wide, in PostgreSQL).** Failures are counted in PostgreSQL, not in
+**Local administrator lockout (cluster-wide, in PostgreSQL).** Failures are counted in PostgreSQL, not in
 Valkey: the lockout guards a credential, and a Valkey failover or flush must not hand a guesser a
 fresh threshold (INV-3, R-ARCH-034):
 
@@ -3687,7 +3688,7 @@ auth:
 
 Acceptance criteria:
 
-- Five wrong break-glass passwords, spread across two replicas, lock the account on both. The
+- Five wrong local administrator passwords, spread across two replicas, lock the account on both. The
   correct password then gets 429 until `quader admin break-glass unlock` runs. Five wrong passwords
   sent at the same moment to three replicas lock it as well, and `valkey-cli FLUSHALL` does not
   unlock it.
@@ -3785,7 +3786,7 @@ YAML (INV-15).
 - the effective runtime values, at the top level of the answer and in the shape `PATCH` takes, so
   that a body obtained by `GET` can be sent back (Q-AUTH-45);
 - the YAML ceilings they are bound by;
-- read-only status: providers with discovery state, break-glass enabled, locked, and the state
+- read-only status: providers with discovery state, local administrator enabled, locked, and the state
   of its password on the replica that answers (`passwordStatus`: `ok`, `not_configured`, `unusable`,
   `superseded` or `not_applicable`; Q-AUTH-179, Q-AUTH-610), session timeouts, the client switches, the command-line login poll binding mode (R-AUTH-034, with a
   warning when it is `off`, and another when it is not `off` while `server.trusted_proxies` is
@@ -3857,7 +3858,7 @@ API, retention and log emission (INV-16).
 
 **Warnings.** An event has no severity. `warning` is the one way the model says that something happened and that an
 administrator should look at it, and the outcome filter of the audit log lists all of it. The events recorded with it:
-`user.groups.claim_missing` and `user.groups.result_skipped` (R-AUTH-008); a sign-in with the break-glass account, its lock
+`user.groups.claim_missing` and `user.groups.result_skipped` (R-AUTH-008); a sign-in with the local administrator, its lock
 and its unlock (R-AUTH-014, R-AUTH-038); and `system.backup.completed` of a run that ended `completed_with_warnings`
 ([backup-and-restore.md](backup-and-restore.md) R-BAK-014).
 
@@ -3869,7 +3870,7 @@ or authorization codes.
 | Event | Emitted by | Persisted |
 |---|---|---|
 | `auth.login.succeeded`, `auth.login.failed` | R-AUTH-006, R-AUTH-007; reasons from those pages | yes |
-| `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-break-glass-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username | yes |
+| `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username | yes |
 | `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled, provider removed) | R-AUTH-009, R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
 | `auth.csrf_failed` | R-AUTH-012 | yes, at most one per session and minute on each replica; a log-volume bound, not a count |
 | `auth.credential.rejected` | R-AUTH-001 for malformed or unknown credentials | log stream and metric only, because of volume |
@@ -3954,7 +3955,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
   reader rejects), narrows nothing and takes no other part with it; an entry with no readable part is malformed.
 - **Pending identity links.** Replay of `user.updated` deletes the pending links (`subject IS NULL`) of the providers in
   `pendingLinksRemoved` from the user of the journaled ID. A provider whose link the restored user holds linked, or does not
-  hold, is `already in effect`; an unknown ID is `subject unknown`; the break-glass account is never named (Q-AUTH-205). Every provider in the entry matches the provider-ID syntax of the
+  hold, is `already in effect`; an unknown ID is `subject unknown`; the local administrator is never named (Q-AUTH-205). Every provider in the entry matches the provider-ID syntax of the
   configuration (`^[a-z0-9][a-z0-9-]{0,31}$`), at most 1000 of them; any other string makes the entry malformed before a statement
   runs, so a forged entry cannot make a statement fail and stop the replay. The same holds for the name of a `group.deleted` entry,
   which must be a group name.
@@ -3963,7 +3964,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
   transaction of the change, so enabling a restored principal again brings none of its tokens back.
   The events and their journal rows are written in batches, at a fixed number of statements for any
   number of tokens (Q-AUTH-198).
-- **Not journaled.** The break-glass account's `enabled` state, the YAML ceilings of R-AUTH-026 and the
+- **Not journaled.** The local administrator's `enabled` state, the YAML ceilings of R-AUTH-026 and the
   endpoints' `auth.anonymous` live in the configuration file, not in PostgreSQL, so a restore does not
   change them. The runtime default lifetimes and the expiry notice bound nothing a caller can ask for (a request may name any
   lifetime up to the maximum), and a profile change of `email` or `displayName` matches no identity (R-AUTH-007).
@@ -3989,7 +3990,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
 Acceptance criteria:
 
 - The full acceptance suite of this page leaves no audit event containing `qdr_`, `eyJ` (a
-  JWT) or the break-glass password.
+  JWT) or the local administrator's password.
 - A failed OIDC login with a wrong nonce produces exactly one `auth.login.failed` with
   `reason=nonce_mismatch` and the client address.
 
@@ -4010,12 +4011,12 @@ list of authentication state; a new kind needs a row here before it ships:
 | UI sessions, CSRF hashes, idle deadline (R-AUTH-010) | `ui_session` | cache entries (R-AUTH-023); per session the newest `last_seen_at` it has read, a lower bound of the row that only saves touch statements | change messages only | revocation bound kept by the change-log poll |
 | Tokens, principal status, memberships, runtime settings | PostgreSQL | cache entries (R-AUTH-023) | change messages only | same |
 | Credential lookups while the freshness gate bypasses the caches (R-AUTH-023) | PostgreSQL | a query shared by concurrent requests for at most `auth.revocation_bound`, each waiting under its own context (Q-AUTH-181); nothing outlives it | none | unaffected |
-| Break-glass lockout (R-AUTH-038) and password ledger (R-AUTH-014) | `auth_lockout`, `break_glass_password` | nothing | none | unaffected |
+| Local administrator lockout (R-AUTH-038) and password ledger (R-AUTH-014) | `auth_lockout`, `break_glass_password` | nothing | none | unaffected |
 | Failed-credential throttle, flow starts, wrong device codes (R-AUTH-038) | none: disposable counters | fallback buckets while Valkey is unavailable | the counters | per-replica shares of each limit |
 | Throttle exemption of recently validated credentials (R-AUTH-038) | none | its own cache | markers | only its own cache exempts |
 | Last-used times (R-AUTH-031) | `api_token` | a write-only buffer until the next flush | none | unaffected |
 | OIDC discovery documents and JWKS (R-AUTH-004) | the provider | its own copy | none | unaffected |
-| Break-glass verifier and OIDC client secrets (R-AUTH-004, R-AUTH-014) | Kubernetes Secrets | read from the mounted files; the loaded break-glass file content, to notice a rotation | none | unaffected |
+| Local administrator verifier and OIDC client secrets (R-AUTH-004, R-AUTH-014) | Kubernetes Secrets | read from the mounted files; the loaded local administrator file content, to notice a rotation | none | unaffected |
 | Argon2id verification slots (R-AUTH-014) | none | the number of verifications running | none | unaffected; it protects the replica's own memory |
 | De-duplication of `auth.csrf_failed` events (R-AUTH-041) | none | the minute of the last event per session | none | unaffected; it bounds log volume only |
 
@@ -4027,7 +4028,7 @@ Rules:
   mints one token (R-AUTH-034, R-AUTH-036), a first login links its identity once (R-AUTH-007),
   logins of one user and the session and token limits run under the principal's row lock
   (R-AUTH-006 step 10, R-AUTH-010, R-AUTH-027), a session's deadlines are decided from its row
-  (R-AUTH-010), and a break-glass password gets its generation once (R-AUTH-014).
+  (R-AUTH-010), and a local administrator password gets its generation once (R-AUTH-014).
 - **Valkey never decides who a caller is** (Q-AUTH-9, Q-AUTH-12). No session, token, flow, approval
   or lookup result is read from Valkey. What Valkey holds can make Quader answer 429 or run one more
   PostgreSQL lookup; it never turns a rejection into an acceptance and never keeps a revoked
@@ -4035,11 +4036,11 @@ Rules:
   makes a replica unready (INV-12).
 - **Roles** (INV-2). The routes of this page are served by the client listener, which runs on
   `web` replicas (and on `all` in the local profile). Only those replicas load the OIDC providers
-  and the break-glass password, and the chart mounts the OIDC client-secret and break-glass Secrets
+  and the local administrator's password, and the chart mounts the OIDC client-secret and the local administrator Secrets
   into `web` pods only. `worker` replicas run the scheduled tasks of R-AUTH-043. `quader admin`
   (R-AUTH-015) runs in any pod and writes through the change log.
 - **Background loops on `web` replicas** ([architecture.md](architecture.md) R-ARCH-001): the
-  discovery refresh and JWKS refetch (R-AUTH-004), the re-read of the client-secret and break-glass
+  discovery refresh and JWKS refetch (R-AUTH-004), the re-read of the client-secret and the local administrator's
   files with the rotation check of R-AUTH-014 (R-AUTH-004, R-AUTH-014) and the last-used flush
   (R-AUTH-031). Every iteration carries a deadline, and
   none holds a database connection across an outbound call or a Valkey call.
@@ -4054,7 +4055,7 @@ Acceptance criteria:
 - In the `scatter` profile ([architecture.md](architecture.md) R-ARCH-032: three `web` replicas,
   every request to another replica), each of these completes: 50 browser logins, a
   re-authentication (R-AUTH-011), a logout, an npm web login, a device login, a token revocation
-  followed by a request with the revoked token (401 on every replica), and a break-glass lockout.
+  followed by a request with the revoked token (401 on every replica), and a local administrator lockout.
 - The same suite passes with Valkey stopped for its whole duration, and every replica stays ready
   with `"degraded":["valkey"]`.
 - `valkey-cli FLUSHALL` in the middle of the suite makes no login, session or token request fail
@@ -4112,8 +4113,8 @@ not scheduled:
 - IAM-017 (P2): groups imported from a directory realm. OIDC group sync and SCIM replace it.
 - IAM-035 (P2): encrypted client passwords. Not applicable, because there are no client
   passwords, only tokens.
-- IAM-039 (P2): TOTP second factor. For Quader it is relevant only to break-glass (H-17).
-- IAM-041 (P2): password expiration. Break-glass rotation is a Secret rotation (R-AUTH-014).
+- IAM-039 (P2): TOTP second factor. For Quader it is relevant only to the local administrator (H-17).
+- IAM-041 (P2): password expiration. Local administrator rotation is a Secret rotation (R-AUTH-014).
 - IAM-050 (P2): SSH authentication.
 - AUTHN-004 (P2): fallback from a directory to the internal password. No internal passwords.
 - AUTHN-010 (P2): preset provider types (Google, GitHub, Cloud Foundry UAA). The generic OIDC
@@ -4205,12 +4206,12 @@ Handed to other pages, not deferred:
   lookup result is read from Valkey (Q-AUTH-9, Q-AUTH-12, R-AUTH-042). Someone who can write under
   Quader's Valkey prefix can make Quader refuse callers with 429, lift the cluster-wide throttle, or
   cause extra PostgreSQL lookups; they cannot authenticate anyone or keep a revoked credential
-  alive ([architecture.md](architecture.md) H-49). The break-glass lockout lives in PostgreSQL, so
+  alive ([architecture.md](architecture.md) H-49). The local administrator lockout lives in PostgreSQL, so
   a Valkey flush does not reset it (R-AUTH-038).
 - **Anonymous access fails toward 401.** Probing unknown repository keys reveals nothing, and
   anonymous callers can never write through the management API, whatever a policy says
   (R-AUTH-037).
-- **The break-glass account** is password-only and administrator by construction. It is
+- **The local administrator** is password-only and administrator by construction. It is
   disabled by configuration in normal operation, restricted (no tokens), loud in the audit
   trail, and locked out cluster-wide on guessing (R-AUTH-014, R-AUTH-038). Its Secret is mounted
   into `web` pods only (R-AUTH-042). A password rotation ends its sessions through PostgreSQL, so a
@@ -4232,7 +4233,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Configuration file only | The whole provider entry (connection, secret reference, claim mapping, gates, group rules) lives in the YAML file; the API shows it read-only | Login works before any administrator exists; the client secret never enters the database; every change is validated at startup before it serves anyone and goes through the same review as the rest of the deployment (Helm values, GitOps) | Every change needs a rollout of the replicas; no UI editing; during the rollout, a login started on a new replica can fail on an old one and must be retried |
-| (b) PostgreSQL and API | Providers are created and edited through the API and UI, like the CI identity mappings | UI-editable; no rollout | The client secret must be sealed in the database (R-ARCH-021 key ring); an edit reaches every replica at once, so one wrong edit can lock out every OIDC administrator, and recovery then depends on break-glass |
+| (b) PostgreSQL and API | Providers are created and edited through the API and UI, like the CI identity mappings | UI-editable; no rollout | The client secret must be sealed in the database (R-ARCH-021 key ring); an edit reaches every replica at once, so one wrong edit can lock out every OIDC administrator, and recovery then depends on local administrator |
 | (c) File defines, API overrides | The file holds the entry, the database may override fields | Bootstrap from the file, convenience in the UI | Two sources of truth: the file no longer tells the operator what is in effect |
 | (d) Split by concern | Connection and secret in the file; claim mapping, gates and group rules in the database | Group rules, the part that changes when teams change, become UI-editable without a rollout | The most security-sensitive part (which IdP group becomes administrator) moves to the less reviewed place; one provider is defined in two places |
 
@@ -4245,7 +4246,7 @@ validation keeps the new replica from becoming ready, the rolling update stalls 
 `maxUnavailable: 0`, and the previous replicas keep serving logins (R-HA-020). A valid but wrong
 entry, such as a mistyped client ID, is undone with `helm rollback`, which needs no working
 login. In (b) and (d), a wrong edit reaches every replica within seconds, and undoing it needs the
-API it just broke, so recovery depends on break-glass. Group rules decide
+API it just broke, so recovery depends on the local administrator. Group rules decide
 who becomes administrator (security notes), so they belong in the reviewed, versioned file,
 which rules out (d). The usual argument for (d) is that new teams need new rules, and
 `match_regex` rules with `$1` expansion (R-AUTH-008) already cover new teams without an edit.
@@ -4350,7 +4351,7 @@ event with `absent`, `wrong_type` or `overage`, and the metric counts it. The af
 the reason on the profile (`groupClaimMissing`), which matters most when that user is the
 administrator who just lost the administrator group and can no longer read the audit log. That
 gives the explicit signal (d) wants without its lock-out. An administrator who loses rights this
-way recovers through break-glass (R-AUTH-014), which exists for exactly that. The development
+way recovers through local administrator (R-AUTH-014), which exists for exactly that. The development
 agent would revisit the default if overage turns out to be the normal case for a supported IdP.
 Then resolving that IdP's group overage would be specified, not a change of the default.
 
@@ -4619,14 +4620,14 @@ with per-replica shares as the fallback, for every class that limits callers.
 |---|---|---|---|
 | (a) Per replica, in memory | The earlier rule | No round trip | The budget is multiplied by the replica count; a guesser gets a fresh throttle per replica; the exemption depends on the replica |
 | (b) Cluster-wide counters in Valkey, exemption by the local cache only | Limiters of R-ARCH-034 | One budget on every replica | A colleague's token cached on one replica gets 429 on the others, so the answer still depends on the replica |
-| (c) As (b), plus a Valkey marker for credentials validated on any replica in the last 10 minutes; the break-glass lockout stays in PostgreSQL | A successful validation from PostgreSQL sets a short-lived marker keyed by a hash of the secret hash; a throttled address may still validate a cached or marked credential | The same answer on every replica; a marker never authenticates, because validation still reads PostgreSQL or the own cache; Valkey round trips only on cache misses | One small Valkey key per credential in use; markers lost in a failover cost colleagues 429s, and only while an attack throttles their address |
-| (d) (c) with the break-glass lockout in Valkey too | One store for every counter | Simpler | A failover or flush resets the count and gives a guesser a fresh threshold against the one password; INV-3 keeps state whose loss costs correctness in PostgreSQL |
+| (c) As (b), plus a Valkey marker for credentials validated on any replica in the last 10 minutes; the local administrator lockout stays in PostgreSQL | A successful validation from PostgreSQL sets a short-lived marker keyed by a hash of the secret hash; a throttled address may still validate a cached or marked credential | The same answer on every replica; a marker never authenticates, because validation still reads PostgreSQL or the own cache; Valkey round trips only on cache misses | One small Valkey key per credential in use; markers lost in a failover cost colleagues 429s, and only while an attack throttles their address |
+| (d) (c) with the local administrator lockout in Valkey too | One store for every counter | Simpler | A failover or flush resets the count and gives a guesser a fresh threshold against the one password; INV-3 keeps state whose loss costs correctness in PostgreSQL |
 | (e) Every counter in PostgreSQL | Counter rows | Durable | A write per rejected credential on the system of record, during exactly the flood the throttle exists to absorb |
 
 **Choice:** (c) — the failed-credential throttle, the flow-start limit and the wrong-device-code
 limit count cluster-wide in Valkey through R-ARCH-034, with per-replica shares while Valkey is
 unavailable. Credentials validated on any replica within `recent_token_window` stay exempt through
-a Valkey marker. The break-glass lockout stays in PostgreSQL, counted atomically and never cached.
+a Valkey marker. The local administrator lockout stays in PostgreSQL, counted atomically and never cached.
 
 **Rationale:**
 - A limit that changes with the replica count is not a limit an operator can set, and a throttle
@@ -4727,24 +4728,24 @@ row lock for `max_per_user`, acceptance criteria across replicas); R-AUTH-011 (b
 the row); R-AUTH-041 (`quader_auth_session_touch_failures_total`); R-AUTH-042 (the kept value as
 per-replica state).
 
-### Q-AUTH-14 · Break-glass password rotation across replicas
+### Q-AUTH-14 · Local administrator password rotation across replicas
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-A rotated break-glass Secret reaches each node on that node's kubelet schedule, within the 2 minutes
+A rotated local administrator Secret reaches each node on that node's kubelet schedule, within the 2 minutes
 of [ha-and-helm.md](ha-and-helm.md) R-HA-030, so replicas hold the old and the new password side by
 side for a while. Ending the sessions that the old password opened must therefore not depend on one
 replica staying alive: a node drain can remove any replica at any time (INV-12).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Each replica ends the sessions when it notices the change | Every replica that sees its file change ends every break-glass session created before that moment | No extra state | A session that a replica still holding the old file opens is ended only if that replica, or another still-old one, later notices the change; a drain that removes it first leaves the session alive until its absolute timeout (1 h by default), and the old password keeps working on lagging replicas until each switches |
-| (b) Rotation hold recorded in PostgreSQL | The first replica that notices the change records `password_changed_at` in the lockout row and ends every earlier break-glass session in the same transaction; every replica refuses the local login for `rotation_hold` (2 min) | The end is one committed transaction, independent of the noticing replica; no replica, old file or new, opens a session while replicas disagree; the check rides on the lockout row every attempt reads anyway | Break-glass login is unavailable for 2 minutes after a rotation; a kubelet slower than the hold, or a rollout that replaces every pod before any notices, escapes it (H-52) |
+| (a) Each replica ends the sessions when it notices the change | Every replica that sees its file change ends every local administrator session created before that moment | No extra state | A session that a replica still holding the old file opens is ended only if that replica, or another still-old one, later notices the change; a drain that removes it first leaves the session alive until its absolute timeout (1 h by default), and the old password keeps working on lagging replicas until each switches |
+| (b) Rotation hold recorded in PostgreSQL | The first replica that notices the change records `password_changed_at` in the lockout row and ends every earlier local administrator session in the same transaction; every replica refuses the local login for `rotation_hold` (2 min) | The end is one committed transaction, independent of the noticing replica; no replica, old file or new, opens a session while replicas disagree; the check rides on the lockout row every attempt reads anyway | Local administrator login is unavailable for 2 minutes after a rotation; a kubelet slower than the hold, or a rollout that replaces every pod before any notices, escapes it (H-52) |
 | (c) Verifier fingerprint in PostgreSQL | Each session records a fingerprint of the password file it was opened with; replicas accept only sessions with the newest fingerprint | Also catches a rotation that no running replica notices | A fingerprint of a plaintext password file is an offline-guessable verifier in the database unless it is keyed; keying it with the stored-secret key ring makes it change on key rotation and differ between replicas during step 2 of that rotation ([architecture.md](architecture.md) R-ARCH-021). "The password is never stored in PostgreSQL" would hold only in letter. |
 | (d) No automatic end | The operator runs `quader admin break-glass end-sessions` after rotating | Nothing to build | A manual step forgotten in exactly the incident in which the rotation matters |
 
-**Choice:** (b) — the first replica that notices a changed break-glass password opens a rotation
-hold in PostgreSQL and ends every earlier break-glass session in the same transaction; every
+**Choice:** (b) — the first replica that notices a changed local administrator password opens a rotation
+hold in PostgreSQL and ends every earlier local administrator session in the same transaction; every
 replica refuses the local login with 503 `break_glass_rotating` until the hold ends.
 
 **Rationale:**
@@ -4759,18 +4760,18 @@ replica refuses the local login with 503 `break_glass_rotating` until the hold e
   H-52.
 - Revisit if the chart starts rolling the pods on Secret changes, which makes the case of H-52 the
   normal one; then (c) with a fingerprint keyed by a dedicated key, not the key ring, would be
-  weighed. Done in [Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password), which closes
+  weighed. Done in [Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password), which closes
   H-52 and keeps the hold.
-- *Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):* the hold
+- *Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):* the hold
   and `rotation_hold` are removed. The window it closed, a replica with the old file accepting the old password, is closed by
   the ledger, so the hold only cost the 2 minutes.
 
 **Applied in the spec:** R-AUTH-014 (rotation coordinated in PostgreSQL, the 503 during the hold,
 `rotation_hold`, acceptance criteria with the noticing replica force-deleted; also the per-request
-rejection of break-glass sessions when the account is disabled, and the Argon2id verification
+rejection of local administrator sessions when the account is disabled, and the Argon2id verification
 slots); R-AUTH-015 (`status` shows the hold); R-AUTH-038 (`password_changed_at` in
 `auth_lockout`); R-AUTH-042; H-52. Cross-page: [architecture.md](architecture.md) R-ARCH-030
-lists the rotation hold with the break-glass lockout in PostgreSQL.
+lists the rotation hold with the local administrator lockout in PostgreSQL.
 
 ### Q-AUTH-15 · Token lineage pointers without a foreign key
 
@@ -5066,12 +5067,12 @@ this if the identity area offers a variant of `SignIn` on a caller's transaction
 **Applied in the spec:** R-AUTH-006 step 10. Security: H-91 in
 [security/login-and-sessions.md](../security/login-and-sessions.md#h-91--provisioning-and-the-session-commit-in-two-transactions).
 
-### Q-AUTH-33 · An enabled break-glass account without a password file
+### Q-AUTH-33 · An enabled local administrator without a password file
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `auth.break_glass.enabled` defaults to true, and R-AUTH-014 refused to start a `web` replica without a readable password file.
-The chart mounts no break-glass Secret yet, and every replica started from the defaults (the server and smoke tests, the dev
+The chart mounts no local administrator Secret yet, and every replica started from the defaults (the server and smoke tests, the dev
 profile) would stop.
 
 | Option | What it means | For | Against |
@@ -5083,12 +5084,12 @@ profile) would stop.
 **Choice:** (c).
 
 **Rationale:** (a) would break every deployment that does not use the account, because the default is on; (b) changes a
-product default the owner chose for the first sign-in. (c) keeps both decisions and makes the only failure "no break-glass
+product default the owner chose for the first sign-in. (c) keeps both decisions and makes the only failure "no local administrator
 login", which is the safe direction. Every configured path is still checked at start. The development agent would revisit this
 when the chart mounts the generated Secret by default: the empty path is then a misconfiguration, and (a) applies again.
 
 **Applied in the spec:** R-AUTH-014, disabled account. Security: H-93 in
-[security/login-and-sessions.md](../security/login-and-sessions.md#h-93--an-enabled-break-glass-account-without-a-password-file-starts-silently).
+[security/login-and-sessions.md](../security/login-and-sessions.md#h-93--an-enabled-local-administrator-without-a-password-file-starts-silently).
 
 ### Q-AUTH-34 · The common-password list under a 20-character minimum
 
@@ -5157,7 +5158,7 @@ revisit this if SCIM (R-AUTH-039) needs the same mapping; it would then move int
 **Applied in the spec:** none; applied in the contract `principal.LoginClaims` (Q-AUTH-21) and
 [m1-contracts.md](../developer/m1-contracts.md).
 
-### Q-AUTH-37 · The event of a break-glass unlock
+### Q-AUTH-37 · The event of a local administrator unlock
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -5228,7 +5229,7 @@ components.
 | (b) The identity area owns the families (chosen) | `principal.Metrics` is built once per replica (the identity area's `metrics`); the session store and the login take it as an option and count with its methods | One registration, one help text; a nil value counts nothing | The login packages import `principal` for the metrics, which they import anyway |
 
 **Choice:** (b). The wiring is split in two steps after the identity area, which builds the metrics: `wireSessions` (the session
-store) runs after `wireIdentity` and before `wireAuth`, which passes the store to the stage; `wireLogin` (the OIDC and break-glass
+store) runs after `wireIdentity` and before `wireAuth`, which passes the store to the stage; `wireLogin` (the OIDC and local administrator
 login) runs after it and takes the identity area's provisioner and the limiter `auth.flow_starts`. The change payload of a session end is `principal.Change` (Q-AUTH-22).
 
 **Rationale:** the identity area registers the families first on every replica, and an option that is a pointer to its type
@@ -5271,7 +5272,7 @@ declaration per operation.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `role: admin` everywhere | Every administration operation needs the role | Simple | A narrow token (`identities:read`) could not read; the acceptance criterion of R-AUTH-025 (`GET /users` with a read-only SAT) fails |
-| (b) The capability of R-AUTHZ-010 (chosen) | Reads `identities:read`, changes `identities:write`, revoking all tokens of a principal `tokens:revoke`, the settings read `settings:read` and write `settings:write`; the break-glass unlock `role: admin` | A role like `auditor` (R-AUTHZ-011) works without a change; system scopes narrow any of them | More declarations to keep right |
+| (b) The capability of R-AUTHZ-010 (chosen) | Reads `identities:read`, changes `identities:write`, revoking all tokens of a principal `tokens:revoke`, the settings read `settings:read` and write `settings:write`; the local administrator unlock `role: admin` | A role like `auditor` (R-AUTHZ-011) works without a change; system scopes narrow any of them | More declarations to keep right |
 
 **Choice:** (b). Operations of the caller on itself (`/users/me…`, `/tokens/current…`, `POST /tokens`, `whoami`) are `authenticated` and
 decide in the handler: the owner of a token revokes it, anyone with `tokens:read` sees it, otherwise it answers 404 (R-AUTH-028);
@@ -5441,7 +5442,7 @@ stayed fillable by many distinct networks; that residual was H-211, closed by [Q
 
 **Applied in the spec:** R-AUTH-038 (the bucket of `auth.flow_starts`, the endpoint list).
 
-### Q-AUTH-171 · A break-glass attempt is counted before it is verified
+### Q-AUTH-171 · A local administrator attempt is counted before it is verified
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -5460,7 +5461,7 @@ verified in full, and a correct guess in it logged in although the account was l
 **Rationale:** the lockout guards the one password in the system, and the guarantee it gives is the number of guesses, not the number
 of locks. The development agent would revisit the `Retry-After` of an attempt refused in flight if operators see it in practice.
 
-**Applied in the spec:** R-AUTH-038, the break-glass lockout paragraph.
+**Applied in the spec:** R-AUTH-038, the local administrator lockout paragraph.
 
 ### Q-AUTH-172 · A session is created only for an active principal
 
@@ -5475,7 +5476,7 @@ a disabled user, and the session became valid when the user was enabled again.
 | (a) Check the status before the lock | In the login | No change to the lock | The disable can commit between the check and the lock |
 | (b) Return the status with the lock and refuse (chosen) | `LockPrincipal` returns `status`; anything but `active` is `session.ErrPrincipalNotActive` | Decided under the lock that the disable also takes | None |
 
-**Choice:** (b). The OIDC login maps it to the reason `user_disabled`; the break-glass login answers `403 local_login_disabled`.
+**Choice:** (b). The OIDC login maps it to the reason `user_disabled`; the local administrator login answers `403 local_login_disabled`.
 
 **Rationale:** the status and the sessions of a principal change under one lock, so the check belongs under it. The development agent
 sees nothing to revisit here.
@@ -5643,7 +5644,7 @@ distinct tokens (the batch is one statement with one row per token) showed up in
 [operations-and-observability.md](operations-and-observability.md) (the metric). Code: `internal/auth/token/lastused.go`,
 `internal/app/wire_identity.go` (`lastUsedComponent`), the statement `IdentityTouchTokensLastUsed`.
 
-### Q-AUTH-179 · The break-glass status names the state of the password
+### Q-AUTH-179 · The local administrator status names the state of the password
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -5669,7 +5670,7 @@ this if replicas disagree often enough to need a per-replica list.
 **Applied in the spec:** R-AUTH-040 (the `status.breakGlass` member), `api/openapi.yaml` (`AuthSettingsStatus`). Code:
 `oidc.Service.BreakGlassPassword`, `authsettings_api.go`, `web/src/app/features/settings/auth-settings.html`.
 
-*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):* a fifth value,
+*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):* a fifth value,
 `superseded`: the replica that answers holds a password another replica's newer one replaced, so every local sign-in on it is refused
 while the other values said `ok`. It is read from the ledger as the sign-in reads it; the screen says what it means and, behind the
 info sign, to restart the replica's pod if the rotated Secret does not reach it.
@@ -5891,12 +5892,12 @@ Evidence (kind, 2026-11-02, e0c2cfa plus this change):
 - Without the sleep, R-API-052 took 0.8 to 1.4 s and R-API-014 0.2 to 0.3 s. On one token, those writes would all have fallen
   into one window.
 
-### Q-AUTH-79 · How the end-to-end tests drive the browser login of E1.1 and disable the break-glass account
+### Q-AUTH-79 · How the end-to-end tests drive the browser login of E1.1 and disable the local administrator
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: E1.1 and R-AUTH-042 need browser logins through the Ingress against the test IdP, 50 of them in one run, each
-possibly with its start, its IdP page and its callback on three different replicas, and the break-glass account disabled
+possibly with its start, its IdP page and its callback on three different replicas, and the local administrator disabled
 and enabled again (R-AUTH-014). The harness of the dev profile has Go, kubectl and k6, no browser.
 
 | Option | What it means | For | Against |
@@ -5908,7 +5909,7 @@ and enabled again (R-AUTH-014). The harness of the dev profile has Go, kubectl a
 **Choice:** (b) for E1.1 and R-AUTH-042; (a) stays the tool of R-UI-047, whose journeys come with the screens
 (`TestE1_11Journeys` runs `web/e2e` when it exists).
 
-The break-glass account is disabled the way an operator does it, with `auth.break_glass.enabled: false`, delivered as the
+The local administrator is disabled the way an operator does it, with `auth.break_glass.enabled: false`, delivered as the
 environment key `QUADER_AUTH_BREAK_GLASS_ENABLED` on the `web` Deployment (a rolling restart without a migration Job); the test
 removes the variable again, whatever happens.
 
@@ -6022,11 +6023,11 @@ Context: the trigger `AI003` of migration `00019_projects.sql` refuses a project
 
 **Applied in the spec:** R-AUTH-020 (the name rule). Code: `internal/auth/principal/serviceaccounts.go` (`bindProject`, `prefixRequired`, `createServiceAccount`).
 
-### Q-AUTH-194 · The e2e sign-ins wait out the break-glass rotation hold
+### Q-AUTH-194 · The e2e sign-ins wait out the local administrator rotation hold
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the internal-secrets-operator rotates `quader-break-glass` every 24 h on the dev cluster (`iso.gtrfc.com/rotate: 24h`); for `login.break_glass.rotation_hold` (2 m) after the replicas notice the new file, the local login answers 503 `break_glass_rotating` with a `Retry-After` (R-AUTH-014, Q-AUTH-14). A `TestE1_11Journeys` run on 2026-11-02, two minutes after a rotation, failed `01-sign-in` and `02-repository-and-files` at the break-glass sign-in. A fresh cluster in CI never meets the window.
+Context: the internal-secrets-operator rotates `quader-break-glass` every 24 h on the dev cluster (`iso.gtrfc.com/rotate: 24h`); for `login.break_glass.rotation_hold` (2 m) after the replicas notice the new file, the local login answers 503 `break_glass_rotating` with a `Retry-After` (R-AUTH-014, Q-AUTH-14). A `TestE1_11Journeys` run on 2026-11-02, two minutes after a rotation, failed `01-sign-in` and `02-repository-and-files` at the local administrator sign-in. A fresh cluster in CI never meets the window.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6039,11 +6040,11 @@ Context: the internal-secrets-operator rotates `quader-break-glass` every 24 h o
 
 **Rationale:** the 503 is the contract of R-AUTH-014, and `Retry-After` is how a client is told when to ask again; a test client that honours it exercises that contract instead of avoiding it. The retry is not a blind one: only 503 with `break_glass_rotating` is waited for, the wait is bounded by the 2 m hold plus a minute, and every other answer (401, 429 `break_glass_locked`, 503 `server_busy`) reaches the test's own assertion unchanged. The development agent revisits (b) when the waits cost more than a minute per run on a cluster that rotates daily.
 
-*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):* the hold is gone;
+*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):* the hold is gone;
 the helpers now wait out the same answer of a replica that still holds the replaced password, until its kubelet delivers the new one.
 The package is `test/e2e/rotationwait`, the Playwright cap `rotationWaitCapMs`.
 
-**Applied in the spec:** R-AUTH-014 and Q-AUTH-14 are unchanged. Code: `test/e2e/rotationwait/rotationwait.go` (`Wait`, with `rotationwait_test.go`), `test/e2e/m1_env_test.go` (`localLogin`), `web/e2e/support.ts` (`submitLocalForm`, `signInLocal`), `web/e2e/tests/01-sign-in.spec.ts`. Documentation: [e2e.md](../developer/e2e.md#the-break-glass-rotation), [local-profile.md](../developer/local-profile.md).
+**Applied in the spec:** R-AUTH-014 and Q-AUTH-14 are unchanged. Code: `test/e2e/rotationwait/rotationwait.go` (`Wait`, with `rotationwait_test.go`), `test/e2e/m1_env_test.go` (`localLogin`), `web/e2e/support.ts` (`submitLocalForm`, `signInLocal`), `web/e2e/tests/01-sign-in.spec.ts`. Documentation: [e2e.md](../developer/e2e.md#the-local-administrator-rotation), [local-profile.md](../developer/local-profile.md).
 
 ### Q-AUTH-195 · Any authenticated caller reads an avatar
 
@@ -6071,11 +6072,11 @@ Context: an avatar is the user's own choice, and an image can be unwelcome (R-AP
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A user sets and removes their own; the holder of `identities:write` removes another's; nobody sets another's (chosen) | `PUT`/`DELETE /users/me/avatar` for users and the break-glass account; `DELETE /users/{username}/avatar` for `identities:write` | Moderation without impersonation: an administrator cannot put a picture into another person's profile; the permission is the one that already edits profile data (`PATCH /users/{username}`) | A pre-provisioned user who has never signed in has no avatar to remove, and an administrator cannot give one |
+| (a) A user sets and removes their own; the holder of `identities:write` removes another's; nobody sets another's (chosen) | `PUT`/`DELETE /users/me/avatar` for users and the local administrator; `DELETE /users/{username}/avatar` for `identities:write` | Moderation without impersonation: an administrator cannot put a picture into another person's profile; the permission is the one that already edits profile data (`PATCH /users/{username}`) | A pre-provisioned user who has never signed in has no avatar to remove, and an administrator cannot give one |
 | (b) An administrator can also set | `PUT /users/{username}/avatar` | Provisioning with pictures | A picture that the person never chose, under their name |
 | (c) No removal by others | A user removes their own | Smaller API | Content nobody but its owner can take down; the owner could be gone |
 
-**Choice:** (a). Service accounts and CI tokens answer `403`: they have no user record. The break-glass account is a user and may set one. Removal by an administrator is recorded with `details.source` `admin`; the user's own with `self` (Q-AUTH-197). The permission for another user's avatar is `identities:write`, which the role `admin` holds.
+**Choice:** (a). Service accounts and CI tokens answer `403`: they have no user record. The local administrator is a user and may set one. Removal by an administrator is recorded with `details.source` `admin`; the user's own with `self` (Q-AUTH-197). The permission for another user's avatar is `identities:write`, which the role `admin` holds.
 
 **Rationale:** the avatar is a member of the profile; the rule for the profile (an administrator corrects, the user is not asked) is kept for removal, and extended by no more than the harm requires. The development agent revisits this when SCIM provisioning (R-AUTH-039) is built and an avatar URL arrives from a directory.
 
@@ -6237,7 +6238,7 @@ binding. The replay prints one line for each detached group that holds a role bi
 uses the definition of the last-admin guard (R-AUTHZ-022, `IdentityAdminHolders`): an active user or service account that holds
 `admin` directly or through a group counts, so this lockout prints "no enabled administrator is left". Limits: a service account
 counts as a holder (it can act, but nobody can sign in as it), and so does a holder without a usable identity (a user that no
-identity provider account maps to); the warning says so, and the break-glass account remains the way back in. Recovery: sign in with the break-glass account (R-AUTH-014), then
+identity provider account maps to); the warning says so, and the local administrator remains the way back in. Recovery: sign in with the local administrator (R-AUTH-014), then
 `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`; the next sign-in of each administrator fills the group again.
 **Applied:** R-AUTH-008, R-AUTH-018, R-AUTH-041; [ha-and-helm.md](ha-and-helm.md) R-HA-054; a migration adding
 `user_group.sync_detached`; `internal/auth/principal/groups.go`, `provisioner.go`, `journal_replay.go`; `api/openapi.yaml`.
@@ -6288,11 +6289,11 @@ Context: a token with `admin: true` carries administrator power only while its o
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The records carry the fact: `Token.ownerIsAdmin` and `ServiceAccount.isAdmin`, derived from the role bindings at the time of the read (chosen) | One query per page (`IdentityAdminHolderIDs`): a binding on the principal, a binding on a group it belongs to, or the break-glass account | No second call, the same words everywhere; no stored copy that could disagree with the bindings | The fact is the state at the read; the decision at use time is the decision point's (R-AUTHZ-010) |
+| (a) The records carry the fact: `Token.ownerIsAdmin` and `ServiceAccount.isAdmin`, derived from the role bindings at the time of the read (chosen) | One query per page (`IdentityAdminHolderIDs`): a binding on the principal, a binding on a group it belongs to, or the local administrator | No second call, the same words everywhere; no stored copy that could disagree with the bindings | The fact is the state at the read; the decision at use time is the decision point's (R-AUTHZ-010) |
 | (b) A stored flag on the token set when the role changes | Written by the role binding | Cheap to read | A second source of truth next to the bindings, and a write fan-out on every change of a group's role |
 | (c) The caller asks the user and group endpoints | `GET /users`, `GET /service-accounts` | No change of the records | `identities:read` is needed, which a holder of `tokens:read` alone lacks; one call per owner |
 
-**Choice:** (a). `ownerIsAdmin` is present on every token read (list, single, current) and is `true` for a token whose owner holds the role, whatever the token's scope says; `isAdmin` is present on every service account and is `false` for a project's account, which holds no system role (R-AUTHZ-026). A token is not revoked when its owner loses the role (Q-UI-213); the field is what lets a screen say so. **Rationale:** the fact is derived from the bindings in one query, as `isAdmin` of a user already is (R-AUTH-016), and stored nowhere. The development agent would revisit it if a page of tokens makes the extra query measurable, or if a role can be held by anything other than a binding on the principal, a group of it or the break-glass account.
+**Choice:** (a). `ownerIsAdmin` is present on every token read (list, single, current) and is `true` for a token whose owner holds the role, whatever the token's scope says; `isAdmin` is present on every service account and is `false` for a project's account, which holds no system role (R-AUTHZ-026). A token is not revoked when its owner loses the role (Q-UI-213); the field is what lets a screen say so. **Rationale:** the fact is derived from the bindings in one query, as `isAdmin` of a user already is (R-AUTH-016), and stored nowhere. The development agent would revisit it if a page of tokens makes the extra query measurable, or if a role can be held by anything other than a binding on the principal, a group of it or the local administrator.
 
 **Security note:** who is shown the fact is narrowed by [Q-AUTH-428](#q-auth-428--the-administrator-role-of-a-token-owner-or-a-service-account-is-shown-only-to-a-holder-of-identitiesread-and-to-the-owner-itself): a holder of `tokens:read` alone no longer learns which token owners are administrators.
 
@@ -6496,7 +6497,7 @@ Context: the event table called the severity of `user.groups.claim_missing` `war
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A fourth outcome `warning`: it happened, and an administrator should look (chosen) | The table's check, the writer, the query filter, the API's enum and the list learn one value | The list, the filter and the export show it with no new column; every reader of the outcome sees it; no event type is special in the UI | An outcome is about how the action ended, and a warning is partly a judgement of the producer |
-| (b) A severity per event type in the registry, derived by the API | `info`, `warning`, `high` beside the outcome | Would also carry the `high` of the break-glass events | The claim event's outcome would become `success` and the list would show "success" for it; a new field in the API, the export and the list for one value in use |
+| (b) A severity per event type in the registry, derived by the API | `info`, `warning`, `high` beside the outcome | Would also carry the `high` of the local administrator events | The claim event's outcome would become `success` and the list would show "success" for it; a new field in the API, the export and the list for one value in use |
 | (c) A stored severity column | Severity per row | Per-event severity | A schema step and a column nobody fills but one producer |
 | (d) Keep the outcome `failure` | Nothing changes | None | The sign-in succeeded; the list shows it red |
 
@@ -6504,11 +6505,11 @@ Context: the event table called the severity of `user.groups.claim_missing` `war
 
 **Rationale:** the reader of the log meets the outcome first, so that is where "look at this" belongs; a severity beside an
 outcome of `success` would ask the reader to read two columns to learn one thing. The development agent would revisit it when
-a second axis is needed: the break-glass events, which the table of R-AUTH-041 calls of severity `high`, are recorded with the
+a second axis is needed: the local administrator events, which the table of R-AUTH-041 calls of severity `high`, are recorded with the
 outcome `success` and carry no field for it.
 
-Since then: the break-glass events are recorded as warnings and the table no longer names a severity
-([Q-AUTH-423](#q-auth-423--the-break-glass-events-are-warnings-the-audit-model-has-no-severity)); the other producers of the
+Since then: the local administrator events are recorded as warnings and the table no longer names a severity
+([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); the other producers of the
 outcome are listed in R-AUTH-041.
 
 **Applied in the spec:** R-AUTH-041; [operations-and-observability.md](operations-and-observability.md) R-OPS-015 (the
@@ -6774,7 +6775,7 @@ the command issued a token every time it ran.
 | (b) The command always replaces | — | Rerunnable without a flag | A second run in a script ends a secret a system is using, silently |
 | (c) Keep the refusal and document "revoke it first" | `quader admin token revoke --id` needs the secret's ID, which the operator reads from the database or the API | Nothing new | The operator without a token cannot list IDs through the API |
 
-**Choice:** (a). **Rationale:** a break-glass command must work without a token, and must not end a secret in use unless asked.
+**Choice:** (a). **Rationale:** a local administrator command must work without a token, and must not end a secret in use unless asked.
 The development agent would revisit this if the command gained a rotation with an overlap; nobody at the console needs the old
 secret to keep working.
 
@@ -6815,7 +6816,7 @@ acceptance criterion), R-AUTH-041 (the event table, **Warnings**). Code: `skippe
 [claims.go](../../internal/auth/oidc/claims.go), `IdentityLockGroupClaim` in
 [identity.sql](../../internal/meta/postgres/queries/identity.sql).
 
-### Q-AUTH-423 · The break-glass events are warnings; the audit model has no severity
+### Q-AUTH-423 · The local administrator events are warnings; the audit model has no severity
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -6833,7 +6834,7 @@ the outcome `success`: the list showed the green icon, and no filter found what 
 | (d) A fifth outcome `high` | The check of the table, the filter, the enum and the list learn one more value | Says "high" literally | An outcome says how an action ended; two outcomes that both mean "look at this" need a rule for who uses which, and the refused sign-in, the worst of the cases, is a `failure` and would not be `high` |
 | (e) Keep the constant detail and the wording | Nothing changes | Nothing to build | The specification keeps promising something the log shows nowhere |
 
-**Choice:** (a). The rule is one sentence: no event of the break-glass account is a `success`. An unlock is a warning as well,
+**Choice:** (a). The rule is one sentence: no event of the local administrator is a `success`. An unlock is a warning as well,
 also when no lock was in force (`was_locked: false`): the events of the account are noticed as a whole, and an administrator
 who did not unlock it wants to see that someone did.
 
@@ -6867,12 +6868,12 @@ the role `admin`).
 **Applied in the spec:** R-AUTH-025 (**Declaring items**), [api-and-ui.md](api-and-ui.md) R-API-002 (the table of declarations, the
 authorization declarations). Code: unchanged.
 
-### Q-AUTH-610 · A break-glass session carries the generation of its password
+### Q-AUTH-610 · A local administrator session carries the generation of its password
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the
 product's purpose or a rule he already gave is decided, not presented). The rule here is his D5, "whether a revocation holds": a
-narrowing holds at once, and a rotation of the break-glass password is a revocation. Closes H-52: the rotation hold of
-[Q-AUTH-14](#q-auth-14--break-glass-password-rotation-across-replicas) opened only when a running replica saw its file change, so
+narrowing holds at once, and a rotation of the local administrator's password is a revocation. Closes H-52: the rotation hold of
+[Q-AUTH-14](#q-auth-14--local-administrator-password-rotation-across-replicas) opened only when a running replica saw its file change, so
 a rollout that replaced every pod first, or a kubelet slower than the hold, left the sessions of the old password running until
 their absolute timeout and let a late replica accept the old password.
 
@@ -6888,7 +6889,7 @@ not give an offline guess of a plaintext password. The session stores the genera
 copy of the fingerprint. The hold stays: a new password still opens it.
 
 *Amended on 2026-12-03 (decided by the development agent under the owner's rule of 2026-12-02):* the rotation hold of Q-AUTH-14 is
-removed, with `auth.break_glass.rotation_hold` and `auth_lockout.password_changed_at` (migration `00183`). A replica with the old file
+removed, with `auth.break_glass.rotation_hold` and `auth_lockout.password_changed_at` (migration `00188`). A replica with the old file
 refuses and a later sighting of the same password ends nothing, so the 2 minutes in which every replica refused protected nothing. Nothing
 else read the hold: its callers were the sign-in (`checkLockout`), the ledger's record and `unusable`, and `quader admin break-glass status`
 (`rotationHoldUntil`). A replica that holds a replaced password reports `passwordStatus: superseded` in the settings status (R-AUTH-040),
@@ -6960,9 +6961,9 @@ The PATs keep working until an administrator disables the user, dormancy (R-AUTH
 without a UI sign-in, or the token expires. Back-channel logout is deferred. Installations that need offboarding within
 hours must use SCIM or disable users in Quader as part of their leaver process.
 
-### H-17 · Break-glass account is single-factor
+### H-17 · Local administrator is single-factor
 
-The break-glass login uses a password only. It is protected by Secret handling, cluster-wide
+The local administrator login uses a password only. It is protected by Secret handling, cluster-wide
 lockout, short sessions, no token capability and audit events that are recorded as warnings, and it is meant to
 be disabled outside recovery. A TOTP or WebAuthn second factor (IAM-039, P2) is not specified.
 Anyone who can read the Kubernetes Secret and reach the login page while the account is

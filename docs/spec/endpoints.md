@@ -2760,7 +2760,7 @@ data as from any other request. No reduced-privilege role exists for endpoint po
 endpoint pool is its kind's (`api` or `packages`), shared with that kind's main Deployment, and no pod
 holds the pair of another kind (Q-HA-345). The cut into roles (phase 6a, built;
 Q-EP-70, [ha-and-helm.md](ha-and-helm.md) Q-HA-79) narrows the subject for package endpoints: their pods are of role
-`packages`, which mounts no OIDC client secret and no break-glass password and evaluates no session; the credentials listed
+`packages`, which mounts no OIDC client secret and no local administrator password and evaluates no session; the credentials listed
 above stay ([architecture.md](architecture.md) H-517). What makes it real: an exploitable flaw in a code path that the
 endpoint's surface exposes.
 

@@ -117,7 +117,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 		return sum, err
 	}
 	if sum.NoAdminBinding {
-		line(opts, "no enabled administrator is left (a service account that holds the role counts as one, though nobody can sign in as it): sign in with the break-glass account (R-AUTH-014), then bind the admin role again or re-attach or fill the group that holds it")
+		line(opts, "no enabled administrator is left (a service account that holds the role counts as one, though nobody can sign in as it): sign in with the local administrator (R-AUTH-014), then bind the admin role again or re-attach or fill the group that holds it")
 	}
 	return sum, nil
 }

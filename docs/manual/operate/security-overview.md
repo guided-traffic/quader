@@ -19,14 +19,14 @@ flowchart TD
 
 | Part | Holds | Never holds |
 |---|---|---|
-| `api` pods | The database, Valkey and object-store credentials, the key ring, the sessions, the OIDC client secrets, the break-glass password | — |
+| `api` pods | The database, Valkey and object-store credentials, the key ring, the sessions, the OIDC client secrets, the local administrator's password | — |
 | `packages` pods | The database, Valkey and object-store credentials, the key ring | A sign-in secret; a session cookie counts as absent |
 | `worker` pods | As `packages`, and the jobs | A client listener |
 | Scanner pods | Their TLS pair, the internal CA, one call's scan token | The database, Valkey, the object store, the key ring |
 | Migration Job | The database login | Valkey, the object store, the key ring, a listener |
 | Kubernetes | The Secrets, mounted as files into the pods that need them | — Quader's ServiceAccount has no API token |
 
-Whoever reads the break-glass Secret or the key ring holds the installation; whoever reads the database credentials reads every record
+Whoever reads the local administrator Secret or the key ring holds the installation; whoever reads the database credentials reads every record
 but the sealed secrets. Stored secrets (upstream passwords, signing keys, storage keys) are sealed under the key ring.
 
 ## What is exposed

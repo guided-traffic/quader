@@ -390,7 +390,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitla
   and answers 409 `project_owner_changed` when it differs; the project dialog sends it
   ([Q-AUTHZ-205](../spec/authorization.md#q-authz-205--an-assignment-names-the-owner-it-expects-and-the-write-compares-it-under-its-locks), `TestR_AUTHZ_026_AssignNamesTheExpectedOwner`)
 - 🟢 F-33: the e2e sign-ins wait out the break-glass rotation hold (`test/e2e/rotationhold`, `submitLocalForm` in
-  `web/e2e/support.ts`, [Q-AUTH-194](../spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-break-glass-rotation-hold));
+  `web/e2e/support.ts`, [Q-AUTH-194](../spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-local-administrator-rotation-hold));
   verified on kind inside a forced rotation (the first sign-in waited 33 s, 19 journeys green)
 
 **Exit criteria of M4 and their evidence (2026-11-03)**

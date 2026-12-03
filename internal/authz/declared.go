@@ -324,7 +324,7 @@ func (s *Service) removeUndeclared(ctx context.Context, tx meta.Tx, qs *q.Querie
 	}
 	if err := guard.Check(ctx, qs); err != nil {
 		if e, ok := errs.As(err); ok && e.Code == errs.CodeLastAdmin {
-			return nil, fmt.Errorf("%w: removing %s would leave no active user or service account holding admin while the break-glass administrator is disabled (last_admin); declare the new administrator and let a member sign in first, or enable auth.break_glass",
+			return nil, fmt.Errorf("%w: removing %s would leave no active user or service account holding admin while the local administrator is disabled (last_admin); declare the new administrator and let a member sign in first, or enable auth.break_glass",
 				ErrDeclared, strings.Join(admins, ", "))
 		}
 		return nil, err

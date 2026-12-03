@@ -29,7 +29,7 @@ secrets:
       key: client-secret                  # default
 ```
 
-Sign in as the break-glass administrator with a cookie jar, create a project and a generic repository in it, mint a personal
+Sign in as the local administrator with a cookie jar, create a project and a generic repository in it, mint a personal
 token, then upload and download a file. Every repository belongs to a project, and its addresses carry the project key. The
 `__Host-qdr_csrf` cookie goes back as `X-CSRF-Token` on each change, with a same-origin `Origin`:
 
@@ -55,7 +55,7 @@ To hand the project to a team, add its group as Owner: `PUT /api/v1/projects/dem
 `curl -s -b jar.txt https://quader.example.com/api/v1/auth/whoami` answers the principal, and its `principal.kind` is `break_glass` for this account (the kinds are listed in Q-AUTH-44 of [the identity spec](../spec/identity-and-authentication.md#q-auth-44--the-shape-of-whoami)).
 
 Not verified in this pass: no stack was started for these steps. The request shapes come from the OpenAPI document and the
-login code. The dev edge serves HTTPS (`tls.enabled: true` in the dev values), which the `__Host-` cookies need. Whether a break-glass session may
+login code. The dev edge serves HTTPS (`tls.enabled: true` in the dev values), which the `__Host-` cookies need. Whether a local administrator session may
 mint a personal token is not checked against its code path.
 
 ## Use Quader from GitLab CI

@@ -643,8 +643,8 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:12</note>
       </notes>
       <segment>
-        <source>The local account is locked after too many failed attempts. Try again later.</source>
-        <target>Das lokale Konto ist nach zu vielen Fehlversuchen gesperrt. Versuchen Sie es später erneut.</target>
+        <source>The local administrator is locked after too many failed attempts. Try again later.</source>
+        <target>Der lokale Administrator ist nach zu vielen Fehlversuchen gesperrt. Versuchen Sie es später erneut.</target>
       </segment>
     </unit>
     <unit id="problem.break_glass_rotating">
@@ -652,8 +652,8 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:14</note>
       </notes>
       <segment>
-        <source>The local password was just replaced. Try again in a moment.</source>
-        <target>Das lokale Passwort wurde gerade ersetzt. Versuchen Sie es in einem Moment erneut.</target>
+        <source>The local administrator&apos;s password was just replaced. Try again in a moment.</source>
+        <target>Das Passwort des lokalen Administrators wurde gerade ersetzt. Versuchen Sie es in einem Moment erneut.</target>
       </segment>
     </unit>
     <unit id="problem.break_glass_restricted">
@@ -661,8 +661,8 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:16</note>
       </notes>
       <segment>
-        <source>The local account can neither own nor create tokens.</source>
-        <target>Das lokale Konto kann weder Token besitzen noch erstellen.</target>
+        <source>The local administrator can neither own nor create tokens.</source>
+        <target>Der lokale Administrator kann weder Token besitzen noch erstellen.</target>
       </segment>
     </unit>
     <unit id="problem.break_glass_immutable">
@@ -670,8 +670,8 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:18</note>
       </notes>
       <segment>
-        <source>The local account cannot be changed here.</source>
-        <target>Das lokale Konto kann hier nicht geändert werden.</target>
+        <source>The local administrator cannot be changed here.</source>
+        <target>Der lokale Administrator kann hier nicht geändert werden.</target>
       </segment>
     </unit>
     <unit id="problem.local_login_disabled">
@@ -3492,8 +3492,8 @@
         <note category="location">src/app/features/audit/audit-labels.ts:33</note>
       </notes>
       <segment>
-        <source>Break-glass account locked</source>
-        <target>Break-Glass-Konto gesperrt</target>
+        <source>Local administrator locked</source>
+        <target>Lokaler Administrator gesperrt</target>
       </segment>
     </unit>
     <unit id="audit.action.auth.breakglass.login">
@@ -3501,8 +3501,8 @@
         <note category="location">src/app/features/audit/audit-labels.ts:35</note>
       </notes>
       <segment>
-        <source>Break-glass sign-in</source>
-        <target>Break-Glass-Anmeldung</target>
+        <source>Local administrator sign-in</source>
+        <target>Anmeldung als lokaler Administrator</target>
       </segment>
     </unit>
     <unit id="audit.action.auth.breakglass.unlocked">
@@ -3510,8 +3510,8 @@
         <note category="location">src/app/features/audit/audit-labels.ts:37</note>
       </notes>
       <segment>
-        <source>Break-glass account unlocked</source>
-        <target>Break-Glass-Konto entsperrt</target>
+        <source>Local administrator unlocked</source>
+        <target>Lokaler Administrator entsperrt</target>
       </segment>
     </unit>
     <unit id="audit.action.auth.credential.rejected">
@@ -39403,8 +39403,8 @@
         <note category="location">src/app/features/settings/auth-settings.html:116,118</note>
       </notes>
       <segment>
-        <source>Break-glass account</source>
-        <target>Break-Glass-Konto</target>
+        <source>Local administrator</source>
+        <target>Lokaler Administrator</target>
       </segment>
     </unit>
     <unit id="auth-settings.break-glass-on">
@@ -39538,8 +39538,8 @@
         <note category="location">src/app/features/settings/auth-settings.ts:78</note>
       </notes>
       <segment>
-        <source>Replaced break-glass password</source>
-        <target>Ersetztes Break-Glass-Passwort</target>
+        <source>Replaced password of the local administrator</source>
+        <target>Ersetztes Passwort des lokalen Administrators</target>
       </segment>
     </unit>
     <unit id="auth-settings.break-glass-superseded-note">
@@ -55368,8 +55368,8 @@
         <note category="location">src/app/features/users/user-detail.ts:153</note>
       </notes>
       <segment>
-        <source>The break-glass account is never external.</source>
-        <target>Das Break-Glass-Konto ist nie extern.</target>
+        <source>The local administrator is never external.</source>
+        <target>Der lokale Administrator ist nie extern.</target>
       </segment>
     </unit>
     <unit id="user.saved">
@@ -55674,8 +55674,8 @@
         <note category="location">src/app/features/users/user-labels.ts:13</note>
       </notes>
       <segment>
-        <source>Break-glass</source>
-        <target>Break-Glass</target>
+        <source>Local administrator</source>
+        <target>Lokaler Administrator</target>
       </segment>
     </unit>
     <unit id="user.external-why-both">
@@ -55877,8 +55877,8 @@
         <note category="location">src/app/features/users/user-list.ts:113</note>
       </notes>
       <segment>
-        <source>How the account came to exist: at first sign-in through the identity provider, created by an administrator, provisioned by SCIM, or the built-in break-glass account.</source>
-        <target>Wie das Konto entstanden ist: bei der ersten Anmeldung über den Identitätsanbieter, von einem Administrator angelegt, per SCIM bereitgestellt oder das eingebaute Break-Glass-Konto.</target>
+        <source>How the account came to exist: at first sign-in through the identity provider, created by an administrator, provisioned by SCIM, or the built-in local administrator, who does not sign in through OIDC.</source>
+        <target>Wie das Konto entstanden ist: bei der ersten Anmeldung über den Identitätsanbieter, von einem Administrator angelegt, per SCIM bereitgestellt oder der eingebaute lokale Administrator, der sich nicht über OIDC anmeldet.</target>
       </segment>
     </unit>
     <unit id="users.col.status">

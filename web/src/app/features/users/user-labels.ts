@@ -10,7 +10,7 @@ export function originLabel(origin: User['origin']): string {
     case 'scim':
       return $localize`:@@user.origin.scim:SCIM`;
     default:
-      return $localize`:@@user.origin.system:Break-glass`;
+      return $localize`:@@user.origin.system:Local administrator`;
   }
 }
 

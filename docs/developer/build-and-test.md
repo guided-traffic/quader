@@ -690,7 +690,7 @@ rotated and refused by writing new files and swapping a link as the kubelet swap
 a CA of the test ([signatures.md](signatures.md#stage-2-quader-signs)). It runs in shard `d` by the rule of Q-ARCH-565; the replay of a
 withdrawn identity is in [backup](../../test/integration/backup) (`journal_signing_replay_test.go`, shard `c`).
 
-Three things a suite should know. A replica's start is a real start-up: a principal that is named like the break-glass
+Three things a suite should know. A replica's start is a real start-up: a principal that is named like the local administrator
 account (`auth.break_glass.username`, default `admin`) is refused (the `files` and `api` stacks move the account
 or name the user otherwise). The audit table can be made to refuse an insert with
 a trigger (`failAudit` in the repository suite), which is how a test shows that a change never exists without its audit

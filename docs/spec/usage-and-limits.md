@@ -177,7 +177,7 @@ place that counts.
 | No credential | `anonymous` | the client address prefix of R-LIM-002 | |
 | A link to a stored file (`qdr_lnk_`) in the path of its route ([storage.md](storage.md) R-STOR-113) | `anonymous` | the client address prefix | A link names a file, not a person: whoever holds it downloads under the budget of its address, and the endpoint's rate-limit class keys it by the address as well. The publisher sees a link's downloads on the link (R-STOR-112), the auditor the link as the actor of a download (R-OPS-016). |
 | A credential that failed (unknown, revoked, expired, wrong checksum, refused by an endpoint's credential rules) | `anonymous` | the client address prefix | R-LIM-003. |
-| Break-glass administrator | `user` | its principal ID | An administrator (R-LIM-012). |
+| Local administrator | `user` | its principal ID | An administrator (R-LIM-012). |
 | A request a Bastion forwards to the main installation with the caller's credential | the subject of that credential | as above | The address is the forwarded client's ([bastion.md](bastion.md) R-BAS-017). What the Bastion serves from its own cache never reaches the main installation and is not counted here (Later). |
 | The Bastion's own interface requests (principal kind `bastion`) | none | — | They are not protocol paths; R-API-016 and R-BAS-016 bound them. |
 | System work: mirror passes, the Debian index parse, the Ansible documentation job, every background request of the engine (`proxy.PriorityBackground`) | `system` | `system` | Recorded per repository, limited by nothing of this page ([Q-LIM-19](#q-lim-19--mirror-passes-and-other-system-work-are-recorded-and-not-limited)). |
@@ -704,7 +704,7 @@ Their profile and overrides can be changed by an instance administrator; they ca
 | `every` `anonymous` | Anonymous |
 
 - **An administrator** is a subject whose principal holds the system role `admin` now (directly, through a group, or through
-  `authz.role_bindings`), the break-glass administrator included, and a technical token of an instance service account that holds
+  `authz.role_bindings`), the local administrator included, and a technical token of an instance service account that holds
   the role ([Q-LIM-18](#q-lim-18--an-administrator-is-a-principal-that-holds-the-role-admin-and-is-decided-at-the-instance-only)).
   It is decided by the principal, not by the presented token's scope: a personal token of an administrator without `admin: true`
   is still charged to the administrator's subject, whose kind default is Unlimited. A `security-admin`, an `auditor` or a project

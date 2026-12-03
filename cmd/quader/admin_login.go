@@ -130,7 +130,7 @@ func breakGlassCmd(args []string, s streams) error {
 		if err := env.sessions.EndBreakGlass(ctx, session.EndRevoked, env.actor); err != nil {
 			return err
 		}
-		_, err := fmt.Fprintln(s.stdout, "every break-glass session has ended")
+		_, err := fmt.Fprintln(s.stdout, "every session of the local administrator has ended")
 		return err
 	}
 }
@@ -185,9 +185,9 @@ func breakGlassUnlock(ctx context.Context, env *adminEnv, s streams) error {
 	if err != nil {
 		return err
 	}
-	msg := "the break-glass account was not locked"
+	msg := "the local administrator was not locked"
 	if was {
-		msg = "the break-glass account is unlocked"
+		msg = "the local administrator is unlocked"
 	}
 	_, err = fmt.Fprintln(s.stdout, msg)
 	return err

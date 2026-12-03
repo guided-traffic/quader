@@ -72,7 +72,7 @@ kubectl -n quader create secret generic quader-oidc-corp \
 
 > [!WARNING]
 > Keep a copy of the key ring outside the cluster. Without it the secrets stored in PostgreSQL, and every blob of an encrypted connection, cannot be read again; the chart never
-> generates a new one. Whoever reads the break-glass Secret is an administrator of Quader: restrict it like the database credentials.
+> generates a new one. Whoever reads the local administrator Secret is an administrator of Quader: restrict it like the database credentials.
 
 | Secret value | Needed | Mounted in |
 |---|---|---|
@@ -173,7 +173,7 @@ The Job `quader-migrate` creates the schema before any Deployment exists; if it 
    in `config.authz.role_bindings` ([Sign-in and identities](../administer/sign-in-and-identity.md#administrators-from-the-helm-values)).
 5. Sign out and sign in through your provider.
 
-The break-glass account locks after repeated failures, its sessions are short, and it owns no token. A rotated password reaches the `api`
+The local administrator locks after repeated failures, its sessions are short, and it owns no token. A rotated password reaches the `api`
 pods within `auth.break_glass.check_interval` and ends its sessions. Without `secrets.breakGlass` the account is off.
 
 ## Bootstrap and recovery commands

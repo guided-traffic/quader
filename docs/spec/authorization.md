@@ -94,7 +94,7 @@ Priority: **MVP** · Covers: IAM-019
 Quader MUST refuse every operation that no grant, no system role (R-AUTHZ-010), no project
 role (R-AUTHZ-026), no action of a repository's service account on its repository (R-AUTHZ-039) and no visibility level
 (R-AUTHZ-033) allows. A new installation has no permission policies and the
-default level `private`; only the break-glass administrator (INV-7, R-AUTH-014) can act until an administrator creates
+default level `private`; only the local administrator (INV-7, R-AUTH-014) can act until an administrator creates
 projects, members or policies.
 
 Grants, project roles, a repository service account's actions and visibility levels MUST only add rights; there are no deny
@@ -294,7 +294,7 @@ set or who is a member of a group that marks its members external. The level `in
 |---|---|
 | A user through a UI session | yes, unless the user is external ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044: its own flag or a group that marks its members external), as the authentication stage resolved it for the request with the user's status and groups |
 | A user through a personal access token | the same: the token carries its user's status, resolved when it is used |
-| The break-glass administrator | yes (it is never external) |
+| The local administrator | yes (it is never external) |
 | A technical token (`qdr_sat_`, R-AUTH-045) of a service account of the instance, of a project or of a repository | yes |
 | A CI token | yes |
 | The anonymous subject | no |
@@ -622,7 +622,7 @@ level can be chosen by an administrator only; whoever else sets the level of a p
   `defaultLevel`: a set of levels, empty when Quader is installed, read and changed with the default (`settings:read`,
   `security-settings:write`, recent authentication). The UI is **Admin area › Settings › General › Visibility** (R-UI-140).
 - **Who is an administrator here** ([Q-AUTHZ-283](#q-authz-283--an-administrator-is-whoever-holds-security-settingswrite-for-the-request)): a subject that
-  holds `security-settings:write` for the request, through its system roles (R-AUTHZ-010: `admin` and `security-admin`, the break-glass
+  holds `security-settings:write` for the request, through its system roles (R-AUTHZ-010: `admin` and `security-admin`, the local administrator
   administrator included) and within its token's scope (R-AUTHZ-013). A project's Owner, a holder of `repositories:write-config` or
   `projects:write` without it, and a token whose scope leaves it out are not.
 - **What it restricts.** Whoever is not an administrator cannot *choose* a restricted level for a project (the body of
@@ -1304,7 +1304,7 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
 - Roles are never bound to `anonymous`, to `authenticated` (R-AUTHZ-002) or to CI identity
   mappings (R-CI-013: CI tokens never carry system administration and cannot call management
   endpoints). Such bindings are rejected with 422 `role_not_allowed`.
-- The break-glass administrator (R-AUTH-014) always holds `admin` without a role binding, so
+- The local administrator (R-AUTH-014) always holds `admin` without a role binding, so
   recovery never depends on the state it recovers.
 - **Bindings from the configuration (owner, [Q-AUTHZ-170](#q-authz-170--system-role-bindings-declared-in-the-configuration)).**
   `authz.role_bindings` in the system configuration file (rendered by the chart from its `config` values) declares role
@@ -1334,7 +1334,7 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
     `PUT` of a binding the configuration keeps answers 200 and leaves it to the configuration; a declared binding the API
     made before is taken over (its `source` turns to `configuration`, audited with `previousSource: "api"`); a declared
     auto-join group stops `quader migrate` (`auto_join_admin_conflict`); and a removal that would leave no active user or
-    service account holding `admin` while the break-glass administrator is disabled stops it (`last_admin`), naming the
+    service account holding `admin` while the local administrator is disabled stops it (`last_admin`), naming the
     binding. Deleting a principal that a configuration binding names, and renaming such a group, answers 409
     `role_binding_managed_by_configuration` through the API and the commands alike (`guardDeclaredBinding`), so the binding
     never goes with the principal's row or its name; the entry is removed from the configuration first. A group, a user and an
@@ -2341,7 +2341,7 @@ Priority: **MVP** · Covers: IAM-002, IAM-016, ADMAPI-001
 - Binding any role to an auto-join group is refused with 409 `auto_join_admin_conflict`; the
   identity page refuses the reverse (R-AUTH-019).
 - A change that would leave no active user or service account holding `admin`, directly or
-  through a group, is refused with 409 `last_admin` while the break-glass administrator is
+  through a group, is refused with 409 `last_admin` while the local administrator is
   disabled: unbinding `admin`, disabling or deleting a holder, deleting its group, removing it
   from its group. A binding on an empty group or on a disabled user keeps nobody in charge and
   does not count. These changes take one lock first, so two of them on different replicas run
@@ -2364,7 +2364,7 @@ CREATE TABLE authz_role_binding (
 
 Acceptance criteria: `PUT /api/v1/role-bindings/admin/group:platform-admins` by an administrator
 answers 201, and repeating it answers 200. `DELETE` of the only `admin` binding while the
-break-glass administrator is disabled answers 409.
+local administrator is disabled answers 409.
 
 ### R-AUTHZ-023 · Permission checks for the caller
 Priority: **MVP** · Covers: UI-005
@@ -4457,7 +4457,7 @@ M0 declared `{permission: system.read}`. R-AUTHZ-010 says that pages calling it 
 | (a) Keep the alias | `Require` accepts `system.read` for `settings:read` | The document needs no change | Two names for one capability; an undeclared alias is how a typo becomes a permission |
 | (b) Migrate and remove the alias | `api/openapi.yaml` names the capability; `parseRequirement` refuses a `permission` that is not a capability of R-AUTHZ-010 | One name; a typo stops start-up (`LoadDocument`) | One edit of the document and of the tests that named the old string |
 
-**Choice:** (b). The role form `{role: admin}` is checked by `Require` as `"role:admin"`: the subject holds the role (or is the break-glass administrator) and its credential exercises roles (a session, or a token with `admin: true`). The action form `{action: deploy, repository: query.repository, path: query.path}` is decided by `ActionAccess.RequireAction`, whose sources are `query.<name>` and `path.<name>`; a source the request lacks names no repository and is refused. `authz.LegacySystemRead` is removed.
+**Choice:** (b). The role form `{role: admin}` is checked by `Require` as `"role:admin"`: the subject holds the role (or is the local administrator) and its credential exercises roles (a session, or a token with `admin: true`). The action form `{action: deploy, repository: query.repository, path: query.path}` is decided by `ActionAccess.RequireAction`, whose sources are `query.<name>` and `path.<name>`; a source the request lacks names no repository and is refused. `authz.LegacySystemRead` is removed.
 
 **Rationale:** (b) makes the declaration language closed in both directions: every name that can be written is enforceable, every enforced form can be written. The development agent would revisit the source language when the first operation needs the request body (the target repository of a copy), which the spec leaves to the handler.
 
@@ -4611,7 +4611,7 @@ different replicas each saw one binding left and both committed.
 
 **Choice:** (b). The sync of R-AUTH-008 stays outside; R-HA-054 reports an installation without an administrator.
 
-**Rationale:** the break-glass administrator is the recovery path, and the guard keeps an installation from losing its
+**Rationale:** the local administrator is the recovery path, and the guard keeps an installation from losing its
 last administrator while that path is closed. The development agent would revisit (c) if the owner wants the sync to keep a
 last membership.
 
@@ -5147,7 +5147,7 @@ provisioned from a GitOps repository; configuration documents (R-OPS-029, P1) ar
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `authz.role_bindings` in the system configuration, applied by `quader migrate`, read-only in the API and the UI (chosen) | The pattern of Q-CI-16 for CI issuers | GitOps for who administers Quader; a binding holds before the first login | A second source of bindings beside the API |
-| (b) Bind once through the API as the break-glass administrator | No code | Works today | Not in Git; lost with a restore into an empty installation |
+| (b) Bind once through the API as the local administrator | No code | Works today | Not in Git; lost with a restore into an empty installation |
 
 **Choice:** (a), the owner's request ("a configuration option in Helm to make an OIDC group the administrator").
 
@@ -5166,7 +5166,7 @@ binding the API made that is declared later, and whether the guards of R-AUTHZ-0
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The rules of the API bind both ways (chosen) | `PUT` of a configuration binding answers 200 and leaves its source; a declared binding the API made is taken over; a declared auto-join group and the removal of the last active administrator stop `quader migrate` with an error that names the entry | `PUT` stays idempotent for scripts that ensure a binding; no Git commit can lock every administrator out or put a role on everyone; the Job fails before the release starts, where the change was made | A GitOps change that drops the old administrator group together with an empty new one fails until a member of the new group has signed in or break-glass is on |
+| (a) The rules of the API bind both ways (chosen) | `PUT` of a configuration binding answers 200 and leaves its source; a declared binding the API made is taken over; a declared auto-join group and the removal of the last active administrator stop `quader migrate` with an error that names the entry | `PUT` stays idempotent for scripts that ensure a binding; no Git commit can lock every administrator out or put a role on everyone; the Job fails before the release starts, where the change was made | A GitOps change that drops the old administrator group together with an empty new one fails until a member of the new group has signed in or the local administrator is on |
 | (b) The configuration wins | `quader migrate` removes the last administrator, or turns auto-join off on a declared group | The declaration always applies | One commit locks administration out, or silently changes a group's membership rule |
 | (c) `PUT` answers 409 like `DELETE` | Every write of a configuration binding is refused | One rule for both methods | A client that ensures a binding fails although the binding exists as asked |
 
@@ -5177,7 +5177,7 @@ the configuration's to remove. Taking a declared API binding over makes the decl
 without a second row. The guards exist because a single change must not leave the installation without an administrator
 or give a role to every member of an auto-join group; a change that arrives through Git is such a change too, and it
 fails in the migration Job, before any replica runs the new release. The development agent revisits this if an
-installation needs to hand administration over from one IdP group to another in one release without break-glass.
+installation needs to hand administration over from one IdP group to another in one release without the local administrator.
 
 **Applied in the spec:** R-AUTHZ-010 (the rules of the API bind a declaration), R-AUTHZ-022 (the `PUT` and `DELETE` rows,
 the `source` column). Tests: `TestR_AUTHZ_010_BindingsFromTheConfiguration`, `TestR_AUTHZ_022_DeclaredRemovalKeepsAnAdministrator`.
@@ -5458,7 +5458,7 @@ shows each match with its avatar, its display name and its username (R-UI-150), 
 (the seed of the generated avatar) and the path of its uploaded avatar besides the kind and the name; a user is also matched by a
 word of its display name or of its username, a group by a word of its name. It offers the project's own service accounts, which the
 Owner lists anyway, and to a holder of `identities:read` the instance-wide ones, which that capability lists anyway. It never offers
-a disabled principal, the break-glass account or an auto-join group, which a project neither takes as a member nor names in a policy.
+a disabled principal, the local administrator or an auto-join group, which a project neither takes as a member nor names in a policy.
 The callers, the minimum of 2 characters, the limit of 20 and the rate limit are unchanged. This widens what H-392 describes: the
 display names of the installation's users are now readable by prefix to every Owner of a project. The e-mail address, the status, the
 origin and the sign-in times stay with `identities:read`.
@@ -6792,7 +6792,7 @@ seconds or, behind other jobs, longer.
 |---|---|---|---|
 | (a) Every end of the credential stops the job | An expired token and a session ended for any reason refuse as a revoked token does | One rule with R-AUTH-023 | A CI token (minutes to an hour) that expires while its job waits stops a delete nobody withdrew; a session timeout, a sign-in elsewhere that evicts the session and a re-authentication stop the user's own delete |
 | (b) Only the principal's status counts | The job ignores its credential | Nothing to read but the principal | A revoked token keeps deleting; the answer to a leaked token is its revocation, not the disabling of its owner |
-| (c) A withdrawal stops the job, an end by time does not (chosen) | Stops it: a token revoked for any reason (by its owner or an administrator, a rotation without overlap, a revoked parent, a deleted mapping) or deleted; a session ended by a sign-out, the end of a user's other sessions, an administrator's end, a disable or a changed break-glass password, or whose row is gone, or whose end reason this build does not know; a principal that is not active or no longer exists. Does not: a token past its expiry (also the end of a rotation's overlap); a session past its idle or absolute deadline, evicted by the session limit or replaced by a re-authentication | Someone's decision that the credential must stop acting stops it; the job finishes where nobody decided anything | A user's own sign-out stops the user's delete; a job may outlive the credential's expiry (H-659 in [file-transfer.md](../security/file-transfer.md)) |
+| (c) A withdrawal stops the job, an end by time does not (chosen) | Stops it: a token revoked for any reason (by its owner or an administrator, a rotation without overlap, a revoked parent, a deleted mapping) or deleted; a session ended by a sign-out, the end of a user's other sessions, an administrator's end, a disable or a changed local administrator password, or whose row is gone, or whose end reason this build does not know; a principal that is not active or no longer exists. Does not: a token past its expiry (also the end of a rotation's overlap); a session past its idle or absolute deadline, evicted by the session limit or replaced by a re-authentication | Someone's decision that the credential must stop acting stops it; the job finishes where nobody decided anything | A user's own sign-out stops the user's delete; a job may outlive the credential's expiry (H-659 in [file-transfer.md](../security/file-transfer.md)) |
 
 **Choice:** (c). The reasons are those of the session row (R-AUTH-010, `ui_session.end_reason`) and the token row (`revoked_at`
 set). A session that ended by time, by the session limit or by a re-authentication is still reached by a later withdrawal: the
@@ -6820,12 +6820,12 @@ Status: **Decided by the development agent** — selected from the options below
 Q-AUTHZ-261 keeps a job running when its session ended by time, by the session limit or by a re-authentication. Every statement that
 withdraws sessions matched live rows only (`ended_at IS NULL`), so such a session could no longer be withdrawn: a user who
 re-authenticated and then signed out, a user whose evicted session queued the delete and who then ended the other sessions, or an
-administrator who changed the break-glass password after a stolen break-glass session idled out, stopped nothing.
+administrator who changed the local administrator's password after a stolen local administrator session idled out, stopped nothing.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Document it in H-659 with the remedies | Disable the principal, remove the grants, cancel the job | No change | The answers a user and an administrator reach for do not work for exactly the sessions that ended quietly |
-| (b) A withdrawal marker and the re-authentication's successor (chosen) | `ui_session.withdrawn_at`, set by every withdrawal on every session it reaches, ended ones included (a sign-out, the end of one or of the other sessions, an administrator's end, a disable, the end of every session, a break-glass password change or rotation); `ui_session.successor_id`, set when a re-authentication replaces a session; `session.Standing` follows the successors and refuses a withdrawn session at any link | Every withdrawal of Q-AUTHZ-261 holds for every session, whatever ended it before | Two columns (migration 00059); a chain of successors, read recursively |
+| (b) A withdrawal marker and the re-authentication's successor (chosen) | `ui_session.withdrawn_at`, set by every withdrawal on every session it reaches, ended ones included (a sign-out, the end of one or of the other sessions, an administrator's end, a disable, the end of every session, a local administrator password change or rotation); `ui_session.successor_id`, set when a re-authentication replaces a session; `session.Standing` follows the successors and refuses a withdrawn session at any link | Every withdrawal of Q-AUTHZ-261 holds for every session, whatever ended it before | Two columns (migration 00059); a chain of successors, read recursively |
 | (c) Withdraw by principal and time | A per-principal "sessions withdrawn at" that the reader compares with a session's creation | One column | A sign-out of one session would withdraw every session of the principal |
 
 **Choice:** (b). Every withdrawal ends the live sessions in its scope with the marker and then, in a second statement of the same
@@ -6838,8 +6838,8 @@ session itself and withdraws the sessions it replaced, by a sign-in or a re-auth
 authenticates nothing, so keeping it would keep only the delete jobs queued with it, and those are what a stolen copy of the
 browser's earlier session carries. The price is deliberate: a user's own delete jobs queued before a sign-in or a re-authentication in
 the same browser stop when the user ends the other sessions, which is an action taken for security. Without that action a chain of
-replacements carries a job on as before. The end of every break-glass session takes the break-glass principal's row lock first, as
-a break-glass sign-in does. A sign-in of the same principal in the same browser (the fixation rule of R-AUTH-010) names its
+replacements carries a job on as before. The end of every local administrator session takes the local administrator principal's row lock first, as
+a local administrator sign-in does. A sign-in of the same principal in the same browser (the fixation rule of R-AUTH-010) names its
 successor on the session it ends, as a re-authentication does, and continues it; the session of another principal it ends, one
 planted in the browser, is withdrawn. An eviction, a timeout and a re-authentication set no marker. `auth.session.ended` names the
 sessions a withdrawal ended (`session_ids`) and, apart, those it withdrew after they had ended (`withdrawn_ids`), and is written when
@@ -6864,7 +6864,7 @@ withdrawal of ended sessions); [storage.md](storage.md) R-STOR-018. Code: migrat
 `internal/backup/postrestore/postrestore.go`, `internal/auth/principal/{manager.go,journal_replay.go}`. Tests:
 `TestR_STOR_018_TheDeleteJobReadsTheSessionThatAskedFromItsRow` (a re-authentication then a sign-out, a sign-in in the same browser
 then a sign-out, a planted session of another principal, the end of one own session that had ended, an eviction then the end of the
-other sessions, an administrator's end of an idle session, a break-glass session that idled out then a password change), the unit
+other sessions, an administrator's end of an idle session, a local administrator session that idled out then a password change), the unit
 test `TestStanding` (the chain).
 
 ### Q-AUTHZ-263 · Visibility levels replace the anonymous switch, the principal `authenticated` and `requireAuthentication`
@@ -7876,7 +7876,7 @@ characters or more, 20 results per call (Q-AUTHZ-182), to name its members and t
 field can show the person's row (R-UI-150). Repeated calls list every active user's username and display name and every active
 group's name of the installation, which is in part also what an `unknown_principal` answer on a policy write reveals. The general rate
 limit (R-API-016) bounds the speed, the 2-character minimum and the limit of 20 the width of one call. No e-mail address, status,
-origin, sign-in time or membership is returned; disabled users, the break-glass account and auto-join groups are not offered. Names
+origin, sign-in time or membership is returned; disabled users, the local administrator and auto-join groups are not offered. Names
 and faces of people stay visible to every Owner of the installation; a deployment where that is unacceptable names few Owners when it
 creates a project.
 

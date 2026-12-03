@@ -110,7 +110,7 @@ export class UserList {
     {
       id: 'origin',
       label: $localize`:@@users.col.origin:Origin`,
-      help: $localize`:@@users.help.origin:How the account came to exist: at first sign-in through the identity provider, created by an administrator, provisioned by SCIM, or the built-in break-glass account.`,
+      help: $localize`:@@users.help.origin:How the account came to exist: at first sign-in through the identity provider, created by an administrator, provisioned by SCIM, or the built-in local administrator, who does not sign in through OIDC.`,
     },
     { id: 'status', label: $localize`:@@users.col.status:Status` },
     { id: 'lastLogin', label: $localize`:@@users.col.last-login:Last sign-in` },

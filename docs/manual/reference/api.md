@@ -120,7 +120,7 @@ The stored content itself - the blobs whose copies are damaged, and a check of o
 
 ## `users`
 
-Users, their groups, disabling, deletion and the break-glass unlock.
+Users, their groups, disabling, deletion and the local administrator unlock.
 
 <details>
 <summary>14 operations</summary>
@@ -140,7 +140,7 @@ Users, their groups, disabling, deletion and the break-glass unlock.
 | Disable a user | `POST` `/api/v1/users/{username}/disable` | `identities:write` |
 | Enable a user | `POST` `/api/v1/users/{username}/enable` | `identities:write`; a recent sign-in |
 | Add and remove manual group memberships of a user | `PATCH` `/api/v1/users/{username}/groups` | `identities:write`; a recent sign-in |
-| Clear the lockout of the break-glass account | `POST` `/api/v1/users/{username}/unlock` | Administrator |
+| Clear the lockout of the local administrator | `POST` `/api/v1/users/{username}/unlock` | Administrator |
 
 </details>
 

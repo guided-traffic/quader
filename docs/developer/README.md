@@ -5,7 +5,7 @@ the Bastion by Quader and the vulnerability scanning (M4b). The repository holds
 its configuration, the database and cache layers, the S3 blob layer on one to eight object-store connections with their encryption
 ([blob-store.md](blob-store.md), [stored-content-encryption.md](stored-content-encryption.md)) and the delivery by signed links
 ([download-links.md](download-links.md)), the system and management APIs, the ops
-endpoints, the OIDC login and the break-glass account, the tokens, the permission policies and the grant index,
+endpoints, the OIDC login and the local administrator, the tokens, the permission policies and the grant index,
 the endpoints and exposure rules, the generic repository format with raw transfer under `/files/`, the npm and NuGet formats with their local, remote (pull-through proxy) and virtual repositories, the OCI (Docker) registry below `/v2/` with its token service, upload sessions, local, remote, mirror and virtual classes ([oci.md](oci.md)),
 the Debian (APT) format ([deb.md](deb.md)), the Ansible Galaxy format ([ansible.md](ansible.md)), the ClamAV definitions format ([clamav.md](clamav.md)), the audit
 trail, the Angular admin UI with the package screens, client setup and the in-app manual, the Helm chart, the local development profile on kind, the integration, end-to-end
@@ -97,7 +97,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [oci.md](oci.md) | The OCI (Docker) registry (R-OCI-001 to R-OCI-035): the registry root below `/v2/` and its one match, the token service and registry tokens, manifests and the push path, blob uploads over the upload sessions and the mount, removal, the sweep and the replay, the remote class, the mirror and the virtual class, the configuration keys, the tests, the protocol tests and the conformance suite, and the counting stub registry |
 | [nuget.md](nuget.md) | The foundation of the NuGet format before the format exists: the rule libraries (`id`, `version`, `nupkg`, `nuspec`), the golden vectors and their regeneration, fuzzing, the counting test upstream and the contract additions the format uses |
 | [proxy.md](proxy.md) | The pull-through proxy: the cache invalidation of remote repositories (rows, the per-replica matcher the engine asks, the invalidate and entry-list operations, the fold task); the engine sections are added as it is built |
-| [login.md](login.md) | The OIDC login, the server-side session, CSRF, logout and the break-glass account: files, flows, seams to the identity, api and audit areas, configuration, tests |
+| [login.md](login.md) | The OIDC login, the server-side session, CSRF, logout and the local administrator: files, flows, seams to the identity, api and audit areas, configuration, tests |
 | [identity.md](identity.md) | Principals, groups, service accounts, tokens, the authentication stage, caches and revocation propagation, the failed-credential throttle |
 | [authorization.md](authorization.md) | Permission policies, roles, the evaluation, the compiled grant index and its invalidation, epochs and `Quader-Authz-Min-Epoch`, how an operation declares its permission, the populate check and `MemberUsable`, package ownership |
 | [projects.md](projects.md) | Projects, members and roles: the role in the decision path, the two selector contexts, the stored names of a project's policies, the project service (members, the last Owner, the move of a repository), error codes, audit events, the schema and the tests |
@@ -153,7 +153,7 @@ One fact per line; each links to the page that explains it.
 - **Login:** `GET /auth/oidc/{providerId}/start` writes nothing; it sets `__Host-qdr_oidc_binding` and the flow's sealed
   cookie (Q-AUTH-611); the callback opens that cookie, checks the binding, exchanges the code with PKCE, verifies the ID token, provisions the principal and creates the
   session in a second transaction ([login.md](login.md), Q-AUTH-32).
-- **Break-glass login:** `POST /auth/local/login` reserves an attempt before it verifies the password, and refuses while
+- **Local administrator login:** `POST /auth/local/login` reserves an attempt before it verifies the password, and refuses while
   the lockout applies or the replica holds a replaced password ([login.md](login.md), Q-AUTH-171 and Q-AUTH-610).
 - **Token request:** a `Bearer` value `qdr_pat_…` or `qdr_sat_…` is hashed and looked up; the auth caches answer
   while the change log is fresh; the scope is intersected with the subject's permissions ([identity.md](identity.md)).

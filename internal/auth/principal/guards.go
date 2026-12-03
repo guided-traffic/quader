@@ -84,7 +84,7 @@ func (g *LastAdminGuard) Check(ctx context.Context, qs *q.Queries) error {
 	}
 	if left.Holders == 0 && !left.BreakGlassActive {
 		return errs.E(errs.Conflict, errs.CodeLastAdmin,
-			"The change would leave no administrator who can sign in, and the break-glass administrator is disabled.")
+			"The change would leave no administrator who can sign in, and the local administrator is disabled.")
 	}
 	return nil
 }

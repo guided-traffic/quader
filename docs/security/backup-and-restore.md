@@ -229,7 +229,7 @@ a missing member, an oversized value or a digest that is not the expected shape 
   `TestR_AUTHZ_031_SettingsComparator`, `TestR_AUTHZ_031_RoleComparator` and, against PostgreSQL,
   `TestR_HA_054_ForgedEntriesCannotEscalate`.
 - **Removals.** A deleted user, service account or CI owner is disabled, a moved repository is disabled and not moved, a released name
-  stays claimed, a membership is never added or raised, the break-glass account is never touched. A disabled or deleted Bastion
+  stays claimed, a membership is never added or raised, the local administrator is never touched. A disabled or deleted Bastion
   registration is disabled in the entry's way, never more lightly, and hard for a deletion (Q-BAS-145, R-BAS-133), and a disabled or deleted repository is disabled, never deleted (Q-AUTHZ-238, Q-AUTHZ-239). An
   entry acts only on an object of its own kind: a `bastion.*` entry naming a user or a service account is `subject unknown`.
 - **Tokens a disable ended.** A disable with `revokeTokens` and a deletion of a user, service account or registration journal one
@@ -257,7 +257,7 @@ a missing member, an oversized value or a digest that is not the expected shape 
     guard (`IdentityAdminHolders`: an active user or service account holding `admin` directly or through a group) and prints `no enabled
     administrator is left` otherwise. Remaining limit: a service account counts as a holder (it can act, nobody signs in as it), and a
     holder without a usable identity still counts, so the check can stay silent although no person can sign in.
-    Recovery: the break-glass sign-in, then `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`. Every string of these
+    Recovery: the local administrator sign-in, then `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`. Every string of these
     entries is checked before a statement runs (a provider ID against the syntax of the configuration, a group name), so a forged
     object cannot make a statement fail and stop the replay. `settings.auth.changed` carries both runtime token maxima; each is set to
     the smaller of the restored and the journaled value, `null` and a longer value change nothing, and the parts are read

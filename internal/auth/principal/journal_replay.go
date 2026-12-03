@@ -94,7 +94,7 @@ func replayDisableUser(ctx context.Context, tx meta.Tx, env journal.Env, o journ
 	case !found:
 		return o.Result(journal.SubjectUnknown, e.PrincipalID), nil
 	case u.IsBreakGlass:
-		return o.Malformed("the break-glass account is not replayed"), nil
+		return o.Malformed("the local administrator is not replayed"), nil
 	case u.Status == string(StatusDisabled):
 		return o.Result(journal.AlreadyInEffect, u.Name), nil
 	}
@@ -350,7 +350,7 @@ func replayUserUpdated(ctx context.Context, tx meta.Tx, o journal.Object) (journ
 	case !found:
 		return o.Result(journal.SubjectUnknown, e.PrincipalID), nil
 	case u.IsBreakGlass:
-		return o.Malformed("the break-glass account is not replayed"), nil
+		return o.Malformed("the local administrator is not replayed"), nil
 	case len(e.PendingLinksRemoved) == 0:
 		return o.Result(journal.AlreadyInEffect, u.Name), nil
 	}
@@ -489,7 +489,7 @@ func replayUserExternal(ctx context.Context, tx meta.Tx, env journal.Env, o jour
 	case !found:
 		return o.Result(journal.SubjectUnknown, e.PrincipalID), nil
 	case u.IsBreakGlass:
-		return o.Malformed("the break-glass account is not replayed"), nil
+		return o.Malformed("the local administrator is not replayed"), nil
 	case !*e.After:
 		return o.Result(journal.Skipped, u.Name), nil // clearing the flag widens
 	case u.External:

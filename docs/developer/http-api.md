@@ -381,7 +381,7 @@ operations that declare it are listed in `recentAuthOperations` in
 attribute on a declaration other than `authenticated: true`, stops start-up). `Server.authorize` calls `ownerRightsGate` once `decide`
 admitted the caller, before the recent-authentication check: a token whose scope does not inherit its owner's rights
 (`Credential.Scope != nil && !Scope.Inherit`, `narrowedToken`) gets 403 `forbidden` and the handler does not run; a session, the
-break-glass session and an inheriting token pass, and an anonymous caller still gets 401. The handlers keep the check of the principal
+local administrator session and an inheriting token pass, and an anonymous caller still gets 401. The handlers keep the check of the principal
 kind (a service account and a CI token have no profile) and never look at the scope. In
 [owner_rights_test.go](../../internal/api/v1/owner_rights_test.go), `ownerRightsOperations` lists the operations that declare it, and
 `TestR_API_021_EveryAuthenticatedWriteDeclaresItsTokenRule` walks the document: an operation with an unsafe method and

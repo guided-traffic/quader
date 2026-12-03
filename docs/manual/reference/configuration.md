@@ -62,7 +62,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `auth`
 
 <details>
-<summary>45 keys</summary>
+<summary>44 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|

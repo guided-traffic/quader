@@ -378,7 +378,7 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.backup.target.bucket` | `""`; required with backup.enabled or restore.enabled; example: quader-backups |
 | `config.backup.target.credentials.source` | `default`; default \| webIdentity \| static (secrets.backupTarget) |
 | `config.backup.expected_interval` | `24h`; drives QuaderBackupStale through its gauge; the chart reads it for the window of the alert on a backup that never ran |
-| `config.auth.login_page.auto_redirect` | `true`; true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto\_sign\_in=false still shows the page with the break-glass form. false: the page lists the providers |
+| `config.auth.login_page.auto_redirect` | `true`; true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto\_sign\_in=false still shows the page with the local administrator form. false: the page lists the providers |
 | `config.ui.legal` | The imprint and the privacy notice the installation serves itself (/ui/\<locale\>/legal/imprint and …/privacy), linked at the end of every screen and of the sign-in screen. Markdown, at most 64 KiB per page and language, rendered at start under the README sanitizer: no script, style or SVG, an image becomes a link. The operator answers for what the texts say. A language without a text of its own shows the other one's; a page with neither has no link. Configuration, never a Secret: a change is a rollout. |
 | `config.ui.legal.imprint.en` | `""`; example: "Example Operations GmbH\\\\\\nMusterstraße 1\\\\\\n12345 Berlin\\n\\nMail: \<legal@example.com\>" |
 | `config.ui.legal.imprint.de` | `""`; example: "Example Operations GmbH\\\\\\nMusterstraße 1\\\\\\n12345 Berlin" |

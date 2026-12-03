@@ -9,13 +9,13 @@ export function describeAccessProblem(code: string | null): string | null {
     case 'invalid_credentials':
       return $localize`:@@problem.invalid_credentials:The user name or the password is wrong.`;
     case 'break_glass_locked':
-      return $localize`:@@problem.break_glass_locked:The local account is locked after too many failed attempts. Try again later.`;
+      return $localize`:@@problem.break_glass_locked:The local administrator is locked after too many failed attempts. Try again later.`;
     case 'break_glass_rotating':
-      return $localize`:@@problem.break_glass_rotating:The local password was just replaced. Try again in a moment.`;
+      return $localize`:@@problem.break_glass_rotating:The local administrator's password was just replaced. Try again in a moment.`;
     case 'break_glass_restricted':
-      return $localize`:@@problem.break_glass_restricted:The local account can neither own nor create tokens.`;
+      return $localize`:@@problem.break_glass_restricted:The local administrator can neither own nor create tokens.`;
     case 'break_glass_immutable':
-      return $localize`:@@problem.break_glass_immutable:The local account cannot be changed here.`;
+      return $localize`:@@problem.break_glass_immutable:The local administrator cannot be changed here.`;
     case 'local_login_disabled':
       return $localize`:@@problem.local_login_disabled:Local sign-in is switched off.`;
     case 'provider_unavailable':

@@ -75,7 +75,7 @@ export class AuthSettings {
   protected readonly expiryNotice = signal('');
 
   /** The help of a replica that holds a replaced break-glass password (R-AUTH-014, Q-AUTH-610): what to do about it. */
-  protected readonly supersededName = $localize`:@@auth-settings.break-glass-superseded-name:Replaced break-glass password`;
+  protected readonly supersededName = $localize`:@@auth-settings.break-glass-superseded-name:Replaced password of the local administrator`;
   protected readonly supersededHelp = $localize`:@@auth-settings.break-glass-superseded-note:Kubernetes brings a rotated Secret to each pod within about two minutes. If this stays, restart the pod of this replica.`;
 
   protected readonly canWrite = computed(() => this.session.has('settings:write'));

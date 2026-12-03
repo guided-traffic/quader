@@ -380,11 +380,11 @@ func (s *Server) PatchUserGroups(w http.ResponseWriter, r *http.Request, usernam
 // R-AUTH-038). Only the break-glass account has a lockout.
 func (s *Server) UnlockBreakGlass(w http.ResponseWriter, r *http.Request, username string) {
 	if s.o.API.Store == nil || s.o.Auth.Config.BreakGlass.Username == "" {
-		httpserver.Problem(w, r, unavailable("The break-glass unlock"))
+		httpserver.Problem(w, r, unavailable("The local administrator's unlock"))
 		return
 	}
 	if username != s.o.Auth.Config.BreakGlass.Username {
-		failIdentity(w, r, principal.NotFound("The break-glass account"))
+		failIdentity(w, r, principal.NotFound("The local administrator"))
 		return
 	}
 	c := s.caller(r)

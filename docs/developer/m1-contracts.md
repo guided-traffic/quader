@@ -16,7 +16,7 @@ The database tables are not on this page: see [database.md](database.md) (migrat
 | `audit` | WP1.7 | Event registry with the journal flag, recorder, outbox row, audit query API |
 | `api` | WP1.6 | Conventions (errors, cursors, ETags, idempotency), jobs and tasks, settings, rate limits, CORS, GC trigger, key-ring status |
 | `identity` | WP1.2 | Users, groups, service accounts, tokens, the authentication stage |
-| `login` | WP1.1 | OIDC, sessions, CSRF, logout, break-glass, bootstrap commands |
+| `login` | WP1.1 | OIDC, sessions, CSRF, logout, local administrator, bootstrap commands |
 | `authz` | WP1.3 | Policies, roles, evaluation, compiled grant index, decision audit |
 | `repository` | WP1.4 | Repository model and API, generic local class |
 | `files` | WP1.5 | `/files/` raw transfer, items API |
@@ -63,7 +63,7 @@ Rules that follow:
   `edge.SubjectFrom` ([subject.go](../../internal/api/edge/subject.go); `v1.SubjectFrom(ctx)` delegates) from `httpserver.Principal` and the listener's endpoint to `authz.Subject`.
   Extend both when a field is added to either side.
 - `httpserver.Principal` carries no administrator flag. Whether the caller holds a capability is decided by
-  `authz` from role bindings, the credential's `Scope` and the principal `Kind` (break-glass holds `admin`
+  `authz` from role bindings, the credential's `Scope` and the principal `Kind` (local administrator holds `admin`
   without a binding, R-AUTHZ-010).
 - Groups on the principal are resolved by the authentication stage at request time from the `auth_principals`
   cache (R-AUTHZ-002, R-AUTH-023). A token never carries a group list.
@@ -172,7 +172,7 @@ and service, the identity stores and the metrics (`wireIdentity`), the grant ind
 repository snapshot, the principal store and the anonymous-access switch of the identity area), the item store and
 files service (`wireFiles`: it needs the decision point, and the principal store and the token service for the standing of a delete job, Q-STOR-190), and on a replica with a client listener the limiter
 set, the session store (`wireSessions`, the `session.Validator` of the authentication stage), the OIDC and
-break-glass login (`wireLogin`, which calls the provisioner and takes the limiter `auth.flow_starts`), the
+local administrator login (`wireLogin`, which calls the provisioner and takes the limiter `auth.flow_starts`), the
 authentication stage (`wireAuth`), the endpoints' rate-limit classes and last the API stage. A replica refuses to
 open its client listener when one of the areas it serves is missing (`requireServing`), and a step refuses a nil
 input by name, so a misconfigured replica stops at start-up instead of answering 503 on a route. The authentication

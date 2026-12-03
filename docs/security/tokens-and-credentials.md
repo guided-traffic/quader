@@ -3,7 +3,7 @@
 Perspective: how a caller proves who it is on the client listener, how a token is made, stored, checked and ended, and what
 a replica remembers about it. The code is [internal/auth](../../internal/auth) (the stage),
 [internal/auth/token](../../internal/auth/token) and [internal/auth/principal](../../internal/auth/principal); the developer
-view is [identity.md](../developer/identity.md). Sessions, the OIDC login and the break-glass account belong to the login
+view is [identity.md](../developer/identity.md). Sessions, the OIDC login and the local administrator belong to the login
 area and are not described here.
 
 ## Credential sources and precedence
@@ -14,7 +14,7 @@ invalid one is a 401 that never falls through to a lower source or to anonymous:
 | Order | Source | Rule |
 |---|---|---|
 | 1 | `X-NuGet-ApiKey: <token>` or `<any>:<token>` | Only on a route that declares the API key (`Route.APIKey`: NuGet's push, delete, relist and symbol push) and only while `auth.clients.nuget_api_key_header` is on. The value, or its part after the last `:`, must pass the syntax step to be a credential; any other value (the placeholder `az`) is ignored and order 2 applies. A token there decides over `Authorization`, even of another principal. |
-| 2 | `Authorization: Bearer <token>` or `Basic base64(<any>:<token>)` | The value must be a Quader token (prefix, length 57, base62, CRC-32). A JWT, an identity-provider token or a password, the break-glass password included, is refused at the syntax step without a database query. The Basic username is recorded and ignored. `auth.clients.basic.enabled: false` refuses Basic. Below `/v2/` a `Bearer` value with the prefix `qdr_rgt_` is a registry token, verified as [oci-registry.md](oci-registry.md#verification) describes; the token service `/v2/_token` presents its credential to the stage itself. |
+| 2 | `Authorization: Bearer <token>` or `Basic base64(<any>:<token>)` | The value must be a Quader token (prefix, length 57, base62, CRC-32). A JWT, an identity-provider token or a password, the local administrator's password included, is refused at the syntax step without a database query. The Basic username is recorded and ignored. `auth.clients.basic.enabled: false` refuses Basic. Below `/v2/` a `Bearer` value with the prefix `qdr_rgt_` is a registry token, verified as [oci-registry.md](oci-registry.md#verification) describes; the token service `/v2/_token` presents its credential to the stage itself. |
 | 3 | Session cookie `__Host-qdr_session` | Only where the endpoint's surface holds `ui` and the path allows it (`/api/v1/` all methods, `/files/` GET HEAD PUT DELETE, `/api/<format>/` and the documentation site `/docs/` GET HEAD), and never on a route that declares the API key, whatever its method; CSRF is the session validator's. A replica without a session validator ignores the cookie. |
 | 4 | none | Anonymous if the endpoint admits requests without a credential (`auth.anonymous`, R-EP-010), and never an unsafe method on `/api/v1/`; or a route that is always open or declared public. What the anonymous subject then reads is decided by the visibility levels ([visibility.md](visibility.md)), not by the stage. |
 
@@ -70,7 +70,7 @@ accepts only bound tokens, is `invalid_token`. The response never says whether a
   with a live secret; a second live secret of one token comes only from a rotation's overlap (`409 technical_token_active`).
   Deleting a technical token revokes its secrets and deletes the row; the cleanup task deletes a token once the retention has
   deleted the rows of all its secrets (`IdentityDeleteEndedTechnicalTokens`).
-- The break-glass account and the built-in principals hold no token; a service account has no session.
+- The local administrator and the built-in principals hold no token; a service account has no session.
 
 ## Validation, caches and revocation
 
@@ -94,7 +94,7 @@ already is a full 256-bit value, which nobody can make, and cannot authenticate 
 A revocation also reaches the work a credential left behind: the job that finishes a large delete stores the ID of the token or
 the session that queued it, never the secret, and reads that row by ID before each batch. A revoked token, a withdrawn session and an
 owner that is no longer active stop the job; a session is withdrawn by a sign-out, the end of the user's other sessions, an
-administrator's end, a disable or a change of the break-glass password, also when it had already ended by its deadlines, by the
+administrator's end, a disable or a change of the local administrator's password, also when it had already ended by its deadlines, by the
 session limit or by a re-authentication, whose successor carries it on (Q-AUTHZ-260, Q-AUTHZ-261, Q-AUTHZ-262,
 [file-transfer.md](file-transfer.md#a-delete-and-its-job)). An expiry, a timeout, an eviction and a re-authentication alone do not, and
 a row that is gone stops the job with a reason of its own (H-659 there).

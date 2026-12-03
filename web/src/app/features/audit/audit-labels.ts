@@ -30,11 +30,11 @@ export function auditActionLabel(action: string): string {
     case 'audit.read':
       return $localize`:@@audit.action.audit.read:Audit log read`;
     case 'auth.breakglass.locked':
-      return $localize`:@@audit.action.auth.breakglass.locked:Break-glass account locked`;
+      return $localize`:@@audit.action.auth.breakglass.locked:Local administrator locked`;
     case 'auth.breakglass.login':
-      return $localize`:@@audit.action.auth.breakglass.login:Break-glass sign-in`;
+      return $localize`:@@audit.action.auth.breakglass.login:Local administrator sign-in`;
     case 'auth.breakglass.unlocked':
-      return $localize`:@@audit.action.auth.breakglass.unlocked:Break-glass account unlocked`;
+      return $localize`:@@audit.action.auth.breakglass.unlocked:Local administrator unlocked`;
     case 'auth.credential.rejected':
       return $localize`:@@audit.action.auth.credential.rejected:Credential rejected`;
     case 'auth.csrf_failed':

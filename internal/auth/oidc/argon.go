@@ -54,7 +54,7 @@ func parsePassword(content []byte) (*password, error) {
 		return pw, nil
 	}
 	if n := utf8.RuneCountInString(text); n < minPlaintext {
-		return nil, fmt.Errorf("the plaintext break-glass password has %d characters; the minimum is %d (R-AUTH-014)", n, minPlaintext)
+		return nil, fmt.Errorf("the local administrator's plaintext password has %d characters; the minimum is %d (R-AUTH-014)", n, minPlaintext)
 	}
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {
@@ -70,20 +70,20 @@ func parsePassword(content []byte) (*password, error) {
 func parsePHC(s string) (*password, error) {
 	parts := strings.Split(s, "$")
 	if len(parts) != 6 || parts[0] != "" {
-		return nil, errors.New("the break-glass password hash is not a PHC string ($argon2id$v=19$m=...,t=...,p=...$salt$hash)")
+		return nil, errors.New("the local administrator's password hash is not a PHC string ($argon2id$v=19$m=...,t=...,p=...$salt$hash)")
 	}
 	if parts[1] != "argon2id" {
-		return nil, fmt.Errorf("the break-glass password hash uses %s; only argon2id is accepted (R-AUTH-014)", parts[1])
+		return nil, fmt.Errorf("the local administrator's password hash uses %s; only argon2id is accepted (R-AUTH-014)", parts[1])
 	}
 	if parts[2] != "v=19" {
-		return nil, fmt.Errorf("the break-glass password hash has version %q; want v=19", parts[2])
+		return nil, fmt.Errorf("the local administrator's password hash has version %q; want v=19", parts[2])
 	}
 	pw := &password{}
 	for _, kv := range strings.Split(parts[3], ",") {
 		k, v, ok := strings.Cut(kv, "=")
 		n, err := strconv.ParseUint(v, 10, 32)
 		if !ok || err != nil {
-			return nil, fmt.Errorf("the break-glass password hash has a bad parameter %q", kv)
+			return nil, fmt.Errorf("the local administrator's password hash has a bad parameter %q", kv)
 		}
 		switch k {
 		case "m":
@@ -92,23 +92,23 @@ func parsePHC(s string) (*password, error) {
 			pw.time = uint32(n)
 		case "p":
 			if n > 255 {
-				return nil, errors.New("the break-glass password hash has more than 255 lanes")
+				return nil, errors.New("the local administrator's password hash has more than 255 lanes")
 			}
 			pw.threads = uint8(n)
 		default:
-			return nil, fmt.Errorf("the break-glass password hash has an unknown parameter %q", k)
+			return nil, fmt.Errorf("the local administrator's password hash has an unknown parameter %q", k)
 		}
 	}
 	if pw.memory < argonMinMemory || pw.time < argonMinTime || pw.threads < argonMinThreads {
-		return nil, fmt.Errorf("the break-glass password hash has m=%d,t=%d,p=%d; R-AUTH-014 needs at least m=%d,t=%d,p=%d",
+		return nil, fmt.Errorf("the local administrator's password hash has m=%d,t=%d,p=%d; R-AUTH-014 needs at least m=%d,t=%d,p=%d",
 			pw.memory, pw.time, pw.threads, argonMinMemory, argonMinTime, argonMinThreads)
 	}
 	var err error
 	if pw.salt, err = base64.RawStdEncoding.DecodeString(parts[4]); err != nil || len(pw.salt) < 8 {
-		return nil, errors.New("the break-glass password hash has a bad salt")
+		return nil, errors.New("the local administrator's password hash has a bad salt")
 	}
 	if pw.key, err = base64.RawStdEncoding.DecodeString(parts[5]); err != nil || len(pw.key) < 16 {
-		return nil, errors.New("the break-glass password hash has a bad hash part")
+		return nil, errors.New("the local administrator's password hash has a bad hash part")
 	}
 	return pw, nil
 }

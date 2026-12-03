@@ -11,7 +11,7 @@ Find who did what in Quader, filter and export the events, and choose what is re
 
 The log shows the last 24 hours, newest first. Each row names its **Action** in words with the event type under it. Its **Outcome**
 is **Success**, **Failure**, **Denied**, or **Warning**: it happened and deserves a look, such as a provider that stopped sending groups,
-a break-glass sign-in, or a backup that completed with warnings.
+a local administrator sign-in, or a backup that completed with warnings.
 
 | Control | Does |
 |---|---|

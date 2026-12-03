@@ -190,7 +190,7 @@ batch removes anything after a withdrawal of the credential. The job stops witho
 |---|---|---|
 | The token was revoked, for any reason | `invalid_token` | at once: the row is read by ID and held by the batch |
 | The token's row was purged after it ended (`auth.tokens.retention_after_end`) | `invalid_token`, "no longer exists" | at once (Q-STOR-194) |
-| The session was withdrawn: a sign-out (also the end of a user's other sessions), an administrator's end, a disable or a changed break-glass password, of the session itself or of a session that replaced it (a re-authentication, a sign-in of the same principal in the same browser), also after it had ended by time or by the session limit | `session_expired` | at once: the rows are read by ID and held by the batch |
+| The session was withdrawn: a sign-out (also the end of a user's other sessions), an administrator's end, a disable or a changed local administrator password, of the session itself or of a session that replaced it (a re-authentication, a sign-in of the same principal in the same browser), also after it had ended by time or by the session limit | `session_expired` | at once: the rows are read by ID and held by the batch |
 | The session's row was purged, 30 days after its end | `session_expired`, "no longer exists" | at once (Q-STOR-194) |
 | The principal was disabled, deleted or changed its kind (its sessions end with it; its tokens need not be revoked) | `principal_disabled` | within `auth.revocation_bound` |
 | The principal left the group whose grant covered an item | `forbidden`, naming the root path | within `auth.revocation_bound` |

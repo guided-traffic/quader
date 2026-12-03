@@ -96,7 +96,7 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
 ```
 
 - A credential that is present and invalid is a 401 and never falls through. Unknown Bearer values (JWTs, passwords,
-  the break-glass password) are refused at the syntax step without a database query.
+  the local administrator's password) are refused at the syntax step without a database query.
 - Errors: `invalid_token` for malformed, unknown, revoked, expired and wrongly bound tokens (the response does not say
   which), `principal_disabled` for a disabled owner, `credentials_required` without a credential, `session_expired`,
   `rate_limited` (429 with `Retry-After`) when the address is throttled, 503 when PostgreSQL does not answer.
@@ -192,7 +192,7 @@ unchanged), so a fill that raced a revocation serves one request and is not cach
   a client listener gets the cluster limiter `auth.credential_failures` as `limitsArea.failures` (`wireLimits` in
   [wire_api.go](../../internal/app/wire_api.go)), which counts in its own memory with that share while Valkey is unavailable, and
   `wireAuth` hands it to the stage. A process without a client listener has no authentication stage.
-- Not here: the break-glass lockout (login), and the device-code limiter. The flow-start limit of the unauthenticated
+- Not here: the local administrator lockout (login), and the device-code limiter. The flow-start limit of the unauthenticated
   login routes is `limitsArea.flowStarts`, registered next to the failure limiter and used by the login
   ([login.md](login.md#seams-to-the-other-areas)) and the revocation by value; both callers pass the bucket through
   `auth.AddressBucket`, which maps an IPv6 address to its `/64` (Q-AUTH-90).
@@ -228,7 +228,7 @@ narrows, and every entry is read strictly: a missing key, a wrong type or a list
 
 | Change | Entry | Replay |
 |---|---|---|
-| A pending identity link removed (`PATCH /api/v1/users/{username}` with `identities`) | `user.updated`: `{principalId, name, pendingLinksRemoved}` on every update, the list empty when none was removed; `IdentityReplaceIdentities` returns the removed providers (`RETURNING provider_id`) | `IdentityDeletePendingLinks` deletes the pending links (`subject IS NULL`) of those providers; a linked identity is never removed; the break-glass account is malformed. No cache holds pending links (the login reads `user_identity` in its transaction), so no change area is told |
+| A pending identity link removed (`PATCH /api/v1/users/{username}` with `identities`) | `user.updated`: `{principalId, name, pendingLinksRemoved}` on every update, the list empty when none was removed; `IdentityReplaceIdentities` returns the removed providers (`RETURNING provider_id`) | `IdentityDeletePendingLinks` deletes the pending links (`subject IS NULL`) of those providers; a linked identity is never removed; the local administrator is malformed. No cache holds pending links (the login reads `user_identity` in its transaction), so no change area is told |
 | A group renamed | `group.updated` gains `renamedFrom` when the update renamed | `sync_detached = true`, the `oidc:*` memberships deleted, `ChangeGroup` notified (flushes the principal cache); the name is never written. Already in effect when the restored name equals the entry's `name` or the group is detached |
 | A token lifetime maximum | `settings.auth.changed` gains `tokens.pat.maxTTLSeconds` and `tokens.sat.maxTTLSeconds`, `{before, after}` each, all keys required, a value 60 s to 100 years (`config.MaxTokenLifetime`, the `max=876000h` of the two `max_ttl` keys and the settings API) or `null`; the parts are read independently | each maximum is lowered to the smaller value; `null` and a longer value change nothing; the change raises `auth_settings.revision` and tells the settings area |
 
@@ -273,7 +273,7 @@ need are `v1.AuthServices` ([auth_services.go](../../internal/api/v1/auth_servic
 |---|---|---|
 | `listUsers` | `GET /api/v1/users` | `identities:read` |
 | `createUser` | `POST /api/v1/users` | `identities:write`, idempotent |
-| `getCurrentUser` | `GET /api/v1/users/me` | authenticated (a user or the break-glass account) |
+| `getCurrentUser` | `GET /api/v1/users/me` | authenticated (a user or the local administrator) |
 | `getUser` | `GET /api/v1/users/{username}` | `identities:read` |
 | `updateUser` | `PATCH /api/v1/users/{username}` | `identities:write` |
 | `deleteUser` | `DELETE /api/v1/users/{username}` | `identities:write` |
