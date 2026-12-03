@@ -1540,7 +1540,7 @@ Found while building the matrix and running it through `npm-all`, in the order t
 ### Not covered by the npm tests
 
 - A test build of the plug-in with a higher `npmRenderVersion` next to the current one (R-NPM-046): `document.RenderVersion` is a constant hashed into the validator (`Inputs.ETag`), so the criterion needs a second image with another constant next to the first; this suite builds one image and has no test for it. Open: a build-tag or ldflags variant of the constant in WP2.8's harness.
-- The pooler profile (R-HA-058, from M5) and the 200 MiB upload over a throttled link (R-NPM-007, covered by `test/integration/npm/big_test.go`).
+- The pooler profile (R-HA-058, from M5) and the slow upload (R-NPM-007, covered by a 64 MiB publish over several seconds in `test/integration/npm/big_test.go`).
 - E2.8's package list, the sanitized README and the comparison of the setup page with `setupSnippet` are the browser journey
   `08-packages.spec.ts` ([Browser journeys](#browser-journeys)), which runs in `TestE1_11Journeys`, not in this suite. Its repository is its own
   local npm repository, not `npm-all`.

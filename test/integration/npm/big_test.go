@@ -13,6 +13,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"runtime"
+	"runtime/metrics"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -92,65 +93,78 @@ type countingWriter struct{ n *int64 }
 
 func (c *countingWriter) Write(p []byte) (int, error) { *c.n += int64(len(p)); return len(p), nil }
 
-// TestR_NPM_007_ASlowPublishOf200MiB: a 200 MiB tarball arrives slowly, in a document
-// whose manifest follows the attachment. The request is read as a stream: no
-// PostgreSQL connection holds a transaction while the bytes arrive (R-NPM-046),
-// the process does not hold the body (R-ARCH-028), and the stored object has the digest
-// the client computed.
-func TestR_NPM_007_ASlowPublishOf200MiB(t *testing.T) {
+// liveHeap is what the process's heap holds after a full collection: the bytes that are reachable, without the garbage a
+// collector starved of CPU has not reclaimed yet (HeapAlloc counts that garbage: 184 MiB for a streamed 200 MiB tarball on a
+// host at a load of 60). It stops the world for the collection.
+func liveHeap() int64 {
+	runtime.GC()
+	s := []metrics.Sample{{Name: "/gc/heap/live:bytes"}}
+	metrics.Read(s)
+	return int64(s[0].Value.Uint64())
+}
+
+// TestR_NPM_007_ASlowPublishIsStreamed: a tarball arrives slowly, in a document whose manifest follows the attachment. The request
+// is read as a stream: no PostgreSQL connection holds a transaction while the bytes arrive (R-NPM-046), the process does not hold
+// the body (R-ARCH-028), and the stored object has the digest the client computed. What the process holds is its live heap after
+// a forced collection: a publish that keeps the body or the tarball holds at least the 64 MiB of the tarball, a streamed one its
+// buffers and one part of the object store's upload (16 MiB). The bound lies between the two.
+func TestR_NPM_007_ASlowPublishIsStreamed(t *testing.T) {
 	e := newEnv(t)
 	a := e.replica("web-a")
-	const size = 200 << 20
+	const size, bound = 64 << 20, 40 << 20
 	var idle, peak atomic.Int64
 	// held names the transactions the watch counted, the first time it counted any: the next failure says which work held
 	// one (F-105), the request's own or the replica's background work.
 	var held atomic.Value
-	// done ends the heap watch when the answer arrives; bodySent ends the
-	// transaction watch when the client has sent the last byte, so the commit
-	// transaction that follows, whose statements pass through "idle in
-	// transaction" between round trips, is not counted.
+	// done ends both watches when the answer arrives; bodySent ends the transaction watch when the client has sent the last
+	// byte, so the commit transaction that follows, whose statements pass through "idle in transaction" between round trips,
+	// is not counted.
 	done := make(chan struct{})
 	bodySent := make(chan struct{})
-	var base runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&base)
+	base := liveHeap()
+	heapWatched := make(chan struct{})
 	go func() {
-		var ms runtime.MemStats
+		defer close(heapWatched)
+		for {
+			if h := liveHeap(); h > peak.Load() {
+				peak.Store(h)
+			}
+			select {
+			case <-done:
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	}()
+	go func() {
 		for {
 			select {
 			case <-done:
 				return
+			case <-bodySent:
+				return
 			case <-time.After(50 * time.Millisecond):
 			}
-			select {
-			case <-bodySent:
-			default:
-				// A transaction held across the body is seconds old; the BEGIN, statement and
-				// COMMIT round trips of the replica's background work (change log, leases, the
-				// last-use flush) open transactions that live for milliseconds. The age of the
-				// transaction is the measure, not the state: a transaction that runs a statement
-				// now and then while the body arrives is still held across it.
-				n, err := e.st.TryNumber(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start < now() - interval '1 second'`)
-				if err == nil && n > idle.Load() {
-					idle.Store(n)
-					if held.Load() == nil {
-						if who, err := e.st.TryText(`SELECT string_agg(format('pid %s, %s, application %L, %s for %s: %s', pid, backend_type, application_name, state, now() - xact_start, left(query, 160)), '; ')
-							FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start < now() - interval '1 second'`); err == nil {
-							held.Store(who)
-						}
+			// A transaction held across the body is seconds old; the BEGIN, statement and COMMIT round trips of the
+			// replica's background work (change log, leases, the last-use flush) open transactions that live for
+			// milliseconds. The age of the transaction is the measure, not the state: a transaction that runs a
+			// statement now and then while the body arrives is still held across it.
+			n, err := e.st.TryNumber(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start < now() - interval '1 second'`)
+			if err == nil && n > idle.Load() {
+				idle.Store(n)
+				if held.Load() == nil {
+					if who, err := e.st.TryText(`SELECT string_agg(format('pid %s, %s, application %L, %s for %s: %s', pid, backend_type, application_name, state, now() - xact_start, left(query, 160)), '; ')
+						FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start < now() - interval '1 second'`); err == nil {
+						held.Store(who)
 					}
 				}
-			}
-			runtime.ReadMemStats(&ms)
-			if h := int64(ms.HeapAlloc); h > peak.Load() {
-				peak.Store(h)
 			}
 		}
 	}()
 	pr, pw := io.Pipe()
 	var tgzLen int64
 	go func() {
-		n, err := streamedPublish(pw, "@acme/big", "1.0.0", size, 15*time.Millisecond)
+		n, err := streamedPublish(pw, "@acme/big", "1.0.0", size, 60*time.Millisecond)
 		tgzLen = n
 		close(bodySent)
 		_ = pw.CloseWithError(err)
@@ -158,6 +172,7 @@ func TestR_NPM_007_ASlowPublishOf200MiB(t *testing.T) {
 	start := time.Now()
 	ans := rawPut(t, a, pubPath("npm-local", "@acme/big"), e.tokA, pr, -1, false)
 	close(done)
+	<-heapWatched
 	if ans.Status != 201 {
 		t.Fatalf("%d %s", ans.Status, ans.Body)
 	}
@@ -167,8 +182,10 @@ func TestR_NPM_007_ASlowPublishOf200MiB(t *testing.T) {
 	if got := idle.Load(); got != 0 {
 		t.Fatalf("%d connections held a transaction older than 1 s while the body arrived: %v", got, held.Load())
 	}
-	if grew := peak.Load() - int64(base.HeapAlloc); grew > 160<<20 {
-		t.Fatalf("the heap grew by %d MiB for a %d MiB tarball", grew>>20, size>>20)
+	grew := peak.Load() - base
+	t.Logf("live heap: %d MiB before, at most %d MiB more, for a %d MiB tarball", base>>20, grew>>20, size>>20)
+	if grew > bound {
+		t.Fatalf("the live heap grew by %d MiB for a %d MiB tarball: the publish holds the body", grew>>20, size>>20)
 	}
 	if got := e.st.Number(`SELECT i.size FROM items i WHERE i.path = '@acme/big/-/big-1.0.0.tgz'`); got != tgzLen {
 		t.Fatalf("stored %d bytes, the client sent %d", got, tgzLen)

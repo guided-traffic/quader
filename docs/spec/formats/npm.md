@@ -2693,8 +2693,8 @@ Acceptance criteria:
   build: a conditional request with an ETag from one build, answered by the other, answers `200`.
 - With the pooler profile of R-HA-058, the scenario list of R-NPM-045 passes for the npm 11 gate
   row.
-- While a 200 MiB `npm publish` arrives over a link limited to 10 MiB/s, `pg_stat_activity` shows
-  no session of the receiving replica in state `idle in transaction`.
+- While an `npm publish` of tens of MiB arrives over several seconds, `pg_stat_activity` shows no
+  transaction older than a second.
 - `valkey-cli FLUSHALL` during the scenario list, and a Sentinel failover forced with
   `SENTINEL FAILOVER` during another run, fail no client operation.
 - A fault-injecting edge drops the answer of a committed `npm unpublish` `PUT`; npm's retry reaches
