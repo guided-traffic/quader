@@ -7503,17 +7503,16 @@ The settings page follows the style guide's settings pages: one column of at mos
   repository's project and format, and a save leaves a member equal to it unwritten; the client keeps no copy of these defaults.
   A caller the server refuses them to sees the stored members only.
 - A caller who may not change the repository sees the fields read-only and no save. A caller without `repositories:read-config` sees
-  the reduced view of R-REPO-010; where a permission policy grants it `manage` on the repository (a permission check of the page),
-  **Signing keys** and **Indexes** (Debian local and virtual) and **Tombstones** (Ansible local) stand under its facts with their acts,
-  since the API lets that caller do them (*added on 2026-12-03*; H-766 of [deb-signing.md](../security/deb-signing.md) closed). The
-  acts of those panels are offered to whoever may save the settings or holds `manage`, in either view.
+  the reduced view of R-REPO-010, and under its facts the panels of the settings whose acts the API lets that caller do (*added on
+  2026-12-03*; H-766 of [deb-signing.md](../security/deb-signing.md) closed). `manage` is asked by a permission check of the page; an act
+  that needs it is offered to whoever may save the settings or holds `manage`, in either view.
 
-  | Panel in the settings | The API's right for its acts | Consumer view |
+  | Panel in the settings | The API's right | Consumer view |
   |---|---|---|
-  | Signing keys, Indexes | `manage` (keys, rebuild); `read` (lists) | With `manage` |
-  | Tombstones | `manage` (list and clear) | With `manage` |
-  | Mirror status, **Run a pass now** | `manage` or `repositories:write-config` (run); read-config, `manage` or Owner (status) | Not shown: the panel stands in the section Mirror, whose mode the reduced view does not carry, and **Run a pass now** is offered with **Pause** to an editor of the settings only |
-  | Import tasks | `read` | Not shown |
+  | **Signing keys**, **Indexes** (Debian local and virtual) | `manage` (keys, rebuild); `read` (lists) | With `manage` |
+  | **Tombstones** (Ansible local) | `manage` (list and clear) | With `manage` |
+  | **Mirror** status with **Run a pass now** (a remote that can mirror) | read-config, `manage` or Owner (status); write-config, `manage` or Owner (run) | With `manage`, while the status read says `mode: mirror`: the reduced view carries no mode, and the status is a read the API already answers that caller. **Pause**, **Resume** and the settings stay with editors |
+  | **Import tasks** (Ansible local and virtual) | `read` | Every reader |
 - A repository of the project `upstream` shows what R-UI-190 says: the product's members read-only, the state, the level, the
   address and the account with a link to its page in the admin area, and the narrowing settings editable.
 
@@ -16784,6 +16783,10 @@ A project administrator pauses and resumes (the server's `mirror_restricted` let
 
 **Rationale:** the same rule as every other write on the form keeps the screen consistent. The development agent would revisit it when the session
 carries the per-repository grants of the caller (R-AUTHZ-010), which would let (a) see a `manage` grant.
+
+*Revised on 2026-12-03* (the rule "what the API lets a person do, the screen offers"): the page asks `manage` on the repository by a
+permission check, so **Run a pass now** and its menu are offered to its holder too, in the settings and in the consumer view (R-UI-087);
+**Pause** and **Resume** write the document and stay with whoever may save it.
 
 **Applied in the spec:** R-UI-021. Code: `repository-detail.html` (`canChange`). Tests: `mirror-tab.spec.ts` (three callers), `mirror-status.spec.ts`.
 

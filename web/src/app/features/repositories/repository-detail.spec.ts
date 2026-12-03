@@ -8,6 +8,7 @@ import {
   FakeRepositoriesApi,
   GENERIC_FORMAT,
   PACKAGE_FORMAT,
+  sampleMirrorStatus,
 } from '../../api/testing/fakes-catalog';
 import { AnsibleApi } from '../../api/ansible-api';
 import { FakeAnsibleApi } from '../../api/testing/fakes-ansible';
@@ -234,6 +235,38 @@ describe('Repository edit form', () => {
     expect(r.root.querySelector('textarea')).toBeNull();
     expect(r.root.querySelector('quader-address-field')).toBeNull();
     await expectAccessible(r.root);
+  });
+
+  it('R-UI-087 R-REPO-056 a holder of manage finds the mirror\'s status with Run a pass now under the consumer view; a pull-through remote and a reader show none', async () => {
+    const consumerOf = (manage: boolean, mode: 'mirror' | 'pullThrough' = 'mirror') =>
+      renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'npm-remote' },
+        capabilities: [],
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT];
+          fake.repositories.push({ key: 'npm-remote', project: 'web', class: 'remote', format: 'npm', description: 'npmjs, cached' });
+          fake.consumerOnly = true;
+          fake.mirrorStatuses = [sampleMirrorStatus(mode === 'mirror' ? {} : { mode: 'pullThrough', state: 'off' })];
+          (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage' || manage;
+        },
+      });
+    const manager = await consumerOf(true);
+    expect(sectionHeadings(manager.root)).toEqual(['Mirror']);
+    await openSection(manager.fixture, manager.root, 'Mirror');
+    expect(text(manager.root)).toContain('Mirror status');
+    expect(() => button(manager.root, 'Pause')).toThrow();
+    button(manager.root, 'Run a pass now').click();
+    await settle(manager.fixture);
+    const fake = manager.get(RepositoriesApi) as FakeRepositoriesApi;
+    expect(fake.mirrorRuns.map((m) => m.key)).toEqual(['web/npm-remote']);
+    await expectAccessible(manager.root);
+
+    const pullThrough = await consumerOf(true, 'pullThrough');
+    expect(sectionHeadings(pullThrough.root)).toEqual([]);
+    const reader = await consumerOf(false);
+    expect(sectionHeadings(reader.root)).toEqual([]);
+    expect((reader.get(RepositoriesApi) as FakeRepositoriesApi).mirrorStatusCalls).toBe(0);
   });
 
   it('R-UI-120 the settings have no section about the client: the guide is on Set up client of the repository\'s header', async () => {
@@ -515,6 +548,26 @@ describe('Repository edit form', () => {
       expect(manager.root.querySelector('[data-testid="ansible-tombstone-clear"]')).not.toBeNull();
     });
 
+    it('R-UI-087 R-ANS-009 every reader finds the import tasks under the consumer view, of a local and of a virtual repository', async () => {
+      for (const cls of ['local', 'virtual'] as const) {
+        const reader = await renderScreen(RepositoryDetail, {
+          inputs: { project: 'web', key: `ansible-${cls}` },
+          capabilities: [],
+          setup: (get) => {
+            const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+            withAnsible(cls)(fake);
+            fake.consumerOnly = true;
+            (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage';
+          },
+        });
+        expect(tabNames(reader)).toEqual(['Import tasks']);
+        await openTab(reader, 'Import tasks');
+        expect((reader.get(AnsibleApi) as FakeAnsibleApi).calls).toEqual(['importTasks']);
+        expect(text(reader.root)).toContain('acme.tools');
+        await expectAccessible(reader.root);
+      }
+    });
+
     it('R-UI-087 R-ANS-012 a holder of manage who may not read the configuration finds the tombstones under the consumer view; a reader does not', async () => {
       const consumerOf = (manage: boolean) =>
         renderScreen(RepositoryDetail, {
@@ -529,13 +582,13 @@ describe('Repository edit form', () => {
           },
         });
       const manager = await consumerOf(true);
-      expect(tabNames(manager)).toEqual(['Tombstones']);
+      expect(tabNames(manager)).toEqual(['Import tasks', 'Tombstones']);
       await openTab(manager, 'Tombstones');
       expect(text(manager.root)).toContain('acme.tools');
       expect(manager.root.querySelector('[data-testid="ansible-tombstone-clear"]')).not.toBeNull();
       await expectAccessible(manager.root);
       const reader = await consumerOf(false);
-      expect(tabNames(reader)).toEqual([]);
+      expect(tabNames(reader)).toEqual(['Import tasks']);
       expect((reader.get(AnsibleApi) as FakeAnsibleApi).calls).toEqual([]);
     });
   });

@@ -111,7 +111,8 @@ A mirror of a well-known registry's address needs a bound: patterns that each st
 
 Under it stand the pass in progress, the last complete pass, the next pass, the last error with its code, the rate-limit waits and the
 bound. With `repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its
-arrow offers **Run a full pass**. A Maintainer asks for a pass through the API (`POST …/mirror/run`). Anyone without
+arrow offers **Run a full pass**. A holder of manage on the repository, a Maintainer among them, gets **Run a pass now** without **Pause**;
+one who may not read the configuration finds the status under the repository's facts on its settings page. Anyone without
 `repositories:write-config` may ask 10 minutes after the last pass ended (`mirror_pass_too_soon`). The pass is a job of kind
 `mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
 

@@ -25,6 +25,7 @@ import { Busy } from '../../shared/ui/busy';
         A deleted version leaves a tombstone, and its number cannot be published again. Clear the tombstone to allow a new publish of that
         version number with other bytes.
       </p>
+      <!-- One group with the import tasks stacked beside it: both lead with Collection and Version (R-UI-277). -->
       <quader-data-table
         [caption]="caption"
         [columns]="columns"
@@ -38,6 +39,7 @@ import { Busy } from '../../shared/ui/busy';
         [hasMore]="list.hasMore()"
         (more)="list.more()"
         (retry)="load()"
+        group="ansible-versions"
         data-testid="ansible-tombstones-table"
       >
         @for (t of list.items(); track t.name + '/' + t.version) {

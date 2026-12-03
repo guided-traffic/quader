@@ -99,7 +99,7 @@ A remote starts at **Ansible Galaxy** (`https://galaxy.ansible.com/api/`, furthe
 
 The first publish of a name into a local member claims it, so a virtual repository offers no remote version of that name. In the mode **Mirror** a remote keeps the collections that **Mirror only these packages** names (`acme.*`), with every archive, and needs such a bound; roles are not mirrored.
 
-A local repository's **Import tasks** lists its publishes with their messages; **Tombstones** lists deleted versions and clears one, after which the number can be published again while caches may still hold the old archive. `POST …/reindex` rebuilds the version rows from the stored archives ([API](../reference/api.md#repositories)). The archive limits are the keys of [`ansible`](../reference/configuration.md#ansible); `quader admin import ansible` copies an existing Galaxy's collections ([Import](../administer/import.md)).
+A local repository's **Import tasks** lists its publishes with their messages, for every reader of the repository; **Tombstones** lists deleted versions and clears one, after which the number can be published again while caches may still hold the old archive. `POST …/reindex` rebuilds the version rows from the stored archives ([API](../reference/api.md#repositories)). The archive limits are the keys of [`ansible`](../reference/configuration.md#ansible); `quader admin import ansible` copies an existing Galaxy's collections ([Import](../administer/import.md)).
 
 ## Not available
 

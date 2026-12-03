@@ -41,8 +41,8 @@
   }
 </ng-template>
 
-<!-- The panels whose acts need `manage` on the repository (R-UI-087): in the settings, and for a holder of `manage` who may not read
-     the configuration in the consumer view, by the same permission check. -->
+<!-- The panels of the settings that the API opens beyond the configuration's readers (R-UI-087): the keys, the indexes and the
+     tombstones to a holder of `manage`, by the permission check of the page, the import tasks to every reader. -->
 <ng-template #debPanels>
   <quader-disclosure
     i18n-heading="@@repo.tab.deb-keys"
@@ -64,6 +64,20 @@
   >
     @if (isOpened('deb-index')) {
       <quader-deb-index-state [key]="ref()" [canManage]="canManage()" />
+    }
+  </quader-disclosure>
+</ng-template>
+
+<ng-template #importsPanel>
+  <quader-disclosure
+    i18n-heading="@@repo.tab.ansible-imports"
+    heading="Import tasks"
+    i18n-hint="@@repo.settings.imports-hint"
+    hint="The imports of published collections and their logs."
+    (expandedChange)="open('ansible-imports', $event)"
+  >
+    @if (isOpened('ansible-imports')) {
+      <quader-ansible-import-tasks [key]="ref()" />
     }
   </quader-disclosure>
 </ng-template>
@@ -102,10 +116,27 @@
     </dl>
     @if (consumerPanels()) {
       <div class="details consumer-panels">
-        @if (debSection()) {
+        @if (consumerMirrorShown()) {
+          <!-- The mirror's status and a pass on request for a holder of manage (R-REPO-056); Pause and the settings stay the editor's. -->
+          <quader-disclosure
+            i18n-heading="@@mirror.heading"
+            heading="Mirror"
+            i18n-hint="@@repo.consumer.mirror-hint"
+            hint="The state of the background passes, and a pass on request."
+            [(expanded)]="mirrorOpen"
+          >
+            @if (mirrorOpen()) {
+              <quader-mirror-status [key]="ref()" [canRun]="true" />
+            }
+          </quader-disclosure>
+        }
+        @if (debSection() && manages()) {
           <ng-container *ngTemplateOutlet="debPanels" />
         }
-        @if (ansibleTombstonesSection()) {
+        @if (ansibleImportsSection()) {
+          <ng-container *ngTemplateOutlet="importsPanel" />
+        }
+        @if (ansibleTombstonesSection() && manages()) {
           <ng-container *ngTemplateOutlet="tombstonesPanel" />
         }
       </div>
@@ -314,6 +345,7 @@
               <quader-mirror-status
                 [key]="ref()"
                 [canChange]="canChange()"
+                [canRun]="canManage()"
                 [canSetBound]="!mirrorRestricted()"
                 [busy]="pausing()"
                 [refresh]="mirrorRefresh()"
@@ -502,17 +534,7 @@
         }
 
         @if (ansibleImportsSection()) {
-          <quader-disclosure
-            i18n-heading="@@repo.tab.ansible-imports"
-            heading="Import tasks"
-            i18n-hint="@@repo.settings.imports-hint"
-            hint="The imports of published collections and their logs."
-            (expandedChange)="open('ansible-imports', $event)"
-          >
-            @if (isOpened('ansible-imports')) {
-              <quader-ansible-import-tasks [key]="ref()" />
-            }
-          </quader-disclosure>
+          <ng-container *ngTemplateOutlet="importsPanel" />
         }
         @if (ansibleTombstonesSection()) {
           <ng-container *ngTemplateOutlet="tombstonesPanel" />

@@ -40,6 +40,8 @@ async function open(
     capabilities?: readonly string[];
     projectAdmin?: boolean;
     statuses?: readonly MirrorStatus[];
+    /** The permission check's answer for `manage` on the repository (the fake answers every check yes by default). */
+    manage?: boolean;
   } = {},
 ) {
   const r = await renderScreen(RepositoryDetail, {
@@ -50,6 +52,7 @@ async function open(
       fake.formatsResult = [GENERIC_FORMAT, NPM];
       fake.repositories.push(repo);
       if (options.statuses) fake.mirrorStatuses = [...options.statuses];
+      if (options.manage === false) (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage';
       if (options.projectAdmin) {
         (get(SessionApi) as FakeSessionApi).meResult = {
           roles: [],
@@ -139,11 +142,17 @@ describe('The section Mirror of the settings page: status, pause, resume, run (R
     });
 
     it('R-UI-021 R-REPO-056 a caller who may read the configuration but not write it sees the status and no buttons', async () => {
-      const { r } = await open(stored('mirror'), { capabilities: ['repositories:read-config'] });
+      const { r } = await open(stored('mirror'), { capabilities: ['repositories:read-config'], manage: false });
       expect(stateOf(r.root)).toBe('scheduled');
       expect(() => button(r.root, 'Pause')).toThrow();
       expect(() => button(r.root, 'Run a pass now')).toThrow();
       expect(() => button(r.root, 'Resume')).toThrow();
+    });
+
+    it('R-UI-087 R-REPO-056 such a reader who holds manage on the repository requests a pass, and still has no Pause', async () => {
+      const { r } = await open(stored('mirror'), { capabilities: ['repositories:read-config'] });
+      expect(button(r.root, 'Run a pass now')).toBeDefined();
+      expect(() => button(r.root, 'Pause')).toThrow();
     });
   });
 

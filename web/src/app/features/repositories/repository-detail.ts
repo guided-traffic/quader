@@ -331,9 +331,12 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const repo = this.stored() ?? this.consumer();
     return repo?.format === 'deb' && repo.class !== 'remote';
   });
-  /** The import tasks: a local or virtual Ansible Galaxy repository (R-ANS-009, R-ANS-026). */
+  /**
+   * The import tasks: a local or virtual Ansible Galaxy repository (R-ANS-009, R-ANS-026), in the settings and, since the API lets every
+   * reader list them, in the consumer view.
+   */
   protected readonly ansibleImportsSection = computed(() => {
-    const repo = this.stored();
+    const repo = this.stored() ?? this.consumer();
     return repo?.format === 'ansible' && repo.class !== 'remote';
   });
   /** The tombstones: a local Ansible Galaxy repository (R-ANS-012, R-ANS-026), in the settings or the consumer view as the keys. */
@@ -341,28 +344,50 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const repo = this.stored() ?? this.consumer();
     return repo?.format === 'ansible' && repo.class === 'local';
   });
+  /** A remote repository of a format that can mirror, outside the project `upstream`, in either view: its passes can be requested. */
+  private readonly mirrorCapable = computed(() => {
+    const repo = this.stored() ?? this.consumer();
+    const format = (valueOf(this.formats) ?? []).find((f) => f.name === repo?.format);
+    return repo?.class === 'remote' && format?.mirror === true && !isUpstreamProject(this.project());
+  });
   /**
    * Whether the caller holds `manage` on the repository, which the server asks of a key change, an index rebuild (R-DEB-018,
-   * deb-signing.md) and a tombstone's list and clearing (R-ANS-012): a permission policy can grant it to someone who may not edit the
-   * repository's settings, or not even read them. Asked only for a repository with such a panel.
+   * deb-signing.md), a tombstone's list and clearing (R-ANS-012) and a mirror pass on request (R-REPO-056): a permission policy can grant
+   * it to someone who may not edit the repository's settings, or not even read them. Asked only for a repository with such a panel.
    */
   private readonly manageRight = resource({
-    params: () => (this.debSection() || this.ansibleTombstonesSection() ? this.ref() : undefined),
+    params: () => (this.debSection() || this.ansibleTombstonesSection() || this.mirrorCapable() ? this.ref() : undefined),
     loader: async ({ params }) => (await this.session.check([{ repository: params, action: 'manage' }]))[0] || this.session.hasRole('admin'),
   });
   /**
-   * The panels whose acts need `manage` (Signing keys, Indexes, Tombstones) offer them to whoever may save the settings or holds
-   * `manage`, while the repository is not being deleted. The server decides every call.
+   * The acts that need `manage` (the keys, a rebuild, a tombstone's clearing, a mirror pass) are offered to whoever may save the settings
+   * or holds `manage`, while the repository is not being deleted. The server decides every call.
    */
   protected readonly canManage = computed(
     () => (this.canWrite() || valueOf(this.manageRight) === true) && this.stored()?.lifecycle !== 'deleting',
   );
+  /** The permission check answered `manage` on the repository (or the caller is an administrator). */
+  protected readonly manages = computed(() => valueOf(this.manageRight) === true);
   /**
-   * What the API lets a person do, the screen offers: a holder of `manage` who may not read the configuration finds those panels under
-   * the facts of the consumer view (R-UI-087), by the same permission check; a reader finds none.
+   * The mirror's status as the consumer view's holder of `manage` reads it (`GET …/mirror`, which the API answers to `manage`): its
+   * `mode` says whether the remote mirrors, which the reduced view of R-REPO-010 does not carry. Nothing the caller could not read before.
+   */
+  private readonly consumerMirror = resource({
+    params: () => (this.consumer() !== null && this.mirrorCapable() && this.manages() ? this.ref() : undefined),
+    loader: ({ params }) => this.api.mirrorStatus(params),
+  });
+  /** The consumer view shows the mirror's status while the remote mirrors, and while that read failed, so its notice can say why. */
+  protected readonly consumerMirrorShown = computed(
+    () => valueOf(this.consumerMirror)?.mode === 'mirror' || (this.consumerMirror.error() != null && this.consumer() !== null),
+  );
+  /**
+   * What the API lets a person do, the screen offers (R-UI-087): under the facts of the consumer view a holder of `manage` finds the
+   * panels of its acts, by the same permission check, and every reader the import tasks; a reader finds no panel of `manage`.
    */
   protected readonly consumerPanels = computed(
-    () => this.consumer() !== null && valueOf(this.manageRight) === true && (this.debSection() || this.ansibleTombstonesSection()),
+    () =>
+      this.consumer() !== null &&
+      (this.ansibleImportsSection() || (this.manages() && (this.debSection() || this.ansibleTombstonesSection() || this.consumerMirrorShown()))),
   );
   /**
    * The repository's service accounts (R-UI-181, R-AUTH-046): for a holder of `identities:read` and an Owner of the project, on an

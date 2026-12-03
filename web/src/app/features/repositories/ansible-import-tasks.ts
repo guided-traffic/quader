@@ -28,6 +28,7 @@ export function importStateText(state: AnsibleImportTask['state']): string {
         Every publish that got as far as reading the archive has a task. It is already final when ansible-galaxy first asks, and it is kept
         for a limited time; the published version stays.
       </p>
+      <!-- One group with the tombstones stacked beside it: both lead with Collection and Version (R-UI-277). -->
       <quader-data-table
         [caption]="caption"
         [columns]="columns"
@@ -41,6 +42,7 @@ export function importStateText(state: AnsibleImportTask['state']): string {
         [hasMore]="list.hasMore()"
         (more)="list.more()"
         (retry)="load()"
+        group="ansible-versions"
         data-testid="ansible-imports-table"
       >
         @for (task of list.items(); track task.id) {

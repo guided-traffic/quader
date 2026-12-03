@@ -4522,6 +4522,10 @@ export const screens: readonly Screen[] = [
   // and the tombstones of a local Ansible one under its facts, closed and open; the permission check answered in the browser (manage-panels.ts).
   { id: 'repository-consumer-deb-manage', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/${longDebKey}`), de: true },
   { id: 'repository-consumer-ansible-manage', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`), de: true },
+  // The same view of a remote npm repository in mode mirror for a holder of manage: the mirror's status with Run a pass now and no Pause;
+  // and of a local Ansible repository for a plain reader: the import tasks alone (R-UI-087).
+  { id: 'repository-consumer-mirror-manage', path: `${P}/repositories/npmjs/settings`, kinds: ['plain'], walk: managePanels(`${mainProject}/npmjs`), de: true },
+  { id: 'repository-consumer-ansible-reader', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`, false), de: true },
   { id: 'admin-dashboard', path: '/ui/admin/dashboard', kinds: admins, walk: dashboardStorage, de: true },
   // The top bar's Downloads (R-UI-210 to R-UI-212), answered in the browser (upstream-downloads.ts): the button with nothing running,
   // with 3 and with 140 in the main and in the admin area; the panel with five running and 100 finished, the filter set, everything

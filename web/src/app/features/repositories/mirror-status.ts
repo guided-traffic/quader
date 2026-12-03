@@ -217,16 +217,19 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
           </p>
         }
 
-        @if (canChange()) {
+        <!-- Pause and Resume write the document, an editor's act; a pass is requested by an editor or a holder of manage (R-REPO-056). -->
+        @if (canChange() || canRun()) {
           <div class="buttons">
-            @if (s.state === 'paused') {
-              <button class="btn btn-default" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="setPaused.emit(false)">
-                <ng-container i18n="@@mirror.resume">Resume</ng-container>
-              </button>
-            } @else {
-              <button class="btn btn-default" type="button" [disabled]="busy() || s.state === 'off'" [quaderBusy]="busy()" (click)="setPaused.emit(true)">
-                <ng-container i18n="@@mirror.pause">Pause</ng-container>
-              </button>
+            @if (canChange()) {
+              @if (s.state === 'paused') {
+                <button class="btn btn-default" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="setPaused.emit(false)">
+                  <ng-container i18n="@@mirror.resume">Resume</ng-container>
+                </button>
+              } @else {
+                <button class="btn btn-default" type="button" [disabled]="busy() || s.state === 'off'" [quaderBusy]="busy()" (click)="setPaused.emit(true)">
+                  <ng-container i18n="@@mirror.pause">Pause</ng-container>
+                </button>
+              }
             }
             <span class="split">
               <button quaderBusy
@@ -564,8 +567,13 @@ export class MirrorStatusPanel {
   private readonly destroyed = inject(DestroyRef);
 
   readonly key = input.required<string>();
-  /** May pause, resume and request a pass: the same permission as saving the repository (Q-UI-120). */
+  /** May pause and resume, and request a pass: the same permission as saving the repository (Q-UI-120). */
   readonly canChange = input(false);
+  /**
+   * May request a pass without editing the settings: a holder of `manage` on the repository, whom the API lets run one (R-REPO-056,
+   * R-UI-087); Pause and Resume stay the editor's.
+   */
+  readonly canRun = input(false);
   /** May change the mirror's settings, its bound among them: `repositories:write-config` (Q-REPO-142, Q-UI-1061). */
   readonly canSetBound = input(false);
   /** A pause or resume is being written. */

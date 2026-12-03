@@ -31,12 +31,13 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function render(
   statuses: readonly MirrorStatus[],
-  options: { canChange?: boolean; canSetBound?: boolean; intervalMs?: number; busy?: boolean } = {},
+  options: { canChange?: boolean; canRun?: boolean; canSetBound?: boolean; intervalMs?: number; busy?: boolean } = {},
 ) {
   const r = await renderScreen(MirrorStatusPanel, {
     inputs: {
       key: 'web/npm-remote',
       canChange: options.canChange ?? true,
+      canRun: options.canRun ?? false,
       canSetBound: options.canSetBound ?? true,
       intervalMs: options.intervalMs ?? 60_000,
       busy: options.busy ?? false,
@@ -308,6 +309,16 @@ describe('Mirror status panel', () => {
       const { r } = await render([sampleMirrorStatus()], { canChange: false });
       expect(r.root.querySelectorAll('button')).toHaveLength(0);
       expect(stateOf(r.root)).not.toBeNull();
+    });
+
+    it('R-REPO-056 R-UI-087 a holder of manage who may not edit the settings requests a pass, and has no Pause or Resume', async () => {
+      const paused = await render([sampleMirrorStatus({ state: 'paused' })], { canChange: false, canRun: true });
+      expect(() => button(paused.r.root, 'Resume')).toThrow();
+      const { r, fake } = await render([sampleMirrorStatus()], { canChange: false, canRun: true });
+      expect(() => button(r.root, 'Pause')).toThrow();
+      button(r.root, 'Run a pass now').click();
+      await settle(r.fixture);
+      expect(fake.mirrorRuns.map((m) => [m.key, m.full])).toEqual([['web/npm-remote', false]]);
     });
 
     it('R-UI-021 Pause and Resume ask the parent, which patches the document with If-Match', async () => {
