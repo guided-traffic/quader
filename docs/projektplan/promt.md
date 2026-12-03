@@ -1430,6 +1430,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   store accepts — an upload failing for a delete nobody asked to wait on; queued as **#80b**: ordinary collection takes its claim back
   on a refusal, as the released-copy path of #80 does, and keeps the duty to delete. #80 lands with migration `00187` (`00186` is #55's).
 - **#65/#77 preview, the owner on 2026-12-03: "#65 und #77 freigeben"** — lands (the connection test's new sentence for `connect_timeout`).
+- **D12 reworked preview, the owner on 2026-12-03: "D12 freigegeben"** — lands; the block dialog's box now says who released the artifacts and where ("Für dieses Repository freigeben" at a refused download or on the artifact's page), why the block does not refuse them (a release passes an artifact whatever its signatures say), and how a release ends (withdrawn in the dialog or under Security audit › Signatures › Releases, linked).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
