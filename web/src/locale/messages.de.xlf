@@ -1114,6 +1114,24 @@
         <target>Ein Remote-Repository liefert denselben Clients ein Paket dieses Namens. Seine erste Version hier braucht jemanden, der das Repository verwaltet.</target>
       </segment>
     </unit>
+    <unit id="problem.signature_invalid">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ansible.ts:20</note>
+      </notes>
+      <segment>
+        <source>The file is not a signature of this version: Quader takes one ASCII-armored OpenPGP signature of the collection&apos;s MANIFEST.json.</source>
+        <target>Die Datei ist keine Signatur dieser Version: Quader nimmt eine ASCII-armored OpenPGP-Signatur der MANIFEST.json der Collection.</target>
+      </segment>
+    </unit>
+    <unit id="problem.signature_limit_reached">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ansible.ts:22</note>
+      </notes>
+      <segment>
+        <source>This version holds 16 signatures, the most it takes. Remove one before adding another.</source>
+        <target>Diese Version hat 16 Signaturen, mehr nimmt sie nicht. Entfernen Sie eine, bevor Sie eine weitere hinzufügen.</target>
+      </segment>
+    </unit>
     <unit id="problem.backup.hold-lost">
       <notes>
         <note category="location">src/app/core/http/problem-messages-backup.ts:10</note>
@@ -20808,6 +20826,87 @@
         <target>Paket</target>
       </segment>
     </unit>
+    <unit id="sig.add.action">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-act.ts:20,21</note>
+      </notes>
+      <segment>
+        <source>Add signature</source>
+        <target>Signatur hinzufügen</target>
+      </segment>
+    </unit>
+    <unit id="sig.add.title">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:36,37</note>
+      </notes>
+      <segment>
+        <source>Add signature</source>
+        <target>Signatur hinzufügen</target>
+      </segment>
+    </unit>
+    <unit id="sig.add.lead">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:39,42</note>
+      </notes>
+      <segment>
+        <source> The signature of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.package }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> in <pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="4" equiv="INTERPOLATION_2" disp="{{ data.repository }}"/></pc>. </source>
+        <target> Die Signatur von <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.package }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> in <pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="4" equiv="INTERPOLATION_2" disp="{{ data.repository }}"/></pc>. </target>
+      </segment>
+    </unit>
+    <unit id="sig.add.choose-other">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:49,51</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="sig.add.drop">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:52,53</note>
+      </notes>
+      <segment>
+        <source>Drop the signature file here, or</source>
+        <target>Signaturdatei hierher ziehen oder</target>
+      </segment>
+    </unit>
+    <unit id="sig.add.choose">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:53,55</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="sig.add.hint">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:66,68</note>
+      </notes>
+      <segment>
+        <source> A detached, ASCII-armored OpenPGP signature of the collection&apos;s MANIFEST.json, as <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code class=&quot;cmd&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">gpg --armor --detach-sign</pc> makes it. </source>
+        <target> Eine abgetrennte, ASCII-armored OpenPGP-Signatur der MANIFEST.json der Collection, wie <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code class=&quot;cmd&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">gpg --armor --detach-sign</pc> sie erzeugt. </target>
+      </segment>
+    </unit>
+    <unit id="sig.add.cancel">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:73,74</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="sig.add.send">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:75,77</note>
+      </notes>
+      <segment>
+        <source> Add signature </source>
+        <target> Signatur hinzufügen </target>
+      </segment>
+    </unit>
     <unit id="route.permissions.new.title">
       <notes>
         <note category="location">src/app/features/permissions/permissions.routes.ts:12</note>
@@ -24839,7 +24938,7 @@
     </unit>
     <unit id="ansible.upload.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:54,55</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:44,45</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -24848,8 +24947,8 @@
     </unit>
     <unit id="ansible.upload.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:58,60</note>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:70,71</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:48,50</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:60,61</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -24858,7 +24957,7 @@
     </unit>
     <unit id="ansible.upload.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:78</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:68</note>
       </notes>
       <segment>
         <source>The collection is published:</source>
@@ -24867,16 +24966,34 @@
     </unit>
     <unit id="ansible.upload.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:82,84</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:72,74</note>
       </notes>
       <segment>
         <source>The archive was not published. The import log says why.</source>
         <target>Das Archiv wurde nicht veröffentlicht. Das Import-Protokoll nennt den Grund.</target>
       </segment>
     </unit>
+    <unit id="ansible.upload.signed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:77,79</note>
+      </notes>
+      <segment>
+        <source>The signature is added. Quader checks it now.</source>
+        <target>Die Signatur ist hinzugefügt. Quader prüft sie jetzt.</target>
+      </segment>
+    </unit>
+    <unit id="ansible.upload.unsigned">
+      <notes>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:80,82</note>
+      </notes>
+      <segment>
+        <source> The signature was not added: the version is refused to readers until one is added on its page. </source>
+        <target> Die Signatur wurde nicht hinzugefügt: Die Version wird Lesern verweigert, bis auf ihrer Seite eine hinzugefügt ist. </target>
+      </segment>
+    </unit>
     <unit id="ansible.upload.log">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:95,96</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:85,86</note>
       </notes>
       <segment>
         <source>Import log</source>
@@ -24885,7 +25002,7 @@
     </unit>
     <unit id="ansible.upload.choose-other">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:112,114</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:102,104</note>
       </notes>
       <segment>
         <source>Choose another file</source>
@@ -24894,7 +25011,7 @@
     </unit>
     <unit id="ansible.upload.drop">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:115,116</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:105,106</note>
       </notes>
       <segment>
         <source>Drop the collection&apos;s archive here, or</source>
@@ -24903,7 +25020,7 @@
     </unit>
     <unit id="ansible.upload.choose">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:116,118</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:106,108</note>
       </notes>
       <segment>
         <source>Choose file</source>
@@ -24912,7 +25029,7 @@
     </unit>
     <unit id="ansible.upload.importing">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:132,134</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:122,124</note>
       </notes>
       <segment>
         <source> The archive is sent. Quader reads it and runs the checks of a publish. </source>
@@ -24921,16 +25038,52 @@
     </unit>
     <unit id="ansible.upload.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:136,138</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:126,128</note>
       </notes>
       <segment>
         <source> The archive that ansible-galaxy collection build makes. Quader reads the namespace, the name and the version from it. </source>
         <target>Das Archiv, das ansible-galaxy collection build erzeugt. Quader liest Namespace, Namen und Version daraus.</target>
       </segment>
     </unit>
+    <unit id="ansible.upload.signature">
+      <notes>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:131,132</note>
+      </notes>
+      <segment>
+        <source>Signature (optional)</source>
+        <target>Signatur (optional)</target>
+      </segment>
+    </unit>
+    <unit id="ansible.upload.signature-remove">
+      <notes>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:136,138</note>
+      </notes>
+      <segment>
+        <source>Remove</source>
+        <target>Entfernen</target>
+      </segment>
+    </unit>
+    <unit id="ansible.upload.signature-choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:139,141</note>
+      </notes>
+      <segment>
+        <source>Choose signature</source>
+        <target>Signatur auswählen</target>
+      </segment>
+    </unit>
+    <unit id="ansible.upload.gate-note">
+      <notes>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:154,156</note>
+      </notes>
+      <segment>
+        <source> This repository serves only artifacts with a verified signature: without one, the version is refused to readers until a signature is added. </source>
+        <target> Dieses Repository liefert nur Artefakte mit verifizierter Signatur aus: Ohne eine wird die Version Lesern verweigert, bis eine Signatur hinzugefügt ist. </target>
+      </segment>
+    </unit>
     <unit id="ansible.upload.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:180,181</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:168,169</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -24939,7 +25092,7 @@
     </unit>
     <unit id="ansible.upload.open">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:182,184</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:170,172</note>
       </notes>
       <segment>
         <source>Open version</source>
@@ -24948,7 +25101,7 @@
     </unit>
     <unit id="ansible.upload.again">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:184,186</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:172,174</note>
       </notes>
       <segment>
         <source>Choose another file</source>
@@ -24957,7 +25110,7 @@
     </unit>
     <unit id="ansible.upload.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:188,190</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:176,178</note>
       </notes>
       <segment>
         <source>Cancel upload</source>
@@ -24966,7 +25119,7 @@
     </unit>
     <unit id="ansible.upload.cancel-dialog">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:190,193</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:178,181</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -24975,7 +25128,7 @@
     </unit>
     <unit id="ansible.upload.start">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:200,202</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:188,190</note>
       </notes>
       <segment>
         <source> Upload </source>
@@ -24984,7 +25137,7 @@
     </unit>
     <unit id="ansible.upload.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:294</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:282</note>
       </notes>
       <segment>
         <source>Upload progress</source>
@@ -24993,7 +25146,7 @@
     </unit>
     <unit id="ansible.upload.announce.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:397</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:383</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> <ph id="1" equiv="version" disp="t.version"/> is published.</source>
@@ -25002,7 +25155,7 @@
     </unit>
     <unit id="ansible.upload.announce.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:398</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:384</note>
       </notes>
       <segment>
         <source>The archive was not published.</source>
@@ -25011,7 +25164,7 @@
     </unit>
     <unit id="ansible.upload.announce.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:407</note>
+        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:393</note>
       </notes>
       <segment>
         <source>The upload was refused.</source>
@@ -32880,7 +33033,7 @@
     <unit id="sig.gate.removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-signatures.ts:147</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:56</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:63</note>
       </notes>
       <segment>
         <source>Trust anchor not in use (removed or switched off)</source>
@@ -36929,7 +37082,7 @@
     <unit id="pkg.meta.dependencies">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:156</note>
-        <note category="location">src/app/views/packages/package-version-view.html:612,613</note>
+        <note category="location">src/app/views/packages/package-version-view.html:613,614</note>
       </notes>
       <segment>
         <source>Dependencies</source>
@@ -66794,8 +66947,8 @@
       <notes>
         <note category="location">src/app/views/files/file-view.ts:117,118</note>
         <note category="location">src/app/views/packages/package-version-view.html:451,452</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:80,81</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:123,124</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:87,88</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:137,138</note>
       </notes>
       <segment>
         <source>Refused here</source>
@@ -66823,7 +66976,7 @@
     <unit id="files.signatures.loading">
       <notes>
         <note category="location">src/app/views/files/file-view.ts:165,167</note>
-        <note category="location">src/app/views/packages/version-signatures.ts:50,53</note>
+        <note category="location">src/app/views/packages/version-signatures.ts:51,54</note>
       </notes>
       <segment>
         <source>Loading the signatures.</source>
@@ -68973,7 +69126,7 @@
     <unit id="pkg.image.digest">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:259</note>
-        <note category="location">src/app/views/packages/package-version-view.html:698,700</note>
+        <note category="location">src/app/views/packages/package-version-view.html:699,701</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1049</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1056</note>
       </notes>
@@ -68985,7 +69138,7 @@
     <unit id="pkg.image.media-type">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:260</note>
-        <note category="location">src/app/views/packages/package-version-view.html:704,705</note>
+        <note category="location">src/app/views/packages/package-version-view.html:705,706</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1050</note>
       </notes>
       <segment>
@@ -69633,7 +69786,7 @@
     <unit id="pkg.meta.keywords">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.html:219,220</note>
-        <note category="location">src/app/views/packages/package-version-view.html:608,609</note>
+        <note category="location">src/app/views/packages/package-version-view.html:609,610</note>
       </notes>
       <segment>
         <source>Keywords</source>
@@ -70239,7 +70392,7 @@
     </unit>
     <unit id="pkg.meta.deb-description">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:595,596</note>
+        <note category="location">src/app/views/packages/package-version-view.html:596,597</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -70248,7 +70401,7 @@
     </unit>
     <unit id="pkg.used-by.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:617,618</note>
+        <note category="location">src/app/views/packages/package-version-view.html:618,619</note>
       </notes>
       <segment>
         <source>Used by</source>
@@ -70257,7 +70410,7 @@
     </unit>
     <unit id="clamav.details.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:622,623</note>
+        <note category="location">src/app/views/packages/package-version-view.html:623,624</note>
       </notes>
       <segment>
         <source>Definitions</source>
@@ -70266,7 +70419,7 @@
     </unit>
     <unit id="clamav.fact.built">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:624,626</note>
+        <note category="location">src/app/views/packages/package-version-view.html:625,627</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -70275,7 +70428,7 @@
     </unit>
     <unit id="clamav.fact.build-text">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:636,637</note>
+        <note category="location">src/app/views/packages/package-version-view.html:637,638</note>
       </notes>
       <segment>
         <source>Build time as written</source>
@@ -70284,7 +70437,7 @@
     </unit>
     <unit id="clamav.fact.signatures">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:639,640</note>
+        <note category="location">src/app/views/packages/package-version-view.html:640,641</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -70293,7 +70446,7 @@
     </unit>
     <unit id="clamav.fact.level">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:641,643</note>
+        <note category="location">src/app/views/packages/package-version-view.html:642,644</note>
       </notes>
       <segment>
         <source>Functionality level</source>
@@ -70302,7 +70455,7 @@
     </unit>
     <unit id="clamav.fact.builder">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:649,650</note>
+        <note category="location">src/app/views/packages/package-version-view.html:650,651</note>
       </notes>
       <segment>
         <source>Builder</source>
@@ -70311,7 +70464,7 @@
     </unit>
     <unit id="clamav.fact.verification">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:651,652</note>
+        <note category="location">src/app/views/packages/package-version-view.html:652,653</note>
       </notes>
       <segment>
         <source>Verification</source>
@@ -70320,7 +70473,7 @@
     </unit>
     <unit id="clamav.fact.files-removed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:654,655</note>
+        <note category="location">src/app/views/packages/package-version-view.html:655,656</note>
       </notes>
       <segment>
         <source>Files removed</source>
@@ -70329,7 +70482,7 @@
     </unit>
     <unit id="clamav.fact.header-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:661,662</note>
+        <note category="location">src/app/views/packages/package-version-view.html:662,663</note>
       </notes>
       <segment>
         <source>MD5 in the header</source>
@@ -70338,7 +70491,7 @@
     </unit>
     <unit id="clamav.fact.computed-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:663,664</note>
+        <note category="location">src/app/views/packages/package-version-view.html:664,665</note>
       </notes>
       <segment>
         <source>MD5 computed by Quader</source>
@@ -70347,8 +70500,8 @@
     </unit>
     <unit id="pkg.chart.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:671,672</note>
-        <note category="location">src/app/views/packages/package-version-view.html:675,676</note>
+        <note category="location">src/app/views/packages/package-version-view.html:672,673</note>
+        <note category="location">src/app/views/packages/package-version-view.html:676,677</note>
       </notes>
       <segment>
         <source>Chart</source>
@@ -70357,7 +70510,7 @@
     </unit>
     <unit id="pkg.chart.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:672</note>
+        <note category="location">src/app/views/packages/package-version-view.html:673</note>
       </notes>
       <segment>
         <source>The chart&apos;s facts and values are not shown: a download of its files would not be served to you now.</source>
@@ -70366,7 +70519,7 @@
     </unit>
     <unit id="pkg.chart.maintainers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:683,684</note>
+        <note category="location">src/app/views/packages/package-version-view.html:684,685</note>
       </notes>
       <segment>
         <source>Maintainers</source>
@@ -70375,7 +70528,7 @@
     </unit>
     <unit id="pkg.image.kind">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:695,696</note>
+        <note category="location">src/app/views/packages/package-version-view.html:696,697</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -70384,7 +70537,7 @@
     </unit>
     <unit id="pkg.image.artifact-type">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:708,709</note>
+        <note category="location">src/app/views/packages/package-version-view.html:709,710</note>
       </notes>
       <segment>
         <source>Artifact type</source>
@@ -70393,7 +70546,7 @@
     </unit>
     <unit id="pkg.image.total-size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:711,712</note>
+        <note category="location">src/app/views/packages/package-version-view.html:712,713</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -70402,7 +70555,7 @@
     </unit>
     <unit id="pkg.image.platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:715,716</note>
+        <note category="location">src/app/views/packages/package-version-view.html:716,717</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -70411,7 +70564,7 @@
     </unit>
     <unit id="pkg.image.not-fetched">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:757,758</note>
+        <note category="location">src/app/views/packages/package-version-view.html:758,759</note>
       </notes>
       <segment>
         <source>Not fetched</source>
@@ -70420,7 +70573,7 @@
     </unit>
     <unit id="pkg.meta.release-notes">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:787,788</note>
+        <note category="location">src/app/views/packages/package-version-view.html:788,789</note>
       </notes>
       <segment>
         <source>Release notes</source>
@@ -70429,7 +70582,7 @@
     </unit>
     <unit id="pkg.meta.facts">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:794,795</note>
+        <note category="location">src/app/views/packages/package-version-view.html:795,796</note>
       </notes>
       <segment>
         <source>Package details</source>
@@ -70438,7 +70591,7 @@
     </unit>
     <unit id="pkg.meta.frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:802,804</note>
+        <note category="location">src/app/views/packages/package-version-view.html:803,805</note>
       </notes>
       <segment>
         <source>Target frameworks</source>
@@ -70447,7 +70600,7 @@
     </unit>
     <unit id="pkg.meta.dependency-frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:812,814</note>
+        <note category="location">src/app/views/packages/package-version-view.html:813,815</note>
       </notes>
       <segment>
         <source>Frameworks of the dependencies</source>
@@ -70456,7 +70609,7 @@
     </unit>
     <unit id="pkg.meta.symbols">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:823,824</note>
+        <note category="location">src/app/views/packages/package-version-view.html:824,825</note>
       </notes>
       <segment>
         <source>Symbols</source>
@@ -70465,7 +70618,7 @@
     </unit>
     <unit id="pkg.meta.symbols-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:825,826</note>
+        <note category="location">src/app/views/packages/package-version-view.html:826,827</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ file }}"/></pc>.</pc> Quader does not serve symbols to a debugger yet; download the file from the tab Files.</source>
@@ -70474,7 +70627,7 @@
     </unit>
     <unit id="pkg.meta.deb-source">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:830,831</note>
+        <note category="location">src/app/views/packages/package-version-view.html:831,832</note>
       </notes>
       <segment>
         <source>Source package</source>
@@ -70483,7 +70636,7 @@
     </unit>
     <unit id="pkg.meta.authors">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:844,845</note>
+        <note category="location">src/app/views/packages/package-version-view.html:845,846</note>
       </notes>
       <segment>
         <source>Authors</source>
@@ -70492,7 +70645,7 @@
     </unit>
     <unit id="pkg.repo.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:853,854</note>
+        <note category="location">src/app/views/packages/package-version-view.html:854,855</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -72177,8 +72330,8 @@
     <unit id="sig.state.not-checked">
       <notes>
         <note category="location">src/app/views/signatures/gate-words.ts:25</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:129,131</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:148,151</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:143,145</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:162,165</note>
         <note category="location">src/app/views/signatures/signature-words.ts:79</note>
       </notes>
       <segment>
@@ -72396,7 +72549,7 @@
     </unit>
     <unit id="sig.gate.head">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:45,47</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:52,54</note>
       </notes>
       <segment>
         <source>This repository serves only artifacts with a verified signature.</source>
@@ -72405,7 +72558,7 @@
     </unit>
     <unit id="sig.gate.accepted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:48,49</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:55,56</note>
       </notes>
       <segment>
         <source>Accepted trust anchors:</source>
@@ -72414,7 +72567,7 @@
     </unit>
     <unit id="sig.gate.any">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:50,52</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:57,59</note>
       </notes>
       <segment>
         <source>Any trust anchor of this repository</source>
@@ -72423,7 +72576,7 @@
     </unit>
     <unit id="sig.gate.platforms-pass">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:98,99</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:112,113</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ passingPlatforms() }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ ps.length }}"/> platforms pass.</source>
@@ -72432,7 +72585,7 @@
     </unit>
     <unit id="sig.gate.platforms-by-digest">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:100,102</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:114,116</note>
       </notes>
       <segment>
         <source>A platform that passes is still served when a client pulls it by its digest.</source>
@@ -72441,8 +72594,8 @@
     </unit>
     <unit id="sig.gate.passes">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:111,112</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:180,181</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:125,126</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:194,195</note>
       </notes>
       <segment>
         <source>Passes</source>
@@ -72451,7 +72604,7 @@
     </unit>
     <unit id="sig.gate.platform-not-stored">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:132,134</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:146,148</note>
       </notes>
       <segment>
         <source>Not fetched yet: decided when a client pulls it.</source>
@@ -72460,7 +72613,7 @@
     </unit>
     <unit id="sig.gate.platforms-all">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:140,141</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:154,155</note>
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="INTERPOLATION" disp="{{ ps.length }}"/> platforms</source>
@@ -72469,8 +72622,8 @@
     </unit>
     <unit id="sig.gate.released">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:156,157</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:347</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:170,171</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:371</note>
       </notes>
       <segment>
         <source>Released for this repository</source>
@@ -72479,7 +72632,7 @@
     </unit>
     <unit id="sig.gate.released-by">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:161</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:175</note>
       </notes>
       <segment>
         <source>by <ph id="0" equiv="INTERPOLATION" disp="{{ principal(rel.releasedBy) }}"/></source>
@@ -72488,7 +72641,7 @@
     </unit>
     <unit id="sig.gate.release-reason">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:168</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:182</note>
       </notes>
       <segment>
         <source>Reason:</source>
@@ -72497,8 +72650,8 @@
     </unit>
     <unit id="sig.gate.passes-why">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:182,184</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:348</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:196,198</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:372</note>
       </notes>
       <segment>
         <source>A signature this repository accepts verifies it.</source>
@@ -72507,7 +72660,7 @@
     </unit>
     <unit id="sig.gate.through-index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:187,189</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:201,203</note>
       </notes>
       <segment>
         <source>Signed through its image index</source>
@@ -72516,7 +72669,7 @@
     </unit>
     <unit id="sig.gate.label">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:311</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:335</note>
       </notes>
       <segment>
         <source>Signature check of this repository</source>
@@ -72525,7 +72678,7 @@
     </unit>
     <unit id="sig.gate.platform-copy">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:352</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:376</note>
       </notes>
       <segment>
         <source>Copy the digest of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -74401,160 +74554,6 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
-      </segment>
-    </unit>
-  
-    <unit id="problem.signature_invalid">
-      <notes>
-        <note category="location">src/app/core/http/problem-messages-ansible.ts:20</note>
-      </notes>
-      <segment>
-        <source>The file is not a signature of this version: Quader takes one ASCII-armored OpenPGP signature of the collection&apos;s MANIFEST.json.</source>
-        <target>Die Datei ist keine Signatur dieser Version: Quader nimmt eine ASCII-armored OpenPGP-Signatur der MANIFEST.json der Collection.</target>
-      </segment>
-    </unit>
-    <unit id="problem.signature_limit_reached">
-      <notes>
-        <note category="location">src/app/core/http/problem-messages-ansible.ts:22</note>
-      </notes>
-      <segment>
-        <source>This version holds 16 signatures, the most it takes. Remove one before adding another.</source>
-        <target>Diese Version hat 16 Signaturen, mehr nimmt sie nicht. Entfernen Sie eine, bevor Sie eine weitere hinzufügen.</target>
-      </segment>
-    </unit>
-    <unit id="sig.add.action">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-act.ts:20,21</note>
-      </notes>
-      <segment>
-        <source>Add signature</source>
-        <target>Signatur hinzufügen</target>
-      </segment>
-    </unit>
-    <unit id="sig.add.title">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:36,37</note>
-      </notes>
-      <segment>
-        <source>Add signature</source>
-        <target>Signatur hinzufügen</target>
-      </segment>
-    </unit>
-    <unit id="sig.add.lead">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:39,42</note>
-      </notes>
-      <segment>
-        <source> The signature of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.package }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> in <pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="4" equiv="INTERPOLATION_2" disp="{{ data.repository }}"/></pc>. </source>
-        <target> Die Signatur von <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.package }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> in <pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;subject&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="4" equiv="INTERPOLATION_2" disp="{{ data.repository }}"/></pc>. </target>
-      </segment>
-    </unit>
-    <unit id="sig.add.choose-other">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:49,51</note>
-      </notes>
-      <segment>
-        <source>Choose another file</source>
-        <target>Andere Datei auswählen</target>
-      </segment>
-    </unit>
-    <unit id="sig.add.drop">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:52,53</note>
-      </notes>
-      <segment>
-        <source>Drop the signature file here, or</source>
-        <target>Signaturdatei hierher ziehen oder</target>
-      </segment>
-    </unit>
-    <unit id="sig.add.choose">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:53,55</note>
-      </notes>
-      <segment>
-        <source>Choose file</source>
-        <target>Datei auswählen</target>
-      </segment>
-    </unit>
-    <unit id="sig.add.hint">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:66,68</note>
-      </notes>
-      <segment>
-        <source> A detached, ASCII-armored OpenPGP signature of the collection&apos;s MANIFEST.json, as <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code class=&quot;cmd&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">gpg --armor --detach-sign</pc> makes it. </source>
-        <target> Eine abgetrennte, ASCII-armored OpenPGP-Signatur der MANIFEST.json der Collection, wie <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code class=&quot;cmd&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">gpg --armor --detach-sign</pc> sie erzeugt. </target>
-      </segment>
-    </unit>
-    <unit id="sig.add.cancel">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:73,74</note>
-      </notes>
-      <segment>
-        <source>Cancel</source>
-        <target>Abbrechen</target>
-      </segment>
-    </unit>
-    <unit id="sig.add.send">
-      <notes>
-        <note category="location">src/app/features/packages/signature-add-dialog.ts:75,77</note>
-      </notes>
-      <segment>
-        <source> Add signature </source>
-        <target> Signatur hinzufügen </target>
-      </segment>
-    </unit>
-    <unit id="ansible.upload.signed">
-      <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:87,89</note>
-      </notes>
-      <segment>
-        <source>The signature is added. Quader checks it now.</source>
-        <target>Die Signatur ist hinzugefügt. Quader prüft sie jetzt.</target>
-      </segment>
-    </unit>
-    <unit id="ansible.upload.unsigned">
-      <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:90,92</note>
-      </notes>
-      <segment>
-        <source> The signature was not added: the version is refused to readers until one is added on its page. </source>
-        <target> Die Signatur wurde nicht hinzugefügt: Die Version wird Lesern verweigert, bis auf ihrer Seite eine hinzugefügt ist. </target>
-      </segment>
-    </unit>
-    <unit id="ansible.upload.signature">
-      <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:142,143</note>
-      </notes>
-      <segment>
-        <source>Signature (optional)</source>
-        <target>Signatur (optional)</target>
-      </segment>
-    </unit>
-    <unit id="ansible.upload.signature-remove">
-      <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:147,149</note>
-      </notes>
-      <segment>
-        <source>Remove</source>
-        <target>Entfernen</target>
-      </segment>
-    </unit>
-    <unit id="ansible.upload.signature-choose">
-      <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:150,152</note>
-      </notes>
-      <segment>
-        <source>Choose signature</source>
-        <target>Signatur auswählen</target>
-      </segment>
-    </unit>
-    <unit id="ansible.upload.gate-note">
-      <notes>
-        <note category="location">src/app/features/repositories/content/ansible-upload-dialog.ts:166,168</note>
-      </notes>
-      <segment>
-        <source> This repository serves only artifacts with a verified signature: without one, the version is refused to readers until a signature is added. </source>
-        <target> Dieses Repository liefert nur Artefakte mit verifizierter Signatur aus: Ohne eine wird die Version Lesern verweigert, bis eine Signatur hinzugefügt ist. </target>
       </segment>
     </unit>
   </file>

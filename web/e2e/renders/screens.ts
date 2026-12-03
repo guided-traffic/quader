@@ -607,6 +607,42 @@ async function* signatureAddWalk(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
 }
 
+/**
+ * A collection's version a gated virtual repository refuses for want of a signature, its local member's gate off (R-SIG-074, Q-ANS-145): the
+ * tab **Signatures** with the virtual repository's gate and **Add signature** under it for a reader who may publish through it, and its
+ * dialog with a signature file chosen. The report is the profile's answer with the virtual repository's entry made gated in the browser.
+ */
+async function* signatureAddVirtualWalk(page: Page): AsyncGenerator<string> {
+  const report = `**/api/v1/packages/*/versions/${ansiblePackage.versions[1]}/signatures`;
+  await page.unroute(report);
+  await page.route(report, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { repositories: Record<string, unknown>[] };
+    const local = body.repositories.find((r) => r['class'] === 'local') ?? body.repositories[0] ?? {};
+    const virtual = body.repositories.find((r) => r['class'] === 'virtual') ?? {
+      ...local,
+      repository: `${otherProject}/ansible`,
+      class: 'virtual',
+      members: [local['repository']],
+    };
+    const gated = { ...virtual, gate: gateView('refused') };
+    await route.fulfill({ response: res, json: { ...body, repositories: [local, gated] } });
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('main [data-testid="gate-refused"]')).toBeVisible();
+  yield '';
+  const add = page.locator('main [data-testid="gate-refused"] [data-testid="signature-add"]');
+  if ((await add.count()) === 0) return;
+  await add.first().click();
+  const dialog = page.locator('quader-signature-add-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'MANIFEST.json.asc', mimeType: 'application/pgp-signature', buffer: renderSignature });
+  yield 'dialog';
+  await page.keyboard.press('Escape');
+  await page.unroute(report);
+}
+
 async function* collectionUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
   if ((await act.count()) === 0) return;
@@ -4019,6 +4055,14 @@ export const screens: readonly Screen[] = [
     walk: signatureAddWalk,
     notices: [{ match: /./, why: 'the refusal of a signature of other content, which the walk answers in the browser (R-SIG-031, R-UI-216)' }],
     expected: [{ match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/ansible\/collections\/[^/]+\/versions\/[^/]+\/signatures answered 422$/, why: 'the refusal the walk answers' }],
+    de: true,
+  },
+  // The same version refused by a gated virtual repository only (Q-ANS-145): Add signature at its gate in the tab Signatures.
+  {
+    id: 'package-version-ansible-signature-add-virtual',
+    path: `${ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1])}?tab=signatures`,
+    kinds: ['plain', 'power'],
+    walk: signatureAddVirtualWalk,
     de: true,
   },
   // The documentation of a module as the documentation site shows it (R-ANS-048 to R-ANS-050): the contents, the options with their

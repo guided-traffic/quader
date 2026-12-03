@@ -8,7 +8,7 @@ import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice, passes } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { TimeAgo } from '../../shared/ui/time-ago';
-import { GATE_ACT, GateActInputs, GateActState } from '../acts';
+import { GATE_ACT, GateActInputs, GateActState, SIGNATURE_ADD_ACT, SignatureAddActInputs } from '../acts';
 import { gateReasonSentence } from './gate-words';
 import { anchorScopeWords } from './signature-words';
 
@@ -21,6 +21,13 @@ export interface GateArtifact {
   readonly sha256: string;
   /** The file's own member `refusedReason` (R-SIG-073): absent while it passes. */
   readonly refusedReason?: SignatureGateRefusedReason | null;
+}
+
+/** The version a signature added at the gate signs (Q-ANS-145): its format, its package and its version. */
+export interface GateSigning {
+  readonly format: string;
+  readonly package: string;
+  readonly version: string;
 }
 
 /**
@@ -84,11 +91,18 @@ export interface GateArtifact {
                   >@if (refusedArtifacts().length > 1) {<span class="with-stop"><code translate="no">{{ a.artifact.name }}</code>:</span>&ngsp;}{{ sentence(a.artifact.refusedReason ?? g.reason ?? 'missing') }}</span
                 >
               </p>
-              @if (gateAct; as slot) {
-                @if (slot.offered()) {
-                  <ng-container *ngComponentOutlet="slot.component; inputs: a.release" />
+              <div class="gate-acts">
+                @if (a.sign; as sign) {
+                  @if (signAct; as slot) {
+                    <ng-container *ngComponentOutlet="slot.component; inputs: sign" />
+                  }
                 }
-              }
+                @if (gateAct; as slot) {
+                  @if (slot.offered()) {
+                    <ng-container *ngComponentOutlet="slot.component; inputs: a.release" />
+                  }
+                }
+              </div>
             }
             <!-- An image index's platforms, each as the gate decides a pull of it by its digest (R-SIG-063, R-SIG-074): a passing one is
                  still served. Bounded, the rest one click away in place: the page grows, nothing in it scrolls (R-UI-215). -->
@@ -273,6 +287,12 @@ export interface GateArtifact {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* The acts under a refused artifact side by side: Add signature and the release (gate-act.ts, signature-add-act.ts). */
+    .gate-acts {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--quader-space-2);
+    }
     /* A decision's status and its sentence or who released it: one row centred on each other, the sentence under it where it does not fit. */
     .gate-line {
       display: flex;
@@ -287,6 +307,8 @@ export class SignatureGate {
   private readonly api = inject(SignatureReads);
   /** The release and the withdrawal the page provides (R-SIG-070, views/acts.ts); none in an application without its acts. */
   protected readonly gateAct = inject(GATE_ACT, { optional: true });
+  /** Add signature the page provides (Q-ANS-145, views/acts.ts); none in an application without its acts. */
+  protected readonly signAct = inject(SIGNATURE_ADD_ACT, { optional: true });
 
   readonly gate = input.required<SignatureGateView>();
   /** `<project>/<key>` of the gate's repository. */
@@ -297,6 +319,8 @@ export class SignatureGate {
   readonly signatures = input<readonly SignatureEntry[]>([]);
   /** An image index's platforms, each signed through the index when the index passes on its own signature. */
   readonly platforms = input<readonly string[]>([]);
+  /** The version a signature added here signs; null where none can be added (a remote repository, a file's page). */
+  readonly signing = input<GateSigning | null>(null);
   /** A release was granted or withdrawn: the page reads the answers again. */
   readonly changed = output<void>();
 
@@ -324,7 +348,7 @@ export class SignatureGate {
         state: this.actState,
         changed: this.emitChanged,
       };
-      return { artifact, release };
+      return { artifact, release, sign: this.signInputs(artifact.refusedReason ?? gate.reason ?? 'missing') };
     });
   });
 
@@ -350,6 +374,13 @@ export class SignatureGate {
 
   protected copyDigestLabel(platform: string): string {
     return $localize`:@@sig.gate.platform-copy:Copy the digest of ${platform}:platform:`;
+  }
+
+  /** The inputs of Add signature for an artifact refused for `reason`: only for want of a signature, where the page offers it. */
+  private signInputs(reason: SignatureGateRefusedReason): SignatureAddActInputs | null {
+    const s = this.signing();
+    if (!s || reason !== 'missing' || !this.signAct?.offered()) return null;
+    return { repository: this.repository(), place: 'gate', format: s.format, package: s.package, version: s.version, changed: this.emitChanged };
   }
 
   /** The passing signature is the index's own (it names no platform): every platform passes through it. */

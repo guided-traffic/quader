@@ -5,9 +5,11 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 )
@@ -31,6 +33,27 @@ func deployTarget(ctx context.Context, rq *formats.Request) (*formats.Request, e
 		return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget, "The deployment target of the virtual repository is not a local repository.")
 	}
 	return rq.WriteTarget(target), nil
+}
+
+// SignatureTarget is the request a signature posted through a virtual repository is stored with (signatures.md R-SIG-031,
+// formats/ansible.md Q-ANS-145): made for the deployment target, decided as a publish of that version through the virtual repository
+// is, deploy on the version's archive in the target with the target's include and exclude patterns (Host.Authorize); a virtual
+// repository without a local deployment target answers the publish's 405 no_deploy_target, a disabled target its 404.
+func SignatureTarget(ctx context.Context, rq *formats.Request, collectionName, ver string) (*formats.Request, error) {
+	trq, err := deployTarget(ctx, rq)
+	if err != nil {
+		return nil, err
+	}
+	name := strings.ToLower(collectionName)
+	ns, n, ok := collection.SplitName(name)
+	if !ok {
+		return nil, errNoCollection(collectionName)
+	}
+	target := formats.Target{Package: name, Version: ver, Path: ArtifactPath(ns, n, ver), Actions: []formats.Action{formats.ActionDeploy}}
+	if err := trq.Host.Authorize(ctx, trq, target); err != nil {
+		return nil, err
+	}
+	return trq, nil
 }
 
 // virtualPublish hands a publish to the handler of the local class on a request made for the deployment target (R-ANS-024) and

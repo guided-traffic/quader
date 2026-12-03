@@ -28197,7 +28197,7 @@ type ServerInterface interface {
 	// ReplaceRepository Replace a repository configuration
 	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey})
 	ReplaceRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params ReplaceRepositoryParams)
-	// AddAnsibleVersionSignature Add a detached signature to a version of a local Ansible Galaxy repository
+	// AddAnsibleVersionSignature Add a detached signature to a version of a local Ansible Galaxy repository, or through a virtual one
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures)
 	AddAnsibleVersionSignature(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, collection string, version string)
 	// RemoveAnsibleVersionSignature Remove a signature of a version of a local Ansible Galaxy repository

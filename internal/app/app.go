@@ -761,6 +761,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Backup: a.backupAPI(),
 		// The signing keys of the Debian repositories (wire_formats.go).
 		DebKeys: a.debKeyStore(), Ansible: a.ansibleStore(), AnsibleDocsReads: a.ansibleDocsMetrics(), DebContents: a.debContentsStore(), Reindexers: a.reindexers(),
+		// A signature posted through a virtual Ansible Galaxy repository is decided by the format as a publish through it (R-SIG-031).
+		AnsibleHost: func() formats.Host { return part[managementHostArea](a.parts).host },
 		// The deprecation of a version or a package, written by its format through the format host (R-API-085).
 		Deprecation: v1.DeprecationServices{Host: func() formats.Host { return part[managementHostArea](a.parts).host }},
 		// The banner and the read-only maintenance mode (R-OPS-024, R-OPS-025).

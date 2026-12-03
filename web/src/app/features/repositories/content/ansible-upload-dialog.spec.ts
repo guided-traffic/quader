@@ -188,10 +188,11 @@ describe('Upload collection (R-ANS-061)', () => {
     expect(text(d.root.querySelector('[data-testid="ansible-upload-signed"]')!)).toBe('The signature is added. Quader checks it now.');
   });
 
-  it('R-ANS-061 R-SIG-031 through a gated virtual repository the signature goes to its deployment target; a refused one leaves the version published', async () => {
-    const d = await open(['web/ansible'], undefined, (fake) =>
-      fake.repositories.push(ansibleRepository('ansible-local', false), ansibleRepository('ansible', true, 'ansible-local')),
-    );
+  it('R-ANS-061 R-SIG-031 through a gated virtual repository, read in the reduced view, the signature goes to the virtual repository; a refused one leaves the version published', async () => {
+    const d = await open(['web/ansible'], undefined, (fake) => {
+      fake.repositories.push(ansibleRepository('ansible-local', false), ansibleRepository('ansible', true, 'ansible-local'));
+      fake.consumerOnly = true;
+    });
     const real = d.api.addSignature.bind(d.api);
     d.api.addSignature = async (ref, collection, version, signature) => {
       await real(ref, collection, version, signature);
@@ -201,7 +202,7 @@ describe('Upload collection (R-ANS-061)', () => {
     await d.chooseSignature();
     await d.upload();
     expect(d.api.publishedTo).toEqual(['web/ansible']);
-    expect(d.api.signed.map((x) => x.ref)).toEqual(['web/ansible-local']);
+    expect(d.api.signed.map((x) => x.ref)).toEqual(['web/ansible']);
     expect(text(d.root.querySelector('[data-testid="ansible-upload-outcome"]')!)).toBe('The collection is published: acme.tools 1.0.0');
     expect(text(d.root.querySelector('[data-testid="ansible-upload-unsigned"]')!)).toBe(
       'The signature was not added: the version is refused to readers until one is added on its page.',

@@ -2399,12 +2399,12 @@ on the repository's page, by the client's own publish (the owner, 2026-11-25: "d
 - **Untrusted.** The browser reads nothing of the archive but its name and size; the server decides everything (R-ANS-010, R-ANS-031).
 - **A repository whose signature gate is on** ([signatures.md](../signatures.md) R-SIG-061, [Q-ANS-145](#q-ans-145--a-gated-repository-takes-a-signature-on-the-screen-at-the-upload-and-at-the-versions-page)): the gate acts at
   download and never refuses an upload (Q-SIG-79), so the version is stored either way. Only there the dialog shows **Signature (optional)**, one
-  detached armored signature file of `MANIFEST.json`, which it posts with the operation of R-SIG-031 once the import completed, to the repository
-  or a virtual one's deployment target; while none is chosen it says "This repository serves only artifacts with a verified signature: without
-  one, the version is refused to readers until a signature is added." A refused signature leaves the version published and shows the notice.
-  Every other repository's dialog is unchanged. A version refused for want of a signature offers **Add signature** on its page
-  ([signatures.md](../signatures.md) R-SIG-074). The client's publish carries none (`ansible-galaxy collection publish` has no option for one)
-  ([H-2180](#h-2180--a-version-published-through-a-gated-virtual-repository-is-signed-on-the-screen-only-where-its-target-is-known)).
+  detached armored signature file of `MANIFEST.json`, which it posts with the operation of R-SIG-031 once the import completed, through the
+  repository it published to (a virtual one stores it in its deployment target); while none is chosen it says "This repository serves only
+  artifacts with a verified signature: without one, the version is refused to readers until a signature is added." A refused signature leaves
+  the version published and shows the notice. Every other repository's dialog is unchanged. A version refused for want of a signature offers
+  **Add signature** on its page, also at a virtual repository's gate ([signatures.md](../signatures.md) R-SIG-074). The client's publish
+  carries none (`ansible-galaxy collection publish` has no option for one).
 
 Galaxy's upload and import log, element by element, and what Quader shows of each:
 
@@ -4299,7 +4299,8 @@ spec:** R-ANS-053, R-ANS-062.
 ### Q-ANS-145 · A gated repository takes a signature on the screen, at the upload and at the version's page
 
 Decided by the development agent — selected from the options below; it stands until the owner objects. Revised on 2026-12-03: (a) made a
-screen publish into a gated repository a dead end. Context: the signature gate of a repository (R-SIG-061) acts at download and never refuses
+screen publish into a gated repository a dead end; the same day the operation of R-SIG-031 took a virtual repository, so a version behind a
+gated virtual repository is signed on the screen too (H-2180 closed). Context: the signature gate of a repository (R-SIG-061) acts at download and never refuses
 an upload (Q-SIG-79); `ansible-galaxy collection publish` sends no signature; a detached signature of `MANIFEST.json` is posted with the
 operation of R-SIG-031.
 
@@ -4398,15 +4399,6 @@ Stage: the screens' publish (R-ANS-061, Q-ANS-140). The browser sends the archiv
 endpoint whose surface holds the `ui` and `api` families but not `packages` (R-EP-005) answers that route `404`, so the upload fails there
 with the notice of a missing page; the default endpoint holds every family. Live only on an installation that serves the UI on an endpoint of
 its own without the protocols. What makes it real: an administration host apart from the clients' host.
-
-### H-2180 · A version published through a gated virtual repository is signed on the screen only where its target is known
-
-Stage: the screens' publish (R-ANS-061) and a version's page (R-SIG-074). Narrowed on 2026-12-03 (Q-ANS-145): a local repository's version is
-signed in the upload dialog or with **Add signature** on its page. The page judges the gates of the repositories that hold a version and none
-of a virtual one (R-SIG-073), and the dialog learns a virtual repository's deployment target only from its configuration, which the reduced
-view of R-REPO-010 leaves out. So a version published through a gated virtual repository whose target's own gate is off, by a deployer who
-may not read the virtual repository's configuration, is refused through it until a signature is posted through the API. Live for such a
-repository and reader. What makes it real: a team that publishes through a gated virtual repository without reading its configuration.
 
 ### H-2181 · A refusal of the archive's identity comes after its bytes were sent
 

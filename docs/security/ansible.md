@@ -112,6 +112,14 @@ target too, and an empty list to a reader of the virtual repository alone (`read
 `TestR_ANS_009_TheImportTasksOfADeploymentTargetNeedReadOnTheTarget`); the single task through it is guarded by its random id, which only
 the publish answered. Tasks are deleted after `ansible.import_task_keep` by a task that touches no version.
 
+A detached signature is posted to a version with `deploy` on the collection (R-SIG-031). Through a virtual repository it is stored in the
+deployment target and decided there as a publish through the virtual repository is: the dispatcher's `deploy` on the virtual repository first,
+then `deploy` on the version's archive in the target with the target's include and exclude patterns, on the request's index, which learns the
+target first ([ansible.SignatureTarget](../../internal/formats/ansible/virtual_gate.go), [ansible_signatures.go](../../internal/api/v1/ansible_signatures.go)).
+A deployer of the virtual repository alone stores nothing in the target; a virtual repository without a target is refused as its publish is.
+Proven by `TestR_SIG_031_ASignatureThroughAVirtualRepositoryIsDecidedAndStoredInItsDeploymentTargetAsAPublishIs` (unit) and
+`TestR_SIG_031_ASignaturePostedThroughAVirtualRepositoryIsStoredInItsTargetAndLetsTheGatePass` (integration `ansiblevirtual`).
+
 A collection is deprecated as a whole through `PUT …/packages/{collection}/deprecation` (R-ANS-060, R-API-085), decided by the format as a
 publish into the collection is: deploy on the collection document's path and the ownership of the collection, on the request's index
 ([deprecation.go](../../internal/formats/ansible/deprecation.go)); a collection none of whose versions the caller may read is answered as
@@ -120,7 +128,6 @@ audit event `package.metadata_changed`; the collection document carries the flag
 
 ## What this does not cover
 
-- [H-2180](../spec/formats/ansible.md#h-2180--a-version-published-through-a-gated-virtual-repository-is-signed-on-the-screen-only-where-its-target-is-known) - a version published through a gated virtual repository is signed on the screen only where the deployer reads the virtual repository's configuration; otherwise it is refused through it until a signature is posted through the API.
 - [H-2182](../spec/formats/ansible.md#h-2182--the-screens-upload-needs-the-packages-family-on-the-uis-own-endpoint) - the screen's upload needs the packages family on the UI's own endpoint.
 - [H-2181](../spec/formats/ansible.md#h-2181--a-refusal-of-the-archives-identity-comes-after-its-bytes-were-sent) - a refusal of the archive's identity comes after its bytes were sent.
 

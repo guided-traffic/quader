@@ -532,7 +532,7 @@ The Ansible Galaxy format's management operations - the token of the screens' pu
 | List the tombstones of an Ansible Galaxy repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/tombstones` | `manage` on the repository |
 | Clear the tombstone of a deleted version | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/tombstones/{collection}/{version}` | `manage` on the repository |
 | Read one import task of an Ansible Galaxy repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/imports/{taskId}` | `read` on the repository |
-| Add a detached signature to a version of a local Ansible Galaxy repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures` | `deploy` on the repository |
+| Add a detached signature to a version of a local Ansible Galaxy repository, or through a virtual one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures` | `deploy` on the repository |
 | Remove a signature of a version of a local Ansible Galaxy repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures/{fingerprint}` | `delete` on the repository |
 
 </details>

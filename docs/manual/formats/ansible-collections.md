@@ -78,7 +78,7 @@ jq -n --rawfile s MANIFEST.json.asc '{signature: $s}' | curl -fsS -X POST -H "Au
   https://quader.example.com/api/v1/projects/web/repositories/ansible-local/ansible/collections/acme.tools/versions/1.0.0/signatures
 ```
 
-It needs deploy. Quader checks that the signature is one OpenPGP signature over this version's `MANIFEST.json` (else `422 signature_invalid`) and serves it to `collection install --keyring` and `collection verify`. Ask for `--required-valid-signature-count +1`: with `1` alone the client installs an unsigned version silently. A version takes up to 16 signatures. On a repository that serves only signed versions, readers are refused a version until its signature is posted. Without the API, **Add signature** on a refused version's page takes `MANIFEST.json.asc`, for whoever may publish there.
+It needs deploy. Quader checks that the signature is one OpenPGP signature over this version's `MANIFEST.json` (else `422 signature_invalid`) and serves it to `collection install --keyring` and `collection verify`. Ask for `--required-valid-signature-count +1`: with `1` alone the client installs an unsigned version silently. A version takes up to 16 signatures. On a repository that serves only signed versions, readers are refused a version until its signature is posted. Without the API, **Add signature** on a refused version's page takes `MANIFEST.json.asc`, for whoever may publish there; through a virtual repository it lands in its deployment target.
 
 ## Read a collection's documentation
 

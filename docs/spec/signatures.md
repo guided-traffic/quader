@@ -1382,7 +1382,9 @@ Priority: **P1** · Covers: quader-only
   `fingerprint`), never the signature itself ([Q-SIG-107](#q-sig-107--posting-and-removing-an-ansible-signature-are-audit-events-of-the-format)).
   `ansible-galaxy` has no command to upload a signature; a CI job uses its token on this operation, and the screens call it from the upload
   dialog of a gated repository and from **Add signature** on a refused version's page (R-SIG-074, [formats/ansible.md](formats/ansible.md)
-  Q-ANS-145). Q-ANS-14 is superseded in part.
+  Q-ANS-145). Through a virtual repository the signature is stored in its deployment target, decided there as a publish through the virtual
+  repository is (`deploy` on the version's archive in the target and its patterns, [virtual_gate.go](../../internal/formats/ansible/virtual_gate.go)
+  `SignatureTarget`); a virtual repository without a target is refused as its publish is. Q-ANS-14 is superseded in part.
 - A virtual version document carries the signatures of the member whose document it serves (R-ANS-013, unchanged).
 
 Measured on 2026-11-21 (R-SIG-042): `ansible-galaxy collection install --keyring … --required-valid-signature-count +1` and `collection
@@ -1403,6 +1405,12 @@ Acceptance criteria:
   attachment, leave the posted signature's attachment, row and object (Q-SIG-217); the removal empties `signatures[]`; the post and the
   removal each wrote their audit event with the fingerprint. Unit (`internal/formats/untrusted`, milliseconds):
   the facts of a real signature read without a key and its hash prefix against other content.
+- Integration (area `ansiblevirtual`, `TestR_SIG_031_ASignaturePostedThroughAVirtualRepositoryIsStoredInItsTargetAndLetsTheGatePass`, about
+  5 s with the stub and a worker, a key made by the test as an anchor): a version published through a gated virtual repository is refused
+  through it, its signature posted through the virtual repository is stored in the target and the archive is then served; a virtual
+  repository without a target refuses the post. Unit (`internal/formats/ansible`, milliseconds,
+  `TestR_SIG_031_ASignatureThroughAVirtualRepositoryIsDecidedAndStoredInItsDeploymentTargetAsAPublishIs`): the decision on the target's
+  archive, a refusal there, 405 `no_deploy_target` without a local target.
 
 ### R-SIG-032 · Generic repositories: a file beside the file
 Priority: **P1** · Covers: quader-only
@@ -3669,7 +3677,8 @@ in the main view of a repository; a plain user sees why a download is refused wh
   the dialog of the dashboard, and, before it, **Add signature** where the reason is `missing`, a local repository holds the artifact, its
   format takes a detached signature posted to the version (Ansible Galaxy's, R-SIG-031) and the reader may `deploy` the package there: a
   dialog of one signature file, whose answer the page reads again, live while the new signature is checked ([formats/ansible.md](formats/ansible.md)
-  Q-ANS-145). The fact **Signature** of the Files tab and of the file's page says "Refused
+  Q-ANS-145). The gate's block of a local or a virtual repository in the tab **Signatures** offers it under a refused artifact as well; a
+  virtual repository's post goes to its deployment target. The fact **Signature** of the Files tab and of the file's page says "Refused
   here" with the reason, and a refused file offers no **Download**, as a file the malware gate refuses
   ([api-and-ui.md](api-and-ui.md) Q-UI-882's form). An image lists its platforms with their decision; a platform that passes on its index
   says "Signed through its image index". Under a refused index each platform says **Passes** (with its digest to copy), **Refused here**

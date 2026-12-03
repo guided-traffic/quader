@@ -2,9 +2,11 @@ import { AnsibleApi } from '../../api/ansible-api';
 import { PackagesApi } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
 import { SessionApi } from '../../api/session-api';
+import { SignaturesApi } from '../../api/signatures-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeAnsibleApi } from '../../api/testing/fakes-ansible';
 import { FakePackagesApi, ansibleFixture } from '../../api/testing/fakes-packages';
+import { FakeSignaturesApi, repositoryReport } from '../../api/testing/fakes-signatures';
 import { describeAnsibleProblem } from '../../core/http/problem-messages-ansible';
 import { button, buttonByText, expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
 import { PackageVersionPage } from './package-version';
@@ -99,6 +101,48 @@ describe('Add signature at a version its gate refuses (R-SIG-031, R-SIG-074)', (
     const { root } = await collection('untrusted');
     expect(root.querySelector('[data-testid="signature-banner"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="signature-add"]')).toBeNull();
+  });
+
+  it('R-SIG-031 through a gated virtual repository a deployer adds the signature at its gate in the tab Signatures, posted to the virtual repository', async () => {
+    const r = await renderScreen(
+      PackageVersionPage,
+      inProject({
+        capabilities: ['content:metadata-read'],
+        inputs: { format: 'ansible', name: 'acme.tools', version: '1.2.0', tab: 'signatures' },
+        setup: (get) => {
+          const fake = get(PackagesApi) as FakePackagesApi;
+          ansibleFixture(fake);
+          // The local member's own gate is off: only the virtual repository's gate refuses the version, which the files do not carry.
+          fake.versionList = fake.versionList.map((v) => (v.name === 'acme.tools' && v.version === '1.2.0' ? { ...v, signatures: { state: 'none', stale: false } } : v));
+          (get(SignaturesApi) as FakeSignaturesApi).versionReport = {
+            packageId: 'pkg_01JBQ9ANSANS',
+            version: '1.2.0',
+            repositories: [
+              repositoryReport({
+                repository: 'web/ansible',
+                class: 'virtual',
+                members: ['web/ansible-local'],
+                state: 'none',
+                signatures: [],
+                gate: { onlyVerified: true, anchors: [], decision: 'refused', reason: 'missing', passedBy: null },
+              }),
+            ],
+          };
+        },
+      }),
+    );
+    const { fixture, root } = r;
+    const ansible = r.get(AnsibleApi) as FakeAnsibleApi;
+    expect(root.querySelector('[data-testid="signature-banner"]')).toBeNull();
+    const gate = root.querySelector('[data-testid="gate-refused"]')!;
+    expect((r.get(SessionApi) as FakeSessionApi).checkCalls.flat()).toContainEqual({ repository: 'web/ansible', action: 'deploy', package: 'acme.tools' });
+    button(gate, 'Add signature web/ansible').click();
+    await settle(fixture);
+    await chooseSignature(fixture);
+    buttonByText(overlay().querySelector('quader-signature-add-dialog') as HTMLElement, 'Add signature').click();
+    await settle(fixture);
+    expect(ansible.signed).toEqual([{ ref: 'web/ansible', collection: 'acme.tools', version: '1.2.0', signature: SIGNATURE }]);
+    expect(overlay().querySelector('quader-signature-add-dialog')).toBeNull();
   });
 
   it('R-SIG-074 a format whose signature is no detached one posted to the version offers no Add signature', async () => {

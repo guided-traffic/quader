@@ -15,7 +15,7 @@ import { SignatureAddData, SignatureAddDialog, takesDetachedSignature } from './
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (allowed.value()) {
-      <p class="gate-banner-actions">
+      <p [class]="place() === 'banner' ? 'gate-banner-actions' : 'gate-actions'">
         <button class="btn btn-default" type="button" data-testid="signature-add" (click)="open()">
           <ng-container i18n="@@sig.add.action">Add signature</ng-container
           ><span class="visually-hidden" translate="no">&ngsp;{{ repository() }}</span>
@@ -31,14 +31,20 @@ import { SignatureAddData, SignatureAddDialog, takesDetachedSignature } from './
     .gate-banner-actions {
       margin-block: var(--quader-space-2) 0;
     }
+    /* A line of the gate's box, beside its release (signature-gate.ts, gate-act.ts). */
+    .gate-actions {
+      margin: 0 0 var(--quader-space-2);
+    }
   `,
 })
 export class SignatureAddAct {
   private readonly session = inject(SessionStore);
   private readonly dialog = inject(QuaderDialog);
 
-  /** `<project>/<key>` of the local repository that holds the refused artifact. */
+  /** `<project>/<key>` of the repository whose gate refuses the artifact, a local or a virtual one. */
   readonly repository = input.required<string>();
+  /** In the banner above the version's tabs, or in the gate's box of the tab Signatures. */
+  readonly place = input<'banner' | 'gate'>('banner');
   readonly format = input.required<string>();
   readonly package = input.required<string>();
   readonly version = input.required<string>();

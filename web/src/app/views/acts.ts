@@ -77,17 +77,19 @@ export const ROLE_UPLOAD_ACT = new InjectionToken<ActSlot>('ROLE_UPLOAD_ACT');
 export const VERSION_IMPORT_LOG = new InjectionToken<ActSlot>('VERSION_IMPORT_LOG');
 
 /**
- * **Add signature** in the banner of a version a repository's gate refuses for want of its publisher's signature (R-SIG-074,
- * formats/ansible.md H-2180), offered where a local repository holds the refused artifact. The component receives
- * {@link SignatureAddActInputs} and draws nothing for a format whose signature is no detached one posted to the version (only Ansible
- * Galaxy's is, signatures.md R-SIG-031) or for a reader who may not deploy the package there.
+ * **Add signature** at a version a repository's gate refuses for want of its publisher's signature (R-SIG-074, formats/ansible.md
+ * Q-ANS-145): in the banner above the version's tabs, where a local repository holds the refused artifact (`place: 'banner'`), and in the
+ * gate's box of the tab Signatures of a local or a virtual repository (`place: 'gate'`), whose operation stores it in its deployment
+ * target. The component receives {@link SignatureAddActInputs} and draws nothing for a format whose signature is no detached one posted
+ * to the version (only Ansible Galaxy's is, signatures.md R-SIG-031) or for a reader who may not deploy the package there.
  */
 export const SIGNATURE_ADD_ACT = new InjectionToken<ActSlot>('SIGNATURE_ADD_ACT');
 
 /** The inputs of the component at {@link SIGNATURE_ADD_ACT}; `changed` is called once a signature was added, and the view reads again. */
 export interface SignatureAddActInputs extends Readonly<Record<string, unknown>> {
-  /** `<project>/<key>` of the local repository that holds the refused artifact. */
+  /** `<project>/<key>` of the repository whose gate refuses the artifact: a local one, or a virtual one. */
   readonly repository: string;
+  readonly place: 'banner' | 'gate';
   readonly format: string;
   /** The package as its format names it (`<namespace>.<name>` for a collection). */
   readonly package: string;

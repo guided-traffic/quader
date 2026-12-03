@@ -6,7 +6,7 @@ import { SignatureReads } from '../../api/signature-reads';
 import { SignatureRepositoryReport } from '../../api/signatures-api';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
-import { GateArtifact, SignatureGate } from '../signatures/signature-gate';
+import { GateArtifact, GateSigning, SignatureGate } from '../signatures/signature-gate';
 import { SignatureReport } from '../signatures/signature-report';
 import { classLabel } from '../../features/repositories/repository-class';
 import { Loading } from '../../shared/ui/loading';
@@ -41,6 +41,7 @@ import { Loading } from '../../shared/ui/loading';
             [artifacts]="artifactsOf(rep)"
             [signatures]="rep.signatures"
             [platforms]="platforms()"
+            [signing]="signingOf(rep)"
             (changed)="reload()"
           />
         }
@@ -70,6 +71,8 @@ export class VersionSignatures {
   readonly packageId = input.required<string>();
   readonly version = input.required<string>();
   readonly format = input.required<string>();
+  /** The package as its format names it: what a signature added at the gate is a signature of. */
+  readonly packageName = input('');
   /** The version's files: the artifacts a repository's gate judges, by the repository whose content route names them. */
   readonly files = input<readonly PackageFile[]>([]);
   /** The version as a reader names it, "portal/api 1.4.0": the artifact's name where the version has one file in a repository. */
@@ -101,6 +104,12 @@ export class VersionSignatures {
       sha256: f.sha256,
       refusedReason: f.signatures?.refusedReason ?? null,
     }));
+  }
+
+  /** What a signature added at a repository's gate signs (Q-ANS-145): a local or a virtual repository's; a remote one's is its upstream's. */
+  protected signingOf(rep: SignatureRepositoryReport): GateSigning | null {
+    if (rep.class === 'remote' || this.packageName() === '') return null;
+    return { format: this.format(), package: this.packageName(), version: this.version() };
   }
 
   constructor() {

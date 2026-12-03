@@ -8180,15 +8180,18 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a detached signature to a version of a local Ansible Galaxy repository
+         * Add a detached signature to a version of a local Ansible Galaxy repository, or through a virtual one
          * @description Stores a detached OpenPGP signature of the version's `MANIFEST.json` (R-SIG-031, Q-SIG-37): `ansible-galaxy` has no command to
          *     upload one, so a CI job posts it with its token. The signature is checked before it is stored, as far as no key is needed: it is
          *     an OpenPGP signature within the bounds of untrusted content, it names the fingerprint of its key, and the hash it signs begins as
          *     the hash of the version's `MANIFEST.json` does (an invalid one answers `422 signature_invalid`). The check with the key is the
          *     job's: one whose key no trust anchor has reads "Signed · signer not trusted". It is served in `signatures[]` of the version
          *     document as `{"signature", "pubkey_fingerprint", "signing_service": null}`; a second signature of the same key replaces the
-         *     first; a version takes at most 16 (`409 signature_limit_reached`). Other classes answer `405 not_applicable`. Needs `deploy` on
-         *     the collection.
+         *     first; a version takes at most 16 (`409 signature_limit_reached`). Needs `deploy` on the collection. Through a virtual repository
+         *     it is stored in the deployment target, decided there as a publish through the virtual repository is (`deploy` on the version's
+         *     archive in the target, its include and exclude patterns); a virtual repository without a deployment target is refused as its
+         *     publish is, a target that is no local repository answers `405 no_deploy_target`. A remote repository answers
+         *     `405 not_applicable`.
          */
         post: operations["addAnsibleVersionSignature"];
         delete?: never;
@@ -38362,7 +38365,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is not a local Ansible Galaxy repository (`not_applicable`). */
+            /** @description The repository is not a local or virtual Ansible Galaxy repository (`not_applicable`), or a virtual one's deployment target is no local repository (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;

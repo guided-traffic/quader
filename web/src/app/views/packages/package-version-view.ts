@@ -980,7 +980,7 @@ export class PackageVersionView {
   private signInputs(repository: string, reason: SignatureGateReason): SignatureAddActInputs | null {
     const d = this.detail();
     if (!d || !this.signAct?.offered() || reason !== 'missing' || !this.localHolders().has(repository)) return null;
-    return { repository, format: this.format(), package: this.pkg()?.name ?? this.name(), version: d.version, changed: this.reloadDetails };
+    return { repository, place: 'banner', format: this.format(), package: this.pkg()?.name ?? this.name(), version: d.version, changed: this.reloadDetails };
   }
   /** The platforms of an image index, which pass through the index's own signature (R-SIG-063). */
   protected readonly imagePlatforms = computed(() => (this.image()?.platforms ?? []).map((p) => p.platform));
