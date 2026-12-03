@@ -13,7 +13,7 @@ import { GradeLabel } from '../../shared/vulnerability/grade';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
-import { gradeRank, gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
+import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
 import { systemClosed } from '../../core/system-clients';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { ClientCommandMenu } from '../packages/client-command-menu';
@@ -24,12 +24,8 @@ import { RepositoryItemVersions } from './repository-item-versions';
 /** How long a change of the filter waits before it asks the server. */
 export const FILTER_DEBOUNCE_MS = 250;
 
-/** The sorts of the list: the server's, and the grade, which the browser sorts (Q-UI-373). */
-export type ItemSort = PackageSort | 'grade' | '-grade';
-
-/** Sorting by grade loads the list in pages of this size, up to GRADE_SORT_MAX entries, and sorts them in the browser (Q-UI-373, H-980). */
-const GRADE_SORT_PAGE = 500;
-export const GRADE_SORT_MAX = 1000;
+/** The sorts of the list, all the server's: the grade too, over the whole list (Q-UI-373). */
+export type ItemSort = PackageSort;
 
 /**
  * The items of a repository of a package format (R-UI-052), a view both applications compose (R-UI-223, Q-UI-1630): its images or
@@ -37,8 +33,8 @@ export const GRADE_SORT_MAX = 1000;
  * (R-API-029; `repository` expands a virtual repository to its members, and a remote repository answers with what it has cached),
  * the latest version, the number of versions, the grade of each item's latest version (R-UI-094), the button of the latest version's
  * commands (Pull, Install; Q-UI-1066), and a row that opens the item's versions, each with the same button. The filter and the sort live in the URL (R-UI-003), owned by the content page. The column of
- * grades appears only when the answer carries them (Q-UI-377), and sorting by it loads the list up to 1,000 entries and sorts in the
- * browser, worst last ascending and first descending (Q-UI-373). It reads through `PackageReads` and acts nowhere: the act that fills the
+ * grades appears only when the answer carries them (Q-UI-377); the server sorts by it over the whole list, worst last ascending and first
+ * descending, a package without a grade last either way (Q-UI-373). It reads through `PackageReads` and acts nowhere: the act that fills the
  * list (Upload collection, Upload package) is the page's, projected as `[listActs]` at the end of the toolbar (Q-UI-1402).
  */
 @Component({
@@ -78,7 +74,7 @@ export const GRADE_SORT_MAX = 1000;
       (more)="list.more()"
       (retry)="list.more()"
     >
-      @for (p of rows(); track p.id) {
+      @for (p of list.items(); track p.id) {
         <tr>
           <th scope="row" class="wrap-name">
             <div class="name-cell">
@@ -154,11 +150,6 @@ export const GRADE_SORT_MAX = 1000;
         </tr>
       }
     </quader-data-table>
-    @if (gradeSorted() && list.hasMore()) {
-      <p class="content-note" i18n="@@repo.content.grade-sort-partial">
-        Sorted by grade among the first {{ list.items().length }} entries; the list holds more.
-      </p>
-    }
   `,
   styleUrl: './repository-lists.scss',
 })
@@ -214,16 +205,6 @@ export class RepositoryItems {
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The rows carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list.items()));
-  protected readonly gradeSorted = computed(() => this.sortParam().replace('-', '') === 'grade');
-  /** The rows in the order asked: the server's, or by grade (R-VULN-038), then by name. */
-  protected readonly rows = computed<readonly PackageSummary[]>(() => {
-    const items = this.list.items();
-    if (!this.gradeSorted()) return items;
-    const sign = this.sortParam().startsWith('-') ? -1 : 1;
-    return [...items].sort(
-      (a, b) => sign * (gradeRank(a.vulnerabilityGrade) - gradeRank(b.vulnerabilityGrade)) || a.name.localeCompare(b.name),
-    );
-  });
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
     const columns: TableColumn[] = [
@@ -256,25 +237,18 @@ export class RepositoryItems {
         this.draft.set(q);
         this.open.set(new Set());
         this.opened.set(new Set());
-        const byGrade = sort.replace('-', '') === 'grade';
         const fetcher = this.api.list({
           repository: [repository],
           format: [format],
           q: q || undefined,
-          sort: byGrade ? 'name' : (sort as PackageSort),
+          sort,
           include: scanned ? ['vulnerabilities'] : [],
         });
-        void (byGrade ? this.loadForGrade(fetcher) : this.list.start(fetcher));
+        void this.list.start(fetcher);
       });
     });
     // A client's push or pull adds an item or a version, a scan changes a grade: the rows shown are read again in place (R-UI-213).
     live({ reload: () => this.list.refresh(), every: () => LIVE_SLOW_MS });
-  }
-
-  /** The whole list up to GRADE_SORT_MAX entries, so that the browser sorts it by grade (Q-UI-373). */
-  private async loadForGrade(fetcher: ReturnType<PackageReads['list']>): Promise<void> {
-    await this.list.start(fetcher, GRADE_SORT_PAGE);
-    while (this.list.hasMore() && !this.list.error() && this.list.items().length < GRADE_SORT_MAX) await this.list.more();
   }
 
   protected isOpen(id: string): boolean {

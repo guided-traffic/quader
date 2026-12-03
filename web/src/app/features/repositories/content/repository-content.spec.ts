@@ -407,14 +407,15 @@ describe('Repository content page', () => {
     expect(text(r.root.querySelector('quader-repository-item-versions quader-grade .grade-text')!)).toBe('Grade C · 5 findings · 1 fixable');
   });
 
-  it('R-UI-094 the column of grades sorts the list by grade, worst first descending, after the name', async () => {
+  it('R-UI-094 the column of grades sorts the list by grade on the server, worst first descending', async () => {
     const r = await open(NPM_REPO, ({ packages }) => {
       const grades = [sampleGrade('A', { low: 2 }), sampleGrade('E', { critical: 7 }), sampleGrade('N/A')];
       packages.packages = packages.packages.map((p, i) => ({ ...p, repositories: ['web/npm-local'], vulnerabilityGrade: grades[i % grades.length] }));
     }, undefined, { sort: '-grade' });
     const packages = r.get(PackagesApi) as FakePackagesApi;
-    // The server sorts by name; the browser by grade (Q-UI-373).
-    expect(packages.listFilters.at(-1)).toMatchObject({ sort: 'name' });
+    // The server sorts by grade over the whole list, paged like every other sort (Q-UI-373); the browser shows its order.
+    expect(packages.listFilters.at(-1)).toMatchObject({ sort: '-grade' });
+    expect(packages.listFilters.length).toBe(packages.listFilters.filter((f) => f.sort === '-grade').length);
     const order = ['N/A', 'S', 'A', 'B', 'C', 'D', 'E'];
     const shown = [...r.root.querySelectorAll('tbody > tr > td quader-grade quader-grade-shield .letter')].map((e) => order.indexOf(e.textContent?.trim() ?? ''));
     expect(shown.length).toBeGreaterThan(1);

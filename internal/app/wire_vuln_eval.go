@@ -59,7 +59,7 @@ func (a *App) wireVulnEvaluation(_ context.Context, in infra, rp repositoryArea,
 			}
 			return nil
 		},
-		FindingsChanged: findingsChanged(in.signals),
+		FindingsChanged: gradesFollow(findingsChanged(in.signals), out.grades),
 		Log:             a.log.With("component", "vuln-evaluate"),
 	})
 	if err != nil {
@@ -105,11 +105,24 @@ func (a *App) registerVulnEvaluationJobs(r *jobs.Registry) {
 	}
 	r.RegisterKind(vuln.KindEvaluate, jobs.KindSpec{
 		Queue: vuln.QueueDefault, DedupMode: jobs.Coalesce,
-		Handler: handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error { return svc.RunEvaluate(ctx, j) }),
+		// Every package of the graded formats is due after an import: an evaluation changes a grade without writing a finding when a
+		// package becomes checked (Q-UI-373).
+		Handler: handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error {
+			if err := svc.RunEvaluate(ctx, j); err != nil {
+				return err
+			}
+			return part[vulnArea](a.parts).grades.markDue(ctx, 0)
+		}),
 	})
 	rescan := vuln.RescanKindSpec()
 	rescan.Handler = handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error {
-		return svc.RunRescan(ctx, j, j.Args)
+		if err := svc.RunRescan(ctx, j, j.Args); err != nil {
+			return err
+		}
+		if id := rescanRepository(j.Args); id != 0 {
+			return part[vulnArea](a.parts).grades.markDue(ctx, id)
+		}
+		return nil
 	})
 	r.RegisterKind(vuln.KindRescan, rescan)
 	r.RegisterKind(vuln.KindFindingsRetention, jobs.KindSpec{

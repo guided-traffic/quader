@@ -8890,7 +8890,9 @@ func (e ListPackagesParamsInclude) Valid() bool {
 // Defines values for ListPackagesParamsSort.
 const (
 	ListPackagesParamsSortCreatedAt      ListPackagesParamsSort = "createdAt"
+	ListPackagesParamsSortGrade          ListPackagesParamsSort = "grade"
 	ListPackagesParamsSortMinusCreatedAt ListPackagesParamsSort = "-createdAt"
+	ListPackagesParamsSortMinusGrade     ListPackagesParamsSort = "-grade"
 	ListPackagesParamsSortMinusName      ListPackagesParamsSort = "-name"
 	ListPackagesParamsSortMinusRelevance ListPackagesParamsSort = "-relevance"
 	ListPackagesParamsSortMinusUpdatedAt ListPackagesParamsSort = "-updatedAt"
@@ -8904,7 +8906,11 @@ func (e ListPackagesParamsSort) Valid() bool {
 	switch e {
 	case ListPackagesParamsSortCreatedAt:
 		return true
+	case ListPackagesParamsSortGrade:
+		return true
 	case ListPackagesParamsSortMinusCreatedAt:
+		return true
+	case ListPackagesParamsSortMinusGrade:
 		return true
 	case ListPackagesParamsSortMinusName:
 		return true

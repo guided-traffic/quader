@@ -1665,7 +1665,8 @@ remain as their owners define them.)
   their key, so a role (key `role/<id>`) is in none; `signed=true` the packages whose latest visible version carries a verified
   signature. `sort=relevance` puts the best match of `q` first: 3000 a name or display name equal to it, 2000 one that starts with it,
   1000 one that holds it, plus the format's rank of a matched version (0 to 999, `formats.ViewRanker`, ADR-287); without `q` it is the
-  name's order. An entry's `signature` is the verified badge of its latest version (`verified_internal`, `verified_public`), absent
+  name's order. `sort=grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole list, by the grade the job
+  `vuln-grade` stored for the latest version the caller sees; a package without one comes last in both directions (Q-UI-373). An entry's `signature` is the verified badge of its latest version (`verified_internal`, `verified_public`), absent
   otherwise, one statement per page on an installation that verifies signatures. `GET /api/v1/packages/namespace?format=&name=&project=`
   answers what decides a publish into a namespace to a reader of a repository's configuration (R-UI-220).
 - A version is visible to a caller who holds `read` on a repository containing it, by a grant, a role or the repository's
@@ -4683,7 +4684,7 @@ opened item's versions, the ClamAV databases) are views of `views/repositories/`
   adapter, R-VULN-009, or the image scanning, R-VULN-033) and only when the answer carries grades (Q-UI-377); for a format that is not
   scanned a muted sentence says so (Debian today). It shows the grade of the item's latest version in this repository
   (`vulnerabilityGrade` from `include=vulnerabilities`, R-VULN-039, Q-VULN-154) as `<quader-grade>` (R-UI-094) and sorts by grade
-  (`sort=grade`, worst first as `-grade`, in the browser, Q-UI-373). The versions list of an item is `…/versions?repository=…` with its
+  (`sort=grade`, worst first as `-grade`, on the server over the whole list, Q-UI-373). The versions list of an item is `…/versions?repository=…` with its
   `…/vulnerabilities?repository=…` report, one request each per opened item.
 - The row of an item opens in place (`collapse-region`) to its ten newest versions, newest first by the format's order (R-API-029),
   under a head of their own, with no scroll and no "Load more"; where the item holds more, a link under them, **All 103 tags** or **All 33
@@ -7743,9 +7744,9 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
 
 | Screen | Place | What |
 |---|---|---|
-| Repository content (R-UI-052) | The column **Vulnerabilities** of the items | `<quader-grade>` of the item's latest version (`vulnerabilityGrade`, R-VULN-039): the total and the fixable findings, as the versions table says them (R-UI-143); the column sorts by grade ([Q-UI-373](#q-ui-373--the-list-sorts-by-grade-in-the-browser-over-the-whole-list-up-to-1000-entries)) |
+| Repository content (R-UI-052) | The column **Vulnerabilities** of the items | `<quader-grade>` of the item's latest version (`vulnerabilityGrade`, R-VULN-039): the total and the fixable findings, as the versions table says them (R-UI-143); the column sorts by grade ([Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)) |
 | Repository content, the opened row | The column **Vulnerabilities** of the versions | `<quader-grade>` of each version in this repository |
-| Every other list of packages: a project's (R-UI-006, the Bastion's R-UI-229), a namespace's (R-UI-220), the search's packages (R-UI-098) | The column **Vulnerabilities** after **Latest** | `<quader-grade>` of each package's newest version, as the repository content shows it (the lists ask with `include=vulnerabilities`; a Bastion's index carries it); the dash for a row of a format the installation does not scan; no sort by grade, since the server sorts these lists |
+| Every other list of packages: a project's (R-UI-006, the Bastion's R-UI-229), a namespace's (R-UI-220), the search's packages (R-UI-098) | The column **Vulnerabilities** after **Latest** | `<quader-grade>` of each package's newest version, as the repository content shows it (the lists ask with `include=vulnerabilities`; a Bastion's index carries it); the dash for a row of a format the installation does not scan; no sort by grade: these screens do not offer it, though the server's sort `grade` serves every list (Q-UI-373) |
 | Package page (R-UI-007), the versions table (R-UI-110) | The column **Vulnerabilities** | `<quader-grade>` of each version: the grade, the total of its open findings and how many have a fix (R-UI-112) |
 | Version page (R-UI-111) | The line of facts | `<quader-grade>` of the version (the worst of its repositories), a link to the tab **Vulnerabilities** ([Q-UI-375](#q-ui-375--the-package-page-shows-the-versions-grade-in-its-header-and-a-card-per-repository-on-its-tab), Q-UI-454) |
 | Version page, tab **Vulnerabilities** (R-VULN-023) | Each repository's section | `<quader-grade-card>` above the block banner, its bar's segments the severity filter of the findings below (`severity` in the URL); then the open findings, 25 at a time from the findings API, worst first, with their number from the grade's counts ([Q-UI-379](#q-ui-379--the-vulnerabilities-tab-pages-the-open-findings-of-a-version-from-the-findings-api-filtered-by-the-cards-bar)) |
@@ -20044,21 +20045,28 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). A severity without findings stays in the bar, faint, so that the five positions never move. **Rationale:** the
 owner's pick in cogpit's lab ("Anteilig"). The development agent records no revisit condition. **Applied in the spec:** R-UI-092.
 
-### Q-UI-373 · The list sorts by grade in the browser over the whole list, up to 1,000 entries
+### Q-UI-373 · The list sorts by a stored grade on the server over the whole list
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised on
+2026-12-03 from (a) to (b): its revisit condition is met by the rule "enterprise defaults, generous", since a remote caching more than
+1,000 packages is normal and "the worst may be the 1,001st" defeats the sort (H-980 closed).
 
-Context: the repository content list is paged by the server (R-API-029), whose sorts are `name` and `updatedAt`; a grade is not a
+Context: the repository content list is paged by the server (R-API-029), whose sorts were `name` and `updatedAt`; a grade was not a
 column of the packages' table.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Sorting by grade loads the rest of the list, in pages of 500 up to 1,000 entries, and sorts in the browser by the rank of R-VULN-038, then by name (chosen) | `sort=-grade` in the URL; a note says when the list holds more | Correct for every repository up to 1,000 items, which is most; no API change | A large repository sorts its first 1,000 only (H-980) |
-| (b) A server sort `grade` | Exact at any size | One page at a time | The grade is computed per request from findings and scans (R-VULN-039); sorting by it needs every entry's grade first, which is (a) on the server, or a stored grade that every finding, triage and scan must keep current |
+| (a) Sorting by grade loads the rest of the list, in pages of 500 up to 1,000 entries, and sorts in the browser by the rank of R-VULN-038, then by name (chosen first) | `sort=-grade` in the URL; a note says when the list holds more | Correct for every repository up to 1,000 items, which is most; no API change | A large repository sorts its first 1,000 only (H-980) |
+| (b) A server sort `grade` (chosen on 2026-12-03) | Exact at any size | One page at a time | The grade is computed per request from findings and scans (R-VULN-039); sorting by it needs every entry's grade first, which is (a) on the server, or a stored grade that every finding, triage and scan must keep current |
 | (c) Sort the loaded page only | No extra request | Cheap | Says "sorted" over 50 entries of a list of 3,000 |
 
-**Choice:** (a). **Rationale:** right where the lists are, honest where they are not. The development agent revisits (b) when a
-repository's list beyond 1,000 entries is sorted by grade in practice. **Applied in the spec:** R-UI-094, R-UI-052.
+**Choice:** (b), stored. Each package row keeps the rank of R-VULN-038 of its newest version's grade in its repository and that version;
+the job `vuln-grade` writes them for the rows that statement triggers mark when a finding, an image scan or a version is written, and
+for every package of the scanned formats after each advisory import. `sort=grade` orders by the worst stored rank of the repositories
+that hold the package's latest version the caller sees, the reader's row filter applied in the same statement and paged like every other
+sort; a package without one (not graded yet, or a version the caller does not see) comes last in both directions. The grade each row
+shows is still computed by its request. No setting. **Rationale:** exact at any size for the price of one column and a job that follows
+the writes; the first choice, (a), was right only up to 1,000 entries. **Applied in the spec:** R-UI-094, R-UI-052, R-API-029.
 
 ### Q-UI-374 · A list shows the shield and the text; the bar and the facts are the card's
 
@@ -35382,7 +35390,7 @@ of publication for a package that one repository of the caller's scope holds (Q-
 repositories hold (a name in a local repository and in a remote's cache, a virtual repository's members), in the order of publication
 (`-publishedAt`), it reads the name and the creation time of every visible version, one cheap row each, and sorts them in the
 service: a version's place is its oldest visible row, which a keyset over each holder cannot see without a lookup per row. The package
-list sorted by its creation, its update or the relevance of a text, or filtered by what a package's versions decide (`q`, `keyword`,
+list sorted by its creation, its update, its grade or the relevance of a text, or filtered by what a package's versions decide (`q`, `keyword`,
 `deprecated`, `signed`, `dependsOn`, `createdFrom`, `createdTo`) or by a name prefix (`namespace`), reads one cheap row per visible version of
 the caller's scope to count the versions of each package and to find its first and last creation; the latest version and the downloads are
 read for the page's packages alone (Q-API-429). In the order of the name without those filters, the default of the list, it reads the names
@@ -35391,7 +35399,9 @@ tens of thousands of versions: measured on 2026-11-24 with 100,000 versions, a p
 order of publication (0.03 s in the order of the versions), the package list 0.19 s, and with 100,000 tags of a remote image 0.41 s
 ([packages.md](../developer/packages.md#a-package-with-100000-versions-h-1683-measured)); and real for a repository of tens of thousands of
 packages, a mirror's: measured on 2026-11-28 with 50,000 packages, the list sorted by its update took 0.12 s and the list by name 0.03 s, as
-with 1,000 ([packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Counts kept by the
+with 1,000 ([packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)), and on
+2026-12-03 with 100,000 packages the list by grade 0.34 s and by its update 0.20 s
+([vulnerabilities.md](../developer/vulnerabilities.md#the-stored-grade-and-the-sort-by-grade-q-ui-373)). Counts kept by the
 commit and the fill would end the second part; they would have to follow every rule of what a caller may see (the scope's rows, withheld
 versions, a remote's listing rules that change with a download), and none is built.
 
@@ -35587,13 +35597,12 @@ makes it real: an owner that narrows its terms (Debian, NuGet, the Linux Foundat
 that opens them (npm, Red Hat, Docker) while Quader still shows the glyph. Hardening: read the pages of the table in Q-UI-225
 again when a format is added and before the first stable release, and record the day in the notice.
 
-### H-980 · Sorting by grade covers the first 1,000 entries of a list
+### H-980 · Sorting by grade covered the first 1,000 entries of a list
 
-Component: the repository content list (R-UI-094, Q-UI-373). Subject: every reader who sorts a repository's items by grade. Live
-from the grades on. Sorting by grade loads the list up to 1,000 entries and sorts them in the browser, because the server has no
-sort by grade; a repository with more items sorts its first 1,000 by name and grade, and the worst item may be the 1,001st. The
-list says so under the table. What makes it real: a remote repository that caches more than 1,000 packages, and a reader who
-looks for its worst one. Hardening: a server sort over a stored grade (Q-UI-373 (b)).
+Component: the repository content list (R-UI-094). Closed on 2026-12-03 by the revision of
+[Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list): the server sorts by a stored grade over the
+whole list. What remains: a package whose newest version, findings or scan changed keeps its old place until `vuln-grade` ran, about 5 s
+after the write, and a package whose newest version the job has not graded yet comes last.
 
 ### H-2001 · The list of CI issuers says a key fetch's failure in a sentence only
 

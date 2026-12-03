@@ -84,7 +84,8 @@ follows an upload or a deletion within seconds.
 
 An image's row is one image with all its tags (`5.4.7 · 5.4 · 5 · latest`). A remote lists only what clients or a mirror fetched;
 a virtual repository lists what its members hold. The **Vulnerabilities** column shows the [grade](../security/vulnerabilities.md#grades)
-and the open findings; sorting by it loads up to 1,000 entries. An empty repository says who fills it.
+and the open findings; sorting by it orders the whole list, the worst first or last, and a package whose grade is not stored yet (seconds
+after a push or a scan) comes last. An empty repository says who fills it.
 
 ## Distribute a repository through a Bastion
 

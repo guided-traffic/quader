@@ -305,7 +305,7 @@ func (s *Server) ListPackages(w http.ResponseWriter, r *http.Request, _ gen.List
 	}
 	lq, err := ParseList(r, ListSpec{
 		Filters:     []string{"format", "project", "repository", "q", "namePrefix", "namespace", "signed", "keyword", "createdFrom", "createdTo", "include", "deprecated", "dependsOn"},
-		Sorts:       []string{"name", "createdAt", "updatedAt", "relevance"},
+		Sorts:       []string{"name", "createdAt", "updatedAt", "relevance", "grade"},
 		DefaultSort: "name",
 	}, s.o.API.Config)
 	var f view.Filter
@@ -313,6 +313,12 @@ func (s *Server) ListPackages(w http.ResponseWriter, r *http.Request, _ gen.List
 		f, err = packageFilter(lq)
 	}
 	order := view.Order{Sort: lq.Sort, Desc: lq.Desc}
+	if order.Sort == "grade" {
+		if _, rerr := s.vulnReport(); rerr != nil {
+			// A replica without the report shows no grade, so it orders by none (Q-UI-373).
+			order.Sort = "name"
+		}
+	}
 	var after *view.After
 	if err == nil && lq.After != nil {
 		if after, err = order.ParseAfter(lq.After); err != nil {

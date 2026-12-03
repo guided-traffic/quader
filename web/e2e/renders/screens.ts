@@ -3647,7 +3647,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-oci-scan-states', path: `${P}/repositories/images`, kinds: ['plain'], walk: scanStatesList, de: true },
   // The grades of R-VULN-038: S to E in the vendored packages, N/A in the internal ones and the images (advisories.ts).
   { id: 'repository-npm-vendor', path: `${P}/repositories/npm-vendor`, kinds: all, walk: rowOpened },
-  { id: 'repository-npm-vendor-by-grade', path: `${P}/repositories/npm-vendor?sort=-grade`, kinds: ['plain'] },
+  // Sorted by grade on the server over the whole list (Q-UI-373), the worst first; in German too.
+  { id: 'repository-npm-vendor-by-grade', path: `${P}/repositories/npm-vendor?sort=-grade`, kinds: ['plain'], de: true },
   { id: 'repository-empty', path: `${P}/repositories/scratch`, kinds: all },
   { id: 'repository-oci-remote', path: `${O}/repositories/docker-hub-remote`, kinds: all },
   // The owner's screen of W-23 (2026-11-19): the public remote of the guidedtraffic images, seen by a visitor. It lists only what

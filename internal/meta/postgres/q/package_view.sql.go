@@ -1071,7 +1071,8 @@ WITH walk AS (
     LIMIT $11::int)
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
-         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold
+         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
+         p.grade_rank, p.grade_version
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
     JOIN repositories r ON r.id = p.repo_id
@@ -1108,7 +1109,15 @@ WITH walk AS (
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
-            FILTER (WHERE $22::boolean OR $23::boolean))[1]::bigint AS latest_vid
+            FILTER (WHERE $22::boolean OR $23::boolean))[1]::bigint AS latest_vid,
+         (array_agg(v.version ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
+                                            WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
+                                       CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
+                                       CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
+                                       v.created_at DESC, v.version DESC)
+            FILTER (WHERE $1::text = 'grade'))[1]::text AS latest_version,
+         array_agg(v.version) FILTER (WHERE $1::text = 'grade' AND v.version = v.grade_version) AS graded_versions,
+         array_agg(v.grade_rank) FILTER (WHERE $1::text = 'grade' AND v.version = v.grade_version) AS graded_ranks
     FROM vis v
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
@@ -1118,9 +1127,21 @@ WITH walk AS (
      AND (NOT $26::boolean OR bool_or(v.vid = ANY($27::bigint[])))
      AND (NOT $28::boolean OR min(v.created_at) >= NULLIF($29::text, '')::timestamptz)
      AND (NOT $30::boolean OR min(v.created_at) < NULLIF($31::text, '')::timestamptz)
-), page AS (
-  SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance
+), ranked AS (
+  -- The grade key of the sort grade (Q-UI-373): the worst stored rank of a holder whose graded version is the package's latest visible
+  -- version, so a version the caller does not see never orders the row; a row without one sorts last in both directions. A package one
+  -- repository holds reads its one entry without a subquery (0.40 s to 0.34 s for 100,000 packages, docs/developer/vulnerabilities.md).
+  SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance, g.latest_vid, g.latest_version, g.graded_versions, g.graded_ranks,
+         (CASE WHEN $1::text <> 'grade' THEN 0
+               ELSE COALESCE(CASE WHEN cardinality(g.graded_versions) = 1
+                                  THEN CASE WHEN g.graded_versions[1] = g.latest_version THEN g.graded_ranks[1] END
+                                  ELSE (SELECT max(g.graded_ranks[i]) FROM generate_subscripts(g.graded_versions, 1) AS i
+                                         WHERE g.graded_versions[i] = g.latest_version) END,
+                             CASE WHEN $2::boolean THEN -1 ELSE 9223372036854775807 END) END)::bigint AS grade_key
     FROM grouped g
+), page AS (
+  SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance, g.grade_key
+    FROM ranked g
    WHERE (NOT $23::boolean OR g.latest_vid = ANY($32::bigint[]))
      AND (NOT $22::boolean OR EXISTS (
            SELECT 1
@@ -1146,6 +1167,9 @@ WITH walk AS (
            WHEN 'relevance' THEN CASE WHEN $2::boolean
                 THEN (-g.relevance, g.name, g.format) < (-$34::bigint, $5::text, $10::text)
                 ELSE (-g.relevance, g.name, g.format) > (-$34::bigint, $5::text, $10::text) END
+           WHEN 'grade' THEN CASE WHEN $2::boolean
+                THEN (g.grade_key, g.name, g.format) < ($35::bigint, $5::text, $10::text)
+                ELSE (g.grade_key, g.name, g.format) > ($35::bigint, $5::text, $10::text) END
            ELSE CASE WHEN $2::boolean
                 THEN (g.name, g.format) < ($5::text, $10::text)
                 ELSE (g.name, g.format) > ($5::text, $10::text) END
@@ -1157,6 +1181,8 @@ WITH walk AS (
    (CASE WHEN $1::text = 'updatedAt' AND $2::boolean THEN g.updated_at END) DESC NULLS LAST,
    (CASE WHEN $1::text = 'relevance' AND NOT $2::boolean THEN g.relevance END) DESC NULLS LAST,
    (CASE WHEN $1::text = 'relevance' AND $2::boolean THEN g.relevance END) ASC NULLS LAST,
+   (CASE WHEN $1::text = 'grade' AND NOT $2::boolean THEN g.grade_key END) ASC NULLS LAST,
+   (CASE WHEN $1::text = 'grade' AND $2::boolean THEN g.grade_key END) DESC NULLS LAST,
    (CASE WHEN NOT $2::boolean THEN g.name END) ASC NULLS LAST,
    (CASE WHEN $2::boolean THEN g.name END) DESC NULLS LAST,
    (CASE WHEN NOT $2::boolean THEN g.format END) ASC NULLS LAST,
@@ -1178,7 +1204,7 @@ WITH walk AS (
             FROM holders h
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN item_download_stats s ON s.item_id = pv.lead_item_id
-           WHERE NOT (h.format = ANY($35::text[]) OR h.format = ANY($36::text[]))
+           WHERE NOT (h.format = ANY($36::text[]) OR h.format = ANY($37::text[]))
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
@@ -1192,7 +1218,7 @@ WITH walk AS (
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN items i ON i.version_id = pv.id AND i.kind = 'file'
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY($35::text[])
+           WHERE h.format = ANY($36::text[])
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
@@ -1225,11 +1251,11 @@ WITH walk AS (
             JOIN items i ON i.repo_id = h.repo_id AND i.kind = 'file'
                         AND i.path >= h.pname || '/' AND i.path < h.pname || '0' AND starts_with(i.path, h.pname || '/')
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY($36::text[])) f
+           WHERE h.format = ANY($37::text[])) f
    GROUP BY f.format, f.name
 )
 SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, COALESCE(d.downloads, 0)::bigint AS downloads,
-       g.relevance
+       g.relevance, g.grade_key
   FROM page g
   LEFT JOIN dl d ON d.format = g.format AND d.name = g.name
  ORDER BY
@@ -1239,6 +1265,8 @@ SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_c
    (CASE WHEN $1::text = 'updatedAt' AND $2::boolean THEN g.updated_at END) DESC NULLS LAST,
    (CASE WHEN $1::text = 'relevance' AND NOT $2::boolean THEN g.relevance END) DESC NULLS LAST,
    (CASE WHEN $1::text = 'relevance' AND $2::boolean THEN g.relevance END) ASC NULLS LAST,
+   (CASE WHEN $1::text = 'grade' AND NOT $2::boolean THEN g.grade_key END) ASC NULLS LAST,
+   (CASE WHEN $1::text = 'grade' AND $2::boolean THEN g.grade_key END) DESC NULLS LAST,
    (CASE WHEN NOT $2::boolean THEN g.name END) ASC NULLS LAST,
    (CASE WHEN $2::boolean THEN g.name END) DESC NULLS LAST,
    (CASE WHEN NOT $2::boolean THEN g.format END) ASC NULLS LAST,
@@ -1280,6 +1308,7 @@ type PackageViewListParams struct {
 	DeprecatedIds  []int64
 	AfterTime      string
 	AfterRelevance int64
+	AfterGrade     int64
 	AnyFile        []string
 	Document       []string
 }
@@ -1293,6 +1322,7 @@ type PackageViewListRow struct {
 	VersionCount int64
 	Downloads    int64
 	Relevance    int64
+	GradeKey     int64
 }
 
 // The package view across repositories (R-API-029): internal/packages/view.
@@ -1325,8 +1355,9 @@ type PackageViewListRow struct {
 // repos) narrow the rows a request asks about and never widen them.
 // One row per package (format and normalized name) with at least one visible
 // version, aggregated over the visible versions, in keyset order. sort is name,
-// createdAt, updatedAt or relevance; the tie-breakers are name and format, in the direction of
-// the sort. q_ids and keyword_ids are the versions whose description or keywords the
+// createdAt, updatedAt, relevance or grade; the tie-breakers are name and format, in the direction of
+// the sort. grade orders by grade_key (ranked): the worst stored rank of R-VULN-038 (00194) among the holders whose graded version is
+// the package's latest visible version, the latest by the rule of latest_vid; a package without one sorts last in both directions. q_ids and keyword_ids are the versions whose description or keywords the
 // format matched (a package matches when one of its visible versions is among them). The text matches the name and the display
 // name (an Ansible role's <owner>.<name> for its package role/<id>, R-ANS-056); q_ranks holds the rank the format gave each of q_ids
 // (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121) is 3000 when its name or display
@@ -1397,6 +1428,7 @@ func (q *Queries) PackageViewList(ctx context.Context, arg PackageViewListParams
 		arg.DeprecatedIds,
 		arg.AfterTime,
 		arg.AfterRelevance,
+		arg.AfterGrade,
 		arg.AnyFile,
 		arg.Document,
 	)
@@ -1416,6 +1448,7 @@ func (q *Queries) PackageViewList(ctx context.Context, arg PackageViewListParams
 			&i.VersionCount,
 			&i.Downloads,
 			&i.Relevance,
+			&i.GradeKey,
 		); err != nil {
 			return nil, err
 		}

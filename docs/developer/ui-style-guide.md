@@ -537,8 +537,9 @@ screen draws its own, and no screen shows a version's highest severity instead.
   trend, its mark `--quader-sev-<severity>-mark` as the band's edge and the icon of `<quader-severity>`, whose word stays in the text
   colour. A severity never takes a status colour (`--quader-status-bad` is an error, not Critical), and a chart of something
   that is no severity takes a token of its own, as the usage screens take `--quader-chart-usage`.
-- **Sorting.** A list column of grades sorts by `gradeRank` (the grade, then the count that decides it, N/A lowest); a paged list
-  loads up to 1,000 entries first ([Q-UI-373](../spec/api-and-ui.md#q-ui-373--the-list-sorts-by-grade-in-the-browser-over-the-whole-list-up-to-1000-entries)).
+- **Sorting.** A list column of grades sorts by the grade, then the count that decides it, N/A lowest; a paged list asks the server
+  (`sort=grade`), which sorts the whole list by a stored grade and puts a package without one last
+  ([Q-UI-373](../spec/api-and-ui.md#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)).
 
 ## A control beside a text
 

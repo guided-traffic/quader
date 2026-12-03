@@ -39,8 +39,21 @@ export type NamespaceClaim = Schema<'NamespaceClaim'>;
 export type PackageDependents = Schema<'PackageDependents'>;
 export type PackageDependent = Schema<'PackageDependent'>;
 
-/** The sort fields `GET /api/v1/packages` offers (R-API-029); a leading `-` sorts descending. */
-export type PackageSort = 'name' | '-name' | 'createdAt' | '-createdAt' | 'updatedAt' | '-updatedAt' | 'relevance' | '-relevance';
+/**
+ * The sort fields `GET /api/v1/packages` offers (R-API-029); a leading `-` sorts descending. `grade` is the stored grade of each
+ * package's newest version, the best first, over the whole list; a package without one comes last either way (Q-UI-373).
+ */
+export type PackageSort =
+  | 'name'
+  | '-name'
+  | 'createdAt'
+  | '-createdAt'
+  | 'updatedAt'
+  | '-updatedAt'
+  | 'relevance'
+  | '-relevance'
+  | 'grade'
+  | '-grade';
 
 /** The filters of `GET /api/v1/packages`; all optional. */
 export interface PackageFilters {

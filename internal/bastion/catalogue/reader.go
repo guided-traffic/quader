@@ -430,6 +430,8 @@ func pageLimit(limit int) (int, error) {
 // sortKey is an entry's place in the order of a sort: compared field by field, the ID last, so the order is total and a cursor
 // finds its place also after its entry left the index.
 type sortKey struct {
+	// L puts an entry without a grade last in both directions of the sort grade (Q-UI-373).
+	L bool   `json:"l,omitempty"`
 	A string `json:"a"`
 	B string `json:"b"`
 	I string `json:"i"`
@@ -443,11 +445,16 @@ func keyOf(e *Entry, field, q string) sortKey {
 		return sortKey{A: fmt.Sprintf("%020d", e.UpdatedAt.UnixNano()), B: e.Name, I: e.ID}
 	case "relevance":
 		return sortKey{A: fmt.Sprint(relevance(e, q)), B: e.Name, I: e.ID}
+	case "grade":
+		return sortKey{L: e.GradeRank == 0, A: fmt.Sprintf("%020d", e.GradeRank), B: e.Name, I: e.ID}
 	}
 	return sortKey{A: e.Name, I: e.ID}
 }
 
 func (k sortKey) less(o sortKey, desc bool) bool {
+	if k.L != o.L {
+		return o.L
+	}
 	if k.A != o.A {
 		return (k.A < o.A) != desc
 	}
@@ -471,7 +478,7 @@ func (c *Catalogue) Search(q Query) (Page, error) {
 	switch field {
 	case "":
 		field = "name"
-	case "name", "createdAt", "updatedAt", "relevance":
+	case "name", "createdAt", "updatedAt", "relevance", "grade":
 	default:
 		return Page{}, fmt.Errorf("%w: the sort %q", ErrQuery, q.Sort)
 	}

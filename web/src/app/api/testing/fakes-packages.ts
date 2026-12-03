@@ -28,6 +28,7 @@ import { DocsFixture, commonFixture, docFile, docTree } from './fakes-ansible-do
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 import { Repository, refOf } from '../repositories-api';
+import { gradeRank } from '../../shared/vulnerability/grade-words';
 
 /*
  * In-memory fakes of the packages and client setup services (R-UI-047 component tier). The setup
@@ -695,6 +696,11 @@ export class FakePackagesApi extends PackagesApi {
         .filter((p) => !filters.deprecated || !!p.deprecation);
       const sort = filters.sort ?? 'name';
       const desc = sort.startsWith('-');
+      if (sort.replace('-', '') === 'grade') {
+        // The server's grade sort (Q-UI-373): by the grade's rank, a package without a grade last either way, then by the name.
+        const key = (p: PackageSummary): number => (p.vulnerabilityGrade ? gradeRank(p.vulnerabilityGrade) : desc ? -1 : Infinity);
+        return [...items].sort((a, b) => (desc ? -1 : 1) * (key(a) - key(b) || a.name.localeCompare(b.name)));
+      }
       const field = (sort === 'relevance' || sort === '-relevance' ? 'name' : sort.replace('-', '')) as 'name' | 'createdAt' | 'updatedAt';
       return [...items].sort((a, b) => (desc ? -1 : 1) * a[field].localeCompare(b[field]));
     };

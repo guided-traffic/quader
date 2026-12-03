@@ -240,8 +240,21 @@ type holderKey struct {
 // the open findings in scope and, for an image, the scans of its manifests: the core of the package report and of the list's grades.
 func (s *Service) grades(ctx context.Context, sc Scope, format string, holders []store.Candidate, f store.Filter) (map[gradeKey]VersionGrade, error) {
 	out := map[gradeKey]VersionGrade{}
+	err := s.eachGrade(ctx, sc, format, holders, f, func(k holderKey, g VersionGrade) {
+		if prev, ok := out[k.gradeKey]; ok {
+			g = worst(prev, g)
+		}
+		out[k.gradeKey] = g
+	})
+	return out, err
+}
+
+// eachGrade grades each holder, a version in one repository, and hands the grade to fn in the order of holders.
+func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holders []store.Candidate, f store.Filter,
+	fn func(k holderKey, g VersionGrade),
+) error {
 	if len(holders) == 0 {
-		return out, nil
+		return nil
 	}
 	var pairs []store.NameVersion
 	var repos []int64
@@ -258,7 +271,7 @@ func (s *Service) grades(ctx context.Context, sc Scope, format string, holders [
 	}
 	data, _, err := s.dataStates(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	image := format == imageFormat
 	var counts []store.GradeCount
@@ -268,7 +281,7 @@ func (s *Service) grades(ctx context.Context, sc Scope, format string, holders [
 		counts, err = s.st.GradeCounts(ctx, sc.Scope, format, pairs, f)
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	open := map[holderKey]tally{}
 	for _, c := range counts {
@@ -280,7 +293,7 @@ func (s *Service) grades(ctx context.Context, sc Scope, format string, holders [
 	var scans map[holderKey][]ImageState
 	if image {
 		if scans, err = s.tagScans(ctx, repos, pairs); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	// The evaluation of a repository depends on the name, not the version (R-VULN-010); an image's is refined by its scans.
@@ -312,7 +325,7 @@ func (s *Service) grades(ctx context.Context, sc Scope, format string, holders [
 			eval = imageEvaluation(base.eval, images)
 			presence, err := scanners.get(ctx, images)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			check = imageCheck(base.state, images, presence, s.now(), s.cfg.ScanCallBound)
 		}
@@ -322,12 +335,9 @@ func (s *Service) grades(ctx context.Context, sc Scope, format string, holders [
 		if sc.anonymous {
 			g = publicGrade(g)
 		}
-		if prev, ok := out[k.gradeKey]; ok {
-			g = worst(prev, g)
-		}
-		out[k.gradeKey] = g
+		fn(k, g)
 	}
-	return out, nil
+	return nil
 }
 
 // tagScans reads the manifests of image tags in the repositories, by repository and tag; nil while the image scanning is not wired.

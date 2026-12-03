@@ -28,8 +28,9 @@
 -- name: PackageViewList :many
 -- One row per package (format and normalized name) with at least one visible
 -- version, aggregated over the visible versions, in keyset order. sort is name,
--- createdAt, updatedAt or relevance; the tie-breakers are name and format, in the direction of
--- the sort. q_ids and keyword_ids are the versions whose description or keywords the
+-- createdAt, updatedAt, relevance or grade; the tie-breakers are name and format, in the direction of
+-- the sort. grade orders by grade_key (ranked): the worst stored rank of R-VULN-038 (00194) among the holders whose graded version is
+-- the package's latest visible version, the latest by the rule of latest_vid; a package without one sorts last in both directions. q_ids and keyword_ids are the versions whose description or keywords the
 -- format matched (a package matches when one of its visible versions is among them). The text matches the name and the display
 -- name (an Ansible role's <owner>.<name> for its package role/<id>, R-ANS-056); q_ranks holds the rank the format gave each of q_ids
 -- (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121) is 3000 when its name or display
@@ -106,7 +107,8 @@ WITH walk AS (
     LIMIT sqlc.arg(max_rows)::int)
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
-         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold
+         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
+         p.grade_rank, p.grade_version
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
     JOIN repositories r ON r.id = p.repo_id
@@ -143,7 +145,15 @@ WITH walk AS (
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
-            FILTER (WHERE sqlc.arg(signed)::boolean OR sqlc.arg(deprecated)::boolean))[1]::bigint AS latest_vid
+            FILTER (WHERE sqlc.arg(signed)::boolean OR sqlc.arg(deprecated)::boolean))[1]::bigint AS latest_vid,
+         (array_agg(v.version ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
+                                            WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
+                                       CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
+                                       CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
+                                       v.created_at DESC, v.version DESC)
+            FILTER (WHERE sqlc.arg(sort)::text = 'grade'))[1]::text AS latest_version,
+         array_agg(v.version) FILTER (WHERE sqlc.arg(sort)::text = 'grade' AND v.version = v.grade_version) AS graded_versions,
+         array_agg(v.grade_rank) FILTER (WHERE sqlc.arg(sort)::text = 'grade' AND v.version = v.grade_version) AS graded_ranks
     FROM vis v
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
@@ -153,9 +163,21 @@ WITH walk AS (
      AND (NOT sqlc.arg(depends)::boolean OR bool_or(v.vid = ANY(sqlc.arg(depends_ids)::bigint[])))
      AND (NOT sqlc.arg(has_from)::boolean OR min(v.created_at) >= NULLIF(sqlc.arg(created_from)::text, '')::timestamptz)
      AND (NOT sqlc.arg(has_to)::boolean OR min(v.created_at) < NULLIF(sqlc.arg(created_to)::text, '')::timestamptz)
-), page AS (
-  SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance
+), ranked AS (
+  -- The grade key of the sort grade (Q-UI-373): the worst stored rank of a holder whose graded version is the package's latest visible
+  -- version, so a version the caller does not see never orders the row; a row without one sorts last in both directions. A package one
+  -- repository holds reads its one entry without a subquery (0.40 s to 0.34 s for 100,000 packages, docs/developer/vulnerabilities.md).
+  SELECT g.*,
+         (CASE WHEN sqlc.arg(sort)::text <> 'grade' THEN 0
+               ELSE COALESCE(CASE WHEN cardinality(g.graded_versions) = 1
+                                  THEN CASE WHEN g.graded_versions[1] = g.latest_version THEN g.graded_ranks[1] END
+                                  ELSE (SELECT max(g.graded_ranks[i]) FROM generate_subscripts(g.graded_versions, 1) AS i
+                                         WHERE g.graded_versions[i] = g.latest_version) END,
+                             CASE WHEN sqlc.arg(descending)::boolean THEN -1 ELSE 9223372036854775807 END) END)::bigint AS grade_key
     FROM grouped g
+), page AS (
+  SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance, g.grade_key
+    FROM ranked g
    WHERE (NOT sqlc.arg(deprecated)::boolean OR g.latest_vid = ANY(sqlc.arg(deprecated_ids)::bigint[]))
      AND (NOT sqlc.arg(signed)::boolean OR EXISTS (
            SELECT 1
@@ -181,6 +203,9 @@ WITH walk AS (
            WHEN 'relevance' THEN CASE WHEN sqlc.arg(descending)::boolean
                 THEN (-g.relevance, g.name, g.format) < (-sqlc.arg(after_relevance)::bigint, sqlc.arg(after_name)::text, sqlc.arg(after_format)::text)
                 ELSE (-g.relevance, g.name, g.format) > (-sqlc.arg(after_relevance)::bigint, sqlc.arg(after_name)::text, sqlc.arg(after_format)::text) END
+           WHEN 'grade' THEN CASE WHEN sqlc.arg(descending)::boolean
+                THEN (g.grade_key, g.name, g.format) < (sqlc.arg(after_grade)::bigint, sqlc.arg(after_name)::text, sqlc.arg(after_format)::text)
+                ELSE (g.grade_key, g.name, g.format) > (sqlc.arg(after_grade)::bigint, sqlc.arg(after_name)::text, sqlc.arg(after_format)::text) END
            ELSE CASE WHEN sqlc.arg(descending)::boolean
                 THEN (g.name, g.format) < (sqlc.arg(after_name)::text, sqlc.arg(after_format)::text)
                 ELSE (g.name, g.format) > (sqlc.arg(after_name)::text, sqlc.arg(after_format)::text) END
@@ -192,6 +217,8 @@ WITH walk AS (
    (CASE WHEN sqlc.arg(sort)::text = 'updatedAt' AND sqlc.arg(descending)::boolean THEN g.updated_at END) DESC NULLS LAST,
    (CASE WHEN sqlc.arg(sort)::text = 'relevance' AND NOT sqlc.arg(descending)::boolean THEN g.relevance END) DESC NULLS LAST,
    (CASE WHEN sqlc.arg(sort)::text = 'relevance' AND sqlc.arg(descending)::boolean THEN g.relevance END) ASC NULLS LAST,
+   (CASE WHEN sqlc.arg(sort)::text = 'grade' AND NOT sqlc.arg(descending)::boolean THEN g.grade_key END) ASC NULLS LAST,
+   (CASE WHEN sqlc.arg(sort)::text = 'grade' AND sqlc.arg(descending)::boolean THEN g.grade_key END) DESC NULLS LAST,
    (CASE WHEN NOT sqlc.arg(descending)::boolean THEN g.name END) ASC NULLS LAST,
    (CASE WHEN sqlc.arg(descending)::boolean THEN g.name END) DESC NULLS LAST,
    (CASE WHEN NOT sqlc.arg(descending)::boolean THEN g.format END) ASC NULLS LAST,
@@ -264,7 +291,7 @@ WITH walk AS (
    GROUP BY f.format, f.name
 )
 SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, COALESCE(d.downloads, 0)::bigint AS downloads,
-       g.relevance
+       g.relevance, g.grade_key
   FROM page g
   LEFT JOIN dl d ON d.format = g.format AND d.name = g.name
  ORDER BY
@@ -274,6 +301,8 @@ SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_c
    (CASE WHEN sqlc.arg(sort)::text = 'updatedAt' AND sqlc.arg(descending)::boolean THEN g.updated_at END) DESC NULLS LAST,
    (CASE WHEN sqlc.arg(sort)::text = 'relevance' AND NOT sqlc.arg(descending)::boolean THEN g.relevance END) DESC NULLS LAST,
    (CASE WHEN sqlc.arg(sort)::text = 'relevance' AND sqlc.arg(descending)::boolean THEN g.relevance END) ASC NULLS LAST,
+   (CASE WHEN sqlc.arg(sort)::text = 'grade' AND NOT sqlc.arg(descending)::boolean THEN g.grade_key END) ASC NULLS LAST,
+   (CASE WHEN sqlc.arg(sort)::text = 'grade' AND sqlc.arg(descending)::boolean THEN g.grade_key END) DESC NULLS LAST,
    (CASE WHEN NOT sqlc.arg(descending)::boolean THEN g.name END) ASC NULLS LAST,
    (CASE WHEN sqlc.arg(descending)::boolean THEN g.name END) DESC NULLS LAST,
    (CASE WHEN NOT sqlc.arg(descending)::boolean THEN g.format END) ASC NULLS LAST,

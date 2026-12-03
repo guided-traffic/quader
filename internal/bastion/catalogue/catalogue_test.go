@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -122,6 +123,8 @@ func public(repos ...string) iface.CataloguePublic {
 type pkg struct {
 	id, name, repo string
 	versions       []string
+	// grade is the summary's vulnerabilityGrade; nil for none.
+	grade map[string]any
 }
 
 func vpath(id, v string, kind iface.CatalogueKind) string {
@@ -138,6 +141,9 @@ func (r *rig) publish(pkgs ...pkg) {
 			"id": p.id, "format": "npm", "name": p.name, "key": p.name, "description": "the " + p.name + " package",
 			"latestVersion": p.versions[len(p.versions)-1], "keywords": []string{"kw-" + p.name}, "repositories": []string{p.repo},
 			"createdAt": "2026-11-01T00:00:00Z", "updatedAt": "2026-11-0" + fmt.Sprint(len(items)+1) + "T00:00:00Z", "versionCount": len(p.versions),
+		}
+		if p.grade != nil {
+			summary["vulnerabilityGrade"] = p.grade
 		}
 		items = append(items, summary)
 		r.main.PutDocument(iface.CataloguePath{Kind: iface.CataloguePackage, Package: p.id}.String(), mustJSON(r.t, summary))
@@ -564,5 +570,45 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestR_UI_094_TheBastionSortsByGradeOverTheWholeIndex: the sort grade orders the public packages by the rank of the grade their summary
+// carries, across pages, the best first and with -grade the worst; a package without a grade comes last in both directions (Q-UI-373).
+func TestR_UI_094_TheBastionSortsByGradeOverTheWholeIndex(t *testing.T) {
+	r := newRig(t)
+	open := func(critical, high, low int) map[string]any {
+		return map[string]any{"critical": critical, "high": high, "medium": 0, "low": low, "none": 0, "unknown": 0}
+	}
+	r.publish(
+		pkg{id: "pkg_A1", name: "a-none", repo: "acme/npm-local", versions: []string{"1.0.0"}},
+		pkg{id: "pkg_B2", name: "b-e7", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "E", "open": open(7, 0, 0), "eosl": false}},
+		pkg{id: "pkg_C3", name: "c-a2", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "A", "open": open(0, 0, 2), "eosl": false}},
+		pkg{id: "pkg_D4", name: "d-e9", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "E", "open": open(9, 0, 0), "eosl": false}},
+	)
+	r.on(true, true)
+	r.tick()
+	names := func(sort string) []string {
+		var out []string
+		after := ""
+		for range 5 {
+			page, err := r.cat.Search(catalogue.Query{Sort: sort, Limit: 2, After: after})
+			if err != nil {
+				t.Fatalf("%s: %v", sort, err)
+			}
+			for _, e := range page.Items {
+				out = append(out, e.Name)
+			}
+			if after = page.Next; after == "" {
+				return out
+			}
+		}
+		return out
+	}
+	if got, want := names("-grade"), []string{"d-e9", "b-e7", "c-a2", "a-none"}; !slices.Equal(got, want) {
+		t.Errorf("-grade: %v, want %v", got, want)
+	}
+	if got, want := names("grade"), []string{"c-a2", "b-e7", "d-e9", "a-none"}; !slices.Equal(got, want) {
+		t.Errorf("grade: %v, want %v", got, want)
 	}
 }

@@ -13760,7 +13760,7 @@
         <note category="location">src/app/views/packages/package-detail-view.ts:274</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
         <note category="location">src/app/views/repositories/repository-item-versions.ts:251</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:241</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:222</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -25367,7 +25367,7 @@
     <unit id="repo.content.loading">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:101,103</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:72,73</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:68,69</note>
       </notes>
       <segment>
         <source>Loading the repository&apos;s content.</source>
@@ -72048,18 +72048,9 @@
         <target>Digest</target>
       </segment>
     </unit>
-    <unit id="repo.content.grade-sort-partial">
-      <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:159,162</note>
-      </notes>
-      <segment>
-        <source> Sorted by grade among the first <ph id="0" equiv="INTERPOLATION" disp="{{ list.items().length }}"/> entries; the list holds more. </source>
-        <target>Nach Bewertung sortiert unter den ersten <ph id="0" equiv="INTERPOLATION" disp="{{ list.items().length }}"/> Einträgen; die Liste enthält mehr.</target>
-      </segment>
-    </unit>
     <unit id="repo.content.col.latest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:234</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:215</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -72068,7 +72059,7 @@
     </unit>
     <unit id="repo.content.col.updated">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:239</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:220</note>
       </notes>
       <segment>
         <source>Updated</source>
@@ -72077,7 +72068,7 @@
     </unit>
     <unit id="repo.content.col.downloads">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:240</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:221</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -72086,7 +72077,7 @@
     </unit>
     <unit id="repo.content.open-versions">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:296</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:270</note>
       </notes>
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>

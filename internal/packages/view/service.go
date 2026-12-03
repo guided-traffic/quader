@@ -364,7 +364,8 @@ type Filter struct {
 	DependsOn string
 }
 
-// Order is the sort of the list: name, createdAt, updatedAt or relevance (the best match first, R-ANS-057).
+// Order is the sort of the list: name, createdAt, updatedAt, relevance (the best match first, R-ANS-057) or grade (the best grade of
+// R-VULN-038 first, -grade the worst; a package without a stored grade last in both directions, api-and-ui.md Q-UI-373).
 type Order struct {
 	Sort string
 	Desc bool
@@ -377,6 +378,8 @@ type After struct {
 	Name      string
 	Format    string
 	Relevance int64
+	// Grade is the grade key of the sort grade (Package.GradeKey).
+	Grade int64
 }
 
 // Key returns the sort-key values of a package in the order the statement compares
@@ -390,6 +393,8 @@ func (o Order) Key(p Package) []string {
 		return []string{p.UpdatedAt.UTC().Format(time.RFC3339Nano), p.Key, p.Format}
 	case "relevance":
 		return []string{strconv.FormatInt(p.Relevance, 10), p.Key, p.Format}
+	case "grade":
+		return []string{strconv.FormatInt(p.GradeKey, 10), p.Key, p.Format}
 	}
 	return []string{p.Key, p.Format}
 }
@@ -406,13 +411,16 @@ func (o Order) ParseAfter(key []string) (*After, error) {
 			return nil, errBadCursor
 		}
 		return &After{Time: t, Name: key[1], Format: key[2]}, nil
-	case "relevance":
+	case "relevance", "grade":
 		if len(key) != 3 {
 			return nil, errBadCursor
 		}
 		r, err := strconv.ParseInt(key[0], 10, 64)
 		if err != nil {
 			return nil, errBadCursor
+		}
+		if o.Sort == "grade" {
+			return &After{Grade: r, Name: key[1], Format: key[2]}, nil
 		}
 		return &After{Relevance: r, Name: key[1], Format: key[2]}, nil
 	}
@@ -500,7 +508,7 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 		HasTo: f.CreatedTo != nil, CreatedTo: stamp(f.CreatedTo),
 	}
 	if after != nil {
-		p.HasAfter, p.AfterName, p.AfterFormat, p.AfterRelevance = true, after.Name, after.Format, after.Relevance
+		p.HasAfter, p.AfterName, p.AfterFormat, p.AfterRelevance, p.AfterGrade = true, after.Name, after.Format, after.Relevance, after.Grade
 		p.AfterTime = stamp(&after.Time)
 	}
 	return s.packages(ctx, sc, p, withheld, f.HasRepositories, repos)
@@ -679,7 +687,7 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 		pkgs[i] = Package{
 			ID: ID(r.Format, r.Name), Format: r.Format, Name: r.DisplayName, Key: r.Name,
 			CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
-			VersionCount: r.VersionCount, DownloadCount: r.Downloads, Relevance: r.Relevance,
+			VersionCount: r.VersionCount, DownloadCount: r.Downloads, Relevance: r.Relevance, GradeKey: r.GradeKey,
 		}
 		keys[i] = r.Format + "\x1f" + r.Name
 	}

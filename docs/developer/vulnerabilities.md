@@ -181,6 +181,39 @@ image's end of life and OS); `TestR_VULN_020_R_VULN_039_PackageViews` in `test/i
 covered and a not-covered repository); `TestR_VULN_038_AnImageAtTheEndOfLifeOfItsOSGradesCAtBest` and the grade D of
 `TestR_VULN_034_*` in `test/integration/vulnimage`; the UI's `grade-words.spec.ts` and `grade-components.spec.ts`.
 
+### The stored grade and the sort by grade (Q-UI-373)
+
+The package list sorts by grade on the server over the whole list. A grade is computed per request, so the sort reads a stored one:
+each package row keeps the rank of its newest version's grade in its repository, and the version it is of (migration 00194).
+
+```mermaid
+flowchart LR
+  W["write of a finding, an image scan,<br/>a version (statement triggers)"] --> D[("package_grade_due<br/>(repository, name)")]
+  I["vuln-evaluate after an import,<br/>vuln-rescan"] -->|"every package of the<br/>scanned formats"| D
+  K["commit, removal, finding write<br/>(gradeWaker, at most every 5 s)"] -->|wake| J["vuln-grade"]
+  D --> J
+  J -->|"NewestOf + eachGrade,<br/>500 pairs a round"| P[("packages.grade_rank,<br/>grade_version")]
+  P --> L["GET /packages?sort=-grade"]
+```
+
+| Where | What |
+|---|---|
+| [00194_package_grades.sql](../../internal/meta/postgres/migrations/00194_package_grades.sql) | `packages.grade_rank`, `grade_version`; `package_grade_due` (no unique key: a writer never waits for another); the statement triggers of `vuln_finding` (status, severity), `vuln_image_scan` (state, `os_eosl`) and `package_versions` |
+| [stored.go](../../internal/vuln/report/stored.go) | `RunGrades`, the job: reads the pairs in id order, the newest version of each row (`view.NewestOf` over `view.SystemScope`), its grade in its repository (`eachGrade`, the core `grades` folds), and writes rank and version and deletes the pairs in one transaction (`store.StoreGrades`); with the scanning off it stores no grade |
+| [wire_vuln_grades.go](../../internal/app/wire_vuln_grades.go) | `gradeWaker` (after the commit, at most once per replica every 5 s), `gradeHooks` (commit and removal), `gradesFollow` (the evaluation's and the triage's writes of findings), the kind `vuln-grade` (queue `default`, coalesce; wakes itself while pairs are left), `markDue` after every `vuln-evaluate` and `vuln-rescan` |
+| `queries/package_view.sql` | `PackageViewList` with `sort=grade`: `grade_key` is the worst stored rank of a holder whose `grade_version` is the package's latest visible version, else the key that sorts it last in the order's direction; the cursor carries it |
+| [catalogue/grade.go](../../internal/bastion/catalogue/grade.go) | The Bastion's copy of `Rank` over the summary's `vulnerabilityGrade`; `TestR_UI_094_TheBastionRanksAGradeAsTheMainInstallation` holds the two equal |
+
+A version the caller may not read never orders a row: its rank counts only where its version is the latest one the caller sees. A row
+whose newest version changed sorts last until the job ran, seconds later. Measured once on 2026-12-03 on the integration stack with
+100,000 npm packages of one version each, 1,000 of them with findings, a page of 50: `sort=name` 0.05 s, `updatedAt` 0.20 s, `grade` and
+`-grade` 0.34 s; the job graded the 101,000 pairs in 9 to 66 s on the first run (every row written, the machine shared with other
+builds) and in 4.1 to 4.9 s when every package was due again and nothing changed; marking every package due took 0.15 s.
+
+Tests: `TestR_UI_094_SortingByGradeCoversTheWholeList` in `test/integration/vulnapi` (1,004 packages, the worst past the first 1,000 by
+name, across pages; a narrowed reader; a package not graded yet; a finding of an import moves its package after `vuln-evaluate` ran);
+`TestR_UI_094_TheBastionSortsByGradeOverTheWholeIndex` in `internal/bastion/catalogue`.
+
 ### Configuration, coordination, audit, metrics, errors
 
 | Where | What |

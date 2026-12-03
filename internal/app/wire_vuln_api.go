@@ -54,7 +54,7 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 	}
 	tri, err := triage.New(triage.Options{
 		Store: st, Repositories: repo.reader, Recorder: in.rec, Enabled: cfg.Enabled, Enforcement: enforcement,
-		FindingsChanged: findingsChanged(in.signals),
+		FindingsChanged: gradesFollow(findingsChanged(in.signals), vz.grades),
 	})
 	if err != nil {
 		return vulnAPIArea{}, fmt.Errorf("%s: the triage: %w", AreaVulnAPI, err)

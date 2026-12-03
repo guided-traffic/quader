@@ -364,7 +364,7 @@ func TestR_API_029_LatestOfAPackageWithoutARankedVersionIsItsNewest(t *testing.T
 
 func TestR_API_029_CursorKeysFollowTheSort(t *testing.T) {
 	at := time.Date(2026, 10, 20, 9, 12, 44, 512000000, time.UTC)
-	p := Package{Name: "@Team-A/UI", Key: "@team-a/ui", Format: "npm", CreatedAt: at, UpdatedAt: at.Add(time.Hour)}
+	p := Package{Name: "@Team-A/UI", Key: "@team-a/ui", Format: "npm", CreatedAt: at, UpdatedAt: at.Add(time.Hour), GradeKey: 60000003}
 	for _, tc := range []struct {
 		order Order
 		want  []string
@@ -373,6 +373,7 @@ func TestR_API_029_CursorKeysFollowTheSort(t *testing.T) {
 		{Order{Sort: "name", Desc: true}, []string{"@team-a/ui", "npm"}},
 		{Order{Sort: "createdAt"}, []string{"2026-10-20T09:12:44.512Z", "@team-a/ui", "npm"}},
 		{Order{Sort: "updatedAt", Desc: true}, []string{"2026-10-20T10:12:44.512Z", "@team-a/ui", "npm"}},
+		{Order{Sort: "grade", Desc: true}, []string{"60000003", "@team-a/ui", "npm"}},
 	} {
 		key := tc.order.Key(p)
 		if !slices.Equal(key, tc.want) {
@@ -382,7 +383,10 @@ func TestR_API_029_CursorKeysFollowTheSort(t *testing.T) {
 		if err != nil || after.Name != "@team-a/ui" || after.Format != "npm" {
 			t.Errorf("%v: %+v %v", tc.order, after, err)
 		}
-		if tc.order.Sort != "name" && !after.Time.Equal(map[string]time.Time{"createdAt": p.CreatedAt, "updatedAt": p.UpdatedAt}[tc.order.Sort]) {
+		if tc.order.Sort == "grade" && after.Grade != p.GradeKey {
+			t.Errorf("%v: grade key %d", tc.order, after.Grade)
+		}
+		if tc.order.Sort != "name" && tc.order.Sort != "grade" && !after.Time.Equal(map[string]time.Time{"createdAt": p.CreatedAt, "updatedAt": p.UpdatedAt}[tc.order.Sort]) {
 			t.Errorf("%v: time %v", tc.order, after.Time)
 		}
 	}
@@ -393,6 +397,9 @@ func TestR_API_029_CursorKeysFollowTheSort(t *testing.T) {
 	}
 	if _, err := (Order{Sort: "name"}).ParseAfter([]string{"a", "b", "c"}); !IsBadCursor(err) {
 		t.Error("name accepts three values")
+	}
+	if _, err := (Order{Sort: "grade"}).ParseAfter([]string{"E", "n", "f"}); !IsBadCursor(err) {
+		t.Error("grade accepts a key that is no number")
 	}
 }
 
@@ -540,6 +547,7 @@ func TestR_API_029_TheListReadsItsPageFirstOnlyInTheOrderOfTheName(t *testing.T)
 		{"the creation", plain, Order{Sort: "createdAt"}, false},
 		{"the update", plain, Order{Sort: "updatedAt", Desc: true}, false},
 		{"the relevance", plain, Order{Sort: "relevance"}, false},
+		{"the grade", plain, Order{Sort: "grade", Desc: true}, false},
 		{"a text", Filter{Q: "ui"}, Order{Sort: "name"}, false},
 		{"a keyword", Filter{Keyword: "ui"}, Order{Sort: "name"}, false},
 		{"a name prefix", Filter{NamePrefix: "@acme/"}, Order{Sort: "name"}, false},

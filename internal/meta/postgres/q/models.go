@@ -1348,17 +1348,19 @@ type OciTombstone struct {
 }
 
 type Package struct {
-	ID          int64
-	RepoID      int64
-	Name        string
-	DisplayName string
-	Attributes  json.RawMessage
-	RevSeq      int64
-	CreatedAt   pgtype.Timestamptz
-	NameFold    pgtype.Text
-	DisplayFold pgtype.Text
-	SearchWords pgtype.Text
-	NameWords   interface{}
+	ID           int64
+	RepoID       int64
+	Name         string
+	DisplayName  string
+	Attributes   json.RawMessage
+	RevSeq       int64
+	CreatedAt    pgtype.Timestamptz
+	NameFold     pgtype.Text
+	DisplayFold  pgtype.Text
+	SearchWords  pgtype.Text
+	NameWords    interface{}
+	GradeRank    pgtype.Int8
+	GradeVersion pgtype.Text
 }
 
 type PackageDependency struct {
@@ -1373,6 +1375,12 @@ type PackageDependency struct {
 type PackageDependencyRead struct {
 	VersionID int64
 	Reader    int32
+}
+
+type PackageGradeDue struct {
+	ID     int64
+	RepoID int64
+	Name   string
 }
 
 type PackageOwner struct {

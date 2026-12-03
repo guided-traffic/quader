@@ -63,6 +63,8 @@ type vulnArea struct {
 	scannerClient *imagescan.Client
 	// wakeImages enqueues the scan of images in a commit's transaction; nil where no job queue is wired.
 	wakeImages func(ctx context.Context, tx meta.Tx) error
+	// grades wakes the job that stores the packages' grades (vuln-grade, Q-UI-373); nil where no job queue is wired.
+	grades *gradeWaker
 	// enforcer applies the download policy: the policy of a repository for the item lookup, the verdict, the remote miss gate
 	// and the refusal. Nil is a replica without the area.
 	enforcer *enforce.Enforcer
@@ -112,6 +114,9 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 		out.states = o.States
 	}
 
+	// The waker of the stored grades: the evaluation's and the triage's writes of findings and the storage hooks wake vuln-grade.
+	out.grades = newGradeWaker(in.db, in.queue, a.log.With("component", "vuln-grade"), gradedFormats(), vcfg.Enabled)
+
 	if err := a.wireVulnEvaluation(ctx, in, repo, vir, &out); err != nil {
 		return vulnArea{}, err
 	}
@@ -160,6 +165,9 @@ func (v vulnArea) countAudit(format, mode, outcome string) {
 // it is wired (R-VULN-011: the version of a committed item is evaluated in the commit's transaction after the format's
 // OnCommit linked the item to it, and a removal resolves the version's findings in the removing transaction).
 func (v vulnArea) hooks(inner items.Hooks) items.Hooks {
+	if v.grades != nil {
+		inner = &gradeHooks{inner: inner, w: v.grades}
+	}
 	if v.wakeImages != nil {
 		inner = imagescan.Hooks(inner, v.wakeImages)
 	}
@@ -186,4 +194,5 @@ func (a *App) registerVulnJobs(r *jobs.Registry) {
 	a.registerVulnSyncJobs(r)
 	a.registerVulnEvaluationJobs(r)
 	a.registerVulnImageJobs(r)
+	a.registerVulnGradeJob(r)
 }

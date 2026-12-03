@@ -4859,6 +4859,8 @@ entry of an image once, with the checks of the listing rules per entry, to count
 under `EXPLAIN ANALYZE` the statement took 0.49 s, 0.27 s of it reading the 100,001 entries, 0.18 s sorting them for the count (an
 external merge of 6.5 MB) and 0.2 ms the downloads. Live today; real for a mirror of a registry with many tags. The remedy is a count kept by the commit and the
 fill ([api-and-ui.md](../api-and-ui.md#h-1683--the-version-list-of-a-package-several-repositories-hold-in-the-order-of-publication-reads-every-version-and-the-package-list-counts-every-version) H-1683); it is not built.
+**Kept** (the development agent, 2026-12-03): 0.41 s for a list with 100,000 tags of one image is paid by that list alone, while a kept count
+would have to follow every rule of what a caller may see (H-1683), the listing rules of a remote's tags that change with a download included.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 

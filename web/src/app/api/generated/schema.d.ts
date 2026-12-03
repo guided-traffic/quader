@@ -4182,7 +4182,10 @@ export interface paths {
          *     the creation time of the first visible version. `sort` takes one field, a leading `-` sorts
          *     descending; the default is `name`. `relevance` puts the best match of `q` first: a name equal to it, then one that starts
          *     with it, then one that holds it, each ahead of a match in the description, and within that the format's rank (Q-ANS-121);
-         *     without `q` it is the order of the name. An anonymous caller sees what a `public` level admits.
+         *     without `q` it is the order of the name. `grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole
+         *     list: the grade each package's newest version has in its repository, stored by the job `vuln-grade` (Q-UI-373), the worst of the
+         *     repositories that hold the entry's `latestVersion`; a package without one comes last in both directions. An anonymous caller
+         *     sees what a `public` level admits.
          *     The filter runs in SQL. A sort field or filter this document does not list answers
          *     `400 malformed_request`. `deprecated=true` keeps the packages whose latest visible version is deprecated, and each entry
          *     carries the deprecation of its latest version (R-API-085). `include=vulnerabilities` adds `vulnerabilityGrade` to each entry, for
@@ -31208,7 +31211,7 @@ export interface operations {
                 createdFrom?: string;
                 /** @description Exclusive upper bound of the creation time of the first visible version. */
                 createdTo?: string;
-                sort?: "name" | "-name" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt" | "relevance" | "-relevance";
+                sort?: "name" | "-name" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt" | "relevance" | "-relevance" | "grade" | "-grade";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

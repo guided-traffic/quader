@@ -28,6 +28,10 @@ const (
 	KindSyncTrivyDB = "vuln-sync-trivy-db"
 	// KindFindingsRetention deletes resolved findings past their retention (work package B): queue maintenance.
 	KindFindingsRetention = "vuln-findings-retention"
+	// KindGrade stores the grade of each package's newest version for the list's sort by grade (api-and-ui.md Q-UI-373): queue default,
+	// dedup key DedupGrade, coalesce (the work is read from package_grade_due). A write of a finding, an image scan or a version wakes it,
+	// and every package of the scanned formats is due after each advisory import.
+	KindGrade = "vuln-grade"
 )
 
 // The queues of the kinds.
@@ -42,6 +46,7 @@ const (
 	DedupSyncOSV   = "vuln-sync-osv"
 	DedupEvaluate  = "vuln-evaluate"
 	DedupImageScan = "vuln-image-scan"
+	DedupGrade     = "vuln-grade"
 )
 
 // RescanKey is the dedup key of the rescan of one repository, "vuln-rescan:<repository id>" (R-VULN-011).

@@ -25,6 +25,12 @@ type PackageKey struct {
 	Name   string
 }
 
+// SystemScope is the scope of no caller: every physical repository of the topology read whole. The job that stores the grade of each
+// package's newest version (vuln-grade, api-and-ui.md Q-UI-373) reads through it; no answer to a caller is built on it.
+func SystemScope(topo Topology) Scope {
+	return Scope{topo: topo, whole: topo.Physical(), virtualReadable: map[int64]bool{}}
+}
+
 // NewestOf returns, for each package row asked that a physical repository of the scope holds, the version the package's page opens on
 // (R-UI-218): the highest visible release by the format's order, else the highest pre-release, else the newest version the format does
 // not rank (latestOf). Two statements whatever the number of rows: the withheld versions and the candidates

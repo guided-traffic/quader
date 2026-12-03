@@ -29,7 +29,9 @@ type Entry struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	Deprecated   bool
-	Summary      json.RawMessage
+	// GradeRank is the rank of the newest version's grade the summary carries (GradeRank), 0 for none: the sort grade's key.
+	GradeRank int64
+	Summary   json.RawMessage
 }
 
 // index is the catalogue's index of packages, built from its documents index/<n>.
@@ -204,6 +206,7 @@ func parsePage(raw []byte) ([]*Entry, error) {
 			CreatedAt     time.Time       `json:"createdAt"`
 			UpdatedAt     time.Time       `json:"updatedAt"`
 			Deprecation   json.RawMessage `json:"deprecation"`
+			Grade         json.RawMessage `json:"vulnerabilityGrade"`
 		}
 		if json.Unmarshal(item, &s) != nil || s.ID == "" {
 			continue
@@ -211,7 +214,7 @@ func parsePage(raw []byte) ([]*Entry, error) {
 		e := &Entry{
 			ID: s.ID, Format: s.Format, Name: s.Name, Key: s.Key, LatestVersion: s.LatestVersion, Keywords: s.Keywords,
 			Repositories: s.Repositories, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Summary: bytes.Clone(item),
-			Deprecated: len(s.Deprecation) > 0 && string(s.Deprecation) != "null",
+			Deprecated: len(s.Deprecation) > 0 && string(s.Deprecation) != "null", GradeRank: GradeRank(s.Grade),
 		}
 		if s.Description != nil {
 			e.Description = *s.Description

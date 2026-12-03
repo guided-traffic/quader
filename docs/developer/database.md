@@ -746,6 +746,14 @@ with a cascading key to `items`, `repo_id` without a key, `suite`, `component`) 
 remote cached, so a virtual repository created after the upstream dropped it lists it. No key to `repositories`: the rows go with their
 items, also in the purge of a retired repository and the restore without remote caches. Export class `data`. Expand phase only.
 
+**00194_package_grades** ([api-and-ui.md](../spec/api-and-ui.md) Q-UI-373): `packages.grade_rank` and `grade_version`, the stored grade of
+a package's newest version, and `package_grade_due` (`id` identity, `repo_id` without a key, `name`; no unique key, so an append never
+waits), the work of `vuln-grade` ([vulnerabilities.md](vulnerabilities.md#the-stored-grade-and-the-sort-by-grade-q-ui-373)). Statement
+triggers with transition tables on `vuln_finding`, `vuln_image_scan` and `package_versions` append the pairs a write touches; the migration
+appends every package once. `PackageGradeDue`, `DeletePackageGradeDue`, `SetPackageGrades` (rows locked in id order),
+`MarkPackageGradesDue` and `PackageGradeDueLeft` in [package_grades.sql](../../internal/meta/postgres/queries/package_grades.sql). Export
+class `transient` ([tables_vuln.go](../../internal/meta/postgres/tables_vuln.go)). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image
