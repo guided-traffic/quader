@@ -37,7 +37,11 @@ type Verifier struct {
 	NewRunID                   func() string
 	// Concurrency is the number of pool objects checked at once; the default is [DefaultConcurrency].
 	Concurrency int
-	Log         *slog.Logger
+	// Marks records every pool object with a finding under Location, the target's config.BackupTarget.Location, so that the next
+	// create run of the target copies its blob again (R-BAK-032 item 8); nil records none. A failure to record is logged.
+	Marks    backup.PoolMarker
+	Location string
+	Log      *slog.Logger
 }
 
 var _ backup.Verifier = (*Verifier)(nil)
@@ -68,7 +72,9 @@ func (v *Verifier) Verify(ctx context.Context, opts backup.VerifyOptions) (*back
 			defer h.Stop()
 		}
 	}
-	rep, err := v.verify(hctx, opts, h)
+	var marks []backup.PoolMark
+	rep, err := v.verify(hctx, opts, h, &marks)
+	v.mark(ctx, run.ID, marks, log)
 	if h != nil {
 		h.Stop()
 		v.finish(ctx, hctx, run.ID, rep, err, log)
@@ -107,13 +113,27 @@ func (v *Verifier) finish(ctx, hctx context.Context, id string, rep *backup.Veri
 	}
 }
 
+// mark records the pool objects with findings (R-BAK-032 item 8), also those of a run that ended early: what it found holds.
+func (v *Verifier) mark(ctx context.Context, runID string, marks []backup.PoolMark, log *slog.Logger) {
+	if v.Marks == nil || len(marks) == 0 {
+		return
+	}
+	mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if err := v.Marks.MarkPool(mctx, v.Location, runID, marks); err != nil {
+		log.Warn("the damaged pool objects are not marked, so the next backup inherits them", "objects", len(marks), "err", err)
+		return
+	}
+	log.Info("damaged pool objects marked: the next backup copies their blobs again", "objects", len(marks))
+}
+
 func (v *Verifier) tick(h *backup.Handle) {
 	if h != nil {
 		h.Tick()
 	}
 }
 
-func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *backup.Handle) (*backup.VerifyReport, error) {
+func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *backup.Handle, marks *[]backup.PoolMark) (*backup.VerifyReport, error) {
 	rep := &backup.VerifyReport{Verified: []format.ID{}, Findings: []backup.Finding{}}
 	ids, err := v.selectBackups(ctx, opts, h)
 	if err != nil {
@@ -143,7 +163,7 @@ func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *bac
 	}
 	keys := &backupKeys{v: v, ring: opts.KeyRing, ids: opts.Identities, read: map[format.ID]backup.SealedKeys{}, opened: map[format.ID]*backup.OpenedKeys{}}
 	defer keys.close()
-	pool, err := v.checkPool(ctx, usable, opts, h, keys)
+	pool, err := v.checkPool(ctx, usable, opts, h, keys, marks)
 	rep.Findings = append(rep.Findings, pool...)
 	rep.NotAuthenticated = keys.unauthenticated.Load()
 	return rep, err
@@ -330,8 +350,11 @@ type poolItem struct {
 
 // checkPool merges the blob lists of the given backups in digest order and checks every distinct digest once: HeadObject for
 // the object and its size, and with Deep a download that recomputes the SHA-256. A finding is reported for every backup that
-// lists the digest, minus the backups that list it as damaged.
-func (v *Verifier) checkPool(ctx context.Context, manifests []*format.Manifest, opts backup.VerifyOptions, h *backup.Handle, keys *backupKeys) ([]backup.Finding, error) {
+// lists the digest, minus the backups that list it as damaged. Every pool object with a finding is added to marks once (R-BAK-032
+// item 8).
+func (v *Verifier) checkPool(ctx context.Context, manifests []*format.Manifest, opts backup.VerifyOptions, h *backup.Handle, keys *backupKeys,
+	marks *[]backup.PoolMark,
+) ([]backup.Finding, error) {
 	var findings []backup.Finding
 	keys.manifests = map[format.ID]*format.Manifest{}
 	for _, m := range manifests {
@@ -392,6 +415,9 @@ func (v *Verifier) checkPool(ctx context.Context, manifests []*format.Manifest, 
 				fs, err := v.checkObject(wctx, it, opts.Deep, lim, keys)
 				mu.Lock()
 				findings = append(findings, fs...)
+				if len(fs) > 0 {
+					*marks = append(*marks, backup.PoolMark{Digest: it.entry.Digest, Pool: it.entry.PoolOf(), Kind: fs[0].Kind, Detail: fs[0].Detail})
+				}
 				if err != nil && firstErr == nil {
 					firstErr = err
 					cancel(err)

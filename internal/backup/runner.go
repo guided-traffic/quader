@@ -208,6 +208,9 @@ type Result struct {
 	// Repooled counts the blobs the run copied into the pool again because the pool object they inherited is wrapped under a storage
 	// key of a connection that drains or is gone, while a connection that stays holds them (R-BAK-032).
 	Repooled int64 `json:"repooled,omitempty"`
+	// Repaired counts the blobs the run copied into the pool again because verify marked the pool object they inherited damaged, or a
+	// read or the scrub found the copy it may have been taken from corrupt (R-BAK-032 item 8). Those no copy gave are named in Warnings.
+	Repaired int64 `json:"repaired,omitempty"`
 
 	UnregisteredTables []string `json:"unregisteredTables,omitempty"`
 	Warnings           []string `json:"warnings,omitempty"`

@@ -256,6 +256,8 @@ func TestBackupRoleGrants(t *testing.T) {
 			{"backup_run", "INSERT", true},
 			{"backup_run", "UPDATE", true},
 			{"backup_blob_pin", "DELETE", true},
+			{"backup_pool_damage", "INSERT", true},
+			{"backup_pool_damage", "DELETE", true},
 			{"items", "DELETE", false},
 			{"items", "INSERT", false},
 			{"blobs", "UPDATE", false},

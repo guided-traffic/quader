@@ -346,3 +346,40 @@ func TestR_BAK_019_ThrottleSpacesTheDownloads(t *testing.T) {
 		t.Fatal("a cancelled wait must fail")
 	}
 }
+
+// recMarks records the marks of a verification (R-BAK-032 item 8).
+type recMarks struct {
+	location, runID string
+	marks           []backup.PoolMark
+}
+
+func (r *recMarks) MarkPool(_ context.Context, location, runID string, marks []backup.PoolMark) error {
+	r.location, r.runID, r.marks = location, runID, append(r.marks, marks...)
+	return nil
+}
+
+func TestR_BAK_032_EveryPoolObjectWithAFindingIsMarkedOnceForTheNextBackup(t *testing.T) {
+	e := newEnv(t)
+	marks := &recMarks{}
+	e.v.Marks, e.v.Location = marks, "https://s3.example/backups/quader"
+	e.v.Runs, e.v.NewRunID = &runstoretest.Mem{}, func() string { return "00000000-0000-7000-8000-000000000003" }
+	e.v.Timing = backup.Timing{Lease: time.Minute, Heartbeat: time.Second, Stall: time.Hour, Finalize: time.Second}
+	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"abcd", "kept", "gone"}})
+	e.put(t, fixture.Spec{ID: fixture.ID(2), Blobs: []string{"abcd", "kept", "gone"}})
+	e.mem.Set(e.l.Pool(fixture.Digest("abcd")), []byte("abce"))
+	e.mem.Remove(e.l.Pool(fixture.Digest("gone")))
+	if _, err := e.verify(backup.VerifyOptions{All: true, Deep: true}); backup.ExitCode(err) != backup.ExitFindings {
+		t.Fatal(err)
+	}
+	got := map[string]backup.FindingKind{}
+	for _, m := range marks.marks {
+		if m.Pool != format.PoolPlain {
+			t.Fatalf("mark %+v", m)
+		}
+		got[m.Digest.Hex()] = m.Kind
+	}
+	if len(marks.marks) != 2 || got[fixture.Digest("abcd").Hex()] != backup.FindingDigestMismatch || got[fixture.Digest("gone").Hex()] != backup.FindingMissing ||
+		marks.location != e.v.Location || marks.runID != "00000000-0000-7000-8000-000000000003" {
+		t.Fatalf("marks %+v at %q by %q", marks.marks, marks.location, marks.runID)
+	}
+}

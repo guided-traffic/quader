@@ -150,11 +150,13 @@ func (f *PGFacts) Pins(ctx context.Context, runID string, after format.Digest, l
 	return out, err
 }
 
-// requiredWrites are the privileges the run needs besides SELECT (R-BAK-015): its own record, and the audit trail.
+// requiredWrites are the privileges the run needs besides SELECT (R-BAK-015): its own record, the marks of damaged pool objects
+// (R-BAK-032 item 8), and the audit trail.
 func requiredWrites() []string {
 	return []string{
 		"backup_run:INSERT", "backup_run:UPDATE", "backup_run:DELETE",
 		"backup_blob_pin:INSERT", "backup_blob_pin:UPDATE", "backup_blob_pin:DELETE",
+		"backup_pool_damage:INSERT", "backup_pool_damage:UPDATE", "backup_pool_damage:DELETE",
 	}
 }
 

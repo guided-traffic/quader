@@ -25,9 +25,24 @@ type copyStats struct {
 	damaged []format.DamagedBlob
 	// repooled counts the re-pooled entries copied under a key of a connection that stays (R-BAK-032).
 	repooled int64
+	// repaired counts the entries copied again because their pool object was marked damaged; unrepaired names those no copy gave,
+	// and rewritten are the marks of the pool objects the run wrote again under their own names (R-BAK-032 item 8).
+	repaired   int64
+	unrepaired []string
+	rewritten  []backup.PoolMark
 	// sourceFailures counts, per connection, the copies that could not be taken (R-BAK-030).
 	sourceFailures map[string]int64
 }
+
+// pinKind is why a digest is pinned: new in the run's referenced set, re-pooled from a departing key's object (R-BAK-032 item 3),
+// or copied again because its pool object is marked damaged (item 8).
+type pinKind uint8
+
+const (
+	pinNew pinKind = iota
+	pinRepool
+	pinRepair
+)
 
 // errSourceMissing, errSourceSize and errSourceCorrupt are the ways a copy is damaged (R-BAK-006 "Source damage", R-BAK-030):
 // not there, of another size than its stored size, and of the right size with other content (or, on an encrypted connection,
@@ -196,14 +211,22 @@ func (c *copier) decided(f func(*copyStats)) {
 	})
 }
 
-// confirm records the pool object of a confirmed copy (R-BAK-032); a re-pooled entry counts as repooled.
-func (c *copier) confirm(e format.BlobEntry, pool string, repool bool) {
+// confirm records the pool object of a confirmed copy (R-BAK-032); a re-pooled entry counts as repooled, a marked one as repaired.
+// written says that the run wrote the object itself: a mark of its name ends with this backup's manifest (item 8).
+func (c *copier) confirm(e format.BlobEntry, pool string, kind pinKind, written bool) {
+	m, marked := c.r.marked[format.BlobEntry{Digest: e.Digest, Pool: pool}.PoolName()]
 	c.decided(func(s *copyStats) {
 		c.done = append(c.done, format.BlobEntry{Digest: e.Digest, Size: e.Size, Pool: pool})
 		s.copied++
 		s.bytes += e.Size
-		if repool {
+		switch kind {
+		case pinRepool:
 			s.repooled++
+		case pinRepair:
+			s.repaired++
+		}
+		if written && marked {
+			s.rewritten = append(s.rewritten, m)
 		}
 	})
 }
@@ -213,10 +236,18 @@ func (c *copier) confirm(e format.BlobEntry, pool string, repool bool) {
 // connection) or its connection does not answer; only when no copy succeeded is the blob damaged in the source (R-BAK-006), or, when a
 // connection did not answer, the run ends temporarily (Q-BAK-71). A re-pooled entry takes only the copies of connections that stay
 // whose pool object is another than the one it inherits, and keeps the inherited one when none of them can be read: the pool still
-// holds it, so it is neither damaged nor a reason to end the run (R-BAK-032 item 3).
+// holds it, so it is neither damaged nor a reason to end the run (R-BAK-032 item 3). An entry whose pool object is marked damaged is
+// copied by repairOne (item 8).
 func (c *copier) one(ctx context.Context, w copyWork) error {
 	r, e := c.r, w.e
+	if m, ok := r.repair[e.Digest]; ok {
+		return c.repairOne(ctx, w, m)
+	}
 	repool := e.Pool != ""
+	kind := pinNew
+	if repool {
+		kind = pinRepool
+	}
 	cands := c.order(w.copies)
 	if repool {
 		cands = slices.DeleteFunc(cands, func(cp backup.SourceCopy) bool {
@@ -229,16 +260,16 @@ func (c *copier) one(ctx context.Context, w copyWork) error {
 			return err
 		}
 		if ok {
-			c.confirm(e, pool, repool)
+			c.confirm(e, pool, kind, false)
 			return nil
 		}
 	}
 	status := "missing"
 	var unavailable error
 	for _, cp := range cands {
-		pool, mode, err := c.fromCopy(ctx, e, cp)
+		pool, mode, err := c.fromCopy(ctx, e, cp, "")
 		if err == nil {
-			return c.confirmPool(ctx, e, cp, pool, mode, repool)
+			return c.confirmPool(ctx, e, cp, pool, mode, kind)
 		}
 		reason, next := failureReason(err)
 		if !next {
@@ -268,7 +299,7 @@ func (c *copier) one(ctx context.Context, w copyWork) error {
 
 // existing looks for a pool object an earlier attempt of this backup wrote for one of the candidate copies (backup.copy.check_existing):
 // the plain object of the blob's size, or an encrypted one of the copy's storage key with the copy's stored size and a record of that
-// key.
+// key. An object verify marked damaged is never found (R-BAK-032 item 8).
 func (c *copier) existing(ctx context.Context, e format.BlobEntry, cands []backup.SourceCopy) (string, bool, error) {
 	for _, cp := range cands {
 		pool := format.PoolPlain
@@ -278,6 +309,9 @@ func (c *copier) existing(ctx context.Context, e format.BlobEntry, cands []backu
 				continue
 			}
 			pool, want = cp.StorageKeyID, cp.StoredSize
+		}
+		if _, marked := c.r.marked[format.BlobEntry{Digest: e.Digest, Pool: pool}.PoolName()]; marked {
+			continue
 		}
 		o, err := c.r.d.Target.Head(ctx, c.r.layout.PoolObject(format.BlobEntry{Digest: e.Digest, Pool: pool}))
 		switch {
@@ -368,8 +402,9 @@ func recordOf(md map[string]string) string {
 }
 
 // fromCopy writes the pool object from one copy: its size first and, on an encrypted connection, its record, which names the pool
-// object (R-BAK-032); then server-side where the target can, otherwise through the pod. It returns the pool the object names.
-func (c *copier) fromCopy(ctx context.Context, e format.BlobEntry, cp backup.SourceCopy) (string, target.CopyMode, error) {
+// object (R-BAK-032); then server-side where the target can, otherwise through the pod. It returns the pool the object names. A copy
+// whose record wraps the data key avoid is the write a damaged pool object was taken from, and is not copied (errSameWrite).
+func (c *copier) fromCopy(ctx context.Context, e format.BlobEntry, cp backup.SourceCopy, avoid string) (string, target.CopyMode, error) {
 	obj, err := c.r.d.Source.Stat(ctx, cp)
 	if err != nil {
 		return "", "", err
@@ -382,6 +417,9 @@ func (c *copier) fromCopy(ctx context.Context, e format.BlobEntry, cp backup.Sou
 		if pool = recordOf(obj.Metadata); !format.ValidPoolKey(pool) {
 			return "", "", fmt.Errorf("%w: the object on an encrypted connection carries no record of the stored format", errSourceCorrupt)
 		}
+		if avoid != "" && obj.Metadata[blobcrypt.MetaWrap] == avoid {
+			return "", "", errSameWrite
+		}
 	}
 	mode, err := c.transfer(ctx, e, cp, format.BlobEntry{Digest: e.Digest, Pool: pool}, obj)
 	return pool, mode, err
@@ -390,7 +428,7 @@ func (c *copier) fromCopy(ctx context.Context, e format.BlobEntry, cp backup.Sou
 // confirmPool checks the pool object a copy wrote and counts it (R-BAK-006 "Confirmation"): the blob's size for a plain one; for an
 // encrypted one the copy's stored size and a record of the storage key its name carries, since the pod cannot hash ciphertext
 // against the digest (R-BAK-031).
-func (c *copier) confirmPool(ctx context.Context, e format.BlobEntry, cp backup.SourceCopy, pool string, mode target.CopyMode, repool bool) error {
+func (c *copier) confirmPool(ctx context.Context, e format.BlobEntry, cp backup.SourceCopy, pool string, mode target.CopyMode, kind pinKind) error {
 	r := c.r
 	key := r.layout.PoolObject(format.BlobEntry{Digest: e.Digest, Pool: pool})
 	o, err := r.d.Target.Head(ctx, key)
@@ -410,7 +448,7 @@ func (c *copier) confirmPool(ctx context.Context, e format.BlobEntry, cp backup.
 		return fmt.Errorf("%w: the pool object %s reports the checksum %s", backup.ErrPoolDamaged, e.Digest.Hex(), o.SHA256)
 	}
 	r.d.Metrics.Copied(string(mode), want)
-	c.confirm(e, pool, repool)
+	c.confirm(e, pool, kind, true)
 	return nil
 }
 

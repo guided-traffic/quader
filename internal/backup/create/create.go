@@ -76,6 +76,9 @@ type Deps struct {
 	Source    backup.BlobSource
 	BlobState backup.BlobStateReader
 	Target    target.Store
+	// Damage reads the marks of the target's damaged pool objects and the copies found corrupt, and ends a mark (R-BAK-032 item 8);
+	// nil inherits every pool object as listed.
+	Damage backup.PoolDamage
 	// Prune is the pruning phase; nil skips it.
 	Prune   backup.PruneStage
 	Events  Events

@@ -340,6 +340,16 @@ type BackupBlobPin struct {
 	Pool   pgtype.Text
 }
 
+type BackupPoolDamage struct {
+	Location string
+	Sha256   []byte
+	Pool     string
+	Kind     string
+	Detail   string
+	RunID    pgtype.UUID
+	FoundAt  pgtype.Timestamptz
+}
+
 type BackupRun struct {
 	ID             pgtype.UUID
 	Operation      string

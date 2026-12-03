@@ -41,6 +41,7 @@ internal/backup/
   runstoretest/           in-memory `RunStore` for the tests of the operations that write run rows
   doc.go exit.go state.go ports.go runner.go metrics.go      the contracts
   runstore.go handle.go slot.go                              the run record, the lease, the one-active rule
+  pooldamage.go           the marks of damaged pool objects and the copies found corrupt, on PGFacts (R-BAK-032 item 8)
   format/                 backup ID, layout, marker, manifest (+ JSON Schema), blob list and its merge, the age recipients and identities
   clientside.go           RequireIdentity (exit 6 naming the recipients), LoadIdentities of --identity-file (R-BAK-027)
   target/                 the port of the S3 target, a leaf package (standard library only) so that internal/blob/s3 implements it; targettest/ is an in-memory implementation for tests
@@ -50,8 +51,9 @@ internal/journal/         object, ports, replay handlers and the update rule, me
 internal/config/backup.go the backup.* keys (R-BAK-011) and the journal keys (R-HA-054)
 internal/meta/postgres/
   migrations/00046_backup.sql   backup_run, backup_blob_pin, storage_usage_recount()
-  queries/backup.sql            run record, pins, hold check, outbox
-  tables_backup.go              export classes of the two tables
+  migrations/00183_backup_pool_damage.sql   the marks of damaged pool objects (R-BAK-032 item 8)
+  queries/backup.sql            run record, pins, hold check, outbox, the marks and the corrupt copies
+  tables_backup.go              export classes of the three tables
 internal/audit/events_backup.go the six audit events of the lane
 internal/backup/gauges/   the shared reading of the job (ReadJobs, Overdue, LastFailure) and the Collector that sets the gauges
   gaugestest/             an in-memory backup.RunReader for tests
@@ -494,6 +496,7 @@ opens the connections when the run starts, with the run's context (a SIGTERM end
 | [diff.go](../../internal/backup/create/diff.go) | the merge of the referenced set with the previous list: the provisional blob list (`blobs.pending.zst`, `+` for each digest the copy decides), pins in batches, a re-pooled pin with the pool object it inherits (R-BAK-032, Q-BAK-80, Q-BAK-81), the reservoir of the spot check, hold `all` to `pinned` |
 | [export.go](../../internal/backup/create/export.go) | table export with `database.parallel` workers into zstd and a multipart upload, sequences, release of the lock, close of the snapshot |
 | [copy.go](../../internal/backup/create/copy.go) | the blob copy: pages through the pins and reads the present copies of each page once (`BlobSource.Copies`, Q-BAK-70), takes one copy per blob in the order of R-BAK-030 (`order`: on the target's endpoint first, verified first there, a draining connection's last) and the next on a missing object, another size, another digest or a connection that does not answer (`failureReason`), server-side (refused per connection, `serverOff`) or streaming with the digest check, damage versus lost hold, a blob only an unanswering connection could give ends the run with exit 75 (Q-BAK-71), `sourceFailures` per connection; an encrypted copy taken as stored by its record (R-BAK-031); the pool object of each confirmed pin recorded in `backup_blob_pin.pool` in batches (`record`) |
+| [repair.go](../../internal/backup/create/repair.go) | the pool objects marked damaged (R-BAK-032 item 8, Q-BAK-84): `poolDamage` reads `verify`'s marks and the copies found corrupt since the previous snapshot, `damageOf` decides an inherited line, `repairOne` copies the blob again (the write the damaged object came from last) or lists it damaged or keeps it, with the run's warning; `clearMarks` after the manifest |
 | [finalize.go](../../internal/backup/create/finalize.go) | the final blob list from the provisional one and the pins at the end of the phase `copying`, then hold `none` (`finalList`); the fences, the spot check, the manifest with `storageKeys`, the pruning stage |
 | [util.go](../../internal/backup/create/util.go) | error classification (R-BAK-013), the rate limiter, a small error group |
 

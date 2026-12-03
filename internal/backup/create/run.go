@@ -39,6 +39,12 @@ type runState struct {
 	snapInfo backup.SnapshotInfo
 	snapMu   sync.Mutex
 	list     listResult
+	// repair are the inherited entries copied again because their pool object is marked damaged, marked the pool objects verify
+	// marked, by name, and corrupt the copies found corrupt since the previous backup, by digest and connection (R-BAK-032 item 8).
+	// Written before the merge, read by the copy.
+	repair  map[format.Digest]repairMark
+	marked  map[string]backup.PoolMark
+	corrupt map[string]backup.CorruptCopy
 
 	// Set by the copy phase.
 	tableFiles []format.TableFile

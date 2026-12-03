@@ -2149,7 +2149,7 @@ GRANT EXECUTE ON FUNCTION audit_maintain_partitions() TO quader_app;
   ```sql
   GRANT SELECT ON ALL TABLES IN SCHEMA quader TO quader_backup;
   GRANT SELECT ON ALL SEQUENCES IN SCHEMA quader TO quader_backup;
-  GRANT INSERT, UPDATE, DELETE ON backup_run, backup_blob_pin TO quader_backup;
+  GRANT INSERT, UPDATE, DELETE ON backup_run, backup_blob_pin, backup_pool_damage TO quader_backup;
   GRANT EXECUTE ON FUNCTION backup_record_event(text, text, text, text, jsonb) TO quader_backup;
   ALTER DEFAULT PRIVILEGES IN SCHEMA quader GRANT SELECT ON TABLES TO quader_backup;
   ```

@@ -127,6 +127,21 @@ backup's storage keys in that one process and reads each object through the form
 reporting one that does not authenticate as `digest_mismatch` ([verify.go](../../internal/backup/verify/verify.go),
 `TestR_BAK_031_VerifyDeepOfEncryptedPoolObjects`).
 
+Since the pod cannot authenticate an encrypted copy, a copy damaged at the provider before the scrub marks it (within the connection's
+`scrub_period`) can become a pool object that is listed as sound. Such an object is not inherited for good (H-1440 closed on 2026-12-03,
+R-BAK-032 item 8, Q-BAK-84):
+
+| Found by | Mark | The next backup |
+|---|---|---|
+| `verify` (`--deep --key-ring` for an encrypted object) | `backup_pool_damage`, per target location and pool object | copies the blob again from a present copy, the write the object came from last; no copy lists the blob damaged |
+| a read or the scrub of the installation | the copy's `storage_findings` row after the previous backup's snapshot | copies again the pool object that copy may have given; no copy keeps it |
+
+The run's result names every object it could not copy again, with the finding and the run that found it, and completes with warnings
+([repair.go](../../internal/backup/create/repair.go), `TestR_BAK_032_APoolObjectMarkedDamagedIsCopiedAgain`; with PostgreSQL and the
+stack's S3, `TestR_BAK_032_APoolObjectVerifyMarkedDamagedIsWrittenAgainAndRestores`: a flipped bit marked by `verify`, the object written
+again, the mark ended, a restore that downloads the blob). A backup written between the damage and its finding still holds the damaged object,
+unless the new copy has the same name and replaces it; how soon it is found is the cadence of `verify --deep` and the scrub.
+
 The restore Job holds the key ring. Check 3 opens every storage key of the backup that is not destroyed and refuses a backup whose pool names
 a key its database lacks or holds destroyed; step 3 refuses each pool object whose key the restored database does not hold and each one that
 does not authenticate as it reads it (exit `1`). Into an encrypted first connection it writes through the format's writer with new data
@@ -417,7 +432,6 @@ The mechanisms of this page add:
 - [H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content): a server-side copy into the blob store is checked by size, not by content.
 - [H-569](#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): upstream, storage and format settings of a repository come back with a restore.
 - [H-1284](#h-1284--an-entry-only-a-connection-that-cannot-be-listed-holds-is-not-replayed): an entry only a connection that cannot be listed holds is not replayed.
-- [H-1440](#h-1440--an-encrypted-copy-enters-the-pool-unauthenticated-and-a-damaged-one-stops-the-restore): an encrypted copy enters the pool unauthenticated, and a damaged one stops the restore.
 - [H-566](../spec/backup-and-restore.md#h-566--the-drill-uses-one-s3-login-for-the-blob-store-the-backup-target-and-the-restore): the drill uses one S3 login for the blob store, the backup target and the restore.
 - [H-567](../spec/backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster): hand-written journal objects are tried at replay level, not through the restore Job on a cluster.
 - [H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill): the restore across releases and across PostgreSQL major versions is not run by the drill.
@@ -476,16 +490,3 @@ does. Live only in the window of such an outage followed by a restore that canno
 one connection, where a journal that cannot be listed fails the replay as before. Mitigation: read the unreadable lines of the replay, and
 replay again with a credential that lists the missing connection (`--journal-credentials-file`), or review the audit trail of the source
 for the removals of that window.
-
-### H-1440 · An encrypted copy enters the pool unauthenticated, and a damaged one stops the restore
-
-Component: the copy of an encrypted connection's copy into the pool (R-BAK-031, [copy.go](../../internal/backup/create/copy.go)) and step 3
-of the restore ([sealed.go](../../internal/backup/restore/sealed.go)). Subject: a blob whose pool object comes from an encrypted copy. The
-backup pod holds no key, so it confirms such a copy by its stored size and its record's form, not by its content, where a streamed plain copy
-is hashed against its digest. A copy whose body was changed or damaged in the bucket, and that the scrub has not marked yet (within the
-connection's `scrub_period`, 30 days by default), becomes the pool object and is listed as sound; later backups inherit it, since the pool
-object of a digest is copied once. The restore reads it through the format's reader, refuses it at the first tag that fails, and stops with
-exit `1`, as for a missing pool object; no other copy of the blob is in the backup. Live for every backup of an installation with an
-encrypted connection; what makes it real is a copy damaged at the provider before the backup's first copy of its blob. Mitigation:
-`quader backup verify --deep --key-ring <dir>` reads every encrypted pool object through the reader and reports such an object; the blob
-is copied again into a new pool object only when its key's connection departs (the re-pool of R-BAK-032), not because the old one is damaged.

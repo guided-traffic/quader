@@ -10933,10 +10933,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-67 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+68 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 67 questions</summary>
+<summary>Q-BAK: 68 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11007,6 +11007,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-81](spec/backup-and-restore.md#q-bak-81--the-re-pools-second-condition-is-the-copys-own-read-of-the-present-copies) | The re-pool's second condition is the copy's own read of the present copies | Decided by the builder | (a) Every inherited entry of a departing key is pinned; the copy takes the copies of connections that stay, and keeps the inherited object when it finds none | [ADR-255](#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable) |
 | [Q-BAK-82](spec/backup-and-restore.md#q-bak-82--the-keys-a-restore-draws-lie-sealed-in-its-marker-until-the-fix-up-inserts-them) | The keys a restore draws lie sealed in its marker until the fix-up inserts them | Decided by the builder | (a) The keys are drawn before step 2, sealed with the key ring under their identifiers, carried in `restore_in_progress` (the marker the first migration commits and the load commits again), and inserted by the fix-up of step 6 | [ADR-244](#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring) |
 | [Q-BAK-83](spec/backup-and-restore.md#q-bak-83--a-deep-verification-without-the-key-ring-reads-an-encrypted-pool-objects-record-from-its-head) | A deep verification without the key ring reads an encrypted pool object's record from its head | Decided by the builder | (a) The record and the size from the `HeadObject`, no download; counted as not authenticated | [ADR-244](#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring) |
+| [Q-BAK-84](spec/backup-and-restore.md#q-bak-84--a-pool-object-marked-damaged-is-copied-again-under-the-name-its-new-copy-gives) | A pool object marked damaged is copied again under the name its new copy gives | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The marked entry is pinned and copied again into the object its copy names; an equal name replaces the damaged object | — |
 
 </details>
 

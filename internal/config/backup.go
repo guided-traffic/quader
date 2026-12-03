@@ -48,6 +48,12 @@ type BackupTarget struct {
 	SSE                   BackupSSE            `yaml:"sse"`
 }
 
+// Location names the target as one string, its endpoint (an empty one as the AWS endpoint of its region), bucket and prefix: the
+// marks of damaged pool objects are kept per location (R-BAK-032 item 8), so that verify and create of the same target meet.
+func (t BackupTarget) Location() string {
+	return ComparableEndpoint(t.Endpoint, t.Region) + "/" + t.Bucket + "/" + strings.Trim(t.Prefix, "/")
+}
+
 // BackupSource is how the backup reads the object-store connections (R-BAK-015: the backup never writes or deletes there,
 // R-BAK-030). An element of connections names the read credential of one connection; a connection without an element is read
 // with its own credential, which is the right choice for a workload identity of the backup's ServiceAccount. With static keys

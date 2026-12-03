@@ -98,9 +98,9 @@ kubectl -n quader create job quader-backup-verify \
 kubectl -n quader logs -f job/quader-backup-verify
 ```
 
-`verify` checks the manifest, the table files and every blob object; `--deep` downloads and hashes each. An encrypted backup needs
-`--identity-file`, which the backup pod lacks: mount your identity Secret into that Job. Findings exit `5` and fire
-`QuaderBackupVerifyFindings`. Encrypted blobs are checked by size and record, unless `--key-ring <dir>` decrypts them. Nothing verifies
+`verify` checks the manifest, the table files and every blob object; `--deep` downloads and hashes each, and `--key-ring <dir>`
+decrypts encrypted ones. An encrypted backup needs `--identity-file` from your mounted identity Secret. Findings exit `5`
+and fire `QuaderBackupVerifyFindings`; the next backup copies each damaged blob again, or names it in its warnings. Nothing verifies
 on a schedule; only a restore into a second namespace proves the installation comes back. `backup list` and `backup delete <id>`
 run the same way. A backup is complete when `<prefix>/backups/<id>/manifest.json` exists.
 

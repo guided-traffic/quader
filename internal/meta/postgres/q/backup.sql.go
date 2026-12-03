@@ -157,6 +157,53 @@ func (q *Queries) BackupBlobHeld(ctx context.Context, sha256 []byte) (bool, erro
 	return held, err
 }
 
+const backupCorruptCopyFindings = `-- name: BackupCorruptCopyFindings :many
+SELECT f.sha256, f.connection_id, COALESCE(c.encrypted, false)::boolean AS encrypted, f.source, f.reason,
+       (EXTRACT(EPOCH FROM f.detected_at) * 1000000)::bigint AS detected_us
+  FROM storage_findings f
+  LEFT JOIN storage_connections c ON c.id = f.connection_id
+ WHERE f.status = 'corrupt' AND f.detected_at > timestamptz 'epoch' + $1::bigint * interval '1 microsecond'
+ ORDER BY f.sha256, f.connection_id, f.detected_at
+`
+
+type BackupCorruptCopyFindingsRow struct {
+	Sha256       []byte
+	ConnectionID string
+	Encrypted    bool
+	Source       string
+	Reason       string
+	DetectedUs   int64
+}
+
+// The copies the reads and the scrub found corrupt since a time (storage.md R-STOR-108): a pool object the previous backups took from
+// such a copy may hold its damage (R-BAK-032 item 8). The connection's encryption says which pool objects a copy could have given.
+func (q *Queries) BackupCorruptCopyFindings(ctx context.Context, sinceUs int64) ([]BackupCorruptCopyFindingsRow, error) {
+	rows, err := q.db.Query(ctx, backupCorruptCopyFindings, sinceUs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BackupCorruptCopyFindingsRow{}
+	for rows.Next() {
+		var i BackupCorruptCopyFindingsRow
+		if err := rows.Scan(
+			&i.Sha256,
+			&i.ConnectionID,
+			&i.Encrypted,
+			&i.Source,
+			&i.Reason,
+			&i.DetectedUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const backupGlobalHoldValid = `-- name: BackupGlobalHoldValid :one
 SELECT EXISTS (SELECT 1 FROM backup_run WHERE hold = 'all' AND lease_expires_at > now()) AS held
 `
@@ -328,6 +375,33 @@ DELETE FROM backup_blob_pin WHERE run_id = $1::text::uuid
 
 func (q *Queries) DeleteBackupPinsOfRun(ctx context.Context, runID string) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteBackupPinsOfRun, runID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteBackupPoolDamage = `-- name: DeleteBackupPoolDamage :execrows
+DELETE FROM backup_pool_damage
+ WHERE location = $1::text AND sha256 = $2::bytea AND pool = $3::text
+   AND found_at = timestamptz 'epoch' + $4::bigint * interval '1 microsecond'
+`
+
+type DeleteBackupPoolDamageParams struct {
+	Location string
+	Sha256   []byte
+	Pool     string
+	FoundUs  int64
+}
+
+// A mark ends once a backup's manifest names its pool object written again; a mark found again since the run read it stays.
+func (q *Queries) DeleteBackupPoolDamage(ctx context.Context, arg DeleteBackupPoolDamageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBackupPoolDamage,
+		arg.Location,
+		arg.Sha256,
+		arg.Pool,
+		arg.FoundUs,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -629,6 +703,51 @@ func (q *Queries) LastBackupRunByOutcome(ctx context.Context, arg LastBackupRunB
 	return items, nil
 }
 
+const listBackupPoolDamage = `-- name: ListBackupPoolDamage :many
+SELECT sha256, pool, kind, detail, COALESCE(run_id::text, '')::text AS run_id,
+       (EXTRACT(EPOCH FROM found_at) * 1000000)::bigint AS found_us
+  FROM backup_pool_damage
+ WHERE location = $1::text
+ ORDER BY sha256, pool
+`
+
+type ListBackupPoolDamageRow struct {
+	Sha256  []byte
+	Pool    string
+	Kind    string
+	Detail  string
+	RunID   string
+	FoundUs int64
+}
+
+// The marks of a target, read by a create run before its merge (R-BAK-032 item 8): a handful of rows, each a pool object.
+func (q *Queries) ListBackupPoolDamage(ctx context.Context, location string) ([]ListBackupPoolDamageRow, error) {
+	rows, err := q.db.Query(ctx, listBackupPoolDamage, location)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBackupPoolDamageRow{}
+	for rows.Next() {
+		var i ListBackupPoolDamageRow
+		if err := rows.Scan(
+			&i.Sha256,
+			&i.Pool,
+			&i.Kind,
+			&i.Detail,
+			&i.RunID,
+			&i.FoundUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBackupRuns = `-- name: ListBackupRuns :many
 SELECT id, operation, backup_id, state, hold, trigger, target, pod, quader_version, snapshot_at, progress, result, error, started_at, heartbeat_at, lease_expires_at, finished_at, job_name FROM backup_run
  WHERE ($1::text = '' OR operation = $1::text)
@@ -701,6 +820,38 @@ func (q *Queries) ListBackupRuns(ctx context.Context, arg ListBackupRunsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const markBackupPoolDamage = `-- name: MarkBackupPoolDamage :exec
+INSERT INTO backup_pool_damage (location, sha256, pool, kind, detail, run_id)
+SELECT $1::text, d.sha256, d.pool, d.kind, left(d.detail, 500), NULLIF($2::text, '')::uuid
+  FROM (SELECT unnest($3::bytea[]) AS sha256, unnest($4::text[]) AS pool,
+               unnest($5::text[]) AS kind, unnest($6::text[]) AS detail) AS d
+ON CONFLICT (location, sha256, pool) DO UPDATE
+   SET kind = EXCLUDED.kind, detail = EXCLUDED.detail, run_id = EXCLUDED.run_id, found_at = now()
+`
+
+type MarkBackupPoolDamageParams struct {
+	Location string
+	RunID    string
+	Digests  [][]byte
+	Pools    []string
+	Kinds    []string
+	Details  []string
+}
+
+// The pool objects of a target that verify found damaged (R-BAK-019, R-BAK-032 item 8, Q-BAK-84), parallel arrays; a mark found again
+// takes the newer finding.
+func (q *Queries) MarkBackupPoolDamage(ctx context.Context, arg MarkBackupPoolDamageParams) error {
+	_, err := q.db.Exec(ctx, markBackupPoolDamage,
+		arg.Location,
+		arg.RunID,
+		arg.Digests,
+		arg.Pools,
+		arg.Kinds,
+		arg.Details,
+	)
+	return err
 }
 
 const oldestRevocationOutbox = `-- name: OldestRevocationOutbox :many

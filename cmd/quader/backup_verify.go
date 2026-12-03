@@ -108,6 +108,8 @@ func newVerifier(env *backupEnv) (backup.Verifier, error) {
 		env.log.Warn("the verification is not recorded: the database is not reachable", "err", err)
 	} else {
 		v.Runs = backup.NewPGStore(db)
+		// the pool objects with a finding are marked, so that the next backup copies their blobs again (R-BAK-032 item 8)
+		v.Marks, v.Location = backup.NewPGFacts(db, env.cfg.Database.Schema), env.cfg.Backup.Target.Location()
 	}
 	return v, nil
 }

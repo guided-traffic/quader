@@ -150,8 +150,8 @@ Objects Quader writes below `backup.target.prefix`:
   it lists has been confirmed. A `backups/<id>/` directory without a manifest is incomplete: it is
   never restored, listed only with `--all`, and removed by retention (R-BAK-016).
 - **Immutability.** No Quader command modifies an object under `backups/<id>/` or `pool/`. A pool
-  object is written only when the run does not know it to exist; a repeated write carries the
-  same content, because the name is the content's SHA-256 and, for an encrypted copy, the storage key that wraps it (R-BAK-032). A
+  object is written only when the run does not know it to exist, or when it is marked damaged (R-BAK-032 item 8); a repeated write
+  carries the same blob, because the name is the content's SHA-256 and, for an encrypted copy, the storage key that wraps it (R-BAK-032). A
   digest has at most one plain pool object and one per storage key.
 - **Blob list.** zstd-compressed UTF-8 text, one line per blob, `<64 lowercase hex> <size in
   bytes> <pool>\n`, sorted ascending by digest, without duplicates; `<pool>` is `-` for the plain pool object and the storage key's
@@ -315,7 +315,7 @@ moves one of its tables states it on its own page.
 | `upstream_download_live`, `upstream_download_finished` | [operations-and-observability.md](operations-and-observability.md) R-OPS-050, R-OPS-051 | `transient` | A live view; its 100 rows are no record |
 | `support_bundle`, `support_bundle_part` | operations-and-observability.md R-OPS-027 | `transient` | Diagnostic archives with logs; their blobs are not referenced by any other row |
 | `api_idempotency_keys` | [api-and-ui.md](api-and-ui.md) | `transient` | Retry protection for minutes |
-| `backup_run`, `backup_blob_pin` | this page | `transient` | The target, not the database, is the record of backups |
+| `backup_run`, `backup_blob_pin`, `backup_pool_damage` | this page | `transient` | The target, not the database, is the record of backups |
 | `vuln_advisory`, `vuln_affected`, `vuln_kev` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-026 (from M4b) | `transient` | Public advisory data that the next sync fetches again, hundreds of megabytes in every export otherwise (Q-VULN-13) |
 | `vuln_source_state` | vulnerability-scanning.md R-VULN-026 (from M4b) | `transient` | After a restore every ecosystem is `empty`, so the next sync slot runs a full import, from the restored mirror repository in mode `repository` |
 | `vuln_pending_evaluation`, `vuln_claimed_match` | vulnerability-scanning.md R-VULN-026 (from M4b) | `transient` | Derived from the advisory data; the full evaluation after the first import recomputes them |
@@ -1171,7 +1171,7 @@ Priority: **MVP** · Covers: OPS-033
   ```sql
   GRANT SELECT ON ALL TABLES IN SCHEMA quader TO quader_backup;
   GRANT SELECT ON ALL SEQUENCES IN SCHEMA quader TO quader_backup;
-  GRANT INSERT, UPDATE, DELETE ON backup_run, backup_blob_pin TO quader_backup;
+  GRANT INSERT, UPDATE, DELETE ON backup_run, backup_blob_pin, backup_pool_damage TO quader_backup;
   GRANT EXECUTE ON FUNCTION backup_record_event(text, text, text, text, jsonb) TO quader_backup;
   ALTER DEFAULT PRIVILEGES IN SCHEMA quader GRANT SELECT ON TABLES TO quader_backup;
   ```
@@ -1317,7 +1317,8 @@ without changing them (a backup encrypted client-side only with `--identity-file
 
 Findings are printed one per line (`missing`, `size_mismatch`, `digest_mismatch`,
 `file_checksum_mismatch`) and stored in a `backup_run` row with `operation = 'verify'` when the
-source database is reachable; the command exits `5` with findings, `0` without. Scheduled
+source database is reachable; then every pool object with a finding is also marked in `backup_pool_damage`, so that the next backup
+copies its blob again (R-BAK-032 item 8). The command exits `5` with findings, `0` without. Scheduled
 verification is P1 (see [Deferred](#deferred)).
 
 Acceptance criteria:
@@ -1893,7 +1894,9 @@ Priority: **P1** · Covers: quader-only
 list's column ([format/](../../internal/backup/format)), the provisional and the final list, the pins with their pool and the re-pool
 ([diff.go](../../internal/backup/create/diff.go), [copy.go](../../internal/backup/create/copy.go),
 [finalize.go](../../internal/backup/create/finalize.go)), the migration `00111_backup_pin_pool`, the manifest's `storageKeys` and the
-retained entries' key identifiers, the sweep, `verify` and the restore by pool name; with the decisions Q-BAK-80 and Q-BAK-81. What the backup does so that
+retained entries' key identifiers, the sweep, `verify` and the restore by pool name; with the decisions Q-BAK-80 and Q-BAK-81. Item 8
+**built** on 2026-12-03: the marks ([pooldamage.go](../../internal/backup/pooldamage.go), the migration `00183_backup_pool_damage`), their
+writing by `verify`, the copy again ([repair.go](../../internal/backup/create/repair.go)), with the decision Q-BAK-84. What the backup does so that
 a retired connection's storage keys can be destroyed ([storage.md](storage.md) Q-STOR-309 (b), R-STOR-097 to R-STOR-103): a pool object is
 written once per digest and every later backup inherits it (R-BAK-006), so a blob first pooled from an encrypted connection would name that
 connection's key in every backup for as long as the blob lives, and the destruction, refused while a retained backup names a key
@@ -1938,6 +1941,31 @@ connection's key in every backup for as long as the blob lives, and the destruct
    [backups.go](../../internal/blob/keys/backups.go)) reads `null` or a missing member as unknown and refuses.
 7. **Readers use the line's pool name:** the sweep's keep set is a set of pool names (R-BAK-017), `verify` checks each pool name
    (R-BAK-019), and the restore takes the key from the line (R-BAK-031).
+8. **A damaged pool object is copied again** ([Q-BAK-84](#q-bak-84--a-pool-object-marked-damaged-is-copied-again-under-the-name-its-new-copy-gives),
+   H-1440 closed on 2026-12-03). "Copied once" has one exception: an inherited entry is pinned with its pool object, as a re-pooled
+   one is, when that object is marked damaged.
+   - **The marks.** `verify` marks every pool object with a finding in `backup_pool_damage` (the target's location, digest, pool,
+     finding, its run). A read or the scrub that finds a copy corrupt after the previous backup's snapshot (`storage_findings`,
+     storage.md R-STOR-108) makes suspect the pool object it may have given: an encrypted object under a key of that copy's
+     connection, the plain object for a copy on a plain connection.
+   - **The copy** takes every present copy in the order of R-BAK-030. The write the damaged object was taken from (its record's wrapped
+     key) goes last. The new pool object has the name its copy gives, and it replaces the damaged one when the names are equal. A
+     mark ends once a manifest names its object written again.
+   - **No copy:** an object `verify` found damaged is listed damaged
+     (`blobs.damaged`). A suspect one keeps its inherited object, as does an object whose copy failed because a connection did not
+     answer. Either way the result names each object with its mark and the outcome, and the run completes with warnings. The result
+     counts `repaired`.
+
+   ```mermaid
+   flowchart LR
+     L[inherited line] --> M{marked by verify, or a corrupt copy since the last snapshot?}
+     M -- no --> I[inherited]
+     M -- yes --> P[pinned with its object]
+     P --> C{a present copy gives it?}
+     C -- yes --> W[written again, mark ends with the manifest]
+     C -- "no, verify's mark" --> D[listed damaged + warning]
+     C -- "no, suspect or not answered" --> K[kept + warning]
+   ```
 
 Acceptance criteria:
 
@@ -1947,6 +1975,12 @@ Acceptance criteria:
 - Integration (`test/integration/backup`, R-BAK-031's case extended, about 3 s more): after the encrypted connection is drained and removed,
   the next backup writes the three blobs under the other connection's names, and its result shows the older backup's `poolKeyIds`; after
   `prune` with `keep_last: 1` no retained entry names the key and the old pool objects are swept.
+- Unit (`create`, `verify`), item 8: a marked plain object is written again and its mark ends; an encrypted one is taken from another
+  write first; with no copy, `verify`'s mark lists the blob damaged and the result names it; a corrupt copy makes its object suspect.
+  `verify` marks each object with a finding once.
+- Integration (`test/integration/backup`, item 8, one blob of 1 KiB on an encrypted connection, a few seconds): a pool object with a
+  flipped bit is marked by `verify --deep --key-ring`; the next backup writes it again from the connection's copy and ends the mark, and a
+  restore of that backup downloads the blob.
 
 ## Encryption and keys
 
@@ -3375,6 +3409,25 @@ Context: R-BAK-031 had `verify --deep` download a pool object with a record and 
 | (b) Download and discard the body | As written | — | Bytes moved for no check |
 
 **Choice:** (a). **Applied in the spec:** R-BAK-019, R-BAK-031; code: `checkSealed` of [verify.go](../../internal/backup/verify/verify.go).
+
+### Q-BAK-84 · A pool object marked damaged is copied again under the name its new copy gives
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (availability of what was stored; a backup exists to
+restore).
+
+Context: H-1440. A pool object is written once per digest, so a damaged one was inherited by every later backup until its key's
+connection departed. The backup pod holds no key and cannot open an encrypted copy. With one encrypted connection the only sound copy is
+often under the same key, so the new object has the damaged object's name.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The marked entry is pinned and copied again into the object its copy names; an equal name replaces the damaged object (chosen) | One write of the same blob under its own name | The common case (one encrypted connection, or a plain one) is repaired, and older backups that list the object are repaired with it; no new name form | A pool object is written a second time, which R-BAK-002's immutability now names as the one exception |
+| (b) A new name per repair (`<hex>.<key>.<n>`) | Pool objects never rewritten | Strict immutability | A third name form for the blob list, the sweep, `verify` and the restore, for a rare event |
+| (c) Repair only when the new copy has another name | No rewrite | — | A plain object, or an encrypted connection's only key, is never repaired |
+
+**Choice:** (a). **Applied in the spec:** R-BAK-002, R-BAK-019, R-BAK-032 item 8; code: `repairOne` of
+[repair.go](../../internal/backup/create/repair.go), `MarkPool` of [pooldamage.go](../../internal/backup/pooldamage.go), the migration
+`00183_backup_pool_damage`.
 
 ## What this does not cover
 

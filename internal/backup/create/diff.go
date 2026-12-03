@@ -23,9 +23,9 @@ type listResult struct {
 	toCopy     int64
 	toCopyByte int64
 	// repool counts the entries of the to-copy set that inherited a pool object wrapped under a key of a connection that drains or is
-	// gone (R-BAK-032 item 3).
-	repool int64
-	sample []format.BlobEntry
+	// gone (R-BAK-032 item 3), repair those whose inherited pool object is marked damaged (item 8).
+	repool, repair int64
+	sample         []format.BlobEntry
 	// damaged are the referenced blobs whose row is not ok in the snapshot (R-BAK-006 "Source damage"): listed, not copied.
 	damaged []format.DamagedBlob
 	// poolKeys are the storage keys the final list names with their objects and bytes as stored (the manifest's storageKeys.pool).
@@ -118,8 +118,12 @@ func (r *runState) departing(id string) bool {
 // A line of the provisional list names the pool object it inherits, PoolPlain for a blob damaged in the source (listed, not in the
 // pool), or PoolPending for a digest of the to-copy set: a new one, pinned without a pool object, and an inherited one whose pool
 // object is wrapped under a key of a connection that drains or is gone, pinned with the pool object it inherits (the re-pool,
-// Q-BAK-80). The final list resolves PoolPending from the pins after the copies.
+// Q-BAK-80), and one whose inherited pool object is marked damaged, pinned the same way (R-BAK-032 item 8). The final list resolves
+// PoolPending from the pins after the copies.
 func (r *runState) diff(ctx context.Context) error {
+	if err := r.poolDamage(ctx); err != nil {
+		return err
+	}
 	rawRefs, err := r.snap.Referenced(ctx)
 	if err != nil {
 		return err
@@ -158,7 +162,7 @@ func (r *runState) diff(ctx context.Context) error {
 	}
 	smp := newSampler(r.d.Cfg.VerifySample)
 	var batch []format.BlobEntry
-	var pinned, pinnedBytes, repool int64
+	var pinned, pinnedBytes, repool, repair int64
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
@@ -184,12 +188,18 @@ func (r *runState) diff(ctx context.Context) error {
 		func(e format.BlobEntry) error {
 			r.h.Tick()
 			line := e
-			switch {
-			case e.Status != "":
+			switch r.inherit(e) {
+			case lineDamaged:
 				line.Pool = format.PoolPlain // damaged in the source: listed, not copied, so that the first backup after the repair copies it
-			case e.Pool == "":
+			case lineNew:
 				line.Pool = format.PoolPending // a new digest: the to-copy callback pins it
-			case e.Encrypted() && r.departing(e.Pool):
+			case lineRepair:
+				line.Pool = format.PoolPending
+				repair++
+				if err := pin(format.BlobEntry{Digest: e.Digest, Size: e.Size, Pool: e.Pool}); err != nil {
+					return err
+				}
+			case lineRepool:
 				line.Pool = format.PoolPending
 				repool++
 				if err := pin(format.BlobEntry{Digest: e.Digest, Size: e.Size, Pool: e.Pool}); err != nil {
@@ -226,8 +236,11 @@ func (r *runState) diff(ctx context.Context) error {
 	}
 	r.forget(w)
 	n, bytes := lw.Count()
-	r.list = listResult{toCopy: pinned, toCopyByte: pinnedBytes, repool: repool, sample: smp.out, damaged: refs.bad}
+	r.list = listResult{toCopy: pinned, toCopyByte: pinnedBytes, repool: repool, repair: repair, sample: smp.out, damaged: refs.bad}
 	r.res.BlobCount, r.res.BlobBytes = n, bytes
+	if repair > 0 {
+		r.d.Log.Info("pool objects marked damaged are copied again instead of inherited", "objects", repair)
+	}
 
 	// Step 3 is done: every pin is committed. Step 4, in a separate transaction.
 	if err := r.fault(ctx, PointPinsCommitted); err != nil {
@@ -241,6 +254,35 @@ func (r *runState) diff(ctx context.Context) error {
 		return err
 	}
 	return r.fault(ctx, PointHoldPinned)
+}
+
+// lineKind is what the merge does with a line of the referenced set.
+type lineKind uint8
+
+const (
+	lineInherit lineKind = iota // the pool object of the previous list
+	lineDamaged                 // damaged in the source: listed, not copied
+	lineNew                     // a new digest: pinned without a pool object
+	lineRepool                  // an inherited object under a departing key: copied again (R-BAK-032 item 3)
+	lineRepair                  // an inherited object marked damaged: copied again (R-BAK-032 item 8)
+)
+
+// inherit decides a line of the merge; an inherited object marked damaged is remembered for the copy.
+func (r *runState) inherit(e format.BlobEntry) lineKind {
+	switch {
+	case e.Status != "":
+		return lineDamaged
+	case e.Pool == "":
+		return lineNew
+	}
+	if m, ok := r.damageOf(e); ok {
+		r.repair[e.Digest] = m
+		return lineRepair
+	}
+	if e.Encrypted() && r.departing(e.Pool) {
+		return lineRepool
+	}
+	return lineInherit
 }
 
 // verifyPreviousList reads the rest of the previous backup's blob list and compares its SHA-256 and entry count with the

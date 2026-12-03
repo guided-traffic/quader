@@ -56,9 +56,14 @@ func (r *runState) finalize(ctx context.Context) error {
 	if _, err := r.d.Target.Put(pctx, r.layout.Manifest(r.id), body, target.PutOptions{ContentType: "application/json"}); err != nil {
 		return classify(fmt.Errorf("write the manifest: %w", err))
 	}
+	r.clearMarks(ctx)
 	r.res.DatabaseBytes = listing.DatabaseBytes(m)
 	r.res.BlobsCopied, r.res.BytesCopied, r.res.DamagedBlobs = m.Blobs.Copied, m.Blobs.CopiedBytes, int64(len(m.Blobs.Damaged))
-	r.res.Repooled = r.copied.repooled
+	r.res.Repooled, r.res.Repaired = r.copied.repooled, r.copied.repaired
+	if len(r.copied.unrepaired) > 0 {
+		r.res.Warnings = append(r.res.Warnings, repairWarning(r.copied.unrepaired))
+		r.warned = true
+	}
 	if len(r.copied.sourceFailures) > 0 {
 		r.res.SourceFailures = r.copied.sourceFailures
 	}
@@ -193,9 +198,9 @@ func (r *runState) storageKeys() *format.StorageKeysInfo {
 }
 
 // finalList writes the final blob list after the copies (R-BAK-032 item 2, Q-BAK-75): a streaming merge of the provisional list
-// with the run's pins, both in digest order, in which every PoolPending line takes the pool object its pin records (PoolPlain for a
-// blob the copy found damaged in the source, which is not in the pool); then the provisional list is deleted and the hold released,
-// since the pins have served. It runs at the end of the phase copying, once the table export and the copy are done, where the hold
+// with the run's pins, both in digest order, in which every PoolPending line takes the pool object its pin records, or PoolPlain for a
+// blob the copy found damaged (in the source, or a marked pool object no copy gave again), which is not in the pool; then the
+// provisional list is deleted and the hold released, since the pins have served. It runs at the end of the phase copying, once the table export and the copy are done, where the hold
 // may still change (R-BAK-007). It counts the pool's keys for the manifest and warns while lines name keys of connections the
 // configuration no longer has.
 func (r *runState) finalList(ctx context.Context) error {
@@ -241,10 +246,10 @@ func (r *runState) finalList(ctx context.Context) error {
 				return err
 			}
 			switch {
-			case p != "":
-				e.Pool = p
 			case damaged[e.Digest]:
 				e.Pool = format.PoolPlain
+			case p != "":
+				e.Pool = p
 			default:
 				return fmt.Errorf("the pin of %s names no pool object after the copies", e.Digest.Hex())
 			}

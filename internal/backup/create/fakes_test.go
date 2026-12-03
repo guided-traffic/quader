@@ -390,6 +390,8 @@ type env struct {
 	noSecondary bool
 	// recipients encrypt the table files client-side (R-BAK-027); nil leaves them as they are.
 	recipients *format.Recipients
+	// damage is the port of the marks of damaged pool objects (R-BAK-032 item 8); nil leaves Deps.Damage unset.
+	damage *fakeDamage
 }
 
 type fakePrune struct {
@@ -456,6 +458,9 @@ func (e *env) build() *Pipeline {
 		BlobState: e.facts, Target: e.mem, Prune: e.prune, Events: e.events, Metrics: nil, Registry: tables.New(), Recipients: e.recipients,
 		Now:   func() time.Time { return e.now },
 		Sleep: func(context.Context, time.Duration) error { return nil },
+	}
+	if e.damage != nil {
+		e.deps.Damage = e.damage
 	}
 	p, err := New(e.deps)
 	if err != nil {

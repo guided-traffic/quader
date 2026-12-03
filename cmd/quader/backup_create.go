@@ -119,7 +119,7 @@ func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) 
 		SourceConnections: refs,
 		Staying:           staying,
 		Instance:          e.instance, JobName: jobName(e.environ), Version: info.Version, Revision: info.Commit, BackupRole: cfg.Database.BackupRole,
-		Store: store, Prune: stage, Facts: facts, Grants: facts, Pins: facts, BlobState: facts,
+		Store: store, Prune: stage, Facts: facts, Grants: facts, Pins: facts, BlobState: facts, Damage: facts,
 		Snapshot: backup.NewPGSnapshotter(db),
 		Source:   backup.NewStoreSource(facts, sources),
 		Target:   tgt, Events: events,

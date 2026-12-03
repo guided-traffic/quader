@@ -195,3 +195,37 @@ SELECT c.id::text AS connection_id, count(o.id)::bigint AS pending
     ON NOT EXISTS (SELECT 1 FROM revocation_outbox_shipped s WHERE s.outbox_id = o.id AND s.connection_id = c.id)
  GROUP BY c.id
  ORDER BY c.id;
+
+-- name: MarkBackupPoolDamage :exec
+-- The pool objects of a target that verify found damaged (R-BAK-019, R-BAK-032 item 8, Q-BAK-84), parallel arrays; a mark found again
+-- takes the newer finding.
+INSERT INTO backup_pool_damage (location, sha256, pool, kind, detail, run_id)
+SELECT sqlc.arg(location)::text, d.sha256, d.pool, d.kind, left(d.detail, 500), NULLIF(sqlc.arg(run_id)::text, '')::uuid
+  FROM (SELECT unnest(sqlc.arg(digests)::bytea[]) AS sha256, unnest(sqlc.arg(pools)::text[]) AS pool,
+               unnest(sqlc.arg(kinds)::text[]) AS kind, unnest(sqlc.arg(details)::text[]) AS detail) AS d
+ON CONFLICT (location, sha256, pool) DO UPDATE
+   SET kind = EXCLUDED.kind, detail = EXCLUDED.detail, run_id = EXCLUDED.run_id, found_at = now();
+
+-- name: ListBackupPoolDamage :many
+-- The marks of a target, read by a create run before its merge (R-BAK-032 item 8): a handful of rows, each a pool object.
+SELECT sha256, pool, kind, detail, COALESCE(run_id::text, '')::text AS run_id,
+       (EXTRACT(EPOCH FROM found_at) * 1000000)::bigint AS found_us
+  FROM backup_pool_damage
+ WHERE location = sqlc.arg(location)::text
+ ORDER BY sha256, pool;
+
+-- name: DeleteBackupPoolDamage :execrows
+-- A mark ends once a backup's manifest names its pool object written again; a mark found again since the run read it stays.
+DELETE FROM backup_pool_damage
+ WHERE location = sqlc.arg(location)::text AND sha256 = sqlc.arg(sha256)::bytea AND pool = sqlc.arg(pool)::text
+   AND found_at = timestamptz 'epoch' + sqlc.arg(found_us)::bigint * interval '1 microsecond';
+
+-- name: BackupCorruptCopyFindings :many
+-- The copies the reads and the scrub found corrupt since a time (storage.md R-STOR-108): a pool object the previous backups took from
+-- such a copy may hold its damage (R-BAK-032 item 8). The connection's encryption says which pool objects a copy could have given.
+SELECT f.sha256, f.connection_id, COALESCE(c.encrypted, false)::boolean AS encrypted, f.source, f.reason,
+       (EXTRACT(EPOCH FROM f.detected_at) * 1000000)::bigint AS detected_us
+  FROM storage_findings f
+  LEFT JOIN storage_connections c ON c.id = f.connection_id
+ WHERE f.status = 'corrupt' AND f.detected_at > timestamptz 'epoch' + sqlc.arg(since_us)::bigint * interval '1 microsecond'
+ ORDER BY f.sha256, f.connection_id, f.detected_at;

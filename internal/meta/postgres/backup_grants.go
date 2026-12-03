@@ -50,7 +50,7 @@ func grantBackupRole(ctx context.Context, conn *pgx.Conn, schema, role string, l
 	for _, stmt := range []string{
 		fmt.Sprintf("GRANT SELECT ON ALL TABLES IN SCHEMA %s TO %s", s, r),
 		fmt.Sprintf("GRANT SELECT ON ALL SEQUENCES IN SCHEMA %s TO %s", s, r),
-		fmt.Sprintf("GRANT INSERT, UPDATE, DELETE ON %s.backup_run, %s.backup_blob_pin TO %s", s, s, r),
+		fmt.Sprintf("GRANT INSERT, UPDATE, DELETE ON %s.backup_run, %s.backup_blob_pin, %s.backup_pool_damage TO %s", s, s, s, r),
 		fmt.Sprintf("GRANT EXECUTE ON FUNCTION %s.backup_record_event(text, text, text, text, jsonb) TO %s", s, r),
 		// An earlier release granted INSERT on the audit trail; the role must not keep it.
 		fmt.Sprintf("REVOKE INSERT ON %s.audit_event FROM %s", s, r),
@@ -81,7 +81,7 @@ func revokeBackupRole(ctx context.Context, conn *pgx.Conn, schema, role string, 
 	for _, stmt := range []string{
 		fmt.Sprintf("ALTER DEFAULT PRIVILEGES IN SCHEMA %s REVOKE SELECT ON TABLES FROM %s", s, r),
 		fmt.Sprintf("REVOKE EXECUTE ON FUNCTION %s.backup_record_event(text, text, text, text, jsonb) FROM %s", s, r),
-		fmt.Sprintf("REVOKE INSERT, UPDATE, DELETE ON %s.backup_run, %s.backup_blob_pin FROM %s", s, s, r),
+		fmt.Sprintf("REVOKE INSERT, UPDATE, DELETE ON %s.backup_run, %s.backup_blob_pin, %s.backup_pool_damage FROM %s", s, s, s, r),
 		fmt.Sprintf("REVOKE INSERT ON %s.audit_event FROM %s", s, r),
 		fmt.Sprintf("REVOKE SELECT ON ALL SEQUENCES IN SCHEMA %s FROM %s", s, r),
 		fmt.Sprintf("REVOKE SELECT ON ALL TABLES IN SCHEMA %s FROM %s", s, r),
