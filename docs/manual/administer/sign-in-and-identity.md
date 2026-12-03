@@ -164,9 +164,8 @@ The one local account (`admin` by default) holds the `admin` role for setup and 
 - Five failed attempts in 15 minutes lock it for 15 minutes from any address; **Unlock** (user page) or
   `quader admin break-glass unlock` ends that. Keep it disabled outside recovery.
 - Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`).
-- A rotation ends its sessions; a server with the old file refuses, and a replaced password never works again.
-- **Authentication settings** shows whether the account can verify a password; an enabled account without a file refuses every sign-in,
-  and **replaced password** means the replica that answered has not received the rotated Secret yet.
+- A rotation ends its sessions, and a replaced password never works again. **Authentication settings** says why the answering replica
+  refuses: no file, an unusable file, or an old file the rotated Secret has not reached yet.
 
 ## Public content and requests without a credential
 
