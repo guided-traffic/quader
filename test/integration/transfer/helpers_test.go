@@ -59,7 +59,9 @@ func (r response) json(t testing.TB) map[string]any {
 var client = &http.Client{
 	Timeout:       10 * time.Minute,
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	Transport:     &http.Transport{DisableCompression: true, MaxIdleConnsPerHost: 8},
+	// A request that sends Expect: 100-continue holds its body back until the server reads it, which a deploy does only after it
+	// authenticated and decided the request (recheck_test.go); no other request sends the header.
+	Transport: &http.Transport{DisableCompression: true, MaxIdleConnsPerHost: 8, ExpectContinueTimeout: time.Minute},
 }
 
 // waitFor polls cond until it holds or the time is up.

@@ -30,7 +30,8 @@ type SessionStanding func(ctx context.Context, id string) (principalID string, e
 // (R-AUTH-023); the token and the session by their ID from PostgreSQL, so a revocation or a withdrawal that committed before the read
 // is seen at once. A principal that is no longer active, and a credential that was withdrawn, refuse with the 401 a request would get
 // now (Q-AUTHZ-261, Q-AUTHZ-262); a credential whose row is gone refuses with a reason of its own (Q-STOR-194); a token that expired
-// and a session that timed out do not refuse, because no one withdrew them.
+// and a session that timed out do not refuse, because no one withdrew them. [JobStanding.Reauthenticate] asks the same question for a
+// write whose body has arrived (Q-AUTH-612).
 type JobStanding struct {
 	principals principal.Store
 	tokens     TokenStanding
@@ -42,22 +43,36 @@ func NewJobStanding(principals principal.Store, tokens TokenStanding, sessions S
 	return &JobStanding{principals: principals, tokens: tokens, sessions: sessions}
 }
 
+// voice is the wording of a withdrawal: what the credential did and what follows from its end.
+type voice struct {
+	// did completes "The token that …": what the credential asked for.
+	did string
+	// end is what the refusal ends.
+	end string
+	// opts are the options of the error: the challenge of a request's 401.
+	opts []errs.Option
+}
+
+var (
+	jobVoice = voice{did: "asked for this delete", end: "the job stopped"}
+	// writeVoice is the wording of a write whose body arrived: nothing of it is stored, and the client is told to authenticate again
+	// (R-AUTH-002; httpserver.PackageChallenge gives a package client the Basic challenge).
+	writeVoice = voice{did: "sent this write", end: "nothing of it was stored", opts: []errs.Option{errs.WithChallenge("Bearer")}}
+)
+
+func (v voice) withdrawn(code, what string) error {
+	return errs.E(errs.Unauthenticated, code, what+"; "+v.end+".", v.opts...)
+}
+
 // Standing reads the standing of j. An error of kind Unauthenticated is a withdrawal; any other error is a store that did not answer.
 func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.Standing, error) {
 	if j.Anonymous {
 		// An anonymous caller has no principal and no credential; the decision point reads the runtime switch of R-AUTH-037 itself.
 		return authz.Standing{}, nil
 	}
-	p, err := s.principals.ByID(ctx, j.ID)
-	switch {
-	case errors.Is(err, principal.ErrNotFound):
-		return authz.Standing{}, withdrawn(errs.CodePrincipalDisabled, "The principal that asked for this delete no longer exists; the job stopped.")
-	case err != nil:
-		return authz.Standing{}, unavailable(err)
-	case p.Status != principal.StatusActive:
-		return authz.Standing{}, withdrawn(errs.CodePrincipalDisabled, "The principal that asked for this delete is no longer active; the job stopped.")
-	case p.Kind != j.Kind:
-		return authz.Standing{}, withdrawn(errs.CodePrincipalDisabled, "The principal that asked for this delete is no longer of the kind it was; the job stopped.")
+	p, err := s.principal(ctx, j.ID, j.Kind, jobVoice)
+	if err != nil {
+		return authz.Standing{}, err
 	}
 	groups, err := s.principals.Groups(ctx, j.ID)
 	if err != nil {
@@ -66,13 +81,13 @@ func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.S
 	out := authz.Standing{Kind: p.Kind, Name: p.Name, Groups: groups, External: p.External}
 	switch {
 	case j.TokenID != "":
-		sc, ci, err := s.token(ctx, j)
+		sc, ci, err := s.token(ctx, j, jobVoice)
 		if err != nil {
 			return authz.Standing{}, err
 		}
 		out.Scope, out.CI = sc, ci
 	case j.SessionID != "":
-		if err := s.session(ctx, j); err != nil {
+		if err := s.session(ctx, j, jobVoice); err != nil {
 			return authz.Standing{}, err
 		}
 	default:
@@ -82,37 +97,74 @@ func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.S
 	return out, nil
 }
 
+// Reauthenticate asks again, for a write whose body has arrived and before it commits, whether the credential of the request's
+// subject still stands (R-AUTHZ-015, Q-AUTH-612): the principal active and of the subject's kind (the principal cache, within
+// auth.revocation_bound), the token or the session by its ID from PostgreSQL. A revoked token is 401 invalid_token, an ended session
+// 401 session_expired, a principal disabled or deleted 401 principal_disabled; a token that expired or a session that timed out while
+// the body arrived does not refuse, as for a job. A subject without a token or a session (the anonymous caller, a client certificate,
+// a system subject) has no credential to ask again and passes; none of them holds a session or a token a person can withdraw.
+func (s *JobStanding) Reauthenticate(ctx context.Context, sub authz.Subject) error {
+	if sub.Anonymous || (sub.TokenID == "" && sub.SessionID == "") {
+		return nil
+	}
+	if _, err := s.principal(ctx, sub.ID, sub.Kind, writeVoice); err != nil {
+		return err
+	}
+	j := authz.JobSubjectOf(sub)
+	if j.TokenID != "" {
+		_, _, err := s.token(ctx, j, writeVoice)
+		return err
+	}
+	return s.session(ctx, j, writeVoice)
+}
+
+// principal reads the principal of id: active and of kind, or the refusal in v's words.
+func (s *JobStanding) principal(ctx context.Context, id string, kind principal.Kind, v voice) (principal.Principal, error) {
+	p, err := s.principals.ByID(ctx, id)
+	switch {
+	case errors.Is(err, principal.ErrNotFound):
+		return principal.Principal{}, v.withdrawn(errs.CodePrincipalDisabled, "The principal that "+v.did+" no longer exists")
+	case err != nil:
+		return principal.Principal{}, unavailable(err)
+	case p.Status != principal.StatusActive:
+		return principal.Principal{}, v.withdrawn(errs.CodePrincipalDisabled, "The principal that "+v.did+" is no longer active")
+	case p.Kind != kind:
+		return principal.Principal{}, v.withdrawn(errs.CodePrincipalDisabled, "The principal that "+v.did+" is no longer of the kind it was")
+	}
+	return p, nil
+}
+
 // token reads the token of j: its scope and a CI token's bundle, or the refusal of a revoked, purged or foreign token.
-func (s *JobStanding) token(ctx context.Context, j authz.JobSubject) (*scope.Scope, *claims.Frozen, error) {
+func (s *JobStanding) token(ctx context.Context, j authz.JobSubject, v voice) (*scope.Scope, *claims.Frozen, error) {
 	info, err := s.tokens.Standing(ctx, j.TokenID)
 	switch {
 	case errors.Is(err, token.ErrRevoked):
-		return nil, nil, withdrawn(errs.CodeInvalidToken, "The token that asked for this delete was revoked; the job stopped.")
+		return nil, nil, v.withdrawn(errs.CodeInvalidToken, "The token that "+v.did+" was revoked")
 	case errors.Is(err, token.ErrUnknown):
-		return nil, nil, withdrawn(errs.CodeInvalidToken,
-			"The token that asked for this delete no longer exists: its row was removed after it ended, so the job can no longer check it; the job stopped.")
+		return nil, nil, v.withdrawn(errs.CodeInvalidToken,
+			"The token that "+v.did+" no longer exists: its row was removed after it ended, so it can no longer be checked")
 	case err != nil:
 		return nil, nil, unavailable(err)
 	case info.Owner.ID != j.ID:
-		return nil, nil, withdrawn(errs.CodeInvalidToken, "The token that asked for this delete belongs to another principal; the job stopped.")
+		return nil, nil, v.withdrawn(errs.CodeInvalidToken, "The token that "+v.did+" belongs to another principal")
 	}
 	sc := info.Scope
 	return &sc, info.CI, nil
 }
 
 // session reads the session of j: nothing when it still stands, else the refusal of a withdrawn, purged or foreign session.
-func (s *JobStanding) session(ctx context.Context, j authz.JobSubject) error {
+func (s *JobStanding) session(ctx context.Context, j authz.JobSubject, v voice) error {
 	owner, err := s.sessions(ctx, j.SessionID)
 	switch {
 	case errors.Is(err, session.ErrWithdrawn):
-		return withdrawn(errs.CodeSessionExpired, "The session that asked for this delete was ended; the job stopped.")
+		return v.withdrawn(errs.CodeSessionExpired, "The session that "+v.did+" was ended")
 	case errors.Is(err, session.ErrPurged):
-		return withdrawn(errs.CodeSessionExpired,
-			"The session that asked for this delete no longer exists: its row was removed after it ended, so the job can no longer check it; the job stopped.")
+		return v.withdrawn(errs.CodeSessionExpired,
+			"The session that "+v.did+" no longer exists: its row was removed after it ended, so it can no longer be checked")
 	case err != nil:
 		return unavailable(err)
 	case owner != j.ID:
-		return withdrawn(errs.CodeSessionExpired, "The session that asked for this delete belongs to another principal; the job stopped.")
+		return v.withdrawn(errs.CodeSessionExpired, "The session that "+v.did+" belongs to another principal")
 	}
 	return nil
 }

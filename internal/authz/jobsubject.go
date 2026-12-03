@@ -1,6 +1,7 @@
 package authz
 
 import (
+	"context"
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -74,4 +75,12 @@ func (j JobSubject) Subject(now Standing) Subject {
 		s.Mappings = slices.Clone(now.CI.Mappings)
 	}
 	return s
+}
+
+// Reauthenticator asks again whether the credential a request's subject was authenticated with still stands, for a write whose body
+// has arrived, before the write is decided again and commits (R-AUTHZ-015, identity-and-authentication.md Q-AUTH-612): a token
+// revoked, a session ended or a principal disabled since the request began refuses with the 401 a new request would get. The
+// authentication layer implements it (auth.JobStanding); the decision point does not authenticate.
+type Reauthenticator interface {
+	Reauthenticate(ctx context.Context, s Subject) error
 }

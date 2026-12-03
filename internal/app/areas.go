@@ -155,11 +155,14 @@ type authzArea struct {
 }
 
 // filesArea is the item store, the generic layer over it and the decider the
-// entry points of the files transfer begin their requests' indexes on.
+// entry points of the files transfer begin their requests' indexes on, and the
+// standing a write's credential is authenticated again with when its body has
+// arrived (Q-AUTH-612), by /files/ and by the format hosts.
 type filesArea struct {
-	items   *items.Store
-	service *files.Service
-	decider authz.Decider
+	items    *items.Store
+	service  *files.Service
+	decider  authz.Decider
+	standing *auth.JobStanding
 }
 
 // ownershipArea is the package ownership service behind the owner operations of

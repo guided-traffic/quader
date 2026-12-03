@@ -146,3 +146,62 @@ func TestJobStanding(t *testing.T) {
 		}
 	})
 }
+
+// TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived: what JobStanding.Reauthenticate answers the commit-time
+// re-check of a write (Q-AUTH-612): the 401 a new request would get for a revoked token, an ended session and a principal no longer
+// active, with a challenge; nothing for a standing credential and for a subject without a token or a session. Unit, no I/O.
+func TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived(t *testing.T) {
+	const id = "0190a8c2-0000-7000-8000-000000000002"
+	ctx := context.Background()
+	active := principal.Principal{ID: id, Kind: principal.KindUser, Name: "uploader", Status: principal.StatusActive}
+	byToken := authz.Subject{Kind: principal.KindUser, ID: id, Name: "uploader", TokenID: "tok-1"}
+	bySession := authz.Subject{Kind: principal.KindUser, ID: id, Name: "uploader", SessionID: "ses-1"}
+	stands := func(context.Context, string) (string, error) { return id, nil }
+	ended := func(context.Context, string) (string, error) { return "", session.ErrWithdrawn }
+	ask := func(p standingPrincipals, tok standingTokens, ses SessionStanding, sub authz.Subject) error {
+		return NewJobStanding(p, tok, ses).Reauthenticate(ctx, sub)
+	}
+	refused := func(t *testing.T, err error, code, detail string) {
+		t.Helper()
+		e, ok := errs.As(err)
+		if !ok || e.Kind != errs.Unauthenticated || e.Code != code || !strings.Contains(e.Detail, detail) ||
+			!strings.Contains(e.Detail, "nothing of it was stored") || e.Challenge == "" {
+			t.Fatalf("want the 401 %s %q with a challenge, got %v", code, detail, err)
+		}
+	}
+
+	t.Run("R-AUTH-023 a token revoked while the body arrived refuses the write with 401 invalid_token", func(t *testing.T) {
+		refused(t, ask(standingPrincipals{p: active}, standingTokens{err: token.ErrRevoked}, stands, byToken), errs.CodeInvalidToken, "was revoked")
+	})
+	t.Run("R-AUTH-010 a session ended while the body arrived refuses the write with 401 session_expired", func(t *testing.T) {
+		refused(t, ask(standingPrincipals{p: active}, standingTokens{}, ended, bySession), errs.CodeSessionExpired, "was ended")
+	})
+	t.Run("R-AUTH-016 a principal disabled while the body arrived refuses the write with 401 principal_disabled", func(t *testing.T) {
+		disabled := active
+		disabled.Status = principal.StatusDisabled
+		refused(t, ask(standingPrincipals{p: disabled}, standingTokens{info: token.Info{Owner: active}}, stands, byToken),
+			errs.CodePrincipalDisabled, "no longer active")
+	})
+	t.Run("R-AUTH-023 a standing token and a standing session let the write go on", func(t *testing.T) {
+		if err := ask(standingPrincipals{p: active}, standingTokens{info: token.Info{Owner: active}}, ended, byToken); err != nil {
+			t.Fatalf("a standing token: %v", err)
+		}
+		if err := ask(standingPrincipals{p: active}, standingTokens{err: token.ErrRevoked}, stands, bySession); err != nil {
+			t.Fatalf("a standing session: %v", err)
+		}
+	})
+	t.Run("R-AUTH-001 a subject without a token or a session has nothing to authenticate again", func(t *testing.T) {
+		never := standingPrincipals{err: errors.New("never asked")}
+		for _, sub := range []authz.Subject{{Anonymous: true}, {Kind: principal.KindCertificate, CertSerial: "0a"}} {
+			if err := ask(never, standingTokens{err: errors.New("never asked")}, ended, sub); err != nil {
+				t.Fatalf("%+v: %v", sub, err)
+			}
+		}
+	})
+	t.Run("R-AUTH-001 a store that does not answer fails the write with 503, never with a 401", func(t *testing.T) {
+		err := ask(standingPrincipals{p: active}, standingTokens{err: errors.New("connection refused")}, stands, byToken)
+		if errs.KindOf(err) != errs.Unavailable {
+			t.Fatalf("token row unreadable: %v", err)
+		}
+	})
+}

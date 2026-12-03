@@ -206,6 +206,59 @@ func TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits(t *testing.T) {
 			t.Fatalf("err %v, a new index was taken", err)
 		}
 	})
+	// Q-AUTH-612: the request's credential is authenticated again before the write is decided again.
+	for _, tc := range []struct {
+		name  string
+		sub   authz.Subject
+		code  string
+		other authz.Subject
+	}{
+		{"a token revoked", authz.Subject{Name: "alice", ID: "p1", TokenID: "tok-1"}, errs.CodeInvalidToken, authz.Subject{Name: "alice", ID: "p1", TokenID: "tok-2"}},
+		{"a session ended", authz.Subject{Name: "alice", ID: "p1", SessionID: "ses-1"}, errs.CodeSessionExpired, authz.Subject{Name: "alice", ID: "p1", SessionID: "ses-2"}},
+	} {
+		t.Run("R-AUTHZ-015 "+tc.name+" while the body arrived stops the write with a 401 before its transaction, on no new index", func(t *testing.T) {
+			creds := &withdrawnCredential{sub: tc.sub, code: tc.code}
+			h, d, rq := start(false)
+			h.o.Credentials = creds
+			rq.Subject = tc.sub
+			ran := false
+			err := h.Write(ctx, rq, func(formats.Tx, formats.PackageWriter) error { ran = true; return nil })
+			if e, ok := errs.As(err); !ok || e.Kind != errs.Unauthenticated || e.Code != tc.code || ran {
+				t.Fatalf("err = %v, the transaction ran: %v", err, ran)
+			}
+			commit := formats.Commit{Path: formats.Path{Path: "left-pad/-/left-pad-1.0.0.tgz"}}
+			if _, err := h.Ingest().Commit(ctx, rq, &spooled{}, commit); errs.KindOf(err) != errs.Unauthenticated {
+				t.Fatalf("the commit of an upload: %v", err)
+			}
+			if d.fresh != nil || rq.Index != d.first {
+				t.Fatal("a write whose credential was withdrawn took a new index")
+			}
+			// The credential of another request of the same principal still stands: the host asks for the request's own.
+			_, _, other := start(false)
+			other.Subject = tc.other
+			if err := h.recheck(ctx, other); err != nil {
+				t.Fatalf("another credential of the principal: %v", err)
+			}
+			if len(creds.asked) != 3 {
+				t.Fatalf("the credential was asked %d times, want once per write", len(creds.asked))
+			}
+		})
+	}
+}
+
+// withdrawnCredential answers the re-authentication of a write: the credential of sub was withdrawn, every other stands.
+type withdrawnCredential struct {
+	sub   authz.Subject
+	code  string
+	asked []authz.Subject
+}
+
+func (w *withdrawnCredential) Reauthenticate(_ context.Context, s authz.Subject) error {
+	w.asked = append(w.asked, s)
+	if s.TokenID == w.sub.TokenID && s.SessionID == w.sub.SessionID {
+		return errs.E(errs.Unauthenticated, w.code, "The credential that sent this write was withdrawn; nothing of it was stored.")
+	}
+	return nil
 }
 
 // Signatures declares none: a format of this test (signatures.md R-SIG-022).

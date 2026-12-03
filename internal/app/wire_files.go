@@ -115,7 +115,8 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	if err != nil {
 		return filesArea{}, err
 	}
-	// The delete job decides every batch on what the subject that asked holds then (Q-STOR-190, Q-AUTHZ-260).
+	// The delete job decides every batch on what the subject that asked holds then (Q-STOR-190, Q-AUTHZ-260); a write whose body
+	// arrived authenticates its credential again with the same reader (Q-AUTH-612).
 	standing := auth.NewJobStanding(id.principals, id.tokens, func(ctx context.Context, sid string) (string, error) {
 		return session.Standing(ctx, in.db, sid)
 	})
@@ -124,7 +125,7 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 		return filesArea{}, err
 	}
 	a.itemStore.set(store)
-	return filesArea{items: store, service: svc, decider: az.engine}, nil
+	return filesArea{items: store, service: svc, decider: az.engine, standing: standing}, nil
 }
 
 // registerFiles mounts /files/ and the content routes on a router. A replica that serves a client
@@ -138,6 +139,9 @@ func (a *App) registerFiles(r *httpserver.Router) {
 	}
 	if links := part[identityArea](a.parts).links; links != nil {
 		o.LinkUses = links // the downloads of a link, for its publisher (R-STOR-113)
+	}
+	if fa.standing != nil {
+		o.Credentials = fa.standing // a deploy's credential, authenticated again after its body (Q-AUTH-612)
 	}
 	h := rawfiles.New(o)
 	h.Register(r)

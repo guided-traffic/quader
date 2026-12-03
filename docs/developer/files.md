@@ -26,8 +26,9 @@ quotas are P1.
   missing repository and a hidden one answer alike.
 - **One index per request.** The entry point begins the request's index once (`edge.Resolve`: `rawfiles`, and the shared step of
   the items operations) and hands the service an `edge.Access` in `Caller.Access`; the service never begins one. The one
-  exception is deliberate: a deploy decides again after its body arrived on a new holder (`Caller.Recheck`, Q-ARCH-208), because
-  that re-check must see a grant removed while the body was on the wire (R-AUTHZ-015).
+  exception is deliberate: a deploy authenticates its credential again and decides again after its body arrived on a new holder
+  (`Caller.Recheck`, Q-ARCH-208, Q-AUTH-612), because that re-check must see a grant removed, a token revoked or a session ended
+  while the body was on the wire (R-AUTHZ-015).
 - **PostgreSQL decides, nothing is kept between requests.** `Stat`, `ItemInfo`, `Children` and `Stats` read PostgreSQL on every
   call. The only state in memory is write-only: the download statistics (`items.Stats`) and the repository activity
   (`repository.Activity`), flushed in batches and at shutdown.
@@ -120,8 +121,9 @@ leading slash; the stored media type is the request's `Content-Type` parsed with
    `Repr-Digest`: 400 for a length mismatch, 409 for a digest mismatch, nothing stored). The repository's own limit is validated
    as a non-negative integer when the configuration is written (`validByteLimit`, 422 at `/storage/maxUploadSize`); a stored value
    that is none (`maxUpload` returns an error) refuses the upload with 500 instead of reading as "no limit" (Q-STOR-145).
-4. The commit-time re-check of R-AUTHZ-015: the write is decided again now that the body has arrived, on a new holder
-   (`Caller.afterBody`, Q-ARCH-208), `deploy` with `overwrite` for an existing item with other bytes, `deploy` alone otherwise,
+4. The commit-time re-check of R-AUTHZ-015: the credential is authenticated again (`rawfiles` hands `auth.JobStanding.Reauthenticate`
+   into `Caller.Recheck`: 401 for a revoked token, an ended session or a disabled principal, Q-AUTH-612), then the write is decided
+   again now that the body has arrived, on a new holder (`Caller.afterBody`, Q-ARCH-208), `deploy` with `overwrite` for an existing item with other bytes, `deploy` alone otherwise,
    **before** the object is written and before the commit transaction opens (a stale index makes a decision wait). That decision
    is the one `RecordAllowed` records. Whether `overwrite` is held is settled there too (`mayOverwrite`, `PathsAllowed`, no audit
    event), for the case that a concurrent upload creates the path before the link step: the link step then replaces content or

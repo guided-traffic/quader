@@ -210,6 +210,28 @@ decides every batch on the index installed then and on the groups and the creden
 grant, a group left or a revoked credential stops it at the next batch ([file-transfer.md](file-transfer.md#a-delete-and-its-job),
 Q-STOR-190).
 
+### A write whose body is still arriving
+
+A deploy through `/files/` or the screen's content route, and every write of a format, is checked again after its body has arrived
+and before its commit transaction opens (R-AUTHZ-015): first the credential, then the grants (Q-AUTH-612, Q-ARCH-208, Q-ARCH-225).
+
+| Changed while the body arrived | Read at the re-check | Answer |
+|---|---|---|
+| Token revoked | its row by ID, from PostgreSQL | 401 `invalid_token` |
+| Session ended | its row by ID, from PostgreSQL | 401 `session_expired` |
+| Principal disabled or deleted | the principal cache, within `auth.revocation_bound` | 401 `principal_disabled` |
+| Grant removed | the index the replica holds then (R-AUTHZ-028) | 403, or 404 where the caller may no longer read |
+| Token expired, session timed out | — | none: no one withdrew them |
+
+A refused write commits no item: a spooled body is removed when the request ends, as an aborted upload's is, and the parts of an upload
+session ([upload-sessions.md](upload-sessions.md)) stay staged until the session expires, as an abandoned session's do. The re-check and the
+commit are two steps, so a change in the milliseconds between them does not stop the write; that lies inside the bounds above and
+R-AUTH-023's. Code: `JobStanding.Reauthenticate` ([auth/standing.go](../../internal/auth/standing.go)), called by the files caller's
+`Recheck` ([rawfiles/handler.go](../../internal/api/rawfiles/handler.go)) and `Host.recheck`
+([formathost/state.go](../../internal/formathost/state.go)). Tests: `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits`
+(integration), `TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits`,
+`TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived` (unit).
+
 `Quader-Authz-Min-Epoch` can only make a replica wait or refuse; it cannot widen a permission. A malformed value is 400, an
 anonymous request ignores the header, so the epoch cannot be probed without a credential, and the replica reads the
 database epoch at most every 50 ms however many requests carry an unknown epoch.
@@ -488,25 +510,6 @@ in one request do so on one begun index. The package dispatcher resolves one hol
 (`rq.Index`, [formathost/host.go](../../internal/formathost/host.go)) and re-checks a request's writes on one index begun before the
 commit ([formathost/state.go](../../internal/formathost/state.go), `Decider.Begin`); the management API decides on the holder of its
 shared step. Nothing enforces the rule for a new caller: it becomes live with code that calls `Decide` more than once per request.
-
-### H-104 · The commit-time re-check decides on the grants, not on the credential
-
-R-AUTHZ-015's re-check runs for every deploy of `/files/` and every write of a format: after the body has arrived and before
-the commit transaction opens, the write is decided again on the committing replica's index, for a new file and an identical
-re-upload as for an overwrite, and the recorded decision is that one ([deploy.go](../../internal/files/deploy.go), on a new holder begun after the body arrived, Q-ARCH-208;
-`TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits` removes the grant while the body is arriving). Two things remain.
-
-The credential is not authenticated again: a token revoked, or a session ended, while its upload runs still commits that
-upload, because the subject the re-check decides for is the one the request started with. Live for every upload; what makes
-it real is a stolen token whose holder starts a large upload before the revocation. The revocation stops every later request
-within the bound of R-AUTH-023.
-
-The re-check and the commit are two steps: a grant removed in the milliseconds between them does not stop the write. The
-same holds for a format's write: the host decides every write the request was allowed again on the index of the moment before
-the transaction opens, and the ownership check in it decides on that index (Q-ARCH-225,
-`TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits` in `internal/formathost`; the same removal while a body arrives is
-`TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits` through `/files/`); a grant
-removed between that decision and the commit does not stop it, and the credential is not authenticated again either.
 
 ### H-396 · A project administrator's policy write is decided on the replica's index
 

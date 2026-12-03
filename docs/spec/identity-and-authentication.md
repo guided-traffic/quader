@@ -2354,6 +2354,12 @@ the principal cache under the freshness gate, so a batch that begins later than 
 withdrawing end of the session or a disable removes nothing ([storage.md](storage.md) Q-STOR-190,
 [authorization.md](authorization.md) Q-AUTHZ-260, Q-AUTHZ-261).
 
+It holds for a request whose body is still arriving, too: a write of `/files/`, of the screen's content route or of a format
+authenticates its credential again after the body and before it is decided again and commits ([authorization.md](authorization.md)
+R-AUTHZ-015), with the same reads as the job. A token revoked is 401 `invalid_token`, a session ended 401 `session_expired`, a
+principal disabled or deleted 401 `principal_disabled`; nothing is committed. A token that expired or a session that timed out
+meanwhile does not refuse: no one withdrew it, and the request was accepted while it lived (Q-AUTH-612).
+
 **Retention.** The `token-cleanup` task (R-AUTH-043) deletes token rows `retention_after_end`
 after expiry or revocation. A deleted row means an unknown token. The audit trail keeps the
 history.
@@ -6938,6 +6944,34 @@ a restore), R-AUTH-038, R-AUTH-042, R-AUTH-043; [backup-and-restore.md](backup-a
 `TestR_AUTH_006_ACallbackRefusesAFlowCookieThatIsNotThisBrowsersLiveFlow`, `TestR_AUTH_005_TwoFlowsInOneBrowserBothComplete`,
 `TestR_AUTH_005_TheFlowCookieOfTheLongestReturnPathStaysUnder2KiB` (unit), `TestR_AUTH_042_BrowserLoginAcrossReplicas`
 (integration area `login`).
+
+### Q-AUTH-612 · A write's credential is authenticated again when its body has arrived
+
+Status: **Decided by the development agent under the owner's D5 rule** (a narrowing ends the old grant at once; "whether a
+revocation holds"). Closes H-104: R-AUTHZ-015's commit-time re-check decided the write again on the grants, for the subject the
+request began with, so a token revoked or a session ended while a large upload ran still committed it. What made it real was a
+stolen token whose holder starts a large upload before the revocation.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The re-check reads the credential again by its ID (chosen) | `JobStanding.Reauthenticate`: the token or the session row from PostgreSQL, the principal through its cache, before the new index is begun; `/files/` through `Caller.Recheck`, a format's write through `Host.recheck` | One indexed read per write that waited for its body; the reader the delete job already uses; no new setting | A write pays the read even when nothing changed |
+| (b) Run the authentication stage again on the request | The stage once more, with the secret of the headers | Exactly the stage's rules | Counts and audits a second attempt, its throttle and rejection events; the stage is behind the chain, not reachable from the host |
+| (c) Ask the token and session caches by hash | The hash kept in the request | No query in the steady state | The hash travels beyond the stage; nothing gained over (a) at the rate of commits |
+
+**Choice:** (a). `authz.Reauthenticator` is the seam: the decision point does not authenticate, so the files handler and the format
+host take it beside their decider (`rawfiles.Options.Credentials`, `formathost.Options.Credentials`; the composition root requires it
+for every host that serves requests). A revoked token is 401 `invalid_token`, an ended session 401 `session_expired`, a disabled or
+deleted principal 401 `principal_disabled`, each with a challenge; nothing is committed, the spool goes as an aborted upload's does.
+An expiry does not refuse, as for the delete job (Q-AUTHZ-261). A subject without a token or a session (anonymous, a certificate, a
+system subject) has nothing to read again. The groups are not read again here: the delete job reads them for every batch, a write
+decides on the groups its request began with.
+
+**Applied in the spec:** R-AUTH-023 (revocation latency), [authorization.md](authorization.md) R-AUTHZ-015. Code:
+[standing.go](../../internal/auth/standing.go) (`Reauthenticate`), [jobsubject.go](../../internal/authz/jobsubject.go)
+(`Reauthenticator`), `caller` in [handler.go](../../internal/api/rawfiles/handler.go), `recheck` in
+[state.go](../../internal/formathost/state.go). Tests: `TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived`,
+`TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits` (unit), `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits` (integration
+area `transfer`).
 
 ## What this does not cover
 

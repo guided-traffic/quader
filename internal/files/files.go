@@ -168,12 +168,13 @@ type Caller struct {
 	// BaseURL is the response base URL, without a trailing slash: the origin of the link in the text of a refusal of the delivery
 	// rules (R-CUR-004).
 	BaseURL string
-	// Recheck begins a holder on the index the replica holds now, with the key
-	// made known. A deploy decides again after its body arrived, and that
-	// decision must see a grant removed while the body was on the wire: it is
-	// made against the index of the moment of the commit, not the one the request
-	// began with (R-AUTHZ-015, Q-ARCH-208). Nil decides again on Access, which is
-	// right for a caller whose request is short.
+	// Recheck authenticates the request's credential again and begins a holder on
+	// the index the replica holds now, with the key made known. A deploy decides
+	// again after its body arrived, and that decision must see a grant removed, a
+	// token revoked or a session ended while the body was on the wire: it is made
+	// against the index of the moment of the commit, not the one the request began
+	// with (R-AUTHZ-015, Q-ARCH-208, Q-AUTH-612). Nil decides again on Access, which
+	// is right for a caller whose request is short.
 	Recheck func(ctx context.Context, key qname.Repo) (Access, error)
 	// Refused counts a refused request of the caller (usage-and-limits.md R-LIM-008) where the decision point allowed the read and
 	// the answer is still a refusal: a path of a repository the caller may read a file of and may not list, which is no file

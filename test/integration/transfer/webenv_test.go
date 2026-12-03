@@ -54,9 +54,17 @@ type webEnv struct {
 
 func newWebEnv(t *testing.T) *webEnv {
 	t.Helper()
+	return newWebEnvOpts(t, testenv.StackOptions{})
+}
+
+// newWebEnvOpts is newWebEnv on a stack with further options: SignIn for a browser's session (testenv.Stack.BrowserSession).
+func newWebEnvOpts(t *testing.T, o testenv.StackOptions) *webEnv {
+	t.Helper()
 	// The break-glass account keeps its reserved name; the administrator of the
 	// scenario is a user named admin with the admin role.
-	s := testenv.NewStack(t, testenv.StackOptions{Name: "files", Env: []string{"QUADER_AUTH_BREAK_GLASS_USERNAME=bg-admin"}})
+	o.Name = "files"
+	o.Env = append(o.Env, "QUADER_AUTH_BREAK_GLASS_USERNAME=bg-admin")
+	s := testenv.NewStack(t, o)
 	e := &webEnv{t: t, stack: s, tokens: map[string]string{}}
 	return e
 }

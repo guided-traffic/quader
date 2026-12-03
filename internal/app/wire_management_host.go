@@ -31,7 +31,7 @@ func (a *App) wireManagementHost(_ context.Context, in infra, repo repositoryAre
 		return managementHostArea{host: fh.host}, nil
 	}
 	if err := requireInputs(AreaManagementHost, given("item store", fa.items), given("decision point", az.engine),
-		given("repository reader", repo.reader), given("virtual engine", ve.engine)); err != nil {
+		given("repository reader", repo.reader), given("virtual engine", ve.engine), given("credential standing", fa.standing)); err != nil {
 		return managementHostArea{}, err
 	}
 	pkgs, err := packages.NewStore(in.db)
@@ -43,7 +43,7 @@ func (a *App) wireManagementHost(_ context.Context, in infra, repo repositoryAre
 		return managementHostArea{}, err
 	}
 	host, err := formathost.New(formathost.Options{
-		Runner: in.db, Decider: az.engine, Items: fa.items, Packages: pkgs, Deps: fm.deps, Repos: repo.reader, Resolver: resolver,
+		Runner: in.db, Decider: az.engine, Credentials: fa.standing, Items: fa.items, Packages: pkgs, Deps: fm.deps, Repos: repo.reader, Resolver: resolver,
 		DownloadBuffer: int(a.cfg.Storage.Download.BufferSize), Log: a.log.With("component", "formats"),
 	})
 	if err != nil {

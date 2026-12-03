@@ -45,6 +45,9 @@ type Options struct {
 	Service *files.Service
 	// Decider is the decision point a request begins its index on (R-AUTHZ-015).
 	Decider authz.Decider
+	// Credentials authenticates a deploy's credential again once its body arrived, before the deploy is decided again (R-AUTHZ-015,
+	// Q-AUTH-612); nil asks nothing again (a test's handler).
+	Credentials authz.Reauthenticator
 	// Download is storage.download: the copy buffer of a body.
 	Download config.StorageDownload
 	// API supplies the paging of a directory index; its page sizes are replaced by
@@ -66,6 +69,7 @@ type LinkUses interface {
 type Handler struct {
 	svc     *files.Service
 	decider authz.Decider
+	creds   authz.Reauthenticator
 	buf     int
 	api     config.API
 	dlinks  *downloadlinks.Links
@@ -76,7 +80,7 @@ type Handler struct {
 func New(o Options) *Handler {
 	api := o.API
 	api.PageSizeDefault, api.PageSizeMax = 1000, 10_000
-	return &Handler{svc: o.Service, decider: o.Decider, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses}
+	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses}
 }
 
 // Register mounts the routes of the files family on the router: the four methods
@@ -265,8 +269,14 @@ func (h *Handler) caller(r *http.Request, key qname.Repo) (files.Caller, error) 
 		Access: acc, Subject: acc.Subject,
 		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx),
 		Received: httpserver.InfoFrom(ctx).Received, BaseURL: strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/"),
-		// A write that waited for its body decides again on a new index (R-AUTHZ-015).
+		// A write that waited for its body authenticates its credential again and decides again on a new index (R-AUTHZ-015,
+		// Q-AUTH-612).
 		Recheck: func(ctx context.Context, key qname.Repo) (files.Access, error) {
+			if h.creds != nil {
+				if err := h.creds.Reauthenticate(ctx, acc.Subject); err != nil {
+					return nil, err
+				}
+			}
 			fresh, err := edge.Begin(ctx, acc.D, acc.Subject, key)
 			if err != nil {
 				return nil, err

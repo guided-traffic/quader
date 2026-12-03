@@ -1774,10 +1774,15 @@ func MayPopulate(sub Subject, idx *Index, m Repo, mc Coordinate) bool {
 - Writes MUST be evaluated again when they commit (after a long upload), against the grant index
   that the committing replica holds at that moment (R-AUTHZ-028) and the ownership rows read in
   the commit transaction. A refusal at commit discards the upload and answers 403. The re-check
-  waits for a stale index like any decision; it never holds the commit transaction open while it
-  waits (R-ARCH-019). `/files/` decides a deploy again after its body (Q-ARCH-208); a format's
+  first authenticates the request's credential again: a token revoked, a session ended or a
+  principal disabled since the request began is 401, as a new request would be
+  ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023, Q-AUTH-612). The
+  re-check waits for a stale index like any decision; it never holds the commit transaction open
+  while it waits (R-ARCH-019). `/files/` decides a deploy again after its body (Q-ARCH-208); a format's
   writes are decided again by the host before their transaction opens, and the ownership check in
-  that transaction decides on the new index ([architecture.md](architecture.md) Q-ARCH-225).
+  that transaction decides on the new index ([architecture.md](architecture.md) Q-ARCH-225). A change
+  in the milliseconds between the re-check and the commit does not stop the write; it lies inside
+  the bounds of R-AUTHZ-028 and R-AUTH-023.
 - Every request is decided on its own, on whichever replica receives it, and no decision is kept
   in a replica's memory for a later request (INV-18). In a protocol that spans several requests
   (chunked or resumable uploads, P1, [storage.md](storage.md) R-STOR-011), each request is

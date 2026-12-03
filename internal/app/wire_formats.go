@@ -450,7 +450,8 @@ var _ formathost.SourceRouter = (*repository.Routing)(nil)
 // decision point.
 func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo repositoryArea, ex exposureArea, fa filesArea, eng proxyEngineArea, ve virtualEngineArea, vz vulnArea, mw malwareArea, sg signaturesArea, dl downloadLinksArea) (formatHostArea, error) {
 	if err := requireInputs(AreaFormatHost, given("item store", fa.items), given("decision point", fa.decider),
-		given("repository reader", repo.reader), given("exposure ceiling", ex.ceiling), given("virtual engine", ve.engine)); err != nil {
+		given("repository reader", repo.reader), given("exposure ceiling", ex.ceiling), given("virtual engine", ve.engine),
+		given("credential standing", fa.standing)); err != nil {
 		return formatHostArea{}, err
 	}
 	pkgs, err := packages.NewStore(in.db)
@@ -473,9 +474,11 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	hostOpts := formathost.Options{
 		Markup: markup,
 		Runner: in.db, Decider: fa.decider, Items: fa.items, Packages: pkgs, Deps: fm.deps, Renditions: rend, Engine: eng.remote(),
-		Resolver: resolver,
-		Vuln:     vz.hostPorts(),
-		Enforce:  vz.enforcer, Repos: repo.reader, Malware: mw.gate,
+		// A write's credential, authenticated again after its body (Q-AUTH-612).
+		Credentials: fa.standing,
+		Resolver:    resolver,
+		Vuln:        vz.hostPorts(),
+		Enforce:     vz.enforcer, Repos: repo.reader, Malware: mw.gate,
 		// A download of a route whose clients check a digest may be answered with a signed link (storage.md R-STOR-070).
 		Links:          dl.links,
 		DownloadBuffer: int(a.cfg.Storage.Download.BufferSize), Log: a.log.With("component", "formats"),

@@ -10696,10 +10696,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-107 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+108 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 107 questions</summary>
+<summary>Q-AUTH: 108 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10810,6 +10810,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-609](spec/identity-and-authentication.md#q-auth-609--a-system-scope-item-is-declared-as-the-permission-of-x-quader-permission-not-in-an-extension-of-its-own) | A system scope item is declared as the permission of `x-quader-permission`, not in an extension of its own | Decided by the development agent | (a) The item is the `permission` of `x-quader-permission`; the specification drops `x-quader-system-scope` | — |
 | [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password) | A local administrator session carries the generation of its password | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A ledger of keyed fingerprints; the session carries its password's generation | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql) |
 | [Q-AUTH-611](spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser) | A browser sign-in's flow state lives in a sealed cookie bound to the browser | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Seal the flow into a cookie bound to the browser binding | — |
+| [Q-AUTH-612](spec/identity-and-authentication.md#q-auth-612--a-writes-credential-is-authenticated-again-when-its-body-has-arrived) | A write's credential is authenticated again when its body has arrived | Decided by the development agent under the owner's D5 rule | (a) The re-check reads the credential again by its ID | — |
 
 </details>
 

@@ -89,7 +89,10 @@ type Deps struct {
 type Options struct {
 	Runner  meta.Runner
 	Decider authz.Decider
-	Items   ItemOps
+	// Credentials authenticates the credential of a request with a write again before the write is decided again (R-AUTHZ-015,
+	// Q-AUTH-612); nil asks nothing again: a host whose writes have no request behind them (a mirror's, a signing job's) or a test's.
+	Credentials authz.Reauthenticator
+	Items       ItemOps
 	// Packages reads the package rows.
 	Packages *packages.Store
 	Deps

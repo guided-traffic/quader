@@ -105,10 +105,12 @@ A `PUT` is checked in this order, and each step refuses before the next one cost
 1. the path (400), then `deploy` on it, before the body is read: a refused request sends no `100 Continue` and reads nothing;
 2. class and patterns; the declared length and `storage.upload.max_size` (413) before the spool takes a byte;
 3. after the body: length (400) and the digests the client announced (409; nothing is stored);
-4. the write decided again on the index the replica holds now, after the body and before anything is stored (R-AUTHZ-015's
-   commit-time re-check): `deploy` with `overwrite` when an existing item has other bytes, `deploy` alone for a new file or an
-   identical re-upload. A grant removed while the body was arriving stops the write, and a refused replacement never reaches the
-   object store (integration tests: the put counter does not move; `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits`);
+4. the credential authenticated again and the write decided again on the index the replica holds now, after the body and before
+   anything is stored (R-AUTHZ-015's commit-time re-check, Q-AUTH-612): `deploy` with `overwrite` when an existing item has other
+   bytes, `deploy` alone for a new file or an identical re-upload. A token revoked (401 `invalid_token`), a session ended (401
+   `session_expired`) or a grant removed while the body was arriving stops the write, and the refused body never reaches the
+   object store (integration tests: the put counter does not move; `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits`,
+   [permissions.md](permissions.md#a-write-whose-body-is-still-arriving));
 5. in the commit transaction the item is locked; whether `overwrite` is held was settled before the transaction opened, so a path
    that appeared meanwhile is refused as a decision (`items.ErrOverwriteDenied`, then `Decide` for `overwrite`) and no decision waits
    inside the transaction (Q-STOR-144).
