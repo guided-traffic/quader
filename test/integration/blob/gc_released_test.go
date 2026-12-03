@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/config"
 )
 
 // lockedBuffer is a log sink the collector's goroutines write to while the test reads it after the run.
@@ -187,6 +189,106 @@ func TestR_STOR_057_AReleasedCopyIsDeletedWhenItsConnectionAnswersAgain(t *testi
 		}
 		if _, ok := m.b.Data(key(d)); !ok {
 			t.Fatal("forget-connection deleted an object")
+		}
+	})
+}
+
+// refuse makes s answer every batch delete, and every single delete of k, with the 403 AccessDenied of an Object Lock, and counts them.
+func refuse(s *blobtest.Store, k string) func() int {
+	var mu sync.Mutex
+	n := 0
+	s.SetFault(func(op, key string) error {
+		if op == "delete_many" || op == "delete" && key == k {
+			mu.Lock()
+			n++
+			mu.Unlock()
+			return &blob.StoreError{Op: "DeleteObject", Key: k, Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+		}
+		return nil
+	})
+	return func() int { mu.Lock(); defer mu.Unlock(); return n }
+}
+
+// Tier: integration in process (PostgreSQL of the stack, two in-memory stores, objects of 1 KiB); each case a few seconds, most of it
+// the settle waits of delete_settle (1 s).
+func TestR_STOR_057_ACollectedBlobWhoseDeleteTheStoreRefusesIsNoLongerClaimed(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("R-STOR-057 a blob whose every delete is refused leaves no claim, so its content is uploaded again at once, and its copies are recorded", func(t *testing.T) {
+		p := newPG(t)
+		// a short wait for a deleting row: a claim left behind fails the upload below at once with 503 instead of after 10 s
+		m := newMemConns(t, p, 1, func(c *config.Storage) { c.Upload.BlobWaitTimeout = 500 * time.Millisecond })
+		data := memData(1024, 21)
+		d := commit(t, m.seed, data)
+		refuse(m.a, key(d))
+		refuse(m.b, key(d))
+		var logs lockedBuffer
+		res, err := m.collector(blob.WithCollectorLogger(slog.New(slog.NewTextHandler(&logs, nil)))).Run(ctx, blob.RunOptions{Mode: blob.GCFull})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, ok := p.state(t, d); ok || p.count(t, "blob_copies WHERE sha256 = $1", d.Bytes()) != 0 {
+			t.Error("the refused delete left its claim")
+		}
+		m.a.SetFault(nil)
+		m.b.SetFault(nil)
+		if err := upload(m.seed, data); err != nil {
+			t.Fatalf("an upload of the content after the refusal: %v", err)
+		}
+		if st, _, ok := p.state(t, d); !ok || st != "live" {
+			t.Fatal("the content uploaded again is not live")
+		}
+		if res.Refused != 2 || res.Deleted != 0 || res.CopiesReleased != 0 || res.Errors != 0 {
+			t.Fatalf("result %+v: want both copies refused, none deleted or released", res)
+		}
+		if p.count(t, "blob_released_copies WHERE object_key = $1 AND sha256 = $2", key(d), d.Bytes()) != 2 {
+			t.Fatal("the refused copies are not recorded on both connections")
+		}
+		if out := logs.String(); strings.Count(out, "key="+key(d)) != 2 || !strings.Contains(out, "AccessDenied") ||
+			!strings.Contains(out, "connection=primary") || !strings.Contains(out, "connection=secondary") {
+			t.Fatalf("the warnings do not name connection, key and the refusal:\n%s", out)
+		}
+	})
+
+	t.Run("R-STOR-057 a refused copy beside a deleted one is sent once per run until the store accepts it, and its duty ends then", func(t *testing.T) {
+		p := newPG(t)
+		m := newMemConns(t, p, 1, func(c *config.Storage) {
+			off := false
+			for i := range c.Connections {
+				c.Connections[i].BatchDelete = &off
+			}
+		})
+		d := commit(t, m.seed, memData(1024, 22))
+		deletes := refuse(m.b, key(d))
+		res, err := m.collector().Run(ctx, blob.RunOptions{Mode: blob.GCFull})
+		if err != nil || res.Deleted != 1 || res.Refused != 1 || deletes() != 1 {
+			t.Fatalf("result %+v, %v, %d deletes: want the blob collected with one refused copy", res, err, deletes())
+		}
+		if _, _, ok := p.state(t, d); ok {
+			t.Fatal("the blob row outlived the run's settle")
+		}
+		if _, ok := m.a.Data(key(d)); ok {
+			t.Fatal("the accepted delete did not happen")
+		}
+		for i := 2; i <= 3; i++ {
+			res, err = m.collector().Run(ctx, blob.RunOptions{Mode: blob.GCIncremental})
+			if err != nil || res.ReleasedRefused != 1 || deletes() != i {
+				t.Fatalf("run %d: result %+v, %v, %d deletes: want the delete sent once more and refused", i, res, err, deletes())
+			}
+			if p.count(t, "blob_released_copies WHERE connection_id = 'secondary' AND object_key = $1", key(d)) != 1 {
+				t.Fatalf("run %d: the duty to delete went", i)
+			}
+		}
+		m.b.SetFault(nil)
+		res, err = m.collector().Run(ctx, blob.RunOptions{Mode: blob.GCIncremental})
+		if err != nil || res.ReleasedDeleted != 1 {
+			t.Fatalf("once the store accepts: %+v, %v", res, err)
+		}
+		if _, ok := m.b.Data(key(d)); ok || p.count(t, "blob_released_copies") != 0 {
+			t.Fatal("the object or its record remains")
+		}
+		if _, _, ok := p.state(t, d); ok {
+			t.Fatal("the delete of the record left a blob row")
 		}
 	})
 }

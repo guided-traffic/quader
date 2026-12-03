@@ -46,6 +46,10 @@ type GCResult struct {
 	BytesReclaimed int64 `json:"bytesReclaimed"`
 	Errors         int   `json:"errors"`
 	Paused         bool  `json:"paused,omitempty"`
+	// Refused is the copies of collected blobs whose delete the store refused (an Object Lock, a bucket policy: any answer that is
+	// not transient). Each is named in a warning and released with its record, so that the next run sends the delete again; a blob
+	// whose every copy was refused is no longer claimed (Q-STOR-544).
+	Refused int `json:"refused,omitempty"`
 	// CopiesReleased is the copies whose delete was never sent, because their connection is not configured on this replica or its
 	// circuit was open while another connection was writable: their rows went, and the objects are their connection's orphans
 	// (R-STOR-057, Q-STOR-237, Q-STOR-260).
@@ -187,13 +191,16 @@ type run struct {
 	claimed      map[Digest]claim // claimed by this run, not every copy deleted yet
 	pending      []copyGone       // copies deleted or released, their rows and object_deleted_at not yet recorded
 	attempted    []Digest         // the claimed blobs whose deletes ran, for step (5)
+	unclaim      []Digest         // the claimed blobs every copy of which the store refused to delete: record takes their claim back
 }
 
-// copyGone is a copy that step (4) is done with: its object deleted, or released because its delete was never sent (Q-STOR-237).
+// copyGone is a copy that step (4) is done with: its object deleted, or released because its delete was never sent (Q-STOR-237) or
+// the store refused it (refused, Q-STOR-544). A released copy is recorded for a later run's delete.
 type copyGone struct {
 	d        Digest
 	conn     string
 	released bool
+	refused  bool
 }
 
 // Run performs one collection run (R-STOR-024, R-STOR-025): it finishes
@@ -572,10 +579,17 @@ func (r *run) deleteObjects(ctx context.Context, digests []Digest) error {
 	if err != nil {
 		return fmt.Errorf("read the copies of the claimed blobs: %w", err)
 	}
-	r.attempted = append(r.attempted, digests...)
 	dctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	gone, err := r.c.removeCopies(dctx, copies, &r.res)
+	whole := everyCopyRefused(copies, gone)
+	for _, d := range digests {
+		if whole[d] {
+			r.unclaim = append(r.unclaim, d)
+		} else {
+			r.attempted = append(r.attempted, d)
+		}
+	}
 	r.pending = append(r.pending, gone...)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -593,38 +607,63 @@ func (r *run) deleteObjects(ctx context.Context, digests []Digest) error {
 }
 
 // record ends step (4) and records step (5) for the copies that are done: their rows go, and a blob without a copy row left gets
-// object_deleted_at. A blob with a copy whose delete had no known outcome keeps its claim; finalize hands it over.
+// object_deleted_at. A blob every copy of which the store refused to delete is no longer claimed (Q-STOR-544). A blob with a copy whose
+// delete had no known outcome keeps its claim; finalize hands it over.
 func (r *run) record(ctx context.Context) error {
-	if len(r.pending) == 0 && len(r.attempted) == 0 {
+	if len(r.pending) == 0 && len(r.attempted) == 0 && len(r.unclaim) == 0 {
 		return nil
 	}
-	recorded, released, bytes, err := r.c.recordDeleted(ctx, r.pending, r.attempted)
+	out, err := r.c.recordDeleted(ctx, r.pending, r.attempted, r.unclaim)
 	if err != nil {
 		return err
 	}
-	r.res.Deleted += len(recorded)
-	r.res.BytesReclaimed += bytes
-	r.res.CopiesReleased += released
-	for _, d := range recorded {
+	r.res.Deleted += len(out.deleted)
+	r.res.BytesReclaimed += out.bytes
+	r.res.CopiesReleased += out.released
+	r.res.Refused += out.refused
+	for _, d := range out.deleted {
 		delete(r.claimed, d)
 	}
-	r.pending, r.attempted = r.pending[:0], r.attempted[:0]
+	for _, d := range out.unclaimed {
+		delete(r.claimed, d)
+	}
+	r.pending, r.attempted, r.unclaim = r.pending[:0], r.attempted[:0], r.unclaim[:0]
 	return r.fault("record:after")
 }
 
-// recordDeleted deletes the rows of the copies that are done and records step (5) for the blobs among attempted without a copy
-// row left. It returns those blobs, the number of copies it released and the bytes reclaimed.
-func (c *Collector) recordDeleted(ctx context.Context, gone []copyGone, attempted []Digest) (recorded []Digest, released int, total int64, err error) {
+// recorded is what recordDeleted came to: the blobs it recorded as deleted (step 5) with their bytes, the blobs whose claim it took
+// back, and the copies it released because their delete was never sent or because the store refused it.
+type recorded struct {
+	deleted, unclaimed []Digest
+	bytes              int64
+	released, refused  int
+}
+
+// recordDeleted deletes the rows of the copies that are done, records step (5) for the blobs among attempted without a copy row left
+// and takes back the claim of the blobs among unclaim, whose every copy the store refused to delete (Q-STOR-544).
+func (c *Collector) recordDeleted(ctx context.Context, gone []copyGone, attempted, unclaim []Digest) (recorded, error) {
+	var out recorded
 	byConn := map[string]int{}
-	err = c.db.InTx(ctx, func(tx meta.Tx) error {
-		recorded, total = recorded[:0], 0
+	err := c.db.InTx(ctx, func(tx meta.Tx) error {
+		out = recorded{}
 		clear(byConn)
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		if err := deleteGoneCopies(ctx, qs, gone, byConn); err != nil {
+		if out.refused, err = deleteGoneCopies(ctx, qs, gone, byConn); err != nil {
 			return err
+		}
+		if len(unclaim) > 0 {
+			rows, err := qs.UnclaimRefusedBlobs(ctx, digestBytes(unclaim))
+			if err != nil {
+				return err
+			}
+			for _, row := range rows {
+				var d Digest
+				copy(d[:], row)
+				out.unclaimed = append(out.unclaimed, d)
+			}
 		}
 		if len(attempted) == 0 {
 			return nil
@@ -636,41 +675,77 @@ func (c *Collector) recordDeleted(ctx context.Context, gone []copyGone, attempte
 		for _, row := range rows {
 			var d Digest
 			copy(d[:], row.Sha256)
-			recorded = append(recorded, d)
-			total += row.Size
+			out.deleted = append(out.deleted, d)
+			out.bytes += row.Size
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, 0, 0, err
+		return recorded{}, err
 	}
 	for conn, n := range byConn {
-		released += n
+		out.released += n
 		c.metrics.copiesReleased(conn, n)
 	}
-	return recorded, released, total, nil
+	return out, nil
 }
 
 // deleteGoneCopies deletes the copy rows of gone in one statement, which records each released copy by its name on its connection and
-// ends the record of a name whose delete succeeded (Q-STOR-543), and counts the released ones it deleted per connection.
-func deleteGoneCopies(ctx context.Context, qs *q.Queries, gone []copyGone, released map[string]int) error {
+// ends the record of a name whose delete succeeded (Q-STOR-543). It counts per connection the copies it released because their delete
+// was never sent, and returns how many it released because the store refused their delete (Q-STOR-544).
+func deleteGoneCopies(ctx context.Context, qs *q.Queries, gone []copyGone, released map[string]int) (refused int, err error) {
 	if len(gone) == 0 {
-		return nil
+		return 0, nil
+	}
+	type copyID struct {
+		d    Digest
+		conn string
 	}
 	digests, conns, flags := make([][]byte, len(gone)), make([]string, len(gone)), make([]bool, len(gone))
+	wasRefused := map[copyID]bool{}
 	for i, g := range gone {
-		digests[i], conns[i], flags[i] = g.d.Bytes(), g.conn, g.released
+		digests[i], conns[i], flags[i] = g.d.Bytes(), g.conn, g.released || g.refused
+		if g.refused {
+			wasRefused[copyID{g.d, g.conn}] = true
+		}
 	}
 	rows, err := qs.DeleteCollectedCopies(ctx, q.DeleteCollectedCopiesParams{Digests: digests, Connections: conns, Released: flags})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, row := range rows {
-		if row.Released {
+		var d Digest
+		copy(d[:], row.Sha256)
+		switch {
+		case !row.Released:
+		case wasRefused[copyID{d, row.ConnectionID}]:
+			refused++
+		default:
 			released[row.ConnectionID]++
 		}
 	}
-	return nil
+	return refused, nil
+}
+
+// everyCopyRefused returns the blobs among copies whose every copy the store refused to delete: no delete of them was applied, so their
+// claim can be taken back at once (Q-STOR-544).
+func everyCopyRefused(copies []claimedCopy, gone []copyGone) map[Digest]bool {
+	left := map[Digest]int{}
+	for _, cp := range copies {
+		left[cp.d]++
+	}
+	for _, g := range gone {
+		if g.refused {
+			left[g.d]--
+		}
+	}
+	out := map[Digest]bool{}
+	for _, g := range gone {
+		if g.refused && left[g.d] == 0 {
+			out[g.d] = true
+		}
+	}
+	return out
 }
 
 func digestBytes(ds []Digest) [][]byte {
@@ -802,9 +877,9 @@ func (c *Collector) releasable(conn *Connection) bool {
 	return false
 }
 
-// deleted is what the deletes on one connection came to: the copies done (deleted, or gone already), the copies whose delete was
-// never sent because the circuit refused it or the run stopped first, the number of deletes whose outcome is unknown or that the store
-// refused (their rows stay), and the error that stopped the deletes (the context, an open circuit).
+// deleted is what the deletes on one connection came to: the copies done (deleted, gone already, or refused by the store and released,
+// Q-STOR-544), the copies whose delete was never sent because the circuit refused it or the run stopped first, the number of deletes
+// whose outcome is unknown (their rows stay), and the error that stopped the deletes (the context, an open circuit).
 type deleted struct {
 	done, unsent []copyGone
 	unknown      int
@@ -852,6 +927,9 @@ func (c *Collector) deleteOn(ctx context.Context, conn *Connection, group []clai
 				if out.stop == nil {
 					out.stop = derr
 				}
+			case refusedDelete(derr):
+				out.done = append(out.done, refusedCopy(g))
+				c.log.Warn(refusedWarning, "connection", conn.ID(), "key", cp.key, "sha256", cp.d.Hex(), "error", derr)
 			case stopsRun(ctx, derr):
 				out.unknown++
 				if out.stop == nil {
@@ -886,6 +964,12 @@ func (c *Collector) deleteBatches(ctx context.Context, conn *Connection, group [
 			out.unsent = append(out.unsent, notGone(group)...)
 			out.stop = derr
 			return out
+		case refusedDelete(derr):
+			for _, cp := range chunk {
+				out.done = append(out.done, refusedCopy(copyGone{d: cp.d, conn: cp.conn}))
+				c.log.Warn(refusedWarning, "connection", conn.ID(), "key", cp.key, "sha256", cp.d.Hex(), "error", derr)
+			}
+			continue
 		case stopsRun(ctx, derr):
 			out.unknown += n
 			out.unsent = append(out.unsent, notGone(group)...)
@@ -896,20 +980,37 @@ func (c *Collector) deleteBatches(ctx context.Context, conn *Connection, group [
 			c.log.Warn("batch delete failed", "connection", conn.ID(), "keys", n, "error", derr)
 			continue
 		}
-		refused := map[string]bool{}
+		failed := map[string]DeleteFailure{}
 		for _, f := range bad {
-			refused[f.Key] = true
+			failed[f.Key] = f
 		}
 		for i, cp := range chunk {
-			if refused[keys[i]] {
+			g := copyGone{d: cp.d, conn: cp.conn}
+			f, notDeleted := failed[keys[i]]
+			switch {
+			case !notDeleted:
+				out.done = append(out.done, g)
+			case f.Kind != KindTransient:
+				out.done = append(out.done, refusedCopy(g))
+				c.log.Warn(refusedWarning, "connection", conn.ID(), "key", keys[i], "sha256", cp.d.Hex(), "code", f.Code)
+			default:
 				out.unknown++
-				c.log.Warn("the store did not delete an object", "connection", conn.ID(), "key", keys[i])
-				continue
+				c.log.Warn("the store did not delete an object", "connection", conn.ID(), "key", keys[i], "code", f.Code)
 			}
-			out.done = append(out.done, copyGone{d: cp.d, conn: cp.conn})
 		}
 	}
 	return out
+}
+
+// refusedWarning names a delete of collection that the store refused (Q-STOR-544).
+const refusedWarning = "the store refused to delete the object of a collected blob; the content can be uploaded again at once, " +
+	"and the next collection run sends the delete again"
+
+// refusedCopy is a copy whose delete the store refused: it is released with its record, so that a later run sends the delete again
+// (Q-STOR-544).
+func refusedCopy(g copyGone) copyGone {
+	g.refused = true
+	return g
 }
 
 func notGone(group []claimedCopy) []copyGone {

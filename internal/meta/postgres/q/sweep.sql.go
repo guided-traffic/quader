@@ -98,9 +98,9 @@ type DeleteCollectedCopiesRow struct {
 }
 
 // The copy rows of step (4): each copy whose object was deleted, and each copy that was released because its delete was never sent
-// (Q-STOR-237). Only copies of blobs in state deleting. A released copy is recorded by its name on the connection, and a delete that
-// succeeded ends the record of that name (Q-STOR-543). The rows this statement deleted come back, so that a release is counted once
-// when two runs finish one blob.
+// (Q-STOR-237) or the store refused it (Q-STOR-544). Only copies of blobs in state deleting. A released copy is recorded by its name on
+// the connection, and a delete that succeeded ends the record of that name (Q-STOR-543). The rows this statement deleted come back, so
+// that a release is counted once when two runs finish one blob.
 func (q *Queries) DeleteCollectedCopies(ctx context.Context, arg DeleteCollectedCopiesParams) ([]DeleteCollectedCopiesRow, error) {
 	rows, err := q.db.Query(ctx, deleteCollectedCopies, arg.Digests, arg.Connections, arg.Released)
 	if err != nil {
@@ -354,6 +354,42 @@ func (q *Queries) SweepResumePoint(ctx context.Context, arg SweepResumePointPara
 	var checkpoint json.RawMessage
 	err := row.Scan(&checkpoint)
 	return checkpoint, err
+}
+
+const unclaimRefusedBlobs = `-- name: UnclaimRefusedBlobs :many
+WITH dropped AS (
+    DELETE FROM blobs
+     WHERE sha256 = ANY($1::bytea[]) AND state = 'deleting' AND object_deleted_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM blob_copies c WHERE c.sha256 = blobs.sha256)
+    RETURNING sha256
+), queued AS (
+    DELETE FROM blob_copy_queue
+     WHERE (connection_id, sha256) IN (SELECT sc.id, d.sha256 FROM storage_connections sc CROSS JOIN dropped d)
+)
+SELECT sha256 FROM dropped
+`
+
+// Takes back collection's claim of the blobs whose every copy the store refused to delete (Q-STOR-544), in the transaction that recorded
+// those copies and deleted their rows: no delete of them was applied or can arrive late, so the blob row goes at once with its queue rows,
+// as step (6) drops them, and an upload of the content does not wait for it. The blobs it dropped come back.
+func (q *Queries) UnclaimRefusedBlobs(ctx context.Context, digests [][]byte) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, unclaimRefusedBlobs, digests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var sha256 []byte
+		if err := rows.Scan(&sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, sha256)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const unclaimReleasedCopies = `-- name: UnclaimReleasedCopies :exec

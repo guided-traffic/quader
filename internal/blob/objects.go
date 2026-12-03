@@ -189,10 +189,12 @@ type ListPage struct {
 	Next     string // empty when the listing is complete
 }
 
-// DeleteFailure is a key a batch delete did not remove.
+// DeleteFailure is a key a batch delete did not remove, with the store's code for it and that code's kind (KindTransient for a code
+// the store may answer otherwise on a retry, and for an empty one).
 type DeleteFailure struct {
 	Key  string
 	Code string
+	Kind ErrorKind
 }
 
 // ObjectStore is the object-store client quader needs (R-STOR-030). Keys are

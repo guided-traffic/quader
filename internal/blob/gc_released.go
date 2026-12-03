@@ -13,9 +13,9 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The released copies (storage.md R-STOR-057, Q-STOR-543). A copy whose delete collection never sent (its connection's circuit open
-// while another connection was writable, or a connection this replica does not configure) loses its copy row and is recorded as
-// (connection, key) in blob_released_copies, in the statement that deletes the row. Each run of collection then sends the delete of
+// The released copies (storage.md R-STOR-057, Q-STOR-543, Q-STOR-544). A copy whose delete collection never sent (its connection's
+// circuit open while another connection was writable, or a connection this replica does not configure), or whose delete the store
+// refused, loses its copy row and is recorded as (connection, key) in blob_released_copies, in the statement that deletes the row. Each run of collection then sends the delete of
 // every record on each connection of the replica whose circuit is closed, once per record and run, before its candidates; a circuit's
 // close enqueues a run when its connection has records (ReleasedSignal). The delete is claimed as the orphan sweep claims an orphan
 // (a blob row in state deleting, R-STOR-026), so that an upload of the same content waits for it as for collection's own. The

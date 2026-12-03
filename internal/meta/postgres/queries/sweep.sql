@@ -19,9 +19,9 @@ SELECT c.sha256, c.connection_id, c.object_key
 
 -- name: DeleteCollectedCopies :many
 -- The copy rows of step (4): each copy whose object was deleted, and each copy that was released because its delete was never sent
--- (Q-STOR-237). Only copies of blobs in state deleting. A released copy is recorded by its name on the connection, and a delete that
--- succeeded ends the record of that name (Q-STOR-543). The rows this statement deleted come back, so that a release is counted once
--- when two runs finish one blob.
+-- (Q-STOR-237) or the store refused it (Q-STOR-544). Only copies of blobs in state deleting. A released copy is recorded by its name on
+-- the connection, and a delete that succeeded ends the record of that name (Q-STOR-543). The rows this statement deleted come back, so
+-- that a release is counted once when two runs finish one blob.
 WITH d AS (
     SELECT unnest(sqlc.arg(digests)::bytea[]) AS sha256, unnest(sqlc.arg(connections)::text[]) AS connection_id,
            unnest(sqlc.arg(released)::boolean[]) AS released
@@ -63,6 +63,21 @@ WITH copies AS (
 )
 DELETE FROM blobs
  WHERE sha256 = ANY(sqlc.arg(digests)::bytea[]) AND state = 'deleting' AND object_deleted_at IS NULL;
+
+-- name: UnclaimRefusedBlobs :many
+-- Takes back collection's claim of the blobs whose every copy the store refused to delete (Q-STOR-544), in the transaction that recorded
+-- those copies and deleted their rows: no delete of them was applied or can arrive late, so the blob row goes at once with its queue rows,
+-- as step (6) drops them, and an upload of the content does not wait for it. The blobs it dropped come back.
+WITH dropped AS (
+    DELETE FROM blobs
+     WHERE sha256 = ANY(sqlc.arg(digests)::bytea[]) AND state = 'deleting' AND object_deleted_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM blob_copies c WHERE c.sha256 = blobs.sha256)
+    RETURNING sha256
+), queued AS (
+    DELETE FROM blob_copy_queue
+     WHERE (connection_id, sha256) IN (SELECT sc.id, d.sha256 FROM storage_connections sc CROSS JOIN dropped d)
+)
+SELECT sha256 FROM dropped;
 
 -- name: HasReleasedCopies :one
 -- Whether a connection has a released copy to delete (Q-STOR-543): the close of its circuit enqueues a run of collection only then.

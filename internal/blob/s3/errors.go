@@ -33,6 +33,18 @@ func transientCode(code string) bool {
 	return false
 }
 
+// codeKind classifies a code that came without an HTTP status of its own: a key DeleteObjects did not delete. An empty code is
+// transient, since nothing says the store would answer it again.
+func codeKind(code string) blob.ErrorKind {
+	switch {
+	case configCode(code):
+		return blob.KindConfig
+	case code == "" || transientCode(code):
+		return blob.KindTransient
+	}
+	return blob.KindOther
+}
+
 // mapError turns an SDK error into the classified errors of internal/blob. A
 // missing key becomes blob.ErrNotFound; the caller's cancellation is returned
 // as is.

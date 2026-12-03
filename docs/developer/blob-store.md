@@ -285,7 +285,7 @@ payload checksums of a part.
 `blob.NewCollector(cfg, conns, db, opts...)` takes the storage section and the replica's ordered set of connections; one collector per
 worker deletes every copy on its own connection (R-STOR-057) and runs the orphan sweep ([below](#orphan-sweep-r-stor-026)).
 `Run(ctx, RunOptions{Mode, DryRun, Cursor, Checkpoint})` returns a `GCResult` (`dryRun, trashPurged, candidates, kept, held, deleted,
-bytesReclaimed, errors, paused, copiesReleased, releasedDeleted, releasedRefused`, and the counters of the session step:
+refused, bytesReclaimed, errors, paused, copiesReleased, releasedDeleted, releasedRefused`, and the counters of the session step:
 `uploadSessionsAborted, uploadSessionsCleaned`). A run:
 
 0. with `WithUploadSessions(cfg.Uploads)` set, runs the session step ([gc_uploads.go](../../internal/blob/gc_uploads.go)): it aborts the
@@ -329,14 +329,21 @@ bytesReclaimed, errors, paused, copiesReleased, releasedDeleted, releasedRefused
    drain's claim, R-STOR-056) and deletes each object on its connection, the connections at once (`removeCopies`): `DeleteObjects` in
    chunks of 1,000 where the connection's `batch_delete` is true, else `delete_concurrency` parallel `DeleteObject` (`deleteOn`), only
    while less than `handover_delay − delete_settle` has passed on the collector's own clock since the reading before the earliest claim,
-   with that instant as the calls' deadline. A copy on a connection the replica does not configure, or whose circuit is open (or whose
-   guard refused the request before it left) while another connection is writable, is released: its row goes without a request and the
-   same statement records it in `blob_released_copies` (step 2 of a later run sends its delete), counted in `copiesReleased` and
-   `quader_gc_copies_released_total{connection}` (Q-STOR-237,
-   [Q-STOR-260](../spec/storage.md#q-stor-260--collection-releases-a-copy-on-an-open-circuit-only-while-another-connection-is-writable));
-   while no connection is writable the run stops as one store's open circuit did. A delete whose outcome is unknown keeps its row (counted
-   in `errors`); the blob stays claimed and is handed over. `recordDeleted` then deletes the rows of the copies done
-   (`DeleteCollectedCopies`) and records `object_deleted_at` for the blobs without a copy row left (`RecordBlobsDeleted`);
+   with that instant as the calls' deadline. A *released* copy's row goes and the same statement records it in `blob_released_copies`
+   (step 2 of a later run sends its delete). Per copy:
+
+   | The delete | Copy | Blob | Counted |
+   |---|---|---|---|
+   | succeeded, or the key is gone | row deleted | `object_deleted_at` once no copy row is left (`RecordBlobsDeleted`) | `deleted` |
+   | never sent: the connection is not configured, or its circuit is open (or its guard refused the request) while another connection is writable | released | as above | `copiesReleased`, `quader_gc_copies_released_total{connection}` |
+   | refused: `refusedDelete` of the error, or for a key of `DeleteObjects` a `DeleteFailure.Kind` other than transient (the S3 client's `codeKind`) | released; a warning names connection, key and answer | every copy refused: dropped at once with its queue rows (`UnclaimRefusedBlobs`); else as above | `refused` |
+   | unknown (timeout, 5xx) | row kept | stays claimed, handed over | `errors` |
+
+   While no connection is writable the run stops as one store's open circuit did (Q-STOR-237,
+   [Q-STOR-260](../spec/storage.md#q-stor-260--collection-releases-a-copy-on-an-open-circuit-only-while-another-connection-is-writable),
+   [Q-STOR-544](../spec/storage.md#q-stor-544--a-delete-of-collection-that-the-store-refuses-releases-the-claim-and-keeps-the-duty)).
+   `recordDeleted` does the bookkeeping of the copies done in one transaction (`DeleteCollectedCopies`, `UnclaimRefusedBlobs`,
+   `RecordBlobsDeleted`);
 5. waits up to `delete_settle` (plus two polls) to drop the rows it deleted; the wait ends with a pass that started after its deadline
    ([Q-STOR-216](../spec/storage.md#q-stor-216--the-settle-wait-of-a-collection-run-ends-with-a-pass-that-started-after-its-deadline)).
    When `RunOptions.Draining` closes (the job's `Run.Draining()`, the replica's shutdown), the wait ends with `blob.ErrHandedOver`

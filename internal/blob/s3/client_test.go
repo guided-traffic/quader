@@ -281,6 +281,35 @@ func TestErrorMapping(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-STOR-057 a key DeleteObjects did not delete carries its code's kind: a refusal is not transient, a throttle and no code are", func(t *testing.T) {
+		e := newEnv(t, nil)
+		e.fake.fail = func(w http.ResponseWriter, r *http.Request) bool {
+			if r.Method != http.MethodPost || !r.URL.Query().Has("delete") {
+				return false
+			}
+			w.Header().Set("Content-Type", "application/xml")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><DeleteResult>` +
+				`<Error><Key>locked</Key><Code>AccessDenied</Code><Message>retention</Message></Error>` +
+				`<Error><Key>busy</Key><Code>SlowDown</Code><Message>later</Message></Error>` +
+				`<Error><Key>odd</Key><Code>InvalidArgument</Code><Message>no</Message></Error>` +
+				`<Error><Key>silent</Key><Message>no code</Message></Error>` +
+				`<Error><Key>gone</Key><Code>NoSuchKey</Code><Message>gone</Message></Error></DeleteResult>`))
+			return true
+		}
+		failed, err := e.client.DeleteMany(context.Background(), []string{"locked", "busy", "odd", "silent", "gone", "fine"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]blob.ErrorKind{"locked": blob.KindConfig, "busy": blob.KindTransient, "odd": blob.KindOther, "silent": blob.KindTransient}
+		if len(failed) != len(want) {
+			t.Fatalf("failed %+v", failed)
+		}
+		for _, f := range failed {
+			if k, ok := want[f.Key]; !ok || f.Kind != k {
+				t.Errorf("%s (%s): kind %d, want %d", f.Key, f.Code, f.Kind, k)
+			}
+		}
+	})
 	t.Run("R-STOR-033 an unreachable store is transient", func(t *testing.T) {
 		e := newEnv(t, func(c *config.StorageS3) { c.Retry.MaxAttempts = 1 })
 		e.srv.Close()

@@ -2802,7 +2802,7 @@ requirement fixes the two collection tasks, their parameters and results.
   | Method | Path | Body | Result |
   |---|---|---|---|
   | `POST` | `/api/v1/system/tasks/gc/run`, `/api/v1/system/tasks/gc-full/run` | `{"dryRun": false}` | `202 {"job": {…}}`; `409 {"job": {…}}` with the active job while any collection run is queued or running |
-  | `GET` | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full` | `state`, `cursor`, `limit` | runs; each job's `result` carries `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed`, `errors`, and when not zero `copiesReleased`, `releasedDeleted`, `releasedRefused` (R-STOR-057) |
+  | `GET` | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full` | `state`, `cursor`, `limit` | runs; each job's `result` carries `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed`, `errors`, and when not zero `refused`, `copiesReleased`, `releasedDeleted`, `releasedRefused` (R-STOR-057) |
   | `GET` | `/api/v1/system/jobs/{id}` | — | one run |
   | `POST` | `/api/v1/system/jobs/{id}/cancel` | — | `202`; the run stops after the current batch |
   | `GET` | `/api/v1/system/tasks` | — | `schedule`, `enabled` and `nextRunAt` of both tasks |
@@ -4216,21 +4216,28 @@ uploader for long.
 `ClaimBlobCopies`, `CollectCopies`, `DeleteCollectedCopies` ([sweep.sql](../../internal/meta/postgres/queries/sweep.sql)) and
 `RecordBlobsDeleted` ([blob.sql](../../internal/meta/postgres/queries/blob.sql)); the released copies since 2026-12-03:
 [gc_released.go](../../internal/blob/gc_released.go) (`releasedCopies`, `ReleasedSignal`), the table `blob_released_copies` (migration
-`00187_blob_released_copies`).
+`00187_blob_released_copies`); a delete the store refuses also since 2026-12-03: `everyCopyRefused` in gc.go and the statement
+`UnclaimRefusedBlobs`.
 
 - **Step (4) per copy.** The claim (step 3) sets the blob's copy rows `deleting` in its transaction (a copy a drain claimed keeps its
   claim time). After it, the run reads the blob's copy rows and deletes each object on its connection, the connections at once, with
-  `DeleteObjects` per connection when its `batch_delete` is true, under the hand-over deadline of R-STOR-024; each successful delete
-  deletes its copy row. `object_deleted_at` (step 5) is set when the blob has no copy row left; step (6) drops the blob row and its queue
-  rows after `delete_settle`. A copy row in state `deleting` of a blob that is `live` is a drain's claim (R-STOR-056); collection reads the
-  copies of the blobs in state `deleting` only, and finishing a drain's delete of a blob it claimed afterwards is harmless.
-- **A copy whose delete was never sent is released** ([Q-STOR-237](#q-stor-237--collection-releases-a-copy-whose-delete-was-never-sent-to-the-orphan-sweep-of-its-connection)):
-  when the copy's connection is not in this replica's configuration, or its circuit is open (the guard refused the request before it
-  left) while another connection of the replica is writable, the row is deleted without a request and the copy is recorded as
-  (connection, key) in the same statement; `quader_gc_copies_released_total{connection}` and the result's `copiesReleased` count it. A
-  delete whose outcome is unknown (a timeout, a transient error after the request left) keeps its row and the blob `deleting`, and a later
-  run repeats it under the hand-over rules, as for one store. An upload of the same content therefore waits
-  for a `deleting` row (R-STOR-005) no longer than for one store, whatever the state of the other connections.
+  `DeleteObjects` per connection when its `batch_delete` is true, under the hand-over deadline of R-STOR-024. A copy row in state
+  `deleting` of a blob that is `live` is a drain's claim (R-STOR-056); collection reads the copies of the blobs in state `deleting` only,
+  and finishing a drain's delete of a blob it claimed afterwards is harmless.
+- **What a copy's delete comes to**
+  ([Q-STOR-237](#q-stor-237--collection-releases-a-copy-whose-delete-was-never-sent-to-the-orphan-sweep-of-its-connection),
+  [Q-STOR-544](#q-stor-544--a-delete-of-collection-that-the-store-refuses-releases-the-claim-and-keeps-the-duty)). A *released* copy's
+  row is deleted and the copy recorded as (connection, key) in the same statement; a later run sends its delete (below).
+
+  | The delete | The copy | The blob | Counted |
+  |---|---|---|---|
+  | Succeeded, or the key is gone | Its row is deleted | `object_deleted_at` (step 5) once no copy row is left; step (6) drops the blob row and its queue rows after `delete_settle` | `deleted` (blobs) |
+  | Never sent: the connection is not in this replica's configuration, or its circuit is open while another connection is writable | Released | As above | `copiesReleased`, `quader_gc_copies_released_total{connection}` |
+  | Refused by the store: any answer that is not transient (an Object Lock, a bucket policy), to `DeleteObject`, to a whole `DeleteObjects` or for one of its keys | Released; a warning names the connection, the key and the answer | Every copy refused: the blob row and its queue rows go at once, since no delete was applied; else as above | `refused` |
+  | Unknown (a timeout, a transient error after the request left) | Its row stays | Stays `deleting`; a later run repeats the delete under the hand-over rules, as for one store | `errors` |
+
+  An upload of the same content therefore waits for a `deleting` row (R-STOR-005) no longer than for one store, whatever the state of
+  the other connections, and never for a delete the store refused.
 - **One connection's open circuit stops nothing else**: the run goes on with the other connections and blobs. While no connection of
   the replica is writable (every circuit open, as with the one connection of a plain installation when it is down), the run releases
   nothing and stops its object-store phase as one store's open circuit always did; its claims are handed over
@@ -4264,6 +4271,10 @@ Acceptance criteria (integration, PostgreSQL with two in-memory stores; `TestR_S
   circuit's close enqueues a run, which deletes the object and ends the record without the orphan sweep; a delete the store refuses is
   named with its key, keeps the record, leaves no blob row and is sent once per run; a record whose content was uploaded again ends
   without a delete; `forget-connection` lists a leftover record.
+- `TestR_STOR_057_ACollectedBlobWhoseDeleteTheStoreRefusesIsNoLongerClaimed`: a blob whose `DeleteObjects` both stores refuse with `403
+  AccessDenied` leaves no claim, so an upload of its content right after the run succeeds (it answered `503` before), its copies are
+  recorded and each refusal is named with connection and key (`refused` 2); with single deletes, a copy refused beside one deleted is
+  sent once more per run (`releasedRefused`) and, once the store accepts, its object and record are gone.
 
 ### R-STOR-058 · The operator check of every copy
 Priority: **P1** · Covers: quader-only
@@ -12009,6 +12020,29 @@ object is the blob's; one whose blob row is `deleting` waits for collection. A c
 run (the kind is exclusive); the next scheduled run sends what it missed. **Applied in the spec:** R-STOR-057, R-STOR-051; code:
 [gc_released.go](../../internal/blob/gc_released.go), `DeleteCollectedCopies` and the statements after it in
 [sweep.sql](../../internal/meta/postgres/queries/sweep.sql), the migration `00187_blob_released_copies`.
+
+### Q-STOR-544 · A delete of collection that the store refuses releases the claim and keeps the duty
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (an internal process must not fail because of Quader's
+own state).
+
+Context: a delete that collection sent for its own candidate and the store refused (`403 AccessDenied` of an Object Lock retention or a
+bucket policy) counted as an unknown outcome: the copy row and the blob stayed `deleting`, each run repeated the delete, and every upload
+of that content answered `503` until the store accepted, for a delete nobody waited on. Q-STOR-543 already takes a refused delete's claim
+back for a released copy.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Release a refused copy into `blob_released_copies`, as a copy whose delete was never sent; a blob whose every copy was refused loses its claim at once; count `refused` (chosen) | One mechanism and one table: the next run sends the delete once, warns on a refusal, ends the record when the store accepts or the content is live again; no migration, no setting | A refused delete is warned once per run until the store accepts it |
+| (b) A second record for collection's own refusals | — | Two tables and two runs' paths for one duty |
+| (c) Keep today's claim | Nothing to build | Uploads of the content answer `503` for as long as the store refuses |
+
+**Choice:** (a). A refusal is an answer: the store applied nothing and nothing arrives late, so the blob row of a blob whose every copy
+was refused goes in the transaction that records its copies; a blob with one copy deleted keeps its `delete_settle` wait for that delete.
+A refusal is any answer that is not transient, as in Q-STOR-543; for `DeleteObjects` also a key the store names with such a code. A timeout,
+`5xx`, throttling or an open circuit keep the behaviour of R-STOR-057. **Applied in the spec:** R-STOR-057; code:
+[gc.go](../../internal/blob/gc.go) (`deleteOn`, `deleteBatches`, `everyCopyRefused`, `recordDeleted`), `UnclaimRefusedBlobs` in
+[sweep.sql](../../internal/meta/postgres/queries/sweep.sql).
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks

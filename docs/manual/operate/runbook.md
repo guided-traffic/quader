@@ -190,6 +190,7 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScannerTrivy.spool.sizeLimit` and `database.sizeLimit` |
 | A new certificate in the Secret, the old one served | The kubelet has not synced, or the file does not load | Wait for the sync; `quader_tls_reload_errors_total` and the error log name the file. Stored-secret key files need a restart |
 | Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; the copies are rewritten from other connections |
+| A `gc` job's result counts `refused`, or the log warns that the store refused to delete an object | An Object Lock retention or a bucket policy denies Quader's credential the delete; the warning names connection and key | Grant the delete, or let the retention end. Each run sends it again; no upload waits for it meanwhile |
 | A mirror shows **Waiting** or a pass hangs | A rate limit, or the queue `mirror` is not claimed | **Run a pass now**, **Pause**; cancel a hanging `mirror-pass` job on the Jobs tab |
 
 A failed upgrade is in [Upgrade](upgrades.md). Quader holds no Kubernetes permissions: every step that changes the platform is yours.

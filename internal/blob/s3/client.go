@@ -414,7 +414,8 @@ func (c *Client) DeleteMany(ctx context.Context, keys []string) ([]blob.DeleteFa
 		if aws.ToString(e.Code) == "NoSuchKey" {
 			continue
 		}
-		failed = append(failed, blob.DeleteFailure{Key: aws.ToString(e.Key), Code: aws.ToString(e.Code)})
+		code := aws.ToString(e.Code)
+		failed = append(failed, blob.DeleteFailure{Key: aws.ToString(e.Key), Code: code, Kind: codeKind(code)})
 	}
 	return failed, nil
 }

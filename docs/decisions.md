@@ -13549,10 +13549,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-255 questions on [spec/storage.md](spec/storage.md).
+256 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 255 questions</summary>
+<summary>Q-STOR: 256 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13811,6 +13811,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-541](spec/storage.md#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is) | A leaked link is handed in where a leaked token is | Decided by the development agent | — | — |
 | [Q-STOR-542](spec/storage.md#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address) | A link that opened its file recently passes a throttled address | Decided by the development agent | — | — |
 | [Q-STOR-543](spec/storage.md#q-stor-543--a-released-copy-is-recorded-and-its-delete-sent-when-its-connection-answers-again) | A released copy is recorded and its delete sent when its connection answers again | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Record the release as (connection, key); every collection run sends the delete of each record on the connections that answer, once per record, claimed as the sweep claims an orphan; a circuit's close enqueues a run; a refusal is a warning with the key, the claim taken back, the record kept; `forget-connection` lists the records | [ADR-239](#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy) |
+| [Q-STOR-544](spec/storage.md#q-stor-544--a-delete-of-collection-that-the-store-refuses-releases-the-claim-and-keeps-the-duty) | A delete of collection that the store refuses releases the claim and keeps the duty | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Release a refused copy into `blob_released_copies`, as a copy whose delete was never sent; a blob whose every copy was refused loses its claim at once; count `refused` | — |
 
 </details>
 
