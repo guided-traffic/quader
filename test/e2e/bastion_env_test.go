@@ -635,6 +635,12 @@ func mainLog(t testing.TB) map[string]mainReq {
 	if err != nil {
 		t.Fatalf("the logs of the api and packages replicas: %v", err)
 	}
+	return parseRequestLog(out)
+}
+
+// parseRequestLog reads the log=request records of R-OPS-010 in a log stream, keyed by trace ID: the main installation's and a Bastion's
+// client listener write the same record.
+func parseRequestLog(out string) map[string]mainReq {
 	m := map[string]mainReq{}
 	for _, line := range strings.Split(out, "\n") {
 		if !strings.Contains(line, `"log":"request"`) {

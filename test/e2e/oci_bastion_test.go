@@ -5,8 +5,8 @@ package e2e
 // The client case of R-BAS-060 in the set oci: an image of a few KiB pulled through a Bastion by the clients the set has already, the Docker
 // Engine and Podman of the client pods and the kubelet's containerd of the control-plane node, configured with the snippets the client setup
 // renders for the Bastion. The integration tier replays the clients' requests (test/integration/bastion); this case shows the real clients:
-// Docker's sign-in through the token service, the challenge of the Bastion's own host, a pod's image pull secret, and that a warm pull takes no
-// artifact bytes from the main installation. The Bastion is one release of the chart in front of the main installation of the profile oci
+// Docker's sign-in through the token service, the challenge of the Bastion's own host, a pod's image pull secret, that a warm pull takes no
+// artifact bytes from the main installation, and that a new credential's first read costs one request whose refusal carries no cached byte. The Bastion is one release of the chart in front of the main installation of the profile oci
 // (deploy/dev/bastion.sh install oci: one replica, the volume backend, no Valkey), installed by the case and removed again at its end.
 // docs/developer/e2e.md#the-bastion-case-of-the-set-oci describes it, with what it costs.
 
@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -137,7 +138,14 @@ func ociBastionReqs(t testing.TB, s *basSite, all, before map[string]mainReq) []
 			out = append(out, r)
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Time.Before(out[j].Time) })
 	return out
+}
+
+// ociBastionLog reads the request log of the Bastion's client listener, keyed by trace ID: what the Bastion answered its callers.
+func ociBastionLog(t testing.TB, s *basSite) map[string]mainReq {
+	t.Helper()
+	return parseRequestLog(kb(t, "logs", "-l", s.selector()+",app.kubernetes.io/component=bastion", "--since=1h", "--tail=-1", "--prefix=false"))
 }
 
 // ociArtifact says whether a request of the main installation's log is for an artifact of the registry: a blob or a manifest by its digest,
@@ -150,35 +158,56 @@ func ociArtifact(r mainReq) bool {
 	return strings.HasPrefix(p, "/v2/") && (strings.Contains(p, "/blobs/sha256:") || strings.Contains(p, "/manifests/sha256:"))
 }
 
-// ociBastionWindow is what the Bastion asked the main installation during one step of the case.
+// ociBastionWindow is what the Bastion asked the main installation, and what it answered its callers, during one step of the case.
 type ociBastionWindow struct {
-	t      testing.TB
-	s      *basSite
-	before map[string]mainReq
+	t         testing.TB
+	s         *basSite
+	before    map[string]mainReq // the main installation's request log when the window opened
+	basBefore map[string]mainReq // the Bastion's
+	answers   []mainReq          // what the Bastion answered its callers in the window, filled by done
 }
 
 func openOCIBastionWindow(t testing.TB, s *basSite) *ociBastionWindow {
 	t.Helper()
-	return &ociBastionWindow{t: t, s: s, before: mainLog(t)}
+	return &ociBastionWindow{t: t, s: s, before: mainLog(t), basBefore: ociBastionLog(t, s)}
 }
 
-// done returns the Bastion's requests since the window opened; the log lines of the last requests are written within the pause.
+// done returns the Bastion's requests at the main installation since the window opened and keeps the Bastion's answers to its callers;
+// the log lines of the last requests are written within the pause.
 func (w *ociBastionWindow) done() []mainReq {
 	w.t.Helper()
 	time.Sleep(1500 * time.Millisecond)
+	w.answers = nil
+	for id, r := range ociBastionLog(w.t, w.s) {
+		if _, old := w.basBefore[id]; !old {
+			w.answers = append(w.answers, r)
+		}
+	}
+	sort.Slice(w.answers, func(i, j int) bool { return w.answers[i].Time.Before(w.answers[j].Time) })
 	return ociBastionReqs(w.t, w.s, mainLog(w.t), w.before)
 }
 
+// ociRefusal says whether a status refuses the caller: the main installation's problem document or the Bastion's replay of it, never an
+// artifact.
+func ociRefusal(status int) bool { return status == 401 || status == 403 || status == 404 }
+
 // noArtifactBytes fails when the main installation sent the Bastion an artifact's bytes in the window: a warm pull is served from the
-// Bastion's cache (R-BAS-053). It logs the conditional requests answered 304, which a registry token's package answer spares (R-BAS-085).
-func noArtifactBytes(t testing.TB, what string, reqs []mainReq) {
+// Bastion's cache (R-BAS-053). A refusal carries the main installation's problem document, which fails only when it is as long as the
+// artifact the cold pull filled under the path (fills, by path). It logs the conditional requests answered 304.
+func noArtifactBytes(t testing.TB, what string, reqs []mainReq, fills map[string]int64) {
 	t.Helper()
 	conditional := 0
 	for _, r := range reqs {
 		if !ociArtifact(r) {
 			continue
 		}
-		if r.Status == 200 || r.Status == 206 || (r.Method == "GET" && r.RespBytes > 0) {
+		size, filled := fills[r.Path]
+		switch {
+		case ociRefusal(r.Status):
+			if filled && r.RespBytes >= size {
+				t.Errorf("%s: the main installation refused %s %s with %d and %d bytes, as many as the artifact's %d", what, r.Method, r.Path, r.Status, r.RespBytes, size)
+			}
+		case r.Status == 200 || r.Status == 206 || r.RespBytes > 0:
 			t.Errorf("%s: the main installation sent the Bastion an artifact: %s %s %d, %d bytes", what, r.Method, r.Path, r.Status, r.RespBytes)
 		}
 		if r.Status == 304 {
@@ -191,12 +220,13 @@ func noArtifactBytes(t testing.TB, what string, reqs []mainReq) {
 	t.Logf("%s: %d requests of the Bastion at the main installation, %d of them conditional requests for an artifact answered 304", what, len(reqs), conditional)
 }
 
-// noArtifactRequest fails when a warm pull asked the main installation anything about an artifact, a manifest by digest or a blob: the
-// registry token's package answer on the image, which the marking of its first forwarded read or one check gives, serves every artifact of
-// the image from the Bastion's cache (R-BAS-085, Q-BAS-271); before, each was a conditional request answered 304. What a client still
-// sends is logged: the token step, the tag's HEAD of a client that never GETs the tag (a HEAD miss keeps no entry, R-BAS-021), its first
-// HEAD without a credential while the main installation admits anonymous reads (H-1420), the referrers list (Volatile, R-BAS-053) and a
-// version check sent with the token.
+// noArtifactRequest fails when a warm pull asked the main installation anything about an artifact, a manifest by digest or a blob: Docker's
+// and Podman's first read with a new registry token is the tag, whose request's marking gives the package answer on the image (Q-BAS-544),
+// and that answer serves every artifact of the image from the Bastion's cache (R-BAS-085, Q-BAS-271). What a client still sends is logged:
+// the token step, the tag's HEAD of a client that never GETs the tag (a HEAD miss keeps no entry, R-BAS-021), its first HEAD without a
+// credential while the main installation admits anonymous reads (H-1420), the referrers list (Volatile, R-BAS-053) and a version check
+// sent with the token. A client whose first read with a new credential is an artifact pays that read's request: firstReadsOnly judges the
+// kubelet's pull.
 func noArtifactRequest(t testing.TB, what string, reqs []mainReq) {
 	t.Helper()
 	var artifacts []mainReq
@@ -208,6 +238,75 @@ func noArtifactRequest(t testing.TB, what string, reqs []mainReq) {
 	if len(artifacts) > 0 {
 		t.Errorf("%s asked the main installation %d times about an artifact, want never:\n%s", what, len(artifacts), describeReqs(artifacts))
 	}
+}
+
+// firstReadsOnly fails when a pull asked the main installation about an artifact more than its new credentials' first reads cost
+// (Q-BAS-544, Q-BAS-545). Every registry token is a credential of its own at the Bastion (R-BAS-052), and the main installation's log names
+// the token it was issued for, not the registry token, so the token step's 200s count the new credentials. A credential without a shape
+// answer pays one request for its first read, the conditional request of a cached path, whose marking serves its later reads. Each of the
+// kubelet's resolvers tries without a credential first, is refused and fetches a token, so the anonymous caller counts once per token too:
+// its read is forwarded and refused, and a refusal teaches it no shape. A credential's request about an artifact is therefore a conditional
+// request answered 304, the anonymous caller's a refusal, at most one of each per registry token.
+func firstReadsOnly(t testing.TB, what string, reqs []mainReq) {
+	t.Helper()
+	var tokens int
+	var credentialed, anonymous []mainReq
+	for _, r := range reqs {
+		switch {
+		case r.Method == http.MethodPost && strings.HasPrefix(r.Path, "/v2/_token") && r.Status == 200:
+			tokens++
+		case !ociArtifact(r):
+		case r.Principal == "anonymous":
+			anonymous = append(anonymous, r)
+			if !ociRefusal(r.Status) {
+				t.Errorf("%s: the anonymous caller's %s %s was answered %d, want the main installation's refusal", what, r.Method, r.Path, r.Status)
+			}
+		default:
+			credentialed = append(credentialed, r)
+			if r.Status != 304 {
+				t.Errorf("%s: a credential's %s %s was answered %d, want its conditional request answered 304", what, r.Method, r.Path, r.Status)
+			}
+		}
+	}
+	if len(credentialed) > tokens {
+		t.Errorf("%s: %d requests about an artifact with a credential for %d registry tokens, want at most one first read each:\n%s", what, len(credentialed), tokens, describeReqs(credentialed))
+	}
+	if len(anonymous) > tokens {
+		t.Errorf("%s: %d requests about an artifact without a credential for %d registry tokens, want at most one per challenge:\n%s", what, len(anonymous), tokens, describeReqs(anonymous))
+	}
+	t.Logf("%s: %d registry tokens; first reads of an artifact: %d with a credential (304), %d without (refused)", what, tokens, len(credentialed), len(anonymous))
+}
+
+// refusalsCarryNoArtifact fails when a caller the main installation refused got a cached body (Q-BAS-544): every refusal of a request about
+// an artifact in the main installation's log (reqs) is a refusal in the Bastion's log (answers) for the same path, which replays the main
+// installation's problem document, and no refusal of the Bastion carries as many bytes as the artifact the cold pull filled under the path.
+// A cached body served in place of the refusal would be a 200 of the Bastion, so a path the main installation refused more often than the
+// Bastion fails.
+func refusalsCarryNoArtifact(t testing.TB, what string, reqs, answers []mainReq, fills map[string]int64) {
+	t.Helper()
+	mainRefused, basRefused := map[string]int{}, map[string]int{}
+	for _, r := range reqs {
+		if ociArtifact(r) && ociRefusal(r.Status) {
+			mainRefused[r.Path]++
+		}
+	}
+	refused := 0
+	for _, r := range answers {
+		if !ociArtifact(r) || !ociRefusal(r.Status) {
+			continue
+		}
+		refused++
+		basRefused[r.Path]++
+		if size, filled := fills[r.Path]; filled && r.RespBytes >= size {
+			t.Errorf("%s: the Bastion refused %s %s with %d and %d bytes, as many as the artifact's %d", what, r.Method, r.Path, r.Status, r.RespBytes, size)
+		}
+	}
+	for p, n := range mainRefused {
+		if basRefused[p] < n {
+			t.Errorf("%s: the main installation refused %d reads of %s, the Bastion refused %d: a refused caller was served:\n%s", what, n, p, basRefused[p], describeReqs(answers))
+		}
+	}
+	t.Logf("%s: the Bastion answered %d requests, %d of them refusals about an artifact", what, len(answers), refused)
 }
 
 // ociFeedQuiet is how long after the Bastion received the set-up's last feed entry (a push's claim is a content entry, a policy a grants
@@ -226,8 +325,10 @@ func ociBastionCacheBytes(t testing.TB, s *basSite) float64 {
 // TestOCI_R_BAS_051_ThroughABastion: an image of two layers of a few KiB, pushed to the main installation, is pulled through the Bastion with
 // the snippets of the client setup for the Bastion: Docker signs in and pulls it cold, the main installation sending each artifact once, and
 // warm, the main installation sending no artifact's bytes and being asked nothing about an artifact, since the registry token's package
-// answer serves them; Podman and a Kubernetes pod with the image pull secret of the snippet pull it warm the same way (R-BAS-050 to
-// R-BAS-053, R-BAS-060, R-BAS-085, Q-BAS-271).
+// answer serves them; Podman pulls it warm the same way. A Kubernetes pod with the image pull secret of the snippet pulls it with no
+// artifact's bytes from the main installation: each new credential's first read of an artifact, the anonymous attempt of each of the
+// kubelet's resolvers among them, costs one request, and a refused caller gets no cached byte (R-BAS-050 to R-BAS-053, R-BAS-060,
+// R-BAS-085, Q-BAS-271, Q-BAS-544).
 func TestOCI_R_BAS_051_ThroughABastion(t *testing.T) {
 	fx := ociFx(t)
 	start := time.Now()
@@ -330,8 +431,9 @@ func TestOCI_R_BAS_051_ThroughABastion(t *testing.T) {
 			t.Fatalf("docker holds %q after the warm pull through the Bastion, want the digest %s", c.digests(bref), digest)
 		}
 		reqs := w.done()
-		noArtifactBytes(t, "the warm docker pull", reqs)
+		noArtifactBytes(t, "the warm docker pull", reqs, fills)
 		noArtifactRequest(t, "the warm docker pull", reqs)
+		refusalsCarryNoArtifact(t, "the warm docker pull", reqs, w.answers, fills)
 		var blobs int64
 		for p, n := range fills {
 			if strings.Contains(p, "/blobs/") {
@@ -355,8 +457,9 @@ func TestOCI_R_BAS_051_ThroughABastion(t *testing.T) {
 			t.Fatalf("podman holds %q after the pull through the Bastion, want the digest %s", p.digests(bref), digest)
 		}
 		reqs := w.done()
-		noArtifactBytes(t, "the podman pull", reqs)
+		noArtifactBytes(t, "the podman pull", reqs, fills)
 		noArtifactRequest(t, "the podman pull", reqs)
+		refusalsCarryNoArtifact(t, "the podman pull", reqs, w.answers, fills)
 		steps["podman"] = time.Since(began)
 	})
 
@@ -406,8 +509,9 @@ func TestOCI_R_BAS_051_ThroughABastion(t *testing.T) {
 			t.Fatalf("the node's containerd holds %q for %s (%v), want the digest %s", out, bref, err, digest)
 		}
 		reqs := w.done()
-		noArtifactBytes(t, "the kubelet's pull", reqs)
-		noArtifactRequest(t, "the kubelet's pull", reqs)
+		noArtifactBytes(t, "the kubelet's pull", reqs, fills)
+		firstReadsOnly(t, "the kubelet's pull", reqs)
+		refusalsCarryNoArtifact(t, "the kubelet's pull", reqs, w.answers, fills)
 		steps["kubelet"] = time.Since(began)
 	})
 

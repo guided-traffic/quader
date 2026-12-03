@@ -5201,7 +5201,8 @@ tag's, no check, no forward), `TestR_BAS_085_NoRoundTripTellsACachedPackageFromA
 `TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion` (`besidesTheToken`: the tag's conditional request and nothing about an
 artifact, for Docker's and containerd's replay) and `TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders` (`$PART`'s second `npm ci` through `npm-local` sends
 nothing; through `npm-all` each tarball still costs one conditional request answered `304`); the end-to-end one is `noArtifactRequest`
-on the warm Docker pull, the Podman pull and the kubelet's pull, after the wait `ociFeedQuiet` (Q-BAS-271). Each security rule of the requirement was taken out once and a test failed:
+on the warm Docker pull and the Podman pull, after the wait `ociFeedQuiet` (Q-BAS-271); the kubelet's pull, whose resolvers each take a new registry token
+and may read an artifact first, is held to one request per new credential since Q-BAS-544 (`firstReadsOnly`). Each security rule of the requirement was taken out once and a test failed:
 the grant comparison (`TestR_BAS_084_PackageAnswers`), the package of the key (`TestR_BAS_085_AnEntryIsServedOnAFullAnswerForItsPackageOnly`),
 the end at the token's expiry (`TestR_BAS_084_PackageAnswers`, both cases; the claims' expiry alone, the case without a reported expiry), the
 `grants` entry (`TestR_BAS_084_PackageAnswers` in both packages), the `token` and `principal` entries (an answer without identity:
@@ -13148,7 +13149,10 @@ revalidated whatever answer its caller held (R-BAS-020, R-BAS-022).
 **Choice:** (a). **Rationale:** it asserts the mechanism the requirement adds and nothing the clients decide; the measurement of
 [developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion) gives the whole count per client. **Applied in the
 spec:** R-BAS-085 (the end-to-end criterion, as built), H-1242, H-1420; code: `noArtifactRequest` and `ociFeedQuiet` in
-[oci_bastion_test.go](../../test/e2e/oci_bastion_test.go).
+[oci_bastion_test.go](../../test/e2e/oci_bastion_test.go). *Amended on 2026-12-03 by Q-BAS-544:* a new credential's first read costs one
+request, so the kubelet's pull, where one of containerd's resolvers reads the manifest by digest first with its own registry token, is
+judged by `firstReadsOnly` (per registry token at most one conditional request answered `304` and one refused anonymous attempt), and
+no refusal of the Bastion carries an artifact's bytes (`refusalsCarryNoArtifact`).
 
 ### Q-BAS-280 · The wire checks storedSize against S(size) itself
 
@@ -17241,7 +17245,8 @@ Verified against the main installation (the case `a first read of a cached path 
 `TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders`, area `bastion`): for a credential
 without any grant, the conditional request of a cached tarball is answered with the main installation's own refusal, `404`, as the forward
 of an uncached one is; no byte of the cached tarball reaches the caller; one check follows each, and the next reads of either path are
-refused without a request. The unit test is `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`. **Applied in the spec:**
+refused without a request. The unit test is `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`; end to end, the kubelet's
+pull of `TestOCI_R_BAS_051_ThroughABastion` (`firstReadsOnly`, `refusalsCarryNoArtifact`). **Applied in the spec:**
 R-BAS-011, R-BAS-018, R-BAS-022, R-BAS-023, R-BAS-084, R-BAS-085, Q-BAS-245, Q-BAS-248, Q-BAS-270, H-1381; code: `fromEntry` and
 `firstRead` in [readflow.go](../../internal/bastion/engine/readflow.go), `followFill` in [fill.go](../../internal/bastion/engine/fill.go),
 `learnShape` and `checkInBackground` in [background.go](../../internal/bastion/engine/background.go).
