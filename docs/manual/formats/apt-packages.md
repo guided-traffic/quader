@@ -49,13 +49,19 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 
 The suites and components of a stored file, its coordinates, change through the API without a new upload, which moves a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture. APT installs the highest version among all its sources.
 
-| Class | What APT meets |
-|---|---|
-| Local | Indexes Quader builds and signs with the repository's own key; a key no other repository shares |
-| Remote | The archive's own release files, byte for byte, which the archive's key verifies; Quader signs nothing of a remote. Any suite of the archive works, also a flat one (`./`) |
-| Virtual | One index per suite merged from its members, signed with the virtual repository's own key: install that key, never a member's |
+## Remote or virtual: who signs, what is listed
 
-Through a remote, the delivery rules refuse package files but pass the signed indexes, so APT lists a refused package and fails its download with `403` and no reason ([Curating a remote repository](../security/remote-curation.md)). A virtual repository over the remote lists only what is delivered, and keeps listing a package the upstream dropped while the remote holds its file. Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
+APT checks the signature of every index, so the class decides whom the client trusts. A remote stays a full mirror that the client uses without trusting Quader; a virtual repository is trusted with its own key and in return lists what the upstream dropped.
+
+| | Remote | Virtual |
+|---|---|---|
+| Signed by | the upstream: Quader passes its release files byte for byte | Quader, with the virtual repository's own key |
+| The client trusts | the archive's keys, which every Debian and Ubuntu host has | the virtual repository's key, which you add from `signing-key.asc` |
+| Lists | what the upstream lists now | what its members list and their rules admit |
+| A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
+| A version the delivery rules refuse | listed; its download fails with `403` and no reason | not listed |
+
+A local repository signs with its own key, as a virtual one does. Point clients at the remote to mirror an archive without a key exchange; at a virtual repository over the remote when builds must keep installing what the upstream removed, or when the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Any suite of the archive works through a remote, also a flat one (`./`). Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
 
 ## Keys and clocks
 

@@ -918,7 +918,8 @@ Priority: **P2** · Covers: PKG-DEB-021
   same root, or `./` when `remote.url` is the flat directory itself (Q-DEB-23, Q-DEB-39).
 - **Release documents** of a release directory (`dists/<suite>/` or a flat directory): `InRelease`, `Release` and `Release.gpg`,
   each a metadata document with the remote's metadata period, **passed through byte for byte**: the remote adapter's `Rewrite` is
-  the identity, and Quader never signs a remote's files (Q-DEB-13).
+  the identity, and Quader never signs a remote's files (Q-DEB-13). The client trusts the archive's keys, not Quader, and the remote
+  lists what the upstream lists; a virtual repository over it, whose key the client adds, lists what the upstream dropped (R-DEB-025).
 - **Before a release document is stored** (`PrepareFill`): at most 16 MiB; `InRelease` parses as one cleartext-signed message,
   and a `Hash` armor header, when present, matches its signatures (RFC 9580 deprecates the header, so its absence is no error,
   Q-DEB-35); the text parses as one deb822 paragraph with a `Date` and checksum fields whose lines parse (R-DEB-034); the `Date`
@@ -1453,6 +1454,15 @@ sudo apt-get update && sudo apt-get install hello
   keyring (`/usr/share/keyrings/debian-archive-keyring.gpg`, `/usr/share/keyrings/ubuntu-archive-keyring.gpg`), with the note that
   Quader did not verify the upstream. `deb-src` lines appear only for remote repositories.
 - An anonymously readable repository drops the `-u` option and the authentication step.
+- **Remote or virtual** (Q-DEB-13). The guide's section on what a remote repository is and the one on what a virtual repository is each
+  say in one sentence what the other class does with a version the upstream dropped and whose key the client trusts. When a Debian
+  repository is created, the classes Remote and Virtual each carry an orange warning sign after their word (the owner, 2026-12-03:
+  "Nope, muss differenziert mit Orangem Ausrufezeichen wie dieser Tooltip an Remote und Virtuell seperat stehen"), the inline sign of the
+  upstream registries' status: its tooltip on hover and focus, pinned by a tap, says only its class. Remote: clients keep trusting the
+  archive's own keys and see what it lists now, without the versions it dropped. Virtual: clients add the repository's key, and it also
+  lists the versions the archive dropped. The sign stands outside the labels, so its tap chooses no class; the manual's section
+  [Remote or virtual](../../manual/formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed) has the whole table. No other
+  format has the signs: no other client refuses an index that no key it trusts signed, so the class decides no trust.
 - No snippet uses `trusted=yes`, `allow-insecure`, `apt-key` or credentials in a URL (they would end up in world-readable files and
   in logs).
 - **Guide** sections ([api-and-ui.md](../api-and-ui.md) R-UI-049, R-API-053) for every class and topic the kit's check 8 requires, with
@@ -2331,7 +2341,13 @@ optional snippet if users ask for single-file setups.
 
 ### Q-DEB-13 · A remote passes the upstream's release documents through byte for byte and refuses a rollback
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-03**, when Q-REPO-494 (what the cache holds stays listed) asked again whether a remote
+re-signs: "Debian-Remote: Option A, hier werden wir aufgrund des Formates zu einer Sonderregel gezwungen. Mit A blieben wir als Remote
+ohne Schlüsseltausch ein vollwertiger Mirror. Der Client muss uns nicht vertrauen und kann und dennoch nutzen. Als Virtual-Repo
+entscheidet der Client uns zu trauen indem er unseren Schlüssel integriert, hier übernehmen wir und bieten auch verworfene Versionen an.
+Dieses Verhalten und die Optionen sollte gut in der Docu beschreiben sein. Auch ein Hint zu diesem Verhalten bei der Wahl Klasse könnte
+Sinnvoll sein." First decided by the development agent (the table below); the development agent had recommended (b) of the second
+table.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2339,12 +2355,21 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Re-sign a remote's indexes | Quader signs everything | One trust anchor | Clients trust Quader for the Debian archive; every remote needs a key and builds; the upstream's signature never reaches the client |
 | (c) Pass through without checks | No parsing | Simple | A broken mirror's older release replaces a newer one for every client |
 
-**Choice:** (a).
+The question of 2026-12-03, a version the upstream dropped while the remote holds its file:
 
-**Rationale:** the upstream's signature is the strongest statement a client can check, and Quader must not weaken it. The
-development agent would revisit (b) for a remote only together with a feature that changes upstream content (none exists).
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The remote passes the upstream's index through; a virtual repository lists the dropped versions (chosen) | The remote serves the file by its pool path and does not list it; a virtual repository over the remote, signed with its own key, lists it while the remote holds it (R-DEB-025) | The remote stays a full mirror the client uses with the archive's keys, without trusting Quader | The listing needs a virtual repository and its key |
+| (b) The remote re-signs its index with the held versions | Option (b) above, for every remote | One repository lists everything | Every client of a remote trusts Quader instead of the archive |
+| (c) Both: the upstream's suites and a re-signed suite beside them | Two suites per remote | Each client chooses | Two indexes to keep consistent, and a suite name Quader invents |
 
-**Applied in the spec:** R-DEB-019, R-DEB-021.
+**Choice:** (a) in both tables. **Rationale:** APT checks the signature of every index, so who signs decides whom the client trusts.
+A remote leaves that trust with the archive; a client that adds a virtual repository's key chooses to trust Quader, and Quader then
+takes over the listing. The manual's [Remote or virtual](../../manual/formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)
+and the warnings at the classes Remote and Virtual (R-DEB-029) say so. The development agent would revisit (b) of the first table for a remote
+only together with a feature that changes upstream content (none exists).
+
+**Applied in the spec:** R-DEB-019, R-DEB-021, R-DEB-025, R-DEB-029.
 
 ### Q-DEB-14 · Upstream signatures are verified against configured keys; required for a mirror and for a virtual member
 

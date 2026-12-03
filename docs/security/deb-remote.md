@@ -18,6 +18,12 @@ A remote repository passes its upstream's archive through. It signs nothing (Q-D
 byte, so the client verifies the upstream's own signatures with a key it holds. What Quader adds is a second check in front of its cache,
 when the operator gives it the upstream's keys.
 
+**The trust model, the owner's decision of 2026-12-03** (Q-DEB-13). A client of a remote trusts the archive's keys and never Quader's:
+Quader cannot change what such a client installs, only withhold bytes. The price is that the remote lists what the upstream lists, so a
+version the upstream dropped stays downloadable by its pool path while cached but leaves the index. A client that wants it listed adds a
+virtual repository's key and trusts Quader instead ([deb-virtual.md](deb-virtual.md)); there Quader signs the listing of what the remote
+holds. Nothing re-signs a remote's index, so no remote needs a signing key.
+
 ## Trust boundaries
 
 ```

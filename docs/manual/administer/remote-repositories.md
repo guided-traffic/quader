@@ -9,7 +9,7 @@ the same cache ahead of the clients.
 
 **What the upstream deletes stays served.** A version or package the upstream removes keeps being served and listed from the cache, so
 builds that pinned it keep working; what was never cached answers `404`. A Debian remote keeps the upstream's signed indexes, so a
-dropped package stays downloadable but is listed only through a virtual repository over the remote. Malicious content is stopped by the malware scan, the
+dropped package stays downloadable but is listed only through a virtual repository over the remote ([who signs, what is listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). Malicious content is stopped by the malware scan, the
 vulnerability block and the delivery rules. An npm remote can turn this off with **Serve removed versions**.
 
 ```mermaid

@@ -90,6 +90,30 @@ describe('The creation form of a repository', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-DEB-029 a Debian repository warns at Remote and at Virtual whom the clients trust and what each lists; Local and other formats do not', async () => {
+    const r = await openForm('deb');
+    const remote = $<HTMLElement>(r, '[data-testid="class-hint-remote"]');
+    const virtual = $<HTMLElement>(r, '[data-testid="class-hint-virtual"]');
+    expect(r.root.querySelector('[data-testid="class-hint-local"]')).toBeNull();
+    expect(remote.classList).toContain('warn');
+    expect(text(remote)).toBe('warning');
+    // Each sign is a focusable image named by its own sentence, which its tooltip shows; it stands outside the labels, so a tap pins the
+    // tooltip and chooses no class.
+    expect(remote.getAttribute('aria-label')).toBe(
+      "Clients keep trusting the archive's own keys and see what it lists now; versions the archive dropped are not listed.",
+    );
+    expect(virtual.getAttribute('aria-label')).toBe("Clients add this repository's key, and it also lists versions the archive dropped.");
+    expect(remote.closest('label')).toBeNull();
+    remote.click();
+    await settle(r.fixture);
+    expect($(r, 'input[name="class"][value="local"]').checked).toBe(true);
+    // The radio is named by its class and its sentence, not by the warning.
+    expect(text($(r, 'label[for="class-remote"].choice-title'))).toBe('Remote');
+    await expectAccessible(r.root);
+    const nuget = await openForm('nuget');
+    expect(nuget.root.querySelector('.class-hint')).toBeNull();
+  });
+
   it('R-UI-080 an unknown format of the address shows the chooser with the notice', async () => {
     const r = await openForm('rpm');
     expect(text($(r, 'h1'))).toBe('New repository');

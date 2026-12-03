@@ -41,7 +41,7 @@ import { FormatSettings, formatPartNodes } from './format-settings';
 import { MemberPicker } from './member-picker';
 import { ShadowingConfirm } from './shadowing-dialog';
 import { MirrorSettings, mirrorPointerLabel, mirrorTarget } from './mirror-settings';
-import { CLASSES, classHelp, classLabel } from './repository-class';
+import { CLASSES, classHelp, classLabel, classTrustHint } from './repository-class';
 import { RepositoryFields } from './repository-fields';
 import { RepositoryFormatChooser } from './repository-format-chooser';
 import {
@@ -59,6 +59,7 @@ import { SettingSchema, errorTarget, settingNodes } from './settings-schema';
 import { initialUpstream, upstreamDefaultsOf } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { Loading } from '../../shared/ui/loading';
+import { Tooltip } from '../../shared/ui/tooltip';
 import { Busy } from '../../shared/ui/busy';
 
 type KeyCheck = 'idle' | 'checking' | 'free' | 'taken' | 'unknown';
@@ -113,6 +114,7 @@ interface CreateDraft {
   selector: 'quader-repository-create',
   imports: [Busy, Loading, 
     RouterLink,
+    Tooltip,
     DocumentBlock,
     Disclosure,
     ErrorNotice,
@@ -487,6 +489,10 @@ export class RepositoryCreate implements HasUnsavedChanges {
 
   protected classText = classLabel;
   protected classHelpText = classHelp;
+  /** The warning at a class where the class decides whom the clients trust (Debian's remote and virtual, R-DEB-029); null elsewhere. */
+  protected classHint(cls: string): string | null {
+    return classTrustHint(this.format(), cls);
+  }
 
   protected supports(cls: RepositoryClass): boolean {
     return this.descriptor()?.classes.includes(cls) ?? false;

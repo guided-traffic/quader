@@ -91,6 +91,7 @@ export interface DocPages {
     | 'configure-apt'
     | 'keys-and-clocks'
     | 'not-available'
+    | 'remote-or-virtual-who-signs-what-is-listed'
     | 'settings'
     | 'upload-and-install';
   'formats/ansible-collections':

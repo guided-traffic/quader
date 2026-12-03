@@ -72,6 +72,24 @@ export function classHelp(cls: string): string {
 }
 
 /**
+ * The warning at a class of a new repository whose class decides whom its clients trust (R-DEB-029, Q-DEB-13), each saying only its
+ * class: a Debian remote passes the archive's signed index, a virtual repository signs with its own key and lists what the archive
+ * dropped. Null for every other class and format: only APT refuses an index that no key it trusts signed, so no other format's class
+ * decides trust.
+ */
+export function classTrustHint(format: string | null | undefined, cls: string): string | null {
+  if (format !== 'deb') return null;
+  switch (cls) {
+    case 'remote':
+      return $localize`:@@repo.class.deb.remote-hint:Clients keep trusting the archive's own keys and see what it lists now; versions the archive dropped are not listed.`;
+    case 'virtual':
+      return $localize`:@@repo.class.deb.virtual-hint:Clients add this repository's key, and it also lists versions the archive dropped.`;
+    default:
+      return null;
+  }
+}
+
+/**
  * The tooltip of a shown class where it stands as a badge or a cell (Q-UI-1203): what a system repository is; nothing for the classes
  * a person creates, which the column's help explains.
  */

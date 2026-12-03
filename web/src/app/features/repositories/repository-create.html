@@ -23,10 +23,12 @@
     <fieldset class="choices">
       <legend class="field-label" i18n="@@repo.create.class">Class</legend>
       @for (c of classes; track c) {
-        <label class="choice" [class.unavailable]="!supports(c)">
+        <!-- A class's warning sign stands after its word and outside the labels: its tap pins its sentence and selects nothing (R-UI-267). -->
+        <div class="choice" [class.unavailable]="!supports(c)">
           <input
             type="radio"
             name="class"
+            [id]="'class-' + c"
             [value]="c"
             [checked]="cls() === c"
             [disabled]="!supports(c)"
@@ -34,13 +36,27 @@
             (change)="chooseClass(c)"
           />
           <span class="choice-text">
-            <span class="choice-title">{{ classText(c) }}</span>
-            <span class="muted" [id]="'class-help-' + c">{{ classHelpText(c) }}</span>
+            <span class="choice-head"
+              ><label class="choice-title" [for]="'class-' + c">{{ classText(c) }}</label>
+              @if (classHint(c); as t) {
+                <span
+                  class="material-icons inline warn class-hint"
+                  role="img"
+                  tabindex="0"
+                  [attr.data-testid]="'class-hint-' + c"
+                  [attr.aria-label]="t"
+                  [quaderTooltip]="t"
+                  [quaderTooltipPin]="true"
+                  >warning</span
+                >
+              }
+            </span>
+            <label class="muted" [for]="'class-' + c" [id]="'class-help-' + c">{{ classHelpText(c) }}</label>
             @if (!supports(c)) {
-              <span class="muted" [id]="'class-reason-' + c">{{ unsupportedReason(c) }}</span>
+              <label class="muted" [for]="'class-' + c" [id]="'class-reason-' + c">{{ unsupportedReason(c) }}</label>
             }
           </span>
-        </label>
+        </div>
       }
     </fieldset>
 

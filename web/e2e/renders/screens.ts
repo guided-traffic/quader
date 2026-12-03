@@ -1989,8 +1989,27 @@ const refused = [
   { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/renders-[a-z-]+ answered 404$/, why: 'the key check: 404 is a free key' },
 ];
 
+/**
+ * The classes of a new Debian repository with the warning of each open (R-DEB-029, Q-DEB-13): at Remote whom the clients trust and what
+ * it lists, then at Virtual, each focused as the keyboard focuses it. Found by its place, so the German pass takes it too.
+ */
+async function* debClassHints(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  // The form's loads end first (the key's suggestion is the last): focused before, the bubble was gone from a picture at 390 px.
+  await expect(page.locator('#f-key')).not.toHaveValue('');
+  const tip = page.locator('.cdk-overlay-container quader-tooltip');
+  await page.locator('main [data-testid="class-hint-remote"]').focus();
+  await expect(tip).toBeVisible();
+  yield 'remote-hint';
+  await page.locator('main [data-testid="class-hint-virtual"]').focus();
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toBeVisible();
+  yield 'virtual-hint';
+}
+
 /** The states of the creation form the class walks do not reach (R-UI-086, R-UI-081). */
 const createStates: Screen[] = [
+  { id: 'new-deb-class-hints', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debClassHints, de: true },
   { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: createErrors, expected: refused },
   { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: eightMembers },
   { id: 'new-npm-restricted', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: restrictedCreate },

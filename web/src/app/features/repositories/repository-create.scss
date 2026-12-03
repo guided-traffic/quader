@@ -43,6 +43,19 @@
   font-weight: 600;
 }
 
+// The class's word and its warning sign on one line (R-DEB-029): the sign 4 px after the word, the inline icon of the upstream
+// registries' status (`quader-upstream-status`), its sentence on hover, focus and a pinning tap.
+.choice-head {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--quader-space-1);
+}
+
+.class-hint {
+  margin-inline-end: 0;
+  cursor: default;
+}
+
 .muted {
   color: var(--quader-text-muted);
   font-size: var(--quader-text-muted-size);
