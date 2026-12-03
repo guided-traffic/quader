@@ -1541,6 +1541,10 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   merge because its upstream document cannot be read still lists what it cached; only when no member holds anything is the first
   failure the answer. The conncap finding was the test's (net/http marks a connection idle after it writes the answer, so the order is
   as fine as one scheduling step; Q-ARCH-1081), and the npm feed test is brought to D11.
+- **Finding, 2026-12-03: e2e (npm) red after #36 landed (run 47153379909, released all the same).** Every create of a virtual npm
+  repository with a remote and a local member answers 409 "…changed while the shadowing check asked their remote members…"; the
+  in-process test ran with a stub guard. A product defect of #36, fixed by its builder at once; the cause (answers that never satisfy
+  the candidates, or unrelated concurrent changes) is named with the fix.
 - **Finding, 2026-12-03: three more non-gating jobs red on the UI batch's push (run 47133261684, released all the same).** The docs
   shot `search-open` is stale after the artifact sizes; the e2e journey R-UI-041 looks for the project's "Storage" figure the sizes
   change moved; `TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped` (shard c, red since #62/#63's push) finds a group's new
