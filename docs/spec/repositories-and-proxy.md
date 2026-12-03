@@ -11004,7 +11004,10 @@ files without saying so (the gap H-1941 of [data-and-secret-flow.md](../security
 [architecture.md](architecture.md) R-ARCH-021), so the database offers no offline guess of a token, and a rotation of the ring
 reseals the key and keeps every fingerprint. The event carries `file`, `secretName` and `replaced`, never the value or the
 fingerprint. A replica keeps the SHA-256 of the value it last recorded per file and records in the background, so an unchanged read
-costs no statement and a fetch waits for none; a failed record is logged without the value and tried again at the next read.
+costs no statement and a fetch waits for none; a failed record is logged without the value and tried again at the next read. The
+purge of a retired preset keeps the rows, as it keeps the account they belong to (R-REPO-067 step 5,
+[Q-REPO-391](#q-repo-391--the-purge-of-a-retired-repository-is-a-function-of-the-schema-held-to-its-foreign-keys-by-a-test)): a
+purged ledger would record an unchanged value as new once the repository is declared again.
 **Applied in the spec:** R-REPO-077; [operations-and-observability.md](operations-and-observability.md) R-OPS-016's catalogue;
 [architecture.md](architecture.md) R-ARCH-021. Code: [upstream_credentials.go](../../internal/repository/upstream_credentials.go)
 (`CredentialLedger`), `newFileSecret` in [upstream/secret.go](../../internal/proxy/upstream/secret.go), migration
