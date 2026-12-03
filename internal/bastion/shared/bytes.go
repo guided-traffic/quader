@@ -18,6 +18,9 @@ import (
 type Bytes interface {
 	// Claim adds up to want bytes to the counter while it stays within limit and returns what it added, from 0 to want.
 	Claim(ctx context.Context, name string, idx int64, ttl time.Duration, want, limit int64) int64
+	// ClaimWithPrevious is Claim with the counter of idx-1 counted against limit as well: what was claimed in the previous window
+	// and not given back there still takes room in this one (the leases of the budgets across an hour's turn, Q-BAS-550).
+	ClaimWithPrevious(ctx context.Context, name string, idx int64, ttl time.Duration, want, limit int64) int64
 	// Release gives n bytes of the counter back.
 	Release(ctx context.Context, name string, idx int64, ttl time.Duration, n int64)
 	// Add adds n bytes (0 only reads) and returns the counter and the one of idx-1, in the units of the configured limit: the
@@ -74,6 +77,15 @@ func (l *localBytes) entry(key string, ttl time.Duration) localCount {
 
 // Claim implements [Bytes] with the replica's share of the limit.
 func (l *localBytes) Claim(_ context.Context, name string, idx int64, ttl time.Duration, want, limit int64) int64 {
+	return l.claim(name, idx, ttl, want, limit, false)
+}
+
+// ClaimWithPrevious implements [Bytes] with the replica's share of the limit.
+func (l *localBytes) ClaimWithPrevious(_ context.Context, name string, idx int64, ttl time.Duration, want, limit int64) int64 {
+	return l.claim(name, idx, ttl, want, limit, true)
+}
+
+func (l *localBytes) claim(name string, idx int64, ttl time.Duration, want, limit int64, previous bool) int64 {
 	if want <= 0 {
 		return 0
 	}
@@ -82,7 +94,11 @@ func (l *localBytes) Claim(_ context.Context, name string, idx int64, ttl time.D
 	defer l.mu.Unlock()
 	k := bytesKey(name, idx)
 	c := l.entry(k, ttl)
-	granted := min(want, max(0, share-c.n))
+	var held int64
+	if p, ok := l.m[bytesKey(name, idx-1)]; previous && ok && p.expires.After(l.now()) {
+		held = p.n
+	}
+	granted := min(want, max(0, share-held-c.n))
 	c.n += granted
 	l.m[k] = c
 	return granted
@@ -135,6 +151,15 @@ func (v *valkeyBytes) Claim(ctx context.Context, name string, idx int64, ttl tim
 	n, err := v.store.Claim(ctx, v.family, name, idx, ttl, want, limit)
 	if unusable(ctx, err) {
 		return v.local.Claim(ctx, name, idx, ttl, want, limit)
+	}
+	return n
+}
+
+// ClaimWithPrevious implements [Bytes].
+func (v *valkeyBytes) ClaimWithPrevious(ctx context.Context, name string, idx int64, ttl time.Duration, want, limit int64) int64 {
+	n, err := v.store.ClaimWithPrevious(ctx, v.family, name, idx, ttl, want, limit)
+	if unusable(ctx, err) {
+		return v.local.ClaimWithPrevious(ctx, name, idx, ttl, want, limit)
 	}
 	return n
 }

@@ -105,6 +105,17 @@ func (s *BastionStore) AddBytes(ctx context.Context, name string, idx int64, ttl
 // before it was given back grants less than it could have, never more. ttl is the counter's expiry, set when the counter is
 // made and not extended.
 func (s *BastionStore) Claim(ctx context.Context, fam CounterFamily, name string, idx int64, ttl time.Duration, want, limit int64) (int64, error) {
+	return s.claim(ctx, fam, name, idx, ttl, want, limit, false)
+}
+
+// ClaimWithPrevious is [BastionStore.Claim] with the counter (name, idx-1) counted against limit as well, read in the same round
+// trip: what was claimed in the previous window and not given back there still takes room in this one (Q-BAS-550). The previous
+// counter only falls meanwhile, so concurrent claims never grant more than the limit together.
+func (s *BastionStore) ClaimWithPrevious(ctx context.Context, fam CounterFamily, name string, idx int64, ttl time.Duration, want, limit int64) (int64, error) {
+	return s.claim(ctx, fam, name, idx, ttl, want, limit, true)
+}
+
+func (s *BastionStore) claim(ctx context.Context, fam CounterFamily, name string, idx int64, ttl time.Duration, want, limit int64, previous bool) (int64, error) {
 	if s.v == nil {
 		return 0, errNoBastionClient
 	}
@@ -115,11 +126,19 @@ func (s *BastionStore) Claim(ctx context.Context, fam CounterFamily, name string
 	if err != nil {
 		return 0, err
 	}
-	v, _, err := s.incrBy(ctx, k, want, nil)
+	var also *Key
+	if previous && idx > 0 {
+		pk, err := s.counterKey(fam, name, idx-1, ttl)
+		if err != nil {
+			return 0, err
+		}
+		also = &pk
+	}
+	v, held, err := s.incrBy(ctx, k, want, also)
 	if err != nil {
 		return 0, s.fail(ctx, err)
 	}
-	granted := min(want, max(0, limit-(v-want)))
+	granted := min(want, max(0, limit-max(held, 0)-(v-want)))
 	if excess := want - granted; excess > 0 {
 		if _, _, err := s.incrBy(ctx, k, -excess, nil); err != nil {
 			// The excess stays counted until the window ends: the counter admits less, never more.

@@ -93,7 +93,7 @@ type Options struct {
 	Metrics *metrics.Metrics
 	Log     *slog.Logger
 	// MaxInFlight is the replica's request slots (server.max_in_flight): the waiting leases hold at most a quarter of them
-	// (Q-BAS-329).
+	// (Q-BAS-329), the paced transfers at most half (Q-BAS-551).
 	MaxInFlight int
 	// Now and Sleep are the clock; nil means time.Now and a timer. Tests inject both.
 	Now   func() time.Time
@@ -104,6 +104,7 @@ type Options struct {
 type Budgets struct {
 	o       Options
 	waiting atomic.Int64
+	paced   atomic.Int64
 
 	mu      sync.Mutex
 	limited map[string]time.Time
@@ -142,6 +143,8 @@ type Refusal struct {
 	Limit      int64
 	Window     time.Duration
 	RetryAfter time.Duration
+	// Replica marks the refusal of the replica's bound of paced transfers (Q-BAS-551), no figure of the subject: Limit is 0.
+	Replica bool
 }
 
 // Subject is who a request is charged to at the Bastion's place.
@@ -420,8 +423,9 @@ func (c *Charge) Upstream(ctx context.Context) *Refusal {
 // Transfer is the check before a download starts (R-LIM-021 at a Bastion): the hour figure of its bytes (cached for a hit,
 // uncached for a fill the caller leads), the day's bytes, then a lease of the subject's parallel transfers, which waits at most
 // [LeaseWait] while the waiting leases of the replica hold at most a quarter of its request slots (Q-BAS-329). An admitted
-// transfer is paced to the subject's bytes per second of its kind, never below [FloorBytesPerSecond] (Q-BAS-330). The lease is
-// held until [Charge.End].
+// transfer is paced to the subject's bytes per second of its kind, never below [FloorBytesPerSecond] (Q-BAS-330), and the paced
+// transfers of the replica hold at most half of its request slots: one beyond waits as for a lease and is then refused
+// (Q-BAS-551). The lease and the paced slot are held until [Charge.End].
 func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
 	what, rate := "unc", value(c.fig.UncachedBytesPerSecond)
 	if cached {
@@ -440,7 +444,11 @@ func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
 	if r := c.takeLease(ctx); r != nil {
 		return r
 	}
-	if c.enforce && rate > 0 {
+	if c.enforce && rate > 0 && c.pace == nil {
+		if r := c.takePaced(ctx); r != nil {
+			c.giveLease(ctx)
+			return r
+		}
 		c.mu.Lock()
 		c.pace = &pacer{c: c, rate: rate, kind: what}
 		c.mu.Unlock()
@@ -490,32 +498,74 @@ func (c *Charge) takeLease(ctx context.Context) *Refusal {
 	if !c.enforce {
 		return c.decide(refusal)
 	}
+	if !c.wait(ctx, func() bool { return c.claimLease(ctx, limit) }) {
+		return c.decide(refusal)
+	}
+	return nil
+}
+
+// wait asks claim again every leasePoll for at most LeaseWait and reports whether it succeeded; it waits only while the waiting
+// claims of the replica hold at most a quarter of its request slots (Q-BAS-329).
+func (c *Charge) wait(ctx context.Context, claim func() bool) bool {
 	if quarter := int64(c.b.o.MaxInFlight / 4); c.b.waiting.Add(1) > max(quarter, 1) {
 		c.b.waiting.Add(-1)
-		return c.decide(refusal)
+		return false
 	}
 	defer c.b.waiting.Add(-1)
 	deadline := c.b.o.Now().Add(LeaseWait)
 	for c.b.o.Now().Before(deadline) {
 		if err := c.b.o.Sleep(ctx, leasePoll); err != nil {
-			return c.decide(refusal)
+			return false
 		}
-		if c.claimLease(ctx, limit) {
-			return nil
+		if claim() {
+			return true
 		}
 	}
-	return c.decide(refusal)
+	return false
 }
 
-// claimLease claims one transfer in the counter of the current hour: a lease outlives no more than two hours of counters, and a
-// transfer that began in the previous hour is not counted in this one (H-2369).
+// claimLease claims one transfer in the counter of the current hour, counting the leases still held in the previous hour's
+// (Q-BAS-550): a transfer that began before the hour's turn keeps its room after it. A lease outlives no more than two hours of
+// counters, and is given back in the counter it was claimed in.
 func (c *Charge) claimLease(ctx context.Context, limit int64) bool {
 	l := &lease{name: c.name("par"), idx: c.b.o.Now().UnixNano() / int64(hour)}
-	if c.b.o.Counters.Claim(ctx, l.name, l.idx, leaseTTL(), 1, limit) == 0 {
+	if c.b.o.Counters.ClaimWithPrevious(ctx, l.name, l.idx, leaseTTL(), 1, limit) == 0 {
 		return false
 	}
 	c.lease = l
 	return true
+}
+
+// giveLease gives the lease back, if one is held.
+func (c *Charge) giveLease(ctx context.Context) {
+	c.mu.Lock()
+	l := c.lease
+	c.lease = nil
+	c.mu.Unlock()
+	if l != nil {
+		c.b.o.Counters.Release(context.WithoutCancel(ctx), l.name, l.idx, leaseTTL(), 1)
+	}
+}
+
+// takePaced holds one of the replica's paced transfers (Q-BAS-551): at most half of its request slots, so that transfers slowed
+// to their subjects' figures leave the other callers room. A transfer beyond waits as for a lease and is then refused; the
+// refusal is the replica's, so it counts in no figure and no usage of the subject.
+func (c *Charge) takePaced(ctx context.Context) *Refusal {
+	bound := max(int64(c.b.o.MaxInFlight/2), 1)
+	claim := func() bool {
+		if c.b.paced.Add(1) <= bound {
+			return true
+		}
+		c.b.paced.Add(-1)
+		return false
+	}
+	if claim() || c.wait(ctx, claim) {
+		return nil
+	}
+	if c.b.o.Metrics != nil {
+		c.b.o.Metrics.BudgetEvents.WithLabelValues(FigureParallelTransfers, metrics.BudgetLimited).Inc()
+	}
+	return &Refusal{Code: CodeTooManyParallelTransfers, Figure: FigureParallelTransfers, RetryAfter: time.Second, Replica: true}
 }
 
 // Served counts n bytes the request wrote to the caller: from the cache, or as they came from the main installation or the
@@ -610,15 +660,16 @@ func canonical(addrKey string) string {
 	return addrKey
 }
 
-// End ends the charge: the bytes not yet counted are counted and the lease is given back. It may be called again.
+// End ends the charge: the bytes not yet counted are counted, the lease and the paced slot are given back. It may be called again.
 func (c *Charge) End(ctx context.Context) {
 	c.flush(ctx)
+	c.giveLease(ctx)
 	c.mu.Lock()
-	l := c.lease
-	c.lease = nil
+	paced := c.pace != nil
+	c.pace = nil
 	c.mu.Unlock()
-	if l != nil {
-		c.b.o.Counters.Release(context.WithoutCancel(ctx), l.name, l.idx, leaseTTL(), 1)
+	if paced {
+		c.b.paced.Add(-1)
 	}
 }
 

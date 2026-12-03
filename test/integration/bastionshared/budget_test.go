@@ -16,7 +16,7 @@ import (
 
 // TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets: with Valkey the budgets of a subject are counters of the Bastion's prefix,
 // so two replicas admit together what the figures hold and no more: three requests of an hour, 100 cached bytes, one parallel
-// transfer (R-BAS-096, H-2286). Counters only; the leases' wait runs on the test's clock.
+// transfer, also across the hour's turn (R-BAS-096, H-2286, Q-BAS-550). Counters only; the leases' wait runs on the test's clock.
 func TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets(t *testing.T) {
 	s := newSetup(t)
 	a, b := s.pair(t)
@@ -60,7 +60,17 @@ func TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets(t *testing.T) {
 	if r := at(bb).Transfer(ctx, true); r == nil || r.Code != budget.CodeDownloadLimitReached {
 		t.Fatalf("a hit at b after a served the hour's cached bytes: %+v", r)
 	}
-	if r := at(bb).Transfer(ctx, false); r != nil {
+	held := at(bb)
+	if r := held.Transfer(ctx, false); r != nil {
 		t.Fatalf("a fill at b once the lease is free: %+v", r)
+	}
+	// The lease b took is still held an hour later: a's transfer in the next hour waits and is refused (Q-BAS-550).
+	s.clk.advance(time.Hour)
+	if r := at(ba).Transfer(ctx, false); r == nil || r.Code != budget.CodeTooManyParallelTransfers {
+		t.Fatalf("a transfer at a after the hour's turn while b's lease of the previous hour is held: %+v", r)
+	}
+	held.End(ctx)
+	if r := at(ba).Transfer(ctx, false); r != nil {
+		t.Fatalf("a transfer at a once b's lease of the previous hour is given back: %+v", r)
 	}
 }

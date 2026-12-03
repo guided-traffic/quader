@@ -5323,8 +5323,8 @@ Q-LIM-304, Q-LIM-307 to Q-LIM-309; the record is
 Each requirement names the package of the build plan
 [developer/bastion-limits.md](../developer/bastion-limits.md) that builds it; the requirements it revises say in a marked sentence what
 the code does until then. The gaps are on [security/bastion.md](../security/bastion.md#what-this-does-not-cover) (H-2280 to H-2283,
-H-2285, H-2289 to H-2297) and [security/usage-and-limits.md](../security/usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286
-to H-2288, and E9b's H-2368 and H-2369).
+H-2285, H-2289 to H-2297) and [security/usage-and-limits.md](../security/usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286,
+H-2287 and E9b's H-2369; H-2288 and H-2368 closed by Q-BAS-551 and Q-BAS-550).
 
 The owner's words this section rests on. His task of about 10:40: "Die Download-Limits müssen sich durch den Administrator detailiert
 konfigurieren lassen. Ich denke es ist auch Sinnvoll, eine angepasste Konfiguration pro Bastion zuzulassen. Intern könnten die Limits
@@ -5766,14 +5766,15 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
 | `cachedBytesPerSecond`, `cachedBytesPerHour` | bytes the Bastion serves from its own cache; the per-second figure paces a hit |
 | `uncachedBytesPerSecond`, `uncachedBytesPerHour` | bytes the Bastion reads from the main installation (or by a handover from the object store) for a fill the caller leads; the per-second figure paces that fill |
 | `upstreamRequestsPerHour` | the caller's misses: requests the Bastion sends to the main installation for it |
-| `parallelTransfers` | the subject's transfers in progress at the Bastion (a lease, [Q-BAS-329](#q-bas-329--a-transfer-at-a-bastion-takes-a-lease-that-waits-at-most-10-s-and-the-waiting-leases-hold-at-most-a-quarter-of-a-replicas-request-slots)) |
+| `parallelTransfers` | the subject's transfers in progress at the Bastion (a lease, [Q-BAS-329](#q-bas-329--a-transfer-at-a-bastion-takes-a-lease-that-waits-at-most-10-s-and-the-waiting-leases-hold-at-most-a-quarter-of-a-replicas-request-slots)), those begun in the previous hour included ([Q-BAS-550](#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour)) |
 | `bytesPerDay` | cached and uncached bytes |
 | `refusedPerHour` | refusals of the subject at the Bastion, then a block (R-LIM-025) |
 
 - **A download is a marking class.** An answer of the class `artifact`, and a file under `/files/`, is a transfer (R-LIM-007): it is
   checked before it starts against the hour and day figures, paced
   ([Q-BAS-330](#q-bas-330--a-hit-is-paced-by-the-callers-cached-bytes-per-second-never-below-64-kib-a-second)) and counted as a parallel
-  transfer. A `shared` or `private` document, a page of the web interface and documentation are counted only, as R-LIM-007 says of a
+  transfer. The paced transfers of a replica hold at most half of its `max_in_flight`; one beyond waits as a lease does and is then refused
+  ([Q-BAS-551](#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)). A `shared` or `private` document, a page of the web interface and documentation are counted only, as R-LIM-007 says of a
   document. The `GET` a cold `HEAD` sends for a document is admitted by the caller's `uncachedBytesPerHour` and its body charged to the
   caller's uncached bytes, though the caller receives none of it
   ([Q-BAS-549](#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes)).
@@ -5870,13 +5871,15 @@ Acceptance criteria:
 - *As built by E9b:* unit (`internal/bastion/budget`, 0.3 s, counters only, a clock the test drives):
   `TestR_BAS_096_EachBudgetRefusesInEnforce` (each figure with its code; a refused request counts in no window),
   `TestR_BAS_096_TheSixtyFifthTransferWaitsAndIsRefusedAfterTenSeconds`, `TestR_BAS_096_TheWaitingLeasesHoldAtMostAQuarterOfTheSlots`,
+  since 2026-12-03 `TestR_BAS_096_TheLeasesOfThePreviousHourStillCountAfterItsTurn` (Q-BAS-550) and
+  `TestR_BAS_096_PacedTransfersHoldAtMostHalfOfTheSlots` (Q-BAS-551),
   `TestR_BAS_096_AHitIsPacedToItsSubjectsFigureNeverBelowTheFloor`, `TestR_BAS_096_RefusedRequestsAboveTheirFigureBlockTheSubject`,
   `TestR_BAS_096_TheSubjectsOfARequest` (a technical token's two secrets, a token without limits, one `/64`, an address rule) and
   `TestR_BAS_096_TheBudgetsFiguresAreTheInterfaces`; unit (`internal/bastion/engine`, 0.05 s, an artifact of 64 bytes):
   `TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServedADocument` and
   `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; since Q-BAS-549
   `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` (0.01 s, documents of 1 KiB); integration `bastionshared`
-  `TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets` (0.2 s, counters); integration `bastion`
+  `TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets` (0.2 s, counters; since Q-BAS-550 also a lease across the hour's turn); integration `bastion`
   `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation` (about 4 s with its world, one
   npm document): an anonymous caller over two requests an hour refused in npm's shape while another address is served, its usage at the
   Bastion's place of the usage API and the replica's state on the registration. The case of a signed-in caller with a rule of its own at the
@@ -13851,7 +13854,7 @@ Context: `cachedBytesPerSecond` paces a download at the main installation (R-LIM
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The same pacing at the Bastion, with the same floor of 64 KiB a second (chosen) | A hit is slowed, never refused for its rate | One rule; a slow caller still finishes | A paced hit holds a request slot of the replica longer (H-2288) |
+| (a) The same pacing at the Bastion, with the same floor of 64 KiB a second (chosen) | A hit is slowed, never refused for its rate | One rule; a slow caller still finishes | A paced hit holds a request slot of the replica longer; the paced transfers hold at most half of them (Q-BAS-551) |
 | (b) No pacing of hits | Only the hour and day figures | Nothing held | The per-second figure means nothing at a Bastion, where most bytes are hits |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-096.
@@ -17353,6 +17356,50 @@ caller that `HEAD`s many distinct large documents moved bytes no byte figure bou
 **Choice:** (a). No day figure, lease or pace: the caller receives no download. **Applied in the spec:** R-BAS-096, Q-BAS-478; H-2374
 closed; code: `admitFill` and `fillForHead` in [headfill.go](../../internal/bastion/engine/headfill.go), `Charge.Uncached` in
 [budget.go](../../internal/bastion/budget/budget.go).
+
+### Q-BAS-550 · A Bastion's lease counts against the counters of the current and the previous hour
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): `parallelTransfers` bounds the transfers a subject has in progress, whenever
+they began. It closes H-2368.
+
+Context: a lease of R-BAS-096 is counted in the counter of the hour it began in and given back there (`claimLease`); the counter of the
+next hour starts at zero. A subject holding its figure's transfers across the hour's turn could start as many again, and with transfers
+paced at the floor hold twice its figure's request slots.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A claim counts the current hour's counter and the previous one's together, read in the same round trip; a lease is still given back in the counter it was claimed in (chosen) | Transfers that began in the last hour still count after the turn | The figure holds at the turn; the counters, their expiry and the release stay as they are | A transfer of more than two hours no longer counts once its counter is two hours old |
+| (b) One counter per subject without a window, with an expiry renewed while transfers run | | Exact for any length | A replica that dies holding leases leaves them counted until the expiry; a renewal per transfer |
+| (c) Leave it | | Nothing to build | Twice the figure at every turn |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-096; H-2368 closed; code: `claimLease` in
+[budget.go](../../internal/bastion/budget/budget.go), `ClaimWithPrevious` of `shared.Bytes` in
+[bytes.go](../../internal/bastion/shared/bytes.go) and of `cluster.BastionStore` in
+[valkey_bastion_bytes.go](../../internal/cluster/valkey_bastion_bytes.go).
+
+### Q-BAS-551 · A replica's paced transfers hold at most half of its request slots
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): a slowed caller must not take a replica from its other callers, by the
+pattern the owner chose for waiting downloads ([Q-BAS-329](#q-bas-329--a-transfer-at-a-bastion-takes-a-lease-that-waits-at-most-10-s-and-the-waiting-leases-hold-at-most-a-quarter-of-a-replicas-request-slots)).
+It closes H-2288.
+
+Context: a transfer paced to its subject's bytes per second (Q-BAS-330), never below 64 KiB a second, holds its request slot until its
+last byte: a layer of 1 GB at the floor about 4.2 hours [derived]. Only the subject's `parallelTransfers` bounded them, so many slow
+subjects could hold most of a replica's `max_in_flight` and the replica shed every other caller with `503`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The paced transfers of a replica hold at most half of `max_in_flight`; a new one beyond waits as for a lease, at most 10 s among the waiting quarter, and is then refused `429 too_many_parallel_transfers` with `Retry-After` (chosen) | Half of the slots stay for requests that are not paced | Q-BAS-329's own pattern; no new setting | A paced caller is refused while unpaced callers are served |
+| (b) No bound, the replicas scale out | | Nothing refused | One subject per address can still fill a replica |
+| (c) Pace no hit (Q-BAS-330's option (b)) | | Nothing held | The per-second figures mean nothing at a Bastion |
+
+**Choice:** (a). A transfer is paced when its subject's per-second figure of its kind is set in Enforce; it holds its place from its
+admission to its end. The refusal is the replica's, not a figure of the subject: it names no limit, counts in no usage row and marks no
+subject limited, and `quader_bastion_budget_events_total{figure="parallelTransfers",mode="limited"}` counts it. **Applied in the spec:**
+R-BAS-096, Q-BAS-330; H-2288 closed; code: `takePaced` and `wait` in [budget.go](../../internal/bastion/budget/budget.go),
+`budgetDetail` in [budget.go](../../internal/bastion/engine/budget.go).
 
 ## What this does not cover
 

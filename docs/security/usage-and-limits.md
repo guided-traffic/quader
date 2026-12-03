@@ -160,8 +160,9 @@ included, is counted against the caller's budget at that place, in the Bastion's
 
 ## What this does not cover
 
-The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2284, H-2286 to H-2288,
-H-2368 and H-2369; those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
+The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2284, H-2286, H-2287
+and H-2369 (H-2288 and H-2368 are closed by [Q-BAS-551](../spec/bastion.md#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)
+and [Q-BAS-550](../spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour)); those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
 
 The gaps of the spec page whose mechanisms this page describes:
 
@@ -243,25 +244,6 @@ since E9b (2026-11-26), as [H-1007](../spec/usage-and-limits.md#h-1007--many-add
 caller with many IPv4 addresses or IPv6 `/64` prefixes gets a budget per prefix. What bounds them together: the anonymous ceiling for what
 reaches the main installation (R-BAS-094), the throughput's anonymous share for what crosses the link (R-BAS-097), and for hits nothing but
 the replicas' `max_in_flight` and the network (the Bastion's own H-382).
-
-### H-2288 · A paced hit holds a replica's request slot for longer
-
-Stage: R-BAS-096, Q-BAS-330 (package E9b). Subject: the other callers of a Bastion replica. Live since E9b (2026-11-26), in Enforce. A hit paced to a
-subject's `cachedBytesPerSecond`, never below 64 KiB a second, holds its request slot until its last byte: a layer of 1 GB at the floor
-holds one for about 4.2 hours [derived], and a subject's parallel transfers multiply it up to its `parallelTransfers`. The waiting leases hold
-at most a quarter of `max_in_flight` (Q-BAS-329), the transfers in progress are bounded by the subject's figure only; many slow subjects can
-hold most of a replica's 1,024 slots, and the replica then sheds with `503`. What bounds it: the figures of "Bastion: anonymous" set by E4,
-the flood protection per address, and the replicas.
-
-### H-2368 · At the turn of an hour a subject can hold up to twice its parallel transfers at a Bastion
-
-Stage: R-BAS-096, Q-BAS-329 (package E9b; `Charge.claimLease` in [budget.go](../../internal/bastion/budget/budget.go)). Subject: every budget
-key with `parallelTransfers` at a Bastion's place. Live since E9b, in Enforce. A transfer's lease is counted in the counter of the hour it
-began in, which lives two hours, and given back there; a transfer that begins in the next hour counts in a new counter, which does not see
-the transfers still running from the previous one. What makes it real: a subject that holds its figure's transfers (270 anonymous, 340
-signed in by default) across the hour's turn may start as many again, and with long transfers paced at the floor it holds twice its figure's
-request slots of the replicas (H-2288). The waiting leases stay bounded by a quarter of `max_in_flight` (Q-BAS-329); each transfer still
-pays its bytes against the hour and day figures.
 
 ### H-2369 · A Bastion charges a caller it does not know yet only after the main installation's answer
 

@@ -11014,10 +11014,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-458 questions on [spec/bastion.md](spec/bastion.md).
+460 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 458 questions</summary>
+<summary>Q-BAS: 460 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11479,6 +11479,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-545](spec/bastion.md#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package) | A negative entry costs a caller without a shape answer the forward, and the check asks no package | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The forward, as for an unknown path; the shape from the marking or the check in the background | — |
 | [Q-BAS-546](spec/bastion.md#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once) | A spooled download event carries an ID, and the main installation records each ID once | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The replica gives each event an ID when it spools it; the intake inserts each ID once into a ledger of its own | — |
 | [Q-BAS-549](spec/bastion.md#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes) | The GET of a HEAD is paid from the caller's uncached bytes | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The `GET` is admitted by the caller's `uncachedBytesPerHour`, as a download the caller leads is, and the bytes it reads are charged to its uncached bytes | — |
+| [Q-BAS-550](spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour) | A Bastion's lease counts against the counters of the current and the previous hour | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A claim counts the current hour's counter and the previous one's together, read in the same round trip; a lease is still given back in the counter it was claimed in | — |
+| [Q-BAS-551](spec/bastion.md#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots) | A replica's paced transfers hold at most half of its request slots | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The paced transfers of a replica hold at most half of `max_in_flight`; a new one beyond waits as for a lease, at most 10 s among the waiting quarter, and is then refused `429 too_many_parallel_transfers` with `Retry-After` | — |
 
 </details>
 

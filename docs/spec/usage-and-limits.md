@@ -4108,7 +4108,7 @@ owner objects.
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
-- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015; for a Bastion's budgets H-2284, H-2286 to H-2288, H-2368 and
+- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015; for a Bastion's budgets H-2284, H-2286, H-2287 and
   H-2369): [security/usage-and-limits.md](../security/usage-and-limits.md).
 
 ### H-1005 · Counters lost in a Valkey outage or failover give a subject up to one more window of every budget

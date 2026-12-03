@@ -746,7 +746,7 @@ and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367;
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
 figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456; and of the security pass before the beta, H-2479 to H-2481;
-those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286 to H-2288, H-2368, H-2369). Numbers
+those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286, H-2287, H-2369). Numbers
 marked [derived] are calculated from the defaults, not measured.
 
 - [H-382](../spec/bastion.md#h-382--a-volumetric-attack-on-bandwidth-is-not-absorbed-by-the-bastion): volumetric attacks on

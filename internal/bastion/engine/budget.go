@@ -208,6 +208,9 @@ func (e *engine) refuseBudget(q *rq, r *budget.Refusal) {
 // budgetDetail names the figure, its limit and the true wait in plain words, as the main installation's refusals do (R-LIM-020).
 func budgetDetail(r *budget.Refusal, wait time.Duration) string {
 	again := "Try again in " + waitWords(wait) + "."
+	if r.Replica {
+		return "Too many transfers slowed to their callers' limits are in progress at this server. " + again
+	}
 	switch r.Code {
 	case budget.CodeDownloadLimitReached:
 		return "The download limit of " + amountWords(r) + " is used up. " + again

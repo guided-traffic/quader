@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/netip"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -203,6 +204,73 @@ func TestR_BAS_096_TheWaitingLeasesHoldAtMostAQuarterOfTheSlots(t *testing.T) {
 	}
 	if f.clk.now() != began {
 		t.Fatalf("the refusal waited %s, want none", f.clk.now().Sub(began))
+	}
+}
+
+// TestR_BAS_096_TheLeasesOfThePreviousHourStillCountAfterItsTurn: two transfers that began a second before the hour's turn hold
+// both leases of a figure of two after it (Q-BAS-550): a third, a second after the turn, waits its 10 s and is refused; once one of
+// the two ends, the next takes its lease.
+func TestR_BAS_096_TheLeasesOfThePreviousHourStillCountAfterItsTurn(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t, iface.Figures{ParallelTransfers: n(2)}, true)
+	f.clk.sleep(ctx, time.Hour-time.Second)
+	var held []*Charge
+	for i := range 2 {
+		c := f.anonymous("203.0.113.7")
+		if r := c.Transfer(ctx, true); r != nil {
+			t.Fatalf("transfer %d before the turn: %+v", i, r)
+		}
+		held = append(held, c)
+	}
+	f.clk.sleep(ctx, 2*time.Second)
+	if r := f.anonymous("203.0.113.7").Transfer(ctx, true); r == nil || r.Code != CodeTooManyParallelTransfers || r.Limit != 2 {
+		t.Fatalf("a third transfer after the turn while two of the previous hour run: %+v", r)
+	}
+	held[0].End(ctx)
+	c := f.anonymous("203.0.113.7")
+	if r := c.Transfer(ctx, true); r != nil {
+		t.Fatalf("a transfer after one of the previous hour ended: %+v", r)
+	}
+	if r := f.anonymous("203.0.113.7").Transfer(ctx, true); r == nil || r.Code != CodeTooManyParallelTransfers {
+		t.Fatalf("a transfer beyond one of each hour: %+v", r)
+	}
+}
+
+// TestR_BAS_096_PacedTransfersHoldAtMostHalfOfTheSlots: with 8 request slots four paced hits of four subjects run; a fifth paced
+// hit waits 10 s as for a lease and is refused 429 by the replica (Q-BAS-551), with a wait of a second, no limit and nothing in its
+// subject's usage, and gives back the lease it held; a hit that is not paced is admitted beside them, and once a paced hit ends the
+// next takes its place.
+func TestR_BAS_096_PacedTransfersHoldAtMostHalfOfTheSlots(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t, iface.Figures{CachedBytesPerSecond: n(1000), ParallelTransfers: n(1)}, true)
+	f.b.o.MaxInFlight = 8
+	var paced []*Charge
+	for i := range 4 {
+		c := f.anonymous("203.0.113." + strconv.Itoa(10+i))
+		if r := c.Transfer(ctx, true); r != nil {
+			t.Fatalf("paced hit %d: %+v", i, r)
+		}
+		paced = append(paced, c)
+	}
+	began := f.clk.now()
+	r := f.anonymous("203.0.113.20").Transfer(ctx, true)
+	if r == nil || !r.Replica || r.Code != CodeTooManyParallelTransfers || r.Limit != 0 || r.RetryAfter != time.Second {
+		t.Fatalf("a fifth paced hit: %+v", r)
+	}
+	if waited := f.clk.now().Sub(began); waited < LeaseWait || waited > LeaseWait+leasePoll {
+		t.Fatalf("the fifth paced hit waited %s, want %s", waited, LeaseWait)
+	}
+	for _, row := range f.use.Drain().Rows {
+		if len(row.Limited) != 0 {
+			t.Fatalf("the replica's refusal reached the usage: %+v", row)
+		}
+	}
+	if r := f.anonymous("203.0.113.21").Transfer(ctx, false); r != nil {
+		t.Fatalf("a fill that is not paced, beside four paced hits: %+v", r)
+	}
+	paced[0].End(ctx)
+	if r := f.anonymous("203.0.113.20").Transfer(ctx, true); r != nil {
+		t.Fatalf("the fifth subject's hit after a paced hit ended: %+v", r)
 	}
 }
 

@@ -206,7 +206,9 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
 - *Built on 2026-11-26.* The package [internal/bastion/budget](../../internal/bastion/budget/budget.go): `SubjectOf` (the answer's key and
   rule, else the users' kind rule under the principal, Q-BAS-470; an anonymous caller by its address prefix and the place's address or kind
   rule, `settings.Place.Anonymous`), `Charge` with `Request` (a block, the request rate per rule, the hour), `Upstream`, `Transfer` (the hour
-  of its bytes, the day, the lease that waits 10 s while the waiting leases hold at most a quarter of `server.max_in_flight`), `Pace` (slices
+  of its bytes, the day, the lease that waits 10 s while the waiting leases hold at most a quarter of `server.max_in_flight` and counts the
+  previous hour's leases since Q-BAS-550, the replica's paced transfers at most half of it since Q-BAS-551), `Uncached` (the hour of the
+  uncached bytes before the `GET` of a `HEAD`, Q-BAS-546), `Pace` (slices
   of 100 ms of the subject's figure, never below 64 KiB a second per transfer, [pace.go](../../internal/bastion/budget/pace.go)), `Served`,
   `Refused` (the block of Q-BAS-472) and `End`; Audit decides in `decide`. The usage buffer is [internal/bastion/usage](../../internal/bastion/usage/usage.go)
   (Q-LIM-308). The engine's glue is [budget.go](../../internal/bastion/engine/budget.go) (`stepBudget` after `stepCredentials`, `learnSubject`
@@ -220,8 +222,9 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   reason of the closed list (`refusals`, `failed_auth`, `refused_requests`), and per figure whose it is (Q-BAS-474). No interface change:
   the codes of R-LIM-020 are the budget package's, the wire's members were E7's. Metrics `quader_bastion_limits_mode`,
   `quader_bastion_budget_events_total{figure,mode}`, `quader_bastion_refused_total{reason="budget"}`, `quader_bastion_blocks_total` with
-  `failed_auth` and `refused_requests`. Decisions Q-BAS-470 to Q-BAS-474; gaps H-2368 and H-2369 of
-  [security/usage-and-limits.md](../security/usage-and-limits.md#h-2368--at-the-turn-of-an-hour-a-subject-can-hold-up-to-twice-its-parallel-transfers-at-a-bastion).
+  `failed_auth` and `refused_requests`. Decisions Q-BAS-470 to Q-BAS-474; gaps H-2368 (closed on 2026-12-03 by
+  [Q-BAS-550](../spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour)) and H-2369 of
+  [security/usage-and-limits.md](../security/usage-and-limits.md#h-2369--a-bastion-charges-a-caller-it-does-not-know-yet-only-after-the-main-installations-answer).
   Tests: `internal/bastion/budget` (eight cases, 0.3 s), `internal/bastion/usage` (two, milliseconds), `internal/bastion/engine` (three,
   0.05 s), `internal/bastion/downloads` (two, 2 s with the race detector, most of it the flush loop), `internal/bastion/server` (one,
   milliseconds); integration `bastionshared` `TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets` (0.2 s) and `bastion`
