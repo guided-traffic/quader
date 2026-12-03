@@ -31,14 +31,18 @@ type documents struct {
 	asked  []string
 }
 
-func (d *documents) Base() *url.URL            { return &url.URL{Scheme: "https", Host: "deb.example"} }
+func (d *documents) Base() *url.URL { return &url.URL{Scheme: "https", Host: "deb.example"} }
+
 func (d *documents) Settings() json.RawMessage { return nil }
+
 func (d *documents) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
 	return nil, errors.New("not used")
 }
+
 func (d *documents) Artifact(context.Context, string, int64) ([]byte, bool, error) {
 	return nil, false, nil
 }
+
 func (d *documents) Document(_ context.Context, path, _ string) ([]byte, bool, error) {
 	d.asked = append(d.asked, path)
 	if err := d.errs[path]; err != nil {
