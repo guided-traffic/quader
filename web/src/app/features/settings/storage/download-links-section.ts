@@ -20,7 +20,7 @@ import { ConflictField, ConflictResolver } from '../../../shared/conflict-dialog
 import { ErrorNotice } from '../../../shared/error-notice';
 import { fieldErrorAt } from '../../../shared/field-errors';
 import { linkCheckClause } from '../../../shared/link-check';
-import { asApiError, valueOf } from '../../../shared/paged-resource';
+import { asApiError, valueOf, readAgainWhileFailed } from '../../../shared/paged-resource';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { Disclosure } from '../../../shared/ui/disclosure';
 import { Help } from '../../../shared/ui/help';
@@ -269,6 +269,8 @@ export class DownloadLinksSection {
   private readonly addressInvalidText = $localize`:@@links.address.invalid:Enter an https address without a path, such as https://objects.example.com.`;
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.formats);
     // The Bastions screen links here with the fragment `details` (R-BAS-071): the public addresses and their test links are in Details.
     if (inject(ActivatedRoute).snapshot.fragment === 'details') this.detailsOpen.set(true);
     void this.load();

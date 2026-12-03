@@ -13705,7 +13705,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:114</note>
         <note category="location">src/app/features/guides/guide-format.ts:171</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:426</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:428</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:119</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:187</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:110</note>
@@ -15928,7 +15928,7 @@
     <unit id="repo.col.repository">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:161</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:402</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:404</note>
         <note category="location">src/app/features/search/search-results.ts:364</note>
         <note category="location">src/app/features/search/search-results.ts:387</note>
         <note category="location">src/app/features/search/search-results.ts:407</note>
@@ -15944,7 +15944,7 @@
         <note category="location">src/app/features/repositories/repository-list.html:37,39</note>
         <note category="location">src/app/features/repositories/repository-list.html:42</note>
         <note category="location">src/app/features/repositories/repository-list.ts:335</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:405</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:407</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -15959,7 +15959,7 @@
         <note category="location">src/app/features/repositories/repository-list.html:65,66</note>
         <note category="location">src/app/features/repositories/repository-list.html:69</note>
         <note category="location">src/app/features/repositories/repository-list.ts:339</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:409</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:411</note>
         <note category="location">src/app/features/search/search-results.ts:369</note>
       </notes>
       <segment>
@@ -15970,7 +15970,7 @@
     <unit id="repo.help.class">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:168</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:410</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:412</note>
         <note category="location">src/app/features/search/search-results.ts:370</note>
       </notes>
       <segment>
@@ -20664,7 +20664,7 @@
     </unit>
     <unit id="pkg.views.actions-of">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:435</note>
+        <note category="location">src/app/features/packages/package-list.ts:437</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="name"/></source>
@@ -31581,7 +31581,7 @@
     <unit id="repo.col.activity">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:542,543</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:420</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:422</note>
       </notes>
       <segment>
         <source>Last activity</source>
@@ -32030,7 +32030,7 @@
     <unit id="repo.delete.title">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1154</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:515</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:517</note>
       </notes>
       <segment>
         <source>Delete repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -32040,7 +32040,7 @@
     <unit id="repo.delete.text">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1156</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:517</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:519</note>
       </notes>
       <segment>
         <source>The repository and everything in it are deleted for good. Deletion runs as a background job; the key stays taken until it has finished.</source>
@@ -32050,7 +32050,7 @@
     <unit id="repo.delete.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1158</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:519</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:521</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -32105,7 +32105,7 @@
     <unit id="repo.delete.failed">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1237</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:564</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:566</note>
       </notes>
       <segment>
         <source>Deleting repository <ph id="0" equiv="key" disp="this.ref()"/> failed. Its row is kept; try again.</source>
@@ -32115,7 +32115,7 @@
     <unit id="repo.delete.done">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1242</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:554</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:556</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> deleted.</source>
@@ -32125,7 +32125,7 @@
     <unit id="repo.delete.progress">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1247</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:466</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:468</note>
       </notes>
       <segment>
         <source>Repository deletion</source>
@@ -32562,7 +32562,7 @@
     </unit>
     <unit id="repo.list.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:371</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:373</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -32571,7 +32571,7 @@
     </unit>
     <unit id="repo.list.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:372</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:374</note>
       </notes>
       <segment>
         <source>There is no repository yet.</source>
@@ -32580,7 +32580,7 @@
     </unit>
     <unit id="repo.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:373</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:375</note>
       </notes>
       <segment>
         <source>No repository matches.</source>
@@ -32589,7 +32589,7 @@
     </unit>
     <unit id="repo.col.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:414</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:416</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -32598,7 +32598,7 @@
     </unit>
     <unit id="repo.help.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:416</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:418</note>
       </notes>
       <segment>
         <source>The gross size of the files the repository holds: every file in full, also where the store keeps one copy for several. A virtual repository holds only what it generates.</source>
@@ -32607,7 +32607,7 @@
     </unit>
     <unit id="repo.help.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:421</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:423</note>
       </notes>
       <segment>
         <source>The last time a client read from or wrote to the repository. A dash means nothing has been recorded yet.</source>
@@ -32616,7 +32616,7 @@
     </unit>
     <unit id="repo.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:475</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:477</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="key" disp="row.key"/></source>
@@ -32625,7 +32625,7 @@
     </unit>
     <unit id="repo.delete.detach">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:522</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:524</note>
       </notes>
       <segment>
         <source>Also remove it from the virtual repositories that include it</source>
@@ -34076,7 +34076,7 @@
     <unit id="upstream.password.stored">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:253,255</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:687</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:689</note>
       </notes>
       <segment>
         <source>A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</source>
@@ -41673,7 +41673,7 @@
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:28,29</note>
         <note category="location">src/app/features/settings/malware-settings.ts:219</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:334</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:336</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded</source>
@@ -41775,7 +41775,7 @@
     <unit id="malware.rescan.confirm">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:105,108</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:358</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:360</note>
       </notes>
       <segment>
         <source>Scan everything again</source>
@@ -41992,7 +41992,7 @@
     </unit>
     <unit id="malware.settings.backlog-uncounted">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:280</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:282</note>
       </notes>
       <segment>
         <source>Quader has not counted yet how many artifacts have no verdict or could not be checked. They will wait or be refused until they are scanned or released.</source>
@@ -42001,7 +42001,7 @@
     </unit>
     <unit id="malware.settings.backlog-question">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:284</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:286</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="unchecked" disp="n"/> artifacts have no verdict yet and <ph id="1" equiv="notCheckable" disp="m"/> could not be checked. They will wait or be refused until they are scanned or released.</source>
@@ -42010,7 +42010,7 @@
     </unit>
     <unit id="malware.settings.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:294</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:296</note>
       </notes>
       <segment>
         <source>Let only checked artifacts be downloaded?</source>
@@ -42019,7 +42019,7 @@
     </unit>
     <unit id="malware.settings.confirm">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:296</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:298</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -42028,7 +42028,7 @@
     </unit>
     <unit id="malware.settings.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:306</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:308</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded now.</source>
@@ -42037,7 +42037,7 @@
     </unit>
     <unit id="malware.settings.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:307</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:309</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked can be downloaded again.</source>
@@ -42046,7 +42046,7 @@
     </unit>
     <unit id="malware.rescan.title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:354</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:356</note>
       </notes>
       <segment>
         <source>Scan every artifact again?</source>
@@ -42055,7 +42055,7 @@
     </unit>
     <unit id="malware.rescan.text">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:356</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:358</note>
       </notes>
       <segment>
         <source>Every verdict is scanned again with the signature database in use, after the work that waits. Each verdict stays in force until its new scan.</source>
@@ -42064,7 +42064,7 @@
     </unit>
     <unit id="malware.rescan.done">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:366</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:368</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> verdicts are marked to be scanned again.</source>
@@ -44866,7 +44866,7 @@
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:62,63</note>
         <note category="location">src/app/features/settings/storage/download-links-section.ts:266</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:426</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:428</note>
       </notes>
       <segment>
         <source>Deliver large downloads by signed links of the object store</source>
@@ -44939,7 +44939,7 @@
     <unit id="links.min-size">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:93,94</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:428</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:430</note>
       </notes>
       <segment>
         <source>Minimum size in MiB</source>
@@ -44958,7 +44958,7 @@
     <unit id="links.life">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:114,115</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:430</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:432</note>
       </notes>
       <segment>
         <source>Link valid for, in seconds</source>
@@ -45192,7 +45192,7 @@
     </unit>
     <unit id="links.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:380</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:382</note>
       </notes>
       <segment>
         <source>Download link settings saved.</source>
@@ -45201,7 +45201,7 @@
     </unit>
     <unit id="conflict.links.address">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:433</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:435</note>
       </notes>
       <segment>
         <source>Public address of <ph id="0" equiv="connection" disp="c.name"/></source>
@@ -47265,7 +47265,7 @@
     </unit>
     <unit id="storage.counted">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:259</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:261</note>
       </notes>
       <segment>
         <source>The figures are counted again.</source>
@@ -47274,7 +47274,7 @@
     </unit>
     <unit id="storage.scrubbed">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:265</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:267</note>
       </notes>
       <segment>
         <source>The scrub of <ph id="0" equiv="id" disp="r.connection"/> ended.</source>
@@ -48387,7 +48387,7 @@
     </unit>
     <unit id="setup.step.target">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:274</note>
+        <note category="location">src/app/features/setup/client-setup.ts:275</note>
       </notes>
       <segment>
         <source>Install from</source>
@@ -48396,7 +48396,7 @@
     </unit>
     <unit id="setup.target.help">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:275</note>
+        <note category="location">src/app/features/setup/client-setup.ts:276</note>
       </notes>
       <segment>
         <source>A Bastion serves this repository outside your network, read only: it has no publish snippets, and the same token signs in.</source>
@@ -48405,7 +48405,7 @@
     </unit>
     <unit id="setup.bastion.replace-host">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:425</note>
+        <note category="location">src/app/features/setup/client-setup.ts:426</note>
       </notes>
       <segment>
         <source>`replace-registry-host=always` makes npm fetch every package from this address, also when a lockfile written against another host names that host.</source>
@@ -48414,7 +48414,7 @@
     </unit>
     <unit id="setup.token.description">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:445</note>
+        <note category="location">src/app/features/setup/client-setup.ts:446</note>
       </notes>
       <segment>
         <source>Client setup: <ph id="0" equiv="client" disp="setup.client"/>, <ph id="1" equiv="repository" disp="repository"/>, <ph id="2" equiv="date" disp="new Date().toISOString().slice(0, 10)"/></source>
@@ -53462,7 +53462,7 @@
     </unit>
     <unit id="wellknown.level.label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:421</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:423</note>
       </notes>
       <segment>
         <source>Visibility of <ph id="0" equiv="name" disp="r.displayName"/></source>
@@ -54040,7 +54040,7 @@
     </unit>
     <unit id="wellknown.address.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:530</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:532</note>
       </notes>
       <segment>
         <source>The account of this registry comes from the Helm configuration, so an address that sends it to other hosts is changed there too.</source>
@@ -54049,7 +54049,7 @@
     </unit>
     <unit id="wellknown.address.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:543</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:545</note>
       </notes>
       <segment>
         <source>Address saved.</source>
@@ -54058,8 +54058,8 @@
     </unit>
     <unit id="wellknown.address.reset-done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:559</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:577</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:561</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:579</note>
       </notes>
       <segment>
         <source>The address is Quader&apos;s again.</source>
@@ -54068,7 +54068,7 @@
     </unit>
     <unit id="wellknown.reset.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:570</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:572</note>
       </notes>
       <segment>
         <source>Reset the address and remove the account?</source>
@@ -54077,7 +54077,7 @@
     </unit>
     <unit id="wellknown.reset.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:571</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:573</note>
       </notes>
       <segment>
         <source>The account goes to <ph id="0" equiv="hosts" disp="hosts"/> only, and Quader&apos;s address uses other hosts. The reset removes it; enter it again afterwards if Quader&apos;s address needs one.</source>
@@ -54086,7 +54086,7 @@
     </unit>
     <unit id="wellknown.reset.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:572</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:574</note>
       </notes>
       <segment>
         <source>Reset and remove the account</source>
@@ -54095,7 +54095,7 @@
     </unit>
     <unit id="wellknown.account.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:628</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:630</note>
       </notes>
       <segment>
         <source>Account saved.</source>
@@ -54104,7 +54104,7 @@
     </unit>
     <unit id="wellknown.account.removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:643</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:645</note>
       </notes>
       <segment>
         <source>Account removed.</source>
@@ -54113,7 +54113,7 @@
     </unit>
     <unit id="wellknown.listed.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:691</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:693</note>
       </notes>
       <segment>
         <source>No virtual repository lists it.</source>
@@ -54122,7 +54122,7 @@
     </unit>
     <unit id="wellknown.listed.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:692</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:694</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it.</source>
@@ -54131,7 +54131,7 @@
     </unit>
     <unit id="wellknown.listed.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:694</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:696</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it.</source>
@@ -54140,7 +54140,7 @@
     </unit>
     <unit id="wellknown.listed.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:695</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:697</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it.</source>
@@ -54149,7 +54149,7 @@
     </unit>
     <unit id="wellknown.listed.other">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:701</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:703</note>
       </notes>
       <segment>
         <source>And 1 more virtual repository.</source>
@@ -54158,7 +54158,7 @@
     </unit>
     <unit id="wellknown.listed.others">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:702</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:704</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="n"/> more virtual repositories.</source>
@@ -57636,7 +57636,7 @@
     </unit>
     <unit id="malware.row.open">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:302</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:304</note>
       </notes>
       <segment>
         <source>Every file of <ph id="0" equiv="file" disp="findName(f)"/></source>
@@ -57645,8 +57645,8 @@
     </unit>
     <unit id="malware.withdraw">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:327</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:392</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:329</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:394</note>
       </notes>
       <segment>
         <source>Withdraw release</source>
@@ -57655,7 +57655,7 @@
     </unit>
     <unit id="malware.release">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:327</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:329</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -57664,7 +57664,7 @@
     </unit>
     <unit id="malware.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:383</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:385</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="file" disp="findName(f)"/> is released in every repository that holds it.</source>
@@ -57673,7 +57673,7 @@
     </unit>
     <unit id="malware.withdraw.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:389</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:391</note>
       </notes>
       <segment>
         <source>Withdraw the release of <ph id="0" equiv="file" disp="findName(f)"/>?</source>
@@ -57682,7 +57682,7 @@
     </unit>
     <unit id="malware.withdraw.text">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:390</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:392</note>
       </notes>
       <segment>
         <source>Every repository that holds these bytes refuses them again from the next download.</source>
@@ -57691,7 +57691,7 @@
     </unit>
     <unit id="malware.withdrawn">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:397</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:399</note>
       </notes>
       <segment>
         <source>The release of <ph id="0" equiv="file" disp="findName(f)"/> is withdrawn.</source>
@@ -59612,7 +59612,7 @@
     <unit id="vuln.filter.project">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:68,70</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:411</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:413</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -59622,7 +59622,7 @@
     <unit id="vuln.filter.severity">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:79,80</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:424</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:426</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -59632,7 +59632,7 @@
     <unit id="vuln.filter.status">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:88</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:426</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:428</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -59643,7 +59643,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:96</note>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:96</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:428</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:430</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -59666,7 +59666,7 @@
     <unit id="vuln.filter.repository">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:103,105</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:414</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:416</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -59676,7 +59676,7 @@
     <unit id="vuln.filter.format">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:114</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:416</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:418</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -59686,7 +59686,7 @@
     <unit id="vuln.filter.package">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:121,123</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:418</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:420</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -59705,7 +59705,7 @@
     <unit id="vuln.filter.version">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:127,128</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:420</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:422</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -59716,7 +59716,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:132,133</note>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:133</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:423</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:425</note>
       </notes>
       <segment>
         <source>Advisory</source>
@@ -59744,7 +59744,7 @@
     <unit id="vuln.filter.exploited">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:142,143</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:431</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:433</note>
       </notes>
       <segment>
         <source>Known exploited</source>
@@ -59765,7 +59765,7 @@
     <unit id="vuln.filter.fix">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:149,150</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:432</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:434</note>
       </notes>
       <segment>
         <source>Fix available</source>
@@ -59785,7 +59785,7 @@
     <unit id="vuln.filter.blocked">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:157,158</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:433</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:435</note>
       </notes>
       <segment>
         <source>Blocks downloads</source>
@@ -59795,7 +59795,7 @@
     <unit id="vuln.filter.block-reason">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:165,166</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:434</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:436</note>
       </notes>
       <segment>
         <source>Block reason</source>
@@ -59979,7 +59979,7 @@
     </unit>
     <unit id="security.project-filter">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:366</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:368</note>
       </notes>
       <segment>
         <source>Show only the findings of project <ph id="0" equiv="project" disp="project"/></source>
@@ -59988,7 +59988,7 @@
     </unit>
     <unit id="vuln.fix.none">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:380</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:382</note>
       </notes>
       <segment>
         <source>None yet</source>
@@ -59997,7 +59997,7 @@
     </unit>
     <unit id="vuln.filter.yes">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:429</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:431</note>
       </notes>
       <segment>
         <source>yes</source>
@@ -60006,7 +60006,7 @@
     </unit>
     <unit id="vuln.filter.no">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:430</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:432</note>
       </notes>
       <segment>
         <source>no</source>
@@ -60015,7 +60015,7 @@
     </unit>
     <unit id="vuln.filter.detected-from">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:435</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:437</note>
       </notes>
       <segment>
         <source>Detected from</source>
@@ -60024,7 +60024,7 @@
     </unit>
     <unit id="vuln.filter.detected-to">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:436</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:438</note>
       </notes>
       <segment>
         <source>Detected until</source>
@@ -60033,7 +60033,7 @@
     </unit>
     <unit id="vuln.select-row">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:557</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:559</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="advisory" disp="f.advisory"/> in <ph id="1" equiv="package" disp="f.package"/>@<ph id="2" equiv="version" disp="f.version"/></source>
@@ -65419,7 +65419,7 @@
     </unit>
     <unit id="upstream-downloads.section-filtered">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:155</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:157</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="section" disp="word"/> (<ph id="1" equiv="shown" disp="shown"/> of <ph id="2" equiv="total" disp="total"/>)</source>
@@ -65428,7 +65428,7 @@
     </unit>
     <unit id="upstream-downloads.progress">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:205</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:207</note>
       </notes>
       <segment>
         <source>Progress of <ph id="0" equiv="subject" disp="subject"/></source>
@@ -65437,7 +65437,7 @@
     </unit>
     <unit id="upstream-downloads.more">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:209</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:211</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more running</source>
@@ -65446,7 +65446,7 @@
     </unit>
     <unit id="upstream-downloads.hidden">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:213</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-panel.ts:215</note>
       </notes>
       <segment>
         <source>Hidden on this device: <ph id="0" equiv="count" disp="n"/>.</source>

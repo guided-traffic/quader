@@ -23,7 +23,7 @@ import { SelectField, SelectOption, TextField } from '../../shared/access/fields
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { FormatIconView } from '../../shared/format-icon';
-import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { asApiError, failureOf, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -350,6 +350,8 @@ export class UpstreamRegistry {
   protected readonly documentValue = computed(() => valueOf(this.document) ?? null);
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.choices, this.formats, this.scanners, this.malware, this.document);
     // The key is the route's parameter, bound after the page is made: the page reads it whenever it is set.
     effect(() => {
       const key = this.key();

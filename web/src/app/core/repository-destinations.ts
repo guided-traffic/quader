@@ -14,8 +14,8 @@ function pathOf(url: string): string {
  * (`GET …/repositories/{key}`), each Bastion's listed addresses, and this installation's base URL. A repository is read once per page and
  * the page's choice kept while it stands: both are forgotten at the first read on another path, before any panel there offers a choice,
  * so the next page reads a Bastion's new address or its disable again. The read sends no `If-None-Match` and the API answers it
- * `no-store`, so a Bastion's change that leaves the repository's `ETag` alone is still read. A read that failed is not kept: the next
- * panel asks again.
+ * `no-store`, so a Bastion's change that leaves the repository's `ETag` alone is still read. A read that failed is not kept, nor one
+ * whose server's address failed: the next panel asks again.
  */
 @Injectable()
 export class RepositoryDestinationReads extends DestinationReads {
@@ -36,17 +36,26 @@ export class RepositoryDestinationReads extends DestinationReads {
     }
     let answer = this.read.get(repository);
     if (!answer) {
-      answer = this.load(repository);
+      const read = this.load(repository);
+      answer = read.then((r) => r.destinations);
       this.read.set(repository, answer);
-      answer.catch(() => {
+      const forget = (): void => {
         if (this.read.get(repository) === answer) this.read.delete(repository);
-      });
+      };
+      // An answer without the server's address, whose read failed, is not kept either: the panel names this installation without its
+      // host, and the next panel asks again (R-UI-216).
+      read.then((r) => (r.addressFailed ? forget() : undefined), forget);
     }
     return answer;
   }
 
-  private async load(repository: string): Promise<RepositoryDestinations> {
-    const [main, read] = await Promise.all([this.address.baseUrl().catch(() => null), this.repositories.get(repository)]);
-    return { main, bastions: bastionDestinations(read.value.bastions) };
+  private async load(repository: string): Promise<{ destinations: RepositoryDestinations; addressFailed: boolean }> {
+    let addressFailed = false;
+    const main = this.address.baseUrl().catch(() => {
+      addressFailed = true;
+      return null;
+    });
+    const [base, read] = await Promise.all([main, this.repositories.get(repository)]);
+    return { destinations: { main: base, bastions: bastionDestinations(read.value.bastions) }, addressFailed };
   }
 }

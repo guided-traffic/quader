@@ -49,7 +49,7 @@ import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
 import { ProjectLink } from '../../shared/ui/project-link';
 import { TimeAgo } from '../../shared/ui/time-ago';
-import { PagedResource, asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { PagedResource, asApiError, failureOf, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { collectAll } from '../../api/pagination';
 import { FormatMark } from '../../shared/format-icon';
 import { FrequentPlaces } from '../../core/frequent-places';
@@ -344,6 +344,8 @@ export class RepositoryList {
   });
   protected readonly searchLabel = $localize`:@@repo.list.search:Filter repositories`;
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.formats);
     effect(() => {
       this.q();
       this.class();

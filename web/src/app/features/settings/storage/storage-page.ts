@@ -11,7 +11,7 @@ import { SessionStore } from '../../../core/session-store';
 import { Needs } from '../../../shared/access/needs';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { FailureToasts } from '../../../shared/failure-dialog';
-import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
+import { asApiError, failureOf, valueOf, readAgainWhileFailed } from '../../../shared/paged-resource';
 import { TimePipe } from '../../../shared/time-pipe';
 import { Busy } from '../../../shared/ui/busy';
 import { Loading } from '../../../shared/ui/loading';
@@ -142,6 +142,8 @@ export class StoragePage {
   protected readonly problemsHelp = $localize`:@@storage.problems.help:A cell is red when clients were refused, amber when Quader absorbed it. Reads and writes that went to another copy are counted in Availability.`;
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.connectionsResource, this.historyResource, this.ringResource, this.damagedResource);
     // Read again while the page is seen, fast while a run started here runs (R-UI-213, Q-UI-1583).
     live({ reload: () => this.refresh(), every: () => (this.runs().length > 0 ? LIVE_FAST_MS : LIVE_SLOW_MS) });
     // A tile of the dashboard leads here with its section as the fragment: the page shows it once the section stands.

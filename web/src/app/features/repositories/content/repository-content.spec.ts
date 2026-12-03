@@ -99,6 +99,38 @@ describe('Repository content page', () => {
     }
   });
 
+  it('R-UI-216 a read beside the page that failed alone reads again by itself on its tick and heals the page, without a notice or a reload', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let reads = 0;
+      const r = await open(NPM_REPO, ({ catalog }) => {
+        const formats = catalog.formats.bind(catalog);
+        catalog.formats = async () => {
+          reads++;
+          if (reads === 1) throw new ApiError(502, null, null, null, { call: { method: 'GET', path: '/api/v1/formats' } });
+          return formats();
+        };
+      });
+      const details = (): Element | undefined => [...r.root.querySelectorAll('nav a, [role="tab"]')].find((a) => text(a) === 'Details');
+      // The repository answered: the page stands without a notice, and without the formats it cannot name its addresses.
+      expect(r.root.querySelector('h1')?.textContent).toContain('npm-local');
+      expect(r.root.querySelector('[data-testid="error-notice"]')).toBeNull();
+      expect(details()).toBeUndefined();
+      expect(reads).toBe(1);
+      vi.advanceTimersByTime(3_000);
+      await settle(r.fixture);
+      expect(reads).toBe(2);
+      expect(details()).toBeDefined();
+      expect(r.root.querySelector('[data-testid="error-notice"]')).toBeNull();
+      // It answered: nothing reads it again.
+      vi.advanceTimersByTime(60_000);
+      await settle(r.fixture);
+      expect(reads).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('R-UI-052 an OCI repository lists its images, opens the tags with digest, size and pushed time, and shows the pull command of this installation', async () => {
     const r = await open(OCI_REPO, ({ packages }) => {
       ociFixture(packages);

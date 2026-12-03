@@ -14,7 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { PackageFilters, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
 import { collectAll } from '../../api/pagination';
 import { RepositoriesApi, refOf } from '../../api/repositories-api';
-import { PagedResource, valueOf } from '../../shared/paged-resource';
+import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { FormatIconView } from '../../shared/format-icon';
 import { TableSort } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
@@ -295,6 +295,8 @@ export class PackageList {
   }
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.formats, this.repositoryList);
     // The drawer's choices that failed are read again when it opens (R-UI-216).
     effect(() => {
       if (this.panelOpen()) untracked(() => this.rereadChoices());

@@ -5,7 +5,7 @@ import { RepositoriesApi, refOf, splitRef } from '../../api/repositories-api';
 import { SIGNATURE_FINDING_KINDS, SignatureFinding, SignatureFindingFilters, SignatureFindingKind, SignaturesApi } from '../../api/signatures-api';
 import { SessionStore } from '../../core/session-store';
 import { isSystemRepository } from '../../core/upstream-project';
-import { PagedResource, valueOf } from '../../shared/paged-resource';
+import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { entryKind, signaturePromise, signatureReason } from '../../views/signatures/signature-words';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
@@ -257,6 +257,8 @@ export class SignatureFindings {
   }
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.repositoryList);
     // The drawer's repositories that failed are read again when it opens (R-UI-216).
     effect(() => {
       if (this.panelOpen() && untracked(() => this.repositoryList.error())) untracked(() => this.repositoryList.reload());

@@ -10642,6 +10642,12 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   read the page works without lets a failure that may pass through instead of answering "none", and a store of the whole app that read
   once reads again after one by itself
   ([Q-UI-1199](#q-ui-1199--a-read-the-page-works-without-lets-a-failure-that-may-pass-through-and-a-store-reads-again-after-one)).
+  A read beside the page's own that failed alone while the page stands (the format names, the server's address, the caller's rights,
+  a filter's choices, the anchors' titles, a version's held dependencies) is live while it failed: `live()` reads it again after
+  3 s, then twice as long up to 5 minutes, only while the window is seen, and no more once it answered (`readAgainWhileFailed` of
+  [paged-resource.ts](../../web/src/app/shared/paged-resource.ts), which every read of a page's `also` has); what the page shows of
+  its failure stays until a read answers. A place to install from whose server's address failed is not kept: the next panel reads it
+  again.
 - **One cause, one notice** ([Q-UI-1185](#q-ui-1185--notices-of-one-cause-in-one-place-are-one-notice-by-themselves)): notices shown
   at once in one place (the page, or one overlay) whose failures have the same status, code and server's sentence are one notice, the
   first in the page's order, which names every call and whose Retry reads every view; the others show nothing. Every
@@ -10667,7 +10673,13 @@ seen again; the wait doubles up to 5 minutes and a refusal is not read again; a 
 Retry keeps the notice saying "Trying again." until the read fails again (twelve cases, about 0.3 s).
 [paged-resource.spec.ts](../../web/src/app/shared/paged-resource.spec.ts) (two cases, about 0.06 s): a failed resource keeps its
 failure while it reads again and its Retry reads the page's other failed reads with it and not one that answered; a list keeps its
-failure while it starts again and clears it with the first page. [lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs): the rule
+failure while it starts again and clears it with the first page; a read beside the page reads again by itself after 3 s, then after
+6 s, and not after it answered; a refusal is not read again, nor anything while the window is hidden, and it reads at once when the
+window is seen again (two cases more, about 0.05 s, fake timers).
+[repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts): the formats fail alone
+while the repository answers, the page stands without a notice and without its tab Details, and the formats' own tick 3 s later
+brings the tab, without a reload (about 0.1 s). [repository-destinations.spec.ts](../../web/src/app/core/repository-destinations.spec.ts):
+a place to install from whose address failed is read again by the next panel. [lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs): the rule
 of [read-failure-rule.mjs](../../web/scripts/read-failure-rule.mjs) refuses a failure made by hand and a retry that clears its failure
 before the answer, of a notice and of a data table.
 [interceptors.spec.ts](../../web/src/app/core/http/interceptors.spec.ts) (three cases) and
@@ -28435,7 +28447,7 @@ null after its answer. **Rationale:** the defect was the failure's lifetime, not
 ### Q-UI-1196 · The page's Retry reads its other failed reads with it, and a read that would show a wrong fact shows its failure
 
 Status: **The rule decided by the owner** (R-UI-216: "alle Infos die verfügbar sind"; R-UI-213); **the form decided by the development
-agent** — selected from the options below; it stands until the owner objects. It closes H-1962, as far as H-1964 says.
+agent** — selected from the options below; it stands until the owner objects. It closes H-1962.
 
 Context: a page's reads beside the one its notice reports (the formats, the server's address, the caller's rights, a section's list)
 were read once. Failed with the page, they stayed failed after it came back: the repository's page said "not scanned for
@@ -28451,8 +28463,8 @@ tab Vulnerabilities, no "Blocked in"), the upstream registry ("the definitions a
 | (b) Every read of a page in its notice | One notice for the page | Simple | The page disappears behind the notice of a decoration (the format names) |
 | (c) Read again only by the next load | As before | — | The owner's F5 |
 
-**Choice:** (a). A read whose absence only leaves something out (a format's display name, the help's contents, a convenience button) is
-read again with the page and shows no notice. **Rationale:** the person sees either the fact or that it could not be read, never a
+**Choice:** (a). A read whose absence only leaves something out (a format's display name, a convenience button) is read again with the
+page and by itself while it failed alone (R-UI-216), and shows no notice. **Rationale:** the person sees either the fact or that it could not be read, never a
 "none" that is not true.
 
 **Applied in the spec:** R-UI-216. Code: `also` of `failureOf` in [paged-resource.ts](../../web/src/app/shared/paged-resource.ts), the
@@ -35323,16 +35335,14 @@ change of the scheme while a spinner turns keeps the stones' colours of the sche
 the colours of a running animation once). Live; real for a change of `_spinner.scss`'s keyframes, and for a reader who switches the scheme
 during a long load.
 
-### H-1964 · A read that fails alone while its page stands is read again only by the person or its next use
+### H-1964 · A read made at a person's act is read again at the next act
 
-Stage: the reads of a page beside its own (R-UI-216, Q-UI-1196). Subject: a page that stands while one of its other reads failed. A
-read whose absence leaves something out and says nothing wrong has no notice of its own: the help's contents, the format names of the
-search results, the anchors' titles and the Bastions of **Set up client**, the held dependencies of an Ansible version, the list of a
-filter drawer. When it fails while the page's own read answers, nothing reads it again by itself: the page's Retry, a drawer opened
-again or the page's next load does. The advisory sources' scanners and the Bastions' download-link connections come back with the
-page's live read within a minute. The server's address is read again with the page's Retry; while it alone cannot be read, the offline
-commands of the malware settings and the advisory sources show the placeholder host they show for an installation without an address.
-Live today; real only for a failure of that one read while the rest of the page answers.
+Stage: the reads of a page beside its own (R-UI-216). Subject: a read that is not a `resource()` of the page but runs when the person
+acts: the server's address that the dialog of a new signing key offers as its URI's default, and the places to install from of a
+version's command panel. When it failed, the dialog starts with an empty field and the panel names this installation without its host;
+neither reads again by itself, the next opening does. Every read a page holds beside its own reads again by itself
+(`readAgainWhileFailed`). A new screen that holds a side read in no `also` and calls no `readAgainWhileFailed` is not found by a rule
+(as H-1965). Live; real only for a failure of that one read at that act.
 
 ### H-1965 · The rule of a kept failure reads text, not types
 

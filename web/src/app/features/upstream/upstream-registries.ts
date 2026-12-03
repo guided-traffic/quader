@@ -6,7 +6,7 @@ import { UpstreamApi, UpstreamRepository, UpstreamVisibilityLevel } from '../../
 import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
 import { FormatIconView, FormatMark } from '../../shared/format-icon';
-import { asApiError, valueOf } from '../../shared/paged-resource';
+import { asApiError, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
@@ -377,6 +377,8 @@ export class UpstreamRegistries {
   ];
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.formats, this.choices);
     void this.load();
     // Live (R-UI-213): read again in place while nothing of the page's own is being written, so a read that started before a write
     // never puts back the row the write replaced (`written`).

@@ -19,7 +19,7 @@ import { Project, ProjectRole, ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi, RepositorySummary, refOf } from '../../api/repositories-api';
 import { FormatIconView, FormatMark } from '../../shared/format-icon';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
-import { PagedResource, valueOf } from '../../shared/paged-resource';
+import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TabContent, TabGroup, TabPage } from '../../shared/ui/tabs';
@@ -424,6 +424,8 @@ export class SearchResults {
   protected readonly classText = classLabel;
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.formats);
     // Each tab reads its list when it is shown, with the text; a text of fewer than two characters asks nothing.
     effect(() => {
       const q = this.term();

@@ -1,7 +1,9 @@
-import { ResourceRef, Signal, computed, signal, untracked } from '@angular/core';
+import { ResourceRef, Signal, computed, effect, signal, untracked } from '@angular/core';
 import { ApiError } from '../api/problem';
 import { DEFAULT_PAGE_LIMIT, Page, PagedList, PageFetcher, READ_ON_REQUESTS } from '../api/pagination';
 import { asFailure } from '../core/http/failure';
+import { LIVE_FAST_MS, live } from '../core/live-refresh';
+import { failureMayPass } from './none-on-refusal';
 
 /**
  * Wraps any failure in an `ApiError`, so that `<quader-error-notice>` can show it: an `ApiError` as it is, a failure of the page's
@@ -27,9 +29,52 @@ export interface ReadFailure extends Signal<ApiError | null> {
 export interface ReadFailureOptions {
   /**
    * The page's other reads whose failure has no notice of its own here, or whose notice is not shown while the view failed (the
-   * formats of a repository's page): read once and never again, the page that came back would show their empty or wrong state.
+   * formats of a repository's page): read once and never again, the page that came back would show their empty or wrong state. Each
+   * also reads again by itself while it failed alone (`readAgainWhileFailed`).
    */
   readonly also?: readonly ResourceRef<unknown>[];
+}
+
+/**
+ * The reads of a page beside its own heal by themselves (R-UI-216, R-UI-213): a read that failed while the page stands (the format
+ * names, the server's address, the caller's rights, a filter's choices, a section's list) is live while it failed: `live()` reads it
+ * again 3 s after the failure, then twice as long after each further one up to 5 minutes, only while the window is seen and the
+ * session stands, and no more once it answered. A refusal (403, 404) and `503 unavailable` are answers and are not read again
+ * (`failureMayPass`). Whatever the page shows of the failure stays until a read answers: the resource keeps its error while it reads
+ * (`failureOf`). Without it such a read came back only with the page's Retry, a drawer opened again or the page's next load. Call it in
+ * an injection context; it ends with the view.
+ */
+export function readAgainWhileFailed(...reads: readonly ResourceRef<unknown>[]): void {
+  for (const ref of reads) {
+    const failed = computed(() => {
+      const e = ref.error();
+      return e !== undefined && failureMayPass(e);
+    });
+    /** Ends the read again that waits for the resource: with its failure, or with nothing when it answered or has nothing to read. */
+    let settle: ((failure: unknown) => void) | null = null;
+    effect(() => {
+      const status = ref.status();
+      if (status === 'loading' || status === 'reloading') return;
+      untracked(() => {
+        const done = settle;
+        settle = null;
+        done?.(status === 'error' ? (ref.error() ?? status) : null);
+      });
+    });
+    live({
+      every: () => (failed() ? LIVE_FAST_MS : null),
+      // The read's failure is thrown, so that live() waits twice as long before the next.
+      reload: () => {
+        if (!untracked(failed)) return undefined;
+        ref.reload();
+        // A read that already runs (the page's Retry, the notice's own) is waited for as this one.
+        if (!untracked(() => ref.isLoading())) return undefined;
+        return new Promise<void>((resolve, reject) => {
+          settle = (failure) => (failure === null ? resolve() : reject(failure));
+        });
+      },
+    });
+  }
 }
 
 /**
@@ -41,6 +86,7 @@ export interface ReadFailureOptions {
 export function failureOf(reads: ResourceRef<unknown> | readonly ResourceRef<unknown>[], options: ReadFailureOptions = {}): ReadFailure {
   const refs: readonly ResourceRef<unknown>[] = Array.isArray(reads) ? reads : [reads as ResourceRef<unknown>];
   const also = options.also ?? [];
+  readAgainWhileFailed(...also);
   let last: ApiError | null = null;
   let raw: unknown = undefined;
   const failure = computed(() => {

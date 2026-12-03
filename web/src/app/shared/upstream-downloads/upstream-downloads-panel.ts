@@ -14,7 +14,7 @@ import { FormatCatalog } from '../../core/format-names';
 import { PageVisibility } from '../../core/page-visibility';
 import { BrowserStorage } from '../../core/storage';
 import { FormatIconView } from '../format-icon';
-import { valueOf } from '../paged-resource';
+import { valueOf, readAgainWhileFailed } from '../paged-resource';
 import { QuaderDrawer } from '../ui/drawer';
 import { TimeAgo } from '../ui/time-ago';
 import { finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
@@ -111,6 +111,8 @@ export class UpstreamDownloadsPanel {
   );
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.formats);
     effect((onCleanup) => {
       if (!this.open() || !this.page.visible()) return;
       let stopped = false;

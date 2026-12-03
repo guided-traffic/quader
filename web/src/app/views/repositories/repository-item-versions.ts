@@ -10,7 +10,7 @@ import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
 import { systemClosed } from '../../core/system-clients';
 import { CopyButton } from '../../shared/copy-button';
-import { PagedResource } from '../../shared/paged-resource';
+import { PagedResource, readAgainWhileFailed } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { GradeLabel } from '../../shared/vulnerability/grade';
@@ -259,6 +259,8 @@ export class RepositoryItemVersions {
   protected readonly closed = computed(() => this.system() || this.disabled());
 
   constructor() {
+    // A read beside the page's own that failed reads again by itself (R-UI-216).
+    readAgainWhileFailed(this.report);
     let shownStamp: string | null = null;
     effect(() => {
       const stamp = this.stamp();

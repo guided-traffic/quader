@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { failureMayPass } from '../../shared/none-on-refusal';
+import { failureMayPass, noneOnRefusal } from '../../shared/none-on-refusal';
 import { Component, DestroyRef, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../api/client';
@@ -266,8 +266,9 @@ export class ClientSetupPage {
   protected readonly showTarget = computed(() => this.targets().length > 0);
   private readonly mainBase = resource({
     params: () => (this.showTarget() ? true : undefined),
-    // The host only names the option: without it the option says "This installation".
-    loader: () => this.serverAddress.baseUrl().catch(() => null),
+    // The host only names the option: without it the option says "This installation". A failure that may pass is read again by
+    // itself (R-UI-216), a refusal is "none".
+    loader: () => noneOnRefusal(this.serverAddress.baseUrl()),
   });
   protected readonly mainLabel = computed(() => mainDestinationLabel(valueOf(this.mainBase) ?? null));
   protected readonly targetLabel = destinationLabel;
@@ -316,11 +317,11 @@ export class ClientSetupPage {
   protected readonly guide = computed(() => valueOf(this.guideAnswer));
   /**
    * The failure of the page's reads, kept while its notice reads them again (R-UI-216): the repository, the snippets, the guide, the
-   * formats. Its Retry reads each that failed, and the anchors' titles with them, so the page that comes back is the page of a fresh
-   * load (it used to read the snippets and the guide only, never the repository or the formats that had failed).
+   * formats. Its Retry reads each that failed, and the anchors' titles and the server's address with them, so the page that comes back
+   * is the page of a fresh load (it used to read the snippets and the guide only, never the repository or the formats that had failed).
    */
   protected readonly loadFailure = failureOf([this.loaded, this.setupAnswer, this.guideAnswer, this.formats], {
-    also: [this.anchorTitles],
+    also: [this.anchorTitles, this.mainBase],
   });
   /**
    * A repository of a format without clients has nothing to set up; the guide of a class asks for a format with a guide and one of
