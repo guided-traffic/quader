@@ -2600,7 +2600,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | `token_service_denied` | `foreign_host_denied` or `insecure_redirect` at the token service, which was not asked |
   | `token_service_failed` | The token service failed (a transport failure) or answered without a verdict (`request_failed`) |
   | `upstream_error` | Any other status from 400 on, or a challenge whose realm is no URL |
-  | `unreachable` | No answer: `dns_error`, `connection_refused`, `timeout`, `tls_untrusted`, `too_many_redirects`, `insecure_redirect`, `request_failed` |
+  | `unreachable` | No answer: `dns_error`, `connection_refused`, `connect_timeout`, `timeout`, `tls_untrusted`, `too_many_redirects`, `insecure_redirect`, `request_failed` |
   | `not_sent` | The probe was not sent: `offline`, `egress_denied`, `source_network_unavailable`, `upstream_secret_unavailable` |
 - The answer names what the test did, so that a person finds a cause without a log
   ([Q-REPO-489](#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back)): `probeUrl` is the address the probe
@@ -2611,7 +2611,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   value, its token or Base64 part, a Basic password; each also query-escaped, path-escaped and in Base64-URL) replaced by `[redacted]`,
   then cut to at most 4,000 bytes (`cut` when longer).
 - `error` is `null` or `{"code", "message"}` with one of `dns_error`, `connection_refused`,
-  `timeout`, `tls_untrusted`, `egress_denied`, `source_network_unavailable`,
+  `connect_timeout` (no connection within `connectTimeoutMs`), `timeout` (any other: the TLS handshake, the response
+  headers), `tls_untrusted`, `egress_denied`, `source_network_unavailable`,
   `upstream_secret_unavailable`, `offline`, `too_many_redirects`, `insecure_redirect`,
   `request_failed` and `foreign_host_denied` (a token service the repository may not reach, R-REPO-064). The message names the host and never repeats the URL, whose query may carry a
   token, or a secret.
@@ -3390,7 +3391,10 @@ Outcome classification:
   refresh and to an open circuit; offline mode, the cache view and a caller without the populate
   right serve any stored entry (Q-REPO-96).
 - One immediate retry after 250 ms MUST be made for a connection failure that occurred before any
-  request byte was sent; no other automatic retry happens inside a client request.
+  request byte was sent, except a connect timeout: TCP retransmitted its SYN within `connectTimeoutMs`
+  (10 s by default) already, and a second attempt would only double the stall (Q-REPO-499). A DNS error,
+  a refused connection and a request that failed before its first byte keep the retry. No other automatic
+  retry happens inside a client request.
 - **Upstream gone** (Q-REPO-3). When the upstream answers 404 or 410 for a metadata document that
   is stored, the entry MUST be marked `upstream_gone_at` instead of being deleted, a negative entry
   is written and the audit event `proxy.upstream_gone` is emitted on the first such answer. The
@@ -11085,6 +11089,32 @@ for that quarter alone pre-empts no background fetch and does not hold one back.
 **Applied in the spec:** R-REPO-029, R-REPO-040, R-ARCH-013 step 6. Code: `circuitFailure` of [state.go](../../internal/proxy/state.go),
 [querycircuit.go](../../internal/proxy/querycircuit.go), `acquireQuery` of [slots.go](../../internal/proxy/slots.go), migration
 [00188](../../internal/meta/postgres/migrations/00188_circuit_failed_paths.sql).
+
+### Q-REPO-499 · A connect timeout gets no retry and a code of its own
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — a question whose answer follows from a rule he
+gave is decided, not presented; here D11: an internal pull must not fail through Quader's own retry.
+
+Context: the one immediate retry of R-REPO-029 also repeated a connect timeout. An upstream whose connections are dropped without an
+answer (a firewall that drops, a Service without an endpoint) made every request wait twice `connectTimeoutMs`: 20 s for one referrers
+request, after which a Docker client had given up on the pull (H-751 of [formats/oci.md](formats/oci.md), closed by this decision).
+TCP retransmits its SYN within the connect timeout already, so a second attempt finds nothing the first missed. The stable code
+`timeout` of `upstream.Classify` named every timeout alike, the dial's, the TLS handshake's and the response headers', so the retry
+could not tell them apart.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A code `connect_timeout` for a dial that timed out, and no retry for it; the default stays 10 s (chosen) | `upstream.Classify` names the dial's timeout, also to an outbound proxy; `retryable` leaves it out | Halves the stall; the upstream test names the cause; the client's answer stays `504 upstream_timeout` | One more stable code of the upstream test |
+| (b) A lower default `connectTimeoutMs` | 3 s, say | Shorter stalls for every remote | A distant or slow upstream fails without need; the stall still doubles |
+| (c) Keep the retry, shorten its connect timeout | A second attempt with a smaller budget | Still a second chance | A rule with no case it serves: the SYN was retransmitted already |
+
+**Choice:** (a). A DNS error, a refused connection and a request that failed before its first byte keep their one retry; a timeout after
+the dial (TLS handshake, response headers) is still `timeout`. What reads `connect_timeout`: `retryable`, the engine's classification,
+which answers it as before (`504 upstream_timeout`, counted toward the circuit; the failure of the download queue names the step
+`connect`, R-CUR-011), the upstream test (the code in `error` and the verdict `unreachable`) and the test's screen, which says it in its
+own words. No metric reads the code. No setting is added. **Applied in the spec:** R-REPO-029, R-REPO-024 (the test's codes); the
+API's `UpstreamTestResult`. Code: `Classify` of [upstream/probe.go](../../internal/proxy/upstream/probe.go), `retryable` of
+[classify.go](../../internal/proxy/classify.go).
 
 ## What this does not cover
 

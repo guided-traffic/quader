@@ -4841,7 +4841,7 @@ export interface paths {
          *     network and the credentials that real fetches use (R-REPO-024). The answer is always `200`
          *     and carries the test's `verdict` (Q-REPO-488), which a reader says as it is: an upstream that
          *     cannot be reached is a result with `reachable: false` and the reason in
-         *     `error` (`dns_error`, `connection_refused`, `timeout`, `tls_untrusted`, `egress_denied`,
+         *     `error` (`dns_error`, `connection_refused`, `connect_timeout`, `timeout`, `tls_untrusted`, `egress_denied`,
          *     `source_network_unavailable`, `upstream_secret_unavailable`, `too_many_redirects`,
          *     `insecure_redirect`, `request_failed`). A repository in offline mode, and any repository while
          *     `proxy.global_offline` is on, is not contacted (`offline`). The test reads and writes no
@@ -15246,7 +15246,7 @@ export interface components {
             } | null;
             error: {
                 /** @enum {string} */
-                code: "dns_error" | "connection_refused" | "timeout" | "tls_untrusted" | "egress_denied" | "source_network_unavailable" | "upstream_secret_unavailable" | "offline" | "too_many_redirects" | "insecure_redirect" | "request_failed" | "foreign_host_denied";
+                code: "dns_error" | "connection_refused" | "connect_timeout" | "timeout" | "tls_untrusted" | "egress_denied" | "source_network_unavailable" | "upstream_secret_unavailable" | "offline" | "too_many_redirects" | "insecure_redirect" | "request_failed" | "foreign_host_denied";
                 message: string;
             } | null;
         };

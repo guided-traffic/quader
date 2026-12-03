@@ -102,7 +102,7 @@ type UpstreamTLS struct {
 
 // UpstreamTestError is why no response came, or why the probe was not sent. Code
 // is one of the stable codes of internal/proxy/upstream (dns_error,
-// connection_refused, timeout, tls_untrusted, egress_denied,
+// connection_refused, connect_timeout, timeout, tls_untrusted, egress_denied,
 // source_network_unavailable, upstream_secret_unavailable, offline,
 // too_many_redirects, insecure_redirect, request_failed, foreign_host_denied).
 type UpstreamTestError struct {

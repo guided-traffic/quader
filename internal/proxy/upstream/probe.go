@@ -27,6 +27,9 @@ import (
 const (
 	CodeDNSError          = "dns_error"
 	CodeConnectionRefused = "connection_refused"
+	// CodeConnectTimeout is a connection that was not established within connectTimeoutMs (Q-REPO-499); CodeTimeout is every
+	// other timeout: the TLS handshake, the response headers, a deadline that ends the request after its connection.
+	CodeConnectTimeout    = "connect_timeout"
 	CodeTimeout           = "timeout"
 	CodeTLSUntrusted      = "tls_untrusted"
 	CodeOffline           = "offline"
@@ -79,10 +82,27 @@ func Classify(err error) string {
 		return CodeTLSUntrusted
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return CodeConnectionRefused
+	case connectTimeout(err):
+		return CodeConnectTimeout
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &ne) && ne.Timeout():
 		return CodeTimeout
 	}
 	return CodeRequestFailed
+}
+
+// connectTimeout reports a dial that timed out, to the upstream or to the outbound proxy (whose *net.OpError "proxyconnect"
+// wraps the dial's).
+func connectTimeout(err error) bool {
+	for {
+		var op *net.OpError
+		if !errors.As(err, &op) {
+			return false
+		}
+		if op.Op == "dial" {
+			return op.Timeout()
+		}
+		err = op.Err
+	}
 }
 
 func hasCode(err error, code string) bool {
@@ -111,6 +131,8 @@ func probeError(err error, target *url.URL) *repository.UpstreamTestError {
 		msg = "The name " + host + " does not resolve."
 	case CodeConnectionRefused:
 		msg = "The connection to " + host + " was refused."
+	case CodeConnectTimeout:
+		msg = "No connection to " + host + " was established within the connect timeout."
 	case CodeTimeout:
 		msg = "The upstream did not answer in time."
 	case CodeTLSUntrusted:

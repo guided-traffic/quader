@@ -138,6 +138,9 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeInsecureRedirect, "The upstream redirected from https to http, which Quader refuses.")}
 	case upstream.CodeForeignHostDenied:
 		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "The discovery host "+host+" redirected to another host, which Quader does not follow.")}
+	case upstream.CodeConnectTimeout:
+		return failure{count: true, err: errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout,
+			"The upstream of "+rem.Repo.Name.String()+" accepted no connection within the connect timeout.")}
 	case upstream.CodeTimeout:
 		return failure{count: true, err: errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream of "+rem.Repo.Name.String()+" did not answer in time.")}
 	}
@@ -146,7 +149,9 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 }
 
 // retryable reports whether a failure before any request byte was sent is one of
-// the connection failures that get the one immediate retry (R-REPO-029).
+// the connection failures that get the one immediate retry (R-REPO-029). A connect
+// timeout is not (Q-REPO-499): TCP retransmitted its SYN within connectTimeoutMs
+// already, and a second attempt would only double the stall.
 func retryable(err error) bool {
 	switch upstream.Classify(err) {
 	case upstream.CodeDNSError, upstream.CodeConnectionRefused, upstream.CodeTimeout, upstream.CodeRequestFailed:

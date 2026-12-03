@@ -63,6 +63,7 @@ function sentences(): [string, string][] {
     [
       'dns_error',
       'connection_refused',
+      'connect_timeout',
       'timeout',
       'tls_untrusted',
       'egress_denied',
@@ -152,7 +153,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(91);
+    expect(english.length).toBe(92);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');

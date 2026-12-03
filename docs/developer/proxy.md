@@ -119,7 +119,7 @@ are decided by the hop policy and the egress rules.
 the result. The probe is one GET of the format's `ProbePath` below the upstream URL (the URL itself when the path is empty), through the same
 client, with `outbound.Call{Repo, FlightRole: "probe"}` for the upstream log. The local address of the connection (`httptrace.GotConn`) is the
 `sourceAddress`, reported only when the repository has a `sourceNetwork`. `Classify(err)` maps an error to the stable code (`egress_denied`,
-`source_network_unavailable`, `dns_error`, `tls_untrusted`, `connection_refused`, `timeout`, `too_many_redirects`, `insecure_redirect`,
+`source_network_unavailable`, `dns_error`, `tls_untrusted`, `connection_refused`, `connect_timeout`, `timeout`, `too_many_redirects`, `insecure_redirect`,
 `upstream_secret_unavailable`, `request_failed`); the engine uses it too. The `401` of a format with `Facts.ProbeChallengeReachable` that carries a Bearer challenge is reachable, and `tokenCheck` runs the login of
 R-REPO-064 (Q-REPO-325): `bearerParams` reads the realm and the service, `Client.Allowed` decides whether the realm's host may be asked at all
 (`foreign_host_denied` naming the host, no request, otherwise), `Client.CredentialHost` whether it receives the credential, and only then, for

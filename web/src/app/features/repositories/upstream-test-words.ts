@@ -70,6 +70,8 @@ export function upstreamTestErrorText(code: UpstreamTestErrorCode): string {
       return $localize`:@@upstream.test.error.dns:The upstream's host name could not be resolved.`;
     case 'connection_refused':
       return $localize`:@@upstream.test.error.refused:The upstream's host refused the connection.`;
+    case 'connect_timeout':
+      return $localize`:@@upstream.test.error.connect-timeout:The upstream's host accepted no connection within the connect timeout.`;
     case 'timeout':
       return $localize`:@@upstream.test.error.timeout:The upstream did not answer in time.`;
     case 'tls_untrusted':

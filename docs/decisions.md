@@ -13031,10 +13031,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-251 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+252 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 251 questions</summary>
+<summary>Q-REPO: 252 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13289,6 +13289,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-495](spec/repositories-and-proxy.md#q-repo-495--a-rotation-of-a-declared-accounts-secret-is-one-audit-event-written-by-the-first-replica-that-reads-it) | A rotation of a declared account's Secret is one audit event, written by the first replica that reads it | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Every replica inserts (repository, file, keyed fingerprint) of each value it reads; the insert that adds the row records the event in its transaction | — |
 | [Q-REPO-496](spec/repositories-and-proxy.md#q-repo-496--a-repositorys-share-of-a-replicas-fetch-slots-is-capped-at-a-quarter-of-them) | A repository's share of a replica's fetch slots is capped at a quarter of them | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Cap the share at `max(1, floor(proxy.max_concurrent_fetches ÷ 4))` whatever the budget says; Owners keep the setting | — |
 | [Q-REPO-498](spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own) | The circuit counts distinct paths, and pass-through queries have a circuit and a slot share of their own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Count distinct paths in the row; queries get an in-memory circuit per replica and a quarter of the repository's slot share | — |
+| [Q-REPO-499](spec/repositories-and-proxy.md#q-repo-499--a-connect-timeout-gets-no-retry-and-a-code-of-its-own) | A connect timeout gets no retry and a code of its own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A code `connect_timeout` for a dial that timed out, and no retry for it; the default stays 10 s | — |
 
 </details>
 

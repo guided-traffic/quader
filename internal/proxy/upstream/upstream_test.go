@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -1229,6 +1230,17 @@ func TestUpstreamTest(t *testing.T) {
 	})
 }
 
+// dialTimeout is the system's error of a dial whose time ran out: a dialer with a deadline already past fails at once, with no
+// packet sent.
+func dialTimeout(t *testing.T) error {
+	t.Helper()
+	_, err := (&net.Dialer{Timeout: time.Nanosecond}).Dial("tcp", "192.0.2.1:443")
+	if err == nil {
+		t.Fatal("a dial of 1 ns connected")
+	}
+	return err
+}
+
 func TestClassify(t *testing.T) {
 	cases := map[string]error{
 		"egress_denied":               &outbound.EgressDeniedError{Addr: netip.MustParseAddr("127.0.0.1"), Rule: "127.0.0.0/8"},
@@ -1238,6 +1250,15 @@ func TestClassify(t *testing.T) {
 		"upstream_secret_unavailable": secretUnavailable("npm-x", errors.New("boom")),
 		"timeout":                     context.DeadlineExceeded,
 		"request_failed":              io.ErrUnexpectedEOF,
+		"connect_timeout":             dialTimeout(t),
+	}
+	// R-REPO-029 (Q-REPO-499): a dial to the outbound proxy that timed out is a connect timeout too; a dial error that is no timeout
+	// is not.
+	if got := Classify(&net.OpError{Op: "proxyconnect", Net: "tcp", Err: dialTimeout(t)}); got != CodeConnectTimeout {
+		t.Errorf("a proxy's dial: %q", got)
+	}
+	if got := Classify(&net.OpError{Op: "dial", Net: "tcp", Err: io.ErrUnexpectedEOF}); got != CodeRequestFailed {
+		t.Errorf("a dial that is no timeout: %q", got)
 	}
 	for want, err := range cases {
 		t.Run("R-REPO-038 "+want, func(t *testing.T) {

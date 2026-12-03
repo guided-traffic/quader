@@ -30138,9 +30138,17 @@
         <source>The upstream&apos;s host refused the connection.</source>
       </segment>
     </unit>
-    <unit id="upstream.test.error.timeout">
+    <unit id="upstream.test.error.connect-timeout">
       <notes>
         <note category="location">src/app/features/repositories/upstream-test-words.ts:74</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s host accepted no connection within the connect timeout.</source>
+      </segment>
+    </unit>
+    <unit id="upstream.test.error.timeout">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:76</note>
       </notes>
       <segment>
         <source>The upstream did not answer in time.</source>
@@ -30148,7 +30156,7 @@
     </unit>
     <unit id="upstream.test.error.tls">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:76</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:78</note>
       </notes>
       <segment>
         <source>The upstream&apos;s certificate is not trusted by this installation.</source>
@@ -30156,7 +30164,7 @@
     </unit>
     <unit id="upstream.test.error.egress">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:78</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:80</note>
       </notes>
       <segment>
         <source>This installation does not allow connections to the upstream&apos;s address.</source>
@@ -30164,7 +30172,7 @@
     </unit>
     <unit id="upstream.test.error.source-network">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:80</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:82</note>
       </notes>
       <segment>
         <source>The replica that ran the test has no address in the repository&apos;s source network.</source>
@@ -30172,7 +30180,7 @@
     </unit>
     <unit id="upstream.test.error.secret">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:82</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:84</note>
       </notes>
       <segment>
         <source>A secret of the upstream&apos;s settings, such as its password, could not be read on this replica. Enter it again.</source>
@@ -30180,7 +30188,7 @@
     </unit>
     <unit id="upstream.test.error.offline">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:84</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:86</note>
       </notes>
       <segment>
         <source>The repository, or the whole installation, is set to offline, so no upstream is contacted.</source>
@@ -30188,7 +30196,7 @@
     </unit>
     <unit id="upstream.test.error.redirects">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:86</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:88</note>
       </notes>
       <segment>
         <source>The upstream redirected too many times.</source>
@@ -30196,7 +30204,7 @@
     </unit>
     <unit id="upstream.test.error.insecure-redirect">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:88</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:90</note>
       </notes>
       <segment>
         <source>The upstream redirected from https to plain http, which is not followed.</source>
@@ -30204,7 +30212,7 @@
     </unit>
     <unit id="upstream.test.error.request">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:90</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:92</note>
       </notes>
       <segment>
         <source>The request to the upstream failed.</source>
@@ -30212,7 +30220,7 @@
     </unit>
     <unit id="upstream.test.error.foreign-host">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:92</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:94</note>
       </notes>
       <segment>
         <source>The upstream sends its login to a host this repository may not reach.</source>

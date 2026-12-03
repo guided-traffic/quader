@@ -3063,7 +3063,8 @@ What the real clients do that a unit test would not guess:
 - **`docker build` of a `FROM scratch` image pushes an image index with an attestation manifest** unless `--provenance=false` is given. The registry stores both as ordinary entries (R-OCI-014).
 - **Docker with the containerd image store asks for the referrers of every image it pulls**, also of an image a mirror holds completely, and fails the pull when the answer is an error. With the
   upstream of a mirror down, the referrers were `502`, and so was the tag `sha256-<hex>` of the referrers tag schema that Docker then asks for; both are `404` now (Q-OCI-204, `upstreamFailed` and `referrersTag` in `remote_handlers.go`). A stub that cannot be reached because its Service has no endpoint is
-  another case: a kind node drops those connections and each request waits for the connect timeout ([H-751](../spec/formats/oci.md#h-751--an-upstream-that-drops-connections-without-an-answer-stalls-the-requests-of-a-remote-for-the-upstream-clients-connect-timeouts)),
+  another case: a kind node drops those connections and each request waits for the connect timeout, once since the retry no longer
+  repeats a connect timeout (H-751 closed on 2026-12-03, [Q-REPO-499](../spec/repositories-and-proxy.md#q-repo-499--a-connect-timeout-gets-no-retry-and-a-code-of-its-own)),
   so the test cuts the stub's connections with its own switch instead of scaling it to zero.
 - **A client that holds a layer does not pull it again.** The tests that count what the upstream delivered empty the image stores of the clients first (`pruneClients`), so that a second run on the same pods
   counts the same.

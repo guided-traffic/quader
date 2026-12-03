@@ -7212,6 +7212,7 @@ func (e UpstreamTestResultCredential) Valid() bool {
 
 // Defines values for UpstreamTestResultErrorCode.
 const (
+	UpstreamTestResultErrorCodeConnectTimeout            UpstreamTestResultErrorCode = "connect_timeout"
 	UpstreamTestResultErrorCodeConnectionRefused         UpstreamTestResultErrorCode = "connection_refused"
 	UpstreamTestResultErrorCodeDnsError                  UpstreamTestResultErrorCode = "dns_error"
 	UpstreamTestResultErrorCodeEgressDenied              UpstreamTestResultErrorCode = "egress_denied"
@@ -7229,6 +7230,8 @@ const (
 // Valid indicates whether the value is a known member of the UpstreamTestResultErrorCode enum.
 func (e UpstreamTestResultErrorCode) Valid() bool {
 	switch e {
+	case UpstreamTestResultErrorCodeConnectTimeout:
+		return true
 	case UpstreamTestResultErrorCodeConnectionRefused:
 		return true
 	case UpstreamTestResultErrorCodeDnsError:

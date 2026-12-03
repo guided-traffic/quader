@@ -4789,14 +4789,6 @@ enforcement point checks it) and is not narrowed further by its other entries (H
 
 **Applied in the spec:** R-OCI-017.
 
-### H-751 · An upstream that drops connections without an answer stalls the requests of a remote for the upstream client's connect timeouts
-
-An upstream whose address is reachable but whose connections are dropped without an answer (a kind node does that for a Service without an endpoint; a firewall that drops does too) makes
-every upstream request of a remote wait for the connect timeout of the upstream client before it fails, and the engine tries twice: the e2e row `TestOCIRemoteMirror` measured 20 s for
-one referrers request (a `504`), longer than the header timeout of a Docker client, which gave up on the pull. The circuit opens after `availability.failureThreshold` failures and the requests
-are then answered at once, so the stall is the cost of the first requests of an outage. Live for every remote and mirror whose upstream outage looks like this, not for one that refuses or resets
-the connection (the test uses the stub's `down: reset` for that case). The remedy is a lower `connectTimeoutMs` of the repository's `remote` section; a default that fits both is not decided.
-
 ### H-752 · An include pattern of a Docker Hub mirror admits the spelling it names, and a read is decided on both
 
 A read of a Docker Hub name is decided on `busybox` and on `library/busybox` (Q-OCI-129), so a mirror whose `includePatterns` is `["library/busybox"]` runs its pass and stores the image,

@@ -178,7 +178,7 @@ func TestOCIRemoteMirror(t *testing.T) {
 	indexDigest := s.ociImage(t, "acme/b", "latest").Digest
 	// The upstream goes away: its connections are cut at once (the switch `down: reset` of the stub). Scaling its Deployment to zero would leave
 	// the Service without an endpoint, and a kind node drops those connections without an answer, so that every request waits for the upstream
-	// client's connect timeout (H-751).
+	// client's connect timeout, once per request (Q-REPO-499).
 	s.ociMode(t, ocistub.Mode{Catalog: true, Down: ocistub.DownReset})
 	defer s.resetAll(t)
 
