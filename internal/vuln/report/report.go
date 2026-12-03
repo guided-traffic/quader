@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -73,6 +74,10 @@ type Options struct {
 	Images ImageReader
 	// Scanners answers whether a scanner of images is connected (Q-VULN-277); nil reads it from the rows alone.
 	Scanners Scanners
+	// Caches and Epochs are the replica's cache registry and the applied epochs of the change areas: with both, an anonymous caller's
+	// version report is kept in the cache vuln_anonymous_version_report (Q-VULN-302); without them it is computed per request.
+	Caches *cache.Registry
+	Epochs cache.Epochs
 	// Now returns the current time; nil is time.Now.
 	Now func() time.Time
 }
@@ -99,6 +104,8 @@ type Service struct {
 	images   ImageReader
 	scanners Scanners
 	now      func() time.Time
+	// anon is the cache of the anonymous version reports; nil computes each.
+	anon *anonymousVersions
 }
 
 // New returns the report.
@@ -116,6 +123,12 @@ func New(o Options) (*Service, error) {
 	if s.cfg.ExportMaxRows <= 0 {
 		s.cfg.ExportMaxRows = 100_000
 	}
+	if o.Caches != nil {
+		var err error
+		if s.anon, err = newAnonymousVersions(o.Caches, o.Epochs); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
 }
 
@@ -124,15 +137,24 @@ func New(o Options) (*Service, error) {
 type Snapshot struct {
 	Repos []repository.Repository
 	Topo  view.Topology
+	// revision is the advisory epoch and the configuration revision read before the repositories, the part of the anonymous answer
+	// cache's key that the snapshot stands for; "" without the cache.
+	revision string
 }
 
 // Snapshot reads the repositories.
 func (s *Service) Snapshot(ctx context.Context) (*Snapshot, error) {
+	var revision string
+	if s.anon != nil {
+		revision = s.anon.revision()
+	}
 	repos, err := s.repo.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return newSnapshot(repos), nil
+	sn := newSnapshot(repos)
+	sn.revision = revision
+	return sn, nil
 }
 
 func newSnapshot(repos []repository.Repository) *Snapshot {

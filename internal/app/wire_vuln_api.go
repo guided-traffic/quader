@@ -31,7 +31,7 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 	cfg := a.cfg.Vulnerabilities
 	enforcement := vuln.Enforcement(cfg.Enforcement)
 	st := store.NewAPI(in.db)
-	rep, err := report.New(report.Options{
+	opts := report.Options{
 		Store: st, Repositories: repo.reader, Advisories: vz.advisories, Rule: vz.rule, Images: store.NewImages(in.db),
 		Scanners: scannerPresence{a: a},
 		Config: report.Config{
@@ -43,7 +43,12 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 			Ecosystems:    cfg.Sources.OSV.EffectiveEcosystems(),
 			ImagesEnabled: cfg.Images.Enabled, DatabaseRepository: cfg.Images.Database.Repository, DatabaseImage: cfg.Images.Database.Image,
 		},
-	})
+	}
+	if in.caches != nil && in.changes != nil {
+		// An anonymous caller's version report is kept per replica (Q-VULN-302).
+		opts.Caches, opts.Epochs = in.caches, in.changes
+	}
+	rep, err := report.New(opts)
 	if err != nil {
 		return vulnAPIArea{}, fmt.Errorf("%s: the report: %w", AreaVulnAPI, err)
 	}

@@ -12,6 +12,9 @@ const (
 	// CacheNuGetPage is the rendered NuGet vulnerability page (work package D), keyed by the vuln_data epoch of NuGet and
 	// the applied epochs of the claims and repo_config areas, with the fill check of R-ARCH-018.
 	CacheNuGetPage = "vuln_nuget_page"
+	// CacheAnonymousVersionReport is a version's report as a caller without a credential reads it (R-VULN-020, Q-VULN-302), keyed by the
+	// version, the holders in the caller's scope and the applied epochs of vuln_data, repo_config and claims.
+	CacheAnonymousVersionReport = "vuln_anonymous_version_report"
 )
 
 // SourceStateSafetyTTL is the safety TTL of the source-state cache (R-VULN-027): the bound on how long a replica that

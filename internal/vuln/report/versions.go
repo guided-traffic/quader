@@ -209,7 +209,44 @@ func imageEvaluation(base vuln.Evaluation, images []ImageState) vuln.Evaluation 
 
 // Version returns, per readable repository that holds the version, the evaluation state, the block and the findings
 // (R-VULN-020): the download status without downloading. found is false when the caller can read no repository that holds it.
+// An anonymous caller's answer is the one the cache vuln_anonymous_version_report keeps for the same holders (Q-VULN-302); it is
+// shared, and no caller changes it.
 func (s *Service) Version(ctx context.Context, sc Scope, format, name, version string) ([]RepositoryVersion, bool, error) {
+	return s.versionVia(ctx, sc, format, name, version, true, s.version)
+}
+
+// VersionNow is [Service.Version] computed now, never from the anonymous answer cache: the read of an answer that is kept elsewhere
+// (a status badge's pictures, R-API-087), which would otherwise keep an answer up to [AnonymousVersionsTTL] old beyond the change
+// that started the read.
+func (s *Service) VersionNow(ctx context.Context, sc Scope, format, name, version string) ([]RepositoryVersion, bool, error) {
+	return s.versionVia(ctx, sc, format, name, version, false, s.version)
+}
+
+// versionCompute is the computation of a version report, [Service.version].
+type versionCompute func(ctx context.Context, sc Scope, format, name, version string) ([]RepositoryVersion, bool, error)
+
+// versionVia answers a version report with compute: through the cache for an anonymous caller who reads a holder when cached is true,
+// directly for every other caller, whose scope is their own, and for a read that must be now.
+func (s *Service) versionVia(ctx context.Context, sc Scope, format, name, version string, cached bool, compute versionCompute) ([]RepositoryVersion, bool, error) {
+	if !cached || !sc.anonymous || s.anon == nil {
+		return compute(ctx, sc, format, name, version)
+	}
+	key, ok := anonymousKey(sc, format, name, version)
+	if !ok {
+		return nil, false, nil // no holder in the caller's scope: the 404 of a missing version, as the computation answers it
+	}
+	out, err := s.anon.load(ctx, key, func(ctx context.Context) ([]RepositoryVersion, error) {
+		repos, _, err := compute(ctx, sc, format, name, version)
+		return repos, err
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return out, true, nil
+}
+
+// version computes the report of [Service.Version].
+func (s *Service) version(ctx context.Context, sc Scope, format, name, version string) ([]RepositoryVersion, bool, error) {
 	var repos []int64
 	for _, h := range sc.Holders {
 		if h.Version == version && !slices.Contains(repos, h.RepoID) {

@@ -14697,10 +14697,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-213 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+214 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 213 questions</summary>
+<summary>Q-VULN: 214 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14917,6 +14917,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-299](spec/vulnerability-scanning.md#q-vuln-299--the-loader-says-once-why-it-detects-nothing) | The loader says once why it detects nothing | Decided by the owner on 2026-11-27 | (a), at level info: nothing is wrong with the pod. | — |
 | [Q-VULN-300](spec/vulnerability-scanning.md#q-vuln-300--the-status-badges-picture-is-the-owners-design-b-drawn-from-the-products-own-drawings) | The status badge's picture is the owner's design B, drawn from the product's own drawings | Decided by the owner on 2026-12-01 after he saw the sheets of four designs ("Die Wappen passen jetzt. kann so in die Umsetzung.") | (a) The outlines generated from the workspace's fonts into a committed table, placed in Go with the drawing script's own arithmetic; the words and symbols one table that the web's tests hold to the web | — |
 | [Q-VULN-301](spec/vulnerability-scanning.md#q-vuln-301--a-claimed-name-is-withheld-only-from-the-audits-that-reach-the-claiming-repository) | A claimed name is withheld only from the audits that reach the claiming repository | Decided by the owner on 2026-12-02 | (a) A name is internal for an audit only when a local repository the audited repository reaches claims it | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
+| [Q-VULN-302](spec/vulnerability-scanning.md#q-vuln-302--the-version-report-of-a-caller-without-a-credential-is-kept-ten-seconds-per-version-and-holders) | The version report of a caller without a credential is kept ten seconds per version and holders | Decided by the development agent under the owner's rule of 2026-12-02 | (a), by availability: the cache costs nothing per caller. | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

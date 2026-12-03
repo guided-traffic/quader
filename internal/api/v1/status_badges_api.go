@@ -490,7 +490,8 @@ func (s *Server) badgeGrade(r *http.Request, topo view.Topology, rp repository.R
 	if err != nil {
 		return none, err
 	}
-	repos, found, err := rep.Version(ctx, sc, rp.Format, name, version)
+	// Now, not from the anonymous answer cache: the pictures are kept until the next change (Q-VULN-302).
+	repos, found, err := rep.VersionNow(ctx, sc, rp.Format, name, version)
 	if err != nil || !found {
 		return none, err
 	}
