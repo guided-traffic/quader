@@ -1430,6 +1430,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   store accepts — an upload failing for a delete nobody asked to wait on; queued as **#80b**: ordinary collection takes its claim back
   on a refusal, as the released-copy path of #80 does, and keeps the duty to delete. #80 lands with migration `00187` (`00186` is #55's).
 - **#65/#77 preview, the owner on 2026-12-03: "#65 und #77 freigeben"** — lands (the connection test's new sentence for `connect_timeout`).
+- **D11 reworked preview, the owner on 2026-12-03: "D11 freigeben"** — lands: `npm.serveRemovedVersions` stays, default `true`; `false` behaves as before D11; D11b (a virtual Debian repository lists the versions its remote members hold) rides with it.
 - **D12 reworked preview, the owner on 2026-12-03: "D12 freigegeben"** — lands; the block dialog's box now says who released the artifacts and where ("Für dieses Repository freigeben" at a refused download or on the artifact's page), why the block does not refuse them (a release passes an artifact whatever its signatures say), and how a release ends (withdrawn in the dialog or under Security audit › Signatures › Releases, linked).
 - **The Debian remote and dropped versions, the owner on 2026-12-03 (presented as one decision; options (a) pass-through, dropped versions
   listed only through a virtual repository; (b) the remote re-signs its index with held versions; (c) both suites; the development agent
@@ -1443,6 +1444,40 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   both ways described in the manual and the Debian spec/security pages, and a hint at the choice of the class when a Debian repository is
   created (rendered, previewed). D11c (a cached file's suite and component recorded, so a virtual repository created later lists held
   versions too) belongs to it.
+- **Finding, 2026-12-03 (seen in the D11 renders):** the settings a format's schema renders (npm's "Serve removed versions", Security audit,
+  and every other schema-rendered setting) show their title and help in English on the German screens; the hand-written settings are
+  translated. Queued as a package: schema texts get i18n units like every other text.
+- **The owner on the admin's Upstream registries table, 2026-12-03 (two screenshots, one registry switched off):** **"Das ausschalten
+  eines Repos führt zu einer Pille "ausgeschaltet" die die Spaltenaufteilung in der Tabelle verändert, das sieht unschön aus. Außerdem weiß
+  ich nicht wozu die Pille gut sein soll, das das Repo ausgeschaltet ist, sieht man ja auch davor beim Toggel. Außerdem ist mir die
+  Tabelle zu "aufgefächert", also die Spalten zu weit auseinander. Dann lieber die Spalten alle außer Registry rechts ausgerichtet und
+  Registry bekommt den Rest-Platz. Gerne eine Statusspalte einführen und dort mit Symbolen arbeiten. Bei einem Hover über dem Symbol wird
+  dieses dann erklärt. In die Status-Spalte können dann das Bastion-Icon, Ausgeschaltet als Hinweis aber nur wenn es in irgendwelchen
+  Virtuellen-Repos eingetragen ist und noch einen extra Hinweis wenn ein Remote ausgeschaltet ist aber noch Artefakte beinhaltet die
+  Speicherplatz brauchen und gelöscht werden könnten."** — to build (rendered, previewed): the pill goes; every column but Registry
+  sits right and Registry takes the rest; a Status column of symbols, each explained on hover: the Bastion symbol when the registry is
+  distributed through a Bastion; a "switched off" hint only when the registry is a member of a virtual repository; a hint when a
+  switched-off remote still holds cached artifacts that take storage and could be deleted. Applied wherever a list shows the same
+  on/off state of a repository (every place showing the same thing).
+- **Findings, 2026-12-03, two tests under load:** (1) `unit tests` of run 47070544094 (the D12 push): `TestR_BAS_136_AMarkThatAppearsLaterClosesTheBastionsClient`
+  saw 28 Valkey commands after the refusal where it wants 20 (`internal/cluster/valkey_mark_test.go:135`); nothing in that push touched
+  `internal/cluster`; re-run, and whether the Bastion's client really sends after the refusal is to be found. (2) Integration `blob`:
+  `TestGarbageCollection/…stays_inside_the_grace_period_and_goes_after_it` failed once at a load average of about 60 (Candidates 1,
+  Deleted 0) and passed alone; `gcFast` in `test/integration/blob/replica_test.go` gives a claim 1.05 s to reach its delete. One builder
+  takes both.
+- **The owner on the user menu, 2026-12-03 (screenshot of the user menu, and of a GitLab user settings page with its own left navigation):**
+  **"In unserem User-Menü soll "Profil und Token" durch Settings ersetzt werden: Dann kommt man in das User Settings menü wie bei Gitlab
+  (screenshot 2), dafür ändert sich dann auch das linke seiten menü. Ich will auch nicht meinem User menü über die Reiter springen um in
+  die verschiedenen Kategorien zu gelangen sondern über das linke seiten menü wie in gitlab."** — to build (rendered, previewed): the
+  user menu's entry is "Einstellungen" / "Settings"; it opens a user settings area whose left navigation replaces the main one (as the
+  admin area does), with one entry per category (today's tabs Profile, Personal tokens, Sessions, Usage, and the user-level preferences
+  that exist elsewhere, e.g. language and date format, if they have a page); the tab strip goes. No new setting.
+- **The owner on the theme, 2026-12-03 (screenshot of the top bar's scheme button):** **"Die Einstellung für das Design soll ins auch ins
+  user Menü wandern, dort ist default immer system-settings für dark/white-mode ausgewählt, der User kann es natürlich anpassen. Der
+  Button oben im Menü, wird zum reinen Toggle um zwischen dark und light mode hin und her zu wechseln, was der nutzer dort togglet wird
+  nicht dauerhaft gespeichert, das muss er im User menü tun."** — built with the user settings area: its Preferences page holds the
+  scheme (System, the default; Light; Dark), stored per user where the other user preferences are stored; the top bar's button only
+  toggles light/dark for the current view and stores nothing; a reload or a new session shows the stored choice again.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
