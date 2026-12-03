@@ -192,9 +192,9 @@
               } @else {
                 <span class="word">{{ word(r) }}</span>
               }
-              @if (badge(r); as b) {
-                <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span>{{ b }}</span>
-              }
+              <!-- The switch says on and off; beside it only the hints of the list's column Status that off brings (R-UI-187): the
+                   level below carries the Bastion's tower. -->
+              <quader-upstream-status [registry]="r" [bastion]="false" />
             </div>
           </div>
           <div class="field">

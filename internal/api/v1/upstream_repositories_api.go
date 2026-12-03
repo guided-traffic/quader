@@ -75,7 +75,8 @@ func (s *Server) toUpstream(r *http.Request, it repository.UpstreamItem) gen.Ups
 	out := gen.UpstreamRepository{
 		Key: it.Key, Name: wellknown.ProjectKey + "/" + it.Key, Format: it.Format, Kind: gen.UpstreamRepositoryKind(it.Kind),
 		DisplayName: it.DisplayName, Visibility: gen.VisibilityLevel(it.Visibility), Fixed: make([]gen.UpstreamRepositoryFixed, 0, len(it.Fixed)),
-		ListedBy: it.ListedBy, ListedByProjects: it.ListedByProjects, ConfigVersion: int(it.ConfigVersion),
+		ListedBy: it.ListedBy, ListedByProjects: it.ListedByProjects, ListedByNames: it.ListedByNames, ConfigVersion: int(it.ConfigVersion),
+		StoredFiles: it.StoredFiles, StoredBytes: it.StoredBytes,
 		Address: gen.UpstreamRepositoryAddressInfo{
 			Url: it.Address.URL, ExtraHosts: genHosts(it.Address.ExtraHosts), UpstreamKeys: genKeys(it.Address.UpstreamKeys),
 			Overridden: it.Address.Overridden,
@@ -94,9 +95,8 @@ func (s *Server) toUpstream(r *http.Request, it repository.UpstreamItem) gen.Ups
 			CertificateAddresses: s.certificateAddresses(it.Format, it.Key),
 		}
 	}
-	if it.ListedByNames != nil {
-		names := it.ListedByNames
-		out.ListedByNames = &names
+	if out.ListedByNames == nil {
+		out.ListedByNames = []string{}
 	}
 	if it.Kind == wellknown.KindSystem {
 		inUse := s.o.Upstream.inUse(it.Key)

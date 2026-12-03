@@ -18,6 +18,11 @@ export interface TableColumn {
   readonly sortable?: boolean;
   /** Right-aligned figures. */
   readonly numeric?: boolean;
+  /**
+   * The column stands at the row's end: its header and its cells (`td.end`) right-aligned on one line, beside a name that takes the rest
+   * (`prefer`; the upstream registries, the owner, 2026-12-03). Stacked, its value stands in the column of values as every other.
+   */
+  readonly end?: boolean;
   /** The header text stays for assistive technology only (checkbox and action columns). */
   readonly hideLabel?: boolean;
   /** The column's least width (a CSS length), from the list's budget (Q-UI-308): the header cell carries it. It must hold the header's label. */
@@ -130,7 +135,7 @@ const REMEASURE = 'quader-remeasure';
             <thead>
               <tr>
                 @for (c of columns(); track c.id) {
-                  <th scope="col" [class.num]="c.numeric" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
+                  <th scope="col" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
                     <span class="th-inner">
                       @if (c.sortable) {
                         <button type="button" class="th-sort" (click)="toggle(c)">

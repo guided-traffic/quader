@@ -43,6 +43,7 @@ import { AccountAgainAnswer, AccountAgainData, AccountAgainDialog } from './acco
 import { ValueList, ValueText, ValueTextView, aroundValue, valueText } from '../../shared/value-list';
 import { AuthMode, HostRow, authOptions, credentialHostsOf, hostOf, sameHosts } from './upstream-account';
 import { UpstreamActions } from './upstream-actions';
+import { UpstreamStatus } from './upstream-status';
 import {
   accountFilesText,
   accountFilesWarning,
@@ -57,7 +58,6 @@ import {
   privateRowNote,
   levelSetText as levelSetTextOf,
   retiredSentence,
-  rowBadge,
   switchLabel,
   systemUseSentence,
 } from './upstream-words';
@@ -97,6 +97,7 @@ function needsAccount(e: ApiError): boolean {
     TextField,
     Tooltip,
     Unavailable,
+    UpstreamStatus,
     UpstreamTestResultView,
     ValueList,
     ValueTextView,
@@ -146,7 +147,6 @@ export class UpstreamRegistry {
   protected readonly levelText = levelName;
   protected readonly levels = levelOptions();
   protected readonly word = onOffWord;
-  protected readonly badge = rowBadge;
   protected readonly switchName = switchLabel;
   protected readonly privateNote = privateRowNote();
   protected readonly authModes: readonly SelectOption[] = authOptions();

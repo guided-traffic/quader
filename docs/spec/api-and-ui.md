@@ -2636,9 +2636,10 @@ Owned by [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073 (sema
 
 - `switch-on-all` and `set-visibility` are reserved names of the collection (R-API-004) and listed in the `key` schema's
   `x-quader-reserved-names`.
-- Schemas: `UpstreamRepository` (the item of R-REPO-073, with `listedBy`, `listedByProjects` and, on every answer but
-  `listUpstreamRepositories`, `listedByNames`,
+- Schemas: `UpstreamRepository` (the item of R-REPO-073, with `listedBy`, `listedByProjects`, `listedByNames` (the first three
+  on `listUpstreamRepositories`,
   [Q-API-363](#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)),
+  `storedFiles` and `storedBytes`),
   `UpstreamRepositoryState` (enum `active`, `switched-off`, `not-switched-on`, `retired`), `UpstreamRepositoryAddress`,
   `UpstreamRepositoryAccount`, `UpstreamRepositoryBulkResult` (`items`, `bulkId`), `UpstreamRepositorySummary` (`key`, `name`,
   `displayName`, `state`, `visibility`) and `UpstreamRepositorySummaryList` (`items`) of `listFormatUpstreamRepositories`.
@@ -9676,18 +9677,36 @@ action that switches all on and one that sets the visibility of all
   **Switch all on** disabled with the reason "Every registry is on." when nothing is off.
 - **The list**: the head of every list with **Filter registries** (by display name and key, R-UI-100); one table whose rows are grouped
   by format in catalog order, each group headed by a row with the format's icon and display name (`<quader-format-icon>`, R-UI-145).
-  Columns:
+  **Registry** takes the room the others leave (`prefer`); every other column stands at the row's end (`TableColumn.end`, `num`), on
+  one line and as wide as its values (the owner, 2026-12-03: "Dann lieber die Spalten alle außer Registry rechts ausgerichtet und
+  Registry bekommt den Rest-Platz."). Columns:
   1. **Registry**: the display name (the link to R-UI-188) and, muted under it, `upstream/<key>` as a name.
   2. **On**: a switch (`role="switch"`, `aria-checked`, the shared `<quader-switch>`, its accessible name "Switch on Docker Hub") with
-     the word **On** or **Off** after it, and, where the state says more than off, a `warn` badge **Switched off** for one switched
-     off before, **No longer offered** for a retired one; a retired row has no switch. Read-only callers see the word only.
+     the word **On** or **Off** after it and nothing else: the switch says the state, and no badge beside it changes the column's
+     width (the owner, 2026-12-03: "das das Repo ausgeschaltet ist, sieht man ja auch davor beim Toggel"). A retired row has no switch
+     and the words **No longer offered** in its place. Read-only callers see the word only.
   3. **Visibility**: the level's icon and an inline select of Private, Internal and Public without a visible label, named
      "Visibility of Docker Hub", as wide as "Internal" ([Q-UI-839](#q-ui-839--a-rows-level-is-an-inline-select-without-a-visible-label-the-levels-icon-before-it)); a level the caller may not choose is disabled
      (R-UI-141). A row whose repository is `private` and on says under its name,
      muted, with the row's other notes (Q-UI-839): "Only administrators and the principals a global policy names read it; teams'
      virtual repositories skip it."
-  4. **Listed by**: the number of virtual repositories that list it (`num`), or the en dash.
-  5. One action, **Details** (R-UI-163), which opens R-UI-188.
+  4. **Status**: symbols (`<quader-upstream-status>`), each a focusable image whose sentence is its accessible name and its tooltip on
+     hover and focus, pinned by a tap (R-UI-267); the en dash of a cell without a value where none applies (R-UI-146). The column's help says what its symbols are for
+     every row.
+
+     | Symbol | Shows when | Its sentence |
+     |---|---|---|
+     | `fort` (`<quader-distribution-mark>`, R-UI-271) | a Bastion distributes the registry (`bastions`) | "Also distributed through the Bastion artifacts (pkgs.example.com)", every Bastion named |
+     | `link_off`, `warn` | the registry is not `active` and `listedBy` > 0 | "Off: the 5 virtual repositories that list it get nothing from it until it is on: ops/npm-all, web/npm-all, web/npm-build and 2 more." (the first three of `listedByNames`); retired: "No longer offered: … Remove it there." |
+     | `inventory_2` (the cache's symbol of the tab Upstream) | the registry is `switched-off` or `not-switched-on` and `storedFiles` > 0 | "Off, and its cache still holds 12 files of 1.5 GiB. They take storage and could be deleted; switched on, the registry serves them again." |
+
+     A registry that is off while nothing lists it and its cache holds nothing shows none: the switch says it is off. The UI offers no
+     action that deletes a switched-off registry's cache (its content view offers no delete in a disabled repository, R-UI-011), so the
+     sentence points to none.
+  5. **Listed by**: the number of virtual repositories that list it (`num`), or the en dash.
+  6. One action, **Details** (R-UI-163), which opens R-UI-188.
+  The list is live (R-UI-213): it reads `listUpstreamRepositories` again every 30 s (`LIVE_SLOW_MS`) while seen and no write of its
+  own is open, so a switch, a membership or a cache another administrator or a client changes shows without a reload.
   A note under the name, muted, where it applies: "Address differs from Quader's"; "The account was removed when Quader's address moved
   to another host; enter it again."
 - **Registries of this installation.** Below the table, the section of R-UI-195 with the presets an administrator keeps for the form
@@ -9719,13 +9738,19 @@ action that switches all on and one that sets the visibility of all
 - **Errors and conflicts** follow R-UI-042; `public_not_allowed` and `visibility_level_restricted` stand at the row's select.
 
 Acceptance criteria (Vitest, `upstream-registries.spec.ts`, about 2 s; the screens rendered under rule 11 of promt.md, light and
-dark, wide and narrow, with the twelve presets and one retired fixture):
+dark, wide and narrow, with the twelve presets and one retired fixture, and the screen `admin-upstream-status` with every case of the
+column **Status**):
 
 - The page shows the groups OCI (Docker), npm, NuGet, Debian and Ansible Galaxy with their rows, and `scanner-trivy` under **Used by
   Quader**; an auditor sees no switch, no select, no header actions.
 - Switching Docker Hub on sends `PUT …/upstream-repositories/docker-hub/state` with `{"state": "on"}`; switching off `npmjs`, which one
   virtual repository lists, asks first.
 - **Switch all on** names the registries that are off and sends `switch-on-all`; choosing Public in a row asks with the sentence above.
+- A switched-off registry's row holds the switch alone, no badge; every column but **Registry** stands at the end. The column
+  **Status** shows the tower for a registry a Bastion distributes, `link_off` only for one that is off and listed (with the first three
+  names and "and 2 more"), `inventory_2` only for one that is off and holds a cache (with its files and size), nothing for one that is
+  off, unlisted and empty; each sentence shows on hover and focus. A registry switched off elsewhere shows its hint after the next live
+  read, without a reload.
 
 ### R-UI-188 · A well-known repository's page in the admin area
 Priority: **MVP** · Covers: quader-only
@@ -9733,7 +9758,9 @@ Priority: **MVP** · Covers: quader-only
 - `/admin/upstream/{key}`: the header names the registry (`<h1>` "Docker Hub", the badge **Upstream registry**, `upstream/docker-hub`
   as a name, the format's icon), with **Open repository** (`btn btn-default`, to `/projects/upstream/repositories/docker-hub`). No tabs.
 - Sections, one column (the style guide's settings pages, Q-UI-351):
-  1. **State and visibility**, open: the switch and the level of R-UI-187, with the same dialogs; for a system repository the use and
+  1. **State and visibility**, open: the switch and the level of R-UI-187, with the same dialogs, the switch without a badge and
+     followed by the symbols `link_off` and `inventory_2` of R-UI-187's column **Status** where they apply (the level carries the
+     Bastion's tower); for a system repository the use and
      the fixed level as text ("In use by the image scanning. Its visibility is always Private.", for `clamav` the section of
      [Q-UI-903](#q-ui-903--clamav-definition-updates-is-a-switch-in-the-row-and-a-section-of-the-registrys-page), below). A repository whose item names `address` as fixed (`clamav`, a local
      repository) has neither **Address** nor **Account**, its header's badge is **Local repository**, and its **Details** ("Its settings
@@ -21293,7 +21320,10 @@ well-known repository list them "by qualified name, as links, as far as the call
 | (c) The names on every item, the list included | One shape everywhere | No absent member | The list's cost grows with the virtual repositories of every team, for a page that shows numbers |
 | (d) An operation of its own, `GET /api/v1/upstream-repositories/{key}/listed-by` | — | The item keeps its shape | One more operation and one more request for one bounded list |
 
-**Choice:** (a).
+**Choice:** (a). Changed on 2026-12-03 for the column **Status** of R-UI-187, whose hint of a switched-off registry names the
+virtual repositories that get nothing from it: the list carries the first three names of each item too, from the same statement that
+counts them (`CountUpstreamListedBy`, a window over the listing in byte order), so the list's cost does not grow with the teams'
+virtual repositories; the other answers keep the bound of 100.
 
 **Rationale:** the names are those `repository.disabled` records already (Q-REPO-383), from the same query and with the same bound,
 so `listedBy` minus their number is the number of the others. "As far as the caller reads them" holds for every name: each operation

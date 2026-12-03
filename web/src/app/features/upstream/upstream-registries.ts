@@ -14,9 +14,24 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { Switch } from '../../shared/ui/switch';
 import { VisibilityIcon, installationReasons, levelName } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
+import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { RegistryPresets } from './registry-presets';
 import { UpstreamActions } from './upstream-actions';
-import { clientsSwitchLabel, clientsWord, inUseBadge, levelOptions, onOffWord, privateRowNote, rowBadge, rowNotes, switchLabel } from './upstream-words';
+import { UpstreamStatus } from './upstream-status';
+import {
+  clientsSwitchLabel,
+  clientsWord,
+  inUseBadge,
+  levelOptions,
+  offListedHint,
+  offStoredHint,
+  onOffWord,
+  privateRowNote,
+  retiredWord,
+  rowNotes,
+  statusHelp,
+  switchLabel,
+} from './upstream-words';
 import { Busy } from '../../shared/ui/busy';
 
 /** One group of the list: a format and its well-known repositories, in catalog order. */
@@ -34,14 +49,31 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
 /**
  * **Upstream registries** of the admin area (R-UI-187, Q-UI-830, the owner's page of 2026-11-20): every well-known repository of
  * the built-in project `upstream` in one list grouped by format in catalog order (`listUpstreamRepositories`), each row with its
- * switch, its level and the number of virtual repositories that list it, and the system repositories under **System repositories**
+ * switch, its level, its status as symbols (the owner, 2026-12-03) and the number of virtual repositories that list it, the registry's
+ * name taking the room the others leave at the end of the row, and the system repositories under **System repositories**
  * (Q-UI-834, named as on the project's page by Q-UI-900). **Switch all on** and **Set visibility of all** are the header's actions; a switch and a level are saved at once,
  * with the questions of `UpstreamActions`. A reader (`repositories:read-config` without `repositories:write-config`) sees the
- * words, no control. The search filters by display name and key in the browser: the list is the catalog's and not paged.
+ * words, no control. The search filters by display name and key in the browser: the list is the catalog's and not paged. The list is
+ * live (R-UI-213): a switch, a membership or a cache another administrator or a client changes shows within `LIVE_SLOW_MS`.
  */
 @Component({
   selector: 'quader-upstream-registries',
-  imports: [Busy, DataTable, ErrorNotice, FormatIconView, FormatMark, DistributionMark, ListHead, NoValue, PageHeader, RegistryPresets, RouterLink, Switch, VisibilityIcon],
+  imports: [
+    Busy,
+    DataTable,
+    ErrorNotice,
+    FormatIconView,
+    FormatMark,
+    DistributionMark,
+    ListHead,
+    NoValue,
+    PageHeader,
+    RegistryPresets,
+    RouterLink,
+    Switch,
+    UpstreamStatus,
+    VisibilityIcon,
+  ],
   template: `
     <quader-page-header [heading]="heading" [count]="items() === null ? null : presets().length" [description]="description">
       @if (canWrite()) {
@@ -109,22 +141,23 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                 }
               </span>
             </th>
-            <td class="state-cell">
-              @if (canWrite() && r.state !== 'retired') {
+            <!-- The switch says on and off; nothing beside it changes the column's width (the owner, 2026-12-03). A retired
+                 registry has no switch: its word stands in its place. -->
+            <td class="state-cell end">
+              @if (retired(r); as w) {
+                <span class="word">{{ w }}</span>
+              } @else if (canWrite()) {
                 <quader-switch
                   [checked]="r.state === 'active'"
                   [label]="switchName(r)"
                   [busy]="busy().has(r.key)"
                   (checkedChange)="toggle(r, $event)"
                 />
-              } @else if (r.state !== 'retired') {
+              } @else {
                 <span class="word">{{ word(r) }}</span>
               }
-              @if (badge(r); as b) {
-                <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span>{{ b }}</span>
-              }
             </td>
-            <td class="level-cell">
+            <td class="level-cell end">
               @if (canWrite() && r.state !== 'retired') {
                 <!-- The level's icon and its select as one control, the icon on the select's middle in a row and in a block. -->
                 <span class="level-control">
@@ -143,14 +176,22 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                     </option>
                   }
                 </select>
-                <quader-distribution-mark [bastions]="r.bastions" />
                 </span>
               } @else {
                 <quader-visibility-icon [level]="r.visibility" />{{ levelText(r.visibility) }}
-                <quader-distribution-mark [bastions]="r.bastions" />
               }
               @if (levelErrors().get(r.key); as message) {
                 <span class="field-error" role="alert" [id]="'level-error-' + r.key">{{ message }}</span>
+              }
+            </td>
+            <!-- The status as symbols, each explained on hover and focus: the Bastion's tower, the virtual repositories that get nothing
+                 while it is off, the cache that still takes storage while it is off (the owner, 2026-12-03). The dash where none applies,
+                 as every cell without a value (R-UI-146). -->
+            <td class="status-cell end">
+              @if (hasStatus(r)) {
+                <quader-upstream-status [registry]="r" />
+              } @else {
+                <quader-no-value />
               }
             </td>
             <td class="num">
@@ -254,7 +295,7 @@ export class UpstreamRegistries {
   protected readonly levels = levelOptions();
   protected readonly levelText = levelName;
   protected readonly word = onOffWord;
-  protected readonly badge = rowBadge;
+  protected readonly retired = retiredWord;
   protected readonly notes = rowNotes;
   protected readonly switchName = switchLabel;
   protected readonly inUse = inUseBadge;
@@ -268,6 +309,8 @@ export class UpstreamRegistries {
   /** The keys whose write is open: their controls hold. */
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
   protected readonly bulkBusy = signal(false);
+  /** The writes this page answered; a live read that a write overtook is dropped. */
+  private written = 0;
   /** A refusal of a level, at the row's select (R-UI-187: `public_not_allowed`, `visibility_level_restricted`). */
   protected readonly levelErrors = signal<ReadonlyMap<string, string>>(new Map());
 
@@ -300,14 +343,17 @@ export class UpstreamRegistries {
   });
 
   /**
-   * The registry names it and says what it is (its least width holds "Ubuntu security updates" beside its address); the state, the
-   * level and the count never break and are as wide as their values (Q-UI-563); Details is the row's one action (R-UI-163).
+   * The registry names it and says what it is (its least width holds "Ubuntu security updates" beside its address) and takes the room
+   * the others leave; the state, the level, the status and the count stand at the row's end, never break and are as wide as their
+   * values (the owner, 2026-12-03: "Dann lieber die Spalten alle außer Registry rechts ausgerichtet und Registry bekommt den
+   * Rest-Platz."); Details is the row's one action (R-UI-163).
    */
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'registry', label: $localize`:@@wellknown.col.registry:Registry`, width: '14rem' },
+    { id: 'registry', label: $localize`:@@wellknown.col.registry:Registry`, width: '14rem', prefer: true },
     // Stacked, the switch and its word say the state; "On" before "Off" would say both (R-UI-174).
-    { id: 'state', label: $localize`:@@wellknown.col.on:On`, stackLabel: false },
-    { id: 'visibility', label: $localize`:@@projects.col.visibility:Visibility` },
+    { id: 'state', label: $localize`:@@wellknown.col.on:On`, stackLabel: false, end: true },
+    { id: 'visibility', label: $localize`:@@projects.col.visibility:Visibility`, end: true },
+    { id: 'status', label: $localize`:@@wellknown.col.status:Status`, end: true, help: statusHelp() },
     {
       id: 'listed',
       label: $localize`:@@wellknown.col.listed:Listed by`,
@@ -331,6 +377,25 @@ export class UpstreamRegistries {
 
   constructor() {
     void this.load();
+    // Live (R-UI-213): read again in place while nothing of the page's own is being written, so a read that started before a write
+    // never puts back the row the write replaced (`written`).
+    live({
+      reload: () => this.refresh(),
+      every: () => LIVE_SLOW_MS,
+      when: () => this.items() !== null && this.busy().size === 0 && !this.bulkBusy(),
+    });
+  }
+
+  /** Whether a row shows a symbol in its column **Status**: a Bastion distributes it, or it is off and listed or holding a cache. */
+  protected hasStatus(r: UpstreamRepository): boolean {
+    return r.bastions.length > 0 || offListedHint(r) !== null || offStoredHint(r) !== null;
+  }
+
+  /** The live read: the list in place, its answer dropped where a write of this page came in between; a failure is thrown. */
+  private async refresh(): Promise<void> {
+    const before = this.written;
+    const next = await this.api.list();
+    if (this.written === before) this.items.set(next);
   }
 
   /**
@@ -418,6 +483,7 @@ export class UpstreamRegistries {
   }
 
   private take(next: readonly UpstreamRepository[]): void {
+    this.written++;
     this.items.update((items) => (items ? replaced(items, next) : items));
   }
 

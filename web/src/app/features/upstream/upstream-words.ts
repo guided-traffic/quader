@@ -1,6 +1,7 @@
 import { UpstreamRepository, UpstreamRepositoryState } from '../../api/upstream-api';
 import { systemWork } from '../../core/upstream-project';
 import { VisibilityLevel, levelName } from '../../shared/ui/visibility-level';
+import { formatSize } from '../packages/format-size';
 
 /**
  * The state of a well-known repository as a member of a virtual repository or a row of a list (R-UI-189, R-UI-190, Q-UI-833): the
@@ -60,9 +61,60 @@ export function onOffWord(r: Pick<UpstreamRepository, 'state'>): string {
   return r.state === 'active' ? $localize`:@@switch.on:On` : $localize`:@@switch.off:Off`;
 }
 
-/** The badge after the word, where the state says more than off: **Switched off**, **No longer offered** (R-UI-187). */
-export function rowBadge(r: Pick<UpstreamRepository, 'state'>): string | null {
-  return r.state === 'switched-off' || r.state === 'retired' ? stateBadge(r.state) : null;
+/**
+ * The word in place of a retired registry's switch, which it has not: **No longer offered** (R-UI-187). The switch says on and off
+ * itself, so a switched-off registry carries no word beside it (the owner, 2026-12-03).
+ */
+export function retiredWord(r: Pick<UpstreamRepository, 'state'>): string | null {
+  return r.state === 'retired' ? stateBadge('retired') : null;
+}
+
+// ---- The status column of the list (R-UI-187, the owner of 2026-12-03): symbols, each explained on hover and focus ----
+
+/** The help of the column **Status**: what its symbols say, for every row. */
+export function statusHelp(): string {
+  return $localize`:@@wellknown.help.status:Symbols that explain themselves on hover: the Bastions that distribute the registry; virtual repositories that get nothing from it while it is off; cached artifacts it still holds while it is off.`;
+}
+
+/** The names of a hint: the first ones the list carries, and "and 2 more" for the rest of `listedBy`. */
+function namesOf(r: Pick<UpstreamRepository, 'listedBy' | 'listedByNames'>): string {
+  const shown = r.listedByNames.join(', ');
+  const rest = r.listedBy - r.listedByNames.length;
+  if (rest <= 0) return shown;
+  const more = rest === 1 ? $localize`:@@wellknown.status.more-one:and 1 more` : $localize`:@@wellknown.status.more:and ${rest}:count: more`;
+  return shown ? `${shown} ${more}` : more;
+}
+
+/**
+ * The hint of a registry that is not on while virtual repositories list it: they skip it, so they get nothing from it (R-REPO-068).
+ * Null while it is on or nothing lists it. A retired one cannot be switched on again: the hint says to remove it there.
+ */
+export function offListedHint(r: Pick<UpstreamRepository, 'state' | 'listedBy' | 'listedByNames'>): string | null {
+  if (r.state === 'active' || r.state === null || r.listedBy === 0) return null;
+  const names = namesOf(r);
+  const n = r.listedBy;
+  if (r.state === 'retired') {
+    return n === 1
+      ? $localize`:@@wellknown.status.retired-listed-one:No longer offered: the virtual repository ${names}:names: lists it and gets nothing from it. Remove it there.`
+      : $localize`:@@wellknown.status.retired-listed:No longer offered: the ${n}:count: virtual repositories that list it get nothing from it: ${names}:names:. Remove it there.`;
+  }
+  return n === 1
+    ? $localize`:@@wellknown.status.off-listed-one:Off: the virtual repository ${names}:names: lists it and gets nothing from it until it is on.`
+    : $localize`:@@wellknown.status.off-listed:Off: the ${n}:count: virtual repositories that list it get nothing from it until it is on: ${names}:names:.`;
+}
+
+/**
+ * The hint of a remote that is off while its cache still holds artifacts (R-REPO-068 "What off means": the cache stays stored until the
+ * cleanup removes it): how much storage they take. Null while it is on, retired (the purge removes a retired one's cache, R-REPO-067) or
+ * holds nothing.
+ */
+export function offStoredHint(r: Pick<UpstreamRepository, 'state' | 'storedFiles' | 'storedBytes'>, locale?: string): string | null {
+  if ((r.state !== 'switched-off' && r.state !== 'not-switched-on') || r.storedFiles === 0) return null;
+  const size = formatSize(r.storedBytes, locale);
+  const files = r.storedFiles;
+  return files === 1
+    ? $localize`:@@wellknown.status.off-stored-one:Off, and its cache still holds 1 file of ${size}:size:. It takes storage and could be deleted; switched on, the registry serves it again.`
+    : $localize`:@@wellknown.status.off-stored:Off, and its cache still holds ${files}:count: files of ${size}:size:. They take storage and could be deleted; switched on, the registry serves them again.`;
 }
 
 /** The accessible name of a row's switch: "Switch on Docker Hub" (R-UI-187). */

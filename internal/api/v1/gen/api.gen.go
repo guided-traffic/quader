@@ -21614,7 +21614,9 @@ type UpstreamReadmeState string
 // **ClamAV definition updates** of `clamav` (R-REPO-075, Q-API-382), `null` for every other repository. `visibility` is the one
 // level of both parts. `listedBy` is the number of virtual
 // repositories whose member lists or pin rules name the repository and `listedByProjects` the number of their projects;
-// `listedByNames` names them on every answer but `listUpstreamRepositories` (Q-API-363). `bastions` are the Bastions that
+// `listedByNames` names them, the first three on the answer of `listUpstreamRepositories` (Q-API-363). `storedFiles` and
+// `storedBytes` are what the repository holds, a remote's cache: the list's status column says that a switched-off remote still
+// takes storage (R-UI-187). `bastions` are the Bastions that
 // distribute the repository, as the repository document's member (R-BAS-134), read here so that the page and the list show the
 // distribution mark beside the level (R-UI-271); an administrator chooses them in the repository's settings. `warnings` are those
 // of the write that answered.
@@ -21665,10 +21667,10 @@ type UpstreamRepository struct {
 	// ListedBy The number of virtual repositories whose member lists or pin rules name the repository.
 	ListedBy int `json:"listedBy"`
 
-	// ListedByNames The qualified names (`<project>/<key>`) of those virtual repositories in byte order, at most 100; `listedBy` minus their
-	// number is the number of the others. Absent on the answer of `listUpstreamRepositories`, which carries the numbers only.
-	// The caller holds `repositories:read-config` and so reads the configuration of each of them.
-	ListedByNames *[]string `json:"listedByNames,omitempty"`
+	// ListedByNames The qualified names (`<project>/<key>`) of those virtual repositories in byte order, at most 100, and at most the first three
+	// on the answer of `listUpstreamRepositories`, whose status column names a few (R-UI-187); `listedBy` minus their number is
+	// the number of the others. The caller holds `repositories:read-config` and so reads the configuration of each of them.
+	ListedByNames []string `json:"listedByNames"`
 
 	// ListedByProjects The number of projects those virtual repositories are in.
 	ListedByProjects int `json:"listedByProjects"`
@@ -21676,6 +21678,13 @@ type UpstreamRepository struct {
 	// Name The qualified name, `upstream/<key>`.
 	Name  string                   `json:"name"`
 	State *UpstreamRepositoryState `json:"state"`
+
+	// StoredBytes The logical bytes of those files, each counted in full whether another repository holds the same content.
+	StoredBytes int64 `json:"storedBytes"`
+
+	// StoredFiles The untrashed files the repository holds, for a remote its cache (storage.md R-STOR-003: the folded counter plus the deltas
+	// the fold has not taken yet, so a write shows at once).
+	StoredFiles int64 `json:"storedFiles"`
 
 	// Visibility A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
 	// principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every

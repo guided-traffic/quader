@@ -287,18 +287,41 @@ func listedByNames(ctx context.Context, qs *q.Queries, id int64) ([]string, erro
 // maxListedBy is the most names repository.disabled and an item carry.
 const maxListedBy = 100
 
-// listedCount is how many virtual repositories list a repository of the project upstream, and in how many projects.
-type listedCount struct{ virtuals, projects int }
+// listedInList is the most names an item of the list carries: the admin list's status hint names a few and counts the rest (R-UI-187).
+const listedInList = 3
+
+// listedCount is how many virtual repositories list a repository of the project upstream, in how many projects, and the qualified
+// names of the first listedInList of them in byte order.
+type listedCount struct {
+	virtuals, projects int
+	first              []string
+}
 
 // listedByCounts is the listing of every repository of the project upstream that a virtual repository lists, in one query.
 func listedByCounts(ctx context.Context, qs *q.Queries) (map[int64]listedCount, error) {
-	rows, err := qs.CountUpstreamListedBy(ctx)
+	rows, err := qs.CountUpstreamListedBy(ctx, listedInList)
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[int64]listedCount, len(rows))
 	for _, r := range rows {
-		out[r.RepositoryID] = listedCount{virtuals: int(r.ListedBy), projects: int(r.ListedByProjects)}
+		out[r.RepositoryID] = listedCount{virtuals: int(r.ListedBy), projects: int(r.ListedByProjects), first: r.FirstNames}
+	}
+	return out, nil
+}
+
+// storedCount is what a repository of the project upstream holds: its untrashed files and their logical bytes.
+type storedCount struct{ files, bytes int64 }
+
+// storedCounts is what every repository of the project upstream holds, in one query; a repository that never held a file has no entry.
+func storedCounts(ctx context.Context, qs *q.Queries) (map[int64]storedCount, error) {
+	rows, err := qs.UpstreamRepositoryStored(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]storedCount, len(rows))
+	for _, r := range rows {
+		out[r.RepositoryID] = storedCount{files: r.Files, bytes: r.LogicalBytes}
 	}
 	return out, nil
 }

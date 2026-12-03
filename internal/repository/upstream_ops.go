@@ -44,9 +44,14 @@ type UpstreamItem struct {
 	// of their projects.
 	ListedBy         int
 	ListedByProjects int
-	// ListedByNames is the qualified names of those virtual repositories, in byte order, at most 100; nil in the list, which answers
-	// the numbers only (Q-API-363).
+	// ListedByNames is the qualified names of those virtual repositories, in byte order: at most 100 in the item about one repository,
+	// the first three in the list, whose status hint names a few and counts the rest (Q-API-363, R-UI-187).
 	ListedByNames []string
+	// StoredFiles and StoredBytes are what the repository holds, a remote's cache: its untrashed files and their logical bytes
+	// (R-STOR-003, the folded counter plus the deltas the fold has not taken yet). The list's status hint of a switched-off remote that
+	// still takes storage reads them (R-UI-187).
+	StoredFiles int64
+	StoredBytes int64
 	// Bastions are the repository's member bastions (bastion.md R-BAS-134): the screens show the distribution mark beside the level.
 	Bastions      []BastionRef
 	ConfigVersion int64
@@ -123,7 +128,8 @@ type UpstreamAccountFailure struct {
 }
 
 // UpstreamItems lists the well-known repositories: the presets in catalog order, the retired ones by key, then the system
-// repositories (R-REPO-073). Three queries whatever the number of repositories: the rows, their facts and their listing.
+// repositories (R-REPO-073). Five queries whatever the number of repositories: the rows, their facts, their listing, their Bastions and
+// what they hold.
 func (s *Service) UpstreamItems(ctx context.Context) ([]UpstreamItem, error) {
 	var out []UpstreamItem
 	err := s.run.InTx(ctx, func(tx meta.Tx) error {
@@ -140,6 +146,10 @@ func (s *Service) UpstreamItems(ctx context.Context) ([]UpstreamItem, error) {
 			return err
 		}
 		counts, err := listedByCounts(ctx, qs)
+		if err != nil {
+			return err
+		}
+		stored, err := storedCounts(ctx, qs)
 		if err != nil {
 			return err
 		}
@@ -160,6 +170,8 @@ func (s *Service) UpstreamItems(ctx context.Context) ([]UpstreamItem, error) {
 				return err
 			}
 			it.Bastions = orNone(bastions[row.ID])
+			it.ListedByNames = orNoNames(counts[row.ID].first)
+			it.StoredFiles, it.StoredBytes = stored[row.ID].files, stored[row.ID].bytes
 			out = append(out, it)
 		}
 		return nil
@@ -170,6 +182,14 @@ func (s *Service) UpstreamItems(ctx context.Context) ([]UpstreamItem, error) {
 	rank := upstreamRank(wellknown.Declared(s.cat))
 	slices.SortStableFunc(out, func(a, b UpstreamItem) int { return rank(a.Key, a.Kind, b.Key, b.Kind) })
 	return out, nil
+}
+
+// orNoNames is the names of an item of the list, an empty list where no virtual repository lists the repository.
+func orNoNames(names []string) []string {
+	if names == nil {
+		return []string{}
+	}
+	return names
 }
 
 // upstreamRank orders the well-known repositories: the presets in catalog order, a key the catalog no longer declares after them
@@ -295,6 +315,11 @@ func (s *Service) upstreamItemTx(ctx context.Context, tx meta.Tx, key string, wa
 	if it.ListedByNames, err = listedByNames(ctx, qs, rows[0].ID); err != nil {
 		return UpstreamItem{}, err
 	}
+	stored, err := storedCounts(ctx, qs)
+	if err != nil {
+		return UpstreamItem{}, err
+	}
+	it.StoredFiles, it.StoredBytes = stored[rows[0].ID].files, stored[rows[0].ID].bytes
 	last, err := qs.UpstreamRepositoryLastDownloads(ctx, rows[0].ID)
 	if err != nil {
 		return UpstreamItem{}, err

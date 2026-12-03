@@ -37,8 +37,17 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
 - The row's switch saves at once. Switching off a registry that virtual repositories list says how many, in how many projects; they keep
   it as a member and skip it while it is off.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public.
-- A switched-off registry answers `404 repository_disabled`. One that was on before carries the badge **Switched off**; one never
-  switched on reads **Off**.
+- A switched-off registry answers `404 repository_disabled`; its switch says it is off.
+
+**Status** shows a symbol where something needs a look; hover or focus it for its sentence:
+
+| Symbol | Means |
+|---|---|
+| Tower | One or more Bastions distribute the registry; the sentence names them |
+| Broken link | It is off while virtual repositories list it, so they get nothing from it; the sentence names them |
+| Box | It is off and its cache still holds artifacts; the sentence says how much storage they take |
+
+The list updates by itself while you look at it.
 
 ## Who reads a registry
 

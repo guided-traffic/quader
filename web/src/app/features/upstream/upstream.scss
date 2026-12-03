@@ -29,13 +29,9 @@ tr.group-row .format-name {
   }
 }
 
-// The switch, its word and a state's badge on one line; nothing in it breaks.
+// The switch or its word on one line; nothing in it breaks.
 td.state-cell {
   white-space: nowrap;
-
-  > .badge {
-    margin-inline-start: var(--quader-space-2);
-  }
 }
 
 // The clients of a system repository: the switch and its word on one line, and under them what holds for the row (Q-UI-1500), which

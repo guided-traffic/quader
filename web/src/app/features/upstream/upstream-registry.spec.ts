@@ -45,6 +45,18 @@ describe("A well-known repository's page (R-UI-188)", () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-188 R-UI-187 a switched-off registry carries no pill beside its switch, only the hints of the status column that off brings', async () => {
+    const { root } = await render('npmjs', {
+      setup: (a) =>
+        a.set('npmjs', { state: 'switched-off', listedBy: 1, listedByProjects: 1, listedByNames: ['web/npm-all'], storedFiles: 2, storedBytes: 4096 }),
+    });
+    const state = root.querySelector<HTMLElement>('.state-value')!;
+    expect(state.querySelector('.badge')).toBeNull();
+    expect(text(root)).not.toContain('Switched off');
+    expect([...state.querySelectorAll('[role="img"]')].map((i) => i.getAttribute('data-testid'))).toEqual(['status-off-listed', 'status-off-stored']);
+    await expectAccessible(root);
+  });
+
   it("R-UI-188 an overridden address of quay shows Differs from Quader's and a reset that sends DELETE with If-Match", async () => {
     const { fixture, root, api } = await render('quay', {
       setup: (a) =>

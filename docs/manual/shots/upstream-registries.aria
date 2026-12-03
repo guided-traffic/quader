@@ -7,10 +7,13 @@
 - table "Upstream registries":
   - caption: Upstream registries
   - rowgroup:
-    - row "Registry On Visibility Listed by About the column Listed by Actions":
+    - row "Registry On Visibility Status About the column Status Listed by About the column Listed by Actions":
       - columnheader "Registry"
       - columnheader "On"
       - columnheader "Visibility"
+      - columnheader "Status About the column Status":
+        - text: Status
+        - button "About the column Status"
       - columnheader "Listed by About the column Listed by":
         - text: Listed by
         - button "About the column Listed by"
@@ -71,20 +74,22 @@
       - cell "Details Debian security updates":
         - link "Details Debian security updates":
           - /url: /ui/admin/upstream/debian-security
-    - row "Ubuntu upstream/ubuntu Switch on Ubuntu Visibility Internal Internal Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com) Details Ubuntu":
+    - row "Ubuntu upstream/ubuntu Switch on Ubuntu Visibility Internal Internal Status Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com) Details Ubuntu":
       - rowheader "Ubuntu upstream/ubuntu":
         - link "Ubuntu":
           - /url: /ui/admin/upstream/ubuntu
         - text: upstream/ubuntu
       - cell "Switch on Ubuntu":
         - switch "Switch on Ubuntu" [checked]
-      - cell "Visibility Internal Internal Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)":
+      - cell "Visibility Internal Internal":
         - text: Visibility
         - img "Internal": shield
         - combobox "Visibility of Ubuntu":
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Status Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)":
+        - text: Status
         - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
       - cell "Details Ubuntu":
         - link "Details Ubuntu":
@@ -163,7 +168,7 @@
           - /url: /ui/admin/upstream/nuget-org
     - row "OCI (Docker)":
       - rowheader "OCI (Docker)"
-    - row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Listed by 1 Details Docker Hub":
+    - 'row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on. Listed by 1 Details Docker Hub"':
       - rowheader "Docker Hub upstream/docker-hub":
         - link "Docker Hub":
           - /url: /ui/admin/upstream/docker-hub
@@ -177,6 +182,9 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - 'cell "Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on."':
+        - text: Status
+        - 'img "Off: the virtual repository platform/containers lists it and gets nothing from it until it is on."': link_off
       - cell "Listed by 1"
       - cell "Details Docker Hub":
         - link "Details Docker Hub":

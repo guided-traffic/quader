@@ -42,26 +42,37 @@ func (q *Queries) ClearUpstreamRetired(ctx context.Context, repositoryID int64) 
 }
 
 const countUpstreamListedBy = `-- name: CountUpstreamListedBy :many
-SELECT m.member_id::bigint AS repository_id, count(DISTINCT m.virtual_id)::bigint AS listed_by,
-       count(DISTINCT v.project_id)::bigint AS listed_by_projects
-  FROM (SELECT virtual_id, member_id FROM virtual_members
-        UNION ALL
-        SELECT virtual_id, member_id FROM virtual_pin_members) m
-  JOIN upstream_repository u ON u.repository_id = m.member_id
-  JOIN repositories v ON v.id = m.virtual_id
- GROUP BY m.member_id
+WITH m AS (
+    SELECT DISTINCT l.virtual_id, l.member_id
+      FROM (SELECT virtual_id, member_id FROM virtual_members
+            UNION ALL
+            SELECT virtual_id, member_id FROM virtual_pin_members) l
+      JOIN upstream_repository u ON u.repository_id = l.member_id
+), named AS (
+    SELECT m.member_id, v.project_id, (p.key || '/' || v.key) AS name,
+           row_number() OVER (PARTITION BY m.member_id ORDER BY p.key COLLATE "C", v.key COLLATE "C") AS n
+      FROM m
+      JOIN repositories v ON v.id = m.virtual_id
+      JOIN project p ON p.id = v.project_id
+)
+SELECT member_id::bigint AS repository_id, count(*)::bigint AS listed_by, count(DISTINCT project_id)::bigint AS listed_by_projects,
+       COALESCE(array_agg(name ORDER BY n) FILTER (WHERE n <= $1::int), '{}')::text[] AS first_names
+  FROM named
+ GROUP BY member_id
 `
 
 type CountUpstreamListedByRow struct {
 	RepositoryID     int64
 	ListedBy         int64
 	ListedByProjects int64
+	FirstNames       []string
 }
 
-// For each repository of the project, the number of virtual repositories whose member lists or pin rules name it and the number
-// of their projects (R-REPO-073 listedBy and listedByProjects, Q-API-363). A repository nothing names has no row.
-func (q *Queries) CountUpstreamListedBy(ctx context.Context) ([]CountUpstreamListedByRow, error) {
-	rows, err := q.db.Query(ctx, countUpstreamListedBy)
+// For each repository of the project, the number of virtual repositories whose member lists or pin rules name it, the number of
+// their projects, and the qualified names of the first shown_names of them in byte order (R-REPO-073 listedBy, listedByProjects and
+// the list's listedByNames, Q-API-363): what the admin list's status hint names (R-UI-187). A repository nothing names has no row.
+func (q *Queries) CountUpstreamListedBy(ctx context.Context, shownNames int32) ([]CountUpstreamListedByRow, error) {
+	rows, err := q.db.Query(ctx, countUpstreamListedBy, shownNames)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +80,12 @@ func (q *Queries) CountUpstreamListedBy(ctx context.Context) ([]CountUpstreamLis
 	items := []CountUpstreamListedByRow{}
 	for rows.Next() {
 		var i CountUpstreamListedByRow
-		if err := rows.Scan(&i.RepositoryID, &i.ListedBy, &i.ListedByProjects); err != nil {
+		if err := rows.Scan(
+			&i.RepositoryID,
+			&i.ListedBy,
+			&i.ListedByProjects,
+			&i.FirstNames,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -349,6 +365,51 @@ func (q *Queries) UpstreamRepositoryLastDownloads(ctx context.Context, repositor
 	for rows.Next() {
 		var i UpstreamRepositoryLastDownloadsRow
 		if err := rows.Scan(&i.LastDownloadAt, &i.LastFailureAt, &i.LastFailureCode); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const upstreamRepositoryStored = `-- name: UpstreamRepositoryStored :many
+WITH pending AS (
+    SELECT d.repo_id, sum(d.files) AS files, sum(d.logical_bytes) AS logical_bytes
+      FROM storage_usage_deltas d
+      JOIN upstream_repository u ON u.repository_id = d.repo_id
+     GROUP BY d.repo_id
+)
+SELECT u.repository_id::bigint AS repository_id,
+       (COALESCE(ru.files, 0) + COALESCE(d.files, 0))::bigint AS files,
+       (COALESCE(ru.logical_bytes, 0) + COALESCE(d.logical_bytes, 0))::bigint AS logical_bytes
+  FROM upstream_repository u
+  LEFT JOIN repository_usage ru ON ru.repo_id = u.repository_id
+  LEFT JOIN pending d ON d.repo_id = u.repository_id
+ WHERE ru.repo_id IS NOT NULL OR d.repo_id IS NOT NULL
+`
+
+type UpstreamRepositoryStoredRow struct {
+	RepositoryID int64
+	Files        int64
+	LogicalBytes int64
+}
+
+// What each repository of the project holds (R-REPO-073 storedFiles and storedBytes): its untrashed files and their logical bytes, the
+// folded counter of R-STOR-003 plus the deltas the fold has not taken yet, in one statement over the project, so a remote's cache
+// shows its size the moment it is written. A repository that never held a file has no row.
+func (q *Queries) UpstreamRepositoryStored(ctx context.Context) ([]UpstreamRepositoryStoredRow, error) {
+	rows, err := q.db.Query(ctx, upstreamRepositoryStored)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UpstreamRepositoryStoredRow{}
+	for rows.Next() {
+		var i UpstreamRepositoryStoredRow
+		if err := rows.Scan(&i.RepositoryID, &i.Files, &i.LogicalBytes); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

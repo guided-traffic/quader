@@ -78,3 +78,21 @@ func TestR_API_083_TheItemOfClamavCarriesItsClientsAndTheirAddress(t *testing.T)
 		t.Fatalf("clients %+v", got.Clients)
 	}
 }
+
+// TestR_REPO_073_AnItemCarriesWhatItHoldsAndAlwaysItsNames: the item says what the repository holds and names the virtual repositories
+// that list it, an empty list where none does, so the list's status column reads both from every row (R-UI-187).
+func TestR_REPO_073_AnItemCarriesWhatItHoldsAndAlwaysItsNames(t *testing.T) {
+	r := httptest.NewRequest("GET", "/api/v1/upstream-repositories", nil)
+	hub := repository.UpstreamItem{
+		Key: "docker-hub", Kind: wellknown.KindPreset, State: wellknown.StateSwitchedOff, StoredFiles: 4, StoredBytes: 4096,
+		ListedBy: 4, ListedByNames: []string{"ops/oci-all", "web/oci-a", "web/oci-b"},
+	}
+	got := (&Server{}).toUpstream(r, hub)
+	if got.StoredFiles != 4 || got.StoredBytes != 4096 || len(got.ListedByNames) != 3 || got.ListedBy != 4 {
+		t.Fatalf("stored %d files of %d bytes, names %v of %d", got.StoredFiles, got.StoredBytes, got.ListedByNames, got.ListedBy)
+	}
+	quay := (&Server{}).toUpstream(r, repository.UpstreamItem{Key: "quay", Kind: wellknown.KindPreset, State: wellknown.StateActive})
+	if quay.ListedByNames == nil || len(quay.ListedByNames) != 0 || quay.StoredFiles != 0 {
+		t.Fatalf("quay: names %#v, stored %d", quay.ListedByNames, quay.StoredFiles)
+	}
+}

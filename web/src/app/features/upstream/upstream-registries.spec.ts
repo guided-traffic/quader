@@ -6,6 +6,7 @@ import { ANSIBLE_FORMAT, CLAMAV_DEFINITIONS_FORMAT, DEB_FORMAT, FakeRepositories
 import { Location } from '@angular/common';
 import { button, buttonByText, expectAccessible, renderScreen, searchList, settle, text, type } from '../../testing/screen';
 import { UpstreamRegistries } from './upstream-registries';
+import { LIVE_SLOW_MS } from '../../core/live-refresh';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 const dialog = (): HTMLElement | null => overlay()?.querySelector('quader-confirm-dialog') ?? null;
@@ -101,7 +102,9 @@ describe('Upstream registries (R-UI-187)', () => {
   });
 
   it('R-UI-187 switching Docker Hub on sends its state at once and says so; switching off npmjs, which a virtual repository lists, asks first', async () => {
-    const { fixture, root, api } = await render({ setup: (a) => a.set('npmjs', { state: 'active', listedBy: 3, listedByProjects: 2 }) });
+    const { fixture, root, api } = await render({
+      setup: (a) => a.set('npmjs', { state: 'active', listedBy: 3, listedByProjects: 2, listedByNames: ['ops/npm-all', 'web/npm-all', 'web/npm-build'] }),
+    });
     row(root, 'Docker Hub').querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     await settle(fixture);
     expect(dialog()).toBeNull();
@@ -115,7 +118,12 @@ describe('Upstream registries (R-UI-187)', () => {
     buttonByText(dialog()!, 'Switch off').click();
     await settle(fixture);
     expect(api.calls).toContainEqual({ op: 'state', key: 'npmjs', body: { state: 'off' } });
-    expect(text(row(root, 'npm public registry'))).toContain('Switched off');
+    // The owner, 2026-12-03: the switch says it is off, no pill beside it; the status column says what off means for those three.
+    const npm = row(root, 'npm public registry');
+    expect(npm.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+    expect(npm.querySelector('.badge')).toBeNull();
+    expect(text(npm)).not.toContain('Switched off');
+    expect(npm.querySelector('td.status-cell [data-testid="status-off-listed"]')).not.toBeNull();
   });
 
   it('R-UI-187 Switch all on names the registries that are off and sends switch-on-all; with nothing off it is disabled and says why', async () => {
@@ -168,3 +176,104 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(get(Location).path()).toContain('q=zzz');
   });
 });
+
+const bastion = { name: 'artifacts', addresses: ['https://pkgs.example.com'], disabled: false };
+
+/** Every case of the column Status (the owner, 2026-12-03), one row each. */
+function statusCases(a: FakeUpstreamApi): void {
+  a.set('docker-hub', { state: 'active', bastions: [bastion], storedFiles: 40, storedBytes: 9_000_000, listedBy: 2, listedByNames: ['web/oci-all', 'ops/oci-all'] });
+  a.set('quay', { state: 'switched-off' });
+  a.set('npmjs', {
+    state: 'switched-off',
+    listedBy: 5,
+    listedByProjects: 3,
+    listedByNames: ['ops/npm-all', 'web/npm-all', 'web/npm-build'],
+  });
+  a.set('nuget-org', { state: 'switched-off', storedFiles: 12, storedBytes: 1_610_612_736 });
+  a.set('debian', { state: 'switched-off', listedBy: 1, listedByProjects: 1, listedByNames: ['web/apt-all'], storedFiles: 1, storedBytes: 2048 });
+  a.set('ghcr', { listedBy: 1, listedByProjects: 1, listedByNames: ['web/oci-all'] });
+  a.set('gitlab', { state: 'active', listedBy: 1, listedByProjects: 1, listedByNames: ['web/oci-all'] });
+}
+
+describe('Upstream registries: the column Status (R-UI-187)', () => {
+  const symbols = (root: HTMLElement, name: string): string[] =>
+    [...row(root, name).querySelectorAll<HTMLElement>('td.status-cell [role="img"]')].map((s) => s.getAttribute('aria-label') ?? '');
+
+  it('R-UI-187 every column but Registry stands at the end, the switch alone says the state and no pill widens its column', async () => {
+    const { root } = await render({ setup: statusCases });
+    const heads = [...root.querySelectorAll<HTMLElement>('quader-data-table.registries thead th')];
+    expect(heads.map((th) => text(th).replace(/info$/, ''))).toEqual(['Registry', 'On', 'Visibility', 'Status', 'Listed by', 'Actions']);
+    expect(heads.map((th) => th.classList.contains('end') || th.classList.contains('num'))).toEqual([false, true, true, true, true, false]);
+    for (const name of ['Quay', 'npm public registry', 'nuget.org']) {
+      expect(row(root, name).querySelector('td.state-cell .badge')).toBeNull();
+      // The cell holds the switch alone, as the cell of a registry never switched on does.
+      expect(text(row(root, name).querySelector('td.state-cell')!)).toBe(text(row(root, 'Ubuntu').querySelector('td.state-cell')!));
+    }
+    expect(text(root)).not.toContain('Switched off');
+    // The Bastion's tower left the level's cell for the column Status.
+    expect(row(root, 'Docker Hub').querySelector('td.level-cell [data-testid="distribution-mark"]')).toBeNull();
+    await expectAccessible(root);
+  });
+
+  it('R-UI-187 each symbol shows exactly in its case: the Bastion, off and listed, off with a cache; an off registry nothing lists shows none', async () => {
+    const { root } = await render({ setup: statusCases });
+    // On, distributed through a Bastion, listed and holding a cache: only the tower, since it is on.
+    expect(symbols(root, 'Docker Hub')).toEqual(['Also distributed through the Bastion artifacts (pkgs.example.com)']);
+    // Off, listed by nothing, holding nothing: the dash of a cell without a value (R-UI-146).
+    expect(symbols(root, 'Quay')).toEqual([]);
+    expect(row(root, 'Quay').querySelector('td.status-cell > quader-no-value')).not.toBeNull();
+    // Off and listed: the first three names and the rest counted.
+    expect(symbols(root, 'npm public registry')).toEqual([
+      'Off: the 5 virtual repositories that list it get nothing from it until it is on: ops/npm-all, web/npm-all, web/npm-build and 2 more.',
+    ]);
+    // Off with a cache: how much it takes.
+    expect(symbols(root, 'nuget.org')).toEqual([
+      'Off, and its cache still holds 12 files of 1.5 GiB. They take storage and could be deleted; switched on, the registry serves them again.',
+    ]);
+    // Both, one virtual repository and one file.
+    expect(symbols(root, 'Debian')).toEqual([
+      'Off: the virtual repository web/apt-all lists it and gets nothing from it until it is on.',
+      'Off, and its cache still holds 1 file of 2.0 KiB. It takes storage and could be deleted; switched on, the registry serves it again.',
+    ]);
+    // Never switched on and listed: the same hint; on and listed: none.
+    expect(symbols(root, 'GitHub (ghcr.io)')).toEqual(['Off: the virtual repository web/oci-all lists it and gets nothing from it until it is on.']);
+    expect(symbols(root, 'GitLab')).toEqual([]);
+  });
+
+  it('R-UI-187 a symbol explains itself on hover and on focus, and the column help says what the column means for every row', async () => {
+    const { fixture, root } = await render({ setup: statusCases });
+    const off = row(root, 'npm public registry').querySelector<HTMLElement>('[data-testid="status-off-listed"]')!;
+    expect(off.getAttribute('tabindex')).toBe('0');
+    off.dispatchEvent(new Event('mouseenter'));
+    await settle(fixture);
+    expect(document.querySelector('quader-tooltip')?.textContent).toContain('get nothing from it until it is on');
+    off.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(fixture);
+    expect(document.querySelector('quader-tooltip')).toBeNull();
+    const stored = row(root, 'nuget.org').querySelector<HTMLElement>('[data-testid="status-off-stored"]')!;
+    stored.dispatchEvent(new Event('focus'));
+    await settle(fixture);
+    expect(document.querySelector('quader-tooltip')?.textContent).toContain('12 files of 1.5 GiB');
+    const help = [...root.querySelectorAll<HTMLElement>('.help-sign')].find((b) => b.getAttribute('aria-label') === 'About the column Status')!;
+    const described = (help.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
+    expect(described).toEqual([
+      'Symbols that explain themselves on hover: the Bastions that distribute the registry; virtual repositories that get nothing from it while it is off; cached artifacts it still holds while it is off.',
+    ]);
+  });
+
+  it('R-UI-213 the list reads again by itself: a registry another administrator switched off shows its hint without a reload', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { fixture, root, api } = await render();
+      expect(symbols(root, 'Quay')).toEqual([]);
+      api.set('quay', { state: 'switched-off', storedFiles: 3, storedBytes: 3072 });
+      vi.advanceTimersByTime(LIVE_SLOW_MS);
+      await settle(fixture);
+      expect(row(root, 'Quay').querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+      expect(symbols(root, 'Quay')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+

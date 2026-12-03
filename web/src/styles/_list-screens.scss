@@ -518,6 +518,14 @@ td.class-cell .material-icons {
       white-space: nowrap;
     }
 
+    // A column at the row's end (`TableColumn.end`): its header and its values right-aligned on one line, beside a name that takes the
+    // rest (the upstream registries, the owner, 2026-12-03).
+    th.end,
+    td.end {
+      text-align: end;
+      white-space: nowrap;
+    }
+
     tbody th[scope='row'] {
       font-weight: 600;
     }
@@ -911,7 +919,8 @@ td.class-cell .material-icons {
       flex-basis: 100%;
     }
 
-    td.num {
+    td.num,
+    td.end {
       text-align: start;
     }
 

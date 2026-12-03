@@ -2188,6 +2188,49 @@ async function* toastsWalk(page: Page): AsyncGenerator<string> {
   yield 'toasts';
 }
 
+/**
+ * Every case of the column Status of the upstream registries (R-UI-187, the owner of 2026-12-03), answered in the browser from the
+ * server's own list: Docker Hub on and distributed through a Bastion; Quay off, listed by nothing, holding nothing (no symbol); npm off
+ * while five virtual repositories list it; nuget.org off with 1.5 GiB in its cache; Debian off, listed once and holding a file; GitHub
+ * never switched on and listed. Then the hint of npm open, focused as the keyboard focuses it (the bubble a hover shows). Nothing is
+ * changed on the server; no control is found by an English word, so the German pass walks it too.
+ */
+async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
+  const cases: Record<string, Record<string, unknown>> = {
+    'docker-hub': {
+      state: 'active',
+      bastions: [{ name: 'partners', addresses: ['https://pkgs.partner.example.com'], disabled: false }],
+      listedBy: 2,
+      listedByProjects: 2,
+      listedByNames: ['ops/oci-all', 'web/oci-all'],
+      storedFiles: 1840,
+      storedBytes: 9_663_676_416,
+    },
+    quay: { state: 'switched-off' },
+    npmjs: { state: 'switched-off', listedBy: 5, listedByProjects: 3, listedByNames: ['ops/npm-all', 'web/npm-all', 'web/npm-build'] },
+    'nuget-org': { state: 'switched-off', storedFiles: 312, storedBytes: 1_610_612_736 },
+    debian: { state: 'switched-off', listedBy: 1, listedByProjects: 1, listedByNames: ['web/apt-all'], storedFiles: 1, storedBytes: 48_213 },
+    ghcr: { state: 'not-switched-on', listedBy: 1, listedByProjects: 1, listedByNames: ['web/oci-all'] },
+  };
+  await page.route('**/api/v1/upstream-repositories', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch();
+    const list = (await res.json()) as { items: Record<string, unknown>[] };
+    const items = list.items.map((it) => ({ ...it, ...(cases[String(it['key'])] ?? {}) }));
+    await route.fulfill({ response: res, body: JSON.stringify({ ...list, items }) });
+  });
+  await page.reload();
+  const listed = page.locator('main quader-upstream-registries [data-testid="status-off-listed"]');
+  await expect(listed).toHaveCount(3);
+  await expect(page.locator('main quader-upstream-registries [data-testid="status-off-stored"]')).toHaveCount(2);
+  yield 'status';
+  // Focused as the keyboard focuses it: the pictures' settling moves the pointer away, which would close a hover's bubble.
+  await listed.nth(1).focus();
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+  yield 'status-hover';
+  await page.unroute('**/api/v1/upstream-repositories');
+}
+
 /** The section without a registry of the installation: the list answered empty (R-UI-195). */
 async function* registryPresetsEmpty(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/settings/registry-presets', (route) =>
@@ -4150,6 +4193,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-upstream', path: '/ui/admin/upstream', kinds: admins, walk: registryPresetsWalk },
   // The section of the installation's registries without any (R-UI-195): the list answered empty by the route.
   { id: 'admin-upstream-presets-empty', path: '/ui/admin/upstream', kinds: ['admin'], walk: registryPresetsEmpty },
+  // The column Status (R-UI-187, the owner of 2026-12-03): every case of its symbols, answered in the browser, and one hint open on hover.
+  { id: 'admin-upstream-status', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamStatusWalk, de: true },
   // The row of clamav in System repositories with its switch ClamAV definition updates (R-UI-187, Q-UI-903): on as the seed left it,
   // the question before switching off, and off; in German too, for what each row says in its cell of Clients (Q-UI-1500).
   { id: 'admin-upstream-clamav-row', path: '/ui/admin/upstream', kinds: admins, walk: clamavRow, de: true },

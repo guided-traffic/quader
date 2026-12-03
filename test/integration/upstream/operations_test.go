@@ -19,6 +19,10 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 	f.listVirtual("web", "npm-all", "npm", "npmjs")
 	f.listVirtual("web", "npm-build", "npm", "npmjs")
 	f.listVirtual("ops", "npm-all", "npm", "npmjs")
+	// nuget-org is listed four times: the list names the first three in byte order and counts the fourth (R-UI-187).
+	for _, v := range [][2]string{{"web", "nuget-b"}, {"web", "nuget-a"}, {"ops", "nuget-z"}, {"web", "nuget-c"}} {
+		f.listVirtual(v[0], v[1], "nuget", "nuget-org")
+	}
 	// carol owns the project web and holds no capability of the instance; dave reads in it.
 	carol, dave := f.e.User("carol"), f.e.User("dave")
 	f.e.Member("web", carol, "owner")
@@ -49,14 +53,42 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 			if it["state"] != "not-switched-on" || it["inUse"] != nil {
 				t.Errorf("%v: state %v, inUse %v", it["key"], it["state"], it["inUse"])
 			}
-			if _, named := it["listedByNames"]; named {
-				t.Errorf("Q-API-363 %v: the list names the virtual repositories", it["key"])
+			if names, ok := it["listedByNames"].([]any); !ok || (it["key"] != "npmjs" && it["key"] != "nuget-org" && len(names) != 0) {
+				t.Errorf("Q-API-363 %v: listedByNames %v", it["key"], it["listedByNames"])
 			}
 		}
-		npm := list[slices.IndexFunc(list, func(it map[string]any) bool { return it["key"] == "npmjs" })]
-		if npm["listedBy"] != float64(3) || npm["listedByProjects"] != float64(2) {
-			t.Errorf("Q-API-363 npmjs listed by %v in %v projects, want 3 in 2", npm["listedBy"], npm["listedByProjects"])
+		item := func(key string) map[string]any {
+			return list[slices.IndexFunc(list, func(it map[string]any) bool { return it["key"] == key })]
 		}
+		npm := item("npmjs")
+		if npm["listedBy"] != float64(3) || npm["listedByProjects"] != float64(2) || fmt.Sprint(npm["listedByNames"]) != "[ops/npm-all web/npm-all web/npm-build]" {
+			t.Errorf("Q-API-363 npmjs listed by %v %v in %v projects, want 3 in 2", npm["listedBy"], npm["listedByNames"], npm["listedByProjects"])
+		}
+		// R-UI-187: the list names the first three in byte order, the status hint counts the rest from listedBy.
+		if nuget := item("nuget-org"); nuget["listedBy"] != float64(4) || fmt.Sprint(nuget["listedByNames"]) != "[ops/nuget-z web/nuget-a web/nuget-b]" {
+			t.Errorf("R-UI-187 nuget-org listed by %v, names %v", nuget["listedBy"], nuget["listedByNames"])
+		}
+	})
+	t.Run("R-REPO-073 each item says what the repository holds: the folded counter plus the deltas the fold has not taken", func(t *testing.T) {
+		// Docker Hub's cache: 3 files and 3 KiB folded, one file of 1 KiB written since; quay holds nothing. The figures are the rows'
+		// own, without an item behind them, so no task of the stack changes their sum (the fold moves a delta, it never recounts).
+		f.e.Exec(`INSERT INTO repository_usage (repo_id, logical_bytes, files) VALUES ($1, 3072, 3)`, f.id("docker-hub"))
+		f.e.Exec(`INSERT INTO storage_usage_deltas (repo_id, logical_bytes, files) VALUES ($1, 1024, 1)`, f.id("docker-hub"))
+		list := f.do(f.admin, "GET", items, nil).Items(t)
+		for _, it := range list {
+			files, bytes := float64(0), float64(0)
+			if it["key"] == "docker-hub" {
+				files, bytes = 4, 4096
+			}
+			if it["storedFiles"] != files || it["storedBytes"] != bytes {
+				t.Errorf("R-REPO-073 %v holds %v files of %v bytes, want %v of %v", it["key"], it["storedFiles"], it["storedBytes"], files, bytes)
+			}
+		}
+		if hub := f.do(f.admin, "GET", items+"/docker-hub", nil).JSON(t); hub["storedFiles"] != float64(4) || hub["storedBytes"] != float64(4096) {
+			t.Errorf("R-REPO-073 the item of docker-hub holds %v files of %v bytes", hub["storedFiles"], hub["storedBytes"])
+		}
+		f.e.Exec(`DELETE FROM storage_usage_deltas WHERE repo_id = $1`, f.id("docker-hub"))
+		f.e.Exec(`DELETE FROM repository_usage WHERE repo_id = $1`, f.id("docker-hub"))
 	})
 	t.Run("R-REPO-073 an item carries its ETag, its listing and its archive keys", func(t *testing.T) {
 		r := f.do(f.admin, "GET", items+"/npmjs", nil)

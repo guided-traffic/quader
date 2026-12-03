@@ -91,6 +91,9 @@ export function presetRepository(format: string, p: UpstreamPreset, over: Partia
     accountRaisesLimit: raisesLimit(p.id, over.account ?? noAccount()),
     listedBy: 0,
     listedByProjects: 0,
+    listedByNames: [],
+    storedFiles: 0,
+    storedBytes: 0,
     configVersion: 1,
     ...over,
   };
@@ -116,6 +119,9 @@ export function scannerTrivy(over: Partial<UpstreamRepository> = {}): UpstreamRe
     accountRaisesLimit: false,
     listedBy: 0,
     listedByProjects: 0,
+    listedByNames: [],
+    storedFiles: 0,
+    storedBytes: 0,
     configVersion: 1,
     ...over,
   };
@@ -147,6 +153,9 @@ export function clamavRepository(over: Partial<UpstreamRepository> = {}): Upstre
     accountRaisesLimit: false,
     listedBy: 0,
     listedByProjects: 0,
+    listedByNames: [],
+    storedFiles: 0,
+    storedBytes: 0,
     configVersion: 1,
     ...over,
   };

@@ -146,10 +146,11 @@ replica's `CredentialLedger` ([upstream_credentials.go](../../internal/repositor
 across the cluster (Q-REPO-495).
 
 The list's order (`upstreamRank`): the preset repositories in catalog order, a retired one after them by key, the system repositories last.
-The list reads three queries whatever the number of repositories: the rows, `upstreamFactsByID` and `listedByCounts`, whose one statement
-(`CountUpstreamListedBy`) counts the listing virtual repositories and their projects (`listedBy`, `listedByProjects`). Every other answer is
-built by `upstreamItemTx` and adds `listedByNames` from `UpstreamListedByNames`, the query and the bound of 100 that `repository.disabled`
-uses (Q-API-363).
+The list reads five queries whatever the number of repositories: the rows, `upstreamFactsByID`, `listedByCounts`, the Bastions and
+`storedCounts`. `CountUpstreamListedBy` counts the listing virtual repositories and their projects and names the first three in byte order
+(`listedBy`, `listedByProjects`, the list's `listedByNames`); `UpstreamRepositoryStored` reads what each repository holds (`storedFiles`,
+`storedBytes`: `repository_usage` plus the unfolded `storage_usage_deltas`). Every other answer is built by `upstreamItemTx` and takes
+`listedByNames` from `UpstreamListedByNames`, the query and the bound of 100 that `repository.disabled` uses (Q-API-363).
 
 `UpstreamSummaries` is the member picker's read (`GET /api/v1/formats/{format}/upstream-repositories`, Q-API-364): the preset repositories
 of one format that are not retired, in the list's order, with the key, the display name, the state and the level and nothing else. Its
