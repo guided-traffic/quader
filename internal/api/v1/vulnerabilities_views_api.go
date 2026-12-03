@@ -43,6 +43,9 @@ func toGrade(g report.VersionGrade) gen.VulnerabilityGrade {
 	if g.OS != "" {
 		out.Os = &g.OS
 	}
+	if g.JavaArchives {
+		out.JavaArchives = &g.JavaArchives
+	}
 	if f := g.Scan; f != nil {
 		out.Scanner, out.ScannerVersion, out.Database = &f.Scanner, optionalText(f.ToolVersion), toDatabaseRef(f.Database)
 	}

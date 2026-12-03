@@ -37882,6 +37882,7 @@ components:
           minimum: 0
           description: "How many of the open findings of `open` name a fixed version (R-VULN-040, Q-VULN-160): the same findings, counted in the same statement; zero for N/A."
         eosl: {type: boolean, description: "An image whose OS is at its end of life; false for every other format."}
+        javaArchives: {type: boolean, description: "A manifest of the image holds Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the grade counts only what was read. Absent when none does, and for every other format."}
         os: {type: string, description: "An image's OS as the analyser names it (alpine 3.24.1), the different ones of several platforms joined with \", \"; absent for every other format."}
         checkedAt:
           type: [string, "null"]

@@ -65175,9 +65175,27 @@
         <target>Geprüft</target>
       </segment>
     </unit>
+    <unit id="vuln.details.java-archives">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:62,63</note>
+      </notes>
+      <segment>
+        <source>Java archives not analysed.</source>
+        <target>Java-Archive nicht analysiert.</target>
+      </segment>
+    </unit>
+    <unit id="vuln.details.java-archives-reason">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:64,67</note>
+      </notes>
+      <segment>
+        <source>Vulnerabilities of the Java libraries in the image are not reported.</source>
+        <target>Schwachstellen der Java-Bibliotheken im Image werden nicht gemeldet.</target>
+      </segment>
+    </unit>
     <unit id="vuln.details.scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:59,60</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:72,73</note>
       </notes>
       <segment>
         <source>Scanned</source>
@@ -65186,7 +65204,7 @@
     </unit>
     <unit id="vuln.details.scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:62,64</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:75,77</note>
       </notes>
       <segment>
         <source>Scanner</source>
@@ -65195,7 +65213,7 @@
     </unit>
     <unit id="vuln.details.then">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:71,73</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:84,86</note>
       </notes>
       <segment>
         <source>Database then</source>
@@ -65204,8 +65222,8 @@
     </unit>
     <unit id="vuln.details.built">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:74,75</note>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:85,86</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:87,88</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:98,99</note>
       </notes>
       <segment>
         <source>built <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;b&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ b | time: &apos;date&apos; }}"/></pc></source>
@@ -65214,7 +65232,7 @@
     </unit>
     <unit id="vuln.details.today">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:82,84</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:95,97</note>
       </notes>
       <segment>
         <source>Database today</source>
@@ -65223,7 +65241,7 @@
     </unit>
     <unit id="vuln.details.fetched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:88,89</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:101,102</note>
       </notes>
       <segment>
         <source>, fetched <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;s&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ s | time }}"/></pc></source>
@@ -65232,7 +65250,7 @@
     </unit>
     <unit id="vuln.details.stale">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:90,92</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:103,105</note>
       </notes>
       <segment>
         <source>No newer database has arrived for a while.</source>
@@ -65241,7 +65259,7 @@
     </unit>
     <unit id="vuln.details.current">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:96,98</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:109,111</note>
       </notes>
       <segment>
         <source>How current</source>
@@ -65250,7 +65268,7 @@
     </unit>
     <unit id="vuln.details.age.current">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:99,100</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:112,113</note>
       </notes>
       <segment>
         <source>Under today&apos;s database</source>
@@ -65259,7 +65277,7 @@
     </unit>
     <unit id="vuln.details.age.older-days">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:101,103</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:114,116</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Under a database 1 day older} other {Under a database <ph id="0" equiv="INTERPOLATION"/> days older}}</source>
@@ -65268,7 +65286,7 @@
     </unit>
     <unit id="vuln.details.age.older">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:103,105</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:116,118</note>
       </notes>
       <segment>
         <source>Under an older database</source>
@@ -65277,7 +65295,7 @@
     </unit>
     <unit id="vuln.details.tech.then">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:112,113</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:125,126</note>
       </notes>
       <segment>
         <source>Database then</source>
@@ -65286,7 +65304,7 @@
     </unit>
     <unit id="vuln.details.tech.today">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:116,117</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:129,130</note>
       </notes>
       <segment>
         <source>Database today</source>
@@ -65295,7 +65313,7 @@
     </unit>
     <unit id="vuln.details.advisories">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:123,124</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:136,137</note>
       </notes>
       <segment>
         <source>Checked against the advisories of <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time }}"/></pc>.</source>
@@ -65304,7 +65322,7 @@
     </unit>
     <unit id="vuln.details.sources">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:125,126</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:138,139</note>
       </notes>
       <segment>
         <source>Sources</source>
@@ -65313,7 +65331,7 @@
     </unit>
     <unit id="vuln.details.sources.osv">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:126,129</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:139,142</note>
       </notes>
       <segment>
         <source>GitHub Advisory Database and OpenSSF malicious-packages, through osv.dev</source>
@@ -65322,7 +65340,7 @@
     </unit>
     <unit id="vuln.details.findings">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:135,138</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:148,151</note>
       </notes>
       <segment>
         <source>Show the findings</source>
@@ -65331,7 +65349,7 @@
     </unit>
     <unit id="vuln.details.scanning-page">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:142,146</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:155,159</note>
       </notes>
       <segment>
         <source>Vulnerability scanning in the admin area</source>

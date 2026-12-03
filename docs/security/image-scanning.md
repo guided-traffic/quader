@@ -206,7 +206,7 @@ A `subject`, a signature's `artifactType` or a `.sig` tag that names a runnable 
 
 Reading a JAR needs a second database, of Java artifacts, which Quader does not keep, and without it the analyser refuses to work offline on
 an image that contains one. The analysis skips `*.jar`, `*.war`, `*.ear` and `*.par`, so vulnerabilities in Java libraries inside an image are
-not reported. Narrowed on 2026-12-03: an image whose layers hold such a file says so on its version's tab and in the version report
+not reported. Narrowed on 2026-12-03: an image whose layers hold such a file says so on its version's tab, in the details of its grade and in the version report
 (`javaArchives`, Q-VULN-303), so "no findings" no longer reads as clean there; its grade still counts only what was read, and the
 statement is the scanner's own (H-2406). Keeping the Java database in a repository as the main database is kept would close this.
 

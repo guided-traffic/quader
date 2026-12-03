@@ -135,6 +135,9 @@ type VersionGrade struct {
 	// EOSL says that the OS of the image is at its end of life; OS names it ("alpine 3.24.1"), empty for every other format.
 	EOSL bool
 	OS   string
+	// JavaArchives says that a manifest of the image holds Java archives the analysis did not read (Q-VULN-303): the grade counts only
+	// what was read.
+	JavaArchives bool
 	// CheckedAt is, for an image, the oldest scan of its manifests, for every other format when the advisory data the evaluation
 	// used was synchronised; nil for N/A.
 	CheckedAt *time.Time
@@ -188,6 +191,7 @@ func gradeIn(repository string, evaluation vuln.Evaluation, found tally, images 
 		g.OS = osOf(images)
 		for _, m := range images {
 			g.EOSL = g.EOSL || m.EOSL
+			g.JavaArchives = g.JavaArchives || m.JavaArchives
 		}
 	}
 	evaluated := evaluation == vuln.EvaluationEvaluated

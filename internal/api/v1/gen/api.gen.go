@@ -22932,6 +22932,9 @@ type VulnerabilityGrade struct {
 	Fixable int64                   `json:"fixable"`
 	Grade   VulnerabilityGradeGrade `json:"grade"`
 
+	// JavaArchives A manifest of the image holds Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the grade counts only what was read. Absent when none does, and for every other format.
+	JavaArchives *bool `json:"javaArchives,omitempty"`
+
 	// Open The open findings by severity of the repository whose grade it is; zero for N/A.
 	Open VulnerabilitySeverityCounts `json:"open"`
 

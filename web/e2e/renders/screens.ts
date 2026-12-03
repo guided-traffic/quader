@@ -44,7 +44,7 @@ import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
 import { malwarePackage, quarantine } from './malware';
-import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion } from './grade-details';
+import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArchivesVersions } from './grade-details';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
 import { markedFile, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } from './scan-states';
@@ -3634,8 +3634,10 @@ export const screens: readonly Screen[] = [
   { id: 'grade-details-versions', path: pkg(P, ociPackage), kinds: ['plain'], walk: gradeDetailsVersions, de: true },
   { id: 'grade-details-image', path: ver(P, ociPackage, '1.4.0'), kinds: ['plain'], walk: gradeDetailsVersion(true), de: true },
   { id: 'grade-details-package', path: ver(P, gradedPackage, gradedPackage.version), kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
-  // An image whose layers hold Java archives says on its tab that the scan did not read them (R-VULN-043, Q-VULN-303).
+  // An image whose layers hold Java archives says that the scan did not read them (R-VULN-043, Q-VULN-303): on its tab, in the details
+  // of the header's grade and of the tab's card, and in the details of its grade in the versions table.
   { id: 'java-archives-image', path: ver(P, ociPackage, '1.4.0'), kinds: ['plain'], walk: javaArchivesVersion, de: true },
+  { id: 'java-archives-versions', path: pkg(P, ociPackage), kinds: ['plain'], walk: javaArchivesVersions, de: true },
   // An image that waits or failed, as the administrator: its details say why and lead to Settings › Vulnerability scanning (R-VULN-053).
   { id: 'grade-details-waiting', path: ver(P, ociPackage, '1.4.0'), kinds: admins, walk: gradeDetailsWaiting, de: true },
   // An image's head with its other tags and the panel's pull by digest; a chart's with Helm alone (R-OCI-041, R-OCI-042).

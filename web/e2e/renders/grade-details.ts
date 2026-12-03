@@ -133,7 +133,8 @@ export function gradeDetailsVersion(image: boolean): (page: Page) => AsyncGenera
 
 /**
  * An image whose layers hold Java archives (R-VULN-043, Q-VULN-303): scanned under today's database without a finding, its first platform
- * stating the archives the analysis did not read. Its tab Vulnerabilities with the note under the grade card.
+ * stating the archives the analysis did not read. Its tab Vulnerabilities with the note under the grade card, then the details of the
+ * header's grade opened by the keyboard, then those of the tab's card opened by a tap, each with the mark.
  */
 export async function* javaArchivesVersion(page: Page): AsyncGenerator<string> {
   await routeToday(page);
@@ -141,7 +142,7 @@ export async function* javaArchivesVersion(page: Page): AsyncGenerator<string> {
     const res = await route.fetch();
     const body = (await res.json()) as { repositories?: Record<string, unknown>[] };
     for (const r of body.repositories ?? []) {
-      r['grade'] = scannedImage(r['grade'] as Grade, 'S', {}, today(), 3);
+      r['grade'] = { ...scannedImage(r['grade'] as Grade, 'S', {}, today(), 3), javaArchives: true };
       r['evaluation'] = 'evaluated';
       r['findings'] = [];
       r['images'] = [
@@ -155,6 +156,37 @@ export async function* javaArchivesVersion(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="java-archives"]').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   yield '';
+  await page.locator('main .facts-grade button.grade').focus();
+  await expect(details(page).locator('[data-testid="grade-java-archives"]')).toBeVisible();
+  yield 'details';
+  await close(page);
+  await page.locator('main [data-testid="grade-card-button"]').first().click();
+  await expect(details(page).locator('[data-testid="grade-java-archives"]')).toBeVisible();
+  yield 'card-details';
+  await close(page);
+}
+
+/**
+ * The versions of an image whose first tag holds Java archives (Q-VULN-303): the package page's table, then the details of that tag's
+ * grade opened by a tap, with the mark.
+ */
+export async function* javaArchivesVersions(page: Page): AsyncGenerator<string> {
+  await routeToday(page);
+  await page.route('**/api/v1/packages/*/vulnerabilities**', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { versions?: { version: string; grade: Grade }[] };
+    for (const v of body.versions ?? []) {
+      v.grade = v.version === '1.4.0' ? { ...scannedImage(v.grade, 'S', {}, today(), 3), javaArchives: true } : scannedImage(v.grade, 'S', {}, today(), 3);
+    }
+    await route.fulfill({ response: res, body: JSON.stringify(body) });
+  });
+  await page.reload();
+  const grades = page.locator('main tbody button.grade');
+  await expect(grades.first()).toBeVisible();
+  await grades.nth(0).click();
+  await expect(details(page).locator('[data-testid="grade-java-archives"]')).toBeVisible();
+  yield 'details';
+  await close(page);
 }
 
 /**

@@ -573,6 +573,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
+       COALESCE(s.java_archives, false)::boolean AS java_archives,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
@@ -594,24 +595,25 @@ type VulnImageGradeScansParams struct {
 }
 
 type VulnImageGradeScansRow struct {
-	RepoID      int64
-	Name        string
-	Version     string
-	Digest      string
-	Platform    string
-	State       string
-	ScannedUs   int64
-	CreatedUs   int64
-	StartedUs   int64
-	ErrorCode   string
-	Judged      string
-	OsFamily    string
-	OsName      string
-	OsEosl      bool
-	DbDigest    string
-	DbBuiltUs   int64
-	ToolVersion string
-	Kind        string
+	RepoID       int64
+	Name         string
+	Version      string
+	Digest       string
+	Platform     string
+	State        string
+	ScannedUs    int64
+	CreatedUs    int64
+	StartedUs    int64
+	ErrorCode    string
+	Judged       string
+	OsFamily     string
+	OsName       string
+	OsEosl       bool
+	JavaArchives bool
+	DbDigest     string
+	DbBuiltUs    int64
+	ToolVersion  string
+	Kind         string
 }
 
 // The manifests the given (name, tag) pairs stand for in the repositories, with how far each is scanned, its OS and whether that OS is at
@@ -645,6 +647,7 @@ func (q *Queries) VulnImageGradeScans(ctx context.Context, arg VulnImageGradeSca
 			&i.OsFamily,
 			&i.OsName,
 			&i.OsEosl,
+			&i.JavaArchives,
 			&i.DbDigest,
 			&i.DbBuiltUs,
 			&i.ToolVersion,

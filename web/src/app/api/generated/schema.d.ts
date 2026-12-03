@@ -18640,6 +18640,8 @@ export interface components {
             fixable: number;
             /** @description An image whose OS is at its end of life; false for every other format. */
             eosl: boolean;
+            /** @description A manifest of the image holds Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the grade counts only what was read. Absent when none does, and for every other format. */
+            javaArchives?: boolean;
             /** @description An image's OS as the analyser names it (alpine 3.24.1), the different ones of several platforms joined with ", "; absent for every other format. */
             os?: string;
             /**

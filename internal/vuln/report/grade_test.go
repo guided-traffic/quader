@@ -101,6 +101,11 @@ func TestR_VULN_039_GradeOfAVersionInARepository(t *testing.T) {
 	if g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{Low: 2}}, two, nil); g.Grade != GradeA || g.EOSL || g.OS != "alpine 3.24.1, debian 12.8" {
 		t.Errorf("two platforms of other OSes = %+v", g)
 	}
+	// A platform that holds Java archives the analysis did not read marks the grade and does not change it (Q-VULN-303).
+	java := append([]ImageState{}, images[0], ImageState{Digest: "sha256:d", State: store.ImageScanScanned, ScannedAt: &recent, JavaArchives: true})
+	if g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{}}, java, nil); g.Grade != GradeS || !g.JavaArchives {
+		t.Errorf("a platform with Java archives = %+v", g)
+	}
 	synced := recent
 	p := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{open: Counts{Critical: 6, High: 1}, fixable: 4}, nil, &synced)
 	if p.Grade != GradeE || p.EOSL || p.OS != "" || p.CheckedAt != &synced || p.Open.Critical != 6 || p.Fixable != 4 {

@@ -7630,7 +7630,9 @@ Priority: **P1** · Covers: quader-only
   the rule and every count, then when, by what and against which data the grade was checked ([vulnerability-scanning.md](vulnerability-scanning.md)
   R-VULN-051): an image when it was scanned, by `vuln-scanner-trivy` with Trivy's version, the database then and today with their dates
   and when today's was fetched, and how current the scan is; a package the advisories of which time it was checked against and their
-  sources; N/A its sentence and a failed scan's code. Today's database is one read for every grade of a screen that names one
+  sources; N/A its sentence and a failed scan's code. An image whose layers hold Java archives says under the counts "Java archives not
+  analysed" ([vulnerability-scanning.md](vulnerability-scanning.md#q-vuln-303--an-image-that-holds-java-archives-says-that-they-were-not-analysed)
+  Q-VULN-303). Today's database is one read for every grade of a screen that names one
   (`VulnerabilityDatabaseStore`, [Q-UI-1536](#q-ui-1536--todays-database-is-read-once-for-every-grade-that-names-one-and-only-while-one-is-shown)).
   On a version's page the details end with the link to the tab of its findings
   ([Q-UI-1538](#q-ui-1538--the-version-pages-grade-opens-its-details-their-last-line-links-to-the-findings)); the card of the tab opens
