@@ -9292,9 +9292,9 @@ its pictures.
 - The states of the overlays that no walk opens are measured by the same function in a real browser without the stack (`make
   ui-states`, [Q-UI-1140](#q-ui-1140--the-states-of-the-overlays-are-measured-at-the-component-tier-in-the-unit-test-builders-browser-mode)):
   every dialog as it opens with long data, after a submit with invalid fields and with the shared error notice of a failure; the
-  confirm dialog's shapes; the token's secret shown once; tooltips at the window's right edge. A state fails on any finding of the
-  checks and of R-UI-215's one scroll per overlay, and a copy of a dialog whose button stands 8 px under its name must report
-  `off-line` there, one with a block that scrolls inside its scrolling body `inner-scroll`.
+  confirm dialog's shapes; the token's secret shown once; tooltips at the window's right edge; each in English and in German. A
+  state fails on any finding of the checks and of R-UI-215's one scroll per overlay, and a copy of a dialog whose button stands 8 px
+  under its name must report `off-line` there, one with a block that scrolls inside its scrolling body `inner-scroll`.
 
 Acceptance criteria:
 
@@ -28836,7 +28836,12 @@ version and downloads no browser.
 | (b) The builder's `browsers` | One line | Simplest | Text with hinting: a state could pass on the development machine and fail on the runner |
 
 **Choice:** (a). The provider is pinned exactly in `web/package.json`; `npm ls` shows one `playwright` (1.64.1, the renders'),
-deduplicated.
+deduplicated. Since 2026-12-03 a second runner file, [vitest.states.de.config.mts](../../web/vitest.states.de.config.mts), the
+target's configuration `de`, runs every state again in German: the German file read by Angular's own reader and loaded before the
+first spec (`loadTranslations`, [states-locale.ts](../../web/src/app/testing/states-locale.ts)), the locale `de`, the browser's
+`de-DE`. The builder inlines no translation (its option `localize` is fixed off), so the texts are loaded as `$localize` takes them at
+run time, the message the German build inlines. A German word breaks a line the English one fits, so a dialog could pass in English
+and break in German (H-1910, closed by it).
 
 **Applied in the spec:** R-UI-176. Code: [vitest.states.config.mts](../../web/vitest.states.config.mts).
 
@@ -35464,14 +35469,6 @@ seed's one issuance expires an hour after the seed and has no token row (the lis
 `adminLists` finds nothing to revoke and takes the list with the action offered; the question itself is the confirm dialog's plain
 shape, measured by `make ui-states`. What would close it: an issuance the seed keeps valid through the run whose token row exists, which
 adds a CI token to a principal's token list in the other pictures.
-
-### H-1910 · The dialog states are measured in English only
-
-Component: `make ui-states` ([web-ui.md](../developer/web-ui.md#dialog-states), Q-UI-1140). Subject: a German reader of a dialog. Live
-since the target. The target builds the source locale; a German word is longer and breaks a line where the English one fits, so a
-dialog can pass here and break in German. What keeps it seen: the render set's German pass renders the dialogs its walks open; a
-dialog no walk opens is not seen in German. What would close it: a second build of the target in the locale `de`, about the time of
-the first.
 
 ### H-1911 · No check measures a dialog state's colours
 

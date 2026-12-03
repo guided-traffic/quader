@@ -199,8 +199,9 @@ ui-layout-test: ## The layout checks of the renders on fixture pages in Chromium
 	cd web && npx playwright test -c e2e/playwright.layout.config.ts
 
 .PHONY: ui-states
-ui-states: ## Every dialog, its failure and its validation, the confirm shapes, the token's secret and tooltips at the edge, measured by the layout checks in headless Chromium at 390 and 1440 px: no stack, seconds (after web-ci and `npx playwright install chromium`; UI_STATES_PICTURES=1 writes .out/ui-states; docs/developer/web-ui.md#dialog-states)
+ui-states: ## Every dialog, its failure and its validation, the confirm shapes, the token's secret and tooltips at the edge, measured by the layout checks in headless Chromium at 390 and 1440 px, in English and in German: no stack, about 1.5 minutes (after web-ci and `npx playwright install chromium`; UI_STATES_PICTURES=1 writes .out/ui-states and .out/ui-states/de; docs/developer/web-ui.md#dialog-states)
 	cd web && npx ng run web:states --no-watch
+	cd web && npx ng run web:states:de --no-watch
 
 .PHONY: ui-renders
 ui-renders: ## Render every screen as every kind of user, light and dark, at 1440, 1024 and 390 px into .out/ui-renders (after web-ci; GREP=<regex> limits the screens; SHARD=i/n renders the i-th of n parts, as a leg of CI does; deploy/ui-dev/renders.sh)

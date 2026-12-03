@@ -742,20 +742,23 @@ stack, no backend: the Angular unit-test builder's browser mode (the target `sta
 runs the `*.states.spec.ts` in headless Chromium with the app's global stylesheet and fonts, and each state is opened through the
 real dialog service or the real component against the in-memory fakes of `api/testing`
 ([Q-UI-1140](../spec/api-and-ui.md#q-ui-1140--the-states-of-the-overlays-are-measured-at-the-component-tier-in-the-unit-test-builders-browser-mode),
-R-UI-176). A state fails when the function reports any finding; nothing is allowed by a list. The job `ui-layout-fixtures` ("UI
-layout checks (fixtures and dialog states)") runs it on every push after the checks' fixtures, without a stack, bounded at 10 minutes.
+R-UI-176). A state fails when the function reports any finding; nothing is allowed by a list. Every state is measured twice: in
+English, then in German (the target's configuration `de`), where a longer word breaks a line the English one fits. The job
+`ui-layout-fixtures` ("UI layout checks (fixtures and dialog states)") runs both on every push after the checks' fixtures, without a
+stack, bounded at 10 minutes.
 
 ```shell
 make web-ci && (cd web && npx playwright install chromium)   # once; the Chromium of the locked Playwright, the renders' own
-make ui-states                                                # every state at 390x844 and 1440x900, light: seconds
-UI_STATES_PICTURES=1 make ui-states                           # and pictures into .out/ui-states/<state>-<width>.png and <state>-dark-<width>.png
+make ui-states                                                # every state at 390x844 and 1440x900, light, in English, then in German
+UI_STATES_PICTURES=1 make ui-states                           # and pictures into .out/ui-states/<state>-<width>.png and <state>-dark-<width>.png, the German ones in de/
 (cd web && npx ng run web:states --no-watch --include src/app/features/limits/limits.states.spec.ts)   # one area
+(cd web && npx ng run web:states:de --no-watch)                                                      # German only
 ```
 
 | Part | Where |
 |---|---|
-| The runner's browser | [vitest.states.config.mts](../../web/vitest.states.config.mts): the provider `@vitest/browser-playwright` of the workspace's Vitest, the Chromium of the locked Playwright (no second browser), `--font-render-hinting=none` as the renders (`CHROMIUM_TEXT` of [paths.ts](../../web/e2e/renders/paths.ts)), the light scheme, English, UTC ([Q-UI-1141](../spec/api-and-ui.md#q-ui-1141--the-runners-browser-is-configured-in-a-runner-file-of-its-own-with-the-one-playwright-and-text-without-hinting)) |
-| The helper | [testing/states.ts](../../web/src/app/testing/states.ts): `expectState(name, open)` opens the state afresh in each window, hides the page behind an open dialog, measures, writes the picture with `UI_STATES_PICTURES=1`, in the light scheme and in the dark one; `openDialog` opens through `QuaderDialog` with the options of the dialog's call site; `openInPage` renders a component inside the shell's panel (`quader-root > main.content`); `serverFailure()` and `fieldRefusal()` are the two refusals a state shows, `failNext` and `failAlways` make a fake's method give them ([Q-UI-1142](../spec/api-and-ui.md#q-ui-1142--a-state-is-measured-in-two-windows-in-the-light-scheme-and-fails-on-any-finding), [Q-UI-1143](../spec/api-and-ui.md#q-ui-1143--a-dialogs-failure-is-shown-in-its-longest-shape-and-its-validation-by-the-refusal-a-person-meets)) |
+| The runner's browser | [vitest.states.config.mts](../../web/vitest.states.config.mts): the provider `@vitest/browser-playwright` of the workspace's Vitest, the Chromium of the locked Playwright (no second browser), `--font-render-hinting=none` as the renders (`CHROMIUM_TEXT` of [paths.ts](../../web/e2e/renders/paths.ts)), the light scheme, UTC, English; the German pass's [vitest.states.de.config.mts](../../web/vitest.states.de.config.mts) reads `messages.de.xlf` with Angular's own reader, and [states-locale.ts](../../web/src/app/testing/states-locale.ts) loads it before the first spec (`loadTranslations`, the locale `de`) ([Q-UI-1141](../spec/api-and-ui.md#q-ui-1141--the-runners-browser-is-configured-in-a-runner-file-of-its-own-with-the-one-playwright-and-text-without-hinting)) |
+| The helper | [testing/states.ts](../../web/src/app/testing/states.ts): `expectState(name, open)` opens the state afresh in each window, hides the page behind an open dialog, measures, writes the picture with `UI_STATES_PICTURES=1`, in the light scheme and in the dark one; `openDialog` opens through `QuaderDialog` with the options of the dialog's call site; `click` and `fill` take a button's or a field's English text and find its German words in the German pass; `openInPage` renders a component inside the shell's panel (`quader-root > main.content`); `serverFailure()` and `fieldRefusal()` are the two refusals a state shows, `failNext` and `failAlways` make a fake's method give them ([Q-UI-1142](../spec/api-and-ui.md#q-ui-1142--a-state-is-measured-in-two-windows-in-the-light-scheme-and-fails-on-any-finding), [Q-UI-1143](../spec/api-and-ui.md#q-ui-1143--a-dialogs-failure-is-shown-in-its-longest-shape-and-its-validation-by-the-refusal-a-person-meets)) |
 | The states | one `*.states.spec.ts` per area beside its code: `shared/` (the confirm shapes; conflict, diff and both session dialogs; tooltips; the error notice's seven failures, R-UI-216; a control that stays in place while its fold opens), `features/projects`, `users` (users, groups, service accounts), `tokens` (Rotate, the secret, Bastions, an issued CI token), `limits`, `upstream`, `settings` (signing), `repositories` (and Upload collection, `ansible-upload.states.spec.ts`), `permissions`, `vulnerabilities` (triage, malware, signatures), `packages` (a version's npm tags: a tag's tooltip with the longest package name, **+N more**) |
 | The proof | [testing/states.states.spec.ts](../../web/src/app/testing/states.states.spec.ts): a copy of a dialog whose Copy stands 8 px under its name must report `off-line` in this browser, and the same button on its line nothing |
 
@@ -766,13 +769,12 @@ and the server's text, R-UI-216). The open options are those of the
 dialog's call site, named in a comment. Look at each picture (`UI_STATES_PICTURES=1`) against the
 [checklist](ui-style-guide.md#checklist): a state passes the checks and can still be wrong to the eye.
 
-**What it does not do.** It is English only: a German dialog is seen in the render set's German pass. The page behind a dialog is
-hidden for the measurement. The checks of the overlays are `layoutFindings`' own, so they hold here as in the renders: an overlay
+**What it does not do.** The page behind a dialog is hidden for the measurement. The checks of the overlays are `layoutFindings`' own, so they hold here as in the renders: an overlay
 inside the window and its content inside the overlay (`overlay-out`), and from 1,024 px no region of a dialog that scrolls sideways
 (`sideways`; a table wider than its dialog had been found in these pictures before the check existed). Focus rings show where a
 state's dialog put the focus (the CDK's first tabbable element): what a keyboard user sees. Pictures are never written in the
-pipeline and never committed. The gaps are H-1910 and H-1911 of
-[api-and-ui.md](../spec/api-and-ui.md#h-1910--the-dialog-states-are-measured-in-english-only).
+pipeline and never committed. The gap is H-1911 of
+[api-and-ui.md](../spec/api-and-ui.md#h-1911--no-check-measures-a-dialog-states-colours).
 
 ## How the build reaches the binary
 

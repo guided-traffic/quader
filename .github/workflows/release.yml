@@ -668,8 +668,9 @@ jobs:
         run: make ui-layout-test
 
       # The dialogs, their failures and validations, the confirm shapes, the token's secret and tooltips at the window's edge, in
-      # the installed Chromium against the web workspace's fakes: no stack, about 20 s (Q-UI-1140, docs/developer/web-ui.md#dialog-states).
-      - name: Check the layout of every dialog state without the stack
+      # the installed Chromium against the web workspace's fakes, in English and in German: no stack, about 1.5 minutes
+      # (Q-UI-1140, docs/developer/web-ui.md#dialog-states).
+      - name: Check the layout of every dialog state in English and German without the stack
         timeout-minutes: 10
         run: make ui-states
 
@@ -690,6 +691,7 @@ jobs:
           path: |
             .out/test-ui-layout.xml
             .out/test-ui-states.xml
+            .out/test-ui-states-de.xml
           if-no-files-found: warn
           retention-days: 14
 

@@ -134,7 +134,13 @@
             "reporters": ["default", ["junit", { "outputFile": "../.out/test-ui-states.xml" }]],
             "buildTarget": "::development",
             "include": ["**/*.states.spec.ts"],
-            "setupFiles": ["src/test-setup.ts"]
+            "setupFiles": ["src/test-setup.ts", "src/app/testing/states-locale.ts"]
+          },
+          "configurations": {
+            "de": {
+              "runnerConfig": "vitest.states.de.config.mts",
+              "reporters": ["default", ["junit", { "outputFile": "../.out/test-ui-states-de.xml" }]]
+            }
           }
         }
       }

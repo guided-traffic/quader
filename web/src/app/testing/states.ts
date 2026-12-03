@@ -9,14 +9,40 @@ import { FakeSessionApi, provideFakeApis } from '../api/testing/fakes';
 import { SessionStore } from '../core/session-store';
 import { DialogOptions, DialogRef, QuaderDialog } from '../shared/ui/dialog';
 import { ApiError } from '../api/problem';
-import { RenderOptions, RenderedScreen, renderScreen, settle, typeInto } from './screen';
+import { RenderOptions, RenderedScreen, renderScreen, settle, type } from './screen';
 
 declare module 'vitest' {
   export interface ProvidedContext {
-    /** Where `UI_STATES_PICTURES=1` writes the pictures (vitest.states.config.ts); empty: no pictures. */
+    /** Where `UI_STATES_PICTURES=1` writes the pictures (vitest.states.config.mts); empty: no pictures. */
     picturesDir: string;
+    /** The language of the pass: English, or German (the target's configuration `de`, states-locale.ts). */
+    locale: 'en' | 'de';
+    /** The German pass's texts by message ID, as `loadTranslations` takes them; empty in English. */
+    translations: Record<string, string>;
+    /** The German words of each English text without a placeholder, without soft hyphens, spaces as shown; empty in English. */
+    words: Record<string, string[]>;
   }
 }
+
+/**
+ * The texts that stand for `label`, a text of the English source, in the pass's language: itself in English; in German the German
+ * words of every unit with that source, or of every source a pattern matches, or the label itself when no unit has it (a test's own
+ * markup). A state names its buttons and fields in English, and the German pass finds them by these.
+ */
+function shownAs(label: string | RegExp): readonly (string | RegExp)[] {
+  if (provided('locale') === 'en') return [label];
+  const words = provided('words');
+  if (typeof label === 'string') return words[label] ?? [label];
+  const found = Object.entries(words)
+    .filter(([source]) => label.test(source))
+    .flatMap(([, de]) => de.map((w) => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))));
+  return found.length > 0 ? found : [label];
+}
+
+/** A text as the page shows it, without soft hyphens (the German file's long words have them, Q-UI-1091). */
+const seen = (el: Element): string => (el.textContent ?? '').replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim();
+
+const matches = (t: string, label: string | RegExp): boolean => (typeof label === 'string' ? t === label : label.test(t));
 
 /**
  * The windows every state is measured in (docs/developer/web-ui.md#dialog-states): a phone's and a wide screen's. An overlay is
@@ -194,20 +220,23 @@ export async function stable(fixture?: ComponentFixture<unknown>): Promise<void>
   }
 }
 
-/** Clicks the button of `root` whose text is `label` (or matches it) and lets the state settle. */
+/** Clicks the button of `root` whose text is `label` (or matches it), in the pass's language, and lets the state settle. */
 export async function click(root: ParentNode, label: string | RegExp): Promise<void> {
-  const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) => {
-    const t = (b.textContent ?? '').replace(/\s+/g, ' ').trim();
-    return typeof label === 'string' ? t === label : label.test(t);
-  });
-  if (!found) throw new Error(`no button "${String(label)}"`);
+  const labels = shownAs(label);
+  const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) => labels.some((l) => matches(seen(b), l)));
+  if (!found) throw new Error(`no button "${String(label)}" (${labels.map(String).join(', ')})`);
   found.click();
   await stable();
 }
 
-/** Types `value` into the field of `root` labelled `label` (its label starts so) and lets the state settle. */
+/** Types `value` into the field of `root` labelled `label` (its label starts so), in the pass's language, and lets the state settle. */
 export async function fill(root: ParentNode, label: string, value: string): Promise<void> {
-  typeInto(root, label, value);
+  const labels = shownAs(label) as readonly string[];
+  const input = Array.from(root.querySelectorAll<HTMLLabelElement>('label')).find((l) => labels.some((w) => seen(l).startsWith(w)))?.control;
+  if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement)) {
+    throw new Error(`no field labelled "${label}" (${labels.join(', ')})`);
+  }
+  type(input, value);
   await stable();
 }
 
