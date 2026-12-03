@@ -342,6 +342,8 @@ func (s *Server) buildDeps() (engine.Deps, error) {
 	if s.o.Deps != nil {
 		s.o.Deps(&d)
 	}
+	// The status reports the handovers of the link client the engine reads with, a test's included (R-BAS-075).
+	s.reporting.handovers = d.Handover.Outcomes()
 	s.wireLink(&d)
 	s.wireCatalogue(client, c, st, kept)
 	return d, nil

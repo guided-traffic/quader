@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/budget"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
+	"github.com/guided-traffic/quader/internal/bastion/handover"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	bmetrics "github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
@@ -37,6 +38,8 @@ type reporting struct {
 	now         func() time.Time
 	// operation is the engine's account of the disable (R-BAS-133); nil reports none.
 	operation func() iface.Operation
+	// handovers is the engine's account of the handovers per connection (R-BAS-075); nil reports none.
+	handovers *handover.Outcomes
 }
 
 // report drains the usage and builds the state.
@@ -57,6 +60,8 @@ func (r *reporting) status() iface.ReplicaStatus {
 		sharing = r.sharing
 	}
 	st.SharedState = iface.SharedState{State: sharing(), Replicas: max(r.replicas, 1)}
+	// What the replica met reading each connection's handovers: the Bastions screen shows it per connection (R-BAS-075, H-1480).
+	st.Handovers = r.handovers.States()
 	m := r.m
 	// The cache: what the replica's view of its backend holds and may hold, and what of it is protected (the Bastion's own figure
 	// with the bucket backend, which every replica reports alike, the replica's own with a volume); hits, misses and evictions are

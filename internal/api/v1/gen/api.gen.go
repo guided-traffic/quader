@@ -442,6 +442,27 @@ func (e BastionFeedEntryKind) Valid() bool {
 	}
 }
 
+// Defines values for BastionHandoverFailureOutcome.
+const (
+	BastionHandoverFailureOutcomeContinued BastionHandoverFailureOutcome = "continued"
+	BastionHandoverFailureOutcomeFallback  BastionHandoverFailureOutcome = "fallback"
+	BastionHandoverFailureOutcomeRefused   BastionHandoverFailureOutcome = "refused"
+)
+
+// Valid indicates whether the value is a known member of the BastionHandoverFailureOutcome enum.
+func (e BastionHandoverFailureOutcome) Valid() bool {
+	switch e {
+	case BastionHandoverFailureOutcomeContinued:
+		return true
+	case BastionHandoverFailureOutcomeFallback:
+		return true
+	case BastionHandoverFailureOutcomeRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BastionHandshakeFormatRateLimitedStatus.
 const (
 	N429 BastionHandshakeFormatRateLimitedStatus = 429
@@ -11424,6 +11445,27 @@ type BastionFloodClass struct {
 	RequestsPerSecond int `json:"requestsPerSecond"`
 }
 
+// BastionHandoverFailure The last handover of the connection that did not end in a read (R-BAS-075): `fallback` failed before the first byte and the bytes came through the main installation, `continued` broke off after it and the fill continued from the main installation, `refused` brought bytes that are not the blob. `status` is the store's HTTP status where it answered with one other than `200`, null where it did not answer or its answer failed otherwise; `reason` is the replica's text, which names neither the link nor a key.
+type BastionHandoverFailure struct {
+	At      time.Time                     `json:"at"`
+	Outcome BastionHandoverFailureOutcome `json:"outcome"`
+	Reason  string                        `json:"reason"`
+	Status  *int                          `json:"status"`
+}
+
+// BastionHandoverFailureOutcome defines model for BastionHandoverFailure.Outcome.
+type BastionHandoverFailureOutcome string
+
+// BastionHandoverState What a replica met reading the handovers of one connection (R-BAS-075); at least one of `lastRead` and `failure`.
+type BastionHandoverState struct {
+	// Connection The connection's id (R-STOR-050), as `DownloadLinkConnection.name` names it.
+	Connection string                  `json:"connection"`
+	Failure    *BastionHandoverFailure `json:"failure"`
+
+	// LastRead The end of the last read from the store whose bytes were committed; null for none.
+	LastRead *time.Time `json:"lastRead"`
+}
+
 // BastionHandshake The answer of the handshake (R-BAS-010).
 type BastionHandshake struct {
 	// AnonymousReads Some repository this registration distributes has `public` artifacts and the default endpoint admits requests without a
@@ -11657,7 +11699,10 @@ type BastionReplicaStatus struct {
 		// Shared Whose cache `bytes`, `capacityBytes` and `protectedBytes` describe (Q-BAS-480): true for the Bastion's bucket, which every replica reports alike (take one value), false for the replica's own volume (add the replicas up).
 		Shared bool `json:"shared"`
 	} `json:"cache"`
-	Limited int64 `json:"limited"`
+
+	// Handovers The replica's direct reads from the object store since its start, one per connection a handover named, ordered by connection (R-BAS-075): the last read whose bytes were committed and the last handover that did not end so. Empty while it read none; present for a reader who holds `endpoints:read`, as the registration's switches are.
+	Handovers *[]BastionHandoverState `json:"handovers,omitempty"`
+	Limited   int64                   `json:"limited"`
 
 	// Operation What a replica applies of its registration's disable (R-BAS-133), the replica's own word: the way of the configuration it applies,
 	// null while it works, and the requests of its callers it still runs.

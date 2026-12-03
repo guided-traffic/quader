@@ -175,6 +175,13 @@ R-STOR-095. A speed figure does not stop a handover (Q-STOR-343). Every data key
 (R-STOR-096). A direct read that fails is replaced by a fetch through the main installation, which counts or charges again
 ([H-1342](#h-1342--a-handover-whose-direct-read-fails-is-counted-or-charged-again)).
 
+Back the other way, each replica's status reports per connection its last read and its last failed handover with the store's status and
+the reason (R-BAS-075, interface version 22), which the card shows. It is the Bastion's word like the rest of its state
+([H-2282](bastion.md#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)): a taken-over Bastion can make a connection read as
+working or failing, nothing more. The reason is the Bastion's error text, which names neither the link nor a key; it may name the store's
+host or address from a network error, which an administrator of the store knows. The main installation bounds it (16 connections, 512
+bytes a reason), shows it as text, and gives it to a holder of `endpoints:read` only.
+
 ## What this does not cover
 
 - [H-12](../spec/storage.md#h-12--presigned-download-urls-are-bearer-capabilities): a handed link is a bearer for its life, as a client's

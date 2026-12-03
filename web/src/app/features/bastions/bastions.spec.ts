@@ -22,7 +22,8 @@ import { DraftStore } from '../../shared/drafts';
 import { browserStorage, button, buttonByText, renderScreen, settle, sleep, storedText, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
 import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
 import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, sharing, tokenExpiry, tokenHealth } from './bastion-state';
-import { handoverLines } from './bastion-handover';
+import { handoverRows } from './bastion-handover';
+import { formatTime } from '../../shared/time-format';
 import { plainText } from '../../shared/value-list';
 import { inNetworks, unlistedContacts } from './egress';
 import { headWarnings } from './bastion-fold';
@@ -656,14 +657,97 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
     expect(reasons(root, 'partners')).toBeNull();
   });
 
-  it('R-BAS-071 on while every connection can be read: the switch alone in its row', async () => {
+  /** A replica's report with its direct reads per connection (R-BAS-075). */
+  const reported = (replica: string, handovers: NonNullable<Bastion['status'][number]['handovers']>): Bastion['status'][number] => ({
+    ...sharedReport(replica, 'shared'),
+    handovers,
+  });
+  /** Every line under the row, warning or not, without the glyph names of their icons. */
+  const allLines = (el: Element): string[] =>
+    [...el.querySelectorAll('[data-testid="bastion-handover-line"]')].map((p) => {
+      const copy = p.cloneNode(true) as Element;
+      copy.querySelectorAll('.material-icons').forEach((i) => i.remove());
+      return text(copy);
+    });
+  const kinds = (el: Element): (string | null)[] => [...el.querySelectorAll('[data-testid="bastion-handover-line"]')].map((p) => p.getAttribute('data-kind'));
+
+  it('R-BAS-075 each connection a Bastion can read says what its replicas read: working with the last read, failing with the store\'s answer, or not read yet (H-1480)', async () => {
+    const read = inDays(-1 / 24);
+    const failed = inDays(-1 / 1440);
+    const { root } = await renderScreen(BastionList, {
+      setup: (g) => {
+        (g(BastionsApi) as FakeBastionsApi).bastions = [
+          sampleBastion({
+            switches: handoverSwitches(true),
+            status: [
+              reported('quader-bastion-7d9c-x2k4q', [
+                { connection: 'default', lastRead: read, failure: null },
+                { connection: 'eu-backup', lastRead: inDays(-1), failure: { outcome: 'fallback', at: inDays(-2), status: 503, reason: 'the store answered 503' } },
+              ]),
+              // The newest failure of any replica wins over an older read of another.
+              reported('quader-bastion-7d9c-m8v2j', [
+                { connection: 'eu-backup', lastRead: null, failure: { outcome: 'fallback', at: failed, status: 403, reason: 'the store answered 403' } },
+              ]),
+            ],
+          }),
+        ];
+        (g(DownloadLinksApi) as FakeDownloadLinksApi).current = downloadLinkSettings({
+          connections: [linkConnection(), linkConnection({ name: 'eu-backup' }), linkConnection({ name: 'archive' })],
+        });
+      },
+    });
+    const why = reasons(root, 'partners')!;
+    expect(kinds(why)).toEqual(['working', 'failing', 'untried']);
+    expect(allLines(why)).toEqual([
+      `Files of default come from the object store. Last read at ${formatTime(read, { part: 'datetime' })}.`,
+      `Files of eu-backup came through the main installation on quader-bastion-7d9c-m8v2j at ${formatTime(failed, { part: 'datetime' })}: the store answered 403. Last read from the object store at ${formatTime(inDays(-1), { part: 'datetime' })}.`,
+      'Files of archive have not been read from the object store yet.',
+    ]);
+    // Only the failing line warns, and the link to the storage settings follows it.
+    expect(lines(why)).toHaveLength(1);
+    expect(why.querySelector<HTMLAnchorElement>('a')!.getAttribute('href')).toBe('/admin/settings/storage#details');
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-BAS-075 on while no replica read anything, every connection reads "not read yet", never as working, and no link is offered', async () => {
     const { root } = await renderScreen(BastionList, {
       setup: (g) => {
         (g(BastionsApi) as FakeBastionsApi).bastions = [sampleBastion({ switches: handoverSwitches(true) })];
       },
     });
     expect(toggle(root, 'partners')!.getAttribute('aria-checked')).toBe('true');
-    expect(reasons(root, 'partners')).toBeNull();
+    const why = reasons(root, 'partners')!;
+    expect(allLines(why)).toEqual(['Files of default have not been read from the object store yet.']);
+    expect(lines(why)).toEqual([]);
+    expect(why.querySelector('a')).toBeNull();
+  });
+
+  it('R-BAS-075 a read that broke off and bytes that were refused name their outcome, and a connection without a read says so', () => {
+    const at = inDays(-1 / 1440);
+    const rows = handoverRows(
+      [
+        reported('quader-bastion-0', [
+          { connection: 'default', lastRead: null, failure: { outcome: 'continued', at, status: null, reason: 'the read broke off after 131072 of 196608 bytes: unexpected EOF' } },
+          { connection: 'vault', lastRead: null, failure: { outcome: 'refused', at, status: null, reason: 'the bytes read are not the blob\'s digest' } },
+        ]),
+      ],
+      [linkConnection(), linkConnection({ name: 'vault' })],
+    );
+    const when = formatTime(at, { part: 'datetime' });
+    expect(rows.map((r) => [r.kind, r.warn, plainText(r.text)])).toEqual([
+      [
+        'failing',
+        true,
+        `A read of default from the object store broke off on quader-bastion-0 at ${when} and finished through the main installation: the read broke off after 131072 of 196608 bytes: unexpected EOF. No read from the object store yet.`,
+      ],
+      ['failing', true, `A read of vault from the object store was refused on quader-bastion-0 at ${when}: the bytes read are not the blob's digest. No read from the object store yet.`],
+    ]);
+    // A read after the failure is working again.
+    expect(
+      handoverRows([reported('quader-bastion-0', [{ connection: 'default', lastRead: inDays(0), failure: { outcome: 'fallback', at, status: 403, reason: 'the store answered 403' } }])], [linkConnection()]).map(
+        (r) => r.kind,
+      ),
+    ).toEqual(['working']);
   });
 
   it('R-BAS-071 an encrypted connection is judged by its handover reasons like a plain one: one a Bastion can read shows nothing, one it cannot names its reason and the link', async () => {
@@ -693,20 +777,26 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
 
   it('R-BAS-071 each reason of R-STOR-096 has its clause, and the reasons of one connection share its line', () => {
     expect(
-      handoverLines([
-        linkConnection({
-          name: 'default',
-          handoverUsable: false,
-          handoverReasons: [
-            { code: 'quader_host', detail: 'quader.example.com' },
-            { code: 'link_check_failed', detail: 'the link answered 403 with 0 bytes', check: { outcome: 'override_ignored', header: 'Content-Disposition', value: '', expectedValue: 'attachment' } },
-          ],
-        }),
-      ]).map((l) => plainText(l.text)),
+      handoverRows(
+        [],
+        [
+          linkConnection({
+            name: 'default',
+            handoverUsable: false,
+            handoverReasons: [
+              { code: 'quader_host', detail: 'quader.example.com' },
+              { code: 'link_check_failed', detail: 'the link answered 403 with 0 bytes', check: { outcome: 'override_ignored', header: 'Content-Disposition', value: '', expectedValue: 'attachment' } },
+            ],
+          }),
+        ],
+      ).map((l) => [l.kind, plainText(l.text)]),
     ).toEqual([
-      'Files of default still come through the main installation: its address lies under quader.example.com, an address of Quader; its object store did not answer a test link as expected (its answer carries no Content-Disposition instead of “attachment”).',
+      [
+        'unusable',
+        'Files of default still come through the main installation: its address lies under quader.example.com, an address of Quader; its object store did not answer a test link as expected (its answer carries no Content-Disposition instead of “attachment”).',
+      ],
     ]);
-    expect(handoverLines([linkConnection(), linkConnection({ name: 'b', handoverUsable: true })])).toEqual([]);
+    expect(handoverRows([], [linkConnection(), linkConnection({ name: 'b', handoverUsable: true })]).filter((r) => r.warn)).toEqual([]);
   });
 
   it('R-BAS-071 a change made in between is a 412 that stands under the row, and the switch keeps the state the server has', async () => {
@@ -755,22 +845,34 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-BAS-071 without settings:read the connections are not read and the card shows the state alone', async () => {
+  it('R-BAS-071 without settings:read the connections are not read: the card names what the replicas reported, or that nothing was read yet', async () => {
     let count = { reads: 0 };
+    const failed = inDays(-1 / 1440);
     const { root } = await renderScreen(BastionList, {
       capabilities: ['endpoints:read', 'endpoints:write'],
       setup: (g) => {
-        (g(BastionsApi) as FakeBastionsApi).bastions = [sampleBastion({ switches: handoverSwitches(true) })];
+        (g(BastionsApi) as FakeBastionsApi).bastions = [
+          sampleBastion({ switches: handoverSwitches(true) }),
+          sampleBastion({
+            id: 'b-2',
+            name: 'standby',
+            switches: handoverSwitches(true),
+            status: [reported('quader-bastion-0', [{ connection: 'default', lastRead: null, failure: { outcome: 'fallback', at: failed, status: null, reason: 'the store could not be reached' } }])],
+          }),
+        ];
         mixed(g(DownloadLinksApi) as FakeDownloadLinksApi);
         count = counted(g(DownloadLinksApi) as FakeDownloadLinksApi);
       },
     });
     expect(toggle(root, 'partners')!.getAttribute('aria-checked')).toBe('true');
-    expect(reasons(root, 'partners')).toBeNull();
+    expect(allLines(reasons(root, 'partners')!)).toEqual(['No replica of this Bastion has read a file from the object store yet.']);
+    expect(allLines(reasons(root, 'standby')!)).toEqual([
+      `Files of default came through the main installation on quader-bastion-0 at ${formatTime(failed, { part: 'datetime' })}: the store could not be reached. No read from the object store yet.`,
+    ]);
     expect(count.reads).toBe(0);
   });
 
-  it('R-BAS-071 connections that cannot be read leave the switch alone in its row', async () => {
+  it('R-BAS-071 connections that cannot be read leave the switch with the replicas\' word alone in its row', async () => {
     const { root } = await renderScreen(BastionList, {
       setup: (g) => {
         (g(BastionsApi) as FakeBastionsApi).bastions = [sampleBastion({ switches: handoverSwitches(true) })];
@@ -778,7 +880,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
       },
     });
     expect(toggle(root, 'partners')!.getAttribute('aria-checked')).toBe('true');
-    expect(reasons(root, 'partners')).toBeNull();
+    expect(allLines(reasons(root, 'partners')!)).toEqual(['No replica of this Bastion has read a file from the object store yet.']);
     expect(root.querySelector('quader-error-notice')).toBeNull();
   });
 });
@@ -1662,6 +1764,20 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     expect(kinds(sampleBastion({ state: 'disableUnconfirmed', disabled: { mode: 'soft', at: inDays(-1) }, contacts: [], tokens: [] }))).toEqual([]);
     expect(kinds(sampleBastion({ switches: { handover: false, gui: true, docs: false, hideRepositories: false }, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: inDays(0), builtAt: null } }))).toEqual(['catalogue']);
     expect(kinds(sampleBastion({ switches: handoverSwitches(true) }), [linkConnection({ name: 'archive', handoverUsable: false, handoverReasons: [{ code: 'not_https', detail: null }] })])).toEqual(['handover']);
+    // A connection whose last handover at a replica failed warns too (H-1480); one read or not tried yet does not.
+    const handover = (failure: boolean): Bastion =>
+      sampleBastion({
+        switches: handoverSwitches(true),
+        status: [
+          {
+            ...sharedReport('quader-bastion-7d9c-x2k4q', 'shared'),
+            handovers: [{ connection: 'default', lastRead: failure ? null : inDays(0), failure: failure ? { outcome: 'fallback', at: inDays(0), status: 403, reason: 'the store answered 403' } : null }],
+          },
+        ],
+      });
+    expect(kinds(handover(true), [linkConnection()])).toEqual(['handover']);
+    expect(kinds(handover(false), [linkConnection()])).toEqual([]);
+    expect(kinds(sampleBastion({ switches: handoverSwitches(true) }), [linkConnection()])).toEqual([]);
     expect(kinds(sampleBastion({ contacts: [sampleBastionContact({ edgeLimit: 'rps=10' })] }))).toEqual(['edge']);
     expect(kinds(sampleBastion({ egress: [] }))).toEqual(['egress-unlisted']);
     expect(kinds(sampleBastion({ egress: [], contacts: [sampleBastionContact({ clientAddress: null })] }))).toEqual(['egress-empty']);

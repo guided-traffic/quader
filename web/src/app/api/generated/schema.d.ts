@@ -15888,6 +15888,28 @@ export interface components {
                 reason: string;
             }[];
             operation: components["schemas"]["BastionOperation"];
+            /** @description The replica's direct reads from the object store since its start, one per connection a handover named, ordered by connection (R-BAS-075): the last read whose bytes were committed and the last handover that did not end so. Empty while it read none; present for a reader who holds `endpoints:read`, as the registration's switches are. */
+            handovers?: components["schemas"]["BastionHandoverState"][];
+        };
+        /** @description What a replica met reading the handovers of one connection (R-BAS-075); at least one of `lastRead` and `failure`. */
+        BastionHandoverState: {
+            /** @description The connection's id (R-STOR-050), as `DownloadLinkConnection.name` names it. */
+            connection: string;
+            /**
+             * Format: date-time
+             * @description The end of the last read from the store whose bytes were committed; null for none.
+             */
+            lastRead: string | null;
+            failure: components["schemas"]["BastionHandoverFailure"] | null;
+        };
+        /** @description The last handover of the connection that did not end in a read (R-BAS-075): `fallback` failed before the first byte and the bytes came through the main installation, `continued` broke off after it and the fill continued from the main installation, `refused` brought bytes that are not the blob. `status` is the store's HTTP status where it answered with one other than `200`, null where it did not answer or its answer failed otherwise; `reason` is the replica's text, which names neither the link nor a key. */
+        BastionHandoverFailure: {
+            /** @enum {string} */
+            outcome: "fallback" | "continued" | "refused";
+            /** Format: date-time */
+            at: string;
+            status: number | null;
+            reason: string;
         };
         /**
          * @description What a replica applies of its registration's disable (R-BAS-133), the replica's own word: the way of the configuration it applies,

@@ -62,6 +62,16 @@ type Client struct {
 	refused []string
 	// keys counts the data keys held by reads that have not ended, for the tests of R-BAS-076.
 	keys atomic.Int64
+	// outcomes is the account of the handovers per connection the replica reports (R-BAS-075).
+	outcomes *Outcomes
+}
+
+// Outcomes is the account of the handovers per connection that the engine keeps and the replica's status reports; nil for no client.
+func (c *Client) Outcomes() *Outcomes {
+	if c == nil {
+		return nil
+	}
+	return c.outcomes
 }
 
 // New builds the link client. A CA file that does not load is an error; no connection is tried.
@@ -93,7 +103,7 @@ func New(o Options) (*Client, error) {
 	// wherever the store or a party in between says.
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	hc.Jar = nil
-	c := &Client{o: o, http: hc}
+	c := &Client{o: o, http: hc, outcomes: NewOutcomes(time.Now)}
 	for _, h := range o.RefusedHosts {
 		if k := hostKey(h); k != "" {
 			c.refused = append(c.refused, k)
@@ -128,6 +138,8 @@ type Error struct {
 	Cause Cause
 	// Digest is set when the bytes were read whole and are not the handed digest: the copy is not the blob (R-BAS-075).
 	Digest bool
+	// Status is the store's HTTP status where it answered with one other than 200, zero otherwise.
+	Status int
 	msg    string
 	err    error
 }
@@ -266,13 +278,17 @@ func (c *Client) open(ctx context.Context, link *url.URL, h iface.Handover, key 
 
 // checkAnswer is what holds before the first byte: status 200 and a Content-Length equal to the stored size.
 func checkAnswer(resp *http.Response, stored int64) error {
+	answered := func(e *Error) *Error {
+		e.Status = resp.StatusCode
+		return e
+	}
 	switch s := resp.StatusCode; {
 	case s >= 300 && s < 400:
-		return failure(CauseOther, fmt.Sprintf("the store redirected (status %d), which the link client does not follow", s), nil)
+		return answered(failure(CauseOther, fmt.Sprintf("the store redirected (status %d), which the link client does not follow", s), nil))
 	case s == http.StatusForbidden || s >= 500:
-		return failure(CauseStore, fmt.Sprintf("the store answered %d", s), nil)
+		return answered(failure(CauseStore, fmt.Sprintf("the store answered %d", s), nil))
 	case s != http.StatusOK:
-		return failure(CauseOther, fmt.Sprintf("the store answered %d", s), nil)
+		return answered(failure(CauseOther, fmt.Sprintf("the store answered %d", s), nil))
 	case resp.ContentLength != stored:
 		return failure(CauseStore, fmt.Sprintf("the store answered %d bytes, not the stored size %d", resp.ContentLength, stored), nil)
 	}

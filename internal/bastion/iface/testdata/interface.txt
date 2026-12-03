@@ -1,4 +1,4 @@
-interface version 21
+interface version 22
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -72,7 +72,10 @@ const FeedSettings FeedKind = "settings"
 const FeedToken FeedKind = "token"
 const FilesPrefix = "/files/"
 const ForHeadValue = "true"
+const HandoverContinued HandoverOutcome = "continued"
+const HandoverFallback HandoverOutcome = "fallback"
 const HandoverKeyBytes = 32
+const HandoverRefused HandoverOutcome = "refused"
 const HeaderAuthorization = "Quader-Bastion-Authorization"
 const HeaderCatalogueKept = "Quader-Bastion-Catalogue-Kept"
 const HeaderClass = "Quader-Bastion-Class"
@@ -100,10 +103,13 @@ const MaxCataloguePathBytes = 4096
 const MaxCatalogueSegmentBytes = 512
 const MaxDeployments = 1000
 const MaxHandoverBytes = 8 << 10
+const MaxHandoverConnectionBytes = 128
+const MaxHandoverReasonBytes = 512
 const MaxPackageBytes = 512
 const MaxRegistryTokenBytes = 4096
 const MaxRuleIDBytes = 64
 const MaxStatusBlocks = 100
+const MaxStatusHandovers = 16
 const MaxSubjectRules = 11
 const MaxUsageRows = 10_000
 const MediaType = "application/json"
@@ -207,6 +213,7 @@ func FigureNames() []string
 func ForHead(h http.Header) bool
 func HandoverFrom(hdr http.Header) (h Handover, ok bool, err error)
 func HandoverOfferFrom(h http.Header) (offer HandoverOffer, ok bool, err error)
+func HandoverOutcomes() []HandoverOutcome
 func Marshal(v any) ([]byte, error)
 func MostGenerous(table map[string]Figures, rules []string) (Figures, bool)
 func NewHandoverKey(b []byte) (HandoverKey, error)
@@ -417,9 +424,19 @@ type HandoverCheck: field ETag string
 type HandoverCheck: field Now time.Time
 type HandoverCheck: field Offer HandoverOffer
 type HandoverCheck: field RefusedHosts []string
+type HandoverFailure struct
+type HandoverFailure: field At time.Time `json:"at"`
+type HandoverFailure: field Outcome HandoverOutcome `json:"outcome"`
+type HandoverFailure: field Reason string `json:"reason"`
+type HandoverFailure: field Status *int `json:"status"`
 type HandoverKey struct
 type HandoverOffer struct
 type HandoverOffer: field MaxSize int64
+type HandoverOutcome string
+type HandoverState struct
+type HandoverState: field Connection string `json:"connection"`
+type HandoverState: field Failure *HandoverFailure `json:"failure"`
+type HandoverState: field LastRead *time.Time `json:"lastRead"`
 type Handshake struct
 type Handshake: field AnonymousReads bool `json:"anonymousReads"`
 type Handshake: field Bastion HandshakeBastion `json:"bastion"`
@@ -494,6 +511,7 @@ type ReplicaStatus: field At time.Time `json:"at"`
 type ReplicaStatus: field Blocked int64 `json:"blocked"`
 type ReplicaStatus: field Blocks []StatusBlock `json:"blocks"`
 type ReplicaStatus: field Cache CacheStatus `json:"cache"`
+type ReplicaStatus: field Handovers []HandoverState `json:"handovers"`
 type ReplicaStatus: field Limited int64 `json:"limited"`
 type ReplicaStatus: field Operation Operation `json:"operation"`
 type ReplicaStatus: field Replica string `json:"replica"`

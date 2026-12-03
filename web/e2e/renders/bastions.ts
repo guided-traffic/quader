@@ -106,7 +106,7 @@ function token(id: string, description: string, hint: string, createdDays: numbe
  * The sections Replicas and Tokens (Q-UI-1622, Q-UI-1623): `dmz-frankfurt-edge` runs two versions and has a token expiring in 20 days,
  * `partners` one in 21, so their sections warn and open by themselves; `dmz-munich` is healthy, every section closed and one line.
  */
-function registrations(frankfurtOn: boolean): { items: Json[] } {
+function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): { items: Json[] } {
   return {
     items: [
       {
@@ -131,9 +131,8 @@ function registrations(frankfurtOn: boolean): { items: Json[] } {
           throughput: { bytesPerSecond: 150_000_000, anonymousShare: 0.25, bytesPerHour: { anonymous: 50_000_000_000, signedIn: null, catalogue: null } },
         }),
         status: [
-          report('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-x2k4q', [
-            { address: '203.0.113.9/32', until: at(0.01), reason: 'refusals' },
-          ]),
+          // What this replica met reading the handovers per connection (R-BAS-075): the walk of the reads gives some.
+          report('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-x2k4q', [{ address: '203.0.113.9/32', until: at(0.01), reason: 'refusals' }], { handovers }),
           report('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-m8v2j', [
             { address: '203.0.113.9/32', until: at(0.01), reason: 'refusals' },
             { address: '2001:db8:4::/64', until: at(0.02), reason: 'failed_auth' },
@@ -914,11 +913,13 @@ export async function* bastionLimitsPage(page: Page): AsyncGenerator<string> {
 }
 
 /** The registrations and the connections' states as the walk wants them, then the page loaded again. */
-async function answer(page: Page, frankfurtOn: boolean, connections: readonly Json[]): Promise<void> {
+async function answer(page: Page, frankfurtOn: boolean, connections: readonly Json[], handovers: readonly Json[] = []): Promise<void> {
   const list = '**/api/v1/bastions';
   const settings = '**/api/v1/download-links/settings';
   await page.unroute(list);
-  await page.route(list, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(registrations(frankfurtOn)) }));
+  await page.route(list, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(registrations(frankfurtOn, handovers)) }),
+  );
   await page.unroute(projectsUrl);
   await answerProjects(page);
   await page.unroute(settings);
@@ -979,6 +980,39 @@ export async function* bastionsRead(page: Page): AsyncGenerator<string> {
   await expect(details).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'details';
+  await clearFolds(page);
+  await page.unroute('**/api/v1/bastions');
+  await page.unroute('**/api/v1/download-links/settings');
+  await page.unroute(projectsUrl);
+}
+
+/**
+ * Three connections a Bastion can read (R-BAS-075, H-1480): `default` read two minutes ago, `eu-backup-frankfurt` whose last handover a
+ * replica of `dmz-frankfurt-edge` fell back from at a 403 of the store three minutes ago after a read the day before, and `archive`, which
+ * no replica read yet.
+ */
+const readsConnections = [
+  ...readable,
+  connection('eu-backup-frankfurt', 'https://s3.backup.eu-central-2.example.net'),
+  connection('archive', 'https://objects.archive.internal.example.com', { encrypted: true, usable: false, reasons: [{ code: 'encrypted', detail: null }] }),
+];
+const readsReported = [
+  { connection: 'default', lastRead: at(-2 / 1440), failure: null },
+  { connection: 'eu-backup-frankfurt', lastRead: at(-1), failure: { outcome: 'fallback', at: at(-3 / 1440), status: 403, reason: 'the store answered 403' } },
+];
+
+/**
+ * **Admin area › Bastions**, what a Bastion's replicas read from the object store (R-BAS-075, H-1480): `dmz-frankfurt-edge` with its
+ * direct reads on and a line per connection, working with the time of its last read, failing with the store's 403, the replica and the
+ * time, and not read yet; its folded head names the failure. In German too.
+ */
+export async function* bastionsReads(page: Page): AsyncGenerator<string> {
+  await clearFolds(page);
+  await answer(page, true, readsConnections, readsReported);
+  const reads = page.locator('main quader-bastion-card').first().locator('[data-testid="bastion-handover-reasons"]');
+  await expect(reads.locator('[data-testid="bastion-handover-line"][data-kind="failing"]')).toBeVisible();
+  await reads.scrollIntoViewIfNeeded();
+  yield '';
   await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute('**/api/v1/download-links/settings');

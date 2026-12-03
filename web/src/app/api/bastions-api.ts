@@ -22,6 +22,8 @@ export type BastionTokenSummary = Schema<'BastionTokenSummary'>;
 /** What applying a preset to a Bastion's limits writes (R-LIM-046), as the server applies it. */
 export type BastionPreset = Schema<'BastionPreset'>;
 export type BastionContact = Schema<'BastionContact'>;
+/** A replica's last handover of one connection that did not end in a read (R-BAS-075): outcome, time, the store's status, reason. */
+export type BastionHandoverFailure = Schema<'BastionHandoverFailure'>;
 /** The way a Bastion is disabled (R-BAS-133): soft lets what runs finish, hard cuts it. */
 export type BastionDisableMode = Schema<'BastionDisable'>['mode'];
 export type NewBastion = Schema<'NewBastion'>;

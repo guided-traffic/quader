@@ -15317,7 +15317,7 @@ paths:
         last contact at most once a minute, with the edge figure (`Quader-Bastion-Edge-Limit`) and whether its catalogue is kept
         (`Quader-Bastion-Catalogue-Kept`) when the replica reports them; a malformed value of either answers `400
         malformed_request`. Not part of the management API's v1 promise but of the interface version (R-ARCH-025, R-BAS-009).
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -15369,7 +15369,7 @@ paths:
         with the status the caller would receive; it asks and answers no package (R-BAS-083). It writes no `authz.denied`
         events. A repository name without a project (`npm-all` instead of `web/npm-all`) answers `400 malformed_request`, like
         a body that does not read; another interface version answers `400 bastion_interface_mismatch`.
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -15419,7 +15419,7 @@ paths:
         `cursor` of an earlier answer or a synthetic `t:<RFC 3339>`; the answer holds every entry newer than the cursor and the
         entries within `bastions.feed.lookback` behind it, which the Bastion skips by ID. `reset: true` tells the Bastion to
         drop every answer.
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -15476,7 +15476,7 @@ paths:
         never counted twice. The body is at most `bastions.downloads.max_batch` × 10 KiB for the events, 640 bytes for each of
         10,000 usage rows and 256 KiB for the rest, about 16 MiB with the defaults; a larger body answers `413` before it is
         decoded.
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -15522,7 +15522,7 @@ paths:
         `reset: true` tells the Bastion to read the list again from 0. While the registration's switch `gui` is off the answer is
         `404 not_found`. The list is what the builder kept at its last run (R-BAS-104, R-BAS-105); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -15576,7 +15576,7 @@ paths:
         `400 malformed_request`; while the
         registration's switch `gui` is off, for a documentation path while `docs` is off, and for a path the builder's last run did
         not keep (R-BAS-104), the answer is `404 not_found`.
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -15632,7 +15632,7 @@ paths:
         twice or more paths than the bound answer `400 malformed_request`; while the registration's switch `gui` is off the
         answer is `404 not_found`; a document the catalogue does not hold, and a documentation path while `docs` is off, is a
         frame with `missing: true`; the catalogue holds what the builder kept at its last run (R-BAS-104).
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -15691,7 +15691,7 @@ paths:
         repository with its format, class and whether its wiki is public. While the registration's switch `gui` is off the
         answer is `404 not_found`. The set is the one of the builder's last run (R-BAS-104); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 21
+      x-quader-bastion-interface: 22
       x-quader-permission:
         bastion: true
       parameters:
@@ -33724,6 +33724,54 @@ components:
               reason: {type: string}
         operation:
           $ref: "#/components/schemas/BastionOperation"
+        handovers:
+          type: array
+          maxItems: 16
+          description: >-
+            The replica's direct reads from the object store since its start, one per connection a handover named, ordered by connection
+            (R-BAS-075): the last read whose bytes were committed and the last handover that did not end so. Empty while it read none;
+            present for a reader who holds `endpoints:read`, as the registration's switches are.
+          items:
+            $ref: "#/components/schemas/BastionHandoverState"
+    BastionHandoverState:
+      type: object
+      additionalProperties: false
+      description: What a replica met reading the handovers of one connection (R-BAS-075); at least one of `lastRead` and `failure`.
+      required: [connection, lastRead, failure]
+      properties:
+        connection:
+          type: string
+          description: The connection's id (R-STOR-050), as `DownloadLinkConnection.name` names it.
+        lastRead:
+          type: [string, "null"]
+          format: date-time
+          description: The end of the last read from the store whose bytes were committed; null for none.
+        failure:
+          oneOf:
+            - $ref: "#/components/schemas/BastionHandoverFailure"
+            - type: "null"
+    BastionHandoverFailure:
+      type: object
+      additionalProperties: false
+      description: >-
+        The last handover of the connection that did not end in a read (R-BAS-075): `fallback` failed before the first byte and the
+        bytes came through the main installation, `continued` broke off after it and the fill continued from the main installation,
+        `refused` brought bytes that are not the blob. `status` is the store's HTTP status where it answered with one other than `200`,
+        null where it did not answer or its answer failed otherwise; `reason` is the replica's text, which names neither the link nor a
+        key.
+      required: [outcome, at, status, reason]
+      properties:
+        outcome:
+          type: string
+          enum: [fallback, continued, refused]
+        at: {type: string, format: date-time}
+        status:
+          type: [integer, "null"]
+          minimum: 100
+          maximum: 599
+        reason:
+          type: string
+          maxLength: 512
     BastionOperation:
       type: object
       additionalProperties: false

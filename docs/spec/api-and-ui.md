@@ -11138,7 +11138,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   (endpoints.default.auth.anonymous).", "Not built: https://packages.example.com is not in config.server.additional_base_urls of the Helm
   configuration." with the base URL of the newest contact, "Not built: the Bastion reported no base URL."), under the pair of rows of
   the web interface, so the two switches stand together; under the row of the direct reads one line per connection whose files still come through the main installation, with the link
-  to the storage settings; at the head of **Limits** the edge ("The ingress refuses more than 60 requests a second per address, below this
+  to the storage settings (*since 2026-12-03* one per connection with what the replicas read, a failure as a warning, [bastion.md](bastion.md)
+  R-BAS-071, H-1480); at the head of **Limits** the edge ("The ingress refuses more than 60 requests a second per address, below this
   Bastion's flood figures.") and R-UI-243's.
 - **Who sees what** (R-UI-067): a holder of `limits:write` changes the limits, the mode and the throughput; a holder of `endpoints:write`
   the switches and the egress addresses (Q-BAS-325); a reader sees the same rows with each control's value in words, **On** or **Off**,

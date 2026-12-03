@@ -113,23 +113,24 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 	if h == nil {
 		// A value the interface refuses comes from this main installation's way of handing over, not from one blob: it would
 		// be refused at the next miss again (Q-BAS-293).
-		e.fallback(q, resp.HandoverErr, true)
+		// It names no connection, so the replica's account of the connections holds nothing of it (H-1480).
+		e.fallback(q, "", resp.HandoverErr, true)
 		return
 	}
 	defer h.DataKey.Destroy()
 	if refused, err := e.checkHandover(q, resp, *h); err != nil {
-		e.fallback(q, err, refused)
+		e.fallback(q, h.Connection, err, refused)
 		return
 	}
 	e.putURL(q, sent, true, nil)
 	fill, err := e.d.Cache.NewFill(cache.EntryArtifact, h.Size)
 	if err != nil {
-		e.fallback(q, errors.New("the cache cannot start a fill"), false)
+		e.fallback(q, h.Connection, errors.New("the cache cannot start a fill"), false)
 		return
 	}
 	if e.d.Cache.SpoolRoom() < h.Size {
 		fill.Abort()
-		e.fallback(q, errors.New("the spool of fills cannot take the blob now"), false)
+		e.fallback(q, h.Connection, errors.New("the spool of fills cannot take the blob now"), false)
 		return
 	}
 	end, _ := q.hold.take()
@@ -144,7 +145,7 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 		if he != nil && he.Digest {
 			e.markNoOffer(q.cacheKey)
 		}
-		e.fallback(q, err, cool)
+		e.fallback(q, h.Connection, err, cool)
 		return
 	}
 	r := e.newFillRun(q, resp, fill, h.SHA256, h.Size, sent, cache.EntryArtifact)
@@ -156,7 +157,10 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 		body = paced
 		r.pacing.set(paced)
 	}
-	r.direct = &directFill{body: body, cancel: readCancel, key: q.cacheKey, cont: e.continuation(q.hold.ctx, q), m: e.d.Metrics}
+	r.direct = &directFill{
+		body: body, cancel: readCancel, key: q.cacheKey, cont: e.continuation(q.hold.ctx, q), m: e.d.Metrics,
+		connection: h.Connection, outcomes: e.d.Handover.Outcomes(),
+	}
 	q.handoverOutcome = r.direct.logged
 	e.runFill(q, r, body, func() { readCancel(); end() })
 }
@@ -183,9 +187,11 @@ func (e *engine) checkHandover(q *rq, resp *mainclient.Response, h iface.Handove
 
 // fallback replaces a handover that failed before its first byte by the forward without the offer (R-BAS-075): the
 // caller sees a delay, and the main installation counts and charges the second answer too (H-1342). cool starts the
-// cooldown. The forward is the miss's: the guard counted it once already.
-func (e *engine) fallback(q *rq, cause error, cool bool) {
+// cooldown. The forward is the miss's: the guard counted it once already. The connection's account records it with its cause
+// (R-BAS-075), none for a value that names no connection.
+func (e *engine) fallback(q *rq, connection string, cause error, cool bool) {
 	e.d.Metrics.Handovers.WithLabelValues(metrics.HandoverFallback).Inc()
+	e.d.Handover.Outcomes().Failed(connection, iface.HandoverFallback, cause)
 	q.handoverOutcome = func() string { return metrics.HandoverFallback }
 	if cool {
 		e.startCooldown()
@@ -249,6 +255,9 @@ type directFill struct {
 	key    string
 	cont   func(from int64, etag string, size int64) (*mainclient.Response, error)
 	m      *metrics.Metrics
+	// connection is the handover's connection, whose account in outcomes records the outcome (R-BAS-075).
+	connection string
+	outcomes   *handover.Outcomes
 	// turned is set once the fill reads from the main installation; the stall bound then ends the fill's request.
 	turned atomic.Bool
 
@@ -256,8 +265,9 @@ type directFill struct {
 	outcome string
 }
 
-// finish records the handover's outcome once and counts it (Q-BAS-290): the first call wins.
-func (d *directFill) finish(outcome string) {
+// finish records the handover's outcome once, counts it (Q-BAS-290) and enters it in the connection's account with its cause: the
+// first call wins.
+func (d *directFill) finish(outcome string, cause error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.outcome != "" {
@@ -265,6 +275,11 @@ func (d *directFill) finish(outcome string) {
 	}
 	d.outcome = outcome
 	d.m.Handovers.WithLabelValues(outcome).Inc()
+	if outcome == metrics.HandoverRead {
+		d.outcomes.Read(d.connection)
+		return
+	}
+	d.outcomes.Failed(d.connection, iface.HandoverOutcome(outcome), cause)
 }
 
 // logged is the request log's bastion_handover: the outcome, or reading while the read runs.
@@ -290,15 +305,15 @@ func (r *fillRun) turnToMain(err error, spooled int64) (io.ReadCloser, bool) {
 	if errors.Is(err, handover.ErrDigest) {
 		r.e.log.Warn("a handed blob is not its digest; its key sends no offer for the revalidation period", "sha256", r.sha)
 		r.e.markNoOffer(d.key)
-		d.finish(metrics.HandoverRefused)
+		d.finish(metrics.HandoverRefused, err)
 		return nil, false
 	}
 	if spooled <= 0 || spooled >= r.size {
-		d.finish(metrics.HandoverRefused)
+		d.finish(metrics.HandoverRefused, err)
 		return nil, false
 	}
 	d.turned.Store(true)
-	d.finish(metrics.HandoverContinued)
+	d.finish(metrics.HandoverContinued, fmt.Errorf("the read broke off after %d of %d bytes: %w", spooled, r.size, err))
 	r.e.log.Info("a direct read broke off; the fill continues from the main installation", "sha256", r.sha, "from", spooled, "error", err.Error())
 	resp, cerr := d.cont(spooled, r.etag, r.size)
 	if cerr != nil {
@@ -335,9 +350,9 @@ func (r *fillRun) committed(ok bool) {
 		return
 	}
 	if ok {
-		d.finish(metrics.HandoverRead)
+		d.finish(metrics.HandoverRead, nil)
 		return
 	}
 	r.e.markNoOffer(d.key)
-	d.finish(metrics.HandoverRefused)
+	d.finish(metrics.HandoverRefused, errors.New("the bytes read are not the blob's digest"))
 }

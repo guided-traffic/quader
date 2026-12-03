@@ -88,6 +88,7 @@ import {
   bastionStates,
   bastionsHandover,
   bastionsRead,
+  bastionsReads,
   forbiddenLink,
   seededBastion,
 } from './bastions';
@@ -4301,6 +4302,9 @@ export const screens: readonly Screen[] = [
   // The direct reads from the object store on a registration's card (R-BAS-071), answered in the browser (bastions.ts).
   { id: 'admin-bastions', path: '/ui/admin/bastions', kinds: admins, walk: bastionsHandover, tables: 'quader-bastion-card quader-data-table' },
   { id: 'admin-bastions-read', path: '/ui/admin/bastions', kinds: ['auditor'], walk: bastionsRead, tables: 'quader-bastion-card quader-data-table' },
+  // What a Bastion's replicas read from the object store per connection: working, failing with the store's code, not read yet (R-BAS-075,
+  // H-1480); in German too.
+  { id: 'admin-bastions-reads', path: '/ui/admin/bastions', kinds: admins, walk: bastionsReads, de: true, tables: 'quader-bastion-card quader-data-table' },
   // A Bastion's limits, throughput, switches and state on its card, and its limits page (R-UI-240, R-UI-241), answered in the browser and
   // seeded (bastions.ts); in German too.
   { id: 'admin-bastions-limits', path: '/ui/admin/bastions', kinds: admins, walk: bastionLimits, de: true },

@@ -169,6 +169,38 @@ func TestR_BAS_137_TheReplicasSharedStateReachesTheDocument(t *testing.T) {
 	}
 }
 
+// TestR_BAS_075_TheReplicasHandoversReachTheDocument: a replica's direct reads per connection pass through to the registration's status
+// for a holder of endpoints:read as the replica reported them, [] where it reported none (a status stored before them included), and
+// are left out for a holder of limits:read alone, as the switches are. Microseconds, no database.
+func TestR_BAS_075_TheReplicasHandoversReachTheDocument(t *testing.T) {
+	at := time.Date(2026, 12, 3, 9, 30, 0, 0, time.UTC)
+	forbidden := 403
+	reg := bastionmain.Registration{Status: []bastionmain.ReplicaState{
+		{Replica: "bastion-0", ReportedAt: at, Status: iface.ReplicaStatus{Handovers: []iface.HandoverState{
+			{Connection: "archive", Failure: &iface.HandoverFailure{Outcome: iface.HandoverFallback, At: at, Status: &forbidden, Reason: "the store answered 403"}},
+			{Connection: "default", LastRead: &at},
+		}}},
+		{Replica: "bastion-1", ReportedAt: at},
+	}}
+	got := toBastion(reg).Status
+	if len(got) != 2 || got[0].Handovers == nil || len(*got[0].Handovers) != 2 || got[1].Handovers == nil || len(*got[1].Handovers) != 0 {
+		t.Fatalf("the document's status: %+v", got)
+	}
+	archive, def := (*got[0].Handovers)[0], (*got[0].Handovers)[1]
+	if f := archive.Failure; archive.Connection != "archive" || archive.LastRead != nil || f == nil || f.Outcome != gen.BastionHandoverFailureOutcome("fallback") ||
+		!f.Outcome.Valid() || f.Status == nil || *f.Status != 403 || f.Reason != "the store answered 403" || !f.At.Equal(at) {
+		t.Errorf("the failing connection: %+v %+v", archive, archive.Failure)
+	}
+	if def.Connection != "default" || def.LastRead == nil || !def.LastRead.Equal(at) || def.Failure != nil {
+		t.Errorf("the working connection: %+v", def)
+	}
+	for _, st := range toBastionLimits(reg).Status {
+		if st.Handovers != nil {
+			t.Errorf("a holder of limits:read alone reads the handovers of %s", st.Replica)
+		}
+	}
+}
+
 // TestR_BAS_131_TheSwitchHideRepositoriesIsReadAndPatched: the registration's representation carries switches.hideRepositories, and a
 // merge patch reads it as the other switches: absent and null are unchanged, a boolean is the switch, any other value is refused. The
 // write, the revision and the 412 of a stale ETag are the service's (test/integration/bastionreg). Microseconds, no database.

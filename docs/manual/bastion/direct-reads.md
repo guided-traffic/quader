@@ -35,9 +35,17 @@ of the Bastion's namespace: it reads `Quader download link test: this link works
 **Who:** `endpoints:write`; `endpoints:read` sees **On** or **Off**
 **Where:** main installation, **Admin area › Bastions**, on the card under the rows of the web interface
 
-A new registration has it off. The Bastion learns a change within seconds, at the latest at its next handshake. While it is on, a line
-under the row names each connection whose files still come through the main installation, with the reason and a link to the storage
-settings. A switch-off survives a restore to an earlier point.
+A new registration has it off. The Bastion learns a change within seconds, at the latest at its next handshake. A switch-off survives a
+restore to an earlier point. While it is on, a line under the row says per connection what the Bastion's replicas read:
+
+| Line | Means |
+|---|---|
+| "… come from the object store. Last read at …" | Working |
+| "… came through the main installation on … at …: …" (warning) | The last direct read failed: the replica, the time and the reason, which holds the store's answer, such as `the store answered 403` |
+| "… have not been read from the object store yet." | No large file of it was asked for since the replicas started |
+| "… still come through the main installation: …" (warning) | The main installation cannot hand it over: fix its address |
+
+A warning brings a link to the storage settings. Without `settings:read` the card names only the connections a replica reported.
 
 ## Encrypted connections
 
@@ -70,6 +78,8 @@ caller, the file, the replica and the storage key, never the key itself. The dry
 files whose key a Bastion received ([Backup and restore](../operate/backup-and-restore.md)).
 
 ## See that it works
+
+The card's line per connection ([above](#switch-it-on)) is what the replicas reported at their last flush. The series behind it:
 
 | Where | Series | What it says |
 |---|---|---|

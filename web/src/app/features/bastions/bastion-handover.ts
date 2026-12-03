@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Bastion, BastionsApi } from '../../api/bastions-api';
+import { Bastion, BastionHandoverFailure, BastionsApi } from '../../api/bastions-api';
 import { DownloadLinkConnection, DownloadLinkReason } from '../../api/download-links-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
@@ -10,6 +10,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { Setting } from '../../shared/ui/setting';
 import { Switch } from '../../shared/ui/switch';
 import { linkCheckClause } from '../../shared/link-check';
+import { formatTime } from '../../shared/time-format';
 import { ValueText, ValueTextView, joinValueTexts, valueText } from '../../shared/value-list';
 
 /**
@@ -29,12 +30,7 @@ export function handoverReasonText(reason: DownloadLinkReason): ValueText {
   }
 }
 
-/** One connection whose files a Bastion gets through the main installation, with the reasons of its line; a host is a marked value. */
-export interface HandoverLine {
-  readonly connection: string;
-  readonly text: ValueText;
-}
-
+/** The line of a connection whose files a Bastion gets through the main installation, with its reasons; a host is a marked value. */
 function lineOf(name: string, reasons: readonly ValueText[]): ValueText {
   if (reasons.length === 0) {
     return valueText(() => $localize`:@@bastion.handover.line-plain:Files of ${name}:name: still come through the main installation.`);
@@ -45,15 +41,135 @@ function lineOf(name: string, reasons: readonly ValueText[]): ValueText {
   );
 }
 
+/** A connection's last failure as a replica reported it, with the replica's name. */
+interface ReportedFailure extends BastionHandoverFailure {
+  readonly replica: string;
+}
+
+/** What the replicas reported of one connection (R-BAS-075): the newest read of any replica and the newest failure of any replica. */
+interface ConnectionReport {
+  lastRead: string | null;
+  failure: ReportedFailure | null;
+}
+
+/** The replicas' reports of each connection, by its id (H-1480): what a Bastion read, not what the main installation can sign. */
+function reportsOf(status: Bastion['status']): Map<string, ConnectionReport> {
+  const out = new Map<string, ConnectionReport>();
+  for (const s of status) {
+    for (const h of s.handovers ?? []) {
+      const r = out.get(h.connection) ?? { lastRead: null, failure: null };
+      if (h.lastRead && (!r.lastRead || Date.parse(h.lastRead) > Date.parse(r.lastRead))) r.lastRead = h.lastRead;
+      if (h.failure && (!r.failure || Date.parse(h.failure.at) > Date.parse(r.failure.at))) r.failure = { ...h.failure, replica: s.replica };
+      out.set(h.connection, r);
+    }
+  }
+  return out;
+}
+
 /**
- * The connections whose files a Bastion does not read from the object store, each with its line, in the order of the answer; empty
- * when every connection can serve a handover (Q-BAS-295). A plain and an encrypted connection are judged alike, by `handoverUsable`
- * and `handoverReasons`: an encrypted connection's files are read with each file's key (R-STOR-095, Q-BAS-300).
+ * How one connection's handovers went (R-BAS-075, H-1480): `failing` while a replica's last failure is newer than every read,
+ * `working` after a read, `untried` while no replica read from it or failed; `unusable` where the main installation cannot hand its
+ * files over at all (R-STOR-096); `none` where the viewer cannot list the connections and no replica reported one.
  */
-export function handoverLines(connections: readonly DownloadLinkConnection[]): HandoverLine[] {
-  return connections
-    .filter((c) => !c.handoverUsable)
-    .map((c) => ({ connection: c.name, text: lineOf(c.name, c.handoverReasons.map(handoverReasonText)) }));
+export type HandoverRowKind = 'unusable' | 'failing' | 'working' | 'untried' | 'none';
+
+/** One line under the switch: a connection's state in a sentence; `warn` draws it in the warning colour with its icon. */
+export interface HandoverRow {
+  readonly connection: string;
+  readonly kind: HandoverRowKind;
+  readonly warn: boolean;
+  readonly text: ValueText;
+}
+
+const at = (time: string): string => formatTime(time, { part: 'datetime' });
+
+function failureText(name: string, f: ReportedFailure, lastRead: string | null): ValueText {
+  const when = at(f.at);
+  const reason = f.reason;
+  let sentence: ValueText;
+  switch (f.outcome) {
+    case 'continued':
+      sentence = valueText(
+        (replica) =>
+          $localize`:@@bastion.handover.continued:A read of ${name}:name: from the object store broke off on ${replica}:replica: at ${when}:time: and finished through the main installation: ${reason}:reason:.`,
+        f.replica,
+      );
+      break;
+    case 'refused':
+      sentence = valueText(
+        (replica) =>
+          $localize`:@@bastion.handover.refused:A read of ${name}:name: from the object store was refused on ${replica}:replica: at ${when}:time:: ${reason}:reason:.`,
+        f.replica,
+      );
+      break;
+    default:
+      sentence = valueText(
+        (replica) =>
+          $localize`:@@bastion.handover.fallback:Files of ${name}:name: came through the main installation on ${replica}:replica: at ${when}:time:: ${reason}:reason:.`,
+        f.replica,
+      );
+  }
+  const read = lastRead
+    ? valueText(() => $localize`:@@bastion.handover.last-read:Last read from the object store at ${at(lastRead)}:time:.`)
+    : valueText(() => $localize`:@@bastion.handover.never-read:No read from the object store yet.`);
+  return joinValueTexts([sentence, read], ' ');
+}
+
+function rowOf(name: string, report: ConnectionReport | undefined): HandoverRow {
+  const r = report ?? { lastRead: null, failure: null };
+  if (r.failure && (!r.lastRead || Date.parse(r.failure.at) > Date.parse(r.lastRead))) {
+    return { connection: name, kind: 'failing', warn: true, text: failureText(name, r.failure, r.lastRead) };
+  }
+  if (r.lastRead) {
+    const when = at(r.lastRead);
+    return {
+      connection: name,
+      kind: 'working',
+      warn: false,
+      text: valueText(() => $localize`:@@bastion.handover.working:Files of ${name}:name: come from the object store. Last read at ${when}:time:.`),
+    };
+  }
+  return {
+    connection: name,
+    kind: 'untried',
+    warn: false,
+    text: valueText(() => $localize`:@@bastion.handover.untried:Files of ${name}:name: have not been read from the object store yet.`),
+  };
+}
+
+/**
+ * The lines under a card's switch while its direct reads are on (R-BAS-071, R-BAS-075, H-1480): for each connection of the settings'
+ * answer, in its order, the reasons where the main installation cannot hand its files over (Q-BAS-295; a plain and an encrypted
+ * connection alike, by `handoverUsable` and `handoverReasons`, since an encrypted one's files are read with each file's key, Q-BAS-300),
+ * and otherwise what the
+ * Bastion's replicas reported reading from it: working with the time of the last read, failing with the outcome, the replica, the time
+ * and the reason (the store's status stands in it), or not read yet; then each connection a replica reported that the answer does not
+ * name. Without the answer (`connections` null, the viewer lacks `settings:read`) the reported connections alone, and where no replica
+ * reported one a line that nothing was read yet: an empty card never reads as working.
+ */
+export function handoverRows(status: Bastion['status'], connections: readonly DownloadLinkConnection[] | null): HandoverRow[] {
+  const reports = reportsOf(status);
+  const rows: HandoverRow[] = [];
+  for (const c of connections ?? []) {
+    if (!c.handoverUsable) {
+      rows.push({ connection: c.name, kind: 'unusable', warn: true, text: lineOf(c.name, c.handoverReasons.map(handoverReasonText)) });
+    } else {
+      rows.push(rowOf(c.name, reports.get(c.name)));
+    }
+  }
+  const named = new Set((connections ?? []).map((c) => c.name));
+  for (const name of [...reports.keys()].filter((n) => !named.has(n)).sort()) {
+    rows.push(rowOf(name, reports.get(name)));
+  }
+  if (rows.length === 0 && !connections) {
+    rows.push({
+      connection: '',
+      kind: 'none',
+      warn: false,
+      text: valueText(() => $localize`:@@bastion.handover.none:No replica of this Bastion has read a file from the object store yet.`),
+    });
+  }
+  return rows;
 }
 
 /**
@@ -63,10 +179,11 @@ export function handoverLines(connections: readonly DownloadLinkConnection[]): H
  * (`endpoints:write`) switches it, which reads the registration for its `ETag` (the list carries none) and sends the merge patch
  * `{"handover": …}` with it; a refusal, the `412` of a change made in between included, stands under the row and the switch keeps the
  * state the server has. Who may only read sees the word **On** or **Off** in the switch's place (Q-UI-960 for a row).
- * While it is on, and only where it helps, a warning of one line per connection whose files a Bastion gets through the main installation
- * says why, with one link to the storage settings, where its address and test link stand, a plain or an encrypted connection's alike
- * (Q-BAS-295, Q-BAS-300); `connections` is the answer of `GET /api/v1/download-links/settings`, null where the viewer may not read it,
- * so nothing of the connections is shown.
+ * While it is on, one line per connection says how its direct reads go ([handoverRows], H-1480): a warning where the main installation
+ * cannot hand its files over (Q-BAS-295, Q-BAS-300) or where a replica's last handover of it failed, a plain line where a replica read
+ * from it or none tried yet; a warning brings one link to the storage settings, where its address and test link stand. `connections`
+ * is the answer of `GET /api/v1/download-links/settings`, null where the viewer may not read it, so only the connections the replicas
+ * reported are named.
  */
 @Component({
   selector: 'quader-bastion-handover',
@@ -88,14 +205,22 @@ export function handoverLines(connections: readonly DownloadLinkConnection[]): H
     @if (error(); as e) {
       <quader-error-notice [error]="e" />
     }
-    @if (lines().length > 0) {
+    @if (rows().length > 0) {
       <div class="reasons" data-testid="bastion-handover-reasons">
-        @for (l of lines(); track l.connection) {
-          <p class="hint warn line"><span class="material-icons inline" aria-hidden="true">warning</span><span><quader-value-text [text]="l.text" /></span></p>
+        @for (l of rows(); track l.connection) {
+          @if (l.warn) {
+            <p class="hint warn line" data-testid="bastion-handover-line" [attr.data-kind]="l.kind">
+              <span class="material-icons inline" aria-hidden="true">warning</span><span><quader-value-text [text]="l.text" /></span>
+            </p>
+          } @else {
+            <p class="hint line" data-testid="bastion-handover-line" [attr.data-kind]="l.kind"><quader-value-text [text]="l.text" /></p>
+          }
         }
-        <p class="hint line">
-          <a routerLink="/admin/settings/storage" fragment="details" i18n="@@bastion.handover.settings">Public addresses in the storage settings</a>
-        </p>
+        @if (warns()) {
+          <p class="hint line">
+            <a routerLink="/admin/settings/storage" fragment="details" i18n="@@bastion.handover.settings">Public addresses in the storage settings</a>
+          </p>
+        }
       </div>
     }
   `,
@@ -143,10 +268,10 @@ export class BastionHandover {
   protected readonly switchLabel = computed(
     () => $localize`:@@bastion.handover.switch-label:Direct reads from the object store for ${this.bastion().name}:name:`,
   );
-  protected readonly lines = computed(() => {
-    const connections = this.connections();
-    return this.on() && connections ? handoverLines(connections) : [];
-  });
+  /** The connections' lines while the direct reads are on (H-1480): what the replicas read, failed or never tried, per connection. */
+  protected readonly rows = computed(() => (this.on() ? handoverRows(this.bastion().status, this.connections()) : []));
+  /** A line warns: the link to the storage settings, where a connection's address and test link stand, follows. */
+  protected readonly warns = computed(() => this.rows().some((r) => r.warn));
 
   protected async set(handover: boolean): Promise<void> {
     if (this.busy()) return;

@@ -85,6 +85,9 @@ func toBastion(b bastionmain.Registration) gen.Bastion {
 	}
 	out.Tokens, out.Contacts = &tokens, &contacts
 	out.Catalogue = catalogueOutcome(b.Catalogue)
+	for i, st := range b.Status {
+		out.Status[i].Handovers = handoversOf(st)
+	}
 	return out
 }
 
@@ -106,7 +109,8 @@ func catalogueOutcome(c *bastionmain.CatalogueOutcome) *gen.BastionCatalogueOutc
 }
 
 // toBastionLimits is a registration as a holder of limits:read without endpoints:read reads it (R-BAS-093): its name, its limits, the
-// state its replicas reported and the Bastion's state (R-BAS-133), and none of its tokens, contacts, networks, switches or description.
+// state its replicas reported and the Bastion's state (R-BAS-133), and none of its tokens, contacts, networks, switches, the replicas'
+// direct reads from the object store or description.
 func toBastionLimits(b bastionmain.Registration) gen.Bastion {
 	state, running := bastionmain.StateOf(b, time.Now())
 	out := gen.Bastion{
@@ -116,10 +120,20 @@ func toBastionLimits(b bastionmain.Registration) gen.Bastion {
 	for _, st := range b.Status {
 		var rep gen.BastionReplicaStatus
 		viaJSON(st.Status, &rep)
-		rep.Replica, rep.ReportedAt = st.Replica, utc(st.ReportedAt)
+		rep.Replica, rep.ReportedAt, rep.Handovers = st.Replica, utc(st.ReportedAt), nil
 		out.Status = append(out.Status, rep)
 	}
 	return out
+}
+
+// handoversOf are a replica's direct reads per connection as a holder of endpoints:read reads them (R-BAS-075, H-1480): [] for none.
+func handoversOf(st bastionmain.ReplicaState) *[]gen.BastionHandoverState {
+	out := make([]gen.BastionHandoverState, 0, len(st.Status.Handovers))
+	viaJSON(st.Status.Handovers, &out)
+	if out == nil {
+		out = []gen.BastionHandoverState{}
+	}
+	return &out
 }
 
 // bastionLimitsRep is a registration's limits as the API shows them (R-BAS-093): the members of the interface's shape, and the

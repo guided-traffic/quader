@@ -14,6 +14,12 @@ const (
 	MaxUsageRows = 10_000
 	// MaxStatusBlocks bounds the active blocks of a status, the newest first.
 	MaxStatusBlocks = 100
+	// MaxStatusHandovers bounds the connections of a status's handovers: twice the connections a configuration of the main
+	// installation holds (8, Q-STOR-247), so that a connection renamed there does not push a live one out of a replica's account.
+	MaxStatusHandovers = 16
+	// MaxHandoverConnectionBytes bounds a connection's identifier in a status, MaxHandoverReasonBytes a failure's reason.
+	MaxHandoverConnectionBytes = 128
+	MaxHandoverReasonBytes     = 512
 )
 
 // UsageReport is the usage member of a reporting batch (R-LIM-045): what the Bastion counted per subject, credential and
@@ -120,6 +126,50 @@ type ReplicaStatus struct {
 	Operation Operation `json:"operation"`
 	// SharedState says how the replica counts its limits and blocks (R-BAS-137).
 	SharedState SharedState `json:"sharedState"`
+	// Handovers are the replica's direct reads from the object store since its start, one per connection a handover named
+	// (R-BAS-075), ordered by connection; empty while it read none.
+	Handovers []HandoverState `json:"handovers"`
+}
+
+// HandoverState is what a replica met reading the handovers of one connection of the main installation's object store since its
+// start (R-BAS-075): the time of the last read whose bytes were committed, and the last handover that did not end so. A state has
+// at least one of the two.
+type HandoverState struct {
+	// Connection is the connection's identifier as the handover named it (R-STOR-050).
+	Connection string `json:"connection"`
+	// LastRead is the end of the last read from the store whose bytes were committed (the outcome read); null for none.
+	LastRead *time.Time `json:"lastRead"`
+	// Failure is the last handover of the connection that did not end in a read; null for none.
+	Failure *HandoverFailure `json:"failure"`
+}
+
+// HandoverFailure is a handover that did not end in a read (R-BAS-075): its outcome, when, the status the store answered where
+// that status was the failure, and the replica's reason, which names neither the link nor a key.
+type HandoverFailure struct {
+	Outcome HandoverOutcome `json:"outcome"`
+	At      time.Time       `json:"at"`
+	// Status is the store's HTTP status where the store answered with one other than 200 (a 403, a 5xx, a redirect); null where it
+	// did not answer (a connect, name or TLS error, a timeout) or its answer failed otherwise.
+	Status *int   `json:"status"`
+	Reason string `json:"reason"`
+}
+
+// HandoverOutcome is the outcome of a handover that did not end in a read, the label outcome of quader_bastion_handovers_total.
+type HandoverOutcome string
+
+// The outcomes of a [HandoverFailure].
+const (
+	// HandoverFallback: it failed before the first byte, and the forward without the offer brought the bytes.
+	HandoverFallback HandoverOutcome = "fallback"
+	// HandoverContinued: the read broke off after its first byte, and the fill continued from the main installation.
+	HandoverContinued HandoverOutcome = "continued"
+	// HandoverRefused: the bytes failed their verification, and the fill was refused.
+	HandoverRefused HandoverOutcome = "refused"
+)
+
+// HandoverOutcomes are the words of [HandoverOutcome].
+func HandoverOutcomes() []HandoverOutcome {
+	return []HandoverOutcome{HandoverFallback, HandoverContinued, HandoverRefused}
 }
 
 // SharedState is how a replica counts its limits and blocks (R-BAS-137): State is one of [SharingStates], Replicas the Bastion's
@@ -156,12 +206,15 @@ type Operation struct {
 	Running  int64        `json:"running"`
 }
 
-// MarshalJSON writes the status with [] for no block: the member is always present.
+// MarshalJSON writes the status with [] for no block and no handover: the members are always present.
 func (s ReplicaStatus) MarshalJSON() ([]byte, error) {
 	type plain ReplicaStatus
 	p := plain(s)
 	if p.Blocks == nil {
 		p.Blocks = []StatusBlock{}
+	}
+	if p.Handovers == nil {
+		p.Handovers = []HandoverState{}
 	}
 	return json.Marshal(p)
 }
@@ -200,8 +253,8 @@ type StatusBlock struct {
 }
 
 // Validate checks the bounds: at most [MaxStatusBlocks] blocks, each with a canonical prefix, counts not below 0, an operation
-// whose way is null, soft or hard, and, where the status names its replica, a shared state of [SharingStates] with at least one
-// replica. A batch without a replica's state (no replica named) carries none.
+// whose way is null, soft or hard, the handovers ([validHandovers]), and, where the status names its replica, a shared state of
+// [SharingStates] with at least one replica. A batch without a replica's state (no replica named) carries none.
 func (s ReplicaStatus) Validate() error {
 	if s.Replica != "" {
 		if !slices.Contains(SharingStates(), s.SharedState.State) {
@@ -220,6 +273,9 @@ func (s ReplicaStatus) Validate() error {
 	if len(s.Blocks) > MaxStatusBlocks {
 		return fmt.Errorf("bastion status: %d blocks, at most %d", len(s.Blocks), MaxStatusBlocks)
 	}
+	if err := validHandovers(s.Handovers); err != nil {
+		return err
+	}
 	for _, b := range s.Blocks {
 		if !canonicalPrefix(b.Address) {
 			return fmt.Errorf("bastion status: the block's address %q is no canonical prefix", b.Address)
@@ -228,6 +284,46 @@ func (s ReplicaStatus) Validate() error {
 	c := s.Cache
 	if s.Limited < 0 || s.Blocked < 0 || c.Bytes < 0 || c.CapacityBytes < 0 || c.Hits < 0 || c.Misses < 0 || c.Evictions < 0 || c.ProtectedBytes < 0 {
 		return fmt.Errorf("bastion status: a negative count")
+	}
+	return nil
+}
+
+// validHandovers checks a status's handovers: at most [MaxStatusHandovers], each connection named once with at most
+// [MaxHandoverConnectionBytes] bytes, a read or a failure, and a failure with an outcome of [HandoverOutcomes], a status from 100 to
+// 599 or none, and a reason of at most [MaxHandoverReasonBytes] bytes.
+func validHandovers(hs []HandoverState) error {
+	if len(hs) > MaxStatusHandovers {
+		return fmt.Errorf("bastion status: %d handovers, at most %d", len(hs), MaxStatusHandovers)
+	}
+	seen := make(map[string]bool, len(hs))
+	for _, h := range hs {
+		switch {
+		case h.Connection == "" || len(h.Connection) > MaxHandoverConnectionBytes:
+			return fmt.Errorf("bastion status: a handover's connection of %d bytes", len(h.Connection))
+		case seen[h.Connection]:
+			return fmt.Errorf("bastion status: the connection %q twice", h.Connection)
+		case h.LastRead == nil && h.Failure == nil:
+			return fmt.Errorf("bastion status: the connection %q has neither a read nor a failure", h.Connection)
+		}
+		seen[h.Connection] = true
+		if err := validFailure(h.Connection, h.Failure); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validFailure checks one connection's failure, none included.
+func validFailure(connection string, f *HandoverFailure) error {
+	switch {
+	case f == nil:
+		return nil
+	case !slices.Contains(HandoverOutcomes(), f.Outcome):
+		return fmt.Errorf("bastion status: the connection %q's outcome %q", connection, f.Outcome)
+	case f.Status != nil && (*f.Status < 100 || *f.Status > 599):
+		return fmt.Errorf("bastion status: the connection %q's status %d", connection, *f.Status)
+	case len(f.Reason) > MaxHandoverReasonBytes:
+		return fmt.Errorf("bastion status: the connection %q's reason of %d bytes", connection, len(f.Reason))
 	}
 	return nil
 }

@@ -21,7 +21,7 @@ in the warning colour, with "+1" where there are more; open the card for the lin
 | "Ingress below the flood figures" | The edge refuses before the Bastion's figures | Raise `edgeLimit.requestsPerSecond` |
 | "Valkey unreachable", "Valkey of the main installation" | Each replica counts alone | Restore Valkey, or give it [one of its own](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
 | "Web interface not built" | No base URL reported, one missing from `additional_base_urls`, or no request without a credential admitted | [Switch it on](web-interface.md#switch-it-on) |
-| "Files through the main installation" | A connection the direct reads cannot use | [What it needs](direct-reads.md#what-it-needs) |
+| "Files through the main installation" | A connection the direct reads cannot use, or whose last direct read failed | [What it needs](direct-reads.md#what-it-needs) |
 | "Token expires soon", "Token expired" | Under 30 days left, or none | [Renew the token](#renew-the-token) |
 
 Every replica serves its metrics on the ops listener, port 8081, which the chart's ServiceMonitor scrapes:

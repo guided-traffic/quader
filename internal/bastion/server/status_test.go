@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/guard"
+	"github.com/guided-traffic/quader/internal/bastion/handover"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	bmetrics "github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/bastion/settings"
@@ -76,6 +78,33 @@ func TestR_BAS_137_TheStatusCarriesTheSharedStatesWordAndTheReplicas(t *testing.
 	}
 	if got := (&reporting{replica: "bastion-0", m: m, usage: usage.New(0), now: time.Now}).status().SharedState; got.Replicas != 1 || got.State != iface.SharingPerReplica {
 		t.Errorf("no state and no replicas configured: %+v", got)
+	}
+}
+
+// TestR_BAS_075_TheStatusCarriesTheHandoversOfEachConnection: a replica's status carries the engine's account of the handovers per
+// connection as it stands (H-1480), none before a handover and none without a link client. No data.
+func TestR_BAS_075_TheStatusCarriesTheHandoversOfEachConnection(t *testing.T) {
+	m, err := bmetrics.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	account := handover.NewOutcomes(time.Now)
+	r := &reporting{replica: "bastion-0", m: m, usage: usage.New(0), state: shared.NewLocal(1, nil), replicas: 1, now: time.Now, handovers: account}
+	if got := r.status().Handovers; got == nil || len(got) != 0 {
+		t.Fatalf("before a handover: %+v", got)
+	}
+	account.Read("default")
+	account.Failed("archive", iface.HandoverFallback, errors.New("the store could not be reached"))
+	s := r.status()
+	if len(s.Handovers) != 2 || s.Handovers[0].Connection != "archive" || s.Handovers[0].Failure == nil || s.Handovers[1].LastRead == nil {
+		t.Fatalf("the status's handovers: %+v", s.Handovers)
+	}
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	r.handovers = nil
+	if got := r.status().Handovers; len(got) != 0 {
+		t.Fatalf("without a link client: %+v", got)
 	}
 }
 

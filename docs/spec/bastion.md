@@ -668,7 +668,9 @@ The Bastion interface has a version of its own, separate from the release number
   19, at most 10,000 usage rows a batch (R-BAS-016, [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows));
   20, the feed kind `rule` (R-BAS-015, [Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once));
   21, a caller's limits and a usage row name the rules whose figures the main installation chose, `rules` (R-BAS-096,
-  [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes));
+  22, the status's `handovers`, each connection's last read and last failed handover at the replica (R-BAS-075,
+  [H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read)). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -4404,6 +4406,26 @@ of <name> still come through the main installation: <reasons>.", one line in the
 "R-BAS-071 the line that a Bastion is handed each file's key shows only while an encrypted connection exists, before the switch is on
 too", and the cases above in their row's words.
 
+*Amended on 2026-12-03 ([H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read)):*
+while the switch is on, the card says per connection what the Bastion's replicas read (their reports, R-BAS-075), so an empty card never
+reads as working. `handoverRows` of [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts) decides each line from
+the newest read and the newest failure of any replica:
+
+| State | When | Line |
+|---|---|---|
+| unusable (warning) | the settings' answer says the main installation cannot hand it over (R-STOR-096) | "Files of <name> still come through the main installation: <reasons>." as before |
+| failing (warning) | a failure newer than every read | by outcome: `fallback` "Files of <name> came through the main installation on <replica> at <time>: <reason>.", `continued` "A read of <name> from the object store broke off on <replica> at <time> and finished through the main installation: <reason>.", `refused` "A read of <name> from the object store was refused on <replica> at <time>: <reason>."; then "Last read from the object store at <time>." or "No read from the object store yet." |
+| working | a read, no newer failure | "Files of <name> come from the object store. Last read at <time>." |
+| not read yet | neither | "Files of <name> have not been read from the object store yet." |
+
+The reason is the replica's text; a store's status stands in it ("the store answered 403"). After the connections of the answer come those
+only a replica reported. Without the answer (no `settings:read`, or it failed) the card names the reported connections, or "No replica of
+this Bastion has read a file from the object store yet." The link **Public addresses in the storage settings** follows a warning only, and a
+warning is the folded head's **Files through the main installation**. A holder of `limits:read` alone reads no `handovers`, as no switch.
+Vitest (`bastions.spec.ts`, milliseconds, fixtures only): "R-BAS-075 each connection a Bastion can read says what its replicas read …",
+"… no replica read anything …", "… a read that broke off and bytes that were refused …", the reader without `settings:read`, the connections
+that cannot be read, and the head's warning.
+
 ### R-BAS-072 · The Bastion offers to take a handover on a miss
 Priority: **P1** · Covers: quader-only
 
@@ -4679,6 +4701,37 @@ is `(sum(increase(…{outcome=~"fallback|continued|refused"}[15m])) > 0) and (su
 release. Besides the criteria above, `TestR_BAS_075_ADirectReadThatFails` shows that an expired link, a blob above the offer, a digest that is
 not the `ETag`'s and a link on a host of the Bastion or of the main installation fall back without a read and start the cooldown, so that the
 next miss offers nothing (Q-BAS-293), and that a continuation answered `200`, or `206` with another `ETag`, fails the fill.
+
+*Added on 2026-12-03 ([H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read), interface
+version 22):* each outcome also enters the replica's account of the connection the handover named (`handover.Outcomes` in
+[outcomes.go](../../internal/bastion/handover/outcomes.go)), and the replica's status (R-LIM-045) reports it as `handovers`, so the card
+(R-BAS-071) shows what a Bastion read:
+
+```mermaid
+flowchart LR
+  O[outcome of a handover] -->|read| R[lastRead of the connection]
+  O -->|fallback, continued, refused| F[failure: outcome, time, store's status, reason]
+  R --> S[status.handovers]
+  F --> S
+  S -->|every flush| M[main installation: validated, stored per replica]
+  M --> C[card line per connection]
+```
+
+- **Per connection** (`iface.HandoverState`): `lastRead`, the end of the last read whose bytes were committed, and `failure`, the last other
+  outcome with its time, `status` (the store's HTTP status where it answered one other than `200`, `handover.Error.Status`; null for a
+  network error or another failure) and `reason`, the error's text without its package's prefix, which names neither the link nor a key.
+- **Bounds:** at most 16 connections (twice `storage.connections`' 8), the one heard of longest ago replaced; a connection id of at most
+  128 bytes; a reason of at most 512 bytes, cut on a character. The main installation refuses a status outside them (`ReplicaStatus.Validate`).
+- **What is not in it:** a handover value the interface refuses names no connection; it counts `fallback` and is logged as before. A failure
+  after the first byte that ends the fill without an outcome (a body shorter than announced, a spool that cannot be written) is in neither
+  the metric nor the account. The account lives in the replica's memory and starts empty with it.
+
+Unit tests (each milliseconds): `TestR_BAS_075_TheReplicaKeepsEachConnectionsLastHandover` (`internal/bastion/engine`, blobs of 8 to
+192 KiB: none before a handover, a read, a `403` as `fallback`, a cut as `continued`, other bytes as `refused`, one connection's failure
+beside another's read), `TestR_BAS_075_TheAccountOfTheConnections` (`internal/bastion/handover`: status, prefixes, the cut, the bound),
+`TestR_BAS_075_TheStatusCarriesEachConnectionsLastHandover` (`internal/bastion/iface`: the wire and every refusal),
+`TestR_BAS_075_TheStatusCarriesTheHandoversOfEachConnection` (`internal/bastion/server`) and
+`TestR_BAS_075_TheReplicasHandoversReachTheDocument` (`internal/api/v1`: the document for `endpoints:read`, none for `limits:read` alone).
 
 ### R-BAS-076 · The data key at the Bastion: held for one read, written nowhere
 Priority: **P1** · Covers: quader-only
@@ -18399,6 +18452,11 @@ installation does not receive. What makes it real: an administrator who switches
 working. The manual says how to see that it works ([Direct reads from the object store](../manual/bastion/direct-reads.md)), and
 the test link is run from the Bastion's network. What would close it: the Bastion's report (R-BAS-059) carrying its outcomes per
 connection, which the card would show.
+
+*Narrowed on 2026-12-03 (R-BAS-075, R-BAS-071, interface version 22):* every replica's status carries per connection its last read and its
+last failed handover with the store's status and the reason, and the card shows each connection as working, failing or not read yet; a
+failure is a warning of the card and of its folded head. Open: a handover value the Bastion's interface refuses names no connection, so it
+reaches the metric and the log, not the card; it comes only from a main installation whose code writes a value its own interface refuses.
 
 ### H-2270 · A replica learns another replica's writes to a shared bucket only at its own listings
 
