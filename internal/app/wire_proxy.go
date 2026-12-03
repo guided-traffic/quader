@@ -30,7 +30,9 @@ func (a *App) wireProxy(_ context.Context, in infra, repo repositoryArea, inv in
 		Factory: in.out, Store: repository.NewSecretStore(in.db), Ring: in.ring, Caches: in.caches,
 		Proxy: a.cfg.Proxy, SecretsDir: a.cfg.ConfigAsCode.SecretsDir, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 		Accounts: configuredAccounts(a.cfg),
-		Log:      a.log.With("component", "proxy"),
+		// A declared account's rotation in the audit trail (R-REPO-077, Q-REPO-495).
+		Credentials: repository.NewCredentialLedger(in.db, in.ring, in.rec, a.log.With("component", "proxy")),
+		Log:         a.log.With("component", "proxy"),
 	})
 	if err != nil {
 		return proxyArea{}, err

@@ -141,7 +141,9 @@ not marked or that still stores an account, and each marked one whose key is gon
 write raises `config_version`, records `account: {source, authMode}` and calls `OnUpstreamChanged` even where the document stays. The mark is
 `upstream_repository.account_configured_at` (migration 00125). At use the replica's own `ConfiguredAccounts` decide: the item
 (`source: configuration` and the files' state, read with `Options.ReadFile`), the refusals (`declaredAccount`: the replica's entry or the
-mark), and the client of the upstream (`upstream.Options.Accounts`).
+mark), and the client of the upstream (`upstream.Options.Accounts`). Each read of a file goes to `upstream.Options.Credentials`, the
+replica's `CredentialLedger` ([upstream_credentials.go](../../internal/repository/upstream_credentials.go)), which records a new value once
+across the cluster (Q-REPO-495).
 
 The list's order (`upstreamRank`): the preset repositories in catalog order, a retired one after them by key, the system repositories last.
 The list reads three queries whatever the number of repositories: the rows, `upstreamFactsByID` and `listedByCounts`, whose one statement

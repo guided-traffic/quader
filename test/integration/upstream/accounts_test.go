@@ -3,12 +3,17 @@
 package upstream
 
 import (
+	"crypto/sha256"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -16,8 +21,9 @@ import (
 // declaration is marked and recorded with the actor system:configuration, a second run writes nothing, a key of no remote repository
 // fails the run before any write, a declaration that is gone is recorded and cleared); the item shows the account read-only with the
 // state of its files on the replica that answers, never a value; the account's operations and an address that moves its hosts answer
-// 409 managed_by_config. That the replica sends the account read from the files is the unit tier's and the proxy area's
-// TestHandshake's. Integration tier, the area's stack, bytes of data.
+// 409 managed_by_config; a value of a file that two replicas read is one repository.upstream_account.credential_changed without the
+// value or its fingerprint (Q-REPO-495). That the replica sends the account read from the files, and hands each read to its ledger, is the
+// unit tier's and the proxy area's TestHandshake's. Integration tier, the area's stack, bytes of data.
 func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 	f := newFixture(t)
 	dir := t.TempDir()
@@ -130,6 +136,73 @@ func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 		// A preset whose vendor documents no higher limit with an account never offers one (Q-UI-1160).
 		if quay := f.do(f.admin, "GET", items+"/quay", nil).JSON(t); quay["accountRaisesLimit"] != false {
 			t.Errorf("quay: accountRaisesLimit %v", quay["accountRaisesLimit"])
+		}
+	})
+
+	t.Run("two replicas reading the same new value write one event, a re-read writes none, and the event holds no value or fingerprint", func(t *testing.T) {
+		const action = "repository.upstream_account.credential_changed"
+		id := f.id("docker-hub")
+		file := repository.AccountFile{
+			RepoID: id, File: repository.AccountFilePassword, SecretName: "quader-upstream-docker-hub",
+			Repository: repository.Repository{ID: strconv.FormatInt(id, 10), Name: qname.Repo{Project: "upstream", Key: "docker-hub"}},
+		}
+		// One ledger per replica, as each replica builds its own; the key ring is the replicas' (testRing is deterministic).
+		var ledgers []*repository.CredentialLedger
+		for _, r := range f.cl.Replicas {
+			ledgers = append(ledgers, repository.NewCredentialLedger(r.DB, testRing(t), r.Audit, nil))
+		}
+		both := func(v string) (wrote int) {
+			t.Helper()
+			var mu sync.Mutex
+			var wg sync.WaitGroup
+			for _, l := range ledgers {
+				wg.Go(func() {
+					ok, err := l.Record(t.Context(), file, observability.Secret(v))
+					if err != nil {
+						t.Error(err)
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					if ok {
+						wrote++
+					}
+				})
+			}
+			wg.Wait()
+			return wrote
+		}
+		before := f.events(action, "docker-hub")
+		if w := both("dummy-token-28a"); w != 1 || f.events(action, "docker-hub") != before+1 ||
+			f.detail(action, "docker-hub", "replaced") != "false" || f.detail(action, "docker-hub", "file") != "password" {
+			t.Fatalf("the first value: %d wrote, %d events, replaced %s", w, f.events(action, "docker-hub")-before, f.detail(action, "docker-hub", "replaced"))
+		}
+		if w := both("dummy-token-28a"); w != 0 || f.events(action, "docker-hub") != before+1 {
+			t.Fatalf("a re-read of the same value: %d wrote, %d events", w, f.events(action, "docker-hub")-before)
+		}
+		if w := both("dummy-token-28b"); w != 1 || f.events(action, "docker-hub") != before+2 || f.detail(action, "docker-hub", "replaced") != "true" {
+			t.Fatalf("a rotation: %d wrote, %d events", w, f.events(action, "docker-hub")-before)
+		}
+		if actor := f.e.Text(`SELECT actor_type || ':' || coalesce(actor_name, '') FROM audit_event WHERE action = $1 ORDER BY occurred_at DESC, id DESC LIMIT 1`, action); actor != "system:configuration" {
+			t.Errorf("actor %s", actor)
+		}
+		// The event carries file, secretName and replaced, and nothing a reader of the trail could compare a guess against offline: no
+		// value, and no fingerprint, which is keyed besides (not the SHA-256 of the value).
+		if keys := f.e.Text(`SELECT string_agg(k, ',' ORDER BY k) FROM (SELECT details FROM audit_event WHERE action = $1
+		                     ORDER BY occurred_at DESC, id DESC LIMIT 1) e, jsonb_object_keys(e.details) k`, action); keys != "file,replaced,secretName" {
+			t.Errorf("the event's details are %s", keys)
+		}
+		for _, v := range []string{"dummy-token-28a", "dummy-token-28b"} {
+			sum := sha256.Sum256([]byte(v))
+			if n := f.e.Number(`SELECT count(*) FROM upstream_account_credential WHERE fingerprint = $1`, sum[:]); n != 0 {
+				t.Errorf("the stored fingerprint of %s is its plain SHA-256", v)
+			}
+		}
+		if n := f.e.Number(`SELECT count(*) FROM audit_event a, upstream_account_credential c WHERE a.action = $1 AND (strpos(a.details::text, encode(c.fingerprint, 'hex')) > 0
+		                   OR strpos(a.details::text, encode(c.fingerprint, 'base64')) > 0 OR a.details::text LIKE '%dummy-token%')`, action); n != 0 {
+			t.Fatalf("%d events hold a value or a fingerprint", n)
+		}
+		if n := f.e.Number(`SELECT count(*) FROM upstream_account_fingerprint_key WHERE sealed_key LIKE 'v1:%'`); n != 1 {
+			t.Fatalf("%d sealed fingerprint keys", n)
 		}
 	})
 

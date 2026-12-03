@@ -341,6 +341,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.repository.remote_package_shadowed:Local package shadows a remote one`;
     case 'repository.updated':
       return $localize`:@@audit.action.repository.updated:Repository changed`;
+    case 'repository.upstream_account.credential_changed':
+      return $localize`:@@audit.action.repository.upstream_account.credential_changed:Upstream account's credential changed`;
     case 'serviceaccount.created':
       return $localize`:@@audit.action.serviceaccount.created:Service account created`;
     case 'serviceaccount.deleted':

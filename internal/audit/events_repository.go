@@ -178,3 +178,18 @@ func init() {
 		Schema: `{"type":"object","properties":{"before":` + list + `,"after":` + list + `},"required":["before","after"],"additionalProperties":false}`,
 	})
 }
+
+// EventRepositoryUpstreamAccountCredentialChanged is the first read, by any replica, of a value of a declared account's file
+// (repositories-and-proxy.md R-REPO-077, Q-REPO-495): written in the transaction that inserts the value's keyed fingerprint, so a rotation
+// is one event however many replicas read it. file is username or password, secretName the Secret the chart mounts it from, replaced
+// whether the file had a value before. Never the value or its fingerprint. Not journaled: it changes no access.
+const EventRepositoryUpstreamAccountCredentialChanged = "repository.upstream_account.credential_changed"
+
+func init() {
+	Register(EventType{
+		Name: EventRepositoryUpstreamAccountCredentialChanged, Category: CategoryRepository, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"file":{"type":"string","enum":["username","password"]},` +
+			`"secretName":{"type":"string"},"replaced":{"type":"boolean"}},` +
+			`"required":["file","replaced"],"additionalProperties":false}`,
+	})
+}

@@ -172,6 +172,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'repository.narrowed',
   'repository.remote_package_shadowed',
   'repository.updated',
+  'repository.upstream_account.credential_changed',
   'serviceaccount.created',
   'serviceaccount.deleted',
   'serviceaccount.disabled',

@@ -149,7 +149,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `repository`
 
 <details>
-<summary>44 events</summary>
+<summary>45 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -196,6 +196,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.narrowed` | with the change | `class`, `format`, `parts`, `project` |
 | `repository.remote_package_shadowed` | with the change | `exposure`, `package` |
 | `repository.updated` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
+| `repository.upstream_account.credential_changed` | with the change | `file`, `replaced`, `secretName` |
 | `vulnerability.claimed_name_match` | after the request | `advisory`, `claimRepository`, `kind`, `package` |
 
 </details>

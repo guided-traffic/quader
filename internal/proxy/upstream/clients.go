@@ -62,6 +62,8 @@ type Options struct {
 	// Accounts are the accounts of the project upstream the replica's configuration declares (R-REPO-077): a repository with an entry
 	// sends the account read from its files, whatever account its document stores.
 	Accounts repository.ConfiguredAccounts
+	// Credentials takes every value read from a declared account's file, for the audit trail (Q-REPO-495); nil records nothing.
+	Credentials CredentialSink
 	// SafetyTTL bounds the age of a cached client (cache.snapshot_safety_ttl).
 	SafetyTTL time.Duration
 	Log       *slog.Logger
@@ -71,6 +73,12 @@ type Options struct {
 	Now        func() time.Time
 	ReadFile   func(string) ([]byte, error)
 	Interfaces func() ([]netip.Addr, error)
+}
+
+// CredentialSink takes the values a replica reads from the files of a declared account (R-REPO-077, Q-REPO-495): it must return at
+// once, since a fetch reads them. *repository.CredentialLedger implements it.
+type CredentialSink interface {
+	Seen(f repository.AccountFile, value observability.Secret)
 }
 
 // Clients builds and keeps the clients of the remote repositories of one replica.
@@ -319,7 +327,7 @@ func (c *Clients) Ephemeral(key string, s repository.RemoteSettings, password *o
 func (c *Clients) buildSaved(ctx context.Context, id int64, r repository.Repository, s repository.RemoteSettings) (*Client, error) {
 	key := r.Name.String()
 	if a, ok := c.o.Accounts.For(r.Name.Project, r.Name.Key); ok {
-		return c.buildConfigured(key, a, s)
+		return c.buildConfigured(id, r, a, s)
 	}
 	var sec *secretValue
 	if s.AuthMode != repository.AuthNone && s.Password != nil {
@@ -340,13 +348,14 @@ func (c *Clients) buildSaved(ctx context.Context, id int64, r repository.Reposit
 // buildConfigured builds the client of a declared account: the settings' authMode is the declaration's, and the username and the
 // password are files read again after RefreshInterval, so a rotated Secret takes effect without a new configuration version. A file
 // that cannot be read fails the build with 502 upstream_secret_unavailable; the log names the file's path and never its content.
-func (c *Clients) buildConfigured(key string, a repository.ConfiguredAccount, s repository.RemoteSettings) (*Client, error) {
+func (c *Clients) buildConfigured(id int64, r repository.Repository, a repository.ConfiguredAccount, s repository.RemoteSettings) (*Client, error) {
+	key := r.Name.String()
 	s.AuthMode, s.Username, s.Password = a.AuthMode, "", nil
 	var user *secretValue
 	if a.AuthMode == repository.AuthBasic {
-		user = newFileSecret(c.o.ReadFile, a.UsernameFile, true, c.o.Now)
+		user = newFileSecret(c.o.ReadFile, a.UsernameFile, true, c.o.Now, c.seen(id, r, a, repository.AccountFileUsername))
 	}
-	sec := newFileSecret(c.o.ReadFile, a.PasswordFile, false, c.o.Now)
+	sec := newFileSecret(c.o.ReadFile, a.PasswordFile, false, c.o.Now, c.seen(id, r, a, repository.AccountFilePassword))
 	for _, v := range []*secretValue{user, sec} {
 		if v == nil {
 			continue
@@ -358,6 +367,15 @@ func (c *Clients) buildConfigured(key string, a repository.ConfiguredAccount, s 
 		}
 	}
 	return c.build(key, s, sec, user)
+}
+
+// seen is the hook that hands a value read from a file of a declared account to the audit trail's ledger; nil without one.
+func (c *Clients) seen(id int64, r repository.Repository, a repository.ConfiguredAccount, file string) func(observability.Secret) {
+	if c.o.Credentials == nil {
+		return nil
+	}
+	f := repository.AccountFile{RepoID: id, Repository: r, File: file, SecretName: a.SecretName}
+	return func(v observability.Secret) { c.o.Credentials.Seen(f, v) }
 }
 
 // secretOf picks the password row and unseals or resolves it.

@@ -2414,7 +2414,7 @@ and the same 404 shapes as any repository, which every format's set already runs
 | Unit, `internal/virtual` | the 404 sentence of R-REPO-072: which placeholder would have been consulted, for which caller | under 1 s | none |
 | Unit, each format's error writer | the engine's not-found message reaches the format's shape: one case per format, a constant per format | milliseconds | none |
 | Unit, `internal/formats/deb` | each shipped archive key parses and is not within 90 days of its expiry (Q-REPO-379) | under 1 s | the keys in the binary |
-| Unit, `internal/config`, `internal/repository`, `internal/proxy/upstream` | R-REPO-077: the declaration's form; the files' state and the preset fact of the limit; the account read from its files, a rotation on a fake clock, the refusals of a missing, empty or malformed file, the log without a value | milliseconds | bytes |
+| Unit, `internal/config`, `internal/repository`, `internal/proxy/upstream` | R-REPO-077: the declaration's form; the files' state and the preset fact of the limit; the account read from its files, a rotation on a fake clock, the refusals of a missing, empty or malformed file, the log without a value; every read handed to the ledger, which records a value once per replica | milliseconds | bytes |
 | Integration, area `upstream` | R-REPO-066 to R-REPO-073 and the project refusals of R-AUTHZ-041, in process against PostgreSQL with the stub npm upstream of `test/npmstub`; no other upstream is contacted, which the remote engine's metric shows (the case R-REPO-074 of `TestR_REPO_071_R_REPO_072_…`) | about 10 s (measured) | rows; one package document and one tarball of the test corpus, about 1 KiB each |
 | Integration, area `limits` | the usage row of a request through a virtual repository at an `upstream` member (Q-LIM-63), and the usage of the virtual repository that holds it (R-LIM-029) | about 3 s | one 1 KiB tarball |
 | Integration, area `proxy` (`TestHandshake`) | R-REPO-077: a declared account goes to the token service on a credential host, the registry gets the token | about 0.3 s | bytes |
@@ -2863,6 +2863,12 @@ is JSON (`QUADER_REPOSITORIES_UPSTREAM_ACCOUNTS`).
   reference does; every other repository and every role go on. No readiness check, no metric and no alert: one registry's account never
   takes a replica out of service. The replica logs it once per build of the repository's client, with the repository and the file's
   path, never its content; the admin page shows the state of the files on the replica that answered (R-REPO-073).
+- **A rotation is in the audit trail** ([Q-REPO-495](#q-repo-495--a-rotation-of-a-declared-accounts-secret-is-one-audit-event-written-by-the-first-replica-that-reads-it)).
+  Each value a replica reads from a file is fingerprinted (HMAC-SHA-256 under a random key the key ring seals) and inserted into
+  `upstream_account_credential`. The first replica of the cluster that inserts a value records
+  `repository.upstream_account.credential_changed`, actor `system:configuration`, with `file`, `secretName` and `replaced` (whether the
+  file had a value before), never the value or the fingerprint. A later read of the same value, by any replica or after a restart,
+  writes nothing.
 - **Read-only in the API and the UI** (R-REPO-073, [api-and-ui.md](api-and-ui.md) R-UI-188): the item reads `source: configuration`
   with the Secret's name, the time of the declaration and the files' state. `setUpstreamRepositoryAccount` and
   `removeUpstreamRepositoryAccount` answer 409 `managed_by_config`, and so do `setUpstreamRepositoryAddress` with `account` or with an
@@ -2886,6 +2892,10 @@ Acceptance criteria (unit tests of `internal/config`, `internal/repository` and 
   clock, on the same client, and moves the credential's digest that keys the tokens of a handshake; a missing, empty, colon-holding or
   NUL-holding file answers 502 `upstream_secret_unavailable` and sends nothing; the error names no path and the log names the path and
   no value. In the area `proxy` the declared account goes to the token service on a credential host and the registry gets the token.
+- The client's build and every re-read hand each file's value to the ledger, a rotated one included, and a failed read hands none. A
+  replica records an unchanged value once, a failed record again at the next read. Two replicas recording the same value write one
+  `repository.upstream_account.credential_changed`, a re-read writes none, a rotation one more with `replaced: true`. The event's
+  details are `file`, `replaced` and `secretName`, and the stored fingerprint is not the value's plain SHA-256.
 
 ### R-REPO-025 · Remote request path
 Priority: **MVP** · Covers: RMT-001, RMT-033
@@ -10969,6 +10979,31 @@ account of the project `upstream` (R-REPO-077) is read from paths no reference n
 reserved names. Code: [secret_ref.go](../../internal/repository/secret_ref.go) (`SecretRef.Valid`, `BindsHost`, `BindsPattern`),
 `remoteResolver.bound` in [validate_remote.go](../../internal/repository/validate_remote.go), `credential.binding` in
 [upstream/secret.go](../../internal/proxy/upstream/secret.go).
+
+### Q-REPO-495 · A rotation of a declared account's Secret is one audit event, written by the first replica that reads it
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — a question whose answer follows from a rule he
+gave is decided, not presented; here D7 ("Values Datei rules them all"): the declaration lives outside Quader, and an investigator's
+question "which credential was in force at time T" must still be answerable from Quader's trail.
+
+Context: a change of a declared account's Secret (R-REPO-077) moved no configuration, no row and no event; the replicas read the new
+files without saying so (the gap H-1941 of [data-and-secret-flow.md](../security/data-and-secret-flow.md), closed by this decision).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every replica inserts (repository, file, keyed fingerprint) of each value it reads; the insert that adds the row records the event in its transaction (chosen) | One event per new value across the cluster, at the time the first replica read it | No setting, no screen; deduplicated by the primary key, not by a clock; a restart or a late node records nothing | A value that returns after another one (A, B, A) writes no second event for A ([H-2542](../security/data-and-secret-flow.md#h-2542--a-declared-accounts-earlier-value-that-returns-writes-no-event)) |
+| (b) A row with the current fingerprint per file, updated on a change | The return to an earlier value is seen | — | A node whose kubelet still mounts the old Secret flips it back and forth during every rollout (H-1940) |
+| (c) Leave it to the Kubernetes API's audit log | Nothing to build | — | The question has to be answered from a second system Quader's auditor may not read |
+
+**Choice:** (a). The fingerprint is HMAC-SHA-256 under a random key that the key ring seals (`upstream_account_fingerprint_key`,
+[architecture.md](architecture.md) R-ARCH-021), so the database offers no offline guess of a token, and a rotation of the ring
+reseals the key and keeps every fingerprint. The event carries `file`, `secretName` and `replaced`, never the value or the
+fingerprint. A replica keeps the SHA-256 of the value it last recorded per file and records in the background, so an unchanged read
+costs no statement and a fetch waits for none; a failed record is logged without the value and tried again at the next read.
+**Applied in the spec:** R-REPO-077; [operations-and-observability.md](operations-and-observability.md) R-OPS-016's catalogue;
+[architecture.md](architecture.md) R-ARCH-021. Code: [upstream_credentials.go](../../internal/repository/upstream_credentials.go)
+(`CredentialLedger`), `newFileSecret` in [upstream/secret.go](../../internal/proxy/upstream/secret.go), migration
+[00182](../../internal/meta/postgres/migrations/00182_upstream_account_credential.sql).
 
 ## What this does not cover
 

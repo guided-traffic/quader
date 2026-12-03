@@ -2159,6 +2159,18 @@ type UploadSessionTail struct {
 	Sha256    []byte
 }
 
+type UpstreamAccountCredential struct {
+	RepositoryID int64
+	File         string
+	Fingerprint  []byte
+	FirstSeenAt  pgtype.Timestamptz
+}
+
+type UpstreamAccountFingerprintKey struct {
+	Singleton bool
+	SealedKey string
+}
+
 type UpstreamDownloadFinished struct {
 	ID           pgtype.UUID
 	RepoID       int64

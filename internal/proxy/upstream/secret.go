@@ -72,6 +72,9 @@ type secretValue struct {
 	now  func() time.Time
 	// ref is the reference the value is read from, nil for any other secret: its folder binds the value to a domain (Q-REPO-493).
 	ref *repository.SecretRef
+	// seen takes every value read from a declared account's file, outside the lock (the audit trail's ledger, Q-REPO-495); nil for
+	// any other secret.
+	seen func(observability.Secret)
 
 	mu  sync.Mutex
 	val observability.Secret
@@ -107,9 +110,15 @@ func (c *credential) binding(repo string) func(u *url.URL) error {
 }
 
 // newFileSecret is a file of an account the configuration declares (R-REPO-077): an absolute path of the configuration, outside
-// config_as_code.secrets_dir, which no secretRef can name.
-func newFileSecret(read func(string) ([]byte, error), path string, username bool, now func() time.Time) *secretValue {
-	return newReadSecret(func() (observability.Secret, error) { return repository.AccountFileValue(read, path, username) }, now)
+// config_as_code.secrets_dir, which no secretRef can name. seen, when set, takes the value of every read that succeeds, this first one
+// included (Q-REPO-495).
+func newFileSecret(read func(string) ([]byte, error), path string, username bool, now func() time.Time, seen func(observability.Secret)) *secretValue {
+	s := newReadSecret(func() (observability.Secret, error) { return repository.AccountFileValue(read, path, username) }, now)
+	s.seen = seen
+	if s.err == nil && seen != nil {
+		seen(s.val)
+	}
+	return s
 }
 
 func newReadSecret(read func() (observability.Secret, error), now func() time.Time) *secretValue {
@@ -125,13 +134,18 @@ func (s *secretValue) get() (observability.Secret, error) {
 		return s.val, nil
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	age := s.now().Sub(s.at)
-	if (s.err == nil && age >= RefreshInterval) || (s.err != nil && age >= RetryInterval) {
+	read := (s.err == nil && age >= RefreshInterval) || (s.err != nil && age >= RetryInterval)
+	if read {
 		s.val, s.err = s.read()
 		s.at = s.now()
 	}
-	return s.val, s.err
+	val, err := s.val, s.err
+	s.mu.Unlock()
+	if read && err == nil && s.seen != nil {
+		s.seen(val)
+	}
+	return val, err
 }
 
 // credential is the authentication of a client: how the password goes into the
