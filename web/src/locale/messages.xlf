@@ -29225,7 +29225,7 @@
     <unit id="sig.gate.removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-signatures.ts:147</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:55,56</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:56</note>
       </notes>
       <segment>
         <source>Trust anchor not in use (removed or switched off)</source>
@@ -64283,7 +64283,7 @@
     <unit id="sig.gate.released">
       <notes>
         <note category="location">src/app/views/signatures/signature-gate.ts:156,157</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:343</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:347</note>
       </notes>
       <segment>
         <source>Released for this repository</source>
@@ -64308,7 +64308,7 @@
     <unit id="sig.gate.passes-why">
       <notes>
         <note category="location">src/app/views/signatures/signature-gate.ts:182,184</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:344</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:348</note>
       </notes>
       <segment>
         <source>A signature this repository accepts verifies it.</source>
@@ -64324,7 +64324,7 @@
     </unit>
     <unit id="sig.gate.label">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:307</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:311</note>
       </notes>
       <segment>
         <source>Signature check of this repository</source>
@@ -64332,7 +64332,7 @@
     </unit>
     <unit id="sig.gate.platform-copy">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:348</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:352</note>
       </notes>
       <segment>
         <source>Copy the digest of <ph id="0" equiv="platform" disp="platform"/></source>

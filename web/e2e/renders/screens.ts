@@ -2963,7 +2963,7 @@ async function* gateImage(page: Page): AsyncGenerator<string> {
 
 /**
  * An image whose index the gate refuses (R-SIG-074, R-SIG-063): each platform with its own decision, one passing on its own signature
- * with its digest, one refused, one not checked yet and one never fetched; any anchor, so that the picture is the platforms'. The gate is
+ * with its digest, one refused, one not checked yet and one never fetched; under the anchors a removed one, whose line wraps in German. The gate is
  * the profile's answer changed in the browser.
  */
 async function* gateImageRefused(page: Page): AsyncGenerator<string> {
@@ -2988,7 +2988,7 @@ async function* gateImageRefused(page: Page): AsyncGenerator<string> {
         ...body,
         repositories: body.repositories.map((r) => ({
           ...r,
-          gate: gateView('refused', { anchors: [], platforms: fallback.map((p, i) => ({ ...p, ...decided(i) })) }),
+          gate: gateView('refused', { platforms: fallback.map((p, i) => ({ ...p, ...decided(i) })) }),
         })),
       },
     });

@@ -52,8 +52,8 @@ export interface GateArtifact {
           @for (a of g.anchors; track a.ref; let last = $last) {
             @if (a.removed) {
               <span class="removed" data-testid="gate-anchor-removed"
-                ><span class="material-icons inline" aria-hidden="true">error</span><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span
-                >&ngsp;<code translate="no">{{ a.ref }}</code></span
+                ><span class="material-icons inline" aria-hidden="true">error</span
+                ><span><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span>&ngsp;<code translate="no">{{ a.ref }}</code></span></span
               >
             } @else {
               <span translate="no">{{ a.title }}</span>&ngsp;<span class="muted">({{ scopeWords(a.scope) }})</span>
@@ -224,7 +224,11 @@ export interface GateArtifact {
     .release-reason {
       white-space: pre-line;
     }
+    /* A removed anchor holds its icon and its words together as a status does (.fstatus-main): one inline flex box, so that no line
+       breaks between the icon and the first word; its words may wrap beside the icon, which stays on their first line. */
     .removed {
+      display: inline-flex;
+      align-items: flex-start;
       color: var(--quader-status-bad);
     }
     .muted {
