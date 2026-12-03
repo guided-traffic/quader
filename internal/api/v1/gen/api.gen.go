@@ -5662,6 +5662,30 @@ func (e SignatureGatePassedByKind) Valid() bool {
 	}
 }
 
+// Defines values for SignatureGatePlatformDecision.
+const (
+	SignatureGatePlatformDecisionNotStored SignatureGatePlatformDecision = "not_stored"
+	SignatureGatePlatformDecisionPass      SignatureGatePlatformDecision = "pass"
+	SignatureGatePlatformDecisionPending   SignatureGatePlatformDecision = "pending"
+	SignatureGatePlatformDecisionRefused   SignatureGatePlatformDecision = "refused"
+)
+
+// Valid indicates whether the value is a known member of the SignatureGatePlatformDecision enum.
+func (e SignatureGatePlatformDecision) Valid() bool {
+	switch e {
+	case SignatureGatePlatformDecisionNotStored:
+		return true
+	case SignatureGatePlatformDecisionPass:
+		return true
+	case SignatureGatePlatformDecisionPending:
+		return true
+	case SignatureGatePlatformDecisionRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SignatureGateReason.
 const (
 	SignatureGateReasonBlocked    SignatureGateReason = "blocked"
@@ -19366,7 +19390,8 @@ type SignatureFileReport struct {
 	// decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
 	// when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
 	// a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-	// artifact or nothing passed. Absent while the repository's gate is off.
+	// artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
+	// index's order. Absent while the repository's gate is off.
 	Gate   *SignatureGateView `json:"gate,omitempty"`
 	Origin *SignatureOrigin   `json:"origin"`
 	Path   string             `json:"path"`
@@ -19478,6 +19503,24 @@ type SignatureGatePassedBy struct {
 // SignatureGatePassedByKind defines model for SignatureGatePassedBy.Kind.
 type SignatureGatePassedByKind string
 
+// SignatureGatePlatform What the gate decides of one platform of an image index: what it decides of a pull of the platform's manifest by its digest, over
+// the manifest's own signatures, the indexes that list it and a release (R-SIG-063). A platform that passes is served by its digest
+// while the index is refused. `not_stored` for a platform no repository of the entry holds: the gate decides it once a pull fetches it.
+type SignatureGatePlatform struct {
+	Decision SignatureGatePlatformDecision `json:"decision"`
+
+	// Digest `sha256:<hex>` of the platform's manifest.
+	Digest   string                 `json:"digest"`
+	PassedBy *SignatureGatePassedBy `json:"passedBy"`
+
+	// Platform `os/arch` or `os/arch/variant`.
+	Platform string               `json:"platform"`
+	Reason   *SignatureGateReason `json:"reason"`
+}
+
+// SignatureGatePlatformDecision defines model for SignatureGatePlatform.Decision.
+type SignatureGatePlatformDecision string
+
 // SignatureGatePreview What a repository's gate would decide of its stored items (R-SIG-072).
 type SignatureGatePreview struct {
 	// Artifacts Of the items, those the format names artifacts; the others (attachments, layers, signature files) pass as they are.
@@ -19514,12 +19557,14 @@ type SignatureGateRefusedReason string
 // decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
 // when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
 // a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-// artifact or nothing passed. Absent while the repository's gate is off.
+// artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
+// index's order. Absent while the repository's gate is off.
 type SignatureGateView struct {
 	Anchors      []SignatureGateAnchor     `json:"anchors"`
 	Decision     SignatureGateViewDecision `json:"decision"`
 	OnlyVerified bool                      `json:"onlyVerified"`
 	PassedBy     *SignatureGatePassedBy    `json:"passedBy"`
+	Platforms    *[]SignatureGatePlatform  `json:"platforms,omitempty"`
 	Reason       *SignatureGateReason      `json:"reason"`
 }
 
@@ -19797,7 +19842,8 @@ type SignatureRepositoryReport struct {
 	// decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
 	// when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
 	// a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-	// artifact or nothing passed. Absent while the repository's gate is off.
+	// artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
+	// index's order. Absent while the repository's gate is off.
 	Gate *SignatureGateView `json:"gate,omitempty"`
 
 	// Members For a virtual repository, the members that hold the version and that the caller may read, whose attachments are listed; empty otherwise.

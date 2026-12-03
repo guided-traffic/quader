@@ -44,9 +44,10 @@ now; before a change refuses anything, Quader asks with the numbers per reason a
 anchors.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
-A version still being checked makes the client wait and then retry. Whoever may push to the repository can read an unsigned image, so
-that a signing tool can sign it there; each such read is audited. A holder of `vulnerabilities:triage` can **Release for this repository**
-with a reason; the release holds until it is withdrawn, also when its signer is blocked later. A project Owner cannot release.
+Of a multi-platform image, its tab **Signatures** decides each platform apart: one that passes is still served by its digest. A version
+still being checked makes the client wait and retry. Whoever may push to the repository can read an unsigned image to sign it there; each
+such read is audited. A holder of `vulnerabilities:triage` can **Release for this repository** with a reason; the release holds until
+withdrawn, also when its signer is blocked later. A project Owner cannot release.
 
 ## Under Security audit
 

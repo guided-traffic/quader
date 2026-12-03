@@ -32799,7 +32799,7 @@
     <unit id="sig.gate.removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-signatures.ts:147</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:50,51</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:55,56</note>
       </notes>
       <segment>
         <source>Trust anchor not in use (removed or switched off)</source>
@@ -66560,7 +66560,8 @@
       <notes>
         <note category="location">src/app/views/files/file-view.ts:117,118</note>
         <note category="location">src/app/views/packages/package-version-view.html:443,444</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:75,76</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:80,81</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:123,124</note>
       </notes>
       <segment>
         <source>Refused here</source>
@@ -71951,7 +71952,8 @@
     <unit id="sig.state.not-checked">
       <notes>
         <note category="location">src/app/views/signatures/gate-words.ts:25</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:91,94</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:129,131</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:148,151</note>
         <note category="location">src/app/views/signatures/signature-words.ts:79</note>
       </notes>
       <segment>
@@ -72115,7 +72117,7 @@
     </unit>
     <unit id="sig.gate.head">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:40,42</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:45,47</note>
       </notes>
       <segment>
         <source>This repository serves only artifacts with a verified signature.</source>
@@ -72124,7 +72126,7 @@
     </unit>
     <unit id="sig.gate.accepted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:43,44</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:48,49</note>
       </notes>
       <segment>
         <source>Accepted trust anchors:</source>
@@ -72133,16 +72135,63 @@
     </unit>
     <unit id="sig.gate.any">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:45,47</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:50,52</note>
       </notes>
       <segment>
         <source>Any trust anchor of this repository</source>
         <target>Jeder Vertrauensanker dieses Repositorys</target>
       </segment>
     </unit>
+    <unit id="sig.gate.platforms-pass">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-gate.ts:98,99</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ passingPlatforms() }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ ps.length }}"/> platforms pass.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ passingPlatforms() }}"/> von <ph id="1" equiv="INTERPOLATION_1" disp="{{ ps.length }}"/> Plattformen kommen durch.</target>
+      </segment>
+    </unit>
+    <unit id="sig.gate.platforms-by-digest">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-gate.ts:100,102</note>
+      </notes>
+      <segment>
+        <source>A platform that passes is still served when a client pulls it by its digest.</source>
+        <target>Eine Plattform, die durchkommt, wird weiter ausgeliefert, wenn ein Client sie über ihren Digest zieht.</target>
+      </segment>
+    </unit>
+    <unit id="sig.gate.passes">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-gate.ts:111,112</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:180,181</note>
+      </notes>
+      <segment>
+        <source>Passes</source>
+        <target>Kommt durch</target>
+      </segment>
+    </unit>
+    <unit id="sig.gate.platform-not-stored">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-gate.ts:132,134</note>
+      </notes>
+      <segment>
+        <source>Not fetched yet: decided when a client pulls it.</source>
+        <target>Noch nicht geholt: entschieden, wenn ein Client sie zieht.</target>
+      </segment>
+    </unit>
+    <unit id="sig.gate.platforms-all">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-gate.ts:140,141</note>
+      </notes>
+      <segment>
+        <source>Show all <ph id="0" equiv="INTERPOLATION" disp="{{ ps.length }}"/> platforms</source>
+        <target>Alle <ph id="0" equiv="INTERPOLATION" disp="{{ ps.length }}"/> Plattformen zeigen</target>
+      </segment>
+    </unit>
     <unit id="sig.gate.released">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:99,100</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:156,157</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:343</note>
       </notes>
       <segment>
         <source>Released for this repository</source>
@@ -72151,7 +72200,7 @@
     </unit>
     <unit id="sig.gate.released-by">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:104</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:161</note>
       </notes>
       <segment>
         <source>by <ph id="0" equiv="INTERPOLATION" disp="{{ principal(rel.releasedBy) }}"/></source>
@@ -72160,25 +72209,17 @@
     </unit>
     <unit id="sig.gate.release-reason">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:111</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:168</note>
       </notes>
       <segment>
         <source>Reason:</source>
         <target>Grund:</target>
       </segment>
     </unit>
-    <unit id="sig.gate.passes">
-      <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:123,124</note>
-      </notes>
-      <segment>
-        <source>Passes</source>
-        <target>Kommt durch</target>
-      </segment>
-    </unit>
     <unit id="sig.gate.passes-why">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:125,127</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:182,184</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:344</note>
       </notes>
       <segment>
         <source>A signature this repository accepts verifies it.</source>
@@ -72187,7 +72228,7 @@
     </unit>
     <unit id="sig.gate.through-index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:130,132</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:187,189</note>
       </notes>
       <segment>
         <source>Signed through its image index</source>
@@ -72196,11 +72237,20 @@
     </unit>
     <unit id="sig.gate.label">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:215</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:307</note>
       </notes>
       <segment>
         <source>Signature check of this repository</source>
         <target>Signaturprüfung dieses Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="sig.gate.platform-copy">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-gate.ts:348</note>
+      </notes>
+      <segment>
+        <source>Copy the digest of <ph id="0" equiv="platform" disp="platform"/></source>
+        <target>Digest von <ph id="0" equiv="platform" disp="platform"/> kopieren</target>
       </segment>
     </unit>
     <unit id="sig.sentence.blocked">

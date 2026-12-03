@@ -18282,13 +18282,30 @@ export interface components {
          *     decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
          *     when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
          *     a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-         *     artifact or nothing passed. Absent while the repository's gate is off.
+         *     artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
+         *     index's order. Absent while the repository's gate is off.
          */
         SignatureGateView: {
             onlyVerified: boolean;
             anchors: components["schemas"]["SignatureGateAnchor"][];
             /** @enum {string} */
             decision: "pass" | "refused" | "pending";
+            reason: components["schemas"]["SignatureGateReason"] | null;
+            passedBy: components["schemas"]["SignatureGatePassedBy"] | null;
+            platforms?: components["schemas"]["SignatureGatePlatform"][];
+        };
+        /**
+         * @description What the gate decides of one platform of an image index: what it decides of a pull of the platform's manifest by its digest, over
+         *     the manifest's own signatures, the indexes that list it and a release (R-SIG-063). A platform that passes is served by its digest
+         *     while the index is refused. `not_stored` for a platform no repository of the entry holds: the gate decides it once a pull fetches it.
+         */
+        SignatureGatePlatform: {
+            /** @description `os/arch` or `os/arch/variant`. */
+            platform: string;
+            /** @description `sha256:<hex>` of the platform's manifest. */
+            digest: string;
+            /** @enum {string} */
+            decision: "pass" | "refused" | "pending" | "not_stored";
             reason: components["schemas"]["SignatureGateReason"] | null;
             passedBy: components["schemas"]["SignatureGatePassedBy"] | null;
         };

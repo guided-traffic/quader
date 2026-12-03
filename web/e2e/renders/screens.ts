@@ -2962,6 +2962,44 @@ async function* gateImage(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * An image whose index the gate refuses (R-SIG-074, R-SIG-063): each platform with its own decision, one passing on its own signature
+ * with its digest, one refused, one not checked yet and one never fetched; any anchor, so that the picture is the platforms'. The gate is
+ * the profile's answer changed in the browser.
+ */
+async function* gateImageRefused(page: Page): AsyncGenerator<string> {
+  const report = `**/api/v1/packages/*/versions/${signedImage.tag}/signatures`;
+  const decided = (i: number): Record<string, unknown> =>
+    [
+      { decision: 'pass', reason: null, passedBy: { kind: 'signature', signature: 1 } },
+      { decision: 'refused', reason: 'untrusted', passedBy: null },
+      { decision: 'pending', reason: null, passedBy: null },
+      { decision: 'not_stored', reason: null, passedBy: null },
+    ][i % 4]!;
+  const fallback = ['linux/amd64', 'linux/arm64', 'linux/arm/v7', 'linux/s390x'].map((platform, i) => ({
+    platform,
+    digest: `sha256:${String(i + 1).repeat(64)}`,
+  }));
+  await page.route(report, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { repositories: Record<string, unknown>[] };
+    await route.fulfill({
+      response: res,
+      json: {
+        ...body,
+        repositories: body.repositories.map((r) => ({
+          ...r,
+          gate: gateView('refused', { anchors: [], platforms: fallback.map((p, i) => ({ ...p, ...decided(i) })) }),
+        })),
+      },
+    });
+  });
+  await page.reload();
+  await expect(page.locator('main [data-testid="gate-platform-decisions"]')).toBeVisible();
+  yield '';
+  await page.unroute(report);
+}
+
+/**
  * A file a repository's gate refuses (R-SIG-074): the fact "Refused here" with its reason and no Download; its section Signatures with
  * the gate's decision and, for the holder of the triage right, **Release for this repository**. The profile's answers changed in the
  * browser: the signed file of the seed, judged by a gate whose anchors do not include the one that knows its signer.
@@ -4015,6 +4053,8 @@ export const screens: readonly Screen[] = [
   // A repository's gate at a version, an image and a file (R-SIG-074): what a plain user meets, and the release for an administrator.
   { id: 'package-version-signature-refused', path: `${ver(P, manyVersionsPackage, signedVersions.none)}?tab=files`, kinds: ['plain', 'admin'], walk: refusedVersionWalk },
   { id: 'package-version-signature-gate-oci', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], walk: gateImage },
+  // A refused image index names each platform's decision, and that a passing platform is still served by its digest (R-SIG-074).
+  { id: 'package-version-signature-gate-oci-refused', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], walk: gateImageRefused, de: true },
   { id: 'files-signature-refused', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain', 'admin'], walk: refusedFileWalk },
   { id: 'files-signatures', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain'], walk: signatureFile },
   { id: 'vulnerabilities', path: `${P}/vulnerabilities`, kinds: all, walk: filtersOpen(findingChips), tables: 'quader-vulnerability-report > quader-data-table' },

@@ -114,12 +114,13 @@ func gateMemberOf(ctx context.Context, sv SignatureServices, repo repository.Rep
 	return refused, reason, nil
 }
 
-// gateViewRep is the member gate of an entry: the accepted anchors and the summary; nil while no gate applies.
-func gateViewRep(ctx context.Context, sv SignatureServices, repo repository.Repository, members []repository.Repository, fs []gateFile) (*gen.SignatureGateView, error) {
+// gateViewRep is the member gate of an entry: the accepted anchors, the summary of its files and, for an image index, each platform's
+// decision, judged in the same assessment; nil while no gate applies.
+func gateViewRep(ctx context.Context, sv SignatureServices, repo repository.Repository, members []repository.Repository, fs []gateFile, plats []gatePlatform) (*gen.SignatureGateView, error) {
 	if !gateApplies(sv, repo) {
 		return nil, nil
 	}
-	got, _, err := gateJudge(ctx, sv, repo, members, fs)
+	got, _, err := gateJudge(ctx, sv, repo, members, withPlatforms(fs, plats))
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +128,8 @@ func gateViewRep(ctx context.Context, sv SignatureServices, repo repository.Repo
 	if err != nil {
 		return nil, err
 	}
-	sum := summarize(got)
+	own := got[:min(len(fs), len(got))]
+	sum := summarize(own)
 	out := &gen.SignatureGateView{OnlyVerified: true, Anchors: anchors, Decision: gen.SignatureGateViewDecision("pass")}
 	switch sum.outcome {
 	case sgate.Refused:
@@ -143,6 +145,10 @@ func gateViewRep(ctx context.Context, sv SignatureServices, repo repository.Repo
 			id := sum.signature
 			out.PassedBy = &gen.SignatureGatePassedBy{Kind: gen.SignatureGatePassedByKind("signature"), Signature: &id}
 		}
+	}
+	if len(plats) > 0 {
+		ps := platformDecisions(plats, got[len(own):])
+		out.Platforms = &ps
 	}
 	return out, nil
 }

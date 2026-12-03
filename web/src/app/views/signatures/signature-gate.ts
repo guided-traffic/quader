@@ -3,13 +3,17 @@ import { NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
 import { ApiError } from '../../api/problem';
 import { SignatureReads } from '../../api/signature-reads';
-import { SignatureEntry, SignatureGateRefusedReason, SignatureGateView } from '../../api/signatures-api';
+import { SignatureEntry, SignatureGatePlatform, SignatureGateRefusedReason, SignatureGateView } from '../../api/signatures-api';
+import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice, passes } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { GATE_ACT, GateActInputs, GateActState } from '../acts';
 import { gateReasonSentence } from './gate-words';
 import { anchorScopeWords } from './signature-words';
+
+/** The platforms of a refused index listed before **Show all N platforms**. */
+const SHOWN_PLATFORMS = 10;
 
 /** An artifact of the entry in the gate's repository: a stored file the gate judges, by its digest, with its own refusal when it has one. */
 export interface GateArtifact {
@@ -25,13 +29,14 @@ export interface GateArtifact {
  * words of R-SIG-068. A refused artifact says why, and the page's place `GATE_ACT` (views/acts.ts) offers **Release for this repository**
  * to the holder of R-SIG-070's rights; a released one says so, by whom, when and why, with **Withdraw release** at the same place; one
  * that waits for its check says nothing more than **Not checked yet** (R-SIG-074). An image index that passes on its own signature says
- * of each platform that it is signed through its index (R-SIG-063); the API's answer judges the tag, so a refused index names no
- * platform's decision (Q-SIG-226). A view (R-UI-223): it reads through `SignatureReads`, and the acts are the page's.
+ * of each platform that it is signed through its index (R-SIG-063); a refused one lists each platform with the decision the answer gives
+ * a pull of it by its digest (Q-SIG-226): a passing one with its digest, since it is still served. A view (R-UI-223): it reads through
+ * `SignatureReads`, and the acts are the page's.
  */
 @Component({
   selector: 'quader-signature-gate',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ErrorNotice, NgComponentOutlet, TimeAgo],
+  imports: [CopyButton, ErrorNotice, NgComponentOutlet, TimeAgo],
   template: `
     @let g = gate();
     <section class="sig-gate" [class.refused]="g.decision === 'refused'" data-testid="signature-gate" [attr.aria-label]="label">
@@ -84,6 +89,58 @@ export interface GateArtifact {
                   <ng-container *ngComponentOutlet="slot.component; inputs: a.release" />
                 }
               }
+            }
+            <!-- An image index's platforms, each as the gate decides a pull of it by its digest (R-SIG-063, R-SIG-074): a passing one is
+                 still served. Bounded, the rest one click away in place: the page grows, nothing in it scrolls (R-UI-215). -->
+            @if (decidedPlatforms(); as ps) {
+              <div class="gate-platform-decisions" data-testid="gate-platform-decisions">
+                <p class="gate-platforms-head">
+                  <span i18n="@@sig.gate.platforms-pass">{{ passingPlatforms() }} of {{ ps.length }} platforms pass.</span>
+                  @if (passingPlatforms() > 0) {
+                    &ngsp;<span i18n="@@sig.gate.platforms-by-digest">A platform that passes is still served when a client pulls it by its digest.</span>
+                  }
+                </p>
+                <ul class="gate-platform-list">
+                  @for (p of shownPlatforms(); track p.digest) {
+                    <li class="gate-platform" data-testid="gate-platform" [attr.data-decision]="p.decision">
+                      <span class="platform-name" translate="no">{{ p.platform }}</span>&ngsp;
+                      @switch (p.decision) {
+                        @case ('pass') {
+                          <span class="fstatus ok"
+                            ><span class="fstatus-main"
+                              ><span class="material-icons" aria-hidden="true">check_circle</span><span i18n="@@sig.gate.passes">Passes</span></span
+                            ></span
+                          >
+                          &ngsp;<span class="muted">{{ passedWords(p) }}</span>
+                          &ngsp;<span class="platform-digest"
+                            ><code translate="no" [attr.title]="p.digest">{{ p.digest }}</code
+                            ><quader-copy-button class="on-line" [value]="p.digest" [label]="copyDigestLabel(p.platform)" [quiet]="true"
+                          /></span>
+                        }
+                        @case ('refused') {
+                          <span class="fstatus bad"
+                            ><span class="fstatus-main"
+                              ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
+                            ></span
+                          >
+                          &ngsp;<span>{{ sentence(p.reason ?? 'missing') }}</span>
+                        }
+                        @case ('pending') {
+                          <span class="muted" i18n="@@sig.state.not-checked">Not checked yet</span>
+                        }
+                        @default {
+                          <span class="muted" i18n="@@sig.gate.platform-not-stored">Not fetched yet: decided when a client pulls it.</span>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (shownPlatforms().length < ps.length) {
+                  <button type="button" class="btn btn-tertiary" data-testid="gate-platforms-all" (click)="allPlatforms.set(true)">
+                    <ng-container i18n="@@sig.gate.platforms-all">Show all {{ ps.length }} platforms</ng-container>
+                  </button>
+                }
+              </div>
             }
           </div>
         }
@@ -177,6 +234,41 @@ export interface GateArtifact {
       margin: var(--quader-space-1) 0 0;
       padding-inline-start: var(--quader-space-5);
     }
+    .gate-platform-decisions {
+      margin-block-start: var(--quader-space-3);
+    }
+    .gate-platform-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    /* One platform per line: its name, its decision and why, and a passing one's digest; what does not fit wraps under it. */
+    .gate-platform {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--quader-space-2);
+      row-gap: var(--quader-space-1);
+      padding-block: var(--quader-space-1);
+      border-block-start: 1px solid var(--quader-border);
+    }
+    .platform-name {
+      min-inline-size: 7rem;
+      font-weight: 600;
+    }
+    .platform-digest {
+      display: inline-flex;
+      align-items: center;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+    /* The digest on one line beside its copy button, cut where it does not fit; the button copies it whole, its title shows it whole. */
+    .platform-digest code {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     /* A decision's status and its sentence or who released it: one row centred on each other, the sentence under it where it does not fit. */
     .gate-line {
       display: flex;
@@ -231,6 +323,30 @@ export class SignatureGate {
       return { artifact, release };
     });
   });
+
+  /** Whether every platform of a refused index is listed, not only the first ones. */
+  protected readonly allPlatforms = signal(false);
+  /** A refused image index's platforms with their own decisions (R-SIG-073 `platforms`); null for anything else. */
+  protected readonly decidedPlatforms = computed(() => {
+    const g = this.gate();
+    return g.decision === 'refused' && g.platforms && g.platforms.length > 0 ? g.platforms : null;
+  });
+  protected readonly passingPlatforms = computed(() => (this.decidedPlatforms() ?? []).filter((p) => p.decision === 'pass').length);
+  protected readonly shownPlatforms = computed(() => {
+    const all = this.decidedPlatforms() ?? [];
+    return this.allPlatforms() ? all : all.slice(0, SHOWN_PLATFORMS);
+  });
+
+  /** What passed a platform: a release, else a signature the repository accepts (its own, or another index's that lists it). */
+  protected passedWords(p: SignatureGatePlatform): string {
+    return p.passedBy?.kind === 'release'
+      ? $localize`:@@sig.gate.released:Released for this repository`
+      : $localize`:@@sig.gate.passes-why:A signature this repository accepts verifies it.`;
+  }
+
+  protected copyDigestLabel(platform: string): string {
+    return $localize`:@@sig.gate.platform-copy:Copy the digest of ${platform}:platform:`;
+  }
 
   /** The passing signature is the index's own (it names no platform): every platform passes through it. */
   protected readonly throughIndex = computed(() => {

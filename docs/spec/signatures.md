@@ -3600,6 +3600,9 @@ In `api/openapi.yaml` under the tag `signatures`:
   gate applies; the version list carries them per version.
 - **The signatures answer** of a version and of a file (R-SIG-034) gains per repository `gate`: `{"onlyVerified", "anchors": [{"ref",
   "title", "kind", "scope", "removed"}], "decision": "pass" | "refused" | "pending", "reason", "passedBy": {"signature"} | {"release"}}`.
+  A version's answer of an image index adds `platforms`: per platform, in the index's order, `{"platform", "digest", "decision", "reason",
+  "passedBy"}`, what the gate decides of a pull of that platform's manifest by its digest (R-SIG-063); `not_stored` for one no holder stores
+  ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
 - **The repository document** carries the member of R-SIG-061, validated as the other members (R-REPO-004).
 
 Built (package 2 of stage 3): the six operations in `api/openapi.yaml` (`previewRepositorySignatureGate`, `countSignatureImpact`,
@@ -3614,16 +3617,23 @@ artifacts is, pending when one is, and in the version list when the gate of one 
 passes; `gate` is absent while the repository's gate is off, so `onlyVerified` reads true where it is present; `passedBy` is
 `{"kind": "signature" | "release", "signature": <id> | null}` ([Q-SIG-204](#q-sig-204--passedby-names-its-kind-and-the-signatures-id)); the
 refusals' list sorts by the last refusal, newest first, with the cursor (last refusal, repository, digest); the releases' list answers at most
-1,000, newest first, without paging. The refused downloads' release names the reason, the releaser and the time.
+1,000, newest first, without paging. The refused downloads' release names the reason, the releaser and the time. The platforms of an index
+are judged in the same assessment as the version's files, each at the manifest's path in the first holder that stores it, and decide nothing
+of the version's own decision ([signatures_gate_platforms.go](../../internal/api/v1/signatures_gate_platforms.go)).
 
 Acceptance criteria:
 
-- Unit (`internal/api/v1`, milliseconds, no document): the impact request's one change, the preview's parameter, a version's summary
-  (`TestR_SIG_071_TheImpactRequestNamesOneChange`, `TestR_SIG_073_AVersionIsRefusedWhenOneArtifactIs`).
+- Unit (`internal/api/v1`, milliseconds, no document): the impact request's one change, the preview's parameter, a version's summary, an
+  index's platforms in order with their decisions and `not_stored`, judged after the version's files at the OCI format's manifest path
+  (`TestR_SIG_071_TheImpactRequestNamesOneChange`, `TestR_SIG_073_AVersionIsRefusedWhenOneArtifactIs`,
+  `TestR_SIG_073_AnImageIndexsPlatformsAreDecidedApart`).
 - Integration (area `signatures`, in `TestR_SIG_070_…`, about 2 s): the operations of the table for an administrator, an auditor, a
   `security-admin` without read (404), the Owner of `web` (403 at a release and an installation anchor's impact), a caller without a grant and
   an anonymous caller (401); `GET …/items?path=` of a refused file carries `signatures.refused: true` and its reason, the file's signatures
-  answer `gate`; a second refused download raises nothing but `last_at` and `count`.
+  answer `gate`; a second refused download raises nothing but `last_at` and `count`. An unsigned index of two platforms, one released: the
+  version's `gate` is refused and its `platforms` pass the released one and refuse the other as `missing`; a reader's pull of the tag is
+  refused, of the released platform by its digest served (in the same test, 4.3 s measured under the load of a render run, as long as the
+  neighbouring image subtest; manifests of a few hundred bytes).
 
 ### R-SIG-074 · The screens of stage 3
 Priority: **P1** · Covers: quader-only
@@ -3657,7 +3667,10 @@ in the main view of a repository; a plain user sees why a download is refused wh
   the dialog of the dashboard. The fact **Signature** of the Files tab and of the file's page says "Refused
   here" with the reason, and a refused file offers no **Download**, as a file the malware gate refuses
   ([api-and-ui.md](api-and-ui.md) Q-UI-882's form). An image lists its platforms with their decision; a platform that passes on its index
-  says "Signed through its image index". A pending artifact shows nothing more than **Not checked yet**.
+  says "Signed through its image index". Under a refused index each platform says **Passes** (with its digest to copy), **Refused here**
+  with its reason, **Not checked yet** or "Not fetched yet: decided when a client pulls it.", after "<n> of <m> platforms pass. A platform
+  that passes is still served when a client pulls it by its digest."; ten, and **Show all N platforms** grows the list in place. A pending
+  artifact shows nothing more than **Not checked yet**.
 - **Security dashboard › Signatures** (R-SIG-038) gains the list **Refused downloads** (`GET /api/v1/signatures/refusals`): repository,
   artifact, reason, last refusal, count; **Release for this repository** for the holder of R-SIG-070's rights, a dialog that names the one
   repository and the reason it refuses and asks for a reason; "No refused downloads." when empty. A closed section **Releases** lists every
@@ -3689,7 +3702,8 @@ on would refuse ([Q-SIG-223](#q-sig-223--the-section-reads-the-preview-when-it-o
 controls open exactly the narrowings ([Q-SIG-224](#q-sig-224--a-writer-who-may-not-weaken-gets-the-narrowings-as-controls-and-the-rest-read-only));
 the anchors offered come from the project's list and, for `settings:read`, the installation's own
 ([Q-SIG-225](#q-sig-225--the-anchors-offered-are-the-projects-list-and-for-settingsread-the-installations-own));
-an image index that passes on its own signature lists its platforms as signed through it, a refused one names no platform's decision
+an image index that passes on its own signature lists its platforms as signed through it, a refused one each platform with the decision of
+the answer's `platforms`
 ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it));
 the section **Releases** lists every repository's releases ([signature-releases.ts](../../web/src/app/features/vulnerabilities/signature-releases.ts),
 [Q-SIG-227](#q-sig-227--the-section-releases-lists-one-repositorys-releases) as [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself) amends it); a block lists its signer's releases
@@ -3704,7 +3718,8 @@ Rendered on 2026-11-22 (`repository-settings-signature-gate`, `setup-signature-g
 `admin-settings-signatures`, and the Debian section in `repository-settings-deb`): the gate off is the profile's real answer, every other
 state its answers changed in the browser, since the profile gates no repository. Rendered on 2026-12-02 for [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): `block-impact` with two
 released artifacts and `block-impact-no-releases` of `admin-settings-signatures`, `releases` and `releases-signer` of
-`security-signature-refusals`, in English and German.
+`security-signature-refusals`, in English and German. Rendered on 2026-12-03 for the platforms of a refused index:
+`package-version-signature-gate-oci-refused`, in English and German.
 
 Acceptance criteria:
 
@@ -3713,6 +3728,9 @@ Acceptance criteria:
   repository** only for its holders. Built: [repository-signature-gate.spec.ts](../../web/src/app/features/repositories/repository-signature-gate.spec.ts)
   (thirteen cases, about 0.5 s, the dashboard's list of releases among them), and the impact of a removal and the block's released
   artifacts with their choice in [signature-settings.spec.ts](../../web/src/app/features/settings/signature-settings.spec.ts).
+- Web unit (Vitest, about 0.2 s): a refused index of two platforms (one passing, one refused) and of three (a release, one not checked, one
+  never fetched), the count without the sentence when none passes, ten of fourteen with **Show all 14 platforms**, and a passing index
+  that lists no decisions ([signature-gate.spec.ts](../../web/src/app/views/signatures/signature-gate.spec.ts), five cases).
 
 ### R-SIG-075 · Audit events, metrics, alerts and the Bastion's feed of stage 3
 Priority: **P1** · Covers: quader-only
@@ -6588,7 +6606,9 @@ names the signature that passed it, not a decision per platform.
 | (c) The API answers a decision per platform | | Exact | A change of the API for a case the gate decides at the download anyway |
 
 **Choice:** (a); the development agent would take (c) when a team asks why a platform passes that the screen does not show. **Applied in the
-spec:** R-SIG-074.
+spec:** R-SIG-074. **Amended on 2026-12-03** by the development agent under the owner's rule that an error shows all available information:
+(c). The version's answer carries `platforms`, each decided by the server as a pull by digest is (R-SIG-073), and a refused index lists
+each platform with its decision; a passing index keeps (a)'s words. Closes [H-1238](#h-1238--under-a-refused-image-index-the-screens-name-no-platforms-decision).
 
 ### Q-SIG-227 · The section Releases lists one repository's releases
 
@@ -7028,8 +7048,9 @@ member under an ungated virtual repository, or a gated virtual repository.
 
 Component: the gate's block at an image ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
 Subject: readers of a multi-platform image whose index the gate refuses while a platform manifest carries a signature of its own that passes.
-Live since package 3 of stage 3. The screen says that the image is refused and lists no platform; a client that pulls that platform by its
-digest gets it (R-SIG-063). What makes it real: a publisher that signs platform manifests with `--recursive` and not the index.
+Closed on 2026-12-03 by Q-SIG-226's amendment: the version's tab **Signatures** lists each platform of a refused index with its decision and
+says that a passing one is still served by its digest. What remains: the page of the tag's own file (`<name>/_tags/<tag>`) in a repository's
+files lists no platforms; each platform's manifest under `_manifests/` has its own page with its own decision.
 
 ### H-1239 · No list of every release, and a release names a digest
 

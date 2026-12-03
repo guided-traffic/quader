@@ -44,6 +44,8 @@ export type SignatureGateRefusedReason = Schema<'SignatureGateRefusedReason'>;
 /** The gate of the repository of a signatures answer, while it is on (R-SIG-073). */
 export type SignatureGateView = Schema<'SignatureGateView'>;
 export type SignatureGateAnchor = Schema<'SignatureGateAnchor'>;
+/** One platform of an image index as the gate decides a pull of it by its digest (R-SIG-063, R-SIG-073). */
+export type SignatureGatePlatform = Schema<'SignatureGatePlatform'>;
 /** What a repository's gate would decide of its stored items (R-SIG-072). */
 export type SignatureGatePreview = Schema<'SignatureGatePreview'>;
 export type SignatureGateExample = Schema<'SignatureGateExample'>;

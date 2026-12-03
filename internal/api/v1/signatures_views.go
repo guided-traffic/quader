@@ -518,7 +518,8 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 }
 
 // entryGate is the member gate of one repository's entry (R-SIG-073): the repository's own gate over the version's files as each holder
-// stores them; a virtual repository's gate reads the attachments of those holders. Nil while no gate applies.
+// stores them, and over an image index's platforms apart (R-SIG-074); a virtual repository's gate reads the attachments of those holders.
+// Nil while no gate applies.
 func (s *Server) entryGate(ctx context.Context, sv SignatureServices, in sigVersion, repo repository.Repository, holders []int64, lookup sigItemLookup) (*gen.SignatureGateView, error) {
 	if !gateApplies(sv, repo) {
 		return nil, nil
@@ -544,7 +545,11 @@ func (s *Server) entryGate(ctx context.Context, sv SignatureServices, in sigVers
 			}
 		}
 	}
-	return gateViewRep(ctx, sv, repo, members, fs)
+	plats, err := versionPlatforms(ctx, in, holders, lookup)
+	if err != nil {
+		return nil, err
+	}
+	return gateViewRep(ctx, sv, repo, members, fs, plats)
 }
 
 // versionDocuments are, per holder, the blobs of the documents it holds the version as instead of files (a remote's OCI tag, whose
@@ -716,7 +721,7 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	if out.Covering, err = s.covering(ctx, sv, repo.NumericID(), repoKey, repo.Format, string(repo.Class), scopeProject(repo), ss); err != nil {
 		return out, err
 	}
-	if out.Gate, err = gateViewRep(ctx, sv, repo, nil, []gateFile{{holder: repo, path: it.Path, blob: it.Digest}}); err != nil {
+	if out.Gate, err = gateViewRep(ctx, sv, repo, nil, []gateFile{{holder: repo, path: it.Path, blob: it.Digest}}, nil); err != nil {
 		return out, err
 	}
 	out.Origin, err = signatureOrigin(ctx, sv, it)

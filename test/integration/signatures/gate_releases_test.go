@@ -71,7 +71,8 @@ const signedTrust = `SELECT count(*)::text FROM signature_trust t JOIN signature
 // OpenPGP key here). The refused downloads list one row per artifact with its count for an administrator and an auditor, none for a
 // caller without a grant, 401 anonymously; the items answer and the file's signatures answer carry refused and gate; the releases list
 // answers the auditor (R-SIG-073). The pusher of an image reads it in a gated OCI repository to sign it, its HEAD counted nowhere and its
-// GET once as a writer's read, a reader is refused with the image's name (R-SIG-064, Q-SIG-211, Q-SIG-213, Q-SIG-422). A block lists the
+// GET once as a writer's read, a reader is refused with the image's name (R-SIG-064, Q-SIG-211, Q-SIG-213, Q-SIG-422). A refused image
+// index answers each platform's decision, and a released platform is served by its digest (indexPlatforms). A block lists the
 // released artifacts of its signer apart and withdraws them only when asked; the installation's list of releases (R-SIG-071, Q-SIG-424,
 // blockReleases). Integration, about 8 s, files and an image of a few bytes to a kilobyte.
 func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
@@ -262,6 +263,9 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 		if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "Quader refused app:1.0 of web/docker-local: it has no signature of its publisher or its build") {
 			t.Fatalf("the reader: %d %s", a.Status, a.Body)
 		}
+	})
+	t.Run("R-SIG-073 a refused image index names each platform's decision, and a passing platform is served by its digest", func(t *testing.T) {
+		indexPlatforms(t, e, u)
 	})
 	t.Run("R-SIG-071 a block lists the released artifacts of its signer and withdraws them only when asked; the installation's list of releases", func(t *testing.T) {
 		blockReleases(t, e, u, k1, sha, download)

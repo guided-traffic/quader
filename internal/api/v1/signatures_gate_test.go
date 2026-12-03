@@ -1,9 +1,11 @@
 package v1
 
 import (
+	"encoding/hex"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/formats/oci"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 )
 
@@ -66,5 +68,70 @@ func TestR_SIG_073_AVersionIsRefusedWhenOneArtifactIs(t *testing.T) {
 	}
 	if refusedMember, reason := (gateSummary{outcome: sgate.Pending}).refusedMember(); *refusedMember || reason == nil || *reason != "pending" {
 		t.Errorf("pending: %v %v", *refusedMember, reason)
+	}
+}
+
+// TestR_SIG_073_AnImageIndexsPlatformsAreDecidedApart: the member platforms of a version's gate keep the index's order; a stored platform
+// takes its own judgement in turn (passed by a signature or a release, refused with its reason, pending), one no holder stores reads
+// not_stored and takes none; the platforms' manifests are judged after the entry's own files, which the summary alone reads, at the path
+// the OCI format stores a manifest by its digest. Unit.
+func TestR_SIG_073_AnImageIndexsPlatformsAreDecidedApart(t *testing.T) {
+	d := func(b byte) [32]byte { return [32]byte{b} }
+	stored := func(p string, b byte) gatePlatform {
+		return gatePlatform{platform: p, digest: d(b), file: &gateFile{path: ociManifestPath("app", d(b)), blob: d(b)}}
+	}
+	plats := []gatePlatform{
+		stored("linux/amd64", 1),
+		stored("linux/arm64", 2),
+		{platform: "linux/s390x", digest: d(3)},
+		stored("linux/arm/v7", 4),
+		stored("linux/ppc64le", 5),
+	}
+	got := platformDecisions(plats, []sgate.Assessed{
+		{Artifact: true, Judgement: sgate.Judgement{Outcome: sgate.Pass, Signature: 7}},
+		{Artifact: true, Judgement: sgate.Judgement{Outcome: sgate.Refused, Reason: sgate.ReasonUntrusted}},
+		{Artifact: true, Judgement: sgate.Judgement{Outcome: sgate.Pending}},
+		{Artifact: true, Judgement: sgate.Judgement{Outcome: sgate.Pass, Released: true}},
+	})
+	type row struct {
+		platform, decision, reason, passedBy string
+		signature                            int64
+	}
+	want := []row{
+		{"linux/amd64", "pass", "", "signature", 7},
+		{"linux/arm64", "refused", "untrusted", "", 0},
+		{"linux/s390x", "not_stored", "", "", 0},
+		{"linux/arm/v7", "pending", "", "", 0},
+		{"linux/ppc64le", "pass", "", "release", 0},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%d platforms, want %d", len(got), len(want))
+	}
+	for i, g := range got {
+		r := row{platform: g.Platform, decision: string(g.Decision)}
+		if g.Reason != nil {
+			r.reason = string(*g.Reason)
+		}
+		if g.PassedBy != nil {
+			r.passedBy = string(g.PassedBy.Kind)
+			if g.PassedBy.Signature != nil {
+				r.signature = *g.PassedBy.Signature
+			}
+		}
+		if r != want[i] {
+			t.Errorf("platform %d: %+v, want %+v", i, r, want[i])
+		}
+	}
+	if got[2].Digest != "sha256:"+hex.EncodeToString(plats[2].digest[:]) {
+		t.Errorf("the digest: %s", got[2].Digest)
+	}
+
+	own := []gateFile{{path: "app/_tags/1.0", blob: d(9)}}
+	all := withPlatforms(own, plats)
+	if len(all) != 5 || all[0].path != "app/_tags/1.0" || all[1].blob != d(1) || all[4].blob != d(5) || len(own) != 1 {
+		t.Errorf("the files judged: %+v", all)
+	}
+	if p := ociManifestPath("team/app", d(1)); p != oci.ManifestPath("team/app", "sha256:"+hex.EncodeToString(plats[0].digest[:])) {
+		t.Errorf("the manifest's path %q is not the OCI format's", p)
 	}
 }
