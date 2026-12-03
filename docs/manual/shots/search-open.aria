@@ -61,14 +61,14 @@
         - columnheader "Repositories"
         - columnheader "Members"
     - rowgroup:
-      - row "Upstream Built-in upstream The public registries this installation offers to every project. Visibility Each registry has its own visibility. Repositories 14":
+      - row "Upstream Built-in upstream The public registries this installation offers to every project. Visibility Each registry has its own visibility. Repositories 5":
         - rowheader "Upstream Built-in upstream":
           - link "Upstream":
             - /url: /ui/projects/upstream
           - text: Built-in upstream
         - cell "The public registries this installation offers to every project."
         - cell "Visibility Each registry has its own visibility."
-        - cell "Repositories 14"
+        - cell "Repositories 5"
       - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 20 Members 2":
         - rowheader "Platform engineering platform":
           - link "Platform engineering":
@@ -95,7 +95,7 @@
         - cell "Your role Owner"
         - cell "Repositories 10"
         - cell "Members 2"
-      - row "Customer portal release engineering and delivery customer-portal-release-delivery Release pipelines, signing keys and the delivery automation of the customer portal. Visibility Internal Internal Repositories 1 Members 0":
+      - row "Customer portal release engineering and delivery customer-portal-release-delivery Release pipelines, signing keys and the delivery automation of the customer portal. Visibility Internal Internal Repositories 0 Members 0":
         - rowheader "Customer portal release engineering and delivery customer-portal-release-delivery":
           - link "Customer portal release engineering and delivery":
             - /url: /ui/projects/customer-portal-release-delivery
@@ -105,7 +105,7 @@
           - text: Visibility
           - img "Internal": shield
           - text: Internal
-        - cell "Repositories 1"
+        - cell "Repositories 0"
         - cell "Members 0"
   - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
     - /url: https://guided-traffic.com
