@@ -13919,7 +13919,9 @@ listener, whose callers are the kubelet, the metrics scraper and the installatio
 
 At the cap the listener accepts the new connection and then closes the connection that has been idle longest, in the order the
 connections turned idle (`http.Server.ConnState`): an HTTP/1.1 connection between requests, an HTTP/2 connection without a stream.
-A connection that has sent nothing yet is not idle and stays until `server.read_header_timeout` ends it. A request that arrives on
+net/http reports that state after the answer is written, so on a loaded host a connection answered later can count as idle longer
+by the time its goroutine waited for a CPU between the two; the order is not kept finer, since it only picks which idle client
+reconnects. A connection that has sent nothing yet is not idle and stays until `server.read_header_timeout` ends it. A request that arrives on
 the closed connection in the same moment fails as at the idle timeout, and its client retries it. Eviction happens only for a
 connection that has arrived, never ahead of one.
 

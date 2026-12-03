@@ -200,7 +200,8 @@ net/http server ── track (stall deadlines, active-request registry for the s
 
 `capListener` ([conncap.go](../../internal/httpserver/conncap.go)) takes a place for each connection it accepts, at most
 `httpserver.ConnectionCap` of the endpoint's in-flight limit. At the cap it calls `Server.closeOldestIdle`, which closes the
-connection idle longest from `Server.idle`, the idle connections in the order `connState` saw them turn idle; it evicts only after a
+connection idle longest from `Server.idle`, the idle connections in the order `connState` saw them turn idle (net/http calls it
+after the answer is written, so a client's read of its answer does not settle that order); it evicts only after a
 connection has arrived, because net/http calls `Accept` again at once. Without an idle connection it waits for a place or for
 `connState`'s wake of a connection that turns idle. It logs once when it starts to wait and once when an accept finds room again
 ([Q-ARCH-1081](../spec/architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)).

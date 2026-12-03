@@ -68,18 +68,61 @@ func (k capClient) get(t *testing.T, path string, d time.Duration, what string) 
 	}
 }
 
-// closedByServer reports whether the server closed the connection: a read ends with EOF or a reset, not a timeout.
+// closedByServer reports whether the server closed the connection: a read ends with EOF or a reset, not a timeout. The cap
+// closes before it serves the new connection, so the read ends at once; the bound only ends the wait for a close that never comes.
 func (k capClient) closedByServer() bool {
-	_ = k.c.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_ = k.c.SetReadDeadline(time.Now().Add(atOnce))
 	_, err := k.r.ReadByte()
 	var ne net.Error
 	return err != nil && (!errors.As(err, &ne) || !ne.Timeout())
 }
 
+// atOnce bounds what the cap does at once: far below the idle timeout of a minute, the wait a missing eviction would cause, and
+// long enough for a starved host.
+const atOnce = 10 * time.Second
+
+// idleMarks counts how often the server marked each connection idle (Server.connState), keyed by the client's address. net/http
+// writes an answer before it marks the connection idle, so a client that has read its answer does not know the server's order
+// yet: on a loaded host a connection answered later can be marked first.
+type idleMarks struct {
+	mu   sync.Mutex
+	n    map[string]int
+	more chan struct{}
+}
+
+func (m *idleMarks) mark(c net.Conn) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.n[c.RemoteAddr().String()]++
+	close(m.more)
+	m.more = make(chan struct{})
+}
+
+// idleOnServer waits until the server has marked k's connection idle.
+func (m *idleMarks) idleOnServer(t *testing.T, k capClient) {
+	t.Helper()
+	deadline := time.After(atOnce)
+	for {
+		m.mu.Lock()
+		n, more := m.n[k.c.LocalAddr().String()], m.more
+		m.mu.Unlock()
+		if n > 0 {
+			return
+		}
+		select {
+		case <-more:
+		case <-deadline:
+			t.Fatalf("the server did not mark %s idle", k.c.LocalAddr())
+		}
+	}
+}
+
 // capServer serves "/" with 204 at once and "/hold" with 204 once release is closed, with a cap of two connections.
-func capServer(t *testing.T) (dial func() capClient, held chan struct{}, release chan struct{}, logs *syncBuffer) {
+func capServer(t *testing.T) (dial func() capClient, held chan struct{}, release chan struct{}, logs *syncBuffer, idle *idleMarks) {
 	held, release, logs = make(chan struct{}, 4), make(chan struct{}), &syncBuffer{}
-	_, addr := start(t, ServerConfig{
+	idle = &idleMarks{n: map[string]int{}, more: make(chan struct{})}
+	s, err := NewServer(ServerConfig{
+		Name: "test", Addr: "127.0.0.1:0",
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/hold" {
 				held <- struct{}{}
@@ -90,15 +133,31 @@ func capServer(t *testing.T) (dial func() capClient, held chan struct{}, release
 		ReadHeaderTimeout: time.Minute, IdleTimeout: time.Minute, MaxConnections: 2,
 		Log: slog.New(slog.NewTextHandler(logs, nil)),
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connState := s.srv.ConnState
+	s.srv.ConnState = func(c net.Conn, st http.ConnState) {
+		connState(c, st)
+		if st == http.StateIdle {
+			idle.mark(c)
+		}
+	}
+	if err := s.Bind(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = s.Serve() }()
+	t.Cleanup(func() { _ = s.Close() })
+	addr := s.Addr().String()
 	dial = func() capClient {
-		c, err := net.DialTimeout("tcp", addr, time.Second)
+		c, err := net.DialTimeout("tcp", addr, atOnce)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = c.Close() })
 		return capClient{c, bufio.NewReader(c)}
 	}
-	return dial, held, release, logs
+	return dial, held, release, logs, idle
 }
 
 func TestR_ARCH_005_TheClientListenerCapsItsConnections(t *testing.T) {
@@ -107,39 +166,41 @@ func TestR_ARCH_005_TheClientListenerCapsItsConnections(t *testing.T) {
 	}
 
 	t.Run("at the cap a new connection takes the place of the oldest idle one at once", func(t *testing.T) {
-		dial, _, release, _ := capServer(t)
+		dial, _, release, _, idle := capServer(t)
 		defer close(release)
 		oldest, younger := dial(), dial()
-		oldest.get(t, "/", 2*time.Second, "the first connection")
-		younger.get(t, "/", 2*time.Second, "the second connection")
+		oldest.get(t, "/", atOnce, "the first connection")
+		idle.idleOnServer(t, oldest) // idle longest by the server's order, which the client's read of the answer does not settle
+		younger.get(t, "/", atOnce, "the second connection")
+		idle.idleOnServer(t, younger)
 
-		dial().get(t, "/", 2*time.Second, "the connection beyond the cap, with two idle ones open")
+		dial().get(t, "/", atOnce, "the connection beyond the cap, with two idle ones open")
 		if !oldest.closedByServer() {
 			t.Error("the connection idle longest is still open")
 		}
-		younger.get(t, "/", 2*time.Second, "the younger idle connection after the eviction")
+		younger.get(t, "/", atOnce, "the younger idle connection after the eviction")
 	})
 
 	t.Run("a connection with a request in flight is never closed for it, an idle one is", func(t *testing.T) {
-		dial, held, release, _ := capServer(t)
+		dial, held, release, _, _ := capServer(t)
 		busy, idle := dial(), dial()
 		busy.send(t, "/hold")
 		<-held
-		idle.get(t, "/", 2*time.Second, "the idle connection")
+		idle.get(t, "/", atOnce, "the idle connection") // if the server has not marked it idle yet, the cap waits for that mark
 
-		dial().get(t, "/", 2*time.Second, "the connection beyond the cap, with one idle one open")
+		dial().get(t, "/", atOnce, "the connection beyond the cap, with one idle one open")
 		if !idle.closedByServer() {
 			t.Error("the idle connection is still open")
 		}
 		close(release)
-		_ = busy.c.SetReadDeadline(time.Now().Add(2 * time.Second))
+		_ = busy.c.SetReadDeadline(time.Now().Add(atOnce))
 		if st, err := busy.answer(); err != nil || st != http.StatusNoContent {
 			t.Fatalf("the request in flight at the eviction: %d %v", st, err)
 		}
 	})
 
 	t.Run("without an idle connection the new one waits, refused by none, until one turns idle", func(t *testing.T) {
-		dial, held, release, logs := capServer(t)
+		dial, held, release, logs, _ := capServer(t)
 		first, second := dial(), dial()
 		first.send(t, "/hold")
 		second.send(t, "/hold")
