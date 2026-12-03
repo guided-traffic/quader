@@ -130,9 +130,10 @@ type RemoteAdapter interface {
 	// ProbeContent returns the files the background download of a probed version stores (repositories-and-proxy.md R-REPO-065):
 	// the files of p and, for a format whose files name further content, that content (an OCI index the manifests of the platforms
 	// the repository's list selects, an image manifest its config and layers). It reads the documents and manifests it needs through
-	// u, as a mirror's plan does (u.Artifact stores what it reads), and returns at most MaxProbeFiles files, each once. A format whose
-	// version is one file returns p.Files. It is a method of the contract, not an optional interface, so that a format with the class
-	// remote cannot leave it out unnoticed (contract version 7).
+	// u, as a mirror's plan does (u.Artifact stores what it reads), and returns at most MaxProbeFiles files, each once. The decision
+	// on a probe calls it too, with a u that reads the cache alone (Q-REPO-501): Artifact finds only a stored file, Get and Document
+	// fail. A format whose version is one file returns p.Files. It is a method of the contract, not an optional interface, so that a
+	// format with the class remote cannot leave it out unnoticed (contract version 7).
 	ProbeContent(ctx context.Context, u discover.Upstream, p Probe) ([]discover.Item, error)
 }
 

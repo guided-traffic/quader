@@ -3,13 +3,18 @@ package formathost
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/url"
 	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -359,7 +364,7 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	if !h.o.Decider.MayPopulateOn(ctx, rq.Index, rq.Subject, populateCoordinate(rq, info, first)).Allowed() {
 		return ProbeNotAdmitted, nil
 	}
-	stored, err := r.allStored(ctx, rq, admitted)
+	stored, err := probeContentStored(ctx, remoteStore{r: r, rq: rq}, f.Remote(), formats.Probe{Name: p.Name, Version: p.Version, Files: admitted})
 	if err != nil {
 		return ProbeFailed, err
 	}
@@ -418,23 +423,116 @@ func (r *remote) admits(ctx context.Context, rq *formats.Request, f formats.Form
 	return true
 }
 
-// allStored reports whether every file is stored, asking until the first that is not (a probe of a version that is not stored costs
-// one lookup).
-func (r *remote) allStored(ctx context.Context, rq *formats.Request, files []formats.Path) (bool, error) {
-	for _, file := range files {
-		preq, err := r.request(ctx, rq, file, "", proxy.Artifact)
-		if err != nil {
+// probeStore is what probeContentStored reads of a remote repository's cache, never of its upstream: whether a file is stored, the
+// bytes of a stored one when they are at most max (found true with a nil body above it), and the format's member of the repository
+// document.
+type probeStore interface {
+	isStored(ctx context.Context, file formats.Path) (bool, error)
+	readStored(ctx context.Context, file formats.Path, max int64) (body []byte, found bool, err error)
+	settings() json.RawMessage
+}
+
+// probeContentStored reports whether the content of a probe is stored (Q-REPO-364): every file the probe names and what the format's
+// ProbeContent names below them, read from the cache alone (cacheUpstream). A stored OCI index whose platform manifest is stored and
+// one of whose layers is not is content not stored, and the probe starts its download. The lookups end at the first file that is not
+// stored; a format whose expansion would ask its upstream is content not known to be stored, and the download starts.
+func probeContentStored(ctx context.Context, st probeStore, ra formats.RemoteAdapter, p formats.Probe) (bool, error) {
+	seen := make(map[string]bool, len(p.Files))
+	for _, file := range p.Files {
+		if ok, err := st.isStored(ctx, file); err != nil || !ok {
 			return false, err
 		}
-		_, cached, err := r.e.Cached(ctx, preq)
-		switch {
-		case proxy.IsLost(err):
-			return false, nil // a lost item is a miss: the download fills it again (Q-REPO-202)
-		case err != nil:
-			return false, err
-		case !cached:
-			return false, nil
+		seen[file.Path] = true
+	}
+	content, err := ra.ProbeContent(ctx, cacheUpstream{st: st}, p)
+	if errors.Is(err, errUpstreamAsked) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, it := range content {
+		if seen[it.Path] {
+			continue
 		}
+		if ok, err := st.isStored(ctx, formats.Path{Path: it.Path}); err != nil || !ok {
+			return false, err
+		}
+		seen[it.Path] = true
 	}
 	return true, nil
+}
+
+// errUpstreamAsked is what cacheUpstream answers a format that asks the upstream.
+var errUpstreamAsked = errors.New("the decision on a probe reads the cache only")
+
+// cacheUpstream is the [discover.Upstream] of probeContentStored: Artifact reads a stored file and finds no other; Get and Document
+// fail with errUpstreamAsked. Nothing is fetched, stored or charged.
+type cacheUpstream struct{ st probeStore }
+
+func (cacheUpstream) Base() *url.URL { return &url.URL{} }
+
+func (u cacheUpstream) Settings() json.RawMessage { return u.st.settings() }
+
+func (cacheUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+	return nil, errUpstreamAsked
+}
+
+func (cacheUpstream) Document(context.Context, string, string) ([]byte, bool, error) {
+	return nil, false, errUpstreamAsked
+}
+
+func (u cacheUpstream) Artifact(ctx context.Context, path string, max int64) ([]byte, bool, error) {
+	return u.st.readStored(ctx, formats.Path{Path: path}, max)
+}
+
+// remoteStore is the probeStore of a remote repository: the engine's cache and the item store. A lost item is not stored: the download
+// fills it again (Q-REPO-202).
+type remoteStore struct {
+	r  *remote
+	rq *formats.Request
+}
+
+func (s remoteStore) settings() json.RawMessage {
+	return formatSettings(s.rq.Repo.Config, formats.ID(s.rq.Repo.Format))
+}
+
+func (s remoteStore) cached(ctx context.Context, file formats.Path) (items.Item, bool, error) {
+	preq, err := s.r.request(ctx, s.rq, file, "", proxy.Artifact)
+	if err != nil {
+		return items.Item{}, false, err
+	}
+	it, cached, err := s.r.e.Cached(ctx, preq)
+	if proxy.IsLost(err) {
+		return items.Item{}, false, nil
+	}
+	return it, cached, err
+}
+
+func (s remoteStore) isStored(ctx context.Context, file formats.Path) (bool, error) {
+	_, cached, err := s.cached(ctx, file)
+	return cached, err
+}
+
+func (s remoteStore) readStored(ctx context.Context, file formats.Path, max int64) ([]byte, bool, error) {
+	it, cached, err := s.cached(ctx, file)
+	switch {
+	case err != nil || !cached:
+		return nil, false, err
+	case it.Size > max:
+		return nil, true, nil
+	}
+	rc, err := s.r.h.Items().Open(ctx, itemOf(s.rq.RepoRef(), it))
+	if err != nil {
+		return nil, false, err
+	}
+	defer func() { _ = rc.Close() }()
+	body, err := io.ReadAll(io.LimitReader(rc, max+1))
+	if err != nil {
+		return nil, false, err
+	}
+	if int64(len(body)) > max {
+		return nil, true, nil
+	}
+	return body, true, nil
 }

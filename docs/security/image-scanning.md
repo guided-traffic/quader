@@ -338,10 +338,12 @@ the slots avoids it.
 ### H-1039 · A remote image whose layers no client brought is not scanned
 
 Component: the scanner's pull from a remote repository ([R-VULN-042](../spec/vulnerability-scanning.md#r-vuln-042--the-scanners-pull-through-the-registry),
-Q-VULN-165). Subject: the findings of remote images. Live, as before the role. A manifest that a client pulled while it already had the
-layers, or whose background download was not started or refused (R-REPO-065, H-1018), has its layers outside the repository; the scan waits
-for them `blobs_pending` for 30 minutes (Q-VULN-282), then ends `layer_missing` until `max_attempts` and shows `scan_failed`. What makes it real: clients that pull a remote image by digest only, or a
-remote with `downloadOnProbe` off; the image is then served from Quader without a finding, which `onMissingData: block` refuses instead.
+Q-VULN-165). Subject: the findings of remote images. Live, narrowed on 2026-12-03. A probe of a tag starts the background download of
+every layer not stored, also of a stored platform manifest's (R-REPO-065, Q-REPO-501). Left outside the repository are the layers of a
+manifest pulled by digest by a client that had them (no probe), of a remote with `downloadOnProbe` off (the operator's choice), and of a
+download that step 9a or the queue's bound refused. The scanner never fetches: the scan waits `blobs_pending` for 30 minutes
+(Q-VULN-282), then ends `layer_missing` until `max_attempts` and shows `scan_failed`. What makes it real: digest-only clients, or the
+switch off; the image is then served without a finding, which `onMissingData: block` refuses instead.
 
 ### H-1043 · With `tls.enabled: false` the scanner's links are not authenticated
 

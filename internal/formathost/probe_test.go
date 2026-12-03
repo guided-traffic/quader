@@ -2,14 +2,79 @@ package formathost
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/oci"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
+
+// storeFake is a remote repository's cache by path.
+type storeFake map[string][]byte
+
+func (s storeFake) isStored(_ context.Context, f formats.Path) (bool, error) {
+	_, ok := s[f.Path]
+	return ok, nil
+}
+
+func (s storeFake) readStored(_ context.Context, f formats.Path, _ int64) ([]byte, bool, error) {
+	b, ok := s[f.Path]
+	return b, ok, nil
+}
+
+func (storeFake) settings() json.RawMessage { return nil }
+
+// TestR_REPO_065_AProbeOfAStoredIndexWhosePlatformLacksALayerStartsTheDownload: the decision counts what the stored platform manifests
+// name, not only the files the probe's answer names (Q-REPO-364): an index whose manifest of linux/amd64 is stored and one of whose
+// layers is not is content not stored, so the probe starts the background download; with the layer stored it starts nothing.
+func TestR_REPO_065_AProbeOfAStoredIndexWhosePlatformLacksALayerStartsTheDownload(t *testing.T) {
+	digest := func(b []byte) string { s := sha256.Sum256(b); return "sha256:" + hex.EncodeToString(s[:]) }
+	cfg, layer := []byte(`{}`), []byte("layer")
+	image := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
+		`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},`+
+		`"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":%d}]}`,
+		digest(cfg), len(cfg), digest(layer), len(layer))
+	index := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[`+
+		`{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":%q,"size":%d,"platform":{"os":"linux","architecture":"amd64"}}]}`,
+		digest(image), len(image))
+	// The files the probe of the tag names: the index under its digest and the manifest of the platform (oci's probeTag).
+	probe := formats.Probe{Name: "app", Version: "1", Files: []formats.Path{
+		{Path: oci.ManifestPath("app", digest(index))}, {Path: oci.ManifestPath("app", digest(image))},
+	}}
+	ra := oci.New().Remote()
+	for _, tc := range []struct {
+		name   string
+		layer  bool
+		stored bool
+	}{
+		{"a layer of the stored platform is missing", false, false},
+		{"every layer is stored", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := storeFake{
+				oci.ManifestPath("app", digest(index)): index, oci.ManifestPath("app", digest(image)): image,
+				oci.BlobPath("app", digest(cfg)): cfg,
+			}
+			if tc.layer {
+				st[oci.BlobPath("app", digest(layer))] = layer
+			}
+			got, err := probeContentStored(t.Context(), st, ra, probe)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.stored {
+				t.Errorf("stored = %v, want %v", got, tc.stored)
+			}
+		})
+	}
+}
 
 // tiersFake answers servingMember's questions per member key.
 type tiersFake struct {

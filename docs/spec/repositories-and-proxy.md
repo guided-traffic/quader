@@ -4483,7 +4483,8 @@ probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-deci
    patterns, and a probe answered with success was delivered by the delivery rules ([remote-curation.md](remote-curation.md) R-CUR-002, R-CUR-003).
 3. The probe's caller may fill the repository (R-AUTHZ-008, asked as a question and audited nowhere): a caller who may read but not
    populate starts nothing.
-4. The content is not stored already: a probe whose files are all stored starts nothing ([Q-REPO-364](#q-repo-364--stored-already-is-read-from-the-files-the-answer-names)).
+4. The content is not stored already: a probe whose files are stored, and whose stored manifests name nothing that is not, starts
+   nothing ([Q-REPO-364](#q-repo-364--stored-already-is-read-from-the-files-the-answer-names), [Q-REPO-501](#q-repo-501--stored-already-counts-what-the-stored-manifests-name)).
 5. No row of the version waits or runs in the repository's download queue, and the queue has fewer waiting rows than
    `proxy.downloads.max_waiting_per_repository` (10,000 by default): a row waits for its turn rather than being refused because others
    run ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-013, Q-CUR-18; [Q-REPO-363](#q-repo-363--what-bounds-one-background-download) as revised there).
@@ -9870,9 +9871,12 @@ full only after the manifests of an OCI index were read, which costs an item rea
 | (c) Always start and let the job find what is stored | Simplest | Exact | Every probe of a stored version counts an upstream request at step 9a and queues a job |
 
 **Choice:** (a). **Rationale:** a platform manifest is stored by a pull of that platform, which fetches its layers too; the case (a)
-misses is an interrupted pull, which the client's next pull completes. Recorded as H-1018.
+misses is an interrupted pull, which the client's next pull completes.
 
-**Applied in the spec:** R-REPO-065. Code: `allStored` in [probe.go](../../internal/formathost/probe.go), `probeTag` in
+**Revised on 2026-12-03** by [Q-REPO-501](#q-repo-501--stored-already-counts-what-the-stored-manifests-name): the stored manifests'
+layers count too; the gap of (a) is closed.
+
+**Applied in the spec:** R-REPO-065. Code: `probeContentStored` in [probe.go](../../internal/formathost/probe.go), `probeTag` in
 [probe.go](../../internal/formats/oci/probe.go).
 
 ### Q-REPO-365 · The include and exclude patterns hold for every background fill
@@ -11196,6 +11200,28 @@ documents and revalidates an expired document before a cached tarball, as before
 R-ANS-017, [formats/oci.md](formats/oci.md) R-OCI-024, R-OCI-036, [formats/debian.md](formats/debian.md) R-DEB-025, R-DEB-026; H-5 of this page and H-848 of
 [formats/ansible.md](formats/ansible.md) are closed by it.
 
+### Q-REPO-501 · Stored already counts what the stored manifests name
+
+Status: **Decided by the development agent under the owner's rule of 2026-11-19** (W-25: a probe starts the background download) and
+the rule that a client gets no wrong answer: a cached image whose layers are missing is no image Quader can scan or serve whole.
+
+Context: by [Q-REPO-364](#q-repo-364--stored-already-is-read-from-the-files-the-answer-names) a probe of an OCI index whose platform
+manifests were stored started nothing, although a layer of one of them was not (an interrupted pull). The image then stayed unscanned
+([H-1039](../security/image-scanning.md#h-1039--a-remote-image-whose-layers-no-client-brought-is-not-scanned)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) When every named file is stored, the format's `ProbeContent` expands them over the cache alone and every file it names must be stored too (chosen) | A stored manifest's body is read (kilobytes); its config and layers are looked up | Exact; format-neutral: a format whose version is one file reads nothing more | A repeated probe of a stored image reads its manifests' bodies on the probe's replica |
+| (b) Always start, and let the job find what is stored | Simplest | Exact | Every probe of a stored version counts an upstream request at step 9a and queues a job |
+| (c) The format names the layers in the probe itself | No body read | — | The handler of an index's tag holds only the index, not its platforms' manifests |
+
+**Choice:** (a). The decision reads only the cache: the expansion's upstream answers a stored file and nothing else, a format that would
+ask its upstream for the expansion counts as not stored and starts the download. With `downloadOnProbe` off nothing starts, as the
+operator chose: the image scan of such an image ends `layer_missing` and `onMissingData` decides
+([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-165); the scanner never fetches. No setting is added. H-1018 is closed.
+**Applied in the spec:** R-REPO-065 step 4. Code: `probeContentStored` and `cacheUpstream` in
+[probe.go](../../internal/formathost/probe.go). Test: `TestR_REPO_065_AProbeOfAStoredIndexWhosePlatformLacksALayerStartsTheDownload`.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -11334,13 +11360,6 @@ Component: R-REPO-065 for OCI. Subject: the pull allowance a registry gives the 
 so a probe of a two-platform tag can cost two pulls besides the probe's own. `upstreamRequestsPerHour` counts every exchange
 (usage-and-limits.md Gap 2), and the remote's ceilings bound all callers of a class together. Live since R-REPO-065 is built. What makes
 it real: an anonymous Docker Hub remote with many probing clients; `downloadOnProbe: false` (Q-REPO-360) or a ceiling stops it.
-
-### H-1018 · A probe of an index whose platform manifests are stored and some of whose layers are not starts nothing
-
-Component: the decision of R-REPO-065 (Q-REPO-364). Subject: the completeness of a cached multi-platform image. The decision reads the
-files the answer names, which for an index are the manifests of the listed platforms and not their layers; an interrupted pull that
-stored a platform manifest without all its layers is not completed in the background. Live since R-REPO-065 is built. What makes it
-real: an interrupted pull and no client pulling again; the client's next pull fetches what is missing.
 
 ### H-1019 · A NuGet probe through a virtual repository with several remote members may start at a member that lacks the version
 
