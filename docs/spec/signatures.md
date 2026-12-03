@@ -6894,8 +6894,11 @@ flowchart LR
   the signatures with an identity matched against its pattern and issuer, an anchor through `signature_trust_anchors`. A candidate the gate
   of a repository refuses under the change and a release of that repository passes is listed, whether it passed before or not; it is not
   counted in `artifacts`. The list names only repositories the caller reads; `releasedCount` counts every one.
-- **The dialog** lists five (artifact, repository, the release's reason, who, when), links to the rest in the dashboard in a new tab, and
-  says how many are in repositories the reader cannot read. The choice is offered to a holder of `vulnerabilities:triage`.
+- **The dialog** says where the releases come from (someone chose **Release for this repository** at a refused download or on the
+  artifact's page), why the block does not refuse them (a release passes whatever the signatures say) and how they end (**Withdraw
+  release** under Security audit › Signatures › Releases, or the choice here), in the words of those screens. It lists five (artifact,
+  repository, the release's reason, who, when), each repository a link to its releases, links to the rest in the dashboard in a new tab,
+  and says how many are in repositories the reader cannot read. The choice is offered to a holder of `vulnerabilities:triage`.
 - **The withdrawal** is `withdrawReleases` of the block's request: each needs R-SIG-070's right (`403` without the capability, `404` for a
   repository the caller does not read, and then nothing is saved), all are withdrawn in the block's transaction, each recorded as
   `signature.release.withdrawn` with `cause` and `block` and journaled; one withdrawn meanwhile is skipped.

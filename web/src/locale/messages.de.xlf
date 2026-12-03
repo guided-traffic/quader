@@ -56454,7 +56454,7 @@
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:129</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:112</note>
         <note category="location">src/app/shared/malware/malware-status.ts:29,30</note>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:76,77</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:102,103</note>
       </notes>
       <segment>
         <source>by <ph id="0" equiv="INTERPOLATION" disp="{{ principal(r.releasedBy) }}"/></source>
@@ -62611,7 +62611,7 @@
     <unit id="sig.form.cancel">
       <notes>
         <note category="location">src/app/shared/signatures/anchor-dialog.ts:101,102</note>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:105,106</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:145,146</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -62843,9 +62843,27 @@
         <target>Die Sperre wirkt sofort auf jede Signatur dieses Signierers, in jedem Projekt.</target>
       </segment>
     </unit>
+    <unit id="sig.block.released-origin-one">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:74,76</note>
+      </notes>
+      <segment>
+        <source>Someone released 1 artifact of this signer by hand with <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Release for this repository</pc>, at a refused download under Security audit › Signatures or on the artifact&apos;s page, because the repository did not pass it for its signatures. A release lets an artifact through whatever its signatures say, so the block does not refuse it.</source>
+        <target>Jemand hat 1 Artefakt dieses Signierers von Hand mit <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Für dieses Repository freigeben</pc> freigegeben, bei einem verweigerten Download unter Sicherheitsaudit › Signaturen oder auf der Seite des Artefakts, weil das Repository es wegen seiner Signaturen nicht durchließ. Eine Freigabe lässt ein Artefakt unabhängig von seinen Signaturen durch, deshalb verweigert die Sperre es nicht.</target>
+      </segment>
+    </unit>
+    <unit id="sig.block.released-origin">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:80,83</note>
+      </notes>
+      <segment>
+        <source>Someone released <ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount }}"/> artifacts of this signer by hand with <pc id="1" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Release for this repository</pc>, at a refused download under Security audit › Signatures or on the artifact&apos;s page, because the repository did not pass them for their signatures. A release lets an artifact through whatever its signatures say, so the block does not refuse them.</source>
+        <target>Jemand hat <ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount }}"/> Artefakte dieses Signierers von Hand mit <pc id="1" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Für dieses Repository freigeben</pc> freigegeben, bei einem verweigerten Download unter Sicherheitsaudit › Signaturen oder auf der Seite des Artefakts, weil das Repository sie wegen ihrer Signaturen nicht durchließ. Eine Freigabe lässt ein Artefakt unabhängig von seinen Signaturen durch, deshalb verweigert die Sperre sie nicht.</target>
+      </segment>
+    </unit>
     <unit id="sig.block.releases-all">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:86,87</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:112,113</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="INTERPOLATION" disp="{{ i.released.length }}"/> releases of this signer</source>
@@ -62854,16 +62872,34 @@
     </unit>
     <unit id="sig.block.releases-hidden">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:91,92</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:117,118</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount - i.released.length }}"/> more in repositories you cannot read.</source>
         <target><ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount - i.released.length }}"/> weitere in Repositorys, die Sie nicht lesen können.</target>
       </segment>
     </unit>
+    <unit id="sig.block.released-end-here">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:122,124</note>
+      </notes>
+      <segment>
+        <source>They are served until their release is withdrawn: here with <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Withdraw these releases</pc>, or later with <pc id="1" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Withdraw release</pc> under <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;releasesLink&quot; fragment=&quot;releases&quot; target=&quot;_blank&quot;&gt;" dispEnd="&lt;/a&gt;">Security audit › Signatures › Releases</pc>.</source>
+        <target>Sie werden ausgeliefert, bis ihre Freigabe zurückgezogen wird: hier mit <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Diese Freigaben zurückziehen</pc> oder später mit <pc id="1" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Freigabe zurückziehen</pc> unter <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;releasesLink&quot; fragment=&quot;releases&quot; target=&quot;_blank&quot;&gt;" dispEnd="&lt;/a&gt;">Sicherheitsaudit › Signaturen › Freigaben</pc>.</target>
+      </segment>
+    </unit>
+    <unit id="sig.block.released-end">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:128,129</note>
+      </notes>
+      <segment>
+        <source>They are served until their release is withdrawn with <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Withdraw release</pc> under <pc id="1" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;releasesLink&quot; fragment=&quot;releases&quot; target=&quot;_blank&quot;&gt;" dispEnd="&lt;/a&gt;">Security audit › Signatures › Releases</pc>.</source>
+        <target>Sie werden ausgeliefert, bis ihre Freigabe mit <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Freigabe zurückziehen</pc> unter <pc id="1" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;releasesLink&quot; fragment=&quot;releases&quot; target=&quot;_blank&quot;&gt;" dispEnd="&lt;/a&gt;">Sicherheitsaudit › Signaturen › Freigaben</pc> zurückgezogen wird.</target>
+      </segment>
+    </unit>
     <unit id="sig.block.withdraw">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:95,96</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:135,136</note>
       </notes>
       <segment>
         <source>Withdraw these releases</source>
@@ -62872,7 +62908,7 @@
     </unit>
     <unit id="sig.block.withdraw-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:97,99</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:137,139</note>
       </notes>
       <segment>
         <source>Their artifacts are refused from the next download, unless a signature the repository accepts arrives.</source>
@@ -62881,7 +62917,7 @@
     </unit>
     <unit id="sig.block.submit-anyway">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:108,110</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:148,150</note>
       </notes>
       <segment>
         <source>Block signer and refuse them</source>
@@ -62890,16 +62926,25 @@
     </unit>
     <unit id="sig.block.submit">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:110,112</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:150,152</note>
       </notes>
       <segment>
         <source>Block signer</source>
         <target>Signierer sperren</target>
       </segment>
     </unit>
+    <unit id="sig.block.releases-of-repository">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:204</note>
+      </notes>
+      <segment>
+        <source>The releases of this repository under Security audit › Signatures</source>
+        <target>Die Freigaben dieses Repositorys unter Sicherheitsaudit › Signaturen</target>
+      </segment>
+    </unit>
     <unit id="sig.block.hint-fingerprint">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:183</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:224</note>
       </notes>
       <segment>
         <source>The SHA-256 fingerprint of a certificate, or an OpenPGP key&apos;s fingerprint.</source>
@@ -62908,7 +62953,7 @@
     </unit>
     <unit id="sig.block.hint-serial">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:185</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:226</note>
       </notes>
       <segment>
         <source>The issuer&apos;s name and the certificate&apos;s serial, separated by a vertical bar.</source>
@@ -62917,7 +62962,7 @@
     </unit>
     <unit id="sig.block.hint-keyid">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:187</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:228</note>
       </notes>
       <segment>
         <source>npm&apos;s key ID, or the SHA-256 of a raw public key.</source>
@@ -62926,7 +62971,7 @@
     </unit>
     <unit id="sig.block.hint-identity">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:189</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:230</note>
       </notes>
       <segment>
         <source>The identity, exact or as a pattern of the whole identity.</source>
@@ -62935,7 +62980,7 @@
     </unit>
     <unit id="sig.block.created-withdrawn">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:230</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:271</note>
       </notes>
       <segment>
         <source>Signer blocked and <ph id="0" equiv="count" disp="released.length"/> releases withdrawn. Its signatures read &quot;Signed · signer not trusted&quot; once the trust is recomputed.</source>
@@ -62944,7 +62989,7 @@
     </unit>
     <unit id="sig.block.created">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:231</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:272</note>
       </notes>
       <segment>
         <source>Signer blocked. Its signatures read &quot;Signed · signer not trusted&quot; once the trust is recomputed.</source>
@@ -70979,24 +71024,6 @@
       <segment>
         <source>and <ph id="0" equiv="count" disp="n(more)"/> more repositories</source>
         <target>und <ph id="0" equiv="count" disp="n(more)"/> weitere Repositorys</target>
-      </segment>
-    </unit>
-    <unit id="sig.impact.released-one">
-      <notes>
-        <note category="location">src/app/views/signatures/gate-words.ts:145</note>
-      </notes>
-      <segment>
-        <source>1 released artifact of this signer stays served: a release passes it whatever its signatures say.</source>
-        <target>1 freigegebenes Artefakt dieses Signierers wird weiter ausgeliefert: Eine Freigabe lässt es unabhängig von seinen Signaturen durch.</target>
-      </segment>
-    </unit>
-    <unit id="sig.impact.released">
-      <notes>
-        <note category="location">src/app/views/signatures/gate-words.ts:146</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="count" disp="count"/> released artifacts of this signer stay served: a release passes them whatever their signatures say.</source>
-        <target><ph id="0" equiv="count" disp="count"/> freigegebene Artefakte dieses Signierers werden weiter ausgeliefert: Eine Freigabe lässt sie unabhängig von ihren Signaturen durch.</target>
       </segment>
     </unit>
     <unit id="sig.badge.stale">

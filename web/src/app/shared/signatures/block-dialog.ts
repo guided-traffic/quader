@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
 import { SIGNATURE_BLOCK_KINDS, SignatureBlock, SignatureBlockKind, SignatureImpact, SignatureRelease, SignaturesApi } from '../../api/signatures-api';
-import { impactItems, impactQuestion, impactReleasedLine, releaseArtifact } from '../../views/signatures/gate-words';
+import { impactItems, impactQuestion, releaseArtifact } from '../../views/signatures/gate-words';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { personName } from '../person-name';
@@ -66,12 +66,38 @@ export const BLOCK_RELEASES_SHOWN = 5;
             <div class="banner-warning released" role="alert" data-testid="block-released">
               <span class="material-icons inline warn" aria-hidden="true">lock_open</span>
               <div class="released-body">
-                <p>{{ releasedLine(i) }}</p>
+                <!-- Where the releases come from, why the block does not refuse them, and how they end (Q-SIG-424): in the words of the
+                     screens that grant and withdraw a release (gate-act.ts, signature-refusals.ts, signature-releases.ts). -->
+                <p data-testid="block-released-origin">
+                  @if (i.releasedCount === 1) {
+                    <ng-container i18n="@@sig.block.released-origin-one"
+                      >Someone released 1 artifact of this signer by hand with <strong>Release for this repository</strong>, at a refused
+                      download under Security audit › Signatures or on the artifact's page, because the repository did not pass it for its
+                      signatures. A release lets an artifact through whatever its signatures say, so the block does not refuse it.</ng-container
+                    >
+                  } @else {
+                    <ng-container i18n="@@sig.block.released-origin"
+                      >Someone released {{ i.releasedCount }} artifacts of this signer by hand with
+                      <strong>Release for this repository</strong>, at a refused download under Security audit › Signatures or on the
+                      artifact's page, because the repository did not pass them for their signatures. A release lets an artifact through
+                      whatever its signatures say, so the block does not refuse them.</ng-container
+                    >
+                  }
+                </p>
                 @if (i.released.length > 0) {
                   <ul class="released-items">
                     @for (r of shownReleases(i); track r.repository + ' ' + r.sha256) {
                       <li>
-                        <span class="released-name" translate="no">{{ artifact(r) }}</span>&ngsp;<span class="secondary" translate="no">{{ r.repository }}</span>
+                        <span class="released-name" translate="no">{{ artifact(r) }}</span>&ngsp;<a
+                          class="secondary"
+                          translate="no"
+                          [routerLink]="releasesLink"
+                          [queryParams]="{ repository: r.repository }"
+                          fragment="releases"
+                          target="_blank"
+                          [attr.title]="releasesOfRepository"
+                          >{{ r.repository }}</a
+                        >
                         <span class="secondary released-meta"
                           ><span translate="no">{{ r.reason }}</span> · <ng-container i18n="@@malware.released-by">by {{ principal(r.releasedBy) }}</ng-container
                           >&ngsp;<quader-time-ago [at]="r.releasedAt" absolute="title"
@@ -90,6 +116,20 @@ export const BLOCK_RELEASES_SHOWN = 5;
                 @if (i.releasedCount > i.released.length) {
                   <p class="secondary" i18n="@@sig.block.releases-hidden">{{ i.releasedCount - i.released.length }} more in repositories you cannot read.</p>
                 }
+                <p data-testid="block-released-end">
+                  @if (canWithdraw() && i.released.length > 0) {
+                    <ng-container i18n="@@sig.block.released-end-here"
+                      >They are served until their release is withdrawn: here with <strong>Withdraw these releases</strong>, or later with
+                      <strong>Withdraw release</strong> under
+                      <a [routerLink]="releasesLink" fragment="releases" target="_blank">Security audit › Signatures › Releases</a>.</ng-container
+                    >
+                  } @else {
+                    <ng-container i18n="@@sig.block.released-end"
+                      >They are served until their release is withdrawn with <strong>Withdraw release</strong> under
+                      <a [routerLink]="releasesLink" fragment="releases" target="_blank">Security audit › Signatures › Releases</a>.</ng-container
+                    >
+                  }
+                </p>
                 @if (canWithdraw() && i.released.length > 0) {
                   <quader-checkbox class="withdraw-choice" [checked]="withdraw()" (checkedChange)="withdraw.set($event)" data-testid="block-withdraw"
                     ><ng-container i18n="@@sig.block.withdraw">Withdraw these releases</ng-container></quader-checkbox
@@ -160,7 +200,8 @@ export class BlockDialog {
   private askedFor = '';
   protected readonly question = impactQuestion;
   protected readonly items = impactItems;
-  protected readonly releasedLine = impactReleasedLine;
+  /** The title of a release's repository, a link to its releases in the security dashboard. */
+  protected readonly releasesOfRepository = $localize`:@@sig.block.releases-of-repository:The releases of this repository under Security audit › Signatures`;
   protected readonly artifact = releaseArtifact;
   protected readonly principal = personName;
   protected readonly shown = BLOCK_RELEASES_SHOWN;

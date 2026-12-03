@@ -134,14 +134,3 @@ export function releaseArtifact(r: Pick<SignatureRelease, 'package' | 'version' 
   if (r.package) return r.version ? `${r.package} ${r.version}` : r.package;
   return r.path ?? `sha256:${r.sha256.slice(0, 16)}…`;
 }
-
-/**
- * What a change leaves to the releases (Q-SIG-424): "2 released artifacts of this signer stay served: a release passes them whatever
- * their signatures say."
- */
-export function impactReleasedLine(i: Pick<SignatureImpact, 'releasedCount'>): string {
-  const count = n(i.releasedCount);
-  return i.releasedCount === 1
-    ? $localize`:@@sig.impact.released-one:1 released artifact of this signer stays served: a release passes it whatever its signatures say.`
-    : $localize`:@@sig.impact.released:${count}:count: released artifacts of this signer stay served: a release passes them whatever their signatures say.`;
-}

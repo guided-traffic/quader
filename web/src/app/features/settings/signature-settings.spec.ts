@@ -165,7 +165,14 @@ describe('Block signer with released artifacts of the signer (R-SIG-071)', () =>
     const page = await render(TRIAGE, withReleases);
     const dialog = await fill(page);
     const released = dialog.querySelector('[data-testid="block-released"]')!;
-    expect(text(released)).toContain('2 released artifacts of this signer stay served: a release passes them whatever their signatures say.');
+    // Where the releases come from, why the block does not refuse them, and how they end, in the words of the screens that do it.
+    expect(text(released.querySelector('[data-testid="block-released-origin"]')!)).toBe(
+      "Someone released 2 artifacts of this signer by hand with Release for this repository, at a refused download under Security audit › Signatures or on the artifact's page, because the repository did not pass them for their signatures. A release lets an artifact through whatever its signatures say, so the block does not refuse them.",
+    );
+    const end = released.querySelector('[data-testid="block-released-end"]')!;
+    expect(text(end)).toBe('They are served until their release is withdrawn: here with Withdraw these releases, or later with Withdraw release under Security audit › Signatures › Releases.');
+    expect(end.querySelector('a')!.getAttribute('href')).toBe('/security/signatures#releases');
+    expect(released.querySelector('li a')!.getAttribute('href')).toBe('/security/signatures?repository=web%2Fdocker-local#releases');
     const rows = [...released.querySelectorAll('li')].map((li) => text(li));
     expect(rows[0]).toContain('web/app 2.4.0 web/docker-local');
     expect(rows[0]).toContain('The vendor signs from the next release on');
@@ -212,6 +219,9 @@ describe('Block signer with released artifacts of the signer (R-SIG-071)', () =>
     expect(link.getAttribute('href')).toBe('/security/signatures?signerKind=fingerprint&signer=ABCDEF0123456789#releases');
     expect(text(dialog)).toContain('2 more in repositories you cannot read.');
     expect(dialog.querySelector('[data-testid="block-withdraw"]')).toBeNull();
+    expect(text(dialog.querySelector('[data-testid="block-released-end"]')!)).toBe(
+      'They are served until their release is withdrawn with Withdraw release under Security audit › Signatures › Releases.',
+    );
     expect(text(dialog.querySelector('[data-testid="block-impact"]')!)).toContain('This change makes 3 artifacts');
   });
 
