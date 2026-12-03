@@ -628,6 +628,10 @@ input[type='radio'] {
 // A closed region is `visibility: hidden`, so its content is out of the tab order and out of the accessibility tree. An
 // element that a screen adds and removes with @if takes animate.enter="collapse-in" animate.leave="collapse-out" and the
 // class collapse-animated, and a native <details> animates by itself. --quader-motion-duration is 0 for prefers-reduced-motion.
+//
+// The folding box clips with `overflow: clip`, never `hidden`: a hidden box is a scroll container, so a focus or a scroll into view
+// of a control in an opening region scrolled it, and the growing region scrolled it back, moving the control under a click
+// (journey 19, 2026-12-03). A clipping box is never scrolled.
 
 [hidden] {
   display: none !important;
@@ -645,7 +649,7 @@ input[type='radio'] {
 
   > * {
     min-block-size: 0;
-    overflow: hidden;
+    overflow: clip;
   }
 
   &.open {
@@ -681,7 +685,7 @@ input[type='radio'] {
 
   > * {
     min-block-size: 0;
-    overflow: hidden;
+    overflow: clip;
   }
 }
 

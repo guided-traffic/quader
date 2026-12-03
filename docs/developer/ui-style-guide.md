@@ -293,7 +293,7 @@ existing ones are moved over ([What does not follow this page yet](#what-does-no
 | A native `<details>` (only in rendered Markdown, the manual and a README) | Nothing: it animates by itself where the browser can |
 | The chevron of the toggle | `class="expand-chevron"` on `expand_more` inside the button with `aria-expanded`; it turns with the same timing |
 
-The button has `aria-expanded` and `aria-controls`. A closed region is `visibility: hidden`, so nothing in it can be focused. `prefers-reduced-motion` sets the duration to 0 in one place. Dialogs and CDK menus are not folding elements.
+The button has `aria-expanded` and `aria-controls`. A closed region is `visibility: hidden`, so nothing in it can be focused. Its folding box clips with `overflow: clip`, never `hidden`: a hidden box can be scrolled, so a control focused or scrolled into view while the region opens jumped under the pointer as the region grew ([disclosure.states.spec.ts](../../web/src/app/shared/ui/disclosure.states.spec.ts)). `prefers-reduced-motion` sets the duration to 0 in one place. Dialogs and CDK menus are not folding elements.
 
 ## Forms
 
