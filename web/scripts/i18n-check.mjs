@@ -67,6 +67,36 @@ export function longWords(german) {
   return out;
 }
 
+const MARKUP = /<ph id="([^"]+)"[^>]*\/>|<pc id="([^"]+)"[^>]*>|<\/pc>/g;
+
+/** The placeholders and elements of a source or a target, each with the element it stands in: `ph:2 in pc:1`, sorted. */
+function shape(text) {
+  const open = [];
+  const out = [];
+  for (const m of text.matchAll(MARKUP)) {
+    if (m[0] === '</pc>') {
+      open.pop();
+      continue;
+    }
+    const kind = m[1] !== undefined ? `ph:${m[1]}` : `pc:${m[2]}`;
+    out.push(`${kind} in ${open.at(-1) ?? 'text'}`);
+    if (m[2] !== undefined) open.push(kind);
+  }
+  return out.sort().join(', ');
+}
+
+/**
+ * shapes answers the units of the German file whose target does not hold the source's placeholders and elements, each inside the same
+ * element: a target that drops the wrapper of a value (`<span class="with-stop">`) or moves a placeholder out of its element breaks
+ * the template it is inlined into (the import dialog of the signing settings did not open in German, 2026-12-03). An order of
+ * siblings of its own is allowed: German puts words elsewhere.
+ */
+export function shapes(german) {
+  return units(german)
+    .filter((u) => u.target !== '' && shape(u.source) !== shape(u.target))
+    .map((u) => ({ id: u.id, source: shape(u.source), target: shape(u.target) }));
+}
+
 /**
  * compare holds the German file to the extraction. It answers the ids of the units the German file lacks (missing), holds beyond
  * the extraction (stale), and holds with other location notes (notes) or another English source (source).
@@ -192,6 +222,12 @@ function main(write) {
     long.map((w) => `${w.id}: ${w.word}`),
   );
   if (long.length > 0) ok = false;
+  const broken = shapes(german);
+  list(
+    'German targets without the placeholders and elements of their source, each in the same element: the German build breaks there',
+    broken.map((u) => `${u.id}: source ${u.source}; target ${u.target}`),
+  );
+  if (broken.length > 0) ok = false;
   console.log(ok ? `i18n: ${units(extracted).length} units, the source and the German file match the extraction` : 'i18n: failed');
   return ok;
 }

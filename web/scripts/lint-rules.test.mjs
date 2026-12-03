@@ -12,7 +12,7 @@ import { wordActionsSideBySide } from './row-actions-rule.mjs';
 import { offTheLine } from './line-rule.mjs';
 import { separatorsOutsideTheRules } from './separator-rule.mjs';
 import { ownMonospace } from './mono-rule.mjs';
-import { LONG_WORD, compare, longWords, rewrite } from './i18n-check.mjs';
+import { LONG_WORD, compare, longWords, rewrite, shapes } from './i18n-check.mjs';
 import { journeyTextFindings } from './journey-texts-rule.mjs';
 import { decisionNumbersInTestNames } from './test-names-rule.mjs';
 import { tabStripFindings } from './tab-strip-rule.mjs';
@@ -252,6 +252,24 @@ test('R-UI-171 a German word longer than the narrowest heading\'s line carries a
     { id: 'a', word: 'Authentifizierungseinstellungen' },
     { id: 'c', word: 'Synchronisierungseinstellung' },
   ]);
+});
+
+test('R-UI-047 a German target keeps its source\'s placeholders and elements, each in the same element, in an order of its own', () => {
+  const span = (id, inner) =>
+    `<pc id="${id}" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;">${inner}</pc>`;
+  const code = (id, inner) =>
+    `<pc id="${id}" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">${inner}</pc>`;
+  const ph = (id) => `<ph id="${id}" equiv="PH_${id}" disp="{{ v${id} }}"/>`;
+  const german = xliff('de', [
+    ['dropped', 'src/a.ts:1', `Convert it with ${span('0', code('1', 'openssl'))}.`, `Wandeln Sie es mit ${code('1', 'openssl')} um.`],
+    ['kept', 'src/b.ts:1', `Convert it with ${span('0', code('1', 'openssl'))}.`, `Wandeln Sie es mit ${span('0', `${code('1', 'openssl')} um.`)}`],
+    ['moved', 'src/c.ts:1', `${ph('0')} as ${code('1', ph('2'))}`, `${ph('2')} als ${code('1', ph('0'))}`],
+    ['reordered', 'src/d.ts:1', `${ph('0')} of ${ph('1')}`, `${ph('1')} von ${ph('0')}`],
+  ]);
+  assert.deepEqual(
+    shapes(german).map((u) => u.id),
+    ['dropped', 'moved'],
+  );
 });
 
 test('R-UI-047 the rewrite takes the extraction\'s order and notes and keeps every target and a changed source', () => {
