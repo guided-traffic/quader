@@ -33,6 +33,33 @@ func ociPlatformBlobs(t testing.TB, info ocistub.ImageInfo, arch string) []strin
 	return blobs
 }
 
+// ociWantFetches is how often the upstream delivers each blob of the client's platform of info to a remote that already holds the images
+// held: a blob one of them has is linked to the new image name and fetched 0 times, every other blob once (R-OCI-023, formats/oci.md
+// Q-OCI-280). The stub gives every image of a platform one base layer, so a second image of a remote fetches its own config and layer only.
+// It fails when no blob is left to fetch, since a count of linked blobs alone shows nothing of a fetch.
+func ociWantFetches(t testing.TB, info ocistub.ImageInfo, arch string, held ...ocistub.ImageInfo) map[string]int {
+	t.Helper()
+	linked := map[string]bool{}
+	for _, h := range held {
+		for _, d := range ociPlatformBlobs(t, h, arch) {
+			linked[d] = true
+		}
+	}
+	want, fetched := map[string]int{}, 0
+	for _, d := range ociPlatformBlobs(t, info, arch) {
+		if linked[d] {
+			want[d] = 0
+			continue
+		}
+		want[d] = 1
+		fetched++
+	}
+	if fetched == 0 {
+		t.Fatalf("every blob of %s for linux/%s is held under another name: the case would count no fetch", info.Name, arch)
+	}
+	return want
+}
+
 func TestOCIRemote(t *testing.T) {
 	fx := ociFx(t)
 	s := ociStub(t)
@@ -108,6 +135,9 @@ func TestOCIRemote(t *testing.T) {
 		defer s.ociMode(t, ocistub.Mode{})
 		s.reset(t)
 		info := s.ociImage(t, "library/nginx", "1")
+		// The remote holds library/alpine:3 from the cases above: the base layer both images share is linked, not fetched (Q-OCI-280), and
+		// the collapse across the replicas is shown on nginx's own config and layer, which no name of the remote holds.
+		want := ociWantFetches(t, info, arch, s.ociImage(t, "library/alpine", "3"))
 		ref := fx.image(t, repos.remote, "library/nginx", "1")
 		clients := make([]*ociClient, 6)
 		for i := range clients {
@@ -125,9 +155,9 @@ func TestOCIRemote(t *testing.T) {
 			}
 		}
 		counts := s.ociCounts(t)
-		for _, d := range ociPlatformBlobs(t, info, arch) {
-			if n := counts.BlobFetches(d); n != 1 {
-				t.Errorf("the upstream delivered the blob %s %d times for six concurrent pulls on three replicas, want once (R-OCI-023)", d, n)
+		for d, w := range want {
+			if n := counts.BlobFetches(d); n != w {
+				t.Errorf("the upstream delivered the blob %s %d times for six concurrent pulls on three replicas, want %d (R-OCI-023: once, 0 for a layer another name of the remote holds)", d, n, w)
 			}
 		}
 		t.Logf("six concurrent pulls on three replicas: %s", counts.Summary())

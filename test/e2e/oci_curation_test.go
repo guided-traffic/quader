@@ -23,7 +23,8 @@ import (
 //   - after an allow of library/alpine:3 through the API, the pull of that tag succeeds (R-CUR-003, Q-CUR-10: content by digest follows
 //     the allowed tag);
 //   - library/nginx:1 downloaded ahead through the queue (stored for examination, R-CUR-014) and then allowed with the image is pulled
-//     from the cache: the upstream delivered each blob of the client's platform once, to the download (R-CUR-010).
+//     from the cache: the upstream delivered each blob of the client's platform once, to the download, but the base layer alpine already
+//     brought, which the download links (R-CUR-010, R-OCI-023).
 func TestOCICuration_R_CUR_004_WhatDockerShowsOfARemoteThatDeliversOnlyWhatIsAllowed(t *testing.T) {
 	fx := ociFx(t)
 	defer caseClock(t)()
@@ -86,12 +87,15 @@ func TestOCICuration_R_CUR_004_WhatDockerShowsOfARemoteThatDeliversOnlyWhatIsAll
 			}
 			return out
 		}
+		// The remote holds library/alpine:3 from the case above: the base layer both images share is linked by the download, not
+		// fetched (R-OCI-023, Q-OCI-280); nginx's own config and layer show that the download ahead filled the cache.
+		want := ociWantFetches(t, info, arch, s.ociImage(t, "library/alpine", "3"))
 		before := fetched()
 		downloadAhead(t, fx.adm, remote, "library/nginx", "1")
 		afterDownload := fetched()
 		for i, d := range blobs {
-			if afterDownload[i]-before[i] != 1 {
-				t.Fatalf("the download ahead fetched the blob %s %d times, want once", d, afterDownload[i]-before[i])
+			if afterDownload[i]-before[i] != want[d] {
+				t.Fatalf("the download ahead fetched the blob %s %d times, want %d (once, 0 for a layer another name of the remote holds)", d, afterDownload[i]-before[i], want[d])
 			}
 		}
 		allowRule(t, fx.adm, remote, "library/nginx", "")
