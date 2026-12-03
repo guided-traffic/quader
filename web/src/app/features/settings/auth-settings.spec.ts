@@ -1,6 +1,6 @@
 import { AuthSettingsApi } from '../../api/auth-settings-api';
 import { FakeAuthSettingsApi, problem, sampleAuthSettings } from '../../api/testing/access-fakes';
-import { browserStorage, button, buttonByText, renderScreen, settle, text, typeInto, sleep } from '../../testing/screen';
+import { browserStorage, button, buttonByText, helpSigns, renderScreen, settle, text, typeInto, sleep } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { AuthSettings } from './auth-settings';
 
@@ -30,8 +30,8 @@ describe('Authentication settings (R-UI-031)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-AUTH-040 the break-glass status names a missing or unusable password instead of saying only Enabled', async () => {
-    const withPassword = (passwordStatus: 'ok' | 'not_configured' | 'unusable' | 'not_applicable', enabled = true) => ({
+  it('R-AUTH-040 the break-glass status names a missing, unusable or replaced password instead of saying only Enabled', async () => {
+    const withPassword = (passwordStatus: 'ok' | 'not_configured' | 'unusable' | 'superseded' | 'not_applicable', enabled = true) => ({
       setup: (get: <A>(token: abstract new (...args: never[]) => A) => A) => {
         const api = get(AuthSettingsApi) as FakeAuthSettingsApi;
         const s = sampleAuthSettings();
@@ -57,6 +57,16 @@ describe('Authentication settings (R-UI-031)', () => {
     const unusable = await renderScreen(AuthSettings, withPassword('unusable'));
     expect(text(unusable.root)).toContain('password file is not usable');
     expect(text(unusable.root)).toContain('Every local sign-in is refused');
+
+    // R-AUTH-014 Q-AUTH-610: the replica that answered holds a password another replica's newer one replaced.
+    const superseded = await renderScreen(AuthSettings, withPassword('superseded'));
+    expect(text(superseded.root)).toContain('This replica still holds a replaced password.');
+    expect(text(superseded.root)).toContain('Every local sign-in here is refused until the rotated Secret reaches it');
+    expect(helpSigns(superseded.root)).toContainEqual([
+      'About Replaced break-glass password',
+      'Kubernetes brings a rotated Secret to each pod within about two minutes. If this stays, restart the pod of this replica.',
+    ]);
+    expect(await seriousViolations(superseded.root)).toEqual([]);
 
     const off = await renderScreen(AuthSettings, withPassword('not_applicable', false));
     expect(text(off.root)).toContain('Disabled.');

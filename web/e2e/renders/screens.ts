@@ -4345,7 +4345,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-user-sections', path: '/ui/admin/users/sam', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'admin-group-sections', path: `/ui/admin/groups/${group}`, kinds: ['admin'], walk: everySection, states: sections },
   { id: 'profile-sections', path: '/ui/profile', kinds: ['admin'], walk: everySection, states: sections },
-  { id: 'admin-settings-auth-sections', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: everySection, states: sections },
+  { id: 'admin-settings-auth-sections', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: everySection, states: sections, de: true },
   { id: 'admin-settings-general-sections', path: '/ui/admin/settings/general', kinds: ['admin'], walk: everySection, states: sections },
   { id: 'project-settings-sections', path: `${P}/settings`, kinds: ['power'], walk: everySection, states: sections },
   { id: 'admin-endpoint-sections', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: everySection, states: sections },

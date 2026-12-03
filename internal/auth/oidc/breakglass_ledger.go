@@ -33,19 +33,21 @@ type recorded struct{ generation, newest int64 }
 // passwordLedger is the record of the break-glass passwords the replicas have mounted, in PostgreSQL (Q-AUTH-610).
 type passwordLedger interface {
 	// record records the keyed fingerprint of a password file's content. A password no replica had recorded is the newest from
-	// then on: the same transaction ends every break-glass session, and opens the rotation hold when it replaced another one.
+	// then on, and the same transaction ends every break-glass session.
 	record(ctx context.Context, content []byte) (recorded, error)
-	// unusable ends every break-glass session and opens the rotation hold, for a rotated file that holds no usable password.
+	// unusable ends every break-glass session, for a rotated file that holds no usable password.
 	unusable(ctx context.Context) error
+	// newest is the generation of the newest password any replica has recorded, 0 before the first.
+	newest(ctx context.Context) (int64, error)
 }
 
 // sighting is what the record of a password decides: which generation is the newest afterwards, and whether the break-glass
-// sessions end and the rotation hold opens. prev is the newest generation before the record, gen the generation of the
-// recorded password and inserted whether this record added it. Generations count up in the order of the records' commits, so
-// the decision needs no replica's clock: the password first recorded later is the newer one.
+// sessions end. prev is the newest generation before the record, gen the generation of the recorded password and inserted
+// whether this record added it. Generations count up in the order of the records' commits, so the decision needs no replica's
+// clock: the password first recorded later is the newer one.
 type sighting struct {
-	newest              int64
-	endSessions, opened bool
+	newest      int64
+	endSessions bool
 }
 
 func decide(prev, gen int64, inserted bool) sighting {
@@ -53,9 +55,8 @@ func decide(prev, gen int64, inserted bool) sighting {
 		// A password some replica recorded before: the newest one, or one that was replaced.
 		return sighting{newest: max(prev, gen)}
 	}
-	// A password no replica had recorded: every session was opened with another one. The hold opens only for a rotation, not
-	// for the first password of an installation.
-	return sighting{newest: gen, endSessions: true, opened: prev > 0}
+	// A password no replica had recorded: every session was opened with another one.
+	return sighting{newest: gen, endSessions: true}
 }
 
 // pgLedger is the passwordLedger in PostgreSQL.
@@ -63,7 +64,6 @@ type pgLedger struct {
 	db       *postgres.DB
 	ring     *secrets.KeyRing
 	sessions *session.Store
-	holdS    float64
 }
 
 func (l *pgLedger) record(ctx context.Context, content []byte) (recorded, error) {
@@ -99,11 +99,6 @@ func (l *pgLedger) record(ctx context.Context, content []byte) (recorded, error)
 			return err
 		}
 		s := decide(prev, gen, len(ins) == 1)
-		if s.opened {
-			if _, err := qs.OpenRotationHold(ctx, q.OpenRotationHoldParams{AccountKey: LockoutKey, HoldS: l.holdS}); err != nil {
-				return err
-			}
-		}
 		if s.endSessions {
 			if _, err := l.sessions.EndBreakGlassTx(ctx, tx, session.EndPasswordChanged, audit.Actor{Kind: "system"}); err != nil {
 				return err
@@ -117,16 +112,19 @@ func (l *pgLedger) record(ctx context.Context, content []byte) (recorded, error)
 
 func (l *pgLedger) unusable(ctx context.Context) error {
 	return l.db.InTx(ctx, func(tx meta.Tx) error {
-		ptx, ok := postgres.Unwrap(tx)
-		if !ok {
-			return errors.New("break-glass: the transaction does not come from the PostgreSQL store")
-		}
-		if _, err := q.New(ptx).OpenRotationHold(ctx, q.OpenRotationHoldParams{AccountKey: LockoutKey, HoldS: l.holdS}); err != nil {
-			return err
-		}
 		_, err := l.sessions.EndBreakGlassTx(ctx, tx, session.EndPasswordChanged, audit.Actor{Kind: "system"})
 		return err
 	})
+}
+
+func (l *pgLedger) newest(ctx context.Context) (int64, error) {
+	var n int64
+	err := l.db.Read(ctx, func(db q.DBTX) error {
+		var err error
+		n, err = q.New(db).NewestBreakGlassGeneration(ctx)
+		return err
+	})
+	return n, err
 }
 
 // key returns the fingerprint key; the first replica that records a password creates it.

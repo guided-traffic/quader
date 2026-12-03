@@ -4373,8 +4373,7 @@ Quader pod.
 
 **Secret propagation time.** A rotated Secret reaches the mounted files of every pod within
 2 minutes (the kubelet's sync period plus its cache delay). [identity-and-authentication.md](identity-and-authentication.md)
-R-AUTH-014's `auth.break_glass.rotation_hold` default (2 min) equals this time; if this time
-changes, that default follows.
+R-AUTH-014: a replica that still holds a rotated break-glass password refuses the local login for at most this time.
 
 | Value | Keys (default names) | Mount path | Configuration key set by the chart |
 |---|---|---|---|

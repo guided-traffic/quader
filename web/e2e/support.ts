@@ -178,8 +178,8 @@ export async function signInWithKeycloak(page: Page, user: 'alice' | 'bob', pass
   await expect(page.getByRole('button', { name: /User menu|Benutzermen/ })).toBeVisible();
 }
 
-/** The most one local sign-in waits for the break-glass rotation hold (2 minutes, R-AUTH-014) and the replicas that notice it. */
-export const rotationHoldCapMs = 3 * 60_000;
+/** The most one local sign-in waits for a replica that still holds a rotated break-glass password (R-AUTH-014): the 2 minutes a kubelet takes to deliver the Secret, and the replica that notices it. */
+export const rotationWaitCapMs = 3 * 60_000;
 
 /**
  * How long the answer of one login POST may take. The default of 15 s is the budget of a UI action; the answer of the
@@ -191,11 +191,11 @@ export const loginAnswerMs = 60_000;
 const isLoginPost = (r: { url(): string; method(): string }): boolean => r.url().endsWith('/auth/local/login') && r.method() === 'POST';
 
 /**
- * Submits the local sign-in form with `submit` (the click on its button) and waits out the break-glass rotation
- * hold: for `login.break_glass.rotation_hold` after the operator rotated `quader-break-glass`, the local login
- * answers `503 break_glass_rotating` with a `Retry-After` (R-AUTH-014, Q-AUTH-14). A long-lived dev cluster meets
- * that window once a day; the sign-in then waits for the Retry-After and submits again, for at most
- * `rotationHoldCapMs` in total (Q-AUTH-194). Any other answer, 503 or not, ends the wait and is left to the
+ * Submits the local sign-in form with `submit` (the click on its button) and waits out a break-glass rotation: after
+ * the operator rotated `quader-break-glass`, a replica whose file still holds the replaced password answers the local
+ * login `503 break_glass_rotating` with a `Retry-After` until its kubelet delivers the new one (R-AUTH-014,
+ * Q-AUTH-610). A long-lived dev cluster meets that window once a day; the sign-in then waits for the Retry-After and
+ * submits again, for at most `rotationWaitCapMs` in total (Q-AUTH-194). Any other answer, 503 or not, ends the wait and is left to the
  * journey's own assertion. The test's timeout grows by the time waited, so that the wait is not charged to the journey.
  * A login POST that gets no answer within `loginAnswerMs` fails with whether the request left the browser at all, so
  * that a form which did not submit is told from a server that did not answer.
@@ -227,10 +227,10 @@ export async function submitLocalForm(page: Page, submit: () => Promise<void>): 
       if (res.status() !== 503 || ((await res.json().catch(() => ({}))) as { code?: string }).code !== 'break_glass_rotating') return;
       const retryAfter = Number(res.headers()['retry-after']);
       const wait = (Number.isFinite(retryAfter) && retryAfter >= 1 ? retryAfter : 1) * 1000 + 1000;
-      if (waited + wait > rotationHoldCapMs) {
-        throw new Error(`the break-glass login is still in its rotation hold (503 break_glass_rotating) after ${waited / 1000} s, limit ${rotationHoldCapMs / 1000} s`);
+      if (waited + wait > rotationWaitCapMs) {
+        throw new Error(`the break-glass login is still refused for a rotation (503 break_glass_rotating) after ${waited / 1000} s, limit ${rotationWaitCapMs / 1000} s`);
       }
-      console.log(`break-glass rotation hold (R-AUTH-014): waiting ${wait / 1000} s for the Retry-After, ${waited / 1000} s waited so far`);
+      console.log(`break-glass rotation (R-AUTH-014): waiting ${wait / 1000} s for the Retry-After, ${waited / 1000} s waited so far`);
       test.info().setTimeout(test.info().timeout + wait);
       await page.waitForTimeout(wait);
       waited += wait;

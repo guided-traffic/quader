@@ -57,10 +57,10 @@ test('R-UI-004 R-AUTH-022 the break-glass administrator signs in with the local 
   expect(replicas.size, `replicas that answered: ${[...replicas]}`).toBeGreaterThanOrEqual(2);
 });
 
-// R-AUTH-014 Q-AUTH-14 Q-AUTH-194: inside the rotation hold the local login answers 503 break_glass_rotating with a
-// Retry-After; the sign-in waits for it and submits again. The hold is stood in for by two stubbed answers; the
-// third request reaches the server, so the session is a real one. Any other 503 is not waited for.
-test('R-AUTH-014 the local sign-in waits out the break-glass rotation hold', async ({ page }) => {
+// R-AUTH-014 Q-AUTH-610 Q-AUTH-194: a replica that still holds a rotated password answers the local login 503
+// break_glass_rotating with a Retry-After; the sign-in waits for it and submits again. That replica is stood in for by
+// two stubbed answers; the third request reaches the server, so the session is a real one. Any other 503 is not waited for.
+test('R-AUTH-014 the local sign-in waits out a break-glass rotation', async ({ page }) => {
   let held = 0;
   await page.route('**/auth/local/login', async (route) => {
     if (held < 2) {
@@ -86,7 +86,7 @@ test('R-AUTH-014 the local sign-in waits out the break-glass rotation hold', asy
   await signOut(page);
 });
 
-test('R-AUTH-014 a 503 that is not the rotation hold is not waited for', async ({ page }) => {
+test('R-AUTH-014 a 503 that is not a rotation is not waited for', async ({ page }) => {
   await page.route('**/auth/local/login', (route) =>
     route.fulfill({
       status: 503,

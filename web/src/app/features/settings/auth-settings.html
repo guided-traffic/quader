@@ -136,6 +136,11 @@
             <ng-container i18n="@@auth-settings.break-glass-bad-password">The password file is not usable on this replica, for example after a rotation to an empty or too short password. Every local sign-in is refused until the file is fixed.</ng-container>
           </p>
         }
+        @case ('superseded') {
+          <p class="bad">
+            <span class="material-icons" aria-hidden="true">error</span>&ngsp;<span class="help-anchor" i18n="@@auth-settings.break-glass-superseded">This replica still holds a replaced password. Every local sign-in here is refused until the rotated Secret reaches it.</span><quader-help [text]="supersededHelp" [about]="supersededName" />
+          </p>
+        }
       }
 
       <h3 i18n="@@auth-settings.sessions">Sessions</h3>

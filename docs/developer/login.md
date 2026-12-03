@@ -8,7 +8,7 @@ The security view is [security/login-and-sessions.md](../security/login-and-sess
 What to have in mind first:
 
 - **No step needs the replica before it.** A login is three requests (start, IdP, callback) that may reach three replicas; the
-  flow lives sealed in a cookie of the browser that any replica opens with the key ring (Q-AUTH-611), the session in `ui_session`, the lockout and rotation hold in `auth_lockout`, the order of the break-glass
+  flow lives sealed in a cookie of the browser that any replica opens with the key ring (Q-AUTH-611), the session in `ui_session`, the lockout in `auth_lockout`, the order of the break-glass
   passwords in `break_glass_password`. A replica keeps nothing a
   later request needs, apart from caches and the provider documents it fetched itself (R-AUTH-042). Nothing of the login is ever
   read from or written to Valkey.
@@ -44,7 +44,7 @@ What to have in mind first:
 | [oidc/jws.go](../../internal/auth/oidc/jws.go), [idtoken.go](../../internal/auth/oidc/idtoken.go) | The login's view of the shared JWS verifier ([internal/auth/jws](../../internal/auth/jws), Q-AUTH-31, Q-CI-19: `parseJWS`, `algorithm`, `verify`, `parseJWKS`, `selectKey` delegate to it) and the ID-token claim checks; the reason codes |
 | [oidc/claims.go](../../internal/auth/oidc/claims.go) | Claim paths, the username rule, the group claim and its missing reasons, the group rules, the gates |
 | [oidc/logout.go](../../internal/auth/oidc/logout.go) | `Logout` (the redirect and `auth.logout`) and the RP-initiated logout URL |
-| [oidc/breakglass.go](../../internal/auth/oidc/breakglass.go), [argon.go](../../internal/auth/oidc/argon.go), [breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go) | The break-glass user row, `AdmitLocalLogin` and `LocalLogin`, the lockout, the verification slots, the rotation hold; Argon2id and the PHC string; the ledger of keyed password fingerprints, whose newest generation a replica's file must hold (Q-AUTH-610). Its three events are never recorded as a success: a sign-in, a lock and an unlock have the outcome `warning`, a refused sign-in `failure` (R-AUTH-041, Q-AUTH-423) |
+| [oidc/breakglass.go](../../internal/auth/oidc/breakglass.go), [argon.go](../../internal/auth/oidc/argon.go), [breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go) | The break-glass user row, `AdmitLocalLogin` and `LocalLogin`, the lockout, the verification slots, the password status of the settings (`superseded` on a replica with a replaced password); Argon2id and the PHC string; the ledger of keyed password fingerprints, whose newest generation a replica's file must hold (Q-AUTH-610). Its three events are never recorded as a success: a sign-in, a lock and an unlock have the outcome `warning`, a refused sign-in `failure` (R-AUTH-041, Q-AUTH-423) |
 | [api/login/login.go](../../internal/api/login/login.go) | `Handler` and `New`, the route patterns, `Register`, the four handlers: provider ID, `state`, `code`, `error`, the cookies and the form of the local login in; cookies, redirects and problems out; the origin check of the local login (R-AUTH-012); `Options` for the client address, the event source and the origin (defaults from the endpoint's chain) |
 | [api/login/page.go](../../internal/api/login/page.go) | The error page of a failed login and the status of each failure (400, 500, 502, 503) |
 | [config/login.go](../../internal/config/login.go) | The keys `auth.oidc`, `auth.login_page`, `auth.sessions`, `auth.break_glass`, their defaults and rules |

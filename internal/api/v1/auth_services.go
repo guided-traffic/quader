@@ -81,7 +81,7 @@ type LoginService interface {
 	LoginOptions(publicContent bool) oidc.LoginOptions
 	// BreakGlassPassword says whether the replica can verify the break-glass
 	// password; the settings status shows it (R-AUTH-040).
-	BreakGlassPassword() oidc.PasswordStatus
+	BreakGlassPassword(ctx context.Context) (oidc.PasswordStatus, error)
 }
 
 // identityReady answers 503 and reports false when the replica has no identity

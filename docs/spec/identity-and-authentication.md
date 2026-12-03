@@ -1275,24 +1275,21 @@ depend on any replica staying alive (Q-AUTH-14,
   generation; the highest generation is the newest password. The order is the order of the
   records' commits, so no replica's clock decides it.
 - **A new password.** The transaction that records it ends every break-glass session and records the
-  ends in the change area `auth` (R-AUTH-023). When it replaced another password, it also sets
-  `password_changed_at` in the `break-glass` row of `auth_lockout` (R-AUTH-038), unless a hold opened
-  less than `rotation_hold` ago. It does so whether a running replica noticed the change or a replica
-  of a rollout started with the new file.
-- **The hold.** For `rotation_hold` after `password_changed_at`, the local login answers 503
-  `break_glass_rotating` with `Retry-After` on every replica.
+  ends in the change area `auth` (R-AUTH-023), whether a running replica noticed the change or a replica
+  of a rollout started with the new file. The replica that recorded it signs in with it at once.
 - **A replaced password.** A replica whose file holds an older generation than the newest answers 503
-  `break_glass_rotating` with `Retry-After: check_interval` until its file changes. A password once
-  replaced never becomes the newest again: a rotation back to it needs a new password.
+  `break_glass_rotating` with `Retry-After: check_interval` until its file changes, and its settings
+  status says `superseded` (R-AUTH-040). A password once replaced never becomes the newest again: a
+  rotation back to it needs a new password.
 - **The sessions.** A break-glass session stores the generation it was opened with. The sign-in
   checks it against the newest under the break-glass principal's row lock, which the record takes
   too, and every replica refuses a session of an older generation with 401 `session_expired`.
 
 | Replica's file | Local login | Sessions of the old password |
 |---|---|---|
-| New, and no replica had recorded it | Records it; 503 during the hold, then the new password | Ended by the record |
-| New, recorded by another replica | The new password (after the hold) | Already ended |
-| Old (replaced) | 503 `break_glass_rotating`, `Retry-After: check_interval` | Already ended |
+| New, and no replica had recorded it | Records it; the new password at once | Ended by the record |
+| New, recorded by another replica | The new password | Already ended |
+| Old (replaced) | 503 `break_glass_rotating`, `Retry-After: check_interval`; status `superseded` | Already ended |
 
 **Disabled account.** If `enabled` is false, the local login is refused with 403
 `local_login_disabled`, and a replica rejects every break-glass session presented to it with 401
@@ -1307,9 +1304,9 @@ login with 403 `local_login_disabled` (Q-AUTH-33).
 "..."}`:
 
 - The request must pass the origin check of R-AUTH-012.
-- The answer is 204 with the session cookies, or 401 `invalid_credentials`. During a rotation
-  hold it is 503 `break_glass_rotating`, and while the replica's verification slots are taken
-  503 `server_busy` (above).
+- The answer is 204 with the session cookies, or 401 `invalid_credentials`. On a replica that holds
+  a replaced password it is 503 `break_glass_rotating`, and while the replica's verification slots
+  are taken 503 `server_busy` (above).
 - Argon2 verification always runs, also for unknown usernames, so response time does not reveal
   the account name.
 - Lockout follows R-AUTH-038.
@@ -1344,7 +1341,6 @@ auth:
     show_on_login_page: false                       # default (proposed)
     idle_timeout: 15m                               # default (proposed)
     absolute_timeout: 1h                            # default (proposed)
-    rotation_hold: 2m                               # default (proposed); the Secret propagation time of ha-and-helm.md R-HA-030
     max_concurrent_verifications: 2                 # default (proposed); Argon2id verifications per replica at a time
 ```
 
@@ -1355,12 +1351,13 @@ Acceptance criteria:
 - Start a replica with a 12-character plaintext password. It exits with a non-zero status and
   names the strength rule.
 - `POST /api/v1/tokens` from a break-glass session gets 403 `break_glass_restricted`.
-- Rotate the Secret while three `web` replicas run and two break-glass sessions are open. From
-  the moment the first replica notices the new file, the local login answers 503
-  `break_glass_rotating` on every replica for `rotation_hold`. Afterwards the new password
-  succeeds and the old one gets 401 on every replica, and both earlier sessions get 401
-  `session_expired` on every replica. The same holds when the replica that noticed the change
-  first is deleted with `--grace-period=0 --force` right after it noticed.
+- Rotate the Secret while three `web` replicas run and two break-glass sessions are open. The first
+  replica that notices the new file ends both sessions (401 `session_expired` on every replica) and
+  signs in with the new password at once. A replica that has not noticed it yet answers 503
+  `break_glass_rotating` with `Retry-After: check_interval` to either password, and its settings
+  status says `superseded`, until it has. Afterwards the new password succeeds and the old one gets
+  401 on every replica. The same holds when the replica that noticed the change first is deleted
+  with `--grace-period=0 --force` right after it noticed.
 - A break-glass session is open, and the Secret changes together with a rollout that replaces every
   `web` pod before one looks at its file. The first pod that starts with the new file ends the
   session; a pod that still mounts the old file answers 503 `break_glass_rotating` to the local
@@ -1393,7 +1390,7 @@ a revocation, a disable or a session end commits through the change log
 | `quader admin service-account create <name> [--description …] [--admin]` | Creates a service account. `--admin` binds the system role `admin` ([authorization.md](authorization.md) R-AUTHZ-010) in the transaction that creates the account, and that transaction calls `cluster.Notify("authz", …)` exactly as the role-binding API does (R-AUTHZ-022, R-AUTHZ-028), so every replica rebuilds its grant index. The command is one of the writes of R-AUTHZ-028's completeness test. |
 | `quader admin token create --service-account <name\|project/name\|project/repository/name> [--name admin-cli] [--ttl 15m] [--scope-file scope.json]` | Creates a secret of the account's technical token `--name` (R-AUTH-045) and prints it once to stdout: a new technical token, or a new secret of the one of that name while it has no live secret (`409 technical_token_active` otherwise, [Q-AUTH-418](#q-auth-418--the-command-issues-a-secret-of-a-named-technical-token-and-the-migration-deletes-the-stored-sats)). A bare name is an instance-wide account, `<project>/<name>` (also `sa:<project>/<name>`) the account of a project (R-AUTHZ-026), `<project>/<repository>/<name>` the account of a repository (R-AUTH-046). The TTL defaults to 15 min; the maximum is the SAT maximum (R-AUTH-026). |
 | `quader admin token revoke --id <uuid>` or `--value-stdin` | Revokes a token (R-AUTH-029). |
-| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, the rotation hold, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014) and the sessions, clears a lockout, or ends every break-glass session (reason `revoked`). |
+| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014) and the sessions, clears a lockout, or ends every break-glass session (reason `revoked`). |
 | `quader admin user disable <username> [--keep-tokens]` | Disables a user (R-AUTH-016). |
 | `quader admin sessions end --user <username>` or `--all` | Ends sessions. |
 
@@ -3667,8 +3664,7 @@ CREATE TABLE auth_lockout (
   account_key         text        PRIMARY KEY,   -- 'break-glass'
   failures            integer     NOT NULL DEFAULT 0,
   window_started_at   timestamptz NOT NULL,
-  locked_until        timestamptz,
-  password_changed_at timestamptz                -- start of the last rotation hold (R-AUTH-014)
+  locked_until        timestamptz
 );
 ```
 
@@ -3790,8 +3786,8 @@ YAML (INV-15).
   that a body obtained by `GET` can be sent back (Q-AUTH-45);
 - the YAML ceilings they are bound by;
 - read-only status: providers with discovery state, break-glass enabled, locked, and the state
-  of its password (`passwordStatus`: `ok`, `not_configured`, `unusable` or `not_applicable`;
-  Q-AUTH-179), session timeouts, the client switches, the command-line login poll binding mode (R-AUTH-034, with a
+  of its password on the replica that answers (`passwordStatus`: `ok`, `not_configured`, `unusable`,
+  `superseded` or `not_applicable`; Q-AUTH-179, Q-AUTH-610), session timeouts, the client switches, the command-line login poll binding mode (R-AUTH-034, with a
   warning when it is `off`, and another when it is not `off` while `server.trusted_proxies` is
   empty), and the SCIM state.
 
@@ -4014,7 +4010,7 @@ list of authentication state; a new kind needs a row here before it ships:
 | UI sessions, CSRF hashes, idle deadline (R-AUTH-010) | `ui_session` | cache entries (R-AUTH-023); per session the newest `last_seen_at` it has read, a lower bound of the row that only saves touch statements | change messages only | revocation bound kept by the change-log poll |
 | Tokens, principal status, memberships, runtime settings | PostgreSQL | cache entries (R-AUTH-023) | change messages only | same |
 | Credential lookups while the freshness gate bypasses the caches (R-AUTH-023) | PostgreSQL | a query shared by concurrent requests for at most `auth.revocation_bound`, each waiting under its own context (Q-AUTH-181); nothing outlives it | none | unaffected |
-| Break-glass lockout and rotation hold (R-AUTH-014, R-AUTH-038) | `auth_lockout` | nothing | none | unaffected |
+| Break-glass lockout (R-AUTH-038) and password ledger (R-AUTH-014) | `auth_lockout`, `break_glass_password` | nothing | none | unaffected |
 | Failed-credential throttle, flow starts, wrong device codes (R-AUTH-038) | none: disposable counters | fallback buckets while Valkey is unavailable | the counters | per-replica shares of each limit |
 | Throttle exemption of recently validated credentials (R-AUTH-038) | none | its own cache | markers | only its own cache exempts |
 | Last-used times (R-AUTH-031) | `api_token` | a write-only buffer until the next flush | none | unaffected |
@@ -4031,7 +4027,7 @@ Rules:
   mints one token (R-AUTH-034, R-AUTH-036), a first login links its identity once (R-AUTH-007),
   logins of one user and the session and token limits run under the principal's row lock
   (R-AUTH-006 step 10, R-AUTH-010, R-AUTH-027), a session's deadlines are decided from its row
-  (R-AUTH-010), and a break-glass rotation opens one hold (R-AUTH-014).
+  (R-AUTH-010), and a break-glass password gets its generation once (R-AUTH-014).
 - **Valkey never decides who a caller is** (Q-AUTH-9, Q-AUTH-12). No session, token, flow, approval
   or lookup result is read from Valkey. What Valkey holds can make Quader answer 429 or run one more
   PostgreSQL lookup; it never turns a rejection into an acceptance and never keeps a revoked
@@ -4765,6 +4761,9 @@ replica refuses the local login with 503 `break_glass_rotating` until the hold e
   normal one; then (c) with a fingerprint keyed by a dedicated key, not the key ring, would be
   weighed. Done in [Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password), which closes
   H-52 and keeps the hold.
+- *Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):* the hold
+  and `rotation_hold` are removed. The window it closed, a replica with the old file accepting the old password, is closed by
+  the ledger, so the hold only cost the 2 minutes.
 
 **Applied in the spec:** R-AUTH-014 (rotation coordinated in PostgreSQL, the 503 during the hold,
 `rotation_hold`, acceptance criteria with the noticing replica force-deleted; also the per-request
@@ -5670,6 +5669,11 @@ this if replicas disagree often enough to need a per-replica list.
 **Applied in the spec:** R-AUTH-040 (the `status.breakGlass` member), `api/openapi.yaml` (`AuthSettingsStatus`). Code:
 `oidc.Service.BreakGlassPassword`, `authsettings_api.go`, `web/src/app/features/settings/auth-settings.html`.
 
+*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):* a fifth value,
+`superseded`: the replica that answers holds a password another replica's newer one replaced, so every local sign-in on it is refused
+while the other values said `ok`. It is read from the ledger as the sign-in reads it; the screen says what it means and, behind the
+info sign, to restart the replica's pod if the rotated Secret does not reach it.
+
 ### Q-AUTH-180 · What counts as a use of a token, and whose clock writes it
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -6035,7 +6039,11 @@ Context: the internal-secrets-operator rotates `quader-break-glass` every 24 h o
 
 **Rationale:** the 503 is the contract of R-AUTH-014, and `Retry-After` is how a client is told when to ask again; a test client that honours it exercises that contract instead of avoiding it. The retry is not a blind one: only 503 with `break_glass_rotating` is waited for, the wait is bounded by the 2 m hold plus a minute, and every other answer (401, 429 `break_glass_locked`, 503 `server_busy`) reaches the test's own assertion unchanged. The development agent revisits (b) when the waits cost more than a minute per run on a cluster that rotates daily.
 
-**Applied in the spec:** R-AUTH-014 and Q-AUTH-14 are unchanged. Code: `test/e2e/rotationhold/rotationhold.go` (`Wait`, with `rotationhold_test.go`), `test/e2e/m1_env_test.go` (`localLogin`), `web/e2e/support.ts` (`submitLocalForm`, `signInLocal`), `web/e2e/tests/01-sign-in.spec.ts`. Documentation: [e2e.md](../developer/e2e.md#the-break-glass-rotation-hold), [local-profile.md](../developer/local-profile.md).
+*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)):* the hold is gone;
+the helpers now wait out the same answer of a replica that still holds the replaced password, until its kubelet delivers the new one.
+The package is `test/e2e/rotationwait`, the Playwright cap `rotationWaitCapMs`.
+
+**Applied in the spec:** R-AUTH-014 and Q-AUTH-14 are unchanged. Code: `test/e2e/rotationwait/rotationwait.go` (`Wait`, with `rotationwait_test.go`), `test/e2e/m1_env_test.go` (`localLogin`), `web/e2e/support.ts` (`submitLocalForm`, `signInLocal`), `web/e2e/tests/01-sign-in.spec.ts`. Documentation: [e2e.md](../developer/e2e.md#the-break-glass-rotation), [local-profile.md](../developer/local-profile.md).
 
 ### Q-AUTH-195 · Any authenticated caller reads an avatar
 
@@ -6879,12 +6887,20 @@ their absolute timeout and let a late replica accept the old password.
 not give an offline guess of a plaintext password. The session stores the generation (the row of its fingerprint), not a second
 copy of the fingerprint. The hold stays: a new password still opens it.
 
+*Amended on 2026-12-03 (decided by the development agent under the owner's rule of 2026-12-02):* the rotation hold of Q-AUTH-14 is
+removed, with `auth.break_glass.rotation_hold` and `auth_lockout.password_changed_at` (migration `00183`). A replica with the old file
+refuses and a later sighting of the same password ends nothing, so the 2 minutes in which every replica refused protected nothing. Nothing
+else read the hold: its callers were the sign-in (`checkLockout`), the ledger's record and `unusable`, and `quader admin break-glass status`
+(`rotationHoldUntil`). A replica that holds a replaced password reports `passwordStatus: superseded` in the settings status (R-AUTH-040),
+where it said `ok` while refusing every sign-in.
+
 **Applied in the spec:** R-AUTH-014 (password rotation, acceptance criteria), R-AUTH-015 (`status` shows `passwordFirstSeenAt`),
 [architecture.md](architecture.md) R-ARCH-021 (the sealed column). Code: [breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)
 and `CheckRotation` in [breakglass.go](../../internal/auth/oidc/breakglass.go), `Create` and `entryFrom` in
 [store.go](../../internal/auth/session/store.go), migration `00178_break_glass_password`. Tests:
-`TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses`, `TestR_AUTH_014_ASessionOfAReplacedBreakGlassPasswordDoesNotAuthenticate`
-(unit), `TestR_AUTH_014_ARotationNoRunningReplicaNotices` (integration area `login`).
+`TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses`, `TestR_AUTH_014_ASessionOfAReplacedBreakGlassPasswordDoesNotAuthenticate`,
+`TestR_AUTH_014_BreakGlassPasswordStatus` (unit), `TestR_AUTH_014_ARotationNoRunningReplicaNotices`,
+`TestR_AUTH_014_ARotationARunningReplicaNotices` (integration area `login`).
 
 ### Q-AUTH-611 · A browser sign-in's flow state lives in a sealed cookie bound to the browser
 

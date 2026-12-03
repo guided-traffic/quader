@@ -137,11 +137,10 @@ func breakGlassCmd(args []string, s streams) error {
 
 // BreakGlassStatus is the output of quader admin break-glass status.
 type BreakGlassStatus struct {
-	Enabled           bool       `json:"enabled"`
-	Username          string     `json:"username"`
-	Failures          int32      `json:"failures"`
-	LockedUntil       *time.Time `json:"lockedUntil"`
-	RotationHoldUntil *time.Time `json:"rotationHoldUntil"`
+	Enabled     bool       `json:"enabled"`
+	Username    string     `json:"username"`
+	Failures    int32      `json:"failures"`
+	LockedUntil *time.Time `json:"lockedUntil"`
 	// PasswordFirstSeenAt is when a replica first mounted the newest password (Q-AUTH-610); null before the first.
 	PasswordFirstSeenAt *time.Time `json:"passwordFirstSeenAt"`
 	LiveSessions        int64      `json:"liveSessions"`
@@ -153,7 +152,7 @@ func breakGlassStatus(ctx context.Context, env *adminEnv, s streams) error {
 	var rows []q.GetLockoutRow
 	if err := env.db.Read(ctx, func(db q.DBTX) error {
 		var err error
-		rows, err = q.New(db).GetLockout(ctx, q.GetLockoutParams{AccountKey: oidc.LockoutKey, HoldS: bg.RotationHold.Seconds()})
+		rows, err = q.New(db).GetLockout(ctx, oidc.LockoutKey)
 		return err
 	}); err != nil {
 		return err
@@ -165,10 +164,6 @@ func breakGlassStatus(ctx context.Context, env *adminEnv, s streams) error {
 		if r.LockedForS > 0 {
 			t := now.Add(time.Duration(r.LockedForS * float64(time.Second))).Truncate(time.Second)
 			st.LockedUntil = &t
-		}
-		if r.HoldForS > 0 {
-			t := now.Add(time.Duration(r.HoldForS * float64(time.Second))).Truncate(time.Second)
-			st.RotationHoldUntil = &t
 		}
 		if r.NewestFirstSeenAt.Valid {
 			t := r.NewestFirstSeenAt.Time.UTC().Truncate(time.Second)

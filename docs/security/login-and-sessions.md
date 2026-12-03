@@ -29,7 +29,7 @@ lock or a rotation reaches every replica.
 |---|---|---|
 | The IdP | the identity (`iss`, `sub`), the mapped claims, through group rules possibly administrator rights | the redirect target (Quader derives every URL from `server.base_url`), the algorithm (`allowed_signing_algs`, never `none` or `HS*`) |
 | The browser | holding the three `__Host-` cookies and, for 10 minutes, the sealed flow cookie of each sign-in it started | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
-| PostgreSQL | every login state but the browser flow: sessions, lockout, rotation hold, the order of the break-glass passwords | — |
+| PostgreSQL | every login state but the browser flow: sessions, lockout, the order of the break-glass passwords | — |
 | Valkey | nothing of the login: it carries the change messages of the area `auth` as early evictions | sessions, flows, locks; a lost or forged message neither hides nor delays an end |
 | A sibling subdomain | nothing | planting or shadowing a cookie: the `__Host-` prefix refuses `Domain` and a path other than `/` (Q-AUTH-2) |
 
@@ -142,7 +142,7 @@ decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
 
 [breakglass.go](../../internal/auth/oidc/breakglass.go):
 
-- Every attempt reads the `auth_lockout` row; a lock answers 429 even for the right password, a rotation hold 503. An attempt is
+- Every attempt reads the `auth_lockout` row; a lock answers 429 even for the right password. An attempt is
   counted in one `INSERT … ON CONFLICT DO UPDATE` **before** its password is verified (`reserveAttempt`), so attempts on several
   replicas at the same moment are all counted and at most `lockout.threshold` are verified before a lock stands; the next one answers
   429 unverified. The failure that brings the count to the threshold sets the lock (`LockOnLockoutFailure`, one winner, one event),
@@ -154,9 +154,10 @@ decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
 - One Argon2id verification per attempt, for unknown usernames too, at least `m=65536,t=3,p=4`, in one of
   `max_concurrent_verifications` slots of the replica; no slot within 1 s gives 503 `server_busy`.
 - A replica records its file at start and on every change ([breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)). The
-  record of a password no replica had recorded ends every break-glass session and opens the rotation hold in one transaction, before
+  record of a password no replica had recorded ends every break-glass session in one transaction, before
   the replica switches to the file, so a pod of a rollout that starts with the new Secret ends them as a running replica does. A replica
-  whose file holds an older password than the newest recorded answers 503 `break_glass_rotating`, and a session carries its password's
+  whose file holds an older password than the newest recorded answers 503 `break_glass_rotating` (its settings status says
+  `superseded`), and a session carries its password's
   generation, checked under the principal row lock at the sign-in and refused on every replica once it is not the newest (Q-AUTH-14,
   Q-AUTH-610, `TestR_AUTH_014_ARotationNoRunningReplicaNotices`). A rotated file that holds no usable password refuses every local
   login instead of keeping the old one.
@@ -216,8 +217,8 @@ R-AUTH-014 asks the replica to refuse to start without a readable password file;
 every local login with 403 `local_login_disabled` (Q-AUTH-33). A configured file that cannot be read, a weak plaintext and a
 weak hash still stop the replica. What makes it real: an operator who believes the break-glass account works because the
 default says enabled and finds out during the outage that needs it. The replica still starts; what changed is that the settings
-status names the cause for an administrator who looks (`status.breakGlass.passwordStatus` is `not_configured`, or `unusable` after a
-rotated file that holds no usable password, Q-AUTH-179), and the member carries no part of the password.
+status names the cause for an administrator who looks (`status.breakGlass.passwordStatus` is `not_configured`, `unusable` after a
+rotated file that holds no usable password, or `superseded` on a replica that still holds a replaced one, Q-AUTH-179), and the member carries no part of the password.
 
 ### H-328 · Well-formed random session cookies each cost an indexed query and are not counted as failed credentials
 

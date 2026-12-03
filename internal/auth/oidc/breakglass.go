@@ -54,9 +54,9 @@ const slotWait = time.Second
 
 // BreakGlass is the one local account (R-AUTH-014) on a replica that serves the
 // client listener. The password lives in a mounted file, never in PostgreSQL;
-// the lockout, the rotation hold and the newest password's generation live in
-// rows that every attempt reads, so all three are in force on every replica at
-// once (R-AUTH-038, Q-AUTH-14, Q-AUTH-610).
+// the lockout and the newest password's generation live in rows that every
+// attempt reads, so both are in force on every replica at once (R-AUTH-038,
+// Q-AUTH-610).
 type BreakGlass struct {
 	s      *Service
 	cfg    config.AuthBreakGlass
@@ -79,8 +79,8 @@ type BreakGlass struct {
 // Argon2id floor stop the replica; an enabled account without a configured file
 // refuses every local login (Q-AUTH-33). A replica that starts with a password no
 // replica had recorded witnesses the rotation first: the record ends every
-// break-glass session and opens the hold (Q-AUTH-610), also when every replica
-// that held the old file is gone.
+// break-glass session (Q-AUTH-610), also when every replica that held the old
+// file is gone.
 func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 	cfg := s.o.Auth.BreakGlass
 	b := &BreakGlass{s: s, cfg: cfg, log: s.log.With("account", "break-glass"), slots: make(chan struct{}, max(cfg.MaxConcurrentVerifications, 1))}
@@ -102,7 +102,7 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 			return nil, fmt.Errorf("auth.break_glass.password_file: %w", err)
 		}
 	}
-	b.ledger = &pgLedger{db: s.o.DB, ring: s.o.KeyRing, sessions: s.o.Sessions, holdS: cfg.RotationHold.Seconds()}
+	b.ledger = &pgLedger{db: s.o.DB, ring: s.o.KeyRing, sessions: s.o.Sessions}
 	id, err := ensureUser(ctx, s.o.DB, cfg.Username)
 	if err != nil {
 		return nil, err
@@ -183,23 +183,45 @@ const (
 	// PasswordUnusable: the account is enabled and a file is configured, but the
 	// replica holds no usable password, because a rotated file did not hold one.
 	PasswordUnusable PasswordStatus = "unusable"
+	// PasswordSuperseded: the replica holds a password that another one replaced
+	// (Q-AUTH-610), so it refuses every local login until the rotated Secret
+	// reaches it.
+	PasswordSuperseded PasswordStatus = "superseded"
 	// PasswordNotApplicable: the account is disabled.
 	PasswordNotApplicable PasswordStatus = "not_applicable"
 )
 
 // BreakGlassPassword reports the state of the break-glass password on this
 // replica, so the settings status can say why every local sign-in is refused.
-func (s *Service) BreakGlassPassword() PasswordStatus {
+// Whether the replica's password was replaced is read from the ledger, as the
+// sign-in reads it (Q-AUTH-610).
+func (s *Service) BreakGlassPassword(ctx context.Context) (PasswordStatus, error) {
 	cfg := s.o.Auth.BreakGlass
 	switch {
 	case !cfg.Enabled:
-		return PasswordNotApplicable
+		return PasswordNotApplicable, nil
 	case cfg.PasswordFile == "":
-		return PasswordNotConfigured
+		return PasswordNotConfigured, nil
 	case s.bg == nil || !s.bg.usable():
-		return PasswordUnusable
+		return PasswordUnusable, nil
 	}
-	return PasswordOK
+	return s.bg.superseded(ctx)
+}
+
+// superseded compares the replica's generation with the newest one any replica
+// has recorded.
+func (b *BreakGlass) superseded(ctx context.Context) (PasswordStatus, error) {
+	newest, err := b.ledger.newest(ctx)
+	if err != nil {
+		return "", postgres.Unavailable(err)
+	}
+	b.mu.RLock()
+	gen := b.gen
+	b.mu.RUnlock()
+	if gen != newest {
+		return PasswordSuperseded, nil
+	}
+	return PasswordOK, nil
 }
 
 // UserID is the principal ID of the break-glass user, "" while disabled.
@@ -277,9 +299,8 @@ func (b *BreakGlass) watch(ctx context.Context) {
 // CheckRotation handles a changed password file (Q-AUTH-14, Q-AUTH-610). When
 // the content changed, it records the new password in the ledger. A password no
 // replica had recorded is the newest from then on: the transaction that records
-// it ends every break-glass session with reason password_changed, records the
-// ends in the area auth and opens the rotation hold unless one opened less than
-// rotation_hold ago. A password another replica recorded first ends nothing
+// it ends every break-glass session with reason password_changed and records the
+// ends in the area auth. A password another replica recorded first ends nothing
 // again. Only after that commit does this replica switch to the new file, so the
 // end always precedes the new password.
 func (b *BreakGlass) CheckRotation(ctx context.Context) error {
@@ -376,8 +397,8 @@ func (s *Service) AdmitLocalLogin(ctx context.Context, clientAddr string) error 
 
 // LocalLogin verifies the attempt and creates the session (R-AUTH-014). The
 // errors are 401 invalid_credentials, 403 local_login_disabled, 429 for the
-// lockout, and 503 during a rotation hold or while the verification slots are
-// taken; the caller has passed [Service.AdmitLocalLogin].
+// lockout, and 503 while the replica holds a replaced password or the
+// verification slots are taken; the caller has passed [Service.AdmitLocalLogin].
 func (s *Service) LocalLogin(ctx context.Context, in LocalLoginInput) (session.Created, error) {
 	if s.bg == nil {
 		return session.Created{}, errs.E(errs.Forbidden, errs.CodeLocalLoginDisabled, "The local login is disabled.")
@@ -457,14 +478,13 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 }
 
 // checkLockout reads the auth_lockout row: a lock answers 429 even for the
-// right password (R-AUTH-038), a rotation hold 503 break_glass_rotating
-// (R-AUTH-014). It returns the generation of the newest password any replica has
-// recorded (Q-AUTH-610). No replica caches either.
+// right password (R-AUTH-038). It returns the generation of the newest password
+// any replica has recorded (Q-AUTH-610). No replica caches either.
 func (b *BreakGlass) checkLockout(ctx context.Context) (int64, error) {
 	var rows []q.GetLockoutRow
 	err := b.s.o.DB.Read(ctx, func(db q.DBTX) error {
 		var err error
-		rows, err = q.New(db).GetLockout(ctx, q.GetLockoutParams{AccountKey: LockoutKey, HoldS: b.cfg.RotationHold.Seconds()})
+		rows, err = q.New(db).GetLockout(ctx, LockoutKey)
 		return err
 	})
 	if err != nil {
@@ -477,10 +497,6 @@ func (b *BreakGlass) checkLockout(ctx context.Context) (int64, error) {
 		b.s.m.RateLimited("break_glass_lockout")
 		return 0, errs.E(errs.RateLimited, errs.CodeBreakGlassLocked, "The break-glass account is locked after too many failed logins.",
 			errs.WithRetryAfter(seconds(l)))
-	}
-	if h := rows[0].HoldForS; h > 0 {
-		return 0, errs.E(errs.Unavailable, errs.CodeBreakGlassRotating, "The break-glass password was rotated a moment ago; retry later.",
-			errs.WithRetryAfter(seconds(h)))
 	}
 	return rows[0].NewestGeneration, nil
 }

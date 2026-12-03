@@ -19,7 +19,6 @@ type memLedger struct {
 	gens     map[[32]byte]int64
 	last     int64
 	sessions map[string]int64 // live session ID -> generation
-	holds    int
 }
 
 func newMemLedger() *memLedger {
@@ -36,9 +35,6 @@ func (m *memLedger) record(_ context.Context, content []byte) (recorded, error) 
 		m.gens[fp] = gen
 	}
 	s := decide(prev, gen, !known)
-	if s.opened {
-		m.holds++
-	}
 	if s.endSessions {
 		clear(m.sessions)
 	}
@@ -46,10 +42,11 @@ func (m *memLedger) record(_ context.Context, content []byte) (recorded, error) 
 }
 
 func (m *memLedger) unusable(context.Context) error {
-	m.holds++
 	clear(m.sessions)
 	return nil
 }
+
+func (m *memLedger) newest(context.Context) (int64, error) { return m.last, nil }
 
 // replica is one replica's break-glass account on a password file of its own, as a kubelet delivers it to its node.
 func replicaOn(t *testing.T, l passwordLedger, content string) (*BreakGlass, string) {
@@ -79,6 +76,15 @@ func admits(b *BreakGlass, l *memLedger) error {
 	return b.admit(b.gen, l.last)
 }
 
+// statusIs checks the settings status of the replica's password (R-AUTH-040).
+func statusIs(t *testing.T, b *BreakGlass, want PasswordStatus) {
+	t.Helper()
+	s := &Service{o: Options{Auth: config.Auth{BreakGlass: b.cfg}}, bg: b}
+	if got, err := s.BreakGlassPassword(context.Background()); err != nil || got != want {
+		t.Fatalf("BreakGlassPassword() = %q, %v; want %q", got, err, want)
+	}
+}
+
 func refusedAsRotating(t *testing.T, err error, retry time.Duration) {
 	t.Helper()
 	e, ok := errs.As(err)
@@ -89,18 +95,21 @@ func refusedAsRotating(t *testing.T, err error, retry time.Duration) {
 
 // TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses: the newest password is the one a replica recorded last, in the
 // database's order; a replica whose file holds an older one refuses the local login, and the sessions of the older one end
-// (Q-AUTH-610). Two replica states, old file and new file, in memory. Milliseconds, a few 30-byte files.
+// (Q-AUTH-610). The replica that recorded the new password signs in at once: no rotation hold holds it back. The settings status
+// of the replica with the older file says superseded. Two replica states, old file and new file, in memory. Milliseconds, a few
+// 30-byte files.
 func TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses(t *testing.T) {
 	const old, rotated = "break-glass-old-password-1\n", "break-glass-rotated-password-22\n"
 	ctx := context.Background()
 
-	t.Run("R-AUTH-014 a running replica notices the rotation: the replica with the old file refuses until its file changes, the old session ends", func(t *testing.T) {
+	t.Run("R-AUTH-014 a running replica notices the rotation: it signs in with the new password at once, the replica with the old file refuses until its file changes and says superseded, the old session ends", func(t *testing.T) {
 		l := newMemLedger()
 		a, fileA := replicaOn(t, l, old)
 		b, fileB := replicaOn(t, l, old)
-		if a.gen != 1 || b.gen != 1 || admits(a, l) != nil || admits(b, l) != nil || l.holds != 0 {
-			t.Fatalf("before the rotation: generations %d %d, holds %d", a.gen, b.gen, l.holds)
+		if a.gen != 1 || b.gen != 1 || admits(a, l) != nil || admits(b, l) != nil {
+			t.Fatalf("before the rotation: generations %d %d", a.gen, b.gen)
 		}
+		statusIs(t, b, PasswordOK)
 		l.sessions["opened-with-old"] = 1
 
 		if err := os.WriteFile(fileA, []byte(rotated), 0o600); err != nil {
@@ -109,10 +118,12 @@ func TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses(t *testing.T) {
 		if err := a.CheckRotation(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if admits(a, l) != nil || l.holds != 1 {
-			t.Fatalf("the replica with the new file: generation %d of %d, holds %d", a.gen, l.last, l.holds)
+		if err := admits(a, l); err != nil {
+			t.Fatalf("the replica with the new file: generation %d of %d, %v; a rotation must not hold its sign-in back", a.gen, l.last, err)
 		}
+		statusIs(t, a, PasswordOK)
 		refusedAsRotating(t, admits(b, l), 10*time.Second)
+		statusIs(t, b, PasswordSuperseded)
 		if len(l.sessions) != 0 {
 			t.Fatalf("live sessions %v: the session of the old password survived", l.sessions)
 		}
@@ -124,9 +135,10 @@ func TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses(t *testing.T) {
 		if err := b.CheckRotation(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if admits(b, l) != nil || l.holds != 1 || len(l.sessions) != 1 {
-			t.Fatalf("the late replica: generation %d of %d, holds %d, sessions %v; it must end nothing the new password opened", b.gen, l.last, l.holds, l.sessions)
+		if admits(b, l) != nil || len(l.sessions) != 1 {
+			t.Fatalf("the late replica: generation %d of %d, sessions %v; it must end nothing the new password opened", b.gen, l.last, l.sessions)
 		}
+		statusIs(t, b, PasswordOK)
 	})
 
 	t.Run("R-AUTH-014 a rollout replaces every replica before one notices: the first with the new file ends the old session, one still on the old file refuses", func(t *testing.T) {
@@ -135,11 +147,12 @@ func TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses(t *testing.T) {
 		l.sessions["opened-with-old"] = 1
 
 		fresh, _ := replicaOn(t, l, rotated)
-		if admits(fresh, l) != nil || l.holds != 1 || len(l.sessions) != 0 {
-			t.Fatalf("the replica that started with the new file: generation %d of %d, holds %d, sessions %v", fresh.gen, l.last, l.holds, l.sessions)
+		if admits(fresh, l) != nil || len(l.sessions) != 0 {
+			t.Fatalf("the replica that started with the new file: generation %d of %d, sessions %v", fresh.gen, l.last, l.sessions)
 		}
 		lagging, _ := replicaOn(t, l, old) // a pod whose kubelet still delivers the old Secret
 		refusedAsRotating(t, admits(lagging, l), 10*time.Second)
+		statusIs(t, lagging, PasswordSuperseded)
 		if l.last != 2 {
 			t.Fatalf("the old password was recorded again: newest %d", l.last)
 		}
@@ -147,18 +160,18 @@ func TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses(t *testing.T) {
 
 	t.Run("R-AUTH-014 the order is the order of the records, not of anything a replica says: a password recorded once stays older than every later one", func(t *testing.T) {
 		for _, tc := range []struct {
-			prev, gen       int64
-			inserted        bool
-			want            int64
-			ends, holdOpens bool
+			prev, gen int64
+			inserted  bool
+			want      int64
+			ends      bool
 		}{
-			{0, 1, true, 1, true, false},   // the first password of an installation: no hold
-			{1, 2, true, 2, true, true},    // a rotation
-			{2, 2, false, 2, false, false}, // the newest password, recorded by another replica first
-			{2, 1, false, 2, false, false}, // a replaced password: the newest stays
+			{0, 1, true, 1, true},   // the first password of an installation
+			{1, 2, true, 2, true},   // a rotation
+			{2, 2, false, 2, false}, // the newest password, recorded by another replica first
+			{2, 1, false, 2, false}, // a replaced password: the newest stays
 		} {
 			s := decide(tc.prev, tc.gen, tc.inserted)
-			if s.newest != tc.want || s.endSessions != tc.ends || s.opened != tc.holdOpens {
+			if s.newest != tc.want || s.endSessions != tc.ends {
 				t.Fatalf("decide(%d, %d, %v) = %+v", tc.prev, tc.gen, tc.inserted, s)
 			}
 		}

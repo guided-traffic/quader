@@ -18,8 +18,8 @@ import (
 type fakeLogin struct{ password oidc.PasswordStatus }
 
 func (fakeLogin) LoginOptions(bool) oidc.LoginOptions { return oidc.LoginOptions{} }
-func (f fakeLogin) BreakGlassPassword() oidc.PasswordStatus {
-	return f.password
+func (f fakeLogin) BreakGlassPassword(context.Context) (oidc.PasswordStatus, error) {
+	return f.password, nil
 }
 
 func breakGlassStatus(t *testing.T, cfg config.AuthBreakGlass, login LoginService) map[string]any {
@@ -63,6 +63,7 @@ func TestR_AUTH_040_BreakGlassStatusNamesTheMissingPassword(t *testing.T) {
 		{"enabled without a password file and without a login service", enabled(""), nil, "not_configured"},
 		{"a password file the replica could not use", enabled("/run/secrets/bg"), fakeLogin{password: oidc.PasswordUnusable}, "unusable"},
 		{"a usable password", enabled("/run/secrets/bg"), fakeLogin{password: oidc.PasswordOK}, "ok"},
+		{"a password another replica replaced", enabled("/run/secrets/bg"), fakeLogin{password: oidc.PasswordSuperseded}, "superseded"},
 		{"a file and no login service to check it", enabled("/run/secrets/bg"), nil, "unusable"},
 		{"the account is disabled", config.AuthBreakGlass{Username: "admin"}, fakeLogin{password: oidc.PasswordNotApplicable}, "not_applicable"},
 	} {

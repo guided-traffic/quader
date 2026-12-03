@@ -4957,7 +4957,7 @@ The usage map that follows:
   health probe.
 - **PostgreSQL:** cache entries and stale copies of remote repositories, the upstream circuit, the
   job queue, leases and the migration lock, login flows and sessions, the replica registry, the
-  break-glass lockout and rotation hold, upload sessions, download statistics, and the CI replay
+  break-glass lockout and password ledger, upload sessions, download statistics, and the CI replay
   set and issuance records.
 - **In process only:** rendered documents, merged metadata, and the token, session, permission,
   CI-mapping and issuer-key caches; Valkey carries only their change messages.
@@ -5767,8 +5767,8 @@ binding. Its password never enters PostgreSQL: it comes from a mounted Kubernete
 as an Argon2id hash (at least m=65536 KiB, t=3, p=4). A plaintext password must have at least 20
 characters and must not be on an embedded list of common passwords, or the replica refuses to start.
 A changed password file ends all break-glass sessions; since 2026-10-28 the first replica that
-notices the change does that in one PostgreSQL transaction and opens a rotation hold for every
-replica ([ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql)). The account can be disabled.
+notices the change does that in one PostgreSQL transaction
+([ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql)). The account can be disabled.
 
 **Consequences.** Recovery works with an empty or broken permission configuration. The account is
 single-factor ([H-17](spec/identity-and-authentication.md#h-17--break-glass-account-is-single-factor)), which is why it can be disabled and is meant for emergencies.
@@ -5986,6 +5986,8 @@ surviving. Break-glass login is unavailable for 2 minutes after a rotation. A ku
 the hold, or a rollout that replaces every pod before any of them notices, escaped the hold (H-52);
 [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password)
 closes that with a ledger of keyed password fingerprints that every replica, a starting one included, records.
+Since 2026-12-03 the hold is removed: with the ledger, a replica that holds the old file refuses on its own, so the 2 minutes
+protected nothing.
 
 **Alternatives considered.** Per-replica counters, the earlier rule: a budget that multiplies and a
 fresh throttle per replica. Cluster counters with the local cache as the only exemption: the

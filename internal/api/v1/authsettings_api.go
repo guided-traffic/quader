@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -51,7 +52,11 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 		}
 	}
 	st.BreakGlass.Enabled = cfg.BreakGlass.Enabled
-	st.BreakGlass.PasswordStatus = gen.AuthSettingsStatusBreakGlassPasswordStatus(breakGlassPassword(cfg.BreakGlass, s.o.Auth.Login))
+	pw, err := breakGlassPassword(r.Context(), cfg.BreakGlass, s.o.Auth.Login)
+	if err != nil {
+		return gen.AuthSettings{}, err
+	}
+	st.BreakGlass.PasswordStatus = gen.AuthSettingsStatusBreakGlassPasswordStatus(pw)
 	if cfg.BreakGlass.Enabled && s.o.Auth.Manager != nil {
 		u, err := s.o.Auth.Manager.GetUser(r.Context(), cfg.BreakGlass.Username)
 		switch {
@@ -70,20 +75,21 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 }
 
 // breakGlassPassword is the state of the break-glass password: the login
-// service's, which knows whether the replica holds a usable one, or, on a
-// replica without a login service, what the configuration alone shows.
-func breakGlassPassword(cfg config.AuthBreakGlass, login LoginService) oidc.PasswordStatus {
+// service's, which knows whether the replica holds a usable one and whether
+// another replica replaced it, or, on a replica without a login service, what
+// the configuration alone shows.
+func breakGlassPassword(ctx context.Context, cfg config.AuthBreakGlass, login LoginService) (oidc.PasswordStatus, error) {
 	switch {
 	case login != nil:
-		return login.BreakGlassPassword()
+		return login.BreakGlassPassword(ctx)
 	case !cfg.Enabled:
-		return oidc.PasswordNotApplicable
+		return oidc.PasswordNotApplicable, nil
 	case cfg.PasswordFile == "":
-		return oidc.PasswordNotConfigured
+		return oidc.PasswordNotConfigured, nil
 	}
 	// A file is configured but this replica has no login service to say whether it
 	// holds a usable password; "ok" would be a claim nobody checked.
-	return oidc.PasswordUnusable
+	return oidc.PasswordUnusable, nil
 }
 
 // settingsETag is the entity tag of the settings document: the revision of the

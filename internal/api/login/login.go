@@ -183,8 +183,8 @@ type loginRequest struct {
 
 // HandleLocalLogin is POST /auth/local/login (R-AUTH-014). It answers 204 with
 // the session cookies, 401 invalid_credentials, 403 local_login_disabled, 429
-// for the lockout or the flow-start limit, and 503 during a rotation hold or
-// while the verification slots are taken.
+// for the lockout or the flow-start limit, and 503 while the replica holds a
+// replaced password or the verification slots are taken.
 func (h *Handler) HandleLocalLogin(w http.ResponseWriter, r *http.Request) {
 	if !session.SameOrigin(r, h.o.Origin(r)) {
 		httpserver.Problem(w, r, errs.E(errs.Forbidden, errs.CodeCSRFFailed, "The local login must come from the Quader UI (Origin or Sec-Fetch-Site)."))

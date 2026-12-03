@@ -75,7 +75,6 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `auth.break_glass.lockout.window` `QUADER_AUTH_BREAK_GLASS_LOCKOUT_WINDOW` | duration, 1m to 24h; default `15m` |  |
 | `auth.break_glass.max_concurrent_verifications` `QUADER_AUTH_BREAK_GLASS_MAX_CONCURRENT_VERIFICATIONS` | integer, 1 to 64; default `2` |  |
 | `auth.break_glass.password_file` `QUADER_AUTH_BREAK_GLASS_PASSWORD_FILE` | path of a secret file | Argon2id PHC hash or plaintext password; read by the replicas of role api (and by the development roles web and all) only. |
-| `auth.break_glass.rotation_hold` `QUADER_AUTH_BREAK_GLASS_ROTATION_HOLD` | duration, 0s to 1h; default `2m` | Local login is refused this long after a password rotation was noticed. |
 | `auth.break_glass.show_on_login_page` `QUADER_AUTH_BREAK_GLASS_SHOW_ON_LOGIN_PAGE` | boolean; default `false` |  |
 | `auth.break_glass.username` `QUADER_AUTH_BREAK_GLASS_USERNAME` | string; default `admin` |  |
 | `auth.clients.basic.enabled` `QUADER_AUTH_CLIENTS_BASIC_ENABLED` | boolean; default `true` | Off breaks NuGet restore, \_auth users and every OCI registry client (Docker, Podman, containerd: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form); Basic with a password is impossible regardless. |

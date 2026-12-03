@@ -48,7 +48,7 @@ func TestLoginConfig(t *testing.T) {
 		}
 		a := l.Config.Auth
 		if a.Sessions.IdleTimeout != time.Hour || a.Sessions.AbsoluteTimeout != 12*time.Hour || a.Sessions.MaxPerUser != 20 ||
-			!a.BreakGlass.Enabled || a.BreakGlass.Username != "admin" || a.BreakGlass.RotationHold != 2*time.Minute ||
+			!a.BreakGlass.Enabled || a.BreakGlass.Username != "admin" ||
 			a.BreakGlass.Lockout.Threshold != 5 || a.BreakGlass.MaxConcurrentVerifications != 2 || !a.LoginPage.AutoRedirect {
 			t.Fatalf("%+v", a)
 		}

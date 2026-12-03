@@ -1,4 +1,4 @@
-package rotationhold
+package rotationwait
 
 import (
 	"net/http"
@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func hold(retryAfter string) Answer {
+func rotating(retryAfter string) Answer {
 	h := http.Header{}
 	if retryAfter != "" {
 		h.Set("Retry-After", retryAfter)
@@ -15,14 +15,14 @@ func hold(retryAfter string) Answer {
 	return Answer{Status: 503, Header: h, Body: []byte(`{"status":503,"code":"break_glass_rotating"}`)}
 }
 
-// R-AUTH-014 Q-AUTH-14: a login inside the hold waits for the Retry-After and succeeds after it.
-func TestWaitsForTheRetryAfterOfTheHold(t *testing.T) {
+// R-AUTH-014 Q-AUTH-610: a login refused for a rotation waits for the Retry-After and succeeds after it.
+func TestWaitsForTheRetryAfterOfTheRefusal(t *testing.T) {
 	calls := 0
 	var slept []time.Duration
 	got, err := Wait(func() Answer {
 		calls++
 		if calls <= 2 {
-			return hold("30")
+			return rotating("30")
 		}
 		return Answer{Status: 204}
 	}, MaxWait, func(d time.Duration) { slept = append(slept, d) }, nil)
@@ -37,11 +37,11 @@ func TestWaitsForTheRetryAfterOfTheHold(t *testing.T) {
 // Only the designed answer is waited for: another 503, a 401, a 429 and a 500 return at once.
 func TestOtherAnswersAreNotRetried(t *testing.T) {
 	for name, a := range map[string]Answer{
-		"server_busy":      {Status: 503, Header: http.Header{}, Body: []byte(`{"code":"server_busy"}`)},
-		"no body":          {Status: 503, Header: http.Header{}},
-		"wrong":            {Status: 401, Header: http.Header{}, Body: []byte(`{"code":"invalid_credentials"}`)},
-		"locked":           {Status: 429, Header: http.Header{}, Body: []byte(`{"code":"break_glass_locked"}`)},
-		"hold code on 500": {Status: 500, Header: http.Header{}, Body: []byte(`{"code":"break_glass_rotating"}`)},
+		"server_busy":     {Status: 503, Header: http.Header{}, Body: []byte(`{"code":"server_busy"}`)},
+		"no body":         {Status: 503, Header: http.Header{}},
+		"wrong":           {Status: 401, Header: http.Header{}, Body: []byte(`{"code":"invalid_credentials"}`)},
+		"locked":          {Status: 429, Header: http.Header{}, Body: []byte(`{"code":"break_glass_locked"}`)},
+		"its code on 500": {Status: 500, Header: http.Header{}, Body: []byte(`{"code":"break_glass_rotating"}`)},
 	} {
 		calls := 0
 		got, err := Wait(func() Answer { calls++; return a }, MaxWait, func(time.Duration) { t.Errorf("%s: slept", name) }, nil)
@@ -51,10 +51,10 @@ func TestOtherAnswersAreNotRetried(t *testing.T) {
 	}
 }
 
-// A hold that outlasts the cap fails with a message that names the cause.
+// A refusal that outlasts the cap fails with a message that names the cause.
 func TestGivesUpAfterTheCap(t *testing.T) {
 	var total time.Duration
-	_, err := Wait(func() Answer { return hold("60") }, MaxWait, func(d time.Duration) { total += d }, nil)
+	_, err := Wait(func() Answer { return rotating("60") }, MaxWait, func(d time.Duration) { total += d }, nil)
 	if err == nil || !strings.Contains(err.Error(), "break_glass_rotating") {
 		t.Fatalf("err = %v, want one naming break_glass_rotating", err)
 	}
@@ -69,7 +69,7 @@ func TestMissingRetryAfterWaitsTwoSeconds(t *testing.T) {
 	_, _ = Wait(func() Answer {
 		calls++
 		if calls == 1 {
-			return hold("")
+			return rotating("")
 		}
 		return Answer{Status: 204}
 	}, MaxWait, func(d time.Duration) { slept += d }, nil)

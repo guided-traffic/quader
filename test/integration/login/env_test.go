@@ -221,7 +221,7 @@ func (e *env) defaultAuth() config.Auth {
 		Sessions:  config.AuthSessions{IdleTimeout: time.Hour, AbsoluteTimeout: 12 * time.Hour, MaxPerUser: 20, RecentAuthWindow: time.Hour},
 		BreakGlass: config.AuthBreakGlass{
 			Enabled: false, Username: "admin", IdleTimeout: 15 * time.Minute, AbsoluteTimeout: time.Hour,
-			RotationHold: 2 * time.Minute, MaxConcurrentVerifications: 2, CheckInterval: time.Hour,
+			MaxConcurrentVerifications: 2, CheckInterval: time.Hour,
 			Lockout: config.AuthLockout{Threshold: 5, Window: 15 * time.Minute, Duration: 15 * time.Minute},
 		},
 	}

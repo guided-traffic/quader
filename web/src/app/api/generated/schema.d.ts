@@ -12604,14 +12604,16 @@ export interface components {
                 enabled: boolean;
                 /**
                  * @description Whether the replica that answers can verify the break-glass password (R-AUTH-014). `ok`: the account is
-                 *     enabled and holds a usable password. `not_configured`: the account is enabled but
+                 *     enabled and holds the newest password. `not_configured`: the account is enabled but
                  *     `auth.break_glass.password_file` is empty, so every local sign-in is refused with `403 local_login_disabled`.
                  *     `unusable`: a file is configured but the replica holds no usable password because a rotated file did not
-                 *     contain one; local sign-in is refused until the file is fixed. `not_applicable`: the account is disabled.
-                 *     The password itself is never part of the answer.
+                 *     contain one; local sign-in is refused until the file is fixed. `superseded`: the replica holds a password
+                 *     that another replica's newer one replaced, so local sign-in on it is refused with `503 break_glass_rotating`
+                 *     until the rotated Secret reaches it. `not_applicable`: the account is disabled. The password itself is never
+                 *     part of the answer.
                  * @enum {string}
                  */
-                passwordStatus: "ok" | "not_configured" | "unusable" | "not_applicable";
+                passwordStatus: "ok" | "not_configured" | "unusable" | "superseded" | "not_applicable";
                 /** Format: date-time */
                 lockedUntil: string | null;
             };

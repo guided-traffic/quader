@@ -29,7 +29,12 @@ const (
 // with a plaintext password file.
 func breakGlassEnv(t *testing.T, replicas int, mut func(*config.AuthBreakGlass)) (*env, config.Auth, string) {
 	t.Helper()
-	e := newEnv(t)
+	return breakGlassOn(t, newEnv(t), replicas, mut)
+}
+
+// breakGlassOn starts the replicas of e with the break-glass account on a plaintext password file.
+func breakGlassOn(t *testing.T, e *env, replicas int, mut func(*config.AuthBreakGlass)) (*env, config.Auth, string) {
+	t.Helper()
 	auth := e.defaultAuth()
 	pwFile := filepath.Join(t.TempDir(), "password")
 	writeFile(t, pwFile, bgPassword+"\n")
@@ -166,28 +171,44 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	})
 }
 
-func TestR_AUTH_014_RotationHold(t *testing.T) {
-	e, _, pwFile := breakGlassEnv(t, 2, func(b *config.AuthBreakGlass) { b.RotationHold = 2 * time.Second })
+// TestR_AUTH_014_ARotationARunningReplicaNotices: a running replica sees its file change and records the new password, which ends
+// the session of the old one (Q-AUTH-610). No rotation hold follows: that replica signs in with the new password at once, and a
+// replica that has not looked at its file yet refuses with Retry-After check_interval, and its settings status says superseded,
+// until it has. Two replicas with the management API, two 30-byte password files.
+func TestR_AUTH_014_ARotationARunningReplicaNotices(t *testing.T) {
+	e, _, pwFile := breakGlassOn(t, apiEnv(t, nil), 2, nil)
 	a, other := e.replicas[0], e.replicas[1]
 	open := e.browser()
 	if resp, body := open.localLogin("admin", bgPassword); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("login: %d %s", resp.StatusCode, body)
 	}
+	fresh := e.browser()
+	// passwordStatus is the settings status of the break-glass password as replica i answers it, read with fresh's session.
+	passwordStatus := func(i int) string {
+		t.Helper()
+		e.next.Store(uint64(i))
+		resp, body := fresh.get(e.baseURL + "/api/v1/settings/auth")
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET /api/v1/settings/auth on replica %d: %d %s", i, resp.StatusCode, body)
+		}
+		bg, _ := jsonOf(t, body)["status"].(map[string]any)["breakGlass"].(map[string]any)
+		s, _ := bg["passwordStatus"].(string)
+		return s
+	}
 
-	t.Run("R-AUTH-014 the first replica that notices a rotation opens the hold: every replica answers 503 break_glass_rotating and earlier sessions end", func(t *testing.T) {
+	t.Run("R-AUTH-014 the replica that notices the rotation signs in with the new password at once and the earlier session ends on every replica", func(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 		writeFile(t, pwFile, bgRotated+"\n")
 		if err := a.login.BreakGlass().CheckRotation(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		for _, pw := range []string{bgPassword, bgRotated} {
-			resp, body := e.browser().localLogin("admin", pw)
-			if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "break_glass_rotating") || resp.Header.Get("Retry-After") == "" {
-				t.Fatalf("during the hold: %d %s", resp.StatusCode, body)
-			}
+		e.next.Store(0)
+		if resp, body := fresh.localLogin("admin", bgRotated); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("new password on the replica that noticed: %d %s; a rotation must not hold the sign-in back", resp.StatusCode, body)
 		}
 		if !eventually(t, 2*time.Second, func() bool {
-			for range 2 {
+			for i := range 2 {
+				e.next.Store(uint64(i))
 				if code, _ := open.whoami(); code != http.StatusUnauthorized {
 					return false
 				}
@@ -198,28 +219,40 @@ func TestR_AUTH_014_RotationHold(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AUTH-014 a second replica noticing within the hold opens no second hold; afterwards only the new password works", func(t *testing.T) {
+	t.Run("R-AUTH-014 R-AUTH-040 the replica that has not looked at its file refuses with Retry-After check_interval and says superseded until it has; then only the new password works", func(t *testing.T) {
+		if s0, s1 := passwordStatus(0), passwordStatus(1); s0 != "ok" || s1 != "superseded" {
+			t.Fatalf("passwordStatus: replica with the new file %q, replica with the old file %q; want ok and superseded", s0, s1)
+		}
+		for _, pw := range []string{bgPassword, bgRotated} {
+			e.next.Store(1)
+			resp, body := e.browser().localLogin("admin", pw)
+			if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "break_glass_rotating") || resp.Header.Get("Retry-After") != "3600" {
+				t.Fatalf("%d %s (Retry-After %q, want check_interval)", resp.StatusCode, body, resp.Header.Get("Retry-After"))
+			}
+		}
 		if err := other.login.BreakGlass().CheckRotation(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(2200 * time.Millisecond)
-		for range 2 {
-			if resp, body := e.browser().localLogin("admin", bgRotated); resp.StatusCode != http.StatusNoContent {
-				t.Fatalf("new password: %d %s", resp.StatusCode, body)
-			}
+		if s := passwordStatus(1); s != "ok" {
+			t.Fatalf("passwordStatus after the replica read the new file: %q, want ok", s)
 		}
-		if resp, _ := e.browser().localLogin("admin", bgPassword); resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("old password: %d", resp.StatusCode)
+		e.next.Store(1)
+		if resp, body := e.browser().localLogin("admin", bgRotated); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("new password: %d %s", resp.StatusCode, body)
+		}
+		e.next.Store(1)
+		if resp, body := e.browser().localLogin("admin", bgPassword); resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("old password: %d %s", resp.StatusCode, body)
 		}
 	})
 }
 
 // TestR_AUTH_014_ARotationNoRunningReplicaNotices: a rollout replaces the replica of the old Secret before it looks at its file
 // (Q-AUTH-610). The replica that starts with the new file records it, which ends the session of the old password; a replica that
-// still mounts the old file refuses the local login, also one that starts later. The hold is 0 here, so every 503 is the
-// replica's own refusal. Two to three replicas, two 30-byte password files.
+// still mounts the old file refuses the local login, also one that starts later.
+// Two to three replicas, two 30-byte password files.
 func TestR_AUTH_014_ARotationNoRunningReplicaNotices(t *testing.T) {
-	e, auth, _ := breakGlassEnv(t, 1, func(b *config.AuthBreakGlass) { b.RotationHold = 0 })
+	e, auth, _ := breakGlassEnv(t, 1, nil)
 	old := e.browser()
 	if resp, body := old.localLogin("admin", bgPassword); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("login: %d %s", resp.StatusCode, body)

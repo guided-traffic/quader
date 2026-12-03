@@ -20,6 +20,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
+import { Help } from '../../shared/ui/help';
 
 /** The editable form content in one object, for the draft and the conflict dialog. */
 interface Form {
@@ -39,7 +40,7 @@ interface Form {
  */
 @Component({
   selector: 'quader-auth-settings',
-  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField],
+  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField, Help],
   templateUrl: './auth-settings.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -69,6 +70,10 @@ export class AuthSettings {
   protected readonly satDefault = signal('');
   protected readonly satMax = signal('');
   protected readonly expiryNotice = signal('');
+
+  /** The help of a replica that holds a replaced break-glass password (R-AUTH-014, Q-AUTH-610): what to do about it. */
+  protected readonly supersededName = $localize`:@@auth-settings.break-glass-superseded-name:Replaced break-glass password`;
+  protected readonly supersededHelp = $localize`:@@auth-settings.break-glass-superseded-note:Kubernetes brings a rotated Secret to each pod within about two minutes. If this stays, restart the pod of this replica.`;
 
   protected readonly canWrite = computed(() => this.session.has('settings:write'));
   protected readonly settings = computed<AuthSettingsModel | null>(() => this.loaded()?.settings ?? null);

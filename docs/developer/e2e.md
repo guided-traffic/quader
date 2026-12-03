@@ -995,25 +995,25 @@ change that was not extracted is named before a cluster runs. A text with a plac
 repository's key, an advisory's ID), stays written out. Converted so far: the security dashboard's journey, the one a change of
 words broke on 2026-11-23; every other journey still writes its words, and its texts move to `ui()` when it is next changed.
 
-### The break-glass rotation hold
+### The break-glass rotation
 
 The dev cluster is long-lived, and the internal-secrets-operator rotates `quader-break-glass` every 24 h
-([local-profile.md](local-profile.md#secrets)). For `login.break_glass.rotation_hold` (2 m) after the replicas
-notice the new file, the local login answers `503 break_glass_rotating` with a `Retry-After` (R-AUTH-014, Q-AUTH-14). A fresh
-cluster in CI never meets that window; a run on the dev cluster can. Every break-glass sign-in of the suite therefore goes
-through one of two shared helpers, which wait for the `Retry-After` and ask again, at most 3 m in total, and fail with a message
-that names the hold beyond that ([Q-AUTH-194](../spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-break-glass-rotation-hold)):
+([local-profile.md](local-profile.md#secrets)). Until its kubelet delivers the new file, a pod that still holds the replaced
+password answers the local login `503 break_glass_rotating` with a `Retry-After` (R-AUTH-014, Q-AUTH-610). A fresh cluster in CI
+never meets that window; a run on the dev cluster can. Every break-glass sign-in of the suite therefore goes through one of two
+shared helpers, which wait for the `Retry-After` and ask again, at most 3 m in total, and fail with a message that names the
+cause beyond that ([Q-AUTH-194](../spec/identity-and-authentication.md#q-auth-194--the-e2e-sign-ins-wait-out-the-break-glass-rotation-hold)):
 
 | Where | Helper | Used by |
 |---|---|---|
-| Go tests | `rotationhold.Wait` in [test/e2e/rotationhold](../../test/e2e/rotationhold/rotationhold.go), called by `browser.localLogin` | E1.1, the break-glass lockout of R-AUTH-042 |
+| Go tests | `rotationwait.Wait` in [test/e2e/rotationwait](../../test/e2e/rotationwait/rotationwait.go), called by `browser.localLogin` | E1.1, the break-glass lockout of R-AUTH-042 |
 | Playwright journeys | `submitLocalForm` in [web/e2e/support.ts](../../web/e2e/support.ts), called by `signInLocal` and by the form journey of `01-sign-in.spec.ts` | every journey that signs in as the administrator |
 
 Only 503 with the code `break_glass_rotating` is waited for; a 401, a 429 `break_glass_locked` and a 503 `server_busy` reach
-the test's own assertion at once. The Go helper is unit-tested without a cluster (`go test ./test/e2e/rotationhold/`); the two
-journeys at the end of `01-sign-in.spec.ts` stub the answer (two holds with `Retry-After: 1`, then the real login; and a
+the test's own assertion at once. The Go helper is unit-tested without a cluster (`go test ./test/e2e/rotationwait/`); the two
+journeys at the end of `01-sign-in.spec.ts` stub the answer (two refusals with `Retry-After: 1`, then the real login; and a
 `server_busy` that is not waited for). The Playwright helper grows the test's timeout by the time it waits, so the wait is not
-charged to the journey's 120 s. A wait is printed (`break-glass rotation hold (R-AUTH-014): waiting ...`) in `playwright.log`
+charged to the journey's 120 s. A wait is printed (`break-glass rotation (R-AUTH-014): waiting ...`) in `playwright.log`
 and in the Go test's log. To see it for real, rotate by hand and start the run at once
 ([local-profile.md](local-profile.md#secrets)).
 

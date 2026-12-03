@@ -154,7 +154,7 @@ One fact per line; each links to the page that explains it.
   cookie (Q-AUTH-611); the callback opens that cookie, checks the binding, exchanges the code with PKCE, verifies the ID token, provisions the principal and creates the
   session in a second transaction ([login.md](login.md), Q-AUTH-32).
 - **Break-glass login:** `POST /auth/local/login` reserves an attempt before it verifies the password, and refuses while
-  the lockout or the rotation hold applies ([login.md](login.md), Q-AUTH-171 and Q-AUTH-14).
+  the lockout applies or the replica holds a replaced password ([login.md](login.md), Q-AUTH-171 and Q-AUTH-610).
 - **Token request:** a `Bearer` value `qdr_pat_…` or `qdr_sat_…` is hashed and looked up; the auth caches answer
   while the change log is fresh; the scope is intersected with the subject's permissions ([identity.md](identity.md)).
 - **Decision:** the subject (who, and the endpoint the listener accepted the request on, which fixes the exposure ceiling)

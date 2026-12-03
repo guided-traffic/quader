@@ -233,14 +233,11 @@ SELECT user_id::text AS user_id FROM user_identity
 
 -- name: GetLockout :many
 -- Every local-login attempt reads the row; no replica caches it (R-AUTH-038). One row, also before the lockout row exists.
--- locked_for_s and hold_for_s are the seconds left, 0 when not in force. newest_generation is the newest break-glass password
+-- locked_for_s is the seconds left of a lock, 0 when none is in force. newest_generation is the newest break-glass password
 -- any replica has recorded (Q-AUTH-610), 0 before the first; a replica that holds another one refuses the local login.
 SELECT coalesce(l.failures, 0)::int AS failures,
        CASE WHEN l.locked_until > now() THEN extract(epoch FROM l.locked_until - now()) ELSE 0 END::float8 AS locked_for_s,
-       CASE WHEN l.password_changed_at > now() - make_interval(secs => sqlc.arg(hold_s)::float8)
-            THEN extract(epoch FROM l.password_changed_at + make_interval(secs => sqlc.arg(hold_s)::float8) - now())
-            ELSE 0 END::float8 AS hold_for_s,
-       l.locked_until, l.password_changed_at,
+       l.locked_until,
        coalesce(p.generation, 0)::bigint AS newest_generation, p.first_seen_at AS newest_first_seen_at
   FROM (SELECT 1) AS one
   LEFT JOIN auth_lockout l ON l.account_key = sqlc.arg(account_key)::text
@@ -293,16 +290,6 @@ WITH old AS (
 UPDATE auth_lockout l SET locked_until = NULL, failures = 0, window_started_at = now()
   FROM old WHERE l.account_key = old.account_key
 RETURNING coalesce(old.was_locked, false)::bool AS was_locked;
-
--- name: OpenRotationHold :many
--- R-AUTH-014, Q-AUTH-14: the first replica that notices a changed break-glass
--- password opens the hold; concurrent detections serialize on the row, so one
--- rotation opens one hold. A row back means this call opened it.
-INSERT INTO auth_lockout AS l (account_key, failures, window_started_at, password_changed_at)
-VALUES (sqlc.arg(account_key)::text, 0, now(), now())
-ON CONFLICT (account_key) DO UPDATE SET password_changed_at = now()
- WHERE l.password_changed_at IS NULL OR l.password_changed_at <= now() - make_interval(secs => sqlc.arg(hold_s)::float8)
-RETURNING account_key;
 
 -- name: BreakGlassFingerprintKey :many
 -- The sealed key of the break-glass password fingerprints (Q-AUTH-610); no row before the first replica records a password.

@@ -330,16 +330,6 @@
               "x-quader-env": "QUADER_AUTH_BREAK_GLASS_PASSWORD_FILE",
               "x-quader-secret": "file-only"
             },
-            "rotation_hold": {
-              "default": "2m",
-              "description": "Local login is refused this long after a password rotation was noticed (Q-AUTH-14).",
-              "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
-              "type": "string",
-              "x-quader-env": "QUADER_AUTH_BREAK_GLASS_ROTATION_HOLD",
-              "x-quader-maximum": "1h",
-              "x-quader-minimum": "0s",
-              "x-quader-type": "duration"
-            },
             "show_on_login_page": {
               "default": false,
               "type": "boolean",

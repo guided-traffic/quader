@@ -10,7 +10,7 @@ const adminUsage = `usage: quader admin <command> [flags]
 
 commands:
   config validate [--format table|json]        validate the configuration and print it, redacted
-  break-glass status|unlock|end-sessions       the break-glass lockout, rotation hold and sessions (R-AUTH-015)
+  break-glass status|unlock|end-sessions       the break-glass lockout, password and sessions (R-AUTH-015)
   sessions end --user <username> | --all       end UI sessions (R-AUTH-015)
   service-account create <name> [--description <text>] [--admin]   create a service account (R-AUTH-015)
   token create --service-account <name|project/name> [--ttl 15m] [--scope-file <file>]   print a token once (R-AUTH-015)

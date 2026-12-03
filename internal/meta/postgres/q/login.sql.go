@@ -537,36 +537,26 @@ func (q *Queries) EndSessionsOfRemovedProviders(ctx context.Context, providers [
 const getLockout = `-- name: GetLockout :many
 SELECT coalesce(l.failures, 0)::int AS failures,
        CASE WHEN l.locked_until > now() THEN extract(epoch FROM l.locked_until - now()) ELSE 0 END::float8 AS locked_for_s,
-       CASE WHEN l.password_changed_at > now() - make_interval(secs => $1::float8)
-            THEN extract(epoch FROM l.password_changed_at + make_interval(secs => $1::float8) - now())
-            ELSE 0 END::float8 AS hold_for_s,
-       l.locked_until, l.password_changed_at,
+       l.locked_until,
        coalesce(p.generation, 0)::bigint AS newest_generation, p.first_seen_at AS newest_first_seen_at
   FROM (SELECT 1) AS one
-  LEFT JOIN auth_lockout l ON l.account_key = $2::text
+  LEFT JOIN auth_lockout l ON l.account_key = $1::text
   LEFT JOIN LATERAL (SELECT generation, first_seen_at FROM break_glass_password ORDER BY generation DESC LIMIT 1) p ON true
 `
-
-type GetLockoutParams struct {
-	HoldS      float64
-	AccountKey string
-}
 
 type GetLockoutRow struct {
 	Failures          int32
 	LockedForS        float64
-	HoldForS          float64
 	LockedUntil       pgtype.Timestamptz
-	PasswordChangedAt pgtype.Timestamptz
 	NewestGeneration  int64
 	NewestFirstSeenAt pgtype.Timestamptz
 }
 
 // Every local-login attempt reads the row; no replica caches it (R-AUTH-038). One row, also before the lockout row exists.
-// locked_for_s and hold_for_s are the seconds left, 0 when not in force. newest_generation is the newest break-glass password
+// locked_for_s is the seconds left of a lock, 0 when none is in force. newest_generation is the newest break-glass password
 // any replica has recorded (Q-AUTH-610), 0 before the first; a replica that holds another one refuses the local login.
-func (q *Queries) GetLockout(ctx context.Context, arg GetLockoutParams) ([]GetLockoutRow, error) {
-	rows, err := q.db.Query(ctx, getLockout, arg.HoldS, arg.AccountKey)
+func (q *Queries) GetLockout(ctx context.Context, accountKey string) ([]GetLockoutRow, error) {
+	rows, err := q.db.Query(ctx, getLockout, accountKey)
 	if err != nil {
 		return nil, err
 	}
@@ -577,9 +567,7 @@ func (q *Queries) GetLockout(ctx context.Context, arg GetLockoutParams) ([]GetLo
 		if err := rows.Scan(
 			&i.Failures,
 			&i.LockedForS,
-			&i.HoldForS,
 			&i.LockedUntil,
-			&i.PasswordChangedAt,
 			&i.NewestGeneration,
 			&i.NewestFirstSeenAt,
 		); err != nil {
@@ -925,42 +913,6 @@ func (q *Queries) NewestBreakGlassGeneration(ctx context.Context) (int64, error)
 	var generation int64
 	err := row.Scan(&generation)
 	return generation, err
-}
-
-const openRotationHold = `-- name: OpenRotationHold :many
-INSERT INTO auth_lockout AS l (account_key, failures, window_started_at, password_changed_at)
-VALUES ($1::text, 0, now(), now())
-ON CONFLICT (account_key) DO UPDATE SET password_changed_at = now()
- WHERE l.password_changed_at IS NULL OR l.password_changed_at <= now() - make_interval(secs => $2::float8)
-RETURNING account_key
-`
-
-type OpenRotationHoldParams struct {
-	AccountKey string
-	HoldS      float64
-}
-
-// R-AUTH-014, Q-AUTH-14: the first replica that notices a changed break-glass
-// password opens the hold; concurrent detections serialize on the row, so one
-// rotation opens one hold. A row back means this call opened it.
-func (q *Queries) OpenRotationHold(ctx context.Context, arg OpenRotationHoldParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, openRotationHold, arg.AccountKey, arg.HoldS)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var account_key string
-		if err := rows.Scan(&account_key); err != nil {
-			return nil, err
-		}
-		items = append(items, account_key)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const principalKindByName = `-- name: PrincipalKindByName :many

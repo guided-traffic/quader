@@ -393,7 +393,6 @@ type AuthBreakGlass struct {
 	ShowOnLoginPage bool          `yaml:"show_on_login_page" default:"false"`
 	IdleTimeout     time.Duration `yaml:"idle_timeout" default:"15m" validate:"min=1m,max=24h"`
 	AbsoluteTimeout time.Duration `yaml:"absolute_timeout" default:"1h" validate:"min=1m,max=168h"`
-	RotationHold    time.Duration `yaml:"rotation_hold" default:"2m" validate:"min=0s,max=1h" doc:"Local login is refused this long after a password rotation was noticed (Q-AUTH-14)."`
 	// MaxConcurrentVerifications bounds the Argon2id verifications of a replica.
 	MaxConcurrentVerifications int           `yaml:"max_concurrent_verifications" default:"2" validate:"min=1,max=64"`
 	Lockout                    AuthLockout   `yaml:"lockout"`

@@ -1246,8 +1246,8 @@ Security notes on the login secrets:
   the cluster; a plaintext password is hashed in memory by each `api` replica. Without the value the account is off, not open.
 - Both secrets are mounted as a directory of the Secret, read-only, without `subPath`, `defaultMode: 0440`, and only into `api`
   pods (the main Deployment, its pools and its endpoint pools): `packages`, `worker`, the migration Job and the backup pods never get them. A rotated Secret
-  reaches the pods through the kubelet, Quader notices the new file within `auth.break_glass.check_interval` and refuses the local
-  login for `auth.break_glass.rotation_hold` (Q-AUTH-14) and ends the break-glass sessions.
+  reaches the pods through the kubelet, Quader notices the new file within `auth.break_glass.check_interval` and ends the
+  break-glass sessions; a pod with the old file refuses the local login until it has the new one (Q-AUTH-610).
 - `config.auth.break_glass.password_file` and `config.auth.oidc.providers.<id>.client_secret_file` are chart-managed
   for a provider named in `secrets.oidc`; setting them inside `config` fails the render. `client_secret_env` stays free for
   installations that read the secret from the environment.

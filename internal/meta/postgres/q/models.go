@@ -262,11 +262,10 @@ type AuditReadMark struct {
 }
 
 type AuthLockout struct {
-	AccountKey        string
-	Failures          int32
-	WindowStartedAt   pgtype.Timestamptz
-	LockedUntil       pgtype.Timestamptz
-	PasswordChangedAt pgtype.Timestamptz
+	AccountKey      string
+	Failures        int32
+	WindowStartedAt pgtype.Timestamptz
+	LockedUntil     pgtype.Timestamptz
 }
 
 type AuthSetting struct {
