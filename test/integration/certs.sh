@@ -21,20 +21,41 @@
 # run as other users and the material protects nothing but a local test stack.
 set -euo pipefail
 
-# openssl is never the host's: it runs from OPENSSL_IMAGE (tools/versions.env), in the certificate
-# directory, as the calling user so the files belong to the caller.
+# openssl is never the host's: it runs from OPENSSL_IMAGE (tools/versions.env) in a container that mounts
+# nothing. The CA goes in on stdin, the new material comes out as a tar stream on stdout, and this script writes
+# every file. A bind mount of the certificate directory failed under load: Docker Desktop's file sharing still
+# held a name the host had just removed, and openssl's fopen(ca.srl, "w") in the next container failed with
+# "No such file or directory".
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 set -a
 # shellcheck source=/dev/null
 . "$repo/tools/versions.env"
 set +a
 command -v docker >/dev/null 2>&1 || { echo "certs.sh: docker is required (openssl runs from $OPENSSL_IMAGE)" >&2; exit 1; }
-openssl() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" "$OPENSSL_IMAGE" "$@"; }
+in_image() { docker run --rm -i --entrypoint sh "$OPENSSL_IMAGE" -euc "$@"; }
 
 services="server postgres pgbouncer s3"
 
-issue() { # issue <service> <days>
-  local name="$1" days="$2"
+# Runs in the image as: mint <new|ca> <days> <service>...; with "ca", stdin holds ca.crt and ca.key. Writes a tar
+# of the new CA (with "new") and of each service's key and certificate to stdout. A failing openssl call ends it
+# with openssl's own message on stderr.
+# shellcheck disable=SC2016 # expanded by the container's sh
+mint_script='
+mode="$1" days="$2"; shift 2
+cd "$(mktemp -d)"
+ossl() {
+  openssl "$@" 2>log || { echo "certs.sh: openssl $1 failed:" >&2; cat log >&2; exit 1; }
+}
+if [ "$mode" = new ]; then
+  ossl genrsa -out ca.key 2048
+  ossl req -x509 -new -key ca.key -sha256 -days 365 -subj "/CN=quader integration CA" -out ca.crt
+  out="ca.key ca.crt"
+else
+  awk "/-BEGIN CERTIFICATE-/ { f = \"ca.crt\" } /-BEGIN .*PRIVATE KEY-/ { f = \"ca.key\" } f { print > f }"
+  [ -s ca.crt ] && [ -s ca.key ] || { echo "certs.sh: ca.crt or ca.key holds no PEM block" >&2; exit 1; }
+  out=""
+fi
+for name; do
   cat > "$name.cnf" <<CNF
 [req]
 distinguished_name = dn
@@ -60,15 +81,35 @@ DNS.10 = seaweedfs
 IP.1 = 127.0.0.1
 IP.2 = ::1
 CNF
-  openssl genrsa -out "$name.key.new" 2048 2>/dev/null
-  openssl req -new -key "$name.key.new" -config "$name.cnf" -out "$name.csr"
-  openssl x509 -req -in "$name.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days "$days" -sha256 \
-    -extfile "$name.cnf" -extensions ext -out "$name.crt.new" 2>/dev/null
-  # key first, then certificate, each by rename: a reader never sees a half-written file
-  chmod 0644 "$name.key.new" "$name.crt.new"
-  mv -f "$name.key.new" "$name.key"
-  mv -f "$name.crt.new" "$name.crt"
-  rm -f "$name.csr" "$name.cnf" ca.srl
+  ossl genrsa -out "$name.key" 2048
+  ossl req -new -key "$name.key" -config "$name.cnf" -out "$name.csr"
+  ossl x509 -req -in "$name.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days "$days" -sha256 \
+    -extfile "$name.cnf" -extensions ext -out "$name.crt"
+  out="$out $name.key $name.crt"
+done
+tar -c -f - $out
+'
+
+# mint <new|ca> <days> <service>...: runs mint_script and moves each file it made into the current directory by
+# rename, keys before certificates, so a reader never sees a half-written file.
+mint() {
+  local f files=""
+  [ "$1" = new ] && files="ca.key ca.crt"
+  for f in "${@:3}"; do files="$files $f.key $f.crt"; done
+  tmp="$(mktemp -d .new.XXXXXX)"
+  trap 'rm -rf "$tmp"' EXIT
+  if [ "$1" = new ]; then
+    in_image "$mint_script" mint "$@" < /dev/null > "$tmp/out.tar"
+  else
+    cat ca.crt ca.key | in_image "$mint_script" mint "$@" > "$tmp/out.tar"
+  fi
+  tar -x -f "$tmp/out.tar" -C "$tmp"
+  for f in $files; do
+    [ -s "$tmp/$f" ] || { echo "certs.sh: openssl made no $f in $PWD" >&2; exit 1; }
+  done
+  chmod 0644 "$tmp"/*.crt "$tmp"/*.key
+  [ "$1" != new ] || chmod 0600 "$tmp/ca.key"
+  for f in $files; do mv -f "$tmp/$f" "$f"; done
 }
 
 if [ "${1:-}" = "--issue" ]; then
@@ -79,7 +120,7 @@ if [ "${1:-}" = "--issue" ]; then
   dir="$(cd "$dir" && pwd)"
   cd "$dir"
   [ -f ca.crt ] && [ -f ca.key ] || { echo "certs.sh: no CA in $dir; run certs.sh first" >&2; exit 1; }
-  issue "$svc" "$days"
+  mint ca "$days" "$svc"
   exit 0
 fi
 
@@ -88,25 +129,26 @@ mkdir -p "$dir"
 dir="$(cd "$dir" && pwd)"
 cd "$dir"
 
-complete=1
+# The set is kept when the CA and every service's key and certificate are there and each certificate is valid
+# for 30 more days; one container reads all certificates from stdin.
+# shellcheck disable=SC2016 # expanded by the container's sh
+check_script='
+cd "$(mktemp -d)"
+awk "/-BEGIN CERTIFICATE-/ { n++ } n { print > (\"c\" n) }"
+[ "$(ls | wc -l)" -eq "$1" ]
+for f in c*; do openssl x509 -checkend "$2" -noout -in "$f" >/dev/null; done
+'
+complete=1 count=0
 for s in $services; do
-  [ -f "$s.crt" ] && [ -f "$s.key" ] || complete=0
+  [ -s "$s.crt" ] && [ -s "$s.key" ] || complete=0
+  count=$((count + 1))
 done
-if [ "$complete" = 1 ] && [ -f ca.crt ]; then
-  valid=1
-  for s in $services; do
-    openssl x509 -checkend $((30 * 86400)) -noout -in "$s.crt" >/dev/null 2>&1 || valid=0
-  done
-  if [ "$valid" = 1 ]; then
+if [ "$complete" = 1 ] && [ -s ca.crt ] && [ -s ca.key ]; then
+  if for s in $services; do cat "$s.crt"; done | in_image "$check_script" check "$count" $((30 * 86400)) 2>/dev/null; then
     exit 0
   fi
 fi
 
-openssl genrsa -out ca.key 2048 2>/dev/null
-openssl req -x509 -new -key ca.key -sha256 -days 365 -subj "/CN=quader integration CA" -out ca.crt
-for s in $services; do
-  issue "$s" 365
-done
+# shellcheck disable=SC2086 # $services splits on purpose
+mint new 365 $services
 echo "certs: generated"
-chmod 0644 ca.crt
-chmod 0600 ca.key
