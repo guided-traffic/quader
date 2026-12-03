@@ -110,6 +110,14 @@ func TestGarbageCollection(t *testing.T) {
 			t.Fatal("deleted inside the grace period")
 		}
 		time.Sleep(2200 * time.Millisecond)
+		// The run stalls between its claim and its delete as a loaded host does: at a load of about 60 this claim took longer
+		// than the 1.05 s a hand-over delay of 1.2 s left it (2026-12-03), and the run handed the blob over instead of deleting it.
+		r.coll.Fault = func(point string) error {
+			if point == "claim:committed" {
+				time.Sleep(1100 * time.Millisecond)
+			}
+			return nil
+		}
 		if res := run(t, r, blob.RunOptions{Mode: blob.GCIncremental}); res.Deleted != 1 {
 			t.Fatalf("after the grace period: %+v", res)
 		}

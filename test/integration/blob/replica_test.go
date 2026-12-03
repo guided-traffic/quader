@@ -82,14 +82,19 @@ type replica struct {
 	pg    *pgEnv
 }
 
-// gcFast is the collection timing of the tests: no grace period, short settle
-// and hand-over.
+// gcFast is the collection timing of the tests: no grace period, a short settle. A run deletes what it claimed only within
+// handover_delay - delete_settle of the claim (R-STOR-024): 9.85 s here, because the 1.05 s of a hand-over delay of 1.2 s did
+// not cover a host at a load of about 60 (2026-12-03). A test that waits for a hand-over sets gcHandover.
 func gcFast(c *config.Storage) {
 	c.GC.GracePeriod = 0
 	c.GC.DeleteSettle = 150 * time.Millisecond
-	c.GC.HandoverDelay = 1200 * time.Millisecond
+	c.GC.HandoverDelay = 10 * time.Second
 	c.GC.BatchSize = 25
 }
+
+// gcHandover is the hand-over of a test that waits for a row a killed collector left: taken over after 1.2 s. Such a test
+// retries its runs, so a run that misses the short window under load is followed by one that does not.
+func gcHandover(c *config.Storage) { c.GC.HandoverDelay = 1200 * time.Millisecond }
 
 func newReplica(tb testing.TB, e *s3Env, p *pgEnv, mutate func(*config.Storage)) *replica {
 	tb.Helper()

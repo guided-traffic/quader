@@ -84,7 +84,7 @@ func TestGCKilledAtRandomPoints(t *testing.T) {
 		ctx := context.Background()
 		e := newS3(t, "gckill")
 		p := newPG(t)
-		up := newReplica(t, e, p, nil)
+		up := newReplica(t, e, p, gcHandover)
 
 		var refs refSet
 		for i := 0; i < 10; i++ {
@@ -359,7 +359,7 @@ func TestUploadMeetsDeletingRow(t *testing.T) {
 		ctx := context.Background()
 		e := newS3(t, "deleting")
 		p := newPG(t)
-		r := newReplica(t, e, p, nil)
+		r := newReplica(t, e, p, gcHandover)
 		d, data := garbage(t, r, "old.bin")
 
 		r.coll.Fault = func(point string) error {
