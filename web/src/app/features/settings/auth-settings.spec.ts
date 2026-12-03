@@ -73,6 +73,42 @@ describe('Authentication settings (R-UI-031)', () => {
     expect(text(off.root)).not.toContain('Every local sign-in is refused');
   });
 
+  it('R-AUTH-040 the status section opens by itself while the break-glass account cannot sign in, and otherwise stays as it is left', async () => {
+    type PasswordStatus = 'ok' | 'not_configured' | 'unusable' | 'superseded' | 'not_applicable';
+    const withPassword = (passwordStatus: PasswordStatus, enabled = true) => ({
+      setup: (get: <A>(token: abstract new (...args: never[]) => A) => A) => {
+        const api = get(AuthSettingsApi) as FakeAuthSettingsApi;
+        const s = sampleAuthSettings();
+        api.stored = {
+          ...s,
+          settings: { ...s.settings, status: { ...s.settings.status, breakGlass: { enabled, passwordStatus, lockedUntil: null } } },
+        };
+      },
+    });
+    const statusToggle = (root: ParentNode): HTMLButtonElement =>
+      [...root.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((b) => text(b).endsWith('Status'))!;
+
+    for (const passwordStatus of ['not_configured', 'unusable', 'superseded'] as const) {
+      const { root } = await renderScreen(AuthSettings, withPassword(passwordStatus));
+      expect(statusToggle(root).getAttribute('aria-expanded'), passwordStatus).toBe('true');
+    }
+    for (const [passwordStatus, enabled] of [['ok', true], ['not_applicable', false]] as const) {
+      const { root } = await renderScreen(AuthSettings, withPassword(passwordStatus, enabled));
+      expect(statusToggle(root).getAttribute('aria-expanded'), passwordStatus).toBe('false');
+    }
+
+    // Opened by itself, closed by the person: it stays closed.
+    const { fixture, root } = await renderScreen(AuthSettings, withPassword('superseded'));
+    statusToggle(root).click();
+    await settle(fixture);
+    expect(statusToggle(root).getAttribute('aria-expanded')).toBe('false');
+    // Opened by the person while nothing is wrong: it stays open.
+    const ok = await renderScreen(AuthSettings, withPassword('ok'));
+    statusToggle(ok.root).click();
+    await settle(ok.fixture);
+    expect(statusToggle(ok.root).getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('R-API-013 saves a merge patch of the changed members with the loaded ETag', async () => {
     const { fixture, root, get } = await renderScreen(AuthSettings);
     typeInto(root, 'Default lifetime (days)', '30');

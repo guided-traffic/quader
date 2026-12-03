@@ -5729,7 +5729,9 @@ timeouts, client switches including Basic, the command-line login poll binding m
 YAML-pinned and ceiling-bounded values show their source. Hiding unauthorized resources
 (`authz.hide_existence`) is shown read-only. Save sends `PATCH` with `If-Match`; recent
 authentication applies. The page is one column ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)):
-the token lifetimes are a section open from the start, the read-only status a section below it. Who is external is no setting of this
+the token lifetimes are a section open from the start, the read-only status a section below it, which opens by itself while the
+break-glass account cannot sign in on the replica that answered (`passwordStatus` `not_configured`, `unusable` or `superseded`), as the
+maintenance section does while the mode is on. Who is external is no setting of this
 page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056). Who may read without signing in is the visibility of the general settings
 (R-UI-053).
 

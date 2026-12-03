@@ -20999,7 +20999,7 @@
     <unit id="settings.loading">
       <notes>
         <note category="location">src/app/features/projects/project-settings.ts:197,200</note>
-        <note category="location">src/app/features/settings/auth-settings.html:169,171</note>
+        <note category="location">src/app/features/settings/auth-settings.html:170,172</note>
         <note category="location">src/app/features/settings/malware-settings.html:213,215</note>
         <note category="location">src/app/features/settings/signature-settings.html:195,197</note>
       </notes>
@@ -34968,7 +34968,7 @@
     <unit id="auth-settings.pat">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:23,24</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:212</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:222</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -34977,7 +34977,7 @@
     <unit id="auth-settings.pat-default">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:27,29</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:214</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:224</note>
       </notes>
       <segment>
         <source>Default lifetime (days)</source>
@@ -34986,7 +34986,7 @@
     <unit id="auth-settings.pat-max">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:38,40</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:215</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:225</note>
       </notes>
       <segment>
         <source>Maximum lifetime (days)</source>
@@ -34995,7 +34995,7 @@
     <unit id="auth-settings.sat">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:46,47</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:213</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:223</note>
       </notes>
       <segment>
         <source>Service account tokens</source>
@@ -35004,7 +35004,7 @@
     <unit id="auth-settings.sat-default">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:50,52</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:219</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:229</note>
       </notes>
       <segment>
         <source>Default lifetime (days)</source>
@@ -35013,7 +35013,7 @@
     <unit id="auth-settings.sat-max">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:61,63</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:220</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:230</note>
       </notes>
       <segment>
         <source>Maximum lifetime (days)</source>
@@ -35030,7 +35030,7 @@
     <unit id="auth-settings.notice-lead">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:73,75</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:221</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:231</note>
       </notes>
       <segment>
         <source>Notify this many days before a token expires</source>
@@ -35062,7 +35062,7 @@
     </unit>
     <unit id="auth-settings.status-note">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:95,97</note>
+        <note category="location">src/app/features/settings/auth-settings.html:95,98</note>
       </notes>
       <segment>
         <source>Read only: these values come from the Helm configuration.</source>
@@ -35070,7 +35070,7 @@
     </unit>
     <unit id="auth-settings.providers">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:97,98</note>
+        <note category="location">src/app/features/settings/auth-settings.html:98,99</note>
       </notes>
       <segment>
         <source>Identity providers</source>
@@ -35078,7 +35078,7 @@
     </unit>
     <unit id="auth-settings.no-providers">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:99,102</note>
+        <note category="location">src/app/features/settings/auth-settings.html:100,103</note>
       </notes>
       <segment>
         <source>No identity provider is configured.</source>
@@ -35086,7 +35086,7 @@
     </unit>
     <unit id="auth-settings.provider-up">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:106,107</note>
+        <note category="location">src/app/features/settings/auth-settings.html:107,108</note>
       </notes>
       <segment>
         <source>discovery document loaded</source>
@@ -35094,7 +35094,7 @@
     </unit>
     <unit id="auth-settings.provider-down">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:108,110</note>
+        <note category="location">src/app/features/settings/auth-settings.html:109,111</note>
       </notes>
       <segment>
         <source>not available on this replica</source>
@@ -35102,7 +35102,7 @@
     </unit>
     <unit id="auth-settings.break-glass">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:115,117</note>
+        <note category="location">src/app/features/settings/auth-settings.html:116,118</note>
       </notes>
       <segment>
         <source>Break-glass account</source>
@@ -35110,7 +35110,7 @@
     </unit>
     <unit id="auth-settings.break-glass-on">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:118,120</note>
+        <note category="location">src/app/features/settings/auth-settings.html:119,121</note>
       </notes>
       <segment>
         <source>Enabled.</source>
@@ -35118,7 +35118,7 @@
     </unit>
     <unit id="auth-settings.break-glass-off">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:120,122</note>
+        <note category="location">src/app/features/settings/auth-settings.html:121,123</note>
       </notes>
       <segment>
         <source>Disabled.</source>
@@ -35126,7 +35126,7 @@
     </unit>
     <unit id="auth-settings.break-glass-locked">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:123</note>
+        <note category="location">src/app/features/settings/auth-settings.html:124</note>
       </notes>
       <segment>
         <source>Locked until</source>
@@ -35134,7 +35134,7 @@
     </unit>
     <unit id="auth-settings.break-glass-no-password">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:130,131</note>
+        <note category="location">src/app/features/settings/auth-settings.html:131,132</note>
       </notes>
       <segment>
         <source>No password is configured: <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">secrets.breakGlass</pc> of the Helm configuration names no Secret. Every local sign-in is refused.</source>
@@ -35142,7 +35142,7 @@
     </unit>
     <unit id="auth-settings.break-glass-bad-password">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:136,139</note>
+        <note category="location">src/app/features/settings/auth-settings.html:137,140</note>
       </notes>
       <segment>
         <source>The password file is not usable on this replica, for example after a rotation to an empty or too short password. Every local sign-in is refused until the file is fixed.</source>
@@ -35150,7 +35150,7 @@
     </unit>
     <unit id="auth-settings.break-glass-superseded">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:141</note>
+        <note category="location">src/app/features/settings/auth-settings.html:142</note>
       </notes>
       <segment>
         <source>This replica still holds a replaced password. Every local sign-in here is refused until the rotated Secret reaches it.</source>
@@ -35158,7 +35158,7 @@
     </unit>
     <unit id="auth-settings.sessions">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:146,148</note>
+        <note category="location">src/app/features/settings/auth-settings.html:147,149</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -35166,7 +35166,7 @@
     </unit>
     <unit id="auth-settings.idle">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:148,149</note>
+        <note category="location">src/app/features/settings/auth-settings.html:149,150</note>
       </notes>
       <segment>
         <source>Idle timeout</source>
@@ -35174,7 +35174,7 @@
     </unit>
     <unit id="auth-settings.absolute">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:150,151</note>
+        <note category="location">src/app/features/settings/auth-settings.html:151,152</note>
       </notes>
       <segment>
         <source>Absolute timeout</source>
@@ -35182,7 +35182,7 @@
     </unit>
     <unit id="auth-settings.max-sessions">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:152,153</note>
+        <note category="location">src/app/features/settings/auth-settings.html:153,154</note>
       </notes>
       <segment>
         <source>Sessions per user</source>
@@ -35190,7 +35190,7 @@
     </unit>
     <unit id="auth-settings.recent">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:154,155</note>
+        <note category="location">src/app/features/settings/auth-settings.html:155,156</note>
       </notes>
       <segment>
         <source>Recent sign-in window</source>
@@ -35198,7 +35198,7 @@
     </unit>
     <unit id="auth-settings.clients">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:158,160</note>
+        <note category="location">src/app/features/settings/auth-settings.html:159,161</note>
       </notes>
       <segment>
         <source>Clients</source>
@@ -35206,7 +35206,7 @@
     </unit>
     <unit id="auth-settings.basic-on">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:161,163</note>
+        <note category="location">src/app/features/settings/auth-settings.html:162,164</note>
       </notes>
       <segment>
         <source>HTTP Basic with a token as the password is enabled.</source>
@@ -35214,7 +35214,7 @@
     </unit>
     <unit id="auth-settings.basic-off">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:163,166</note>
+        <note category="location">src/app/features/settings/auth-settings.html:164,167</note>
       </notes>
       <segment>
         <source>HTTP Basic with a token as the password is disabled.</source>
@@ -35222,7 +35222,7 @@
     </unit>
     <unit id="auth-settings.break-glass-superseded-name">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:75</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:78</note>
       </notes>
       <segment>
         <source>Replaced break-glass password</source>
@@ -35230,7 +35230,7 @@
     </unit>
     <unit id="auth-settings.break-glass-superseded-note">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:76</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:79</note>
       </notes>
       <segment>
         <source>Kubernetes brings a rotated Secret to each pod within about two minutes. If this stays, restart the pod of this replica.</source>
@@ -35238,7 +35238,7 @@
     </unit>
     <unit id="auth-settings.draft">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:100</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:109</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save them again.</source>
@@ -35246,7 +35246,7 @@
     </unit>
     <unit id="auth-settings.ceiling">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:180</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:190</note>
       </notes>
       <segment>
         <source>Ceiling from the Helm configuration: <ph id="0" equiv="duration" disp="this.duration(seconds)"/></source>
@@ -35254,8 +35254,8 @@
     </unit>
     <unit id="auth-settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:197</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:236</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:207</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:246</note>
       </notes>
       <segment>
         <source>Settings saved.</source>

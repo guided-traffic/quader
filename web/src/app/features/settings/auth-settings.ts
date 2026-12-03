@@ -22,6 +22,9 @@ import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { Help } from '../../shared/ui/help';
 
+/** The states of the break-glass password in which every local sign-in on the answering replica is refused (R-AUTH-040). */
+const refusesBreakGlass: ReadonlySet<string> = new Set(['not_configured', 'unusable', 'superseded']);
+
 /** The editable form content in one object, for the draft and the conflict dialog. */
 interface Form {
   patDefault: string;
@@ -79,6 +82,12 @@ export class AuthSettings {
   protected readonly settings = computed<AuthSettingsModel | null>(() => this.loaded()?.settings ?? null);
   /** The token lifetimes are the page's settings, so their section is open from the start. */
   protected readonly tokensOpen = signal(true);
+  /**
+   * The status section opens by itself while the break-glass account cannot sign in on the replica that answered (a password that
+   * is missing, not usable or replaced), so that the cause is seen at once; otherwise it stays as the person leaves it. The same
+   * rule as the maintenance section of the general settings.
+   */
+  protected readonly statusOpen = signal(false);
   protected readonly dirty = computed(() => {
     const s = this.settings();
     return s !== null && Object.keys(this.diff(s)).length > 0;
@@ -117,6 +126,7 @@ export class AuthSettings {
   /** Takes the stored document and its ETag; the fields follow it. */
   private adopt(loaded: LoadedAuthSettings): void {
     this.loaded.set(loaded);
+    if (refusesBreakGlass.has(loaded.settings.status.breakGlass.passwordStatus)) this.statusOpen.set(true);
     this.apply(this.formOf(loaded.settings));
   }
 

@@ -93,6 +93,7 @@
       heading="Status"
       i18n-hint="@@auth-settings.status-note"
       hint="Read only: these values come from the Helm configuration."
+      [(expanded)]="statusOpen"
     >
       <h3 i18n="@@auth-settings.providers">Identity providers</h3>
       @if (s.status.providers.length === 0) {
