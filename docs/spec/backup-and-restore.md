@@ -1951,7 +1951,7 @@ connection's key in every backup for as long as the blob lives, and the destruct
    - **The copy** takes every present copy in the order of R-BAK-030. The write the damaged object was taken from (its record's wrapped
      key) goes last. The new pool object has the name its copy gives, and it replaces the damaged one when the names are equal. A
      mark ends once a manifest names its object written again.
-   - **No copy:** an object `verify` found damaged is listed damaged
+   - **No copy, or the target refused the write over the object** (an object lock, Q-BAK-84): an object `verify` found damaged is listed damaged
      (`blobs.damaged`). A suspect one keeps its inherited object, as does an object whose copy failed because a connection did not
      answer. Either way the result names each object with its mark and the outcome, and the run completes with warnings. The result
      counts `repaired`.
@@ -1975,9 +1975,10 @@ Acceptance criteria:
 - Integration (`test/integration/backup`, R-BAK-031's case extended, about 3 s more): after the encrypted connection is drained and removed,
   the next backup writes the three blobs under the other connection's names, and its result shows the older backup's `poolKeyIds`; after
   `prune` with `keep_last: 1` no retained entry names the key and the old pool objects are swept.
-- Unit (`create`, `verify`), item 8: a marked plain object is written again and its mark ends; an encrypted one is taken from another
-  write first; with no copy, `verify`'s mark lists the blob damaged and the result names it; a corrupt copy makes its object suspect.
-  `verify` marks each object with a finding once.
+- Unit (`create`, `verify`, `blob/s3`), item 8: a marked plain object is written again and its mark ends; an encrypted one is taken from
+  another write first; with no copy, `verify`'s mark lists the blob damaged and the result names it; a corrupt copy makes its object
+  suspect; a target that refuses overwrites gives two runs completed with warnings, the blob listed damaged and the mark kept. `verify`
+  marks each object with a finding once; the S3 target's refusals are `target.ErrWriteRefused`.
 - Integration (`test/integration/backup`, item 8, one blob of 1 KiB on an encrypted connection, a few seconds): a pool object with a
   flipped bit is marked by `verify --deep --key-ring`; the next backup writes it again from the connection's copy and ends the mark, and a
   restore of that backup downloads the blob.
@@ -3425,9 +3426,16 @@ often under the same key, so the new object has the damaged object's name.
 | (b) A new name per repair (`<hex>.<key>.<n>`) | Pool objects never rewritten | Strict immutability | A third name form for the blob list, the sweep, `verify` and the restore, for a rare event |
 | (c) Repair only when the new copy has another name | No rewrite | — | A plain object, or an encrypted connection's only key, is never repaired |
 
-**Choice:** (a). **Applied in the spec:** R-BAK-002, R-BAK-019, R-BAK-032 item 8; code: `repairOne` of
-[repair.go](../../internal/backup/create/repair.go), `MarkPool` of [pooldamage.go](../../internal/backup/pooldamage.go), the migration
-`00183_backup_pool_damage`.
+**Choice:** (a). What the rewrite meets on the target:
+
+| Target | The write over the damaged object | Result |
+|---|---|---|
+| Versioning, with or without Object Lock (S3's Object Lock needs versioning) | Accepted: the new object is the current version | The damaged bytes stay as a noncurrent version, locked until their retention ends, then removed by the bucket's noncurrent-version expiry; storage, not availability |
+| A store or a bucket policy that keeps existing keys (an object lock on an unversioned store, a policy that denies `s3:PutObject` over a key, H-46's mitigation) | Refused (`AccessDenied`, `ObjectLocked`, `InvalidObjectState` or `403`: `target.ErrWriteRefused`) | Never a failed run: the next copy is tried; without one, as for no copy (item 8): listed damaged with `verify`'s mark, kept when suspect. The warning names the object, the finding and the store's refusal; the run completes with warnings and the mark stays |
+
+**Applied in the spec:** R-BAK-002, R-BAK-019, R-BAK-032 item 8; code: `repairOne` of
+[repair.go](../../internal/backup/create/repair.go), `werr` of [target.go](../../internal/blob/s3/target.go), `MarkPool` of
+[pooldamage.go](../../internal/backup/pooldamage.go), the migration `00183_backup_pool_damage`.
 
 ## What this does not cover
 

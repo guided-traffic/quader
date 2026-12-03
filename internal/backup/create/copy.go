@@ -54,6 +54,9 @@ var (
 	// errSourceChanged is an object that was written again while the run read it: its record changed between two reads. No
 	// statement about the blob; the run takes the next copy, and the next run this one.
 	errSourceChanged = errors.New("the source object changed while it was read")
+	// errOverwriteRefused is a write over a pool object marked damaged that the target refused (an object lock, a policy that denies
+	// the overwrite): no statement about the copy; the run takes the next copy, and without one names the refusal (R-BAK-032 item 8).
+	errOverwriteRefused = errors.New("the target refused to write over the damaged pool object")
 )
 
 // poolBatch is how many confirmed pools the copy phase records at a time.
@@ -265,7 +268,7 @@ func (c *copier) one(ctx context.Context, w copyWork) error {
 		}
 	}
 	status := "missing"
-	var unavailable error
+	var unavailable, refused error
 	for _, cp := range cands {
 		pool, mode, err := c.fromCopy(ctx, e, cp, "")
 		if err == nil {
@@ -281,6 +284,8 @@ func (c *copier) one(ctx context.Context, w copyWork) error {
 			status = "corrupt"
 		case "unavailable":
 			unavailable = err
+		case "refused":
+			status, refused = "corrupt", err
 		}
 	}
 	if repool {
@@ -293,6 +298,10 @@ func (c *copier) one(ctx context.Context, w copyWork) error {
 	}
 	if len(w.copies) == 0 {
 		r.d.Log.Warn("a referenced blob has no present copy on a connection of this configuration", "sha256", e.Digest.Hex())
+	}
+	if refused != nil {
+		c.unrepaired(fmt.Sprintf("%s (marked damaged; the target refused the write over it: %v; this backup lists the blob as damaged and the next run tries again)",
+			e.PoolName(), refused))
 	}
 	return c.damaged(ctx, e, status)
 }
@@ -379,6 +388,8 @@ func failureReason(err error) (string, bool) {
 		return "missing", true
 	case errors.Is(err, backup.ErrCopyUnavailable), errors.Is(err, errSourceChanged):
 		return "unavailable", true
+	case errors.Is(err, errOverwriteRefused):
+		return "refused", true
 	}
 	return "", false
 }
@@ -421,8 +432,24 @@ func (c *copier) fromCopy(ctx context.Context, e format.BlobEntry, cp backup.Sou
 			return "", "", errSameWrite
 		}
 	}
-	mode, err := c.transfer(ctx, e, cp, format.BlobEntry{Digest: e.Digest, Pool: pool}, obj)
+	dst := format.BlobEntry{Digest: e.Digest, Pool: pool}
+	mode, err := c.transfer(ctx, e, cp, dst, obj)
+	if err != nil && c.overwrites(e, dst.PoolName()) && (errors.Is(err, target.ErrWriteRefused) || errors.Is(err, target.ErrServerCopyUnavailable)) {
+		// a store that keeps existing keys refuses the write over the damaged object; with backup.copy.server_side always, a
+		// refused server-side copy is the only answer the run gets (R-BAK-032 item 8)
+		return pool, mode, fmt.Errorf("%w: %w", errOverwriteRefused, err)
+	}
 	return pool, mode, err
+}
+
+// overwrites reports whether writing the pool object name for the pin e writes over an object marked damaged: one verify marked, or
+// the inherited object of a pin that is copied again because it is marked (R-BAK-032 item 8).
+func (c *copier) overwrites(e format.BlobEntry, name string) bool {
+	if _, marked := c.r.marked[name]; marked {
+		return true
+	}
+	_, repair := c.r.repair[e.Digest]
+	return repair && name == e.PoolName()
 }
 
 // confirmPool checks the pool object a copy wrote and counts it (R-BAK-006 "Confirmation"): the blob's size for a plain one; for an

@@ -128,7 +128,7 @@ func (w *writer) flush() error {
 			ServerSideEncryption: s.mode, SSEKMSKeyId: s.key, BucketKeyEnabled: s.bucket, Metadata: w.opts.Metadata,
 		})
 		if err != nil {
-			return terr(mapError(w.ctx, "CreateMultipartUpload", w.key, err))
+			return werr(mapError(w.ctx, "CreateMultipartUpload", w.key, err))
 		}
 		w.id = aws.ToString(out.UploadId)
 	}
@@ -147,7 +147,7 @@ func (w *writer) flush() error {
 		return serr
 	}
 	if err != nil {
-		return terr(mapError(ctx, "UploadPart", w.key, err))
+		return werr(mapError(ctx, "UploadPart", w.key, err))
 	}
 	w.parts = append(w.parts, types.CompletedPart{
 		ETag: out.ETag, PartNumber: aws.Int32(n), ChecksumCRC32: out.ChecksumCRC32,
@@ -224,7 +224,7 @@ func (w *writer) complete(ctx context.Context) error {
 			_, err = t.c.long().CompleteMultipartUpload(cctx, in)
 		}
 	}
-	return terr(mapError(ctx, "CompleteMultipartUpload", w.key, err))
+	return werr(mapError(ctx, "CompleteMultipartUpload", w.key, err))
 }
 
 // Abort implements target.ObjectWriter.

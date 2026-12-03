@@ -178,4 +178,36 @@ func TestR_BAK_032_APoolObjectMarkedDamagedIsCopiedAgain(t *testing.T) {
 			t.Fatalf("a suspect object was listed damaged: %+v", m.Blobs.Damaged)
 		}
 	})
+	t.Run("R-BAK-032 a target that keeps existing keys refuses the write over a marked object: the run completes with the blob listed damaged, the refusal named, and the mark kept", func(t *testing.T) {
+		e := newEnv(t)
+		e.damage = &fakeDamage{}
+		d := e.addBlob(content)
+		if _, err := e.create(backup.CreateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		e.spoil(poolKey(d, format.PoolPlain))
+		e.mem.RefuseOverwrite = true // an object lock: every write over an existing key is refused
+		e.damage.marks = []backup.PoolMark{{Digest: d, Pool: format.PoolPlain, Kind: backup.FindingDigestMismatch, RunID: "run-9", FoundAt: e.now}}
+		for i, run := range []string{"the run after the mark", "the run after that"} { // the second inherits the blob as damaged, a new pin
+			res, err := e.create(backup.CreateOptions{})
+			if err != nil {
+				t.Fatalf("%s failed: %v", run, err)
+			}
+			m := e.manifest(res.BackupID)
+			if res.Outcome != string(backup.StateCompletedWithWarning) || res.DamagedBlobs != 1 || res.Repaired != 0 || len(m.Blobs.Damaged) != 1 ||
+				m.Blobs.Damaged[0] != (format.DamagedBlob{SHA256: d.Hex(), Status: "corrupt"}) {
+				t.Fatalf("%s: result %+v, damaged %+v", run, res, m.Blobs.Damaged)
+			}
+			if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], d.Hex()) || !strings.Contains(res.Warnings[0], "refused the write over it") ||
+				!strings.Contains(res.Warnings[0], "object lock") {
+				t.Fatalf("%s: warnings %q", run, res.Warnings)
+			}
+			if i == 0 && !strings.Contains(res.Warnings[0], "run-9") {
+				t.Fatalf("the warning does not name verify's run: %q", res.Warnings[0])
+			}
+			if len(e.damage.marks) != 1 || len(e.damage.cleared) != 0 {
+				t.Fatalf("%s: marks %+v, cleared %+v", run, e.damage.marks, e.damage.cleared)
+			}
+		}
+	})
 }

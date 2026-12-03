@@ -109,7 +109,7 @@ func (t *Target) Copy(ctx context.Context, src target.ObjectRef, dstKey string) 
 	if code, status := apiCode(err); unavailable(code, status) {
 		return fmt.Errorf("%w: %w", target.ErrServerCopyUnavailable, err)
 	}
-	return terr(err)
+	return werr(err)
 }
 
 func (t *Target) copyOne(ctx context.Context, src target.ObjectRef, dstKey string) error {

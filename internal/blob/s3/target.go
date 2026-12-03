@@ -214,6 +214,21 @@ func terr(err error) error {
 	return err
 }
 
+// werr is terr for a write: an answer that refuses the write by policy (access denied, an object lock) also wraps
+// target.ErrWriteRefused, so that the backup can tell a refused overwrite of a damaged pool object from a failure (R-BAK-032 item 8).
+func werr(err error) error {
+	err = terr(err)
+	if err == nil {
+		return nil
+	}
+	code, status := apiCode(err)
+	switch {
+	case code == "AccessDenied", code == "ObjectLocked", code == "InvalidObjectState", status == http.StatusForbidden:
+		return fmt.Errorf("%w: %w", target.ErrWriteRefused, err)
+	}
+	return err
+}
+
 func apiCode(err error) (code string, status int) {
 	var se *blob.StoreError
 	if errors.As(err, &se) {
@@ -296,7 +311,7 @@ func (t *Target) Put(ctx context.Context, key string, data []byte, opts target.P
 				return target.Object{}, cerr
 			}
 		}
-		return target.Object{}, terr(mapError(ctx, "PutObject", key, err))
+		return target.Object{}, werr(mapError(ctx, "PutObject", key, err))
 	}
 	return target.Object{
 		Key: key, Size: int64(len(data)), ETag: strings.Trim(aws.ToString(out.ETag), `"`), LastModified: time.Now(),

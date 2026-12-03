@@ -91,12 +91,14 @@ func (r *runState) damageOf(e format.BlobEntry) (repairMark, bool) {
 
 // repairOne copies a marked entry again (R-BAK-032 item 8): from every present copy in the order of R-BAK-030, the write its damaged
 // object was taken from last, into the pool object that copy names, which replaces the damaged one when the names are equal. An entry
-// that no copy gives keeps its inherited object when only a corrupt copy made it suspect or a connection did not answer, and is listed
-// damaged when verify found the object damaged; either way the run says so in its result.
+// that no copy gives, or whose write over the damaged object the target refused (an object lock), keeps its inherited object when
+// only a corrupt copy made it suspect or a connection did not answer, and is listed damaged when verify found the object damaged;
+// either way the run says so in its result, and verify's mark stays for the next run.
 func (c *copier) repairOne(ctx context.Context, w copyWork, m repairMark) error {
 	e := w.e
 	avoid := c.damagedWrite(ctx, e)
 	var later []backup.SourceCopy
+	var refused error
 	try := func(cp backup.SourceCopy, avoid string) (bool, string, error) {
 		pool, mode, err := c.fromCopy(ctx, e, cp, avoid)
 		if err == nil {
@@ -111,6 +113,9 @@ func (c *copier) repairOne(ctx context.Context, w copyWork, m repairMark) error 
 			return false, "", classify(fmt.Errorf("copy %s from connection %s: %w", e.Digest.Hex(), cp.Connection, err))
 		}
 		c.failed(cp, e, reason, err)
+		if reason == "refused" {
+			refused = err
+		}
 		return false, reason, nil
 	}
 	unavailable := false
@@ -128,19 +133,28 @@ func (c *copier) repairOne(ctx context.Context, w copyWork, m repairMark) error 
 		}
 		unavailable = unavailable || reason == "unavailable"
 	}
-	name := e.PoolName()
+	why := m.why()
+	if refused != nil {
+		why += "; the target refused the write over it: " + refused.Error()
+	}
 	switch {
 	case m.mark != nil && !unavailable:
-		c.unrepaired(fmt.Sprintf("%s (%s; no connection holds a sound copy, so this backup lists the blob as damaged)", name, m.why()))
+		lead := "no connection holds a sound copy"
+		if refused != nil {
+			lead = "no copy could be written"
+		}
+		c.unrepaired(fmt.Sprintf("%s (%s; %s, so this backup lists the blob as damaged and the next run tries again)", e.PoolName(), why, lead))
 		status := "corrupt"
 		if m.mark.Kind == backup.FindingMissing {
 			status = "missing"
 		}
 		return c.damaged(ctx, e, status)
 	case unavailable:
-		c.unrepaired(fmt.Sprintf("%s (%s; a connection did not answer, so this backup keeps the object and the next run tries again)", name, m.why()))
+		c.unrepaired(fmt.Sprintf("%s (%s; a connection did not answer, so this backup keeps the object and the next run tries again)", e.PoolName(), why))
+	case refused != nil:
+		c.unrepaired(fmt.Sprintf("%s (%s; so this backup keeps the object)", e.PoolName(), why))
 	default:
-		c.unrepaired(fmt.Sprintf("%s (%s; no connection holds another copy, so this backup keeps the object)", name, m.why()))
+		c.unrepaired(fmt.Sprintf("%s (%s; no connection holds another copy, so this backup keeps the object)", e.PoolName(), why))
 	}
 	c.decided(nil)
 	return nil

@@ -27,6 +27,10 @@ var (
 	ErrSourceChanged = errors.New("target: the source object changed")
 	// ErrExists is a conditional create (PutOptions.IfAbsent) that found the object.
 	ErrExists = errors.New("target: object exists")
+	// ErrWriteRefused is a write the store refused by policy, not by failure: access denied (a bucket policy that denies an overwrite)
+	// or an object lock that protects the key. The error wraps it with the store's answer. A write over a pool object marked damaged
+	// meets it on a store that keeps existing keys (R-BAK-032 item 8); for any other write it is a failure like the rest.
+	ErrWriteRefused = errors.New("target: the store refused the write")
 	// ErrConditionalUnsupported is a store that rejects conditional writes. The marker and the pool never need one for
 	// correctness: Q-BAK-4 keeps the one-run rule in PostgreSQL.
 	ErrConditionalUnsupported = errors.New("target: the store does not support conditional writes")

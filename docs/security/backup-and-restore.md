@@ -133,7 +133,7 @@ R-BAK-032 item 8, Q-BAK-84):
 
 | Found by | Mark | The next backup |
 |---|---|---|
-| `verify` (`--deep --key-ring` for an encrypted object) | `backup_pool_damage`, per target location and pool object | copies the blob again from a present copy, the write the object came from last; no copy lists the blob damaged |
+| `verify` (`--deep --key-ring` for an encrypted object) | `backup_pool_damage`, per target location and pool object | copies the blob again from a present copy, the write the object came from last; no copy, or a target that refuses the overwrite (Q-BAK-84), lists the blob damaged and keeps the mark |
 | a read or the scrub of the installation | the copy's `storage_findings` row after the previous backup's snapshot | copies again the pool object that copy may have given; no copy keeps it |
 
 The run's result names every object it could not copy again, with the finding and the run that found it, and completes with warnings

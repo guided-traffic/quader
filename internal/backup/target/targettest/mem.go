@@ -36,6 +36,9 @@ type Mem struct {
 	// SourceETag resolves the entity tag the source of a server-side copy has when the copy runs; a copy whose ObjectRef.IfMatch
 	// is another fails with target.ErrSourceChanged. Nil checks none.
 	SourceETag func(target.ObjectRef) string
+	// RefuseOverwrite makes every write over an existing key fail with target.ErrWriteRefused, as a store with an object lock that
+	// keeps existing keys, or a policy that denies an overwrite, answers (R-BAK-032 item 8).
+	RefuseOverwrite bool
 	// Calls counts the requests by name (put, writer, copy, head, get, list, delete), so a test can assert that a retry
 	// wrote no object that was already present (R-BAK-013).
 	Calls map[string]int
@@ -141,6 +144,9 @@ func (m *Mem) Put(_ context.Context, key string, body []byte, opts target.PutOpt
 	if _, ok := m.objs[key]; ok && opts.IfAbsent {
 		return target.Object{}, target.ErrExists
 	}
+	if err := m.refused(key); err != nil {
+		return target.Object{}, err
+	}
 	e := entry{data: append([]byte(nil), body...), at: m.now(), sse: m.SSE, meta: maps.Clone(opts.Metadata)}
 	m.objs[key] = e
 	return m.info(key, e), nil
@@ -176,12 +182,23 @@ func (w *writer) Close(_ context.Context) (target.Object, error) {
 	if _, ok := w.m.objs[w.key]; ok && w.opts.IfAbsent {
 		return target.Object{}, target.ErrExists
 	}
+	if err := w.m.refused(w.key); err != nil {
+		return target.Object{}, err
+	}
 	e := entry{data: w.buf.Bytes(), at: w.m.now(), sse: w.m.SSE, meta: maps.Clone(w.opts.Metadata)}
 	w.m.objs[w.key] = e
 	return w.m.info(w.key, e), nil
 }
 
 func (w *writer) Abort(context.Context) error { w.done = true; return nil }
+
+// refused is the answer of a store that keeps existing keys, with RefuseOverwrite set; the caller holds the lock.
+func (m *Mem) refused(key string) error {
+	if _, ok := m.objs[key]; ok && m.RefuseOverwrite {
+		return fmt.Errorf("%w: targettest: %s exists and the store keeps it (object lock)", target.ErrWriteRefused, key)
+	}
+	return nil
+}
 
 // List implements target.Store.
 func (m *Mem) List(_ context.Context, prefix string, fn func(target.Object) error) error {
@@ -235,6 +252,9 @@ func (m *Mem) Copy(_ context.Context, src target.ObjectRef, dstKey string) error
 	}
 	if src.IfMatch != "" && m.SourceETag != nil && m.SourceETag(src) != src.IfMatch {
 		return target.ErrSourceChanged
+	}
+	if err := m.refused(dstKey); err != nil {
+		return err
 	}
 	md := src.Metadata
 	if m.SourceMetadata != nil {
