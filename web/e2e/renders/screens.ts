@@ -1,5 +1,7 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
 import { expandHoldsColumns } from './expand-holds';
+import { locale } from './paths';
+import { ui } from '../texts';
 import {
   Kind,
   kinds,
@@ -245,12 +247,12 @@ function filtersOpen(fill?: (drawer: Locator) => Promise<void>): Screen['walk'] 
   return async function* (page) {
     yield '';
     await page.locator('main .filter-toggle').first().click();
-    const drawer = page.getByRole('dialog', { name: 'Filters' });
+    const drawer = page.getByRole('dialog', { name: ui('filters.title', locale) });
     await expect(drawer.locator('form.filter-form')).toBeVisible();
     yield 'filters';
     if (!fill) return;
     await fill(drawer);
-    await drawer.getByRole('button', { name: 'Apply filters' }).click();
+    await drawer.getByRole('button', { name: ui('filters.apply', locale) }).click();
     await expect(drawer).toBeHidden();
     await expect(page.locator('main .list-filters .chip-row')).toBeVisible();
     yield 'chips';
@@ -265,7 +267,7 @@ async function* issuances(page: Page): AsyncGenerator<string> {
   const open = filtersOpen();
   if (open) yield* open(page);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Filters' })).toBeHidden();
+  await expect(page.getByRole('dialog', { name: ui('filters.title', locale) })).toBeHidden();
   await page.locator('main quader-ci-issuance-list tbody tr td.actions button').first().click();
   await expect(page.locator('quader-ci-issuance-detail pre').first()).toContainText(group);
   yield 'detail';
@@ -4458,14 +4460,14 @@ export const screens: readonly Screen[] = [
   // The page menus of a project's Owner: a repository's More, the saved views of the packages and a view's menu, a CI mapping's row.
   { id: 'owner-menus', path: `${P}/repositories/npm-vendor`, kinds: ['power'], walk: ownerMenus, only: narrowAndWide, states: overlays('repository-more', 'views', 'view-menu', 'mapping-menu') },
   // The admin area's drawers no list walk opens, the owner's person search inside the tokens' drawer, two tokens selected with their
-  // question, and the issued CI tokens of one project that a bulk revoke would take.
+  // question, and the issued CI tokens of one project that a bulk revoke would take, with its question of the seed's one token.
   {
     id: 'admin-lists',
     path: '/ui/admin/system/jobs',
     kinds: ['admin'],
     walk: adminLists,
     only: narrowAndWide,
-    states: overlays('jobs-filters', 'backups-filters', 'refusals-filters', 'owner-search', 'tokens-selected', 'tokens-revoke', 'issuances-matching'),
+    states: overlays('jobs-filters', 'backups-filters', 'refusals-filters', 'owner-search', 'tokens-selected', 'tokens-revoke', 'issuances-matching', 'issuances-revoke'),
   },
   // Every closed section and fold of a page opened (R-UI-087's Details on demand): the pages whose sections no other walk opens.
   { id: 'admin-user-sections', path: '/ui/admin/users/sam', kinds: ['admin'], walk: everySection, states: sections },

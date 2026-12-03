@@ -624,6 +624,12 @@ two widths (Q-UI-1231) and one kind per state keep it at about 2.2. Data: the wa
 the seed adds two policies and two CI mappings through the API (a few requests, well under a second). Per format: 0 (no state is a
 format's; the command menus of the three formats without a picture are left out on purpose, H-2005 of api-and-ui.md).
 
+*The question of one issued CI token (2026-12-03, H-2006 closed):* `admin-lists` asks **Revoke matching tokens** of the seed's one
+active CI token and cancels it, one state at 1,440 and 390 px in both schemes, 4 pictures more in one leg [V]; the screen took 24.7 s
+with it, 27.1 s without it an hour before at a higher load [V], so the state's own cost is within that noise [I: about 2 s from the
+walks' 0.4 to 0.6 s a picture]. The filter drawer's walk names the drawer by the page's own words (`ui()` of `e2e/texts.ts`), so the
+same walks run in the German pass. Per format 0.
+
 ### 3.5d The parts of the render set (Q-ARCH-1071, 2026-11-26)
 
 The one leg of the layout checks passed its 75 minutes from 2026-11-26 08:00 on. Its step "Render every screen and check its layout" [V,

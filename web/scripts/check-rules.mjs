@@ -17,7 +17,7 @@
 //  - Q-UI-1211: no stylesheet names a monospace face of its own: the face is the token --quader-font-mono's (mono-rule.mjs).
 //  - R-UI-175: no `vertical-align: middle` and no `align-items: last baseline` in a style: a box beside a text stands on the
 //    line's middle by the line rule of _controls.scss (line-rule.mjs).
-//  - Q-UI-1046: every text a journey names by its message ID (`ui('…')` of e2e/support.ts) is a plain unit of the translation files,
+//  - Q-UI-1046: every text a journey names by its message ID (`ui('…')` of e2e/texts.ts) is a plain unit of the translation files,
 //    and the code's words for it are messages.xlf's (journey-texts-rule.mjs).
 //  - Q-UI-1074: a tab strip (class tab-nav) carries quaderTabStrip and its component imports TabStrip, which scrolls it
 //    (tab-strip-rule.mjs).

@@ -35462,15 +35462,6 @@ repository who opens it. Dormant: the render set opens the panel for an OCI remo
 longest command within 24 to 48 rem and the window. What makes it real: a format whose command is of a third form, or whose clients
 are many enough to make the panel taller than a phone's window; then its screen gets the walk.
 
-### H-2006 · The question of a bulk revoke of issued CI tokens is not pictured with its real count
-
-Component: **Revoke matching tokens** of the issued CI tokens (`issuance-list.ts`). Subject: an administrator. Live since the bulk
-revoke: the render seed's CI token is valid through the run, with its token row, so the issued tokens show it active and the walk
-`adminLists` filters to it with the action offered; the walk does not click the action, and the question is the confirm dialog's plain
-shape measured by `make ui-states` with a count of the fake's, and the question of one token, a sentence of its own, is in no picture.
-What would close it: the walk asks the question of the seed's one token and cancels it, one state
-more in one walk.
-
 ### H-1911 · No check measures a dialog state's colours
 
 Component: `make ui-states` (Q-UI-1142). Subject: a reader in the dark scheme. With `UI_STATES_PICTURES=1` each state is pictured in the
