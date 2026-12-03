@@ -49,16 +49,25 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 			FeedEvent{Action: audit.EventUserGroupsSynced, ResourceID: u1, Details: []byte(`{"added":[],"removed":["devs"]}`)},
 			[]rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1}}},
 		},
-		{"user.groups.synced that only added groups widens", FeedEvent{Action: audit.EventUserGroupsSynced, ResourceID: u1, Details: []byte(`{"added":["devs"],"removed":[]}`)}, nil},
 		{
-			"group.members.changed names the removed members",
+			"R-BAS-096 user.groups.synced that added a group names the user, whose rule at a Bastion's place may change",
+			FeedEvent{Action: audit.EventUserGroupsSynced, ResourceID: u1, Details: []byte(`{"added":["devs"],"removed":[]}`)},
+			[]rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1}}},
+		},
+		{"user.groups.synced that changed no group yields none", FeedEvent{Action: audit.EventUserGroupsSynced, ResourceID: u1, Details: []byte(`{"added":[],"removed":[]}`)}, nil},
+		{
+			"group.members.changed names the removed and the added members",
 			FeedEvent{
 				Action:  audit.EventGroupMembersChanged,
 				Details: []byte(`{"added":[{"member":"carol","source":"api"}],"removed":[{"member":"alice","source":"api"},{"member":"ci-bot","source":"api"},{"member":"alice","source":"scim"}]}`),
 			},
-			[]rawEntry{{kind: iface.FeedPrincipal, names: []string{"alice", "ci-bot"}}},
+			[]rawEntry{{kind: iface.FeedPrincipal, names: []string{"alice", "ci-bot", "carol"}}},
 		},
-		{"group.members.changed that only added members widens", FeedEvent{Action: audit.EventGroupMembersChanged, Details: []byte(`{"added":[{"member":"carol","source":"api"}],"removed":[]}`)}, nil},
+		{
+			"R-BAS-096 group.members.changed that only added members names them, whose rule at a Bastion's place may change",
+			FeedEvent{Action: audit.EventGroupMembersChanged, Details: []byte(`{"added":[{"member":"carol","source":"api"}],"removed":[]}`)},
+			[]rawEntry{{kind: iface.FeedPrincipal, names: []string{"carol"}}},
+		},
 		{
 			"R-AUTH-044 an addition to a group that marks its members external narrows the added member",
 			FeedEvent{
@@ -133,6 +142,12 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"R-BAS-093 a Bastion's configuration changed: every Bastion handshakes again and drops nothing", FeedEvent{
 			Action: audit.EventBastionConfigurationChanged, Details: []byte(`{"parts":["mode"],"before":{"mode":"enforce"},"after":{"mode":"audit"}}`),
 		}, []rawEntry{{kind: iface.FeedSettings}}},
+		{"R-BAS-096 a rule of a Bastion's place updated keeps its callers: the handshake brings its figures", FeedEvent{
+			Action: audit.EventBastionConfigurationChanged, Details: []byte(`{"parts":["rules"],"rule":"r-devs"}`),
+		}, []rawEntry{{kind: iface.FeedSettings}}},
+		{"R-BAS-096 a rule of a Bastion's place created or deleted stales the answers naming the rules it names", FeedEvent{
+			Action: audit.EventBastionConfigurationChanged, Details: []byte(`{"parts":["rules"],"rule":"r-devs","resolveAgain":["r-ops","kind-user","r-ops","not a rule id"]}`),
+		}, []rawEntry{{kind: iface.FeedSettings}, {kind: iface.FeedRule, rules: []string{"r-ops", "kind-user"}}}},
 		{"R-BAS-128 the installation's form of a time changed: every Bastion handshakes again for its display and drops nothing", FeedEvent{
 			Action: audit.EventTimeFormatChanged, Details: []byte(`{"from":"dmy-weekday","to":"iso"}`),
 		}, []rawEntry{{kind: iface.FeedSettings}}},
@@ -362,5 +377,10 @@ func TestR_BAS_015_TheEntriesOfOneEventHaveIDsOfTheirOwn(t *testing.T) {
 	gone := FeedEvent{ID: "0192f2a0-0000-7000-8000-000000000002", Action: audit.EventGroupMembersChanged, Details: []byte(`{"removed":[{"member":"ghost"}]}`)}
 	if es := (lookups{ids: map[string][]string{}}).entries(gone, mapEvent(gone, "default")); len(es) != 1 || es[0].Kind != iface.FeedGrants {
 		t.Errorf("a removed member without an ID: %+v", es)
+	}
+	// A rule of a Bastion's place deleted: the handshake, then the rule entry naming it (Q-BAS-553).
+	rule := FeedEvent{ID: "0192f2a0-0000-7000-8000-000000000005", Action: audit.EventBastionConfigurationChanged, Details: []byte(`{"parts":["rules"],"rule":"r1","resolveAgain":["r1"]}`)}
+	if es := (lookups{}).entries(rule, mapEvent(rule, "default")); len(es) != 2 || es[1].ID != rule.ID+":1" || es[1].Kind != iface.FeedRule || !reflect.DeepEqual(es[1].Rules, []string{"r1"}) {
+		t.Errorf("a deleted rule: %+v", es)
 	}
 }

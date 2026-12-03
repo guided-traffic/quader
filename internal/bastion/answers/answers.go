@@ -63,6 +63,9 @@ type Answer struct {
 	TokenExpiresAt *time.Time
 	// Repository is the qualified repository name "<projectKey>/<repoKey>" of a Shape, URL or Package answer.
 	Repository string
+	// Rule is the rule of the Bastion's place the main installation named for the subject ([iface.SubjectLimits]), which a
+	// rule entry of the feed names (Q-BAS-553); empty when it named none.
+	Rule string
 }
 
 // Reason says why an answer is not usable.
@@ -128,12 +131,16 @@ type FeedLog struct {
 	tokens     map[string]time.Time
 	principals map[string]time.Time
 	repos      map[string]time.Time
+	rules      map[string]time.Time
 	grants     time.Time
 }
 
 // NewFeedLog returns an empty log.
 func NewFeedLog() *FeedLog {
-	return &FeedLog{seen: map[string]time.Time{}, tokens: map[string]time.Time{}, principals: map[string]time.Time{}, repos: map[string]time.Time{}}
+	return &FeedLog{
+		seen: map[string]time.Time{}, tokens: map[string]time.Time{}, principals: map[string]time.Time{}, repos: map[string]time.Time{},
+		rules: map[string]time.Time{},
+	}
 }
 
 // Record applies an entry received at the given time and reports whether it was new: an entry whose ID was
@@ -161,6 +168,10 @@ func (l *FeedLog) Record(e iface.FeedEntry, received time.Time) (applied bool) {
 		for _, r := range e.Repositories {
 			l.repos[r] = received
 		}
+	case iface.FeedRule:
+		for _, id := range e.Rules {
+			l.rules[id] = received
+		}
 	case iface.FeedSettings:
 		// A settings entry makes the replica handshake again; it invalidates no answer by itself.
 	}
@@ -173,7 +184,7 @@ func (l *FeedLog) Record(e iface.FeedEntry, received time.Time) (applied bool) {
 func (l *FeedLog) Prune(cutoff time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for _, m := range []map[string]time.Time{l.tokens, l.principals, l.repos} {
+	for _, m := range []map[string]time.Time{l.tokens, l.principals, l.repos, l.rules} {
 		for k, t := range m {
 			if t.Before(cutoff) {
 				delete(m, k)
@@ -224,6 +235,7 @@ func (l *FeedLog) Reset() {
 	l.tokens = map[string]time.Time{}
 	l.principals = map[string]time.Time{}
 	l.repos = map[string]time.Time{}
+	l.rules = map[string]time.Time{}
 	l.grants = time.Time{}
 }
 
@@ -251,6 +263,12 @@ func (l *FeedLog) matches(a Answer) bool {
 	}
 	if a.PrincipalID != "" {
 		t, ok := l.principals[a.PrincipalID]
+		if hit(t, ok) {
+			return true
+		}
+	}
+	if a.Rule != "" {
+		t, ok := l.rules[a.Rule]
 		if hit(t, ok) {
 			return true
 		}

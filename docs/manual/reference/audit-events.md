@@ -61,7 +61,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 
 | Event | Recorded | Details |
 |---|---|---|
-| `bastion.configuration.changed` | with the change | `after`, `before`, `parts` |
+| `bastion.configuration.changed` | with the change | `after`, `before`, `parts`, `resolveAgain`, `rule` |
 | `bastion.created` | with the change | `description`, `source` |
 | `bastion.deleted` | with the change | `tokensRevoked` |
 | `bastion.disabled` | with the change | `mode` |

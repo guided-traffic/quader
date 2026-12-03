@@ -16292,10 +16292,12 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            kind: "token" | "principal" | "grants" | "settings" | "content" | "catalogue";
+            kind: "token" | "principal" | "grants" | "settings" | "content" | "catalogue" | "rule";
             tokens?: string[];
             principals?: string[];
             repositories?: string[];
+            /** @description Set with the kind rule: the rules of a Bastion's place whose answers are stale (Q-BAS-553). */
+            rules?: string[];
         };
         BastionDownloadsRequest: {
             events: components["schemas"]["BastionDownloadEvent"][];

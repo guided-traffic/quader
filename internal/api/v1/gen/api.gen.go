@@ -415,6 +415,7 @@ const (
 	BastionFeedEntryKindContent   BastionFeedEntryKind = "content"
 	BastionFeedEntryKindGrants    BastionFeedEntryKind = "grants"
 	BastionFeedEntryKindPrincipal BastionFeedEntryKind = "principal"
+	BastionFeedEntryKindRule      BastionFeedEntryKind = "rule"
 	BastionFeedEntryKindSettings  BastionFeedEntryKind = "settings"
 	BastionFeedEntryKindToken     BastionFeedEntryKind = "token"
 )
@@ -429,6 +430,8 @@ func (e BastionFeedEntryKind) Valid() bool {
 	case BastionFeedEntryKindGrants:
 		return true
 	case BastionFeedEntryKindPrincipal:
+		return true
+	case BastionFeedEntryKindRule:
 		return true
 	case BastionFeedEntryKindSettings:
 		return true
@@ -11364,7 +11367,10 @@ type BastionFeedEntry struct {
 	Kind         BastionFeedEntryKind `json:"kind"`
 	Principals   *[]string            `json:"principals,omitempty"`
 	Repositories *[]string            `json:"repositories,omitempty"`
-	Tokens       *[]string            `json:"tokens,omitempty"`
+
+	// Rules Set with the kind rule: the rules of a Bastion's place whose answers are stale (Q-BAS-553).
+	Rules  *[]string `json:"rules,omitempty"`
+	Tokens *[]string `json:"tokens,omitempty"`
 }
 
 // BastionFeedEntryKind defines model for BastionFeedEntry.Kind.

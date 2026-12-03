@@ -151,8 +151,10 @@ included, is counted against the caller's budget at that place, in the Bastion's
 - **Two budgets.** A forward of a Bastion is charged at the main installation as before and at the Bastion as well; neither replaces the
   other, so a taken-over Bastion that ignores its own budgets still meets the main installation's for everything it forwards.
 - **The Bastion decides a budget with the main installation's words.** The subject key and the applying rule of a signed-in caller come
-  with the check answer and the marking (Q-LIM-302); a change of a group reaches the Bastion's charge with the caller's next answer
-  ([H-2284](#h-2284--a-changed-membership-reaches-a-bastions-charge-only-with-the-callers-next-answer)).
+  with the check answer and the marking (Q-LIM-302). A rule created or deleted at the place and a member added to a group reach the
+  Bastion's charge at once: the feed drops the answers that name the rules the change displaces, or the member's, and the next request
+  asks again ([Q-BAS-553](../spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once));
+  a rule's new figures come with the handshake.
 - **Audit at a Bastion is not "nothing refused".** The budgets of its place stop refusing; its flood protection, the anonymous ceiling, the
   slots and the throughput hold (Q-LIM-309), unlike the instance's Audit (H-1015).
 - **Personal data.** A Bastion's usage rows hold addresses and subjects like the main installation's (R-LIM-028) and are deleted with them;
@@ -160,9 +162,10 @@ included, is counted against the caller's budget at that place, in the Bastion's
 
 ## What this does not cover
 
-The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2284, H-2286, H-2287
+The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2286, H-2287
 and H-2369 (H-2288 and H-2368 are closed by [Q-BAS-551](../spec/bastion.md#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)
-and [Q-BAS-550](../spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour)); those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
+and [Q-BAS-550](../spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour), H-2284 by
+[Q-BAS-553](../spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)); those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
 
 The gaps of the spec page whose mechanisms this page describes:
 
@@ -216,15 +219,6 @@ Component: the block of [R-LIM-025](../spec/usage-and-limits.md#r-lim-025--the-b
 key blocked in `enforce` shortly before an administrator switched to `audit`. Dormant: stage 7 in `audit` records the marker as
 `would_limit` and refuses nothing (R-LIM-026), and the overview shows the block as active until its end. What makes it real: a switch
 back to `enforce` within the block time refuses the key again for the rest of it, without a new refused request.
-
-### H-2284 · A changed membership reaches a Bastion's charge only with the caller's next answer
-
-Stage: R-LIM-043, Q-LIM-302 (packages E8 and E9b). Subject: a signed-in caller whose group carries a rule at a Bastion's place. Live
-since E9b (2026-11-26). The main installation resolves the caller's rule and names its ID with the answer; the Bastion charges by it until the caller's
-answer ends (`bastion.answers.period`, 5 minutes by default) or a feed entry drops it. A `principal` entry drops it at once for a removed
-member; a group whose rule changes, or a membership that only widens, takes effect at the next answer. What makes it real: an administrator
-who tightens a group's rule at a Bastion and expects it in seconds; a new revision of the configuration carries the rule's new figures at
-once, only the choice of the rule waits.
 
 ### H-2286 · Without Valkey a Bastion's budgets hold per replica, and a restart forgets them
 

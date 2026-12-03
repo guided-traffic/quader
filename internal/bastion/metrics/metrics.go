@@ -410,7 +410,7 @@ func New(reg prometheus.Registerer) (*Metrics, error) {
 		Answers:              gauge(Answers, "Answers of the main installation held by this replica, by kind (credential, shape, url, package).", "kind"),
 		AnswersTotal:         counter(AnswersTotal, "Answer lookups by kind and result (hit, miss, expired, dropped, bad_signature).", "kind", "result"),
 		FeedLag:              prometheus.NewGauge(prometheus.GaugeOpts{Name: FeedLagSeconds, Help: "Age of the last successful feed poll in seconds (R-BAS-026)."}),
-		FeedApplied:          counter(FeedEntriesAppliedTotal, "Feed entries applied by kind (token, principal, grants, settings, content, catalogue).", "kind"),
+		FeedApplied:          counter(FeedEntriesAppliedTotal, "Feed entries applied by kind (token, principal, grants, settings, content, catalogue, rule).", "kind"),
 		FeedResets:           prometheus.NewCounter(prometheus.CounterOpts{Name: FeedResetsTotal, Help: "Feed resets (R-BAS-026)."}),
 		TokenRemaining:       prometheus.NewGauge(prometheus.GaugeOpts{Name: TokenRemainingSeconds, Help: "Remaining lifetime of the Bastion token in use in seconds (R-BAS-006)."}),
 		TokenWarnBefore:      prometheus.NewGauge(prometheus.GaugeOpts{Name: TokenWarnBeforeSeconds, Help: "bastion.token.warn_before in seconds."}),
@@ -498,7 +498,7 @@ func (m *Metrics) seed() {
 			m.AnswersTotal.WithLabelValues(k, r)
 		}
 	}
-	for _, k := range []string{"token", "principal", "grants", "settings", "content", "catalogue"} {
+	for _, k := range []string{"token", "principal", "grants", "settings", "content", "catalogue", "rule"} {
 		m.FeedApplied.WithLabelValues(k)
 	}
 	for _, o := range []string{ReloadLoaded, ReloadRefused} {

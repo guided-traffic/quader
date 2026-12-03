@@ -287,6 +287,55 @@ func TestR_BAS_026_AFeedEntryDeletesTheAnswersItMatchesAndAResetDeletesAll(t *te
 	}
 }
 
+// TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers: a rule entry of the feed (Q-BAS-553) makes every
+// answer whose subject the main installation named with one of its rules unusable, its credential, shape and package answers
+// alike, so the caller's next request asks again and learns its rule; an answer naming another rule, and one naming none, stay.
+func TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers(t *testing.T) {
+	s := newSiteHarness(t, options{})
+	ctx := context.Background()
+	named := func(id, rule string) iface.Subject {
+		sub := tokenSubject(id, nil)
+		if rule != "" {
+			sub.Limits = &iface.SubjectLimits{Key: "user:p-" + id, Rule: rule}
+		}
+		return sub
+	}
+	o := s.clock.now()
+	put := func(key string, sub iface.Subject) {
+		s.e.answers.put(ctx, answers.Credential, key, &answerVal{Answer: answerBase(answers.Credential, o, sub, ""), Subject: sub})
+		s.e.answers.put(ctx, answers.Shape, shapeKey(key, "web/npm-all"), &answerVal{Answer: answerBase(answers.Shape, o, sub, "web/npm-all"), Read: iface.ReadPartial})
+		s.e.answers.put(ctx, answers.Package, packageKey(key, "web/npm-all", "left-pad"), &answerVal{Answer: answerBase(answers.Package, o, sub, "web/npm-all"), Read: iface.ReadFull})
+	}
+	put("group", named("t1", "rule-group"))
+	put("kind", named("t2", "rule-user"))
+	put("none", named("t3", ""))
+
+	s.clock.advance(time.Second)
+	s.main.mu.Lock()
+	s.main.feedAns = iface.FeedAnswer{
+		Entries: []iface.FeedEntry{{ID: "e1", At: s.clock.now(), Kind: iface.FeedRule, Rules: []string{"rule-group"}}},
+		Cursor:  iface.Cursor{At: epoch, ID: "e1"}.String(),
+	}
+	s.main.mu.Unlock()
+	s.tick()
+
+	usable := func(key string) [3]bool {
+		return [3]bool{
+			s.e.answers.credential(ctx, key) != nil,
+			s.e.answers.shape(ctx, key, "web/npm-all") != nil,
+			s.e.answers.pkg(ctx, key, "web/npm-all", "left-pad") != nil,
+		}
+	}
+	if got := usable("group"); got != [3]bool{} {
+		t.Errorf("the answers naming the rule (credential, shape, package) are usable: %v", got)
+	}
+	for _, key := range []string{"kind", "none"} {
+		if got := usable(key); got != [3]bool{true, true, true} {
+			t.Errorf("the answers of %q (credential, shape, package) are usable: %v, want all", key, got)
+		}
+	}
+}
+
 func TestR_BAS_020_ANoHistoryMeansNoAnswerIsUsed(t *testing.T) {
 	// A replica whose link never read the feed has no history: it is unreachable, and the answers the shared
 	// cache holds are not used (rule 4) - the request is a 503, not a hit.

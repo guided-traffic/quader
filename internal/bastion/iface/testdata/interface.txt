@@ -1,4 +1,4 @@
-interface version 19
+interface version 20
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -67,6 +67,7 @@ const FeedCatalogue FeedKind = "catalogue"
 const FeedContent FeedKind = "content"
 const FeedGrants FeedKind = "grants"
 const FeedPrincipal FeedKind = "principal"
+const FeedRule FeedKind = "rule"
 const FeedSettings FeedKind = "settings"
 const FeedToken FeedKind = "token"
 const FilesPrefix = "/files/"
@@ -370,6 +371,7 @@ type FeedEntry: field ID string `json:"id"`
 type FeedEntry: field Kind FeedKind `json:"kind"`
 type FeedEntry: field Principals []string `json:"principals,omitempty"`
 type FeedEntry: field Repositories []string `json:"repositories,omitempty"`
+type FeedEntry: field Rules []string `json:"rules,omitempty"`
 type FeedEntry: field Tokens []string `json:"tokens,omitempty"`
 type FeedKind string
 type Figures struct

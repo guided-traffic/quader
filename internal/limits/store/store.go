@@ -311,7 +311,8 @@ func placeText(p limits.Place) string { return p.LogName() }
 
 // bastionChanged records bastion.configuration.changed for the registration of a Bastion's place whose rules or profile figures a
 // write changed (R-BAS-093, R-LIM-043), in the write's transaction: the feed maps it to settings, so the Bastion handshakes again and
-// applies the revision the trigger of 00147 raised. A place of any other kind records nothing.
+// applies the revision the trigger of 00147 raised, and the rules a write names in resolveAgain to a rule entry (Q-BAS-553). A place
+// of any other kind records nothing.
 func (s *Store) bastionChanged(ctx context.Context, tx meta.Tx, actor audit.Actor, p limits.Place, what map[string]any) error {
 	if p.Kind != limits.PlaceBastion {
 		return nil
@@ -351,7 +352,22 @@ func (s *Store) CreateRule(ctx context.Context, actor audit.Actor, r *limits.Rul
 		if err := s.changed(ctx, tx, "assignment", audit.Event{Type: audit.EventLimitsAssignmentCreated, Actor: actor, Details: ruleDetails(*r)}); err != nil {
 			return err
 		}
-		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{"rule": r.ID})
+		if r.Place.Kind != limits.PlaceBastion {
+			return nil
+		}
+		// The callers the new rule may take over learn it with their next answer: the feed stales the answers that name the rules
+		// it outranks (Q-BAS-553).
+		rows, err := qs.BastionPlaceRules(ctx, r.Place.BastionID)
+		if err != nil {
+			return err
+		}
+		place := make([]limits.RuleRef, len(rows))
+		for i, row := range rows {
+			place[i] = limits.RuleRef{ID: row.ID, Who: limits.WhoKind(row.WhoKind)}
+		}
+		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{
+			"rule": r.ID, "resolveAgain": limits.Outranked(limits.RuleRef{ID: r.ID, Who: r.WhoKind}, place),
+		})
 	})
 	if postgres.IsState(err, pgUniqueViolation) {
 		return errs.E(errs.Conflict, CodeAssignmentExists, "This place has a rule for this caller already.")
@@ -415,7 +431,8 @@ func (s *Store) DeleteRule(ctx context.Context, actor audit.Actor, r limits.Rule
 		if err := s.changed(ctx, tx, "assignment", audit.Event{Type: audit.EventLimitsAssignmentDeleted, Actor: actor, Details: ruleDetails(r)}); err != nil {
 			return err
 		}
-		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{"rule": r.ID})
+		// The callers of a deleted rule learn their rule with their next answer (Q-BAS-553).
+		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{"rule": r.ID, "resolveAgain": []string{r.ID}})
 	})
 }
 

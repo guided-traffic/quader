@@ -162,6 +162,8 @@ type rawEntry struct {
 	gated bool
 	// names, with kind principal, are member names that still need their IDs.
 	names []string
+	// rules, with kind rule, are the rule IDs of a Bastion's place the entry names (Q-BAS-553).
+	rules []string
 }
 
 // detailsDoc is the part of an event's details the mapping reads; a document that does not read leaves the
@@ -175,13 +177,15 @@ type detailsDoc struct {
 	PrincipalID string          `json:"principalId"`
 	Endpoint    string          `json:"endpoint"`
 	Removed     json.RawMessage `json:"removed"`
-	// Added is the claims a repository.claims_changed event added (claimsEntries) or the members a group.members.changed event
-	// added (mapMembersChanged, read only when MembersExternal is set); each reader knows its event's shape.
+	// Added is the claims a repository.claims_changed event added (claimsEntries), the members a group.members.changed event added
+	// (mapMembersChanged) or the groups a user.groups.synced event added (mapGroupsSynced); each reader knows its event's shape.
 	Added json.RawMessage `json:"added"`
-	// MembersExternal is true in the details of group.members.changed for a group that marks its members external, and
-	// ExternalAdded in those of user.groups.synced when the user joined such a group (R-AUTH-044): an addition then narrows.
-	MembersExternal bool `json:"membersExternal"`
-	ExternalAdded   bool `json:"externalAdded"`
+	// ExternalAdded is true in the details of user.groups.synced when the user joined a group that marks its members external
+	// (R-AUTH-044).
+	ExternalAdded bool `json:"externalAdded"`
+	// ResolveAgain are the rules of a Bastion's place whose callers resolve their rule again after a rule of the place was created
+	// or deleted, in the details of bastion.configuration.changed (Q-BAS-553).
+	ResolveAgain []string `json:"resolveAgain"`
 	// Block is "set" in the details of a finding event that set a download block (R-VULN-013).
 	Block string `json:"block"`
 	// Before and After are the old and the new value of a change event (a level, a flag).
@@ -209,8 +213,9 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		"endpoint.exposure.updated":    mapExposure,
 		"endpoint.exposure.deleted":    mapExposure,
 		audit.EventSettingsAuthChanged: mapSettings,
-		// A registration's configuration changed (R-BAS-093): every Bastion handshakes again and applies its own (Q-BAS-349).
-		audit.EventBastionConfigurationChanged: mapSettings,
+		// A registration's configuration changed (R-BAS-093): every Bastion handshakes again and applies its own (Q-BAS-349); a rule
+		// created or deleted at a Bastion's place also stales the answers that name the rules it displaced or was (Q-BAS-553).
+		audit.EventBastionConfigurationChanged: mapConfigurationChanged,
 		// A registration disabled or enabled (R-BAS-133): its disable is a member of its configuration, so every Bastion handshakes
 		// again within one poll and the disabled one applies it.
 		audit.EventBastionDisabled: mapSettings,
@@ -293,30 +298,48 @@ func mapPrincipal(ev FeedEvent, _ *detailsDoc, _ string) []rawEntry {
 	return []rawEntry{{kind: iface.FeedPrincipal, principals: []string{ev.ResourceID}}}
 }
 
-// mapGroupsSynced: the subject is the user whose groups were synchronized; additions only widen, except one to a group that marks
-// its members external (R-AUTH-044).
+// mapGroupsSynced: the subject is the user whose groups were synchronized. A removal narrows its grants; an addition may give it
+// another rule at a Bastion's place (Q-BAS-553), which its answers name, and makes it external when the group marks its members so
+// (R-AUTH-044).
 func mapGroupsSynced(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
-	if !hasEntries(d.Removed) && !d.ExternalAdded {
+	if !hasEntries(d.Removed) && !hasEntries(d.Added) && !d.ExternalAdded {
 		return nil
 	}
 	return mapPrincipal(ev, d, "")
 }
 
-// mapMembersChanged: a removed member loses the group's grants; an added member of a group that marks its members external becomes
-// external (R-AUTH-044). Other additions only widen.
+// mapMembersChanged: a removed member loses the group's grants; an added member may take the group's rule at a Bastion's place
+// (Q-BAS-553), which its kept answers do not name, and becomes external when the group marks its members so (R-AUTH-044). Both
+// drop what a Bastion keeps for the member, so its next request asks again.
 func mapMembersChanged(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
 	members := removedMembers(d.Removed)
-	if d.MembersExternal {
-		for _, m := range removedMembers(d.Added) {
-			if !slices.Contains(members, m) {
-				members = append(members, m)
-			}
+	for _, m := range removedMembers(d.Added) {
+		if !slices.Contains(members, m) {
+			members = append(members, m)
 		}
 	}
 	if len(members) == 0 {
 		return nil
 	}
 	return []rawEntry{{kind: iface.FeedPrincipal, names: members}}
+}
+
+// mapConfigurationChanged: a registration's configuration changed (R-BAS-093), so every Bastion handshakes again and applies its own
+// (Q-BAS-349). A rule of a Bastion's place created or deleted also changes which rule the place's callers are charged against: the
+// event names the rules whose callers resolve again (resolveAgain, written by the limits store), and a rule entry makes the answers
+// that name them stale (Q-BAS-553).
+func mapConfigurationChanged(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
+	out := []rawEntry{{kind: iface.FeedSettings}}
+	var rules []string
+	for _, id := range d.ResolveAgain {
+		if iface.ValidRuleID(id) && !slices.Contains(rules, id) {
+			rules = append(rules, id)
+		}
+	}
+	if len(rules) > 0 {
+		out = append(out, rawEntry{kind: iface.FeedRule, rules: rules})
+	}
+	return out
 }
 
 // mapRoleUnbound: a user or service account is named by ID; a group, a CI identity and the built-in principals reach callers
@@ -901,6 +924,8 @@ func (l lookups) entries(ev FeedEvent, es []rawEntry) []iface.FeedEntry {
 			if e.gated {
 				fe.Repositories = l.gated
 			}
+		case iface.FeedRule:
+			fe.Rules = e.rules
 		}
 		out = append(out, fe)
 	}

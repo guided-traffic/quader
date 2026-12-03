@@ -3923,7 +3923,7 @@ Context: R-LIM-013 resolves by the single caller, then the caller's groups, then
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The main installation names the applying rule's ID in the check answer and the marking; the Bastion resolves the address and kind rules from the place's table (chosen) | One member and one header; the table in the handshake | The groups never leave the main installation; an anonymous caller costs no request | A changed membership reaches the Bastion's charge with the caller's next answer, within the answer period (H-2284) |
+| (a) The main installation names the applying rule's ID in the check answer and the marking; the Bastion resolves the address and kind rules from the place's table (chosen) | One member and one header; the table in the handshake | The groups never leave the main installation; an anonymous caller costs no request | A changed membership reaches the Bastion's charge with the caller's next answer, within the answer period (H-2284, closed by [Q-BAS-553](bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once): the feed drops the answers a changed rule or a joined group concerns) |
 | (b) The handshake carries every rule with its "who", the groups' members included | The Bastion resolves everything | No member in the check | Membership lists of the main installation in a DMZ |
 | (c) The Bastion asks per request | | Always current | A request to the main installation per hit, against Q-BAS-326 |
 
@@ -4110,7 +4110,7 @@ owner objects.
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
-- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015; for a Bastion's budgets H-2284, H-2286, H-2287 and
+- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015; for a Bastion's budgets H-2286, H-2287 and
   H-2369): [security/usage-and-limits.md](../security/usage-and-limits.md).
 
 ### H-1005 · Counters lost in a Valkey outage or failover give a subject up to one more window of every budget

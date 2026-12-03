@@ -144,7 +144,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
     `App.bastionSubjectLimits` ([wire_bastion.go](../../internal/app/wire_bastion.go)), which reads no database; the intake stores the
     usage through the replica's usage buffer and the state in `bastion_status` ([report.go](../../internal/bastionmain/report.go)), after
     every refusal of the batch was decided, and its body bound is `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB, about 16 MiB,
-    the reporter sending a larger report in several batches (Q-BAS-442, Q-BAS-552); `bastion.configuration.changed` in `feedActions` maps to `settings`.
+    the reporter sending a larger report in several batches (Q-BAS-442, Q-BAS-552); `bastion.configuration.changed` in `feedActions` maps to `settings`,
+    and to a `rule` entry when a rule of the place was created or deleted (`resolveAgain`, Q-BAS-553).
   - *The web client* follows the API's members (`switches.handover`, the place kind `bastion`) without a new screen: E12 builds those.
   - *Joined with E9a and W-35's P6:* a new registration's configuration is the Bastion's built-in one (`settings.Builtin`, Q-BAS-448:
     the slots' wait of 5 s, the ceiling) with the anonymous parallel transfers of Q-LIM-310 (270) on both sides;

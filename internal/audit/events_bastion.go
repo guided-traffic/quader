@@ -58,6 +58,9 @@ func init() {
 	bastion(EventBastionDeleted, JournalRevocation, `{"type":"object","properties":{"tokensRevoked":{"type":"integer"}}}`)
 	bastion(EventBastionHandoverEnabled, NoJournal, `{"type":"object"}`)
 	bastion(EventBastionHandoverDisabled, JournalRevocation, `{"type":"object"}`)
+	// A rule of a Bastion's place created or deleted names itself (rule) and the rules whose callers resolve their rule again
+	// (resolveAgain), which the feed turns into a rule entry (bastion.md Q-BAS-553).
 	bastion(EventBastionConfigurationChanged, NoJournal,
-		`{"type":"object","required":["parts"],"properties":{"parts":`+eventSchemaNames+`,"before":{"type":"object"},"after":{"type":"object"}}}`)
+		`{"type":"object","required":["parts"],"properties":{"parts":`+eventSchemaNames+`,"before":{"type":"object"},"after":{"type":"object"},`+
+			`"rule":{"type":"string"},"resolveAgain":`+eventSchemaNames+`}}`)
 }

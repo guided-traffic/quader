@@ -391,6 +391,39 @@ func (x *Index) applyGroups(res *Resolution, p Place, rules []*Rule, s Subject) 
 	res.Figures = out
 }
 
+// RuleRef is a rule of a place as [Outranked] reads it: its ID and the kind of its "who".
+type RuleRef struct {
+	ID  string
+	Who WhoKind
+}
+
+// Outranked names the rules of a Bastion's place whose callers a rule created there may take over (step 3 of R-LIM-013, Q-BAS-553):
+// a single caller's rule ranks above every group and kind rule, a group's above every kind rule and above the group rules after
+// it, since a caller in several groups is named the rule with the lowest ID (resolveAt); a kind or address rule takes no signed-in
+// caller from another rule, because the main installation names the kind rule only when no other rule applies, and an anonymous
+// caller's rule is the Bastion's own choice. A caller's kept answers name its rule, so the answers that name these go and the
+// caller's next request learns its rule. The coarse part: a single caller's rule names every group and kind rule of the place,
+// because the rule a caller holds is not known here.
+func Outranked(created RuleRef, place []RuleRef) []string {
+	var out []string
+	for _, r := range place {
+		if r.ID == created.ID {
+			continue
+		}
+		take := false
+		switch created.Who {
+		case WhoUser, WhoTechnicalToken, WhoCIProject:
+			take = r.Who == WhoGroup || r.Who == WhoEvery
+		case WhoGroup:
+			take = r.Who == WhoEvery || (r.Who == WhoGroup && r.ID > created.ID)
+		}
+		if take {
+			out = append(out, r.ID)
+		}
+	}
+	return out
+}
+
 // instanceFigures is what the instance place gives a subject: step 3 of R-LIM-013 at the instance only.
 func (x *Index) instanceFigures(s Subject) Figures {
 	var res Resolution

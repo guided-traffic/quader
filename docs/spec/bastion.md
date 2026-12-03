@@ -960,11 +960,11 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `token.revoked`, `ci.token.revoked`, `token.rotated` | `{"kind": "token", "tokens": [<token ID>]}` (for `token.rotated`, the predecessor) |
 | `file.link.revoked` (a publisher's revoke and the delete of a file, [storage.md](storage.md) R-STOR-112) | `{"kind": "token", "tokens": [<link ID>, …]}`: every link it names; the interface is unchanged (a link is a credential of its own route, which a Bastion does not serve yet) |
 | `user.disabled`, `user.deleted`, `serviceaccount.disabled`, `serviceaccount.deleted` | `{"kind": "principal", "principals": [<ID>]}` |
-| `group.members.changed`, `user.groups.synced` | `principal` with every removed member |
+| `group.members.changed`, `user.groups.synced` | `principal` with every removed and every added member: a removal narrows the member's grants, an addition may give it its group's rule at a Bastion's place, which its kept answers do not name ([Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)) |
 | `authz.role.unbound` of a user or service account | `principal` with that principal |
 | `group.deleted`, `authz.role.unbound` of a group, `authz.policy.deleted`, `authz.policy.updated`, `authz.settings.changed`, the `ci.issuer.*` and `ci.mapping.*` disables, deletions and updates, `endpoint.exposure.deleted` and `.updated` of the default endpoint | `{"kind": "grants"}`: every permission answer of every caller; `authz.settings.changed` that changed `visibility.artifacts` yields `settings` as well; one whose changed members are levels only (`visibility.artifacts`, `visibility.wiki`) and none of them lower than before yields no `grants`: a raise opens reads and makes no kept answer wrong |
 | `settings.auth.changed` | `{"kind": "settings"}` |
-| `bastion.configuration.changed` (R-BAS-093; built by E8) | `{"kind": "settings"}`: every Bastion handshakes again and applies its registration's configuration; a change of one registration costs every replica of every Bastion one handshake |
+| `bastion.configuration.changed` (R-BAS-093; built by E8) | `{"kind": "settings"}`: every Bastion handshakes again and applies its registration's configuration; a change of one registration costs every replica of every Bastion one handshake. A rule of a Bastion's place created or deleted also yields `{"kind": "rule", "rules": [<rule ID>, …]}`: the deleted rule, or the rules whose callers the created one may take over ([Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)) |
 | `bastion.disabled`, `bastion.enabled` (R-BAS-133, *revised on 2026-11-27*: before, a disable yielded none) | `{"kind": "settings"}`: the disable is a member of the configuration, so the disabled Bastion applies it within one poll |
 | `bastion.deployments.changed` (R-BAS-138, built on 2026-11-28) | `{"kind": "settings"}`: the live deployments are the configuration's `deployments`, so every deployment of the registration takes its new share within one poll |
 | `authz.project.visibility_changed` | `{"kind": "settings"}`, so the Bastion asks the handshake for `anonymousReads` again, and `grants` when the level was lowered ([authorization.md](authorization.md) R-AUTHZ-036) |
@@ -1324,7 +1324,8 @@ package answer is `<credential key>|<projectKey>/<repoKey>|<package>`, and its V
      unreachable (R-BAS-027);
   2. `now <` the token's expiry, never extended;
   3. no feed entry that matches the answer was received after `o − 15 s`: a `token` entry naming its token, a `principal` entry
-     naming its principal, a `grants` entry for a read-shape, package or URL answer, a `content` entry naming its repository for a URL
+     naming its principal, a `rule` entry naming the rule its subject was named with (R-BAS-096,
+     [Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)), a `grants` entry for a read-shape, package or URL answer, a `content` entry naming its repository for a URL
      answer (a `content` entry leaves a package answer usable and makes the cache entry stale instead, R-BAS-022); 15 s covers the main installation's revocation bound (at most 10 s, R-AUTH-023) and the clock skew between Bastion
      replicas;
   4. `o` is not earlier than the start of the replica's feed history plus 15 s (R-BAS-026).
@@ -5329,8 +5330,8 @@ Q-LIM-304, Q-LIM-307 to Q-LIM-309; the record is
 Each requirement names the package of the build plan
 [developer/bastion-limits.md](../developer/bastion-limits.md) that builds it; the requirements it revises say in a marked sentence what
 the code does until then. The gaps are on [security/bastion.md](../security/bastion.md#what-this-does-not-cover) (H-2280 to H-2283,
-H-2285, H-2289 to H-2297) and [security/usage-and-limits.md](../security/usage-and-limits.md#what-this-does-not-cover) (H-2284, H-2286,
-H-2287 and E9b's H-2369; H-2288 and H-2368 closed by Q-BAS-551 and Q-BAS-550).
+H-2285, H-2289 to H-2297) and [security/usage-and-limits.md](../security/usage-and-limits.md#what-this-does-not-cover) (H-2286,
+H-2287 and E9b's H-2369; H-2288 and H-2368 closed by Q-BAS-551 and Q-BAS-550, H-2284 by Q-BAS-553).
 
 The owner's words this section rests on. His task of about 10:40: "Die Download-Limits müssen sich durch den Administrator detailiert
 konfigurieren lassen. Ich denke es ist auch Sinnvoll, eine angepasste Konfiguration pro Bastion zuzulassen. Intern könnten die Limits
@@ -5810,6 +5811,17 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
   the main installation resolves a signed-in caller's rule at the Bastion place, because it knows the groups, and names the rule's ID in the
   check answer and the marking; the handshake carries the place's table, each rule's ID with its effective figures, the address rules and the
   kind rules; the Bastion resolves the address rules (the longest prefix wins) and the kind rules itself.
+- **A changed rule holds at once** ([Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)):
+  a rule's new figures come with the handshake its `bastion.configuration.changed` asks for; which rule a caller holds changes with the feed.
+
+| Change at the main installation | Feed entry | Answers that go |
+|---|---|---|
+| a rule of the place updated | `settings` | none: the caller keeps its rule, the handshake brings the figures |
+| a rule of the place deleted | `settings`, `rule` naming it | those naming it |
+| a rule of the place created | `settings`, `rule` naming what it outranks: for a group's rule the kind rules and the group rules with a higher ID (a caller in several groups is named the lowest), for a single caller's rule every group and kind rule | those naming one of them |
+| a member added to a group, a group added to a user (`group.members.changed`, `user.groups.synced`) | `principal` naming the member | the member's |
+
+  The caller's next request is a conditional request or a check whose answer names its rule now.
 
 *Built on 2026-11-26 by E7, the wire's part:* `subject.limits` of the check answer and `Quader-Bastion-Limits` of the marking
 (`iface.SubjectLimits`, read and written with the key percent-encoded; a marking that names limits for a subject other than a token, twice
@@ -17465,6 +17477,48 @@ that part back, and it is counted twice ([security/bastion.md](../security/basti
 (`400 bastion_interface_mismatch`, R-BAS-009). **Applied in the spec:** R-BAS-009, R-BAS-016, the wire, Q-BAS-442,
 [usage-and-limits.md](usage-and-limits.md) R-LIM-045; H-2354 closed; code: `MaxUsageRows` in [usage.go](../../internal/bastion/iface/usage.go),
 `MaxRows` in [usage.go](../../internal/bastion/usage/usage.go).
+
+### Q-BAS-553 · A rule created or deleted at a Bastion's place, and a joined group, stale the answers at once
+
+Status: **Decided by the development agent under the owner's rule** (his D5: a narrowing holds at once). It closes H-2284.
+
+Context: the main installation names a signed-in caller's rule at a Bastion's place with its answers
+([Q-LIM-302](usage-and-limits.md#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules)),
+and the Bastion charged by it until the answer ended (`bastion.answers.period`, 5 minutes). A rule's new figures came at once with the
+handshake; a new rule for a group, a deleted rule and a member added to a group waited for the caller's next answer.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A feed kind `rule` naming the rules whose callers resolve again; an added member a `principal` entry (chosen) | The answers name their rule; the limits store writes the rules into `bastion.configuration.changed` | Only the answers of the callers the change can move go; the mapping stays a function of the event | The interface changes (version 20); a single caller's new rule names every group and kind rule of its place |
+| (b) `grants` for every rule change | No interface change | Nothing to build at the Bastion | Every caller of every Bastion asks again for one rule at one place |
+| (c) Leave it | | | A tightened rule waits up to one answer period |
+
+**Choice:** (a). The interface's own rule decides the version: a feed kind is a member of the interface (R-BAS-009); a Bastion of
+version 19 would read the unknown kind as `grants` (`applyEntries`), never miss it, but the versions must be equal anyway.
+
+| Step | Where | What |
+|---|---|---|
+| The rules named | `Outranked` in [index.go](../../internal/limits/index.go), `CreateRule` and `DeleteRule` of [store.go](../../internal/limits/store/store.go) | a deleted rule names itself; a created one names the rules of its place it outranks at step 3 of R-LIM-013; both go into the event's `resolveAgain` |
+| The entry | `mapConfigurationChanged`, `mapMembersChanged`, `mapGroupsSynced` of [feed.go](../../internal/bastionmain/feed.go) | `settings` and `rule`; an added member or group `principal` |
+| The answers | `answerBase` and `entryMatcher` of [answerstore.go](../../internal/bastion/engine/answerstore.go), `FeedLog` of [answers.go](../../internal/bastion/answers/answers.go) | every answer carries its subject's rule; a `rule` entry makes those naming it unusable (rule 3 of R-BAS-020) and deletes them |
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant M as Main installation
+  participant B as Bastion
+  A->>M: a rule for group devs at the place of B
+  M->>M: bastion.configuration.changed, resolveAgain = kind rules, later group rules
+  B->>M: feed
+  M-->>B: settings, rule [kind-user, …]
+  B->>B: drops the answers naming them, handshakes
+  Note over B: a member of devs: its next request asks the main installation, whose marking names the group's rule
+```
+
+Tests: `TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom` (every caller a created rule moves held a rule it
+names), `TestR_BAS_015_TheMappingTableOfTheFeed`, `TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers` (unit,
+milliseconds, no data). **Applied in the spec:** R-BAS-015, R-BAS-020, R-BAS-096, the wire of version 20,
+[security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place); H-2284 closed.
 
 ## What this does not cover
 

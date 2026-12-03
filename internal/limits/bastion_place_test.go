@@ -1,12 +1,16 @@
 package limits
 
 import (
+	"slices"
 	"testing"
 )
 
-// bastionIndex is the instance's built-ins and the place of the registration b-partners under the preset Internet, with a rule of
+// bastionIndex is the index of [bastionSnapshot].
+func bastionIndex() *Index { return NewIndex(bastionSnapshot()) }
+
+// bastionSnapshot is the instance's built-ins and the place of the registration b-partners under the preset Internet, with a rule of
 // its own for the technical token tt-partner and an anonymous /24.
-func bastionIndex() *Index {
+func bastionSnapshot() Snapshot {
 	s := builtinSnapshot()
 	partners := BastionPlace("b-partners", "partners")
 	for _, e := range []struct{ who, profile string }{
@@ -22,7 +26,7 @@ func bastionIndex() *Index {
 		Rule{ID: "r-partner-token", Place: partners, WhoKind: WhoTechnicalToken, WhoRef: "tt-partner", Profile: ProfileTechnical},
 		Rule{ID: "r-partner-24", Place: partners, WhoKind: WhoAddress, WhoRef: "198.51.100.0/24", Profile: ProfileRestricted},
 	)
-	return NewIndex(s)
+	return s
 }
 
 // TestR_LIM_043_ABastionsPlaceResolvesAlone: a rule for a technical token at the place of partners applies to that token through
@@ -129,5 +133,60 @@ func TestR_LIM_046_TheBastionProfilesHoldOneCommandOfEveryClient(t *testing.T) {
 				t.Errorf("%s: %s is unlimited", profile, Figure(i))
 			}
 		}
+	}
+}
+
+// TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom: whatever rule is created at a Bastion's place, every
+// signed-in caller whose resolved rule it changes held one of the rules [Outranked] names, so the feed's rule entry stales that
+// caller's answers (bastion.md Q-BAS-553); a kind rule's holders are named when a group or a single caller's rule takes them, a group
+// rule's when a group rule with a lower ID or a single caller's rule does. Milliseconds, no data.
+func TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom(t *testing.T) {
+	partners := BastionPlace("b-partners", "partners")
+	base := bastionSnapshot()
+	base.Rules = append(base.Rules, Rule{ID: "r-5-ops", Place: partners, WhoKind: WhoGroup, WhoRef: "g-ops", Profile: ProfileRestricted})
+	callers := []Subject{
+		{Kind: KindUser, Ref: "u-alice", Groups: []string{"g-devs"}},
+		{Kind: KindUser, Ref: "u-bob", Groups: []string{"g-ops", "g-devs"}},
+		{Kind: KindUser, Ref: "u-carol"},
+		{Kind: KindUser, Ref: "u-dave", Groups: []string{"g-devs"}, Admin: true},
+		{Kind: KindTechnicalToken, Ref: "tt-partner", Groups: []string{"g-devs"}},
+		{Kind: KindTechnicalToken, Ref: "tt-other", Groups: []string{"g-ops"}},
+		{Kind: KindCI, Ref: "gitlab:web"},
+	}
+	for _, created := range []Rule{
+		{ID: "r-1-devs", Place: partners, WhoKind: WhoGroup, WhoRef: "g-devs", Profile: ProfileRestricted},
+		{ID: "r-9-devs", Place: partners, WhoKind: WhoGroup, WhoRef: "g-devs", Profile: ProfileRestricted},
+		{ID: "r-alice", Place: partners, WhoKind: WhoUser, WhoRef: "u-alice", Profile: ProfileRestricted},
+		{ID: "r-bob", Place: partners, WhoKind: WhoUser, WhoRef: "u-bob", Profile: ProfileRestricted},
+		{ID: "r-ci", Place: partners, WhoKind: WhoCIProject, WhoRef: "gitlab:web", Profile: ProfileRestricted},
+		{ID: "r-other", Place: partners, WhoKind: WhoTechnicalToken, WhoRef: "tt-other", Profile: ProfileRestricted},
+		{ID: "r-24", Place: partners, WhoKind: WhoAddress, WhoRef: "203.0.113.0/24", Profile: ProfileRestricted},
+	} {
+		before := NewIndex(base)
+		after := base
+		after.Rules = append(append([]Rule{}, base.Rules...), created)
+		x := NewIndex(after)
+		var place []RuleRef
+		for _, r := range after.Rules {
+			if r.Place == partners {
+				place = append(place, RuleRef{ID: r.ID, Who: r.WhoKind})
+			}
+		}
+		named := Outranked(RuleRef{ID: created.ID, Who: created.WhoKind}, place)
+		for _, s := range callers {
+			was, is := before.ResolveBastion(s, "b-partners").Rule, x.ResolveBastion(s, "b-partners").Rule
+			if was == nil || is == nil || was.ID == is.ID {
+				continue
+			}
+			if !slices.Contains(named, was.ID) {
+				t.Errorf("%s: %s moved from %s to %s, but the rules named are %v", created.ID, s.Ref, was.ID, is.ID, named)
+			}
+		}
+		if slices.Contains(named, created.ID) {
+			t.Errorf("%s names itself", created.ID)
+		}
+	}
+	if got := Outranked(RuleRef{ID: "r-24", Who: WhoAddress}, []RuleRef{{ID: "kind-user", Who: WhoEvery}}); len(got) != 0 {
+		t.Errorf("an address rule takes no signed-in caller, yet names %v", got)
 	}
 }

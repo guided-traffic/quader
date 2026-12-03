@@ -143,6 +143,29 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 		}
 	})
 
+	t.Run("R-BAS-096 a group's rule created and deleted names the rules whose callers resolve again", func(t *testing.T) {
+		// Read in the write's transaction: a group's new rule outranks the place's five kind rules, which the feed's rule entry names.
+		rule := limits.Rule{Place: limits.BastionPlace(bid, "partners"), WhoKind: limits.WhoGroup, WhoRef: "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e43", Profile: limits.ProfileRestricted}
+		if err := st.CreateRule(context.Background(), actor, &rule); err != nil {
+			t.Fatal(err)
+		}
+		r.flush()
+		ev := e.events(audit.EventBastionConfigurationChanged)
+		again, _ := ev[len(ev)-1].Details["resolveAgain"].([]any)
+		kinds := e.number(`SELECT count(*) FROM limit_assignment WHERE bastion_id = $1::uuid AND who_kind = 'every'`, bid)
+		if ev[len(ev)-1].Details["rule"] != rule.ID || int64(len(again)) != kinds || slices.Contains(again, any(rule.ID)) {
+			t.Fatalf("the created rule's event names %v, want the %d kind rules: %+v", again, kinds, ev[len(ev)-1])
+		}
+		if err := st.DeleteRule(context.Background(), actor, rule, 1); err != nil {
+			t.Fatal(err)
+		}
+		r.flush()
+		ev = e.events(audit.EventBastionConfigurationChanged)
+		if again, _ := ev[len(ev)-1].Details["resolveAgain"].([]any); len(again) != 1 || again[0] != rule.ID {
+			t.Fatalf("the deleted rule's event names %v, want the rule itself", again)
+		}
+	})
+
 	t.Run("R-LIM-043 a profile's change raises the revision of the registrations that name it and of no other", func(t *testing.T) {
 		want(t, r.call("POST", bastions, c.admin, map[string]any{"name": "standby"}), http.StatusCreated, "")
 		want(t, r.call("PATCH", bastions+"/standby", c.admin, map[string]any{"limits": map[string]any{"preset": "internal"}}, "If-Match", "*"), http.StatusOK, "")

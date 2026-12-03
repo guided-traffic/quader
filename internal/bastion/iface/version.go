@@ -72,4 +72,7 @@ package iface
 //
 // Version 19 (R-BAS-016, R-LIM-045, Q-BAS-552): a batch carries at most 10,000 usage rows ([MaxUsageRows], before 100,000); a
 // replica sends the usage of a flush in as many batches as it needs.
-const InterfaceVersion = 19
+//
+// Version 20 (R-BAS-015, R-BAS-096, Q-BAS-553): the feed kind [FeedRule] with its list rules, which makes the answers that name a
+// rule of a Bastion's place stale when the rule was deleted or a rule that ranks above it was created.
+const InterfaceVersion = 20

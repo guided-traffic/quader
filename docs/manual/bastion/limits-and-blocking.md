@@ -63,6 +63,9 @@ At the cap running downloads slow down and share it. A new download that would w
 Two budgets count a download through a Bastion: the rules of the Bastion's place count what the Bastion serves, and the installation's
 [download limits](../administer/download-limits.md) count what the installation serves, including the Bastion's fetches.
 
+A changed rule of this Bastion applies to a client's next request, also a new or deleted rule for a group and a member added to a
+group: the Bastion asks the main installation again for the clients it concerns.
+
 ## Several deployments
 
 Deployments of one registration heard within three minutes divide some figures equally, rounded down; the card's **Replicas** line

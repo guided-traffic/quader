@@ -343,7 +343,8 @@ const (
 	// FeedToken: the tokens listed in Tokens are revoked.
 	FeedToken FeedKind = "token"
 	// FeedPrincipal: the principals listed in Principals can no longer be used
-	// as before (disabled, deleted, a member removed, a binding removed).
+	// as before (disabled, deleted, a member removed, a binding removed), or a
+	// group they joined may carry another rule at a Bastion's place (Q-BAS-553).
 	FeedPrincipal FeedKind = "principal"
 	// FeedGrants: every permission answer of every caller is stale.
 	FeedGrants FeedKind = "grants"
@@ -359,12 +360,16 @@ const (
 	// its change list ([PathCatalogue]) at once instead of at its next poll; the entry names no registration, so every such
 	// Bastion reads, and one whose catalogue did not change gets an empty list.
 	FeedCatalogue FeedKind = "catalogue"
+	// FeedRule: the rules of a Bastion's place listed in Rules may no longer be the ones their callers are charged against
+	// (R-BAS-096, Q-BAS-553): a rule was deleted, or a rule was created that ranks above them. Every answer whose subject names
+	// one of them ([SubjectLimits.Rule]) is stale, so the caller's next request asks again and learns its rule.
+	FeedRule FeedKind = "rule"
 )
 
-// Valid reports whether k is one of the six kinds.
+// Valid reports whether k is one of the seven kinds.
 func (k FeedKind) Valid() bool {
 	switch k {
-	case FeedToken, FeedPrincipal, FeedGrants, FeedSettings, FeedContent, FeedCatalogue:
+	case FeedToken, FeedPrincipal, FeedGrants, FeedSettings, FeedContent, FeedCatalogue, FeedRule:
 		return true
 	}
 	return false
@@ -377,7 +382,7 @@ func (k FeedKind) Valid() bool {
 // and the same event always yields the same IDs. Entries
 // carry IDs and qualified repository names, never names or secrets. Exactly one of the
 // lists is set, by Kind: Tokens for token, Principals for principal,
-// Repositories for content, none for grants and settings.
+// Repositories for content, Rules for rule, none for grants and settings.
 type FeedEntry struct {
 	ID           string    `json:"id"`
 	At           time.Time `json:"at"`
@@ -385,6 +390,7 @@ type FeedEntry struct {
 	Tokens       []string  `json:"tokens,omitempty"`
 	Principals   []string  `json:"principals,omitempty"`
 	Repositories []string  `json:"repositories,omitempty"`
+	Rules        []string  `json:"rules,omitempty"`
 }
 
 // FeedAnswer is the answer of GET /api/v1/bastion/feed (R-BAS-015).

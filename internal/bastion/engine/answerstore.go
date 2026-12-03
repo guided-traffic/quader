@@ -214,7 +214,11 @@ func identity(sub iface.Subject) (tokenID, principalID string, exp *time.Time) {
 // answerBase returns the part of an answer the validity rules read, for a credential that turned out to be sub.
 func answerBase(kind answers.Kind, o time.Time, sub iface.Subject, repo string) answers.Answer {
 	id, pid, exp := identity(sub)
-	return answers.Answer{Kind: kind, ObtainedAt: o, TokenID: id, PrincipalID: pid, TokenExpiresAt: exp, Repository: repo}
+	a := answers.Answer{Kind: kind, ObtainedAt: o, TokenID: id, PrincipalID: pid, TokenExpiresAt: exp, Repository: repo}
+	if sub.Kind == iface.SubjectToken && sub.Limits != nil {
+		a.Rule = sub.Limits.Rule // a rule entry of the feed names it (Q-BAS-553)
+	}
+	return a
 }
 
 // Drop implements [link.AnswerSink]: the entries of one feed page delete the answers they match from the
@@ -229,17 +233,17 @@ func (s *answerStore) Drop(entries []iface.FeedEntry) {
 	s.dropWhere(m.matches)
 }
 
-// entryMatcher is what a set of feed entries makes unusable (R-BAS-015, rule 3 of R-BAS-020): the token or
-// principal of an answer is named; a grants entry stales every shape, package and URL answer; a content entry stales
+// entryMatcher is what a set of feed entries makes unusable (R-BAS-015, rule 3 of R-BAS-020): the token,
+// principal or rule of an answer is named; a grants entry stales every shape, package and URL answer; a content entry stales
 // the URL answers of the repositories it names, not their package answers, which only ever serve fresh entries
 // (Q-BAS-249). A settings entry invalidates no answer.
 type entryMatcher struct {
-	tokens, principals, repos map[string]struct{}
-	grants                    bool
+	tokens, principals, repos, rules map[string]struct{}
+	grants                           bool
 }
 
 func newEntryMatcher(entries []iface.FeedEntry) entryMatcher {
-	m := entryMatcher{tokens: map[string]struct{}{}, principals: map[string]struct{}{}, repos: map[string]struct{}{}}
+	m := entryMatcher{tokens: map[string]struct{}{}, principals: map[string]struct{}{}, repos: map[string]struct{}{}, rules: map[string]struct{}{}}
 	for _, e := range entries {
 		switch e.Kind {
 		case iface.FeedToken:
@@ -256,13 +260,17 @@ func newEntryMatcher(entries []iface.FeedEntry) entryMatcher {
 			for _, r := range e.Repositories {
 				m.repos[r] = struct{}{}
 			}
+		case iface.FeedRule:
+			for _, id := range e.Rules {
+				m.rules[id] = struct{}{}
+			}
 		}
 	}
 	return m
 }
 
 func (m entryMatcher) empty() bool {
-	return !m.grants && len(m.tokens) == 0 && len(m.principals) == 0 && len(m.repos) == 0
+	return !m.grants && len(m.tokens) == 0 && len(m.principals) == 0 && len(m.repos) == 0 && len(m.rules) == 0
 }
 
 func (m entryMatcher) matches(a answers.Answer) bool {
@@ -270,6 +278,9 @@ func (m entryMatcher) matches(a answers.Answer) bool {
 		return true
 	}
 	if _, ok := m.principals[a.PrincipalID]; ok && a.PrincipalID != "" {
+		return true
+	}
+	if _, ok := m.rules[a.Rule]; ok && a.Rule != "" {
 		return true
 	}
 	if m.grants && (a.Kind == answers.Shape || a.Kind == answers.URL || a.Kind == answers.Package) {
