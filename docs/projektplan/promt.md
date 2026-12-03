@@ -1491,6 +1491,10 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The owner on the status-column preview, 2026-12-03:** **""Aufgenommen von" ist zu lang. Das macht die Spalte zu fett für ein Sting mit
   am Ende wahrscheinlich 1-2 Zeichen"** — the column's header becomes "Virtuell" / "Virtual" (its help says it counts the virtual
   repositories that list the registry); the column as wide as its numbers.
+- **The user settings area and the scheme, preview approved by the owner on 2026-12-03: "freigegeben"** — lands: "Einstellungen" in the
+  user menu opens the user settings with their own side bar (Profile, Personal tokens, Preferences, Sessions, Usage); the Preferences page
+  holds the mode (Light, Dark, System; default System), stored with the account; the top bar's button switches light/dark for the
+  current view only. The Bastion keeps its own scheme menu (no accounts there).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
