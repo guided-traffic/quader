@@ -3,7 +3,7 @@
 // upstream requests and the limit events per figure. The engine adds what each request costs; the download reporter drains the
 // buffer with every flush into the batch's usage member and hands back what it could not send.
 //
-// The buffer is bounded as the main installation's own is (R-LIM-028): at most iface.MaxUsageRows rows between two drains, and
+// The buffer is bounded as the main installation's own is (R-LIM-028): at most MaxRows rows between two drains, and
 // what a further key would have made is folded into an overflow row per bucket, repository and subject kind, which counts the
 // subjects it folded. A request whose repository the Bastion does not know (the registry root's /v2/ and token routes) counts in
 // the budgets but makes no row: the main installation stores a Bastion's usage per repository.
@@ -19,6 +19,10 @@ import (
 
 // BucketSeconds is the length of a usage bucket (R-LIM-027): five minutes.
 const BucketSeconds = 300
+
+// MaxRows bounds the rows between two drains (Q-LIM-308), the main installation's own bound; the reporter sends them in batches of
+// at most iface.MaxUsageRows (Q-BAS-552).
+const MaxRows = 100_000
 
 // maxFoldedSubjects bounds the subject keys the overflow rows remember to count each subject once; past it every fold of a new
 // key counts as a subject, so the count is high rather than the memory unbounded.
@@ -57,10 +61,10 @@ type Buffer struct {
 	nfold  int
 }
 
-// New returns an empty buffer of at most maxRows rows between two drains; 0 means iface.MaxUsageRows.
+// New returns an empty buffer of at most maxRows rows between two drains; 0 means MaxRows.
 func New(maxRows int) *Buffer {
-	if maxRows <= 0 || maxRows > iface.MaxUsageRows {
-		maxRows = iface.MaxUsageRows
+	if maxRows <= 0 || maxRows > MaxRows {
+		maxRows = MaxRows
 	}
 	b := &Buffer{max: maxRows}
 	b.reset()

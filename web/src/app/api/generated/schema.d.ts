@@ -5764,11 +5764,12 @@ export interface paths {
          *     not recorded and counts as dropped, one in the future is recorded at the time of receipt. A spooled event's `id` is taken
          *     once: a spool line delivered again records nothing (Q-BAS-546). A non-zero `dropped` records `bastion.downloads.dropped`. With `audit.record_downloads: false` the answer is `204` and nothing is recorded. The batch
          *     also carries the replica's `usage` and `status` (R-LIM-045), valid without an event; their bounds are checked (`422`
-         *     beyond them). The usage rows go into the usage store at the place `bastion:<id>` through the replica's usage buffer, and
-         *     the status replaces the replica's row of `bastion_status`, whether or not downloads are recorded; a batch refused for its
-         *     events stores neither, so a batch sent again is never counted twice. The body is at most `bastions.downloads.max_batch` ×
-         *     10 KiB for the events, 640 bytes for each of 100,000 usage rows and 256 KiB for the rest (Q-BAS-442), about 71 MiB with
-         *     the defaults.
+         *     beyond them; at most 10,000 usage rows, a replica sends a larger report in several batches, Q-BAS-552). The usage rows go
+         *     into the usage store at the place `bastion:<id>` through the replica's usage buffer, and the status replaces the replica's
+         *     row of `bastion_status`, whether or not downloads are recorded; a refused batch stores neither, so a batch sent again is
+         *     never counted twice. The body is at most `bastions.downloads.max_batch` × 10 KiB for the events, 640 bytes for each of
+         *     10,000 usage rows and 256 KiB for the rest, about 16 MiB with the defaults; a larger body answers `413` before it is
+         *     decoded.
          */
         post: operations["bastionDownloads"];
         delete?: never;

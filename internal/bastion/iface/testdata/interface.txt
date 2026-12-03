@@ -1,4 +1,4 @@
-interface version 18
+interface version 19
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -103,7 +103,7 @@ const MaxPackageBytes = 512
 const MaxRegistryTokenBytes = 4096
 const MaxRuleIDBytes = 64
 const MaxStatusBlocks = 100
-const MaxUsageRows = 100_000
+const MaxUsageRows = 10_000
 const MediaType = "application/json"
 const ModeAudit LimitsMode = "audit"
 const ModeEnforce LimitsMode = "enforce"

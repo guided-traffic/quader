@@ -513,7 +513,7 @@ built by the packages each row names (the spec's R-BAS-093 to R-BAS-099 say what
 probes' admission; a write costs the Bastion its request limit and nothing of the main installation. The Bastion issues a token without a key: it is worth a request without a credential, anyone can mint one, and the main installation refuses it ([H-2350](#h-2350--anyone-can-mint-an-anonymous-registry-token-of-a-bastion)); a withdrawal reaches a kept anonymous document through the feed ([H-2351](#h-2351--a-withdrawal-reaches-an-anonymous-callers-kept-document-within-the-feeds-bound-no-longer-at-its-next-read)) | R-BAS-094, R-BAS-095, Q-BAS-435 |
 | Budgets per subject at the Bastion | A hit is counted against the caller's budget at the Bastion's place, which narrows [H-1381](../spec/bastion.md#h-1381--the-main-installations-limits-and-blocks-do-not-reach-hits-from-per-package-answers); the subject key and the applying rule come from the main installation, which names more of each caller to the Bastion than the marking did ([H-2281](#h-2281--the-check-answer-names-each-callers-subject-key-and-rule-to-the-bastion)) | R-BAS-096, Q-BAS-328 |
 | A cap on the bytes between the two (built, E10) | The Bastion paces every body it reads, from the main installation and from the object store, to its registration's throughput, 200 MB/s by default with a quarter for anonymous callers, so a flood of distinct artifacts fills neither the transfer network nor the store's egress beyond it; a Bastion that was taken over ignores its own cap ([H-2289](#h-2289--a-bastion-that-was-taken-over-ignores-its-throughput-cap)); without Valkey each replica holds its share ([H-2360](#h-2360--without-valkey-the-throughputs-replicas-hold-their-shares-as-bastionreplicas-says)); the hourly volume refuses the next miss, not a running transfer ([H-2361](#h-2361--the-throughputs-hourly-volume-is-checked-when-a-miss-is-admitted-not-while-it-reads)) | R-BAS-097, Q-BAS-455 |
-| The Bastion reports usage and state | The main installation stores what a Bastion says it served; it is the Bastion's word ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)) | R-BAS-016, R-LIM-045 |
+| The Bastion reports usage and state | The main installation stores what a Bastion says it served; it is the Bastion's word ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)). A batch carries at most 10,000 usage rows and its body at most about 16 MiB with the defaults, refused `413` beyond before it is decoded; a replica sends a larger report in several batches (H-2354, closed by [Q-BAS-552](../spec/bastion.md#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows)) | R-BAS-016, R-LIM-045, Q-BAS-552 |
 | Egress addresses per registration (built, E13) | A Bastion token makes its forwarded client address count only from its own registration's addresses, no longer from any address of one list for all registrations ([who may speak as a Bastion](#who-may-speak-as-a-bastion)) | R-BAS-017, Q-BAS-334 |
 | A pair of deployments under one registration (W-41's E, Bastion Valkey P5 and P6) | The deployments that connect with the same token divide the anonymous ceiling, the slots and the throughput equally among those the main installation heard within 3 minutes, so the main installation sees each figure once; an idle deployment's share stays unused ([H-2454](#h-2454--a-registrations-figures-are-divided-equally-whatever-each-deployments-demand)), a join may pass a figure by one share for about a feed poll ([H-2455](#h-2455--for-about-one-feed-poll-after-a-deployment-joins-the-registrations-figures-may-be-passed-by-its-share)), and each deployment keeps its own flood figures, budgets and blocks ([H-2456](#h-2456--a-caller-that-uses-two-deployments-gets-each-ones-flood-figures-and-budgets-and-a-block-holds-where-it-was-set)) | R-BAS-135, R-BAS-138, Q-BAS-540, Q-BAS-541 |
 | Nothing names the main installation | No host, base URL, request ID, rule, place, internal repository name or version in a Bastion's answers; what remains tells that an installation stands behind it, not which ([H-2294](#h-2294--a-bastions-answers-still-tell-that-an-installation-stands-behind-it)). *Since W-35's P8 with E17:* the problems the main installation renders for a forward carry their forward texts, every 5xx of a forward the neutral text of its status, and a registry token names only its anonymity, expiry and grant ([H-2297](#h-2297--a-registry-tokens-readable-grant-tells-its-holder-which-of-the-names-it-asked-for-it-may-pull), [H-2323](#h-2323--a-4xx-text-written-later-reaches-a-forward-as-written-until-it-is-given-its-forward-text)) | R-BAS-099, R-BAS-114, R-BAS-115 |
@@ -739,7 +739,7 @@ The gaps of the Bastion's mechanisms are recorded on the spec page, where the me
 that no mechanism of the Bastion holds, because the chart leaves it to the cluster operator, is recorded on this page:
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34)
 are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
-H-2349 to H-2351, H-2354, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283, H-2354 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
+H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 and H-2355 E8's, live; H-2354 is closed by Q-BAS-552); so are the gaps of the public catalogue's wire (W-35, interface version 8),
 H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
@@ -967,9 +967,15 @@ Bastion's place, since the place is the registration of the token; and the writi
 Bastion can hold refuses the batch, and a row the usage store still refuses, a sum past the range of `bigint` from many reports of one
 row, is set aside with `limits.usage.set_aside`; it never holds the replica's flush, a read of the overview or `limits-cleanup`
 (R-LIM-028, R-LIM-045; until 2026-11-30 a report of the largest counts stopped every flush of the replica until a restart and, 30 days
-on, the cleanup). Bounded by 100,000 keys a batch (Q-LIM-308) and those counts a row; the event budget (R-BAS-016) charges only a
+on, the cleanup). Bounded by 100,000 keys a flush (Q-LIM-308), sent in batches of at most 10,000 (Q-BAS-552), and those counts a row; the event budget (R-BAS-016) charges only a
 batch's events, so batches of usage alone come at any rate. No package closes it: the place names the Bastion, so a reader can tell whose
 word a row is.
+
+A replica with no one behind it counts usage twice, too. When the main installation took a batch and its answer never reached the replica
+(a connection cut or a client timeout after the intake handed the rows on), the replica hands that batch's part back to its buffer and
+sends it again with the next flush, so those rows are stored twice: at most 10,000 rows per lost answer (Q-BAS-552). Live since E9b
+(2026-11-26), per batch since Q-BAS-552. The counters are not affected, only the overview's rows at the Bastion's place; usage rows
+carry no ID that the intake could hold once, as spooled events do (Q-BAS-546).
 
 ### H-2283 · The main installation keeps the addresses of a Bastion's blocks
 
@@ -980,17 +986,6 @@ again for an hour is deleted ([report.go](../../internal/bastionmain/report.go) 
 ended since. An address therefore stays as long as its block (at most `maxDurationSeconds`, a day by default) and at most an hour after its
 replica's last report. Readers are the holders of `endpoints:read`; the table is transient and never in a backup. What remains: a block's
 address is kept for the block's whole length, which the card needs to show it.
-
-### H-2354 · A Bastion's batch of up to about 71 MiB is decoded in memory at the main installation
-
-Stage: the intake of `POST /api/v1/bastion/downloads` (R-BAS-016, R-LIM-045; package E8,
-[Q-BAS-442](../spec/bastion.md#q-bas-442--a-batchs-body-is-sized-for-100000-usage-rows-and-its-usage-is-stored-after-every-refusal-was-decided)).
-Subject: the memory of the replica of the main installation that takes a batch. Live since E8. The body is bounded at `max_batch` × 10 KiB
-+ 100,000 × 640 bytes + 256 KiB, about 71 MiB with the defaults, so that a report of 100,000 usage rows fits; the replica reads it whole and
-decodes it, which takes a multiple of it in memory. What makes it real: the holder of a Bastion token, or a taken-over Bastion pod, sending
-such batches as fast as the intake answers; the events' budget charges events only, not rows. What bounds it: the Bastion token (one per
-registration, `bastions.max_registrations`), the API's own request limits of the replica, and the body bound itself. What would close it: a
-streaming decoder of the rows, or a smaller bound with the report split by the Bastion.
 
 ### H-2355 · The usage a deleted registration's Bastion reported stays in the usage store, named by its ID
 

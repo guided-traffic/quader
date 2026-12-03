@@ -56,9 +56,10 @@ type ReporterOptions struct {
 	AdoptEvery time.Duration
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
-	// Report returns the usage counted since the last flush and the replica's state (R-LIM-045), which the first batch of every
-	// flush carries, also while downloads are not recorded and without an event; Restore takes back a usage that could not be
-	// sent. nil sends neither, and a batch only when it holds events.
+	// Report returns the usage counted since the last flush and the replica's state (R-LIM-045), which every flush sends, also while
+	// downloads are not recorded and without an event: the state with the first batch, the usage in parts of at most
+	// iface.MaxUsageRows rows, one per batch (Q-BAS-552). Restore takes back the parts that could not be sent. nil sends neither, and
+	// a batch only when it holds events.
 	Report  func() (iface.UsageReport, iface.ReplicaStatus)
 	Restore func(iface.UsageReport)
 }
@@ -267,39 +268,67 @@ func (r *Reporter) flushLocked(ctx context.Context) (ok bool) {
 	if !r.o.Reachable() {
 		return false
 	}
-	// The first batch carries the usage and the state (R-LIM-045): every flush sends one, whether or not it holds events.
-	report := r.o.Report != nil
-	for ctx.Err() == nil {
-		if !r.o.Reachable() {
-			return false
-		}
+	// Every flush sends the usage and the state (R-LIM-045): the state with the first batch, the usage one part per batch beside the
+	// events, so a flush sends at least one batch, whether or not it holds events (Q-BAS-552).
+	var parts []iface.UsageReport
+	var status iface.ReplicaStatus
+	if r.o.Report != nil {
+		var u iface.UsageReport
+		u, status = r.o.Report()
+		parts = splitUsage(u)
+	}
+	for ctx.Err() == nil && r.o.Reachable() {
 		req, n := r.batch()
-		if n == 0 && req.Dropped == 0 && !report {
+		if n == 0 && req.Dropped == 0 && len(parts) == 0 {
 			return true
 		}
-		if report {
-			req.Usage, req.Status = r.o.Report()
+		if len(parts) > 0 {
+			req.Usage, parts = parts[0], parts[1:]
 		}
+		req.Status, status = status, iface.ReplicaStatus{}
 		err := r.o.Sender.Downloads(ctx, req)
 		switch {
 		case err == nil:
 			r.sent(n, req.Dropped)
 		case permanent(err):
+			// The main installation stored nothing of the batch; its usage part is lost, the other parts are sent.
 			r.log.Error("the main installation refused a batch of download events and usage; its events are counted as dropped", "events", n, "usageRows", len(req.Usage.Rows), "error", err)
 			r.rejected(req, n)
 		default:
+			// The main installation stored nothing of this batch and has every part sent before: this part and the rest go back.
 			r.log.Debug("download events and usage could not be sent; they stay buffered", "events", n, "error", err)
-			if report && r.o.Restore != nil {
-				r.o.Restore(req.Usage)
-			}
+			r.restore(append([]iface.UsageReport{req.Usage}, parts...))
 			return false
 		}
-		if report && n == 0 && req.Dropped == 0 {
-			return true
-		}
-		report = false
 	}
+	r.restore(parts)
 	return false
+}
+
+// splitUsage cuts a flush's usage into parts of at most iface.MaxUsageRows rows (Q-BAS-552); the first carries the overflow. A usage
+// without rows is one part, so the flush still sends its state.
+func splitUsage(u iface.UsageReport) []iface.UsageReport {
+	parts := make([]iface.UsageReport, 0, len(u.Rows)/iface.MaxUsageRows+1)
+	for i := 0; i == 0 || i < len(u.Rows); i += iface.MaxUsageRows {
+		p := iface.UsageReport{BucketSeconds: u.BucketSeconds, Rows: u.Rows[i:min(i+iface.MaxUsageRows, len(u.Rows))]}
+		if i == 0 {
+			p.Overflow = u.Overflow
+		}
+		parts = append(parts, p)
+	}
+	return parts
+}
+
+// restore hands the usage parts that were not sent back to the buffer.
+func (r *Reporter) restore(parts []iface.UsageReport) {
+	if r.o.Restore == nil {
+		return
+	}
+	for _, p := range parts {
+		if len(p.Rows) > 0 || len(p.Overflow) > 0 {
+			r.o.Restore(p)
+		}
+	}
 }
 
 // Drain implements [Buffer]: it sends what is buffered while the main installation is reachable and spools the

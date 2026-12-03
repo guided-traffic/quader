@@ -69,4 +69,7 @@ package iface
 //
 // Version 18 (R-BAS-016, R-BAS-039, Q-BAS-546): the download event's [DownloadEvent.ID], the ID a replica gives an event when it spools
 // it, which the main installation records once.
-const InterfaceVersion = 18
+//
+// Version 19 (R-BAS-016, R-LIM-045, Q-BAS-552): a batch carries at most 10,000 usage rows ([MaxUsageRows], before 100,000); a
+// replica sends the usage of a flush in as many batches as it needs.
+const InterfaceVersion = 19

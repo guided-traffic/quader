@@ -25,8 +25,8 @@ const usageRowBytes = 640
 // downloadsRestBytes holds the rest of a batch: the replica's state with its 100 blocks, the overflow rows and the members.
 const downloadsRestBytes = 256 << 10
 
-// downloadsBodyLimit bounds the body of a batch (R-BAS-016, Q-LIM-308, Q-BAS-442): maxBatch events, iface.MaxUsageRows usage rows
-// and the rest; with the default max_batch of 1,000 about 71 MiB.
+// downloadsBodyLimit bounds the body of a batch (R-BAS-016, Q-BAS-442, Q-BAS-552): maxBatch events, iface.MaxUsageRows usage rows
+// and the rest; with the default max_batch of 1,000 about 16 MiB. A larger body is refused 413 before it is decoded.
 func downloadsBodyLimit(maxBatch int) int64 {
 	return int64(maxBatch)*downloadEventBytes + int64(iface.MaxUsageRows)*usageRowBytes + downloadsRestBytes
 }

@@ -143,8 +143,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   - *The wire's content:* the check answer's `subject.limits` and the marking's `Quader-Bastion-Limits` from
     `App.bastionSubjectLimits` ([wire_bastion.go](../../internal/app/wire_bastion.go)), which reads no database; the intake stores the
     usage through the replica's usage buffer and the state in `bastion_status` ([report.go](../../internal/bastionmain/report.go)), after
-    every refusal of the batch was decided, and its body bound is `max_batch` × 10 KiB + 100,000 × 640 bytes + 256 KiB, about 71 MiB
-    (Q-BAS-442, H-2354); `bastion.configuration.changed` in `feedActions` maps to `settings`.
+    every refusal of the batch was decided, and its body bound is `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB, about 16 MiB,
+    the reporter sending a larger report in several batches (Q-BAS-442, Q-BAS-552); `bastion.configuration.changed` in `feedActions` maps to `settings`.
   - *The web client* follows the API's members (`switches.handover`, the place kind `bastion`) without a new screen: E12 builds those.
   - *Joined with E9a and W-35's P6:* a new registration's configuration is the Bastion's built-in one (`settings.Builtin`, Q-BAS-448:
     the slots' wait of 5 s, the ceiling) with the anonymous parallel transfers of Q-LIM-310 (270) on both sides;
@@ -156,8 +156,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
     the handshake read a registration's stored `switches` (`App.bastionSwitches`; `app.Options.BastionSwitches` overrides `gui` and
     `docs` in tests only). [shapes.sh](../../hack/bastion-measure/shapes.sh) sets the anonymous flood figure through the registration's
     `PATCH`, since the chart no longer has it.
-  - Decisions Q-BAS-440 to Q-BAS-444, Q-LIM-310 to Q-LIM-314; gaps H-2354 and H-2355 of [security/bastion.md](../security/bastion.md);
-    H-2283 narrowed (Q-BAS-443). Tests: unit 0.4 s in `internal/bastionmain`, milliseconds in `internal/limits`, 0.1 s in
+  - Decisions Q-BAS-440 to Q-BAS-444, Q-LIM-310 to Q-LIM-314; gap H-2355 of [security/bastion.md](../security/bastion.md) (H-2354
+    closed by Q-BAS-552); H-2283 narrowed (Q-BAS-443). Tests: unit 0.4 s in `internal/bastionmain`, milliseconds in `internal/limits`, 0.1 s in
     `internal/api/v1` and `internal/api/bastionmark`; integration `bastionreg` (two cases, about 3 s and under a second) and `limits` (one
     case, about 4 s with the stack), rows only.
 

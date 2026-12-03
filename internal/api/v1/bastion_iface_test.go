@@ -427,3 +427,36 @@ func TestR_BAS_016_TheIntakeAnswers204AndRefusesAMalformedBody(t *testing.T) {
 		t.Errorf("a negative count: %v", p)
 	}
 }
+
+// TestR_BAS_016_ABodyAboveTheBoundIsRefused413 (Q-BAS-552): the intake bounds a batch's body at max_batch × 10 KiB, 10,000 usage rows
+// of 640 bytes and 256 KiB for the rest; a body of that size is taken, one byte more is refused 413 payload_too_large before it is
+// decoded. With max_batch 2 the bound is 6,682,624 bytes, about 6.4 MiB of spaces; under a second.
+func TestR_BAS_016_ABodyAboveTheBoundIsRefused413(t *testing.T) {
+	const maxBatch = 2
+	const bound = maxBatch*10<<10 + 10_000*640 + 256<<10
+	svc := BastionServices{
+		Config:    config.Bastions{Downloads: config.BastionsDownloads{MaxBatch: maxBatch, MaxAge: time.Hour}},
+		Downloads: bastionmain.NewIntake(bastionmain.IntakeOptions{MaxBatch: maxBatch, MaxAge: time.Hour}),
+	}
+	s := newSetup(t, func(o *Options) {
+		o.Access, o.Bastion, o.API.Config.MaxRequestBodyBytes = beginAccess{}, svc, config.MiB
+	}, nil)
+	post := func(size int) *httptest.ResponseRecorder {
+		doc := `{"events":[],"dropped":0}`
+		r := httptest.NewRequest(http.MethodPost, iface.PathDownloads, strings.NewReader(doc+strings.Repeat(" ", size-len(doc))))
+		r.Header.Set("Content-Type", "application/json")
+		r = r.WithContext(bastionmain.WithRecognition(r.Context(), bastionmain.Recognition{Bastion: "partners", BastionID: "0192f1c4-0000-7000-8000-0000000000b1", Route: true, Interface: iface.InterfaceVersion}))
+		w := httptest.NewRecorder()
+		s.handler.ServeHTTP(w, r)
+		return w
+	}
+	if w := post(bound); w.Code != http.StatusNoContent {
+		t.Errorf("a body of %d bytes, the bound: %d %s", bound, w.Code, w.Body)
+	}
+	w := post(bound + 1)
+	var p map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &p)
+	if w.Code != http.StatusRequestEntityTooLarge || p["code"] != errs.CodeTooLarge {
+		t.Errorf("a body of %d bytes, one above the bound: %d %v", bound+1, w.Code, p)
+	}
+}

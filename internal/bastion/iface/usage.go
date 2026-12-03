@@ -9,9 +9,9 @@ import (
 
 // The bounds of the reporting batch's usage and status (R-BAS-016, R-LIM-045, Q-LIM-308).
 const (
-	// MaxUsageRows bounds the rows of one batch; the Bastion reports what lies beyond them per repository and subject kind
-	// in [UsageReport.Overflow].
-	MaxUsageRows = 100_000
+	// MaxUsageRows bounds the rows of one batch (Q-BAS-552): a replica sends the usage of a flush in batches of at most this many
+	// rows, and what its buffer could not hold per repository and subject kind in [UsageReport.Overflow] of the first.
+	MaxUsageRows = 10_000
 	// MaxStatusBlocks bounds the active blocks of a status, the newest first.
 	MaxStatusBlocks = 100
 )
@@ -57,7 +57,8 @@ type UsageRow struct {
 	WouldLimit map[string]int64 `json:"wouldLimit"`
 }
 
-// UsageOverflow is what a batch counted beyond [MaxUsageRows] rows, per repository and subject kind (Q-LIM-308).
+// UsageOverflow is what a replica's buffer counted beyond the rows it holds between two flushes, per repository and subject kind
+// (Q-LIM-308).
 type UsageOverflow struct {
 	BucketStart      time.Time `json:"bucketStart"`
 	SubjectKind      string    `json:"subjectKind"`

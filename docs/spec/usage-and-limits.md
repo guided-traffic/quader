@@ -1767,11 +1767,13 @@ the registration's name. *Built by E12 (2026-11-26):* the screens ([api-and-ui.m
 five minutes, at most 100,000 between two flushes and the rest folded into an overflow row per bucket, repository and subject kind that
 counts the subjects it folded (Q-LIM-308; past 100,000 remembered keys a fold of a new key counts as a subject); a request whose repository
 the Bastion does not know (the registry root's `/v2/` and token routes) makes no row. Every flush sends the usage since the last one and the
-replica's state, also without an event; a usage the main installation did not take is kept for the next flush
+replica's state, also without an event, the usage in batches of at most 10,000 rows since interface version 19 ([bastion.md](bastion.md)
+Q-BAS-552); a usage the main installation did not take is kept for the next flush
 ([bastion.md](bastion.md) Q-BAS-474, which also says of each figure of the state whose it is). The tests:
 `TestR_LIM_045_TheUsageReportIsBoundedAndFoldsTheRestIntoAnOverflowRow`, `TestR_LIM_045_AReportThatCouldNotBeSentIsRestored`
 (`internal/bastion/usage`), `TestR_LIM_045_EveryFlushSendsTheUsageAndTheStateAlsoWithoutDownloads`,
-`TestR_LIM_045_OnlyTheFirstBatchOfAFlushCarriesTheReport` (`internal/bastion/downloads`, 2 s with the race detector),
+`TestR_LIM_045_OnlyTheFirstBatchOfAFlushCarriesTheReport`, `TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows`
+(`internal/bastion/downloads`, 2 s with the race detector),
 `TestR_LIM_045_TheStatusCarriesTheCacheTheThroughputAndTheBlocksByTheirCodes` (`internal/bastion/server`), and the area `bastion`'s
 `TestR_BAS_096_…ReachTheMainInstallation`.
 The tests: `TestR_LIM_045_ABatchsUsageGoesToTheBuffer` ([configuration_test.go](../../internal/bastionmain/configuration_test.go),

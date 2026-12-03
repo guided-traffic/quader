@@ -659,7 +659,8 @@ The Bastion interface has a version of its own, separate from the release number
   Bastion Valkey P4); 15, the configuration's `deployments`, the registration's live deployments (R-BAS-138, built on 2026-11-28 by
   Bastion Valkey P5; 14 was released with P4 before it); 16, a link to one stored file through a Bastion (R-BAS-139, built on 2026-12-01);
   17, the check's member `packages` removed (R-BAS-083, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package));
-  18, the download event's `id`, given when it is spooled (R-BAS-039, [Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)). The version is `iface.InterfaceVersion`; the comment beside it names
+  18, the download event's `id`, given when it is spooled (R-BAS-039, [Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once));
+  19, at most 10,000 usage rows a batch (R-BAS-016, [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows)). The version is `iface.InterfaceVersion`; the comment beside it names
   the same list.
 
 Acceptance criteria:
@@ -1097,12 +1098,17 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   gains `usage` and `status` ([the wire of interface version 8](#the-interface-version-8-the-shared-wire)); the main installation writes the usage rows into its usage store at the place of
   the Bastion and the status into a transient table per replica, and the Bastion sends a batch every flush also while `recordDownloads` is
   false, then without events; a batch is charged to the registration's budget by its events, and its usage rows are bounded by their
-  number and the body's size ([Q-BAS-442](#q-bas-442--a-batchs-body-is-sized-for-100000-usage-rows-and-its-usage-is-stored-after-every-refusal-was-decided)).
+  number and the body's size ([Q-BAS-442](#q-bas-442--a-batchs-body-is-sized-for-its-events-and-usage-rows-and-its-usage-is-stored-after-every-refusal-was-decided)).
   *Built by E8 (2026-11-26):* the main installation stores both, also while `audit.record_downloads` is off, after every refusal of the
-  batch was decided; the body of a batch is bounded at `max_batch` × 10 KiB, 640 bytes per usage row of 100,000 and 256 KiB for the rest.
+  batch was decided; the body of a batch is bounded at `max_batch` × 10 KiB, 640 bytes per usage row and 256 KiB for the rest.
   *Built by E9b (2026-11-26):* every flush of a replica sends one batch with the usage its budgets counted since the last one and its
   state, also without an event and while downloads are not recorded; a usage the main installation did not take is kept for the next
   flush (R-BAS-096, [Q-BAS-474](#q-bas-474--a-replica-reports-its-usage-as-deltas-with-every-flush-and-its-state-says-of-each-figure-whose-it-is)).
+  *Since interface version 19 ([Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows)):* a batch carries at
+  most 10,000 usage rows; a flush sends its usage in as many batches as it needs, the state with the first, and hands back only the parts
+  the main installation did not take. The body bound is `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB, about 16 MiB with the
+  defaults; a larger body is refused `413` before it is decoded (`TestR_BAS_016_ABodyAboveTheBoundIsRefused413`,
+  `TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows`).
 
 ```yaml
 bastions:                              # the main installation's section (the Bastion's own is bastion)
@@ -6295,7 +6301,9 @@ the Bastion's place, and a marking that names limits for a subject other than a 
 
 *(example request)*
 
-- `usage.rows` holds at most 100,000 keys per batch window and the rest in `overflow`, per repository and subject kind (Q-LIM-308);
+- A replica's buffer holds at most 100,000 keys per flush and the rest in `overflow`, per repository and subject kind (Q-LIM-308);
+  *since interface version 19* `usage.rows` holds at most 10,000 of them and a flush sends the rest in further batches, `overflow` with
+  the first (Q-BAS-552);
   `status.blocks` at most 100, the newest. `events` and `dropped` keep their meaning; the Bastion sends a batch every flush whether or not
   `recordDownloads` is true, and with it false `events` is empty.
 - The types are `iface.UsageReport`, `iface.UsageRow`, `iface.UsageOverflow` and `iface.ReplicaStatus` (with `CacheStatus`,
@@ -6319,8 +6327,8 @@ the Bastion's place, and a marking that names limits for a subject other than a 
   anonymous caller's address past its `refusedPerHour` at the Bastion's place (R-LIM-025, Q-BAS-472). A block's `address` is a canonical
   prefix: an IPv4 address as its `/32`, an IPv6 caller as its `/64`.
   *After E8:* the main installation stores the usage rows at the place `bastion:<id>` and the status in `bastion_status`, whether or not
-  downloads are recorded, and bounds a batch's body at `max_batch` × 10 KiB + 100,000 × 640 bytes + 256 KiB, about 71 MiB with the
-  defaults ([Q-BAS-442](#q-bas-442--a-batchs-body-is-sized-for-100000-usage-rows-and-its-usage-is-stored-after-every-refusal-was-decided)).
+  downloads are recorded, and bounds a batch's body at `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB, about 16 MiB with the
+  defaults since Q-BAS-552 ([Q-BAS-442](#q-bas-442--a-batchs-body-is-sized-for-its-events-and-usage-rows-and-its-usage-is-stored-after-every-refusal-was-decided)).
 
 **The format table** (R-BAS-057) gains, per format:
 
@@ -16167,7 +16175,7 @@ tells a Bastion to handshake by a `settings` entry, which `bastion.configuration
 **Choice:** (a). The handover switch writes it beside its own events too (R-BAS-071). **Applied in the spec:** R-BAS-093, R-LIM-043; code:
 [store.go](../../internal/limits/store/store.go) (`bastionChanged`), [registrations.go](../../internal/bastionmain/registrations.go).
 
-### Q-BAS-442 · A batch's body is sized for 100,000 usage rows, and its usage is stored after every refusal was decided
+### Q-BAS-442 · A batch's body is sized for its events and usage rows, and its usage is stored after every refusal was decided
 
 Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
 owner objects.
@@ -16185,6 +16193,10 @@ batch charged by its rows would never fit.
 **Choice:** (a). A row whose subject key, credential, rule or repository name does not read, or that is older than `max_age`, is dropped
 and counted, never stored, and the batch is not refused for it (Q-LIM-314). **Applied in the spec:** R-BAS-016, the wire; code:
 [bastion_downloads_api.go](../../internal/api/v1/bastion_downloads_api.go), [report.go](../../internal/bastionmain/report.go).
+
+*Amended on 2026-12-03 by [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows):* option (c) holds. A
+batch carries at most 10,000 rows and its body is sized for them, about 16 MiB with the defaults; the Bastion sends a larger report in
+several batches. "Stored after every refusal was decided" holds per batch.
 
 ### Q-BAS-443 · A replica's state is kept an hour after its last report, without the blocks that ended
 
@@ -17406,6 +17418,53 @@ admission to its end. The refusal is the replica's, not a figure of the subject:
 subject limited, and `quader_bastion_budget_events_total{figure="parallelTransfers",mode="limited"}` counts it. **Applied in the spec:**
 R-BAS-096, Q-BAS-330; H-2288 closed; code: `takePaced` and `wait` in [budget.go](../../internal/bastion/budget/budget.go),
 `budgetDetail` in [budget.go](../../internal/bastion/engine/budget.go).
+
+### Q-BAS-552 · A Bastion sends its usage in batches of at most 10,000 rows
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): a taken-over Bastion pod is the threat model of the Bastion principles, and
+how a report is cut is an implementation choice. It closes H-2354 and amends Q-BAS-442.
+
+Context: Q-BAS-442 sized a batch's body for the 100,000 rows a replica's usage buffer holds between two flushes (Q-LIM-308), about
+71 MiB with the defaults, which the replica of the main installation that takes it reads whole and decodes, as often as the holder of a
+Bastion token sends it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A batch carries at most 10,000 usage rows; a flush sends its usage in as many batches as it needs; the body bound becomes `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB and a larger body is refused `413` (chosen) | A full buffer is ten batches | A tenth of the rows per request; the buffer's bound and its overflow stay; no new setting | The interface changes (version 19); a full buffer costs ten requests a flush |
+| (b) A streaming decoder of the rows | | The body may stay large | The rows are still collected for one hand-over to the usage buffer |
+| (c) Leave it | | Nothing to build | About 71 MiB decoded per batch |
+
+**Choice:** (a). With the default `max_batch` of 1,000 the bound is 16,902,144 bytes, about 16 MiB [derived]: the events alone are
+10,000 KiB, so the "about 9 MiB" the decision first named left them out. What holds now:
+
+| Step | Where | What |
+|---|---|---|
+| Split | `splitUsage` of [reporter.go](../../internal/bastion/downloads/reporter.go) | the flush's rows in parts of at most `iface.MaxUsageRows`; the first part carries the overflow; a usage without rows is one part, so every flush still sends the state |
+| Send | `flushLocked` | the i-th part rides with the i-th batch of events, the state with the first; batches of usage alone follow when the events run out |
+| A batch not taken | `flushLocked`, `restore` | a failure that may pass (an unreachable main installation, `429` of the events' budget, `5xx`) hands its part and every later part back to the buffer, never a part taken before; a refusal for good (`400`, `413`, `422`) loses its part alone and the later parts are sent |
+| Intake | `downloadsBodyLimit` of [bastion_downloads_api.go](../../internal/api/v1/bastion_downloads_api.go), `Intake.Accept` | a body above the bound is `413` before it is decoded, more than 10,000 rows `422`; nothing else changes |
+
+```mermaid
+sequenceDiagram
+  participant R as Bastion replica
+  participant M as Main installation
+  R->>M: batch 1: events, state, overflow, rows 1–10,000
+  M-->>R: 204, usage stored
+  R->>M: batch 2: events, rows 10,001–20,000
+  M-->>R: 429 or 5xx, nothing stored
+  Note over R: parts 2 and 3 go back to the buffer, part 1 does not
+```
+
+Q-BAS-442's "usage stored after every refusal was decided" is a property of one request: a refusal decides its own batch and touches no
+batch taken before, so the intake needs no change; that a part sent again is counted once rests on the Bastion handing back only the parts
+not taken. The spooled event IDs of Q-BAS-546 meet no usage: a spool line carries events and no usage, and a batch with usage carries
+events from the buffer, which have no ID. In the intake the principals' kinds and the IDs come before the usage is handed on, so a batch
+refused or failed keeps no ID and stores no usage. What stays as it was: an answer lost after the main installation took a batch hands
+that part back, and it is counted twice ([security/bastion.md](../security/bastion.md#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word), H-2282). A main installation and a Bastion of different versions refuse each other at the handshake
+(`400 bastion_interface_mismatch`, R-BAS-009). **Applied in the spec:** R-BAS-009, R-BAS-016, the wire, Q-BAS-442,
+[usage-and-limits.md](usage-and-limits.md) R-LIM-045; H-2354 closed; code: `MaxUsageRows` in [usage.go](../../internal/bastion/iface/usage.go),
+`MaxRows` in [usage.go](../../internal/bastion/usage/usage.go).
 
 ## What this does not cover
 
