@@ -43,14 +43,20 @@ const offWord = (): string => $localize`:@@switch.off:Off`;
     >
       <span class="knob" aria-hidden="true"><span class="material-icons">{{ checked() ? 'check' : 'close' }}</span></span>
     </button>
-    @if (busy()) {
-      <!-- The answer is open: the spinner in place of the word, or after the track where there is none (R-UI-217, Q-UI-1235). -->
-      <quader-spinner class="switch-busy" [class.alone]="!showWord()" />
-    }
     @if (showWord()) {
       <!-- As wide as the wider of the two words, the other one laid invisibly in the same place (::after): the track of every switch
-           with its word stands on one line in a column, whichever word it shows (the owner, 2026-12-03). -->
-      <span class="word" aria-hidden="true" [class.busy]="busy()" [attr.data-other]="otherWord()"><span class="shown">{{ word() }}</span></span>
+           with its word stands on one line in a column, whichever word it shows, and the word starts at the same gap after it (the
+           owner, 2026-12-03). While the answer is open the spinner takes the word's place inside the same box, so nothing in the row
+           moves when saving starts or ends (R-UI-217, Q-UI-1235). -->
+      <span class="word" aria-hidden="true" [class.busy]="busy()" [attr.data-other]="otherWord()"
+        ><span class="shown">{{ word() }}</span>
+        @if (busy()) {
+          <quader-spinner class="switch-busy" />
+        }
+      </span>
+    } @else if (busy()) {
+      <!-- No word: the spinner after the track, out of the flow. -->
+      <quader-spinner class="switch-busy alone" />
     }
   `,
   imports: [Spinner, Unavailable],
@@ -136,16 +142,30 @@ const offWord = (): string => $localize`:@@switch.off:Off`;
       position: absolute;
       inset-inline-start: calc(100% + var(--quader-space-2));
     }
-    .word.busy {
-      animation: quader-busy-out 0s linear 300ms both;
+    /* Hidden, not removed: the shown word keeps its room, so the box keeps the wider word's width while the spinner stands in it. */
+    .word.busy > .shown {
+      animation: switch-word-out 0s linear 300ms both;
     }
-    /* The word's place is the wider word's: the shown word and the other one, invisible and out of the text, in one cell. */
+    @keyframes switch-word-out {
+      to {
+        visibility: hidden;
+      }
+    }
+    /* The word's place is the wider word's: the shown word, the other one, invisible and out of the text, and the spinner while busy
+       in one cell; each at the cell's start whatever the column's alignment (a cell aligned to its end set the word at the box's end,
+       and the gap after the track differed by row). */
     .word {
       display: inline-grid;
+      justify-items: start;
+      text-align: start;
     }
     .word > .shown,
+    .word > .switch-busy,
     .word::after {
       grid-area: 1 / 1;
+    }
+    .word > .switch-busy {
+      align-self: center;
     }
     .word::after {
       content: attr(data-other);

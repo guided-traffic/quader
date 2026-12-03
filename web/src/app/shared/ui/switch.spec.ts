@@ -31,6 +31,21 @@ describe('The switch', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-187 R-UI-217 the word keeps the room of both words, and while saving the spinner stands in that box, the word kept hidden', async () => {
+    const { fixture, root } = await renderScreen(Host);
+    const word = root.querySelector('.word')!;
+    // The other word lays out the box's width, out of the text (the layout check switch-apart measures the column).
+    expect(word.getAttribute('data-other')).toBe('On');
+    expect(text(word)).toBe('Off');
+    fixture.componentInstance.busy.set(true);
+    await settle(fixture);
+    // The spinner inside the word's box, not before it; the shown word stays in place, hidden by the style, so the box keeps its width.
+    expect(word.querySelector(':scope > quader-spinner.switch-busy')).toBeTruthy();
+    expect(root.querySelector('quader-switch > quader-spinner')).toBeNull();
+    expect(word.querySelector(':scope > .shown')).toBeTruthy();
+    expect(word.classList).toContain('busy');
+  });
+
   it('R-UI-187 a click asks for the other state and leaves the state to the screen; busy and disabled ask nothing', async () => {
     const { fixture, root } = await renderScreen(Host);
     const host = fixture.componentInstance;

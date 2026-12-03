@@ -1867,29 +1867,61 @@ export function layoutFindings(): LayoutFinding[] {
 
   // ---- switch-apart: the switches of one column stand on one line (the owner, 2026-12-03) ----------------------------------------------
   // "Die Toogels unterschiedlich eingerückt, je nachdem wie breit das Wort "An" oder "Aus" ist?": in a column aligned to its end, a
-  // switch before a word of its own width stood as far left as its word was wide. The tracks of the switches in one column of a table,
-  // in its own rows (not a nested table's), start within a pixel of the same x; stacked, the column's cells are the rows' values, which
-  // start on one line too.
+  // switch before a word of its own width stood as far left as its word was wide; then, in boxes of one width, the words stood at the
+  // box's end and the gap after the track differed by row. In one column of a table, in its own rows (not a nested table's), the tracks
+  // start within a pixel of the same x, so do the words after them (the track's next element: the word, or the spinner in its place
+  // while the switch saves), and each switch with its word (the track's parent) is as wide as the others, saving or not. Stacked, the
+  // column's cells are the rows' values, which start on one line too.
+  // Where what follows the track starts to be seen: its first visible text, or a visible box without text (the spinner's drawing). A box
+  // of one width says nothing of where its word stands in it.
+  const seenFrom = (el: Element): number | null => {
+    let left = Infinity;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let n: Node | null = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.nodeType === Node.TEXT_NODE) {
+        if (!(n.nodeValue ?? '').trim() || getComputedStyle(n.parentElement!).visibility !== 'visible') continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const r of Array.from(range.getClientRects())) if (r.width > 0) left = Math.min(left, r.left);
+      } else {
+        const e = n as Element;
+        if (e.children.length > 0 || (e.textContent ?? '').trim() || getComputedStyle(e).visibility !== 'visible') continue;
+        const r = e.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) left = Math.min(left, r.left);
+      }
+    }
+    return left === Infinity ? null : left;
+  };
   for (const table of Array.from(document.querySelectorAll('table'))) {
-    const columns = new Map<number, { left: number; el: Element }[]>();
+    const columns = new Map<number, { el: Element; track: number; word: number | null; width: number }[]>();
     for (const sw of Array.from(table.querySelectorAll('[role="switch"]'))) {
       const cell = sw.closest('td, th') as HTMLTableCellElement | null;
       if (!cell || cell.closest('table') !== table || !shown(sw)) continue;
+      const next = sw.nextElementSibling;
       const list = columns.get(cell.cellIndex) ?? [];
-      list.push({ left: sw.getBoundingClientRect().left, el: sw });
+      list.push({
+        el: sw,
+        track: sw.getBoundingClientRect().left,
+        word: next && shown(next) ? seenFrom(next) : null,
+        width: sw.parentElement!.getBoundingClientRect().width,
+      });
       columns.set(cell.cellIndex, list);
     }
     for (const [index, list] of columns) {
       if (list.length < 2) continue;
-      const lefts = list.map((s) => s.left);
-      const spread = Math.max(...lefts) - Math.min(...lefts);
-      if (spread <= 1) continue;
-      const far = list.reduce((a, b) => (b.left > a.left ? b : a));
+      const spread = (xs: number[]): number => (xs.length < 2 ? 0 : Math.max(...xs) - Math.min(...xs));
+      const apart = [
+        ['switches', spread(list.map((s) => s.track))],
+        ['words after them', spread(list.flatMap((s) => (s.word === null ? [] : [s.word])))],
+        ['switches with their words', spread(list.map((s) => s.width))],
+      ].filter(([, d]) => (d as number) > 1);
+      if (apart.length === 0) continue;
+      const cell = list[0]!.el.closest('td, th')!;
       add(
         'switch-apart',
-        far.el.closest('td, th')!,
-        far.el.closest('td, th')!.textContent ?? '',
-        `the switches of column ${index + 1} start ${Math.round(spread)} px apart: a switch and its word take one width whatever the word`,
+        cell,
+        cell.textContent ?? '',
+        `in column ${index + 1} the ${apart.map(([what, d]) => `${what} ${what === 'switches with their words' ? 'differ in width by' : 'start'} ${Math.round(d as number)} px${what === 'switches with their words' ? '' : ' apart'}`).join(', the ')}: a switch and its word take one width and start on one line whatever the word, saving or not`,
       );
     }
   }

@@ -2425,6 +2425,29 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A registry's switch while its answer is open (R-UI-217, the owner of 2026-12-03): the spinner stands in the word's box after the
+ * delay of every load, and nothing in its row or its column moves (the layout check switch-apart). The request is held, then answered
+ * with the registry as it was, so the server changes nothing. The switch is found by its place: the first one that is off.
+ */
+async function* upstreamSwitchBusy(page: Page): AsyncGenerator<string> {
+  let release: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/v1/upstream-repositories/*/state', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const item = await page.request.get(route.request().url().replace(/\/state$/, ''));
+    await held;
+    await route.fulfill({ response: item });
+  });
+  const off = page.locator('main td.state-cell [role="switch"][aria-checked="false"]').first();
+  await off.click();
+  await expect(page.locator('main td.state-cell quader-switch .word.busy quader-spinner')).toBeVisible();
+  yield 'busy';
+  release!();
+  await expect(page.locator('main td.state-cell quader-switch .word.busy')).toHaveCount(0);
+  await page.unroute('**/api/v1/upstream-repositories/*/state');
+}
+
+/**
  * The size of a registry's cache in its page's Details (R-UI-188, the development agent after the owner's sizes of 2026-12-03): Docker Hub
  * on with 9 GiB in its cache, then off with the same cache, answered in the browser from the server's own item. Details is opened by its
  * place, so the German pass walks it too.
@@ -4501,6 +4524,8 @@ export const screens: readonly Screen[] = [
   // their place beside it, a notice with an action and an error.
   { id: 'admin-upstream-toasts', path: '/ui/admin/upstream', kinds: ['admin'], walk: toastsWalk, de: true },
   { id: 'admin-upstream-registry', path: '/ui/admin/upstream/debian', kinds: admins },
+  // One registry's switch saving (R-UI-217): its spinner in the word's box, nothing in the row or the column moved; in German too.
+  { id: 'admin-upstream-busy', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamSwitchBusy, only: narrowAndWide, de: true },
   // The size of the cache in Details beside Virtual, on and off (R-UI-188), in German too.
   { id: 'admin-upstream-registry-size', path: '/ui/admin/upstream/docker-hub', kinds: ['admin'], walk: registrySizeWalk, only: narrowAndWide, de: true },
   // Docker Hub's account (R-REPO-077, R-UI-188, Q-UI-1160 to Q-UI-1162): none, with the sentence that an account allows more; one the Helm
