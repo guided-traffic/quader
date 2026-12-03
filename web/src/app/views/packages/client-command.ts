@@ -4,7 +4,7 @@ import { CodeWindow } from '../../shared/code/code-window';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { Skeleton } from '../../shared/ui/skeleton';
-import type { ClientSetupQuery } from '../../api/packages-api';
+import type { ClientSetupQuery, ClientSnippet } from '../../api/packages-api';
 import { CommandReads } from './command-reads';
 import { installFormLabel } from '../../features/setup/clients';
 import { Destination } from './destinations';
@@ -53,6 +53,16 @@ export function commandRead(f: CommandFacts): CommandRead | undefined {
       ...at,
     },
   };
+}
+
+/**
+ * A command the page writes itself instead of reading it (`content` of `ClientCommand`): its text, and for several lines the language and
+ * the file name of the snippet's window.
+ */
+export interface WrittenCommand {
+  readonly text: string;
+  readonly language: ClientSnippet['language'];
+  readonly fileName: string | null;
 }
 
 /** A command longer than this many lines is collapsed behind an expander (R-UI-009). */
@@ -145,13 +155,19 @@ export class ClientCommand {
   private readonly commands = inject(CommandReads);
 
   readonly format = input.required<string>();
-  readonly name = input.required<string>();
+  readonly name = input('');
   /** The version string; null while none is selected. */
-  readonly version = input.required<string | null>();
+  readonly version = input<string | null>(null);
   /** The qualified name of the repository the command installs through; null while none is chosen. */
-  readonly repository = input.required<string | null>();
+  readonly repository = input<string | null>(null);
   /** The client of R-API-030 (`npm`, `podman`, …); null while none is chosen. */
-  readonly client = input.required<string | null>();
+  readonly client = input<string | null>(null);
+  /**
+   * A command the page writes itself instead of the server's (freshclam's lines on the admin page of `upstream/clamav`, built from the
+   * item's address, Q-UI-909): shown as a read command is, one line a field and several the snippet's window, each with one copy button,
+   * the window whole as on Set up client; nothing is read, and the inputs that ask for a command are not needed.
+   */
+  readonly content = input<WrittenCommand | null>(null);
   /** An image's digest: the command pulls the image by it instead of by the tag. */
   readonly digest = input<string | null>(null);
   /**
@@ -186,7 +202,7 @@ export class ClientCommand {
   /** The repository and the query of the command's read; undefined while there is nothing to ask. */
   private readonly read = computed(
     () =>
-      commandRead({
+      this.content() ? undefined : commandRead({
         repository: this.repository(),
         client: this.client(),
         destination: this.destination(),
@@ -225,7 +241,9 @@ export class ClientCommand {
     (this.shown()?.snippets.filter((s) => s.tab === this.tab()) ?? []).filter((s, i) => i === 0 || installFormLabel(s.id) !== null),
   );
   protected readonly forms = computed(() => (this.snippetId() ? [] : this.installs().map((s) => ({ id: s.id, label: installFormLabel(s.id) ?? s.id }))));
-  protected readonly snippet = computed(() => {
+  protected readonly snippet = computed<ClientSnippet | null>(() => {
+    const written = this.content();
+    if (written) return { id: 'written', tab: this.tab(), language: written.language, fileName: written.fileName, content: written.text, marks: [] };
     const id = this.snippetId();
     if (id) return this.shown()?.snippets.find((s) => s.id === id) ?? null;
     const all = this.installs();
@@ -237,7 +255,8 @@ export class ClientCommand {
     return digest && text !== '' && !text.includes('\n') ? `${text}@${digest}` : text;
   });
   protected readonly lines = computed(() => this.command().split('\n'));
-  protected readonly collapsible = computed(() => this.lines().length > COLLAPSE_AFTER_LINES);
+  /** A command of more than three lines folds; a written one is setup material, whole as on Set up client (Q-UI-801). */
+  protected readonly collapsible = computed(() => this.content() === null && this.lines().length > COLLAPSE_AFTER_LINES);
   /**
    * How many lines the command shows folded; null for all of them, at whatever height they wrap to, so a long line never scrolls
    * inside the window (R-UI-215). The height follows it with the animation of the style guide.

@@ -48,6 +48,24 @@ describe('The command of one client for one version', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-UI-188 R-UI-009 a command the page writes is shown as a read one and asks the server nothing', async () => {
+    const line = await renderScreen(ClientCommand, {
+      inputs: { format: 'clamav', content: { text: 'PrivateMirror https://quader.example.com/api/clamav/upstream/clamav', language: 'ini', fileName: '/etc/clamav/freshclam.conf' } },
+    });
+    expect(shown(line.root)).toBe('PrivateMirror https://quader.example.com/api/clamav/upstream/clamav');
+    expect(line.root.querySelectorAll('quader-copy-button')).toHaveLength(1);
+    expect((line.get(ClientSetupReads) as FakeClientSetupReads).calls).toEqual([]);
+    const file = await renderScreen(ClientCommand, {
+      inputs: { format: 'clamav', content: { text: '[Service]\nA=1\nB=2\nC=3\nD=4\n', language: 'ini', fileName: 'quader.conf' } },
+    });
+    expect(text(file.root.querySelector('quader-code-window')!)).toContain('quader.conf');
+    // Setup material stands whole, as on Set up client: no fold after three lines.
+    expect(file.root.querySelector<HTMLElement>('pre')!.style.getPropertyValue('--lines')).toBe('');
+    expect(text(file.root)).not.toContain('Show the whole command');
+    expect(file.root.querySelectorAll('quader-copy-button')).toHaveLength(1);
+    await expectAccessible(file.root);
+  });
+
   it('R-UI-216 a failing setup answer is shown with a retry, not as an empty field', async () => {
     const r = await renderScreen(ClientCommand, {
       inputs: inputs(),

@@ -4559,7 +4559,7 @@ export const screens: readonly Screen[] = [
   // ClamAV definition updates on the page of clamav (R-UI-188, Q-UI-903, Q-UI-905): off, the question, on at Public with its fold and the
   // token's disclosure open, on at Internal with an endpoint of the client certificates (R-CLAMAV-010), and on at Internal where the
   // installation allows no public level.
-  { id: 'admin-upstream-clamav', path: '/ui/admin/upstream/clamav', kinds: admins, walk: clamavRegistry },
+  { id: 'admin-upstream-clamav', path: '/ui/admin/upstream/clamav', kinds: admins, walk: clamavRegistry, de: true },
   // The ClamAV definitions as their reader sees them while the switch is on (R-UI-194, R-CLAMAV-006): the databases with the version in
   // use, a database's versions with their states, a version's files with its members and its details, and the client setup.
   { id: 'clamav-databases', path: '/ui/projects/upstream/repositories/clamav', kinds: ['plain', 'admin'], walk: clamavDatabases, expected: definitionsExpected, de: ['admin'] },

@@ -9816,17 +9816,20 @@ Priority: **MVP** · Covers: quader-only
      page and its dates.") hold the link to its settings page and its dates only: no virtual repository lists it (Q-UI-883, Q-UI-884).
      For `clamav` the first section is **ClamAV definition updates**, open: the switch of R-UI-187 with the sentence "Serves these
      definitions to the ClamAV installations of your company. Quader's own malware scan uses them either way."; while it is on, the
-     address of the endpoint as a name with a copy button, the level (Public; Internal and Private behind the fold **Visibility**,
+     level (Public; Internal and Private behind the fold **Visibility**,
      [repositories-and-proxy.md](repositories-and-proxy.md#q-repo-415--who-reads-the-clamav-definitions-when-they-are-switched-on)
-     Q-REPO-415, decided by the owner), and the client setup of [formats/clamav.md](formats/clamav.md) R-CLAMAV-006 (the one line, the
-     note on the CA; the token and the certificate behind its disclosure **Authenticate**; the plain download behind **Without
-     freshclam**). The fold **Visibility** says what each level needs, one muted line under each choice: Public "Every ClamAV that reaches
+     Q-REPO-415, decided by the owner), and the client setup of [formats/clamav.md](formats/clamav.md) R-CLAMAV-006 (the one line, which
+     names the endpoint's address, the note on the CA; the token and the certificate behind its disclosure **Authenticate**; the plain
+     download behind **Without freshclam**). Every line, file and script of the setup is the command of a client as every panel of
+     commands shows it (`<quader-client-command>`, Q-UI-1240): one line a field with its joined copy button, several the snippet's window
+     with one copy button, whole as on Set up client. No address stands in a field of its own (*revised on 2026-12-03*: the owner's rule
+     of W-20, an address field outside Set up client is pointless). The fold **Visibility** says what each level needs, one muted line under each choice: Public "Every ClamAV that reaches
      this address updates, without credentials."; Internal "A ClamAV authenticates with a token in its address, which freshclam writes
      into its log, or with a client certificate."; Private "Only tokens of members. Client certificates are not admitted." While an endpoint
-     admits client certificates (the item's `clients.certificateAddresses`, [formats/clamav.md](formats/clamav.md) R-CLAMAV-010), the fold
-     also shows "With a client certificate:" and each of those addresses as a name with a copy button; while none does, Internal's line
-     ends with "Client certificates need an endpoint your operator sets up." and the link to the manual's page of R-CLAMAV-010 stands
-     under the levels ([Q-UI-914](#q-ui-914--the-certificates-setup-is-a-variant-of-authenticate-and-the-plain-download-a-fold-of-its-own)). Nothing of
+     admits client certificates (the item's `clients.certificateAddresses`, [formats/clamav.md](formats/clamav.md) R-CLAMAV-010), its
+     address stands in the certificate's line behind **Authenticate** (the first endpoint's; a sentence under it names any further one);
+     while none does, Internal's line ends with "Client certificates need an endpoint your operator sets up." and the link to the
+     manual's page of R-CLAMAV-010 stands under the levels ([Q-UI-914](#q-ui-914--the-certificates-setup-is-a-variant-of-authenticate-and-the-plain-download-a-fold-of-its-own)). Nothing of
      the certificates is a step of switching on or a field of the section ([Q-UI-905](#q-ui-905--the-client-certificates-are-a-line-of-the-visibility-fold-not-a-field)). Its second section, **Updater**, open, holds the replicas of `malware-updater-freshclam` in the
      shared table of the scanner replicas (Q-UI-897), each with its state, freshclam's version and the newest daily it holds with its age;
      without a row the sentence says why: "No updater runs: this installation takes its definitions from ops/clamav-db." for the source
@@ -26398,6 +26401,8 @@ CLAUDE.md "simple by default, details on demand" to the client certificates of t
 | (c) Nothing on the page; the manual only | — | Least | An administrator who chooses Internal does not learn that a certificate would do |
 
 **Choice:** (a). **Applied in the spec:** R-UI-188; [formats/clamav.md](formats/clamav.md) R-CLAMAV-006.
+*Revised on 2026-12-03:* the addresses of the endpoints that admit certificates are no longer lines of the fold with copy buttons;
+the first stands in the certificate's line behind **Authenticate**, a further one in the sentence under it (H-2191 closed).
 
 ### Q-UI-914 · The certificate's setup is a variant of Authenticate, and the plain download a fold of its own
 
@@ -35358,12 +35363,6 @@ Stage: `arrivedLabel` (Q-UI-1314). Subject: an image a local and a remote reposi
 different classes. The word is one per screen: Pushed where any holder is local, Fetched where all are remote, read from the version (its
 page) or from the package's newest version (its table). A row of an image only a remote holds, in a table whose newest version a local
 repository holds, reads Pushed. Dormant: no installation holds one image name in a local and a remote repository of one project today.
-
-### H-2191 · The ClamAV endpoint's addresses stand in fields of their own
-
-Component: the page of the system repository `upstream/clamav` in the admin area (R-UI-194). Subject: **Address of the endpoint** and the
-addresses with a client certificate are address fields with copy buttons, not freshclam's command in the panel of R-UI-218. Live while
-ClamAV definition updates is on; the repository's **Set up client** shows freshclam's line.
 
 ### H-2143 · A version whose documentation is none shows no changelog on its tab
 

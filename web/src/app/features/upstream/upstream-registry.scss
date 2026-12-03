@@ -220,8 +220,8 @@
   border-block-start: 1px solid var(--quader-border);
 }
 
-/* ClamAV definition updates (R-UI-188, Q-UI-903): the switch, its sentences, and while it is on the endpoint, the level and the setup,
-   each a field of the one section. */
+/* ClamAV definition updates (R-UI-188, Q-UI-903): the switch, its sentences, and while it is on the level and the setup, each a field
+   of the one section. */
 .clients-section {
   > .hint {
     margin: 0 0 var(--quader-space-2);
@@ -242,7 +242,8 @@
     margin: 0 0 var(--quader-space-2);
   }
 
-  quader-code-window {
+  // Each line, file and script of the setup is a client's command (R-UI-188), one under the other.
+  quader-client-command {
     display: block;
     margin-block-end: var(--quader-space-2);
   }

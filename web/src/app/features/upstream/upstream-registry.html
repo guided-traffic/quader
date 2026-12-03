@@ -51,11 +51,8 @@
         <p class="hint">{{ clientsText }}</p>
         <p class="hint system-use">{{ systemUse(r) }}</p>
 
-        @if (clientsOn() && r.clients; as c) {
-          <div class="field">
-            <span class="field-label" id="wk-endpoint-label">{{ addressLabel }}</span>
-            <quader-address-field [value]="c.address" [label]="addressLabel" [copyLabel]="copyAddressLabel" />
-          </div>
+        @if (clientsOn() && r.clients) {
+          <!-- The endpoint's address stands in freshclam's lines below, no field of its own (the owner's rule of W-20, R-UI-188). -->
           <div class="field">
             <span class="field-label" i18n="@@repo.visibility.level">Visibility level</span>
             <p class="level-now">
@@ -80,15 +77,9 @@
                 [error]="levelError()"
                 [disabled]="!canWrite()"
               />
-              <!-- The client certificates (R-CLAMAV-010, Q-UI-905): read-only lines, the CA is the operator's. -->
-              @if (certificateAddresses().length > 0) {
-                <div class="field cert-addresses" data-testid="cert-addresses">
-                  <span class="field-label" i18n="@@clamav.cert.addresses">With a client certificate:</span>
-                  @for (a of certificateAddresses(); track a) {
-                    <quader-address-field [value]="a" [label]="certAddressLabel" [copyLabel]="copyCertAddressLabel" />
-                  }
-                </div>
-              } @else {
+              <!-- The client certificates (R-CLAMAV-010, Q-UI-905): while an endpoint admits them its address stands in the certificate's
+                   line behind Authenticate; while none does, the manual's page. -->
+              @if (certificateAddresses().length === 0) {
                 <p class="hint links" data-testid="cert-none">
                   <a [href]="docHref('operate/endpoints', 'client-certificates-for-clamav-installations')" target="_blank" rel="noopener" i18n="@@clamav.cert.manual">How an endpoint admits client certificates</a>
                 </p>
@@ -108,15 +99,12 @@
           </div>
 
           <!-- The client setup (R-CLAMAV-006): the one line of freshclam.conf, the certificate's note; the token behind Authenticate.
-               The guide with every way is the repository's Set up client. -->
+               Every line, file and script is a client's command as every panel of commands shows it (Q-UI-1240): one line a field, several
+               the snippet's window, each with one copy button. The guide with every way is the repository's Set up client. -->
           <div class="field clamav-setup">
             <span class="field-label" i18n="@@clamav.setup.heading">Set up a ClamAV installation</span>
             <p class="hint" i18n="@@clamav.setup.line">Put this line into freshclam.conf of each ClamAV installation; freshclam then updates from Quader.</p>
-            @if (r.visibility === 'public') {
-              <quader-code-window [content]="freshclam().plain" language="ini" fileName="/etc/clamav/freshclam.conf" [copyLabel]="copyLineLabel" [downloadable]="false" />
-            } @else {
-              <quader-code-window [content]="freshclam().token" language="ini" fileName="/etc/clamav/freshclam.conf" [copyLabel]="copyLineLabel" [downloadable]="false" />
-            }
+            <quader-client-command format="clamav" [content]="line()" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" data-testid="clamav-line" />
             <p class="hint" i18n="@@clamav.setup.ca">Where Quader's certificate is issued by an internal certificate authority, freshclam must trust it: set CURL_CA_BUNDLE to the authority's file in freshclam's environment, or add the authority to the system store.</p>
             @if (r.visibility !== 'public') {
               <p class="hint" i18n="@@clamav.setup.token-below">QUADER_TOKEN is a token of a service account made for this purpose, with no grant beyond reading this repository. freshclam writes the whole address, the token with it, into its log, and ClamAV does not document this way.</p>
@@ -127,22 +115,25 @@
               <quader-disclosure [inline]="true" [heading]="authHeading" data-testid="clamav-authenticate">
                 @if (r.visibility === 'public') {
                   <p class="hint" i18n="@@clamav.setup.token">Only where you lower the level below Public: a token of a service account made for this purpose, with no grant beyond reading this repository, as the password of the address. freshclam writes the whole address, the token with it, into its log, and ClamAV does not document this way.</p>
-                  <quader-code-window [content]="freshclam().token" language="ini" fileName="/etc/clamav/freshclam.conf" [copyLabel]="copyLineLabel" [downloadable]="false" />
+                  <quader-client-command format="clamav" [content]="tokenLine()" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" />
                 }
                 @if (freshclamCert(); as cert) {
                   <p class="hint" i18n="@@clamav.setup.certificate">With a client certificate, at Internal and Public: freshclam 1.2 or later names the endpoint that admits certificates and finds the certificate, its key and the authority of the endpoint in its environment, for the systemd unit in a drop-in such as /etc/systemd/system/clamav-freshclam.service.d/quader.conf (the unit's name is the distribution's). The certificate must be issued by an authority the endpoint admits; the key is readable by freshclam's user only.</p>
-                  <quader-code-window [content]="cert.conf" language="ini" [fileName]="freshclamConf" [copyLabel]="copyLineLabel" [downloadable]="false" />
-                  <quader-code-window [content]="cert.dropIn" language="ini" [fileName]="freshclamDropIn" [copyLabel]="copySetupLabel" [downloadable]="false" />
+                  <quader-client-command format="clamav" [content]="cert.conf" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" data-testid="clamav-certificate-line" />
+                  @if (furtherCertificates(); as further) {
+                    <p class="hint" data-testid="clamav-certificate-further">{{ further }}</p>
+                  }
+                  <quader-client-command format="clamav" [content]="cert.dropIn" [copyLabel]="copySetupLabel" />
                 }
               </quader-disclosure>
             }
             <!-- An installation without freshclam downloads the three files from fixed addresses (Q-CLAMAV-14). -->
             <quader-disclosure [inline]="true" [heading]="withoutHeading" data-testid="clamav-without">
               <p class="hint" i18n="@@clamav.setup.without-text">An installation without freshclam downloads the three databases from fixed addresses, which always serve the version in use, and reloads clamd. Each run fetches the whole files, about 110 MiB.</p>
-              <quader-code-window [content]="download()" language="shell" [fileName]="downloadScript" [copyLabel]="copyScriptLabel" [downloadable]="false" />
+              <quader-client-command format="clamav" [content]="download()" [copyLabel]="copyScriptLabel" />
               @if (downloadCert(); as script) {
                 <p class="hint" i18n="@@clamav.setup.without-certificate">With a client certificate, on the endpoint that admits it:</p>
-                <quader-code-window [content]="script" language="shell" [fileName]="downloadScript" [copyLabel]="copyScriptLabel" [downloadable]="false" />
+                <quader-client-command format="clamav" [content]="script" [copyLabel]="copyScriptLabel" />
               }
             </quader-disclosure>
             <p class="links">

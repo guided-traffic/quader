@@ -30,8 +30,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { Switch } from '../../shared/ui/switch';
 import { VisibilityIcon, VisibilityLevel, VisibilityLevelControl, installationReasons, levelName } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
-import { AddressField } from '../../shared/address-field';
-import { CodeWindow } from '../../shared/code/code-window';
+import { ClientCommand, WrittenCommand } from '../../views/packages/client-command';
 import { DOWNLOAD_SCRIPT, FRESHCLAM_CONF, FRESHCLAM_DROP_IN, freshclamCertificate, freshclamLines, plainDownload } from './clamav-setup';
 import { MalwareApi } from '../../api/malware-api';
 import { ScannerList, SystemApi } from '../../api/system-api';
@@ -66,6 +65,16 @@ import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { docHref } from '../../core/help-topics';
 
+/** A line of `freshclam.conf` as a client's command (R-CLAMAV-006). */
+function conf(text: string): WrittenCommand {
+  return { text, language: 'ini', fileName: FRESHCLAM_CONF };
+}
+
+/** The plain download's script as a client's command (Q-CLAMAV-14). */
+function script(text: string): WrittenCommand {
+  return { text, language: 'shell', fileName: DOWNLOAD_SCRIPT };
+}
+
 /** The answer carries the problem of a stored account whose hosts the write would move (R-REPO-069). */
 function needsAccount(e: ApiError): boolean {
   return e.code === 'secret_value_required' || [...e.fieldErrors.values()].some((f) => f.code === 'secret_value_required');
@@ -82,8 +91,7 @@ function needsAccount(e: ApiError): boolean {
 @Component({
   selector: 'quader-upstream-registry',
   imports: [Busy, Loading, 
-    AddressField,
-    CodeWindow,
+    ClientCommand,
     DistributionMark,
     TimePipe,
     Disclosure,
@@ -186,31 +194,38 @@ export class UpstreamRegistry {
   protected readonly levelFoldOpen = signal(false);
   /** The one line of freshclam.conf, without and with a token (R-CLAMAV-006), from the address the item names. */
   protected readonly freshclam = computed(() => freshclamLines(this.item()?.clients?.address ?? ''));
+  /** The section's line: the plain one at Public, the token's below it. */
+  protected readonly line = computed(() => conf(this.item()?.visibility === 'public' ? this.freshclam().plain : this.freshclam().token));
+  /** The token's line behind **Authenticate** at Public. */
+  protected readonly tokenLine = computed(() => conf(this.freshclam().token));
   /** The way with a client certificate, on the first endpoint that admits one (R-CLAMAV-006); empty while none does. */
   protected readonly freshclamCert = computed(() => {
     const first = this.certificateAddresses()[0];
-    return first ? freshclamCertificate(first) : null;
+    if (!first) return null;
+    const c = freshclamCertificate(first);
+    return { conf: conf(c.conf), dropIn: { text: c.dropIn, language: 'ini', fileName: FRESHCLAM_DROP_IN } satisfies WrittenCommand };
   });
-  protected readonly freshclamConf = FRESHCLAM_CONF;
-  protected readonly freshclamDropIn = FRESHCLAM_DROP_IN;
-  protected readonly downloadScript = DOWNLOAD_SCRIPT;
+  /** The endpoints after the first that admit client certificates, named under the certificate's line; null while there are none. */
+  protected readonly furtherCertificates = computed(() => {
+    const further = this.certificateAddresses().slice(1);
+    return further.length > 0
+      ? $localize`:@@clamav.setup.certificate-further:Further endpoints that admit client certificates: ${further.join(', ')}:addresses:.`
+      : null;
+  });
   /** The plain download for an installation without freshclam (Q-CLAMAV-14): without a credential at Public, with a token below it. */
   protected readonly download = computed(() =>
-    plainDownload(this.item()?.clients?.address ?? '', this.item()?.visibility === 'public' ? 'public' : 'token'),
+    script(plainDownload(this.item()?.clients?.address ?? '', this.item()?.visibility === 'public' ? 'public' : 'token')),
   );
-  /** The plain download with a client certificate, on the first endpoint that admits one; empty while none does. */
+  /** The plain download with a client certificate, on the first endpoint that admits one; null while none does. */
   protected readonly downloadCert = computed(() => {
     const first = this.certificateAddresses()[0];
-    return first ? plainDownload(first, 'certificate') : '';
+    return first ? script(plainDownload(first, 'certificate')) : null;
   });
   protected readonly withoutHeading = $localize`:@@clamav.setup.without:Without freshclam`;
-  protected readonly certAddressLabel = $localize`:@@clamav.cert.address:Address of the endpoint for client certificates`;
-  protected readonly copyCertAddressLabel = $localize`:@@clamav.cert.address.copy:Copy the address of the endpoint for client certificates`;
   protected readonly copyScriptLabel = $localize`:@@clamav.setup.copy-script:Copy the script`;
   protected readonly copySetupLabel = $localize`:@@clamav.setup.copy-certificate:Copy the setup`;
-  protected readonly addressLabel = $localize`:@@clamav.address:Address of the endpoint`;
-  protected readonly copyAddressLabel = $localize`:@@clamav.address.copy:Copy the address of the endpoint`;
   protected readonly copyLineLabel = $localize`:@@clamav.setup.copy:Copy the line`;
+  protected readonly lineLabel = $localize`:@@clamav.setup.line-label:Line of freshclam.conf`;
   protected readonly authHeading = $localize`:@@clamav.setup.authenticate:Authenticate`;
   protected readonly levelHeading = $localize`:@@repo.visibility.heading:Visibility`;
   // ---- Updater (R-UI-188 section 2 for clamav, Q-UI-913) ----

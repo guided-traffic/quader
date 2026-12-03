@@ -326,23 +326,28 @@ export async function* clamavRegistry(page: Page): AsyncGenerator<string> {
   await switchState(page, 'off');
   await expect(page.locator('main .clients-section')).toBeVisible();
   yield 'off';
-  await page.getByRole('switch', { name: 'ClamAV definition updates' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Offer the ClamAV definitions to your ClamAV installations?');
+  // The controls by their place, not their words: the German pass walks the same page (Q-UI-1048).
+  await page.locator('main .clients-section [role="switch"]').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
   yield 'on-question';
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await switchState(page, 'on');
-  await expect(page.locator('main quader-address-field')).toBeVisible();
+  await expect(page.locator('main [data-testid="clamav-line"] quader-address-field')).toBeVisible();
   yield 'on';
-  await page.locator('main .level-fold').getByRole('button', { name: /^Visibility/ }).click();
-  await page.locator('main .clamav-setup quader-disclosure').getByRole('button', { name: /^Authenticate/ }).click();
-  await page.locator('main .clamav-setup quader-disclosure').getByRole('button', { name: /^Without freshclam/ }).click();
+  const folds = async (): Promise<void> => {
+    for (const fold of ['.level-fold', '[data-testid="clamav-authenticate"]', '[data-testid="clamav-without"]']) {
+      const toggle = page.locator(`main ${fold} .inline-toggle`);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    }
+  };
+  await folds();
   await expect(page.locator('main [data-testid="cert-none"]')).toBeVisible();
   yield 'on-details';
   await switchState(page, 'certificates');
-  await page.locator('main .level-fold').getByRole('button', { name: /^Visibility/ }).click();
-  await page.locator('main .clamav-setup quader-disclosure').getByRole('button', { name: /^Authenticate/ }).click();
-  await page.locator('main .clamav-setup quader-disclosure').getByRole('button', { name: /^Without freshclam/ }).click();
-  await expect(page.locator('main [data-testid="cert-addresses"]')).toBeVisible();
+  await folds();
+  await expect(page.locator('main [data-testid="clamav-certificate-line"] quader-address-field')).toBeVisible();
   yield 'certificates';
   await switchState(page, 'lowered');
   await expect(page.locator('main .clients-section .banner-warning')).toBeVisible();

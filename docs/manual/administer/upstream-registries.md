@@ -116,9 +116,9 @@ use and its age; a `daily` older than 7 days is **Outdated**.
 
 **ClamAV definition updates**, off by default, lets it serve the company's ClamAV installations at
 `https://<your installation>/api/clamav/upstream/clamav`: Public unless you choose lower, Internal with a warning where the installation
-allows no Public level. Switched on, the section shows the address, the
+allows no Public level. Switched on, the section shows the
 `PrivateMirror` line for `freshclam.conf`, with a token or a client certificate, and a `curl` script for an installation without
-`freshclam` ([Client certificates](../operate/endpoints.md#client-certificates-for-clamav-installations)). **Updater** lists the pods
+`freshclam`, each with its copy button ([Client certificates](../operate/endpoints.md#client-certificates-for-clamav-installations)). **Updater** lists the pods
 of `malware-updater-freshclam` with the definitions each holds.
 
 ## Where the system repositories show

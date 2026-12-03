@@ -137,7 +137,7 @@ describe("A well-known repository's page (R-UI-188)", () => {
     expect(text(unused.root)).toContain('Not in use by the malware scan.');
   });
 
-  it('R-UI-188 R-CLAMAV-006 the section ClamAV definition updates: off shows the switch alone; on shows the address, the level and the one line', async () => {
+  it('R-UI-188 R-CLAMAV-006 the section ClamAV definition updates: off shows the switch alone; on shows the level and the one line, which names the address', async () => {
     const { fixture, root, api } = await render('clamav');
     expect(text(root.querySelector('h2')!)).toBe('ClamAV definition updates');
     const toggle = root.querySelector<HTMLButtonElement>('[role="switch"]')!;
@@ -156,10 +156,31 @@ describe("A well-known repository's page (R-UI-188)", () => {
     await settle(fixture);
     expect(api.calls).toContainEqual({ op: 'clients', key: 'clamav', body: { enabled: true, level: 'public' } });
     expect(root.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
-    expect(root.querySelector<HTMLInputElement>('quader-address-field input')!.value).toBe(CLAMAV_ENDPOINT);
     expect(text(root.querySelector('.level-now')!)).toContain('Public');
-    expect(text(root.querySelector('.clamav-setup')!)).toContain(`PrivateMirror ${CLAMAV_ENDPOINT}`);
+    expect(root.querySelector<HTMLInputElement>('[data-testid="clamav-line"] quader-address-field input')!.value).toBe(`PrivateMirror ${CLAMAV_ENDPOINT}`);
     expect(text(root)).not.toContain('This installation allows no public level');
+    await expectAccessible(root);
+  });
+
+  it('R-UI-188 every line and script of the setup is a client\'s command with one copy button, and no address stands in a field of its own', async () => {
+    const certAddress = 'https://clamav.quader.example.com/api/clamav/upstream/clamav';
+    const { root } = await render('clamav', {
+      setup: (a) =>
+        a.set('clamav', { clients: { enabled: true, address: CLAMAV_ENDPOINT, certificateAddresses: [certAddress] }, visibility: 'public', fixed: ['state', 'address', 'account'] }),
+    });
+    const section = root.querySelector<HTMLElement>('.clients-section')!;
+    // Every field and window of the section belongs to the shared command of a client (Q-UI-1240), none stands beside it.
+    expect([...section.querySelectorAll('quader-address-field, quader-code-window')].filter((e) => !e.closest('quader-client-command'))).toEqual([]);
+    const commands = [...section.querySelectorAll<HTMLElement>('quader-client-command')];
+    // The line, the token's line, the certificate's line and drop-in, and the two scripts.
+    expect(commands).toHaveLength(6);
+    for (const c of commands) expect(c.querySelectorAll('quader-copy-button').length).toBe(1);
+    expect(commands.slice(0, 3).map((c) => c.querySelector<HTMLInputElement>('quader-address-field input')!.value)).toEqual([
+      `PrivateMirror ${CLAMAV_ENDPOINT}`,
+      'PrivateMirror https://clamav:${QUADER_TOKEN}@quader.example.com/api/clamav/upstream/clamav',
+      `PrivateMirror ${certAddress}`,
+    ]);
+    expect(commands.slice(3).map((c) => c.querySelector('quader-code-window') !== null)).toEqual([true, true, true]);
     await expectAccessible(root);
   });
 
@@ -176,7 +197,7 @@ describe("A well-known repository's page (R-UI-188)", () => {
     button(root, 'Set visibility').click();
     await settle(fixture);
     expect(api.calls).toContainEqual({ op: 'visibility', key: 'clamav', body: { level: 'internal' } });
-    expect(text(root.querySelector('.clamav-setup')!)).toContain('PrivateMirror https://clamav:${QUADER_TOKEN}@quader.example.com/api/clamav/upstream/clamav');
+    expect(root.querySelector<HTMLInputElement>('[data-testid="clamav-line"] input')!.value).toBe('PrivateMirror https://clamav:${QUADER_TOKEN}@quader.example.com/api/clamav/upstream/clamav');
   });
 
   it('R-UI-188 R-CLAMAV-010 the certificate lines and the certificate variant show only while an endpoint admits client certificates', async () => {
@@ -196,15 +217,23 @@ describe("A well-known repository's page (R-UI-188)", () => {
       setup: (a) =>
         a.set('clamav', { clients: { enabled: true, address: CLAMAV_ENDPOINT, certificateAddresses: [certAddress] }, visibility: 'internal', fixed: ['state', 'address', 'account'] }),
     });
-    const lines = some.root.querySelector('[data-testid="cert-addresses"]')!;
-    expect(text(lines)).toContain('With a client certificate:');
-    expect([...lines.querySelectorAll<HTMLInputElement>('quader-address-field input')].map((i) => i.value)).toEqual([certAddress]);
+    expect(some.root.querySelector('.level-fold quader-address-field')).toBeNull();
     expect(text(some.root.querySelector('.level-fold')!)).not.toContain('Client certificates need an endpoint');
+    expect(some.root.querySelector<HTMLInputElement>('[data-testid="clamav-certificate-line"] input')!.value).toBe(`PrivateMirror ${certAddress}`);
+    expect(some.root.querySelector('[data-testid="clamav-certificate-further"]')).toBeNull();
     const setup = text(some.root.querySelector('.clamav-setup')!);
-    expect(setup).toContain(`PrivateMirror ${certAddress}`);
     expect(setup).toContain('Environment=FRESHCLAM_CLIENT_CERT=/etc/clamav/tls/client.crt');
     expect(setup).toContain(`--cacert /etc/pki/quader-ca.pem`);
     await expectAccessible(some.root);
+
+    // A second endpoint that admits certificates is named under the line, which takes the first.
+    const second = 'https://clamav-dmz.quader.example.com/api/clamav/upstream/clamav';
+    const two = await render('clamav', {
+      setup: (a) =>
+        a.set('clamav', { clients: { enabled: true, address: CLAMAV_ENDPOINT, certificateAddresses: [certAddress, second] }, visibility: 'internal', fixed: ['state', 'address', 'account'] }),
+    });
+    expect(two.root.querySelector<HTMLInputElement>('[data-testid="clamav-certificate-line"] input')!.value).toBe(`PrivateMirror ${certAddress}`);
+    expect(text(two.root.querySelector('[data-testid="clamav-certificate-further"]')!)).toBe(`Further endpoints that admit client certificates: ${second}.`);
   });
 
   it('R-UI-188 R-REPO-075 where the installation allows no public level, switching on says Internal, and the section warns', async () => {
