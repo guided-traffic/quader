@@ -3609,6 +3609,38 @@ an official image.
 **Spec:** [formats/oci.md](spec/formats/oci.md) Q-OCI-279, R-OCI-025; [architecture.md](spec/architecture.md) R-ARCH-008;
 [bastion.md](spec/bastion.md) R-BAS-081; [remote-curation.md](spec/remote-curation.md) R-CUR-006.
 
+### ADR-325 · A merge leaves out a remote member it cannot read instead of failing
+
+**Status:** Decided by the development agent under the owner's rule of 2026-12-02 (D11: a remote keeps serving, and an internal process
+must not fail because an upstream is down). It changes the frozen format contract and raises `ContractVersion` to 20.
+
+**Context.** The virtual engine leaves out a remote member it cannot ask and serves the rest as a partial merge (R-REPO-020). A format
+that reads more of a member inside its merge (NuGet's registration pages, Ansible's list pages) could only succeed or fail as a whole: a
+page that could not be read, or a member over the merge's budget, answered the merged document with 502, the local members' versions
+included (H-348).
+
+**Decision.**
+- `VirtualAdapter.Merge` returns `MergeResult{Doc, LeftOut []LeftOutMember}`. A format leaves a remote member out when `formats.LeavesOut`
+  holds for the error it met reading it: a member failure (`errs.IsMemberFailure`: the upstream failed, or served a document the format
+  cannot read, or the member exceeded the merge's bound) while the request goes on. A local member's error, an internal error and a
+  cancelled request still fail the merge.
+- The engine makes such a merge partial: not cached, `Cache-Status: quader; detail=partial`, a warning in the log naming the virtual
+  repository, the member, the path and the cause. A merge whose every member was left out answers the first failure (R-REPO-019 step 7).
+- Every format with a virtual adapter leaves out a remote member whose document it cannot read: npm, NuGet, Ansible, OCI and Debian.
+  NuGet gives a left-out member's share of the budget back. Check 5 of the conformance kit replaces a remote member's document with
+  unreadable bytes in each merge case and fails a format that does not leave that member out.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** A restore through a NuGet virtual repository gets the local member's versions while a remote member's page is down;
+the response says partial, and `quader_nuget_virtual_member_skipped_total{reason="unavailable"}` counts it. Ansible answers a partial
+list with 503 as before (Q-ANS-44), now also for a page that cannot be read.
+
+**Alternatives considered.** An empty document from the format for a failed member (the engine could not tell it from an empty one, and
+would cache the merge as complete). Reading the pages in the engine (the engine would know each format's documents).
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-020, Q-REPO-500;
+[spec/architecture.md](spec/architecture.md) R-ARCH-008; [security/nuget-remote.md](security/nuget-remote.md).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -10146,7 +10178,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-41](spec/formats/ansible.md#q-ans-41--a-restore-without-remote-caches-deletes-the-recorded-digests-with-the-cache) | A restore without remote caches deletes the recorded digests with the cache | Decided by the development agent | (a) The purger `ansible-remote` of the restore fixups empties the caches of every Ansible remote and deletes `ansible_upstream_versions` of each | — |
 | [Q-ANS-42](spec/formats/ansible.md#q-ans-42--the-gate-of-an-archive-reads-the-recorded-digest-through-the-port-without-the-facts-of-the-item-lookup) | The gate of an archive reads the recorded digest through the port, without the facts of the item lookup | Decided by the development agent | (a) `BeforeArtifact` asks the data port for the row on every request | — |
 | [Q-ANS-43](spec/formats/ansible.md#q-ans-43--the-roles-of-the-source-are-reported-once-per-run-with-the-first-collection) | The roles of the source are reported once per run, with the first collection | Decided by the development agent | (a) The format counts the roles once (`v1/roles/?page_size=1`) and names the count under `notKept` of the first planned collection | — |
-| [Q-ANS-44](spec/formats/ansible.md#q-ans-44--a-merge-that-could-not-ask-a-member-fails-instead-of-serving-a-partial-list) | A merge that could not ask a member fails instead of serving a partial list | Decided by the development agent | (a) The merge fails: 503 `upstream_unavailable`, `Cache-Status: detail=partial`, `Retry-After`, nothing cached | — |
+| [Q-ANS-44](spec/formats/ansible.md#q-ans-44--a-merge-that-could-not-ask-a-member-fails-instead-of-serving-a-partial-list) | A merge that could not ask a member fails instead of serving a partial list | Decided by the development agent | (a) The merge fails: 503 `upstream_unavailable`, `Cache-Status: detail=partial`, `Retry-After`, nothing cached | [ADR-325](#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing) |
 | [Q-ANS-45](spec/formats/ansible.md#q-ans-45--the-digest-conflict-is-looked-for-in-the-versions-a-local-and-a-remote-member-share) | The digest conflict is looked for in the versions a local and a remote member share | Decided by the development agent | (a) Read the version document of a remote member for each version that a local member also holds, through the member; count once per merge built | — |
 | [Q-ANS-46](spec/formats/ansible.md#q-ans-46--a-publish-through-a-virtual-repository-runs-the-local-handler-on-the-target-and-rewrites-the-task-address) | A publish through a virtual repository runs the local handler on the target and rewrites the task address | Decided by the development agent | (a) The route serves the classes local and virtual; the virtual handler resolves the target, makes a request for it and runs the local class's handler, then gives the task address of the 202 the virtual repository's | — |
 | [Q-ANS-47](spec/formats/ansible.md#q-ans-47--the-conflict-counters-label-is-repo-and-the-format-has-one-bind) | The conflict counter's label is `repo`, and the format has one `Bind` | Decided by the development agent | (a) The label is `repo`, the cardinality-capped label of every format (R-OPS-007); the class registers its families with `registerBinder`, run by the format's one `Bind` | — |
@@ -13380,6 +13412,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-497](spec/repositories-and-proxy.md#q-repo-497--a-credential-read-from-a-file-is-checked-in-the-background-after-start-and-never-holds-readiness) | A credential read from a file is checked in the background after start and never holds readiness | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Each replica resolves them in the background after start; a failure logs once, sets a gauge per repository and is the repository's state; readiness untouched | — |
 | [Q-REPO-498](spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own) | The circuit counts distinct paths, and pass-through queries have a circuit and a slot share of their own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Count distinct paths in the row; queries get an in-memory circuit per replica and a quarter of the repository's slot share | — |
 | [Q-REPO-499](spec/repositories-and-proxy.md#q-repo-499--a-connect-timeout-gets-no-retry-and-a-code-of-its-own) | A connect timeout gets no retry and a code of its own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A code `connect_timeout` for a dial that timed out, and no retry for it; the default stays 10 s | — |
+| [Q-REPO-500](spec/repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge) | A remote member a merge cannot read is left out, not the whole merge | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The merge names the members it left out | [ADR-325](#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing) |
 | [Q-REPO-501](spec/repositories-and-proxy.md#q-repo-501--stored-already-counts-what-the-stored-manifests-name) | Stored already counts what the stored manifests name | Decided by the development agent under the owner's rule of 2026-11-19 | (a) When every named file is stored, the format's `ProbeContent` expands them over the cache alone and every file it names must be stored too | — |
 | [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a) The save answers 409 with the names and goes through when sent again confirmed; each name is audited | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
 

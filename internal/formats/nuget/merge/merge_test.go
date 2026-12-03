@@ -57,6 +57,16 @@ func upstreamEntries(t *testing.T, leaves ...string) []merge.Entry {
 	return merge.FromRemote(remote.Merge(ls, "acme.widgets"))
 }
 
+// flatEntries are the entries of a remote member's version list, as the adapter hands them to the merge.
+func flatEntries(t *testing.T, doc []byte) []merge.Entry {
+	t.Helper()
+	es, err := merge.DecodeFlat(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return es
+}
+
 func decoded(t *testing.T, b []byte) []merge.Entry {
 	t.Helper()
 	es, err := merge.Decode(b)
@@ -80,7 +90,7 @@ func versionsOf(es []merge.Entry) []string {
 func TestR_NUGET_017_TheVersionListIsTheUnionAscendingByPrecedence(t *testing.T) {
 	out, err := merge.Do(merge.Flat, []merge.Part{
 		{Member: "local", Tier: merge.Local, Doc: flat(t, "1.0.0", "10.0.0", "2.0.0-rc.1")},
-		{Member: "remote", Tier: merge.Remote, Position: 1, Doc: []byte(`{"versions":["2.0.0","2.0.0-rc.1","1.0.0.0","9.0.0"]}`)},
+		{Member: "remote", Tier: merge.Remote, Position: 1, Entries: flatEntries(t, []byte(`{"versions":["2.0.0","2.0.0-rc.1","1.0.0.0","9.0.0"]}`))},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -134,14 +144,14 @@ func TestR_NUGET_017_AVersionComesFromTheMemberTierResolutionWouldPick(t *testin
 func TestR_AUTHZ_008_ARestrictedMemberListsOnlyWhatItHasCached(t *testing.T) {
 	doc := []byte(`{"versions":["1.0.0","2.0.0","3.0.0"]}`)
 	cached := map[string]bool{"2.0.0": true}
-	out, err := merge.Do(merge.Flat, []merge.Part{{Member: "remote", Tier: merge.Remote, Doc: doc, Cached: cached, Restricted: true}})
+	out, err := merge.Do(merge.Flat, []merge.Part{{Member: "remote", Tier: merge.Remote, Entries: flatEntries(t, doc), Cached: cached, Restricted: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := versionsOf(decoded(t, out)); !slices.Equal(got, []string{"2.0.0"}) {
 		t.Errorf("restricted: %v", got)
 	}
-	out, err = merge.Do(merge.Flat, []merge.Part{{Member: "remote", Tier: merge.Remote, Doc: doc, Cached: cached}})
+	out, err = merge.Do(merge.Flat, []merge.Part{{Member: "remote", Tier: merge.Remote, Entries: flatEntries(t, doc), Cached: cached}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,11 +242,11 @@ func TestR_NUGET_017_ARemoteEntryIsTheRemotesOwnConversion(t *testing.T) {
 }
 
 // TestR_NUGET_017_AFlatListOfARemoteMemberIsReadAsTheMergeReceivesIt: the version list of a
-// remote member reaches the merge as plain JSON (the adapter inflates a gzip-coded one), and a
-// document that is no version list is an upstream failure, not an empty list.
+// remote member is read as plain JSON (the adapter inflates a gzip-coded one), and a document
+// that is no version list is an upstream failure, not an empty list.
 func TestR_NUGET_017_AFlatListOfARemoteMemberIsReadAsTheMergeReceivesIt(t *testing.T) {
 	for name, doc := range map[string]string{"not JSON": `<html>`, "no list": `{"versions":"1.0.0"}`} {
-		_, err := merge.Do(merge.Flat, []merge.Part{{Member: "r", Tier: merge.Remote, Doc: []byte(doc)}})
+		_, err := merge.DecodeFlat([]byte(doc))
 		if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed {
 			t.Errorf("%s: %v, want an upstream failure", name, err)
 		}

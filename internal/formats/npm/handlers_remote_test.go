@@ -315,7 +315,7 @@ func TestR_NPM_030_TheMergeAppliesTheStrategiesOfTheVirtualRepositoryAndCountsCo
 	var m struct {
 		Tags map[string]string `json:"dist-tags"`
 	}
-	_ = json.Unmarshal(out, &m)
+	_ = json.Unmarshal(out.Doc, &m)
 	if m.Tags["beta"] != "2.0.0-beta.1" {
 		t.Errorf("beta = %q: the strategy of the repository was not applied", m.Tags["beta"])
 	}
@@ -341,7 +341,7 @@ func TestR_AUTHZ_008_AMergeListsOnlyTheCachedVersionsOfAMemberTheCallerMayNotFil
 		var d struct {
 			Versions map[string]json.RawMessage `json:"versions"`
 		}
-		_ = json.Unmarshal(out, &d)
+		_ = json.Unmarshal(out.Doc, &d)
 		return d.Versions
 	}
 	if v := merge(true); len(v) != 1 || v["1.1.0"] == nil {

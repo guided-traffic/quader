@@ -528,10 +528,10 @@ rendition from the cache) and hashes the filtered bytes into the ETag instead of
 The service index lists the publish resources when `Resolver.DeployTarget` resolves one (`takesPushes`); the decision point refuses a write on a virtual repository without a target with 403 before the dispatcher is reached (Q-NUGET-59).
 
 **What a remote member hands over** (Q-NUGET-67, Q-NUGET-82). The engine asks a remote member for `{lower_id}/index.json` (variant `flat`) and `{lower_id}/.registration/index.json` (variant `registration`)
-and hands over the bytes the remote stores there: the upstream's, gzip-coded when the upstream codes them, and for the registration the index alone. `Merge` inflates the version list
-(`remoteFlatDocument`) and reads the registration with `remoteMemberEntries`: the index within the merge's `remote.Budget`, the pages it lists by address through the member (`Request.Member`, so the
-member's populate right decides a fetch; a member the caller may not fill leaves out a page it has not stored), converted by the remote's `Collector` and handed to `merge.Do` as `Part.Entries`.
-A page that cannot be read fails the merge (H-348, [nuget-remote.md](../security/nuget-remote.md)). The bridge counts a version as cached only with its `.nupkg` (the artifact the fill hook inspects), and
+and hands over the bytes the remote stores there: the upstream's, gzip-coded when the upstream codes them, and for the registration the index alone. `Merge` reads a remote member's entries before
+`merge.Do` (`remoteMemberPart`): the version list inflated (`remoteFlatEntries`), the registration with `remoteMemberEntries`: the index within the merge's `remote.Budget`, the pages it lists by address
+through the member (`Request.Member`, so the member's populate right decides a fetch; a member the caller may not fill leaves out a page it has not stored), converted by the remote's `Collector`.
+A member whose entries cannot be read is left out with its share of the budget given back, and named in `MergeResult.LeftOut` (Q-REPO-500). The bridge counts a version as cached only with its `.nupkg` (the artifact the fill hook inspects), and
 the engine's merge fingerprint ends with the digest of the merged bytes, so a page that changes under an unchanged index changes the `ETag`.
 
 **Tests.** The merge: `go test ./internal/formats/nuget/merge/`. The handlers over a stand-in for the engine that merges the documents a test names ([virtual_test.go](../../internal/formats/nuget/virtual_test.go), `mergeResolver`), the search over a port per

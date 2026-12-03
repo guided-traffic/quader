@@ -89,6 +89,7 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		{"R-ARCH-010 a rewrite that is not deterministic fails check 4", testformat.NondeterministicRewrite, formattest.CheckRewrite, "not deterministic", nil},
 		{"R-ARCH-010 a rewrite that keeps an upstream link fails check 4", testformat.UpstreamLeak, formattest.CheckRewrite, "still links to the upstream", nil},
 		{"R-ARCH-010 a merge in which another member wins a version fails check 5", testformat.MergeLastWins, formattest.CheckMerge, "per-version source rule", nil},
+		{"R-REPO-020 a merge that one unreadable remote member fails whole fails check 5", testformat.MergeFailsWhole, formattest.CheckMerge, "it is left out", nil},
 		{"R-ARCH-010 an Inspect that accepts crafted input fails check 6", testformat.InspectAccepts, formattest.CheckInspect, "accepted the input", nil},
 		{"R-ARCH-010 an Inspect that answers 400 for a bound crossed fails check 6", testformat.InspectWrongKind, formattest.CheckInspect, "want 413 or 422", nil},
 		{"R-ARCH-010 an Inspect that holds 640 MiB before it refuses fails check 6", testformat.InspectHeap, formattest.CheckInspect, "the heap grew", nil},

@@ -478,7 +478,7 @@ func (f *Format) virtualTagsList(ctx context.Context, rq *formats.Request, w htt
 		return err
 	}
 	var union mergedTaglist
-	if err := json.Unmarshal(merged, &union); err != nil {
+	if err := json.Unmarshal(merged.Doc, &union); err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "The merged tags list is not a document the registry reads.", errs.WithCause(err))
 	}
 	tags := union.Tags[sort.SearchStrings(union.Tags, last+"\x00"):]

@@ -178,7 +178,7 @@ func TestATagsListUnionIsSortedWithoutRepeatsAndNamesTheMemberOfEachTag(t *testi
 		t.Fatal(err)
 	}
 	var got mergedTaglist
-	if err := json.Unmarshal(out, &got); err != nil {
+	if err := json.Unmarshal(out.Doc, &got); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"1", "10", "2", "latest"}; !reflect.DeepEqual(got.Tags, want) {

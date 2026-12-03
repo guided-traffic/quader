@@ -1,4 +1,4 @@
-contract version 19
+contract version 20
 formats.Action: alias authz.Action
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
@@ -286,6 +286,8 @@ formats.ItemsEvent: field Packages PackageWriter
 formats.ItemsEvent: field Reason string
 formats.ItemsEvent: field Repo RepoRef
 formats.ItemsRestorer: method OnItemsRestored(context.Context, Tx, ItemsEvent) error
+formats.LeftOutMember: field Cause error
+formats.LeftOutMember: field Member RepoRef
 formats.Limits: alias untrusted.Limits
 formats.LinkBuilder: method Base() string
 formats.LinkBuilder: method ClientName(string) string
@@ -307,6 +309,8 @@ formats.MemberDocument: field Tier Tier
 formats.MemberRules: field Ref RepoRef
 formats.MemberRules: field Set *rules.Set
 formats.MemberRules: method Refusal(*Request, string) error
+formats.MergeResult: field Doc []byte
+formats.MergeResult: field LeftOut []LeftOutMember
 formats.Merged: field Bytes []byte
 formats.Merged: field CacheStatus string
 formats.Merged: field MergeFingerprint [32]byte
@@ -698,7 +702,7 @@ formats.ViewVersion: field Repo RepoRef
 formats.ViewVersion: field Version string
 formats.VirtualAdapter: method ArtifactPrefix(string) string
 formats.VirtualAdapter: method LocalDocument(context.Context, *Request, RepoRef, Path, string) ([]byte, RevSeq, bool, error)
-formats.VirtualAdapter: method Merge(context.Context, *Request, Path, []MemberDocument) ([]byte, error)
+formats.VirtualAdapter: method Merge(context.Context, *Request, Path, []MemberDocument) (MergeResult, error)
 formats.VirtualAdapter: method Strategy(Path) Strategy
 formats.VirtualPlan: field Admitted bool
 formats.VirtualPlan: field Members []PlannedMember
@@ -732,6 +736,7 @@ formats.ExecuteGuide: func(GuideSection, GuideData) (string, error)
 formats.GateNoneFor: func([]GateItem) []GateSubject
 formats.GuideTopics: func() []string
 formats.JoinViews: func(ExposureView, ExposureView) ExposureView
+formats.LeavesOut: func(context.Context, MemberDocument, error) bool
 formats.List: func() []Format
 formats.Lookup: func(string) (Format, bool)
 formats.MatchRoutes: func([]Route, string, string) (*Route, Params, error)
@@ -769,7 +774,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 19
+formats.ContractVersion: value = 20
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

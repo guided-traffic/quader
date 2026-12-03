@@ -21,10 +21,22 @@ import (
 // remote's conversion. A version therefore shows the same entry through the remote repository and
 // through the virtual repository, and an ID with 128 or more versions upstream is merged whole.
 
-// remoteFlatDocument is a remote member's version list as the merge reads it: the stored bytes,
-// inflated when the upstream coded them with gzip, within the bound of a document held in memory.
-func remoteFlatDocument(doc []byte) ([]byte, error) {
-	return remote.Decode(doc, MaxDocumentBytes)
+// remoteMemberPart reads the entries of a remote member d for a merge of kind: its version list or its registration.
+func (f *Format) remoteMemberPart(ctx context.Context, rq *formats.Request, d formats.MemberDocument, kind merge.Kind, lowerID string, b *remote.Budget) ([]merge.Entry, error) {
+	if kind == merge.Flat {
+		return remoteFlatEntries(d.Doc)
+	}
+	return f.remoteMemberEntries(ctx, rq, d, lowerID, b)
+}
+
+// remoteFlatEntries reads a remote member's version list: the stored bytes, inflated when the
+// upstream coded them with gzip, within the bound of a document held in memory.
+func remoteFlatEntries(doc []byte) ([]merge.Entry, error) {
+	plain, err := remote.Decode(doc, MaxDocumentBytes)
+	if err != nil {
+		return nil, err
+	}
+	return merge.DecodeFlat(plain)
 }
 
 // remoteMemberEntries reads the registration of the ID lowerID that the remote member d holds:
@@ -32,7 +44,8 @@ func remoteFlatDocument(doc []byte) ([]byte, error) {
 // request derived for it (Request.Member), so the member's populate right decides whether a page
 // the member has not stored may be fetched (R-AUTHZ-008). A member the caller may not fill
 // contributes the leaves of the pages it has stored; the merge lists only its cached versions
-// anyway. The budget is the merge's, shared by its remote members (Q-NUGET-83).
+// anyway. The budget is the merge's, shared by its remote members (Q-NUGET-83); a member failure
+// a page or the budget meets leaves the member out of the merge (ADR-325).
 func (f *Format) remoteMemberEntries(ctx context.Context, rq *formats.Request, d formats.MemberDocument, lowerID string, b *remote.Budget) ([]merge.Entry, error) {
 	idx, err := b.Index(d.Doc)
 	if err != nil {

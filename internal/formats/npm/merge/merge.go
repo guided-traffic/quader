@@ -66,6 +66,9 @@ type Options struct {
 	LatestStrategy, DistTagStrategy string
 	// Rev, when not empty, is the _rev of the document.
 	Rev string
+	// LeaveOut decides whether the part at index part, whose document cannot be read (err), is left out of the merge instead
+	// of failing it (ADR-325); nil leaves no part out.
+	LeaveOut func(part int, err error) bool
 }
 
 // Conflict is a version that two members hold with different integrity: a sign of
@@ -125,9 +128,13 @@ func before(a, b *member, v string) bool {
 // not found, like a document of a local package without a live version.
 func Do(parts []Part, o Options) (*Result, error) {
 	ms := make([]*member, 0, len(parts))
+	var res Result
 	for i, pt := range parts {
 		p, err := remote.Parse(pt.Doc)
 		if err != nil {
+			if o.LeaveOut != nil && o.LeaveOut(i, err) {
+				continue
+			}
 			return nil, err
 		}
 		ms = append(ms, &member{Part: pt, index: i, p: p, tags: p.Tags(), times: p.Times()})
@@ -135,7 +142,6 @@ func Do(parts []Part, o Options) (*Result, error) {
 
 	// The per-version source rule.
 	winner := map[string]*member{}
-	var res Result
 	res.Sources = map[string]string{}
 	for _, m := range ms {
 		for v := range m.p.Versions {

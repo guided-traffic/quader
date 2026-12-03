@@ -402,16 +402,33 @@ func (m merger) LocalDocument(ctx context.Context, mem virtual.Member, d virtual
 	return doc, int64(rev), found, err
 }
 
-func (m merger) Merge(ctx context.Context, _ virtual.Descriptor, parts []virtual.Part) ([]byte, error) {
+// Merge hands the parts to the format's merge and names the members it left out by the engine's members, so that the engine
+// makes the merge partial (R-REPO-020). A member the format names that is no part fails the merge: the format left out what the
+// engine did not hand it.
+func (m merger) Merge(ctx context.Context, _ virtual.Descriptor, parts []virtual.Part) (virtual.MergeResult, error) {
 	docs := make([]formats.MemberDocument, len(parts))
+	byID := make(map[int64]virtual.Member, len(parts))
 	for i, p := range parts {
 		docs[i] = formats.MemberDocument{
 			Member: memberRef(p.Member), Tier: formats.Tier(p.Tier), Position: p.Member.Position,
 			Revision: formats.Revision{RevSeq: formats.RevSeq(p.Revision.RevSeq), Digest: p.Revision.Digest},
 			Doc:      p.Doc, CachedVersions: p.CachedVersions, Restricted: p.Restricted, Stale: p.Stale,
 		}
+		byID[p.Member.ID] = p.Member
 	}
-	return m.a.Merge(ctx, m.rq, m.p, docs)
+	res, err := m.a.Merge(ctx, m.rq, m.p, docs)
+	if err != nil {
+		return virtual.MergeResult{}, err
+	}
+	out := virtual.MergeResult{Doc: res.Doc}
+	for _, l := range res.LeftOut {
+		mem, ok := byID[l.Member.ID]
+		if !ok {
+			return virtual.MergeResult{}, errs.E(errs.Internal, errs.CodeInternal, "The format left a member out of a merge that took no part in it.")
+		}
+		out.LeftOut = append(out.LeftOut, virtual.LeftOut{Member: mem, Cause: l.Cause})
+	}
+	return out, nil
 }
 
 // ArtifactPrefix is the prefix of the cached artifacts of a package, which the format's virtual

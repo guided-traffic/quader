@@ -35,9 +35,16 @@ func (a *virtAdapter) Strategy(formats.Path) formats.Strategy { return a.strateg
 // ArtifactPrefix: the format's own layout, a directory the test can change.
 func (a *virtAdapter) ArtifactPrefix(name string) string { return a.dir + name + "/" }
 
-func (a *virtAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) ([]byte, error) {
+// Merge leaves out every remote part whose document is "r", as a format leaves out a member it cannot read.
+func (a *virtAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	a.gotParts = parts
-	return []byte("merged"), nil
+	res := formats.MergeResult{Doc: []byte("merged")}
+	for _, p := range parts {
+		if p.Tier != formats.TierLocal && string(p.Doc) == "r" {
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: p.Member, Cause: errors.New("unreadable")})
+		}
+	}
+	return res, nil
 }
 
 func (a *virtAdapter) LocalDocument(_ context.Context, _ *formats.Request, m formats.RepoRef, _ formats.Path, variant string) ([]byte, formats.RevSeq, bool, error) {
@@ -90,9 +97,11 @@ func (virtFormat) PackageDocumentPath(name string) (formats.Path, bool) {
 
 // fakeEngine records the calls of the bridge.
 type fakeEngine struct {
-	caller   virtual.Caller
-	plan     virtual.Descriptor
-	merger   virtual.Merger
+	caller virtual.Caller
+	plan   virtual.Descriptor
+	merger virtual.Merger
+	// leftOut is what the bridge's Merge named as left out.
+	leftOut  []virtual.LeftOut
 	tiers    virtual.Tiers
 	shadowed virtual.ShadowOutcome
 	local    repository.Repository
@@ -158,7 +167,8 @@ func (e *fakeEngine) Metadata(ctx context.Context, _ virtual.Caller, p *virtual.
 		{Member: local, Tier: virtual.TierLocal, Revision: virtual.Revision{RevSeq: rev}, Doc: doc},
 		{Member: remote, Tier: virtual.TierRemote, Revision: virtual.Revision{Digest: [32]byte{1}}, Doc: []byte("r"), CachedVersions: map[string]bool{"1.0.0": true}, Restricted: true, Stale: true},
 	})
-	return &virtual.Merged{Bytes: out, MergeFingerprint: [32]byte{9}, Partial: true, CacheStatus: "quader; detail=partial"}, err
+	e.leftOut = out.LeftOut
+	return &virtual.Merged{Bytes: out.Doc, MergeFingerprint: [32]byte{9}, Partial: true, CacheStatus: "quader; detail=partial"}, err
 }
 
 func (e *fakeEngine) DeployTarget(v repository.Repository) (repository.Repository, error) {
@@ -370,6 +380,10 @@ func TestR_ARCH_015_BridgeMetadata(t *testing.T) {
 	r := parts[1]
 	if r.Tier != formats.TierRemote || r.Position != 1 || r.Revision.Digest[0] != 1 || !r.Restricted || !r.Stale || !r.CachedVersions["1.0.0"] || r.Member.Class != formats.Remote {
 		t.Fatalf("remote part = %+v", r)
+	}
+	// The member the format left out reaches the engine as the engine's member (R-REPO-020, ADR-325).
+	if l := b.eng.leftOut; len(l) != 1 || l[0].Member.ID != 2 || l[0].Member.Repo.Name != qr("member-remote") || l[0].Cause == nil {
+		t.Fatalf("left out = %+v", l)
 	}
 
 	t.Run("strategy and the artifact prefix come from the format", func(t *testing.T) {

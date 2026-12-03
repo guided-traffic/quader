@@ -53,7 +53,8 @@ them; a client shows them to a person, and Quader neither follows nor fetches th
 the upstream's JSON-LD `@id` and `@type` at any depth (they name the upstream's catalog and registration) and without any other member that holds an address;
 the `advisoryUrl` of an advisory is kept as a fourth web link for people when it is an absolute `http` or `https` address without user info, and dropped
 otherwise (Q-NUGET-85). A virtual repository with a remote member renders the same entries: its merge reads the member's stored index and pages with the
-remote's own reading and conversion, within the same bounds (Q-NUGET-82).
+remote's own reading and conversion, within the same bounds (Q-NUGET-82). A member whose page cannot be read, or that exceeds the bounds, is left out of
+the merge alone, which is then partial and not cached: the other members' versions stay served (H-348 closed on 2026-12-03, Q-REPO-500).
 
 ## The identity of a cached package
 
@@ -169,25 +170,3 @@ What makes it real: a client resolves its dependency graph from the registration
 that serves a graph in its registration that differs from its packages decides which packages a restore selects. That is the upstream's own authority over its
 feed, which a remote repository accepts by being configured; the gap is that Quader cannot tell the two apart for a version it has not cached, and shows the
 registration of a version that it has cached unchanged. The cached rows of origin `cache` come from the package and are what search shows.
-
-### H-348 · A remote member whose registration page cannot be read fails the merged registration, not only itself
-
-Stage: the merge of a virtual repository's registration entries, where the NuGet virtual adapter reads the pages a remote member's stored index lists by
-address ([virtual_remote.go](../../internal/formats/nuget/virtual_remote.go) `remoteMemberEntries`, Q-NUGET-82).
-
-Subject: every virtual NuGet repository with a remote member; the registration documents of an ID that the remote member's upstream lists with pages by
-address (128 or more versions on nuget.org), including the versions the local members hold.
-
-Live today. The virtual engine leaves out a remote member it cannot ask and serves the rest as a partial merge (R-REPO-020), but a page is read inside the
-format's merge, which can only succeed or fail as a whole: the contract gives a merge no way to mark one member partial. A page the upstream lists and does
-not serve (`nuget_invalid_upstream_document`), or a page that cannot be fetched while it is not stored, answers the virtual repository's registration
-documents of that ID with 502, where a failing index would have left the member out. The version list and the package files are not affected; a member
-the caller may not fill leaves out the pages it has not stored instead of failing.
-
-The same holds for the bounds of one rendering (Q-NUGET-83): the budget of a merge is shared by its remote members
-([remote/budget.go](../../internal/formats/nuget/remote/budget.go) `take`, [virtual.go](../../internal/formats/nuget/virtual.go) `Merge`), so one member whose
-registration is larger than the budget answers the whole merged registration with 502 instead of being left out.
-
-What makes it real: an upstream that is down, or that lists a page it does not serve, for an ID that a local member of the same virtual repository also holds
-and that no claim or pin rule keeps away from the remote. A claim of the local member (`local.autoClaim`) keeps the remote out of the ID's merge and closes
-it for that ID (R-REPO-023).

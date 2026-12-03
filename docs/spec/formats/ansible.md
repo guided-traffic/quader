@@ -924,7 +924,8 @@ Priority: **P1** · Covers: PKG-ANSIBLE-011
   (a read that may not fill, R-AUTHZ-008) is served from stored documents and items only.
 - A remote member that cannot be asked (offline, circuit open) makes the merge **fail**: partial results are never cached and are
   answered with 503 `upstream_unavailable` and `Cache-Status: detail=partial` when other members answered (R-REPO-020, [Q-ANS-44](#q-ans-44--a-merge-that-could-not-ask-a-member-fails-instead-of-serving-a-partial-list));
-  H-348's limitation (a merge cannot mark one member partial) is that of NuGet's merge and carries over.
+  a member whose list, a page of it or whose collection document cannot be read is such a member
+  ([Q-REPO-500](../repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge)).
 - The archive route walks the plan of R-REPO-019 step 6 and serves the first hit with the headers of R-ANS-005.
 - **Every version of a readable collection.** No grant hides a version of a collection the caller may read
   ([authorization.md](../authorization.md) Q-AUTHZ-255), so the merged documents are the same for every caller and ask no per-version

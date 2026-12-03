@@ -62,8 +62,12 @@ type MemberDocument struct {
 type VirtualAdapter interface {
 	Strategy(p Path) Strategy
 	// Merge applies the per-version source rule: a version entry comes from the
-	// lowest (Tier, Position) part that holds it.
-	Merge(ctx context.Context, rq *Request, p Path, parts []MemberDocument) ([]byte, error)
+	// lowest (Tier, Position) part that holds it. A remote member whose document, or a
+	// document the format reads through it, cannot be read ([LeavesOut]) is left out of the
+	// merge and named in [MergeResult.LeftOut]; the merge of the others goes on, and the
+	// engine serves it as a partial merge (R-REPO-020, ADR-325). Any other error fails the
+	// merge.
+	Merge(ctx context.Context, rq *Request, p Path, parts []MemberDocument) (MergeResult, error)
 	// LocalDocument renders a local member's document from its rows (R-ARCH-012)
 	// for R-ARCH-015 step 3; the core's merged-metadata cache calls it, so no format
 	// code orchestrates that cache (C-9).
@@ -75,6 +79,27 @@ type VirtualAdapter interface {
 	// package, NuGet's below the directory of its version list. "" says that the format's cached
 	// artifacts are not below one prefix per package, and a merge then lists no cached version.
 	ArtifactPrefix(name string) string
+}
+
+// MergeResult is what a format's Merge returns: the merged document and the members it left out.
+type MergeResult struct {
+	Doc []byte
+	// LeftOut are the remote members the merge left out because they could not be read, in the order the merge met them.
+	LeftOut []LeftOutMember
+}
+
+// LeftOutMember is a member a merge left out, with the failure that left it out.
+type LeftOutMember struct {
+	Member RepoRef
+	Cause  error
+}
+
+// LeavesOut reports whether a merge leaves the member of d out for err, met while it read d's document or a document
+// through d: a remote member whose upstream failed or served a document the format cannot read (errs.IsMemberFailure),
+// while the request goes on. A local member's error, an internal error and a cancelled request fail the merge, since the
+// member was not what failed.
+func LeavesOut(ctx context.Context, d MemberDocument, err error) bool {
+	return err != nil && d.Tier != TierLocal && ctx.Err() == nil && errs.IsMemberFailure(err)
 }
 
 // Merged is the result of merging a virtual repository's members.

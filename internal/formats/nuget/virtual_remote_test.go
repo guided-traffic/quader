@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -204,5 +205,52 @@ func TestR_NUGET_017_ARemoteEntryShowsTheSameThroughTheVirtualRepository(t *test
 	}
 	if ls[0]["id"] != "acme.widgets" || ls[0]["copyright"] != "(c) Acme" || ls[0]["packageHashAlgorithm"] != "SHA512" {
 		t.Errorf("entry = %v, want the request's ID and the kept members", ls[0])
+	}
+}
+
+// TestR_REPO_020_ARemoteMemberWhosePageCannotBeReadIsLeftOutOfTheMerge (ADR-325, D11): a remote member whose page cannot be read is
+// left out of the merged registration, which serves the other members' versions as a partial merge; it answered the whole
+// registration with 502 before, the local member's versions included. What the member spent of the merge's budget is given back:
+// the remote member after it lists more versions than the budget had left once the first had read its index.
+func TestR_REPO_020_ARemoteMemberWhosePageCannotBeReadIsLeftOutOfTheMerge(t *testing.T) {
+	inline := make([]string, remote.MaxLeaves-10)
+	for i := range inline {
+		inline[i] = fmt.Sprintf(`{"catalogEntry":{"version":"1.%d.0"}}`, i)
+	}
+	// The member "down" inlines all but ten of the leaves of a rendering and lists a page by address that the upstream does not serve.
+	down := `{"count":2,"items":[{"@id":"https://up.test/reg/acme.widgets/index.json#p0","count":` + fmt.Sprint(len(inline)) +
+		`,"lower":"1.0.0","upper":"1.99999.0","items":[` + strings.Join(inline, ",") + `]},` +
+		`{"@id":"https://up.test/reg/acme.widgets/page/9.0.0/9.19.0.json","count":20,"lower":"9.0.0","upper":"9.19.0"}]}`
+	var after []string
+	for i := range 20 {
+		after = append(after, fmt.Sprintf(`{"@id":"https://up/3.%d.0.json","catalogEntry":{"id":"Acme.Widgets","version":"3.%d.0","description":"from after","listed":true}}`, i, i))
+	}
+	afterDoc := `{"count":1,"items":[{"@id":"https://up/index.json#page","count":20,"items":[` + strings.Join(after, ",") + `]}]}`
+	res := &mergeResolver{docs: docsOf(nil, []formats.MemberDocument{
+		localPart(t, "local", 0, registrationVersion("Acme.Widgets", "0.9.0", true, `{"description":"local"}`)),
+		{Member: formats.RepoRef{Name: qr("down")}, Tier: formats.TierRemote, Position: 1, Doc: []byte(down)},
+		{Member: formats.RepoRef{Name: qr("after")}, Tier: formats.TierRemote, Position: 2, Doc: []byte(afterDoc)},
+	})}
+	f := New()
+	res.f = f
+	h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Virtual, RepoKey: "all", Data: newDocStore(), Resolver: res, Remote: &formattest.MemRemote{Docs: map[string][]byte{}}})
+	members := []repository.Repository{
+		{ID: "7", Name: qr("down"), Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active},
+		{ID: "8", Name: qr("after"), Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active},
+	}
+	*h.Repo() = repository.Assemble(*h.Repo(), members, nil, 60)
+
+	r := get(t, h, http.MethodGet, "v3/registration-semver2/acme.widgets/index.json")
+	if got := r.Header().Get("Cache-Status"); got != "quader; detail=partial" {
+		t.Errorf("Cache-Status = %q, want the partial merge's", got)
+	}
+	ls := leavesOf(t, r)
+	from := map[string]int{}
+	for _, l := range ls {
+		desc, _ := l["description"].(string)
+		from[desc]++
+	}
+	if len(ls) != 21 || from["local"] != 1 || from["from after"] != 20 {
+		t.Fatalf("%d versions by source %v, want the local member's one and the 20 of the member after the one left out", len(ls), from)
 	}
 }

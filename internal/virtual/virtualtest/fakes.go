@@ -122,8 +122,10 @@ type Remote struct {
 
 type doc struct {
 	versions []string
-	expires  time.Time
-	fetched  bool
+	// raw, when not empty, is the stored body in place of the versions' document.
+	raw     string
+	expires time.Time
+	fetched bool
 }
 
 var _ virtual.Remotes = (*Remote)(nil)
@@ -154,6 +156,13 @@ func (f *Remote) SetDoc(repo, path string, versions []string, expires time.Time,
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.docs[docKey(repo, path)] = &doc{versions: versions, expires: expires, fetched: fetched}
+}
+
+// SetRawDoc stores a document of a remote repository whose body is raw, which need not be a document of the test format.
+func (f *Remote) SetRawDoc(repo, path, raw string, expires time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.docs[docKey(repo, path)] = &doc{raw: raw, expires: expires}
 }
 
 // DropDoc removes a document.
@@ -253,6 +262,9 @@ func (f *Remote) Metadata(_ context.Context, rc virtual.RemoteCall) (*virtual.Re
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "no such package upstream")
 	}
 	body := fmt.Sprintf(`{"versions":[%s]}`, quoteAll(d.versions))
+	if d.raw != "" {
+		body = d.raw
+	}
 	digest := [32]byte{}
 	copy(digest[:], body)
 	return &virtual.RemoteDoc{

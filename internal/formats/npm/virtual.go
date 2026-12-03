@@ -99,21 +99,28 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 // from the member that tier resolution would pick for its tarball, a member the caller
 // may not fill supplies the versions it has cached only (R-AUTHZ-008), the dist-tags
 // follow the strategies of the virtual repository (R-NPM-031), and a version two
-// members hold with different integrity is counted and logged (R-NPM-030).
-func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, docs []formats.MemberDocument) ([]byte, error) {
+// members hold with different integrity is counted and logged (R-NPM-030). A remote
+// member whose document is no package document is left out (ADR-325).
+func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, docs []formats.MemberDocument) (formats.MergeResult, error) {
 	n, err := name.Parse(p.Path)
 	if err != nil {
-		return nil, err
+		return formats.MergeResult{}, err
 	}
 	set := settingsOf(rq.Repo.Config)
 	parts := make([]merge.Part, 0, len(docs))
+	from := make([]formats.MemberDocument, 0, len(docs)) // the member document of each part
+	var res formats.MergeResult
 	var emptied *formats.MemberRules
 	for _, d := range docs {
 		doc := d.Doc
 		if d.Member.Class == formats.Remote {
 			kept, ok, err := a.f.remoteMemberDoc(ctx, rq, d, n.String())
-			if err != nil {
-				return nil, err
+			switch {
+			case formats.LeavesOut(ctx, d, err):
+				res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err})
+				continue
+			case err != nil:
+				return formats.MergeResult{}, err
 			}
 			if !ok {
 				continue
@@ -123,8 +130,12 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 		if m := memberWithRules(rq, d.Member); m != nil {
 			// Each remote member's part lists what that member's rules deliver (R-NPM-049, R-CUR-003 point 3).
 			kept, ok, err := a.f.deliveredPart(ctx, n.String(), doc, m)
-			if err != nil {
-				return nil, err
+			switch {
+			case formats.LeavesOut(ctx, d, err):
+				res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err})
+				continue
+			case err != nil:
+				return formats.MergeResult{}, err
 			}
 			if !ok {
 				if emptied == nil {
@@ -138,17 +149,36 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 			Member: d.Member.Name.String(), Tier: merge.Tier(d.Tier), Position: d.Position, Doc: doc,
 			CachedVersions: d.CachedVersions, Restricted: d.Restricted,
 		})
+		from = append(from, d)
 	}
-	if len(parts) == 0 && emptied != nil {
-		return nil, memberRefusal(rq, emptied, n.String())
+	if len(parts) == 0 {
+		// Nothing is left to merge: the first member left out answers before the first refusal (R-REPO-019 step 7, Q-CUR-8).
+		if len(res.LeftOut) > 0 {
+			return formats.MergeResult{}, res.LeftOut[0].Cause
+		}
+		if emptied != nil {
+			return formats.MergeResult{}, memberRefusal(rq, emptied, n.String())
+		}
 	}
-	res, err := merge.Do(parts, merge.Options{Name: n.String(), LatestStrategy: set.LatestStrategy, DistTagStrategy: set.DistTagStrategy})
+	m, err := merge.Do(parts, merge.Options{
+		Name: n.String(), LatestStrategy: set.LatestStrategy, DistTagStrategy: set.DistTagStrategy,
+		LeaveOut: func(i int, err error) bool {
+			if !formats.LeavesOut(ctx, from[i], err) {
+				return false
+			}
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: from[i].Member, Cause: err})
+			return true
+		},
+	})
 	if err != nil {
-		return nil, err
+		if errs.KindOf(err) == errs.NotFound && len(res.LeftOut) > 0 {
+			return formats.MergeResult{}, res.LeftOut[0].Cause
+		}
+		return formats.MergeResult{}, err
 	}
-	if len(res.Conflicts) > 0 {
-		a.f.replicaOf(rq.Host).met.versionConflicts(rq.Repo.Name.String(), len(res.Conflicts))
-		for _, c := range res.Conflicts {
+	if len(m.Conflicts) > 0 {
+		a.f.replicaOf(rq.Host).met.versionConflicts(rq.Repo.Name.String(), len(m.Conflicts))
+		for _, c := range m.Conflicts {
 			log := rq.Log
 			if log == nil {
 				log = observability.LoggerFrom(ctx)
@@ -157,7 +187,8 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 				"repo", rq.Repo.Name, "package", n.String(), "version", c.Version, "winner", c.Winner, "other", c.Other)
 		}
 	}
-	return res.Doc, nil
+	res.Doc = m.Doc
+	return res, nil
 }
 
 // shadowing converts the outcome of the shadowing check of a first publish to what the

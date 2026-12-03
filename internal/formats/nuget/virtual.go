@@ -140,29 +140,34 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 // not fill supplies the versions it has cached only (R-AUTHZ-008). A remote member's
 // document is the upstream's as the remote stores it, gzip-coded or not; its registration is
 // read with the pages its index does not inline (Q-NUGET-82), within one budget for the whole
-// merge (Q-NUGET-83).
-func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, docs []formats.MemberDocument) ([]byte, error) {
+// merge (Q-NUGET-83). A remote member that cannot be read (its document or a page is no
+// document of NuGet, a page cannot be fetched, or it is larger than what is left of the
+// budget) is left out, and what it spent of the budget is given back, so that the members after
+// it are read as if it had not been asked (ADR-325).
+func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, docs []formats.MemberDocument) (formats.MergeResult, error) {
 	kind, id, ok := a.f.documentOf(p)
 	if !ok {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "The path is no merged document of the NuGet format.")
+		return formats.MergeResult{}, errs.E(errs.Internal, errs.CodeInternal, "The path is no merged document of the NuGet format.")
 	}
 	budget := remote.NewBudget(MaxDocumentBytes)
-	parts := make([]merge.Part, len(docs))
+	parts := make([]merge.Part, 0, len(docs))
+	var res formats.MergeResult
 	// refusedBy is the first member whose rules refused a version of its part (R-NUGET-035): a merge they left empty answers its
 	// refusal, which names it, as the walk answers the first member's refusal when nothing serves (R-CUR-004, Q-CUR-8).
 	var refusedBy *formats.MemberRules
-	for i, d := range docs {
-		parts[i] = merge.Part{
+	for _, d := range docs {
+		part := merge.Part{
 			Member: d.Member.Name.String(), Tier: mergeTier(d.Tier), Position: d.Position, Doc: d.Doc,
 			Cached: d.CachedVersions, Restricted: d.Restricted,
 		}
 		if d.Tier == formats.TierLocal {
+			parts = append(parts, part)
 			continue
 		}
 		if m := memberWithRules(rq, d.Member); m != nil {
 			// Each remote member's part lists what that member's rules deliver (R-NUGET-035, R-CUR-003 point 3).
 			delivers := deliveredBy(m.Set, id)
-			parts[i].Delivers = func(v string) bool {
+			part.Delivers = func(v string) bool {
 				ok := delivers(v)
 				if !ok && refusedBy == nil {
 					refusedBy = m
@@ -173,27 +178,37 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 		// A remote member's part keeps the versions the member holds that its upstream no longer lists (held.go, Q-REPO-494).
 		held, _, err := heldOf(ctx, rq.Host, d.Member.ID, id)
 		if err != nil {
-			return nil, err
+			return formats.MergeResult{}, err
 		}
-		if kind == merge.Flat {
-			if parts[i].Doc, err = remoteFlatDocument(d.Doc); err == nil {
-				parts[i].Doc, err = withHeldFlat(parts[i].Doc, held)
-			}
-		} else if parts[i].Entries, err = a.f.remoteMemberEntries(ctx, rq, d, id, budget); err == nil {
-			parts[i].Entries = withHeldEntries(parts[i].Entries, held)
+		before := *budget
+		entries, err := a.f.remoteMemberPart(ctx, rq, d, kind, id, budget)
+		switch {
+		case formats.LeavesOut(ctx, d, err):
+			*budget = before
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err})
+			continue
+		case err != nil:
+			return formats.MergeResult{}, err
 		}
-		if err != nil {
-			return nil, err
-		}
+		part.Entries = withHeldEntries(entries, held)
+		parts = append(parts, part)
 	}
 	out, err := merge.Do(kind, parts)
-	if err != nil || refusedBy == nil {
-		return out, err
+	if err != nil {
+		return formats.MergeResult{}, err
+	}
+	res.Doc = out
+	if refusedBy == nil && len(res.LeftOut) == 0 {
+		return res, nil
 	}
 	if entries, err := merge.Decode(out); err == nil && len(entries) == 0 {
-		return nil, memberRefusal(rq, refusedBy, id)
+		// Nothing is left to serve: the first member left out answers before the first refusal (R-REPO-019 step 7, Q-CUR-8).
+		if len(res.LeftOut) > 0 {
+			return formats.MergeResult{}, res.LeftOut[0].Cause
+		}
+		return formats.MergeResult{}, memberRefusal(rq, refusedBy, id)
 	}
-	return out, nil
+	return res, nil
 }
 
 func mergeTier(t formats.Tier) merge.Tier {

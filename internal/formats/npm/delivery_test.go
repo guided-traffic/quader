@@ -145,7 +145,8 @@ func TestR_NPM_049_AVirtualMergeTakesWhatEachMemberDelivers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return New().Virtual().Merge(context.Background(), rq, formats.Path{Path: "left-pad"}, docs)
+		res, err := New().Virtual().Merge(context.Background(), rq, formats.Path{Path: "left-pad"}, docs)
+		return res.Doc, err
 	}
 	first := remote("3", "first", blockVersion("2.0.0"))
 	second := remote("4", "second", nil)

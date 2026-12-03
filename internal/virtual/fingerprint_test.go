@@ -17,9 +17,10 @@ type readsMore struct {
 	page string
 }
 
-func (m readsMore) Merge(ctx context.Context, d virtual.Descriptor, parts []virtual.Part) ([]byte, error) {
-	b, err := m.Merger.Merge(ctx, d, parts)
-	return append(b, m.page...), err
+func (m readsMore) Merge(ctx context.Context, d virtual.Descriptor, parts []virtual.Part) (virtual.MergeResult, error) {
+	res, err := m.Merger.Merge(ctx, d, parts)
+	res.Doc = append(res.Doc, m.page...)
+	return res, err
 }
 
 // TestR_REPO_020_TheMergeFingerprintFollowsTheMergedBytes (Q-NUGET-82): the validator of a merged

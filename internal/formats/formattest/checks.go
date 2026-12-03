@@ -314,7 +314,8 @@ func sameHost(link string, up *url.URL) bool {
 }
 
 // merge is check 5: Merge is deterministic and a version entry comes from the
-// lowest (tier, position) member that holds it.
+// lowest (tier, position) member that holds it; a remote member whose document the
+// format cannot read is left out, and the others are merged (leftOut).
 func (r *run) merge() {
 	va := r.f.Virtual()
 	fx := r.fx.Merge
@@ -344,25 +345,88 @@ func (r *run) merge() {
 		case err1 != nil || err2 != nil:
 			r.failf("merge case %q: Merge fails: %v %v", c.Name, err1, err2)
 			continue
-		case !bytes.Equal(out1, out2):
+		case !bytes.Equal(out1.Doc, out2.Doc):
 			r.failf("merge case %q: Merge is not deterministic", c.Name)
+		case len(out1.LeftOut) > 0:
+			r.failf("merge case %q: Merge left out %v, whose documents the fixture gives", c.Name, out1.LeftOut)
 		}
-		held := map[string]int{} // version -> index of the lowest part that holds it
-		for i, p := range c.Parts {
-			for _, v := range fx.Versions(p.Doc) {
-				if j, ok := held[v]; !ok || less(p, c.Parts[j]) {
-					held[v] = i
-				}
-			}
-		}
+		held := heldBy(fx, c.Parts, -1)
 		if len(held) == 0 {
 			r.failf("merge case %q: no member document holds a version", c.Name)
 		}
-		for v, i := range held {
-			if got := fx.VersionSource(out1, v); got != c.Sources[i] {
-				r.failf("merge case %q: version %s came from %q, the per-version source rule picks %q (tier %d, position %d)",
-					c.Name, v, got, c.Sources[i], c.Parts[i].Tier, c.Parts[i].Position)
+		r.sources(fx, c, out1.Doc, held, "")
+	}
+	r.leftOut(va, h, fx)
+}
+
+// unreadable is a member document no format reads: it is neither JSON nor a document of lines.
+const unreadable = "\x00\xff\x00 this is no member document {["
+
+// leftOut is the second part of check 5 (repositories-and-proxy.md R-REPO-020, ADR-325): in each merge case, the last remote
+// member's document is replaced by one the format cannot read. The merge does not fail: it names that member as left out, and
+// every version the other members hold comes from the member the source rule picks among them. A case whose other members hold
+// no version is not asked; the fixture needs one case that is.
+func (r *run) leftOut(va formats.VirtualAdapter, h *Host, fx *MergeFixture) {
+	asked := false
+	for _, c := range fx.Cases {
+		bad := -1
+		for i, p := range c.Parts {
+			if p.Tier != formats.TierLocal {
+				bad = i
 			}
+		}
+		if bad < 0 || len(c.Sources) != len(c.Parts) {
+			continue
+		}
+		held := heldBy(fx, c.Parts, bad)
+		if len(held) == 0 {
+			continue
+		}
+		asked = true
+		clean, err := repository.CleanPath(c.Path)
+		if err != nil {
+			continue // reported by the first part of the check
+		}
+		parts := slices.Clone(c.Parts)
+		parts[bad].Doc = []byte(unreadable)
+		rq := h.bareRequest(context.Background(), http.MethodGet, c.Path)
+		out, err := va.Merge(rq.Context(), rq, clean, parts)
+		switch {
+		case err != nil:
+			r.failf("merge case %q: a remote member whose document cannot be read fails the merge (%v); it is left out (R-REPO-020)", c.Name, err)
+			continue
+		case len(out.LeftOut) != 1 || out.LeftOut[0].Member.Name != parts[bad].Member.Name || out.LeftOut[0].Cause == nil:
+			r.failf("merge case %q: the merge left out %v, want %s with its cause", c.Name, out.LeftOut, parts[bad].Member.Name)
+		}
+		r.sources(fx, c, out.Doc, held, " without the member left out")
+	}
+	if !asked {
+		r.failf("the Merge fixture has no case with a remote member beside members that hold a version, so check 5 cannot leave one out")
+	}
+}
+
+// heldBy maps each version the parts hold, but the part at skip, to the index of the lowest part that holds it.
+func heldBy(fx *MergeFixture, parts []formats.MemberDocument, skip int) map[string]int {
+	held := map[string]int{}
+	for i, p := range parts {
+		if i == skip {
+			continue
+		}
+		for _, v := range fx.Versions(p.Doc) {
+			if j, ok := held[v]; !ok || less(p, parts[j]) {
+				held[v] = i
+			}
+		}
+	}
+	return held
+}
+
+// sources checks that every version of held came from the part the per-version source rule picks.
+func (r *run) sources(fx *MergeFixture, c MergeCase, merged []byte, held map[string]int, what string) {
+	for v, i := range held {
+		if got := fx.VersionSource(merged, v); got != c.Sources[i] {
+			r.failf("merge case %q%s: version %s came from %q, the per-version source rule picks %q (tier %d, position %d)",
+				c.Name, what, v, got, c.Sources[i], c.Parts[i].Tier, c.Parts[i].Position)
 		}
 	}
 }

@@ -1380,7 +1380,9 @@ Priority: **MVP** · Covers: REPO-037
   nothing, so no partial merge is served.
 - A remote member that fails transiently (502, 503 or 504 of the remote request path) and has no
   stored copy is left out of the merge; the result MUST NOT be cached, and the response carries
-  `Cache-Status: quader; detail=partial` (R-REPO-047). A member that answers "not found", or that
+  `Cache-Status: quader; detail=partial` (R-REPO-047). A remote member whose document the format's merge
+  cannot read, or a document it reads through the member (a page), or that exceeds what one merge reads,
+  is left out alike and logged with its cause ([Q-REPO-500](#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge)). A member that answers "not found", or that
   the caller may not populate and that has nothing stored, is a miss and does not make the merge
   partial. If no member contributes, the answer is 404 when every consulted member said "not found"
   and the failure of the first member that failed otherwise (R-REPO-019 step 7). Pin rules and claims keep internal names independent of remote members, so a partial
@@ -11261,6 +11263,32 @@ documents and revalidates an expired document before a cached tarball, as before
 [formats/npm.md](formats/npm.md) R-NPM-025, R-NPM-026, [formats/nuget.md](formats/nuget.md) R-NUGET-015, [formats/ansible.md](formats/ansible.md)
 R-ANS-017, [formats/oci.md](formats/oci.md) R-OCI-024, R-OCI-036, [formats/debian.md](formats/debian.md) R-DEB-025, R-DEB-026; H-5 of this page and H-848 of
 [formats/ansible.md](formats/ansible.md) are closed by it.
+
+### Q-REPO-500 · A remote member a merge cannot read is left out, not the whole merge
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — a question whose answer follows from a rule he
+gave is decided, not presented; here D11: a restore must not fail because an upstream is down while a local member holds the versions.
+
+Context: the engine left out a remote member it could not ask, but a format's merge could only succeed or fail as a whole. A NuGet
+registration page that could not be read, or a member larger than the merge's budget, answered the merged registration with 502, the
+local member's versions included (H-348 of [nuget-remote.md](../security/nuget-remote.md), closed by this decision).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The merge names the members it left out (chosen) | `VirtualAdapter.Merge` returns `MergeResult{Doc, LeftOut}`; a remote member is left out when `formats.LeavesOut` holds for its error | One rule for the engine's and the format's failures; the kit checks it for every format | A change of the frozen contract (version 20) |
+| (b) The format answers an empty document for the member | No contract change | Small | The engine cannot tell an empty member from a failed one: the merge would be cached as complete |
+| (c) The engine reads the pages before the merge | The format's reading moves to the engine | The engine knows every failure | The engine would know each format's documents |
+
+**Choice:** (a). A member is left out for a member failure (`errs.IsMemberFailure`) while the request goes on: its upstream failed, it
+served a document the format cannot read, or it exceeded the merge's bound. A local member's error, an internal error and a cancelled
+request fail the merge. NuGet gives a left-out member's share of the budget back, so the members after it read as if it had not been
+asked. A merge whose every member was left out answers the first failure (R-REPO-019 step 7). The response is partial, uncached, and the
+engine logs the member and its cause; NuGet counts it in `quader_nuget_virtual_member_skipped_total{reason="unavailable"}`. Ansible
+answers a partial list with 503 as before (Q-ANS-44). No setting is added.
+**Applied in the spec:** R-REPO-020, R-ARCH-008 (contract version 20,
+[ADR-325](../decisions.md#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing)). Code: `build` of
+[metadata.go](../../internal/virtual/metadata.go), `LeavesOut` of [virtual.go](../../internal/formats/virtual.go), check 5 of the
+conformance kit ([checks.go](../../internal/formats/formattest/checks.go) `leftOut`).
 
 ### Q-REPO-501 · Stored already counts what the stored manifests name
 

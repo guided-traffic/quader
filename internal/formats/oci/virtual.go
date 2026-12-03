@@ -55,25 +55,36 @@ type mergedTaglist struct {
 }
 
 // Merge unions the tags lists of the members of a virtual repository (R-OCI-027). The documents are `{"name":…,"tags":[…]}`; the result is
-// deterministic, and a tag that several members hold is attributed to the member the tier resolution would pick.
-func (virtualAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) ([]byte, error) {
+// deterministic, and a tag that several members hold is attributed to the member the tier resolution would pick. A remote member whose
+// tags list is no document of the registry is left out (ADR-325).
+func (virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	order := slices.Clone(parts)
 	slices.SortStableFunc(order, func(a, b formats.MemberDocument) int {
 		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
 	})
 	out := mergedTaglist{Tags: []string{}, Members: []string{}, From: []int{}}
 	supplier := map[string]int{}
-	for i, p := range order {
+	var res formats.MergeResult
+	for _, p := range order {
 		var doc struct {
 			Name string   `json:"name"`
 			Tags []string `json:"tags"`
 		}
 		if err := json.Unmarshal(p.Doc, &doc); err != nil {
-			return nil, errs.E(errs.Internal, errs.CodeInternal, "A member's tags list is not a document the registry reads.", errs.WithCause(err))
+			if p.Tier == formats.TierLocal {
+				return formats.MergeResult{}, errs.E(errs.Internal, errs.CodeInternal, "A member's tags list is not a document the registry reads.", errs.WithCause(err))
+			}
+			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's tags list is not a document the registry reads.", errs.WithCause(err))
+			if !formats.LeavesOut(ctx, p, err) {
+				return formats.MergeResult{}, err
+			}
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: p.Member, Cause: err})
+			continue
 		}
 		if out.Name == "" {
 			out.Name = doc.Name
 		}
+		i := len(out.Members)
 		out.Members = append(out.Members, p.Member.Name.Key)
 		for _, t := range doc.Tags {
 			if _, ok := supplier[t]; !ok {
@@ -90,7 +101,8 @@ func (virtualAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.Pat
 	}
 	body, err := json.Marshal(out)
 	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "The registry could not encode its answer.", errs.WithCause(err))
+		return formats.MergeResult{}, errs.E(errs.Internal, errs.CodeInternal, "The registry could not encode its answer.", errs.WithCause(err))
 	}
-	return body, nil
+	res.Doc = body
+	return res, nil
 }

@@ -291,6 +291,33 @@ func TestR_REPO_020_PartialMerge(t *testing.T) {
 	})
 }
 
+// TestR_REPO_020_AMemberTheFormatCannotReadIsLeftOut (ADR-325): a format's merge that cannot read a remote member's document
+// leaves that member out, and the engine serves the others as a partial merge, uncached, where it answered the whole merge with
+// the member's failure before.
+func TestR_REPO_020_AMemberTheFormatCannotReadIsLeftOut(t *testing.T) {
+	t.Run("R-REPO-020 the local versions are served, partial and not cached", func(t *testing.T) {
+		w := newWorld(t)
+		w.rows.Publish(idLocal, "lodash", "1.0.0")
+		w.remote.SetRawDoc("npm-remote", "lodash", "no document", future(w, time.Hour))
+		m, err := w.metadata(alice, "lodash")
+		if v := versionsOf(t, m, err); len(v) != 1 || v["1.0.0"] != "npm-local" || !m.Partial || m.CacheStatus != "quader; detail=partial" {
+			t.Fatalf("merged %v partial %v status %q", v, m.Partial, m.CacheStatus)
+		}
+		if entries(w) != 0 {
+			t.Fatalf("a partial merge was cached (%d entries)", entries(w))
+		}
+	})
+
+	t.Run("R-REPO-019 step 7 the member the format left out was the only one: its failure", func(t *testing.T) {
+		w := newWorld(t)
+		w.remote.SetRawDoc("npm-remote", "lodash", "no document", future(w, time.Hour))
+		_, err := w.metadata(alice, "lodash")
+		if k, _ := kind(err); k != errs.UpstreamFailed {
+			t.Fatalf("err = %v", err)
+		}
+	})
+}
+
 func TestR_REPO_020_Fingerprint(t *testing.T) {
 	populate := func(w *world) {
 		w.rows.Publish(idLocal, "lodash", "1.0.0")

@@ -1,6 +1,7 @@
 package ansible
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -48,12 +49,12 @@ func TestR_ANS_060_TheCollectionDocumentCarriesTheFlagAndAVirtualTakesItsFirstMe
 		for _, d := range docs {
 			parts = append(parts, formats.MemberDocument{Doc: []byte(d)})
 		}
-		b, err := mergeTimes(parts)
+		b, err := mergeTimes(context.Background(), parts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var m timesDoc
-		if err := json.Unmarshal(b, &m); err != nil {
+		if err := json.Unmarshal(b.Doc, &m); err != nil {
 			t.Fatal(err)
 		}
 		return m.Deprecated

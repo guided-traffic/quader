@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
@@ -168,9 +169,11 @@ func (m *Merger) LocalDocument(ctx context.Context, mem virtual.Member, d virtua
 	return m.Docs.Document(ctx, mem.ID, d.Package)
 }
 
-// Merge implements virtual.Merger.
-func (m *Merger) Merge(_ context.Context, _ virtual.Descriptor, parts []virtual.Part) ([]byte, error) {
+// Merge implements virtual.Merger. A remote member's document that is no document of the test format leaves the member out
+// (R-REPO-020); a local member's fails the merge.
+func (m *Merger) Merge(_ context.Context, _ virtual.Descriptor, parts []virtual.Part) (virtual.MergeResult, error) {
 	m.Merges.Add(1)
+	var res virtual.MergeResult
 	type pick struct {
 		rank, pos int
 		key       string
@@ -181,7 +184,12 @@ func (m *Merger) Merge(_ context.Context, _ virtual.Descriptor, parts []virtual.
 			Versions []string `json:"versions"`
 		}
 		if err := json.Unmarshal(p.Doc, &doc); err != nil {
-			return nil, err
+			if p.Tier == virtual.TierLocal {
+				return virtual.MergeResult{}, err
+			}
+			cause := errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The member's document is no document of the test format.", errs.WithCause(err))
+			res.LeftOut = append(res.LeftOut, virtual.LeftOut{Member: p.Member, Cause: cause})
+			continue
 		}
 		for _, v := range doc.Versions {
 			rank := 0
@@ -203,9 +211,11 @@ func (m *Merger) Merge(_ context.Context, _ virtual.Descriptor, parts []virtual.
 	for v, b := range best {
 		out[v] = b.key
 	}
-	return json.Marshal(struct {
+	doc, err := json.Marshal(struct {
 		Versions map[string]string `json:"versions"`
 	}{out})
+	res.Doc = doc
+	return res, err
 }
 
 // ArtifactPrefix implements virtual.Merger.

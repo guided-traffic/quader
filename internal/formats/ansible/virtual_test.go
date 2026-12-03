@@ -157,10 +157,14 @@ func (r *fakeResolver) Metadata(ctx context.Context, rq *formats.Request, p form
 		return &formats.Merged{Bytes: parts[0].Doc}, nil
 	}
 	b, err := adapter.Merge(ctx, rq, p, parts)
-	if err != nil {
+	switch {
+	case err != nil:
 		return nil, err
+	case len(b.LeftOut) == len(parts):
+		// As the engine: no member contributed, and the first failure answers (R-REPO-019 step 7).
+		return nil, b.LeftOut[0].Cause
 	}
-	return &formats.Merged{Bytes: b, Partial: r.partial}, nil
+	return &formats.Merged{Bytes: b.Doc, Partial: r.partial || len(b.LeftOut) > 0}, nil
 }
 
 func (r *fakeResolver) Artifact(_ context.Context, _ *formats.Request, p formats.Path, _ formats.PathInfo, w http.ResponseWriter) error {
@@ -450,8 +454,8 @@ func TestR_ANS_022_ALocalVersionNeverLosesToARemoteOneAndTheSameDigestIsNoConfli
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(b, &merged); err != nil || len(merged.Entries) != 1 || merged.Entries[0].Member != "loc" {
-		t.Errorf("merged %s %v", b, err)
+	if err := json.Unmarshal(b.Doc, &merged); err != nil || len(merged.Entries) != 1 || merged.Entries[0].Member != "loc" {
+		t.Errorf("merged %s %v", b.Doc, err)
 	}
 }
 

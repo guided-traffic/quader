@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/nuget/document"
 	"github.com/guided-traffic/quader/internal/formats/nuget/merge"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
@@ -73,7 +72,8 @@ func withHeldRegistration(vs []remote.Version, held []rows.RegistrationVersion) 
 	return out
 }
 
-// withHeldEntries is a remote member's entries of a merged registration with the held versions they lack.
+// withHeldEntries is a remote member's entries of a merged document (its version list or its registration) with the held versions
+// they lack.
 func withHeldEntries(es []merge.Entry, held []rows.RegistrationVersion) []merge.Entry {
 	have := make(map[string]bool, len(es))
 	for _, e := range es {
@@ -88,20 +88,4 @@ func withHeldEntries(es []merge.Entry, held []rows.RegistrationVersion) []merge.
 		}
 	}
 	return es
-}
-
-// withHeldFlat is a remote member's version list, as the merge reads it, with the held versions it lacks.
-func withHeldFlat(doc []byte, held []rows.RegistrationVersion) ([]byte, error) {
-	if len(held) == 0 {
-		return doc, nil
-	}
-	list, err := remote.VersionList(doc, MaxDocumentBytes)
-	if err != nil {
-		return nil, err
-	}
-	out, err := document.VersionList(sortedURLForms(withHeldList(list, held)))
-	if err != nil {
-		return nil, internalError(err)
-	}
-	return out, nil
 }

@@ -155,7 +155,7 @@ func TestR_NUGET_035_AVirtualMergeTakesWhatEachMemberDelivers(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		return merge.Decode(out)
+		return merge.Decode(out.Doc)
 	}
 	sources := func(es []merge.Entry) map[string]string {
 		out := map[string]string{}

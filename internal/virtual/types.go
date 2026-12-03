@@ -176,6 +176,18 @@ type Merged struct {
 	CacheStatus string
 }
 
+// MergeResult is the merged document and the members the format left out of it.
+type MergeResult struct {
+	Doc     []byte
+	LeftOut []LeftOut
+}
+
+// LeftOut is a member the format left out of a merge, and why.
+type LeftOut struct {
+	Member Member
+	Cause  error
+}
+
 // Merger is what a format contributes to the merge; formathost builds it from the format's
 // VirtualAdapter for one request.
 type Merger interface {
@@ -184,8 +196,9 @@ type Merger interface {
 	// rev_seq it was rendered at.
 	LocalDocument(ctx context.Context, m Member, d Descriptor) (doc []byte, rev int64, found bool, err error)
 	// Merge applies the per-version source rule of R-REPO-020 to the parts, which come in
-	// resolution order.
-	Merge(ctx context.Context, d Descriptor, parts []Part) ([]byte, error)
+	// resolution order. A member the format could not read is left out of the document and
+	// named in the result, which makes the merge partial.
+	Merge(ctx context.Context, d Descriptor, parts []Part) (MergeResult, error)
 	// ArtifactPrefix is the prefix below which the cached artifacts of the package are stored in
 	// a remote repository; CachedVersion names the version a cached artifact path belongs to
 	// ("" when it belongs to none).

@@ -50,7 +50,7 @@ func (r *mergeResolver) Metadata(ctx context.Context, rq *formats.Request, p for
 		return nil, r.err
 	}
 	docs := r.docs(p)
-	body, err := r.f.Virtual().Merge(ctx, rq, p, docs)
+	res, err := r.f.Virtual().Merge(ctx, rq, p, docs)
 	if err != nil {
 		return nil, err
 	}
@@ -63,9 +63,10 @@ func (r *mergeResolver) Metadata(ctx context.Context, rq *formats.Request, p for
 		h.Write([]byte(d.Member.Name.String()))
 		h.Write(d.Doc)
 	}
-	m := &formats.Merged{Bytes: body, Partial: r.partial, CacheStatus: "quader; fwd=miss"}
+	partial := r.partial || len(res.LeftOut) > 0
+	m := &formats.Merged{Bytes: res.Doc, Partial: partial, CacheStatus: "quader; fwd=miss"}
 	copy(m.MergeFingerprint[:], h.Sum(nil))
-	if r.partial {
+	if partial {
 		m.CacheStatus = "quader; detail=partial"
 	}
 	return m, nil

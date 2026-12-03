@@ -99,12 +99,13 @@ type Part struct {
 	Tier   Tier
 	// Position is the member's place in the resolution order.
 	Position int
-	// Doc is the member's document: the version list of the flat container (plain JSON), or
-	// the neutral document of a local member's registration entries.
+	// Doc is a local member's document: its version list of the flat container (plain JSON), or
+	// the neutral document of its registration entries.
 	Doc []byte
-	// Entries are the registration entries of a remote member, which the format reads from the
-	// stored index and the pages it does not inline (FromRemote, Q-NUGET-82); Doc is not read
-	// for them.
+	// Entries are a remote member's entries, which the format reads before the merge so that a
+	// member it cannot read is left out of the merge instead of failing it (ADR-325): its version
+	// list ([DecodeFlat]), or its registration entries read from the stored index and the pages
+	// it does not inline (FromRemote, Q-NUGET-82). Doc is not read for a remote member.
 	Entries []Entry
 	// Cached are the versions (URL form) of a remote member whose package is cached.
 	Cached map[string]bool
@@ -179,17 +180,18 @@ func tierOf(p Part, v string) int {
 
 func decode(kind Kind, p Part) ([]Entry, error) {
 	switch {
+	case p.Tier != Local:
+		return p.Entries, nil
 	case kind == Flat:
-		return decodeFlat(p.Doc)
-	case p.Tier == Local:
-		return Decode(p.Doc)
+		return DecodeFlat(p.Doc)
 	}
-	return p.Entries, nil
+	return Decode(p.Doc)
 }
 
-// decodeFlat reads the version list of the flat container, which a local member and an
-// upstream hold in one form; a version that is no version is dropped.
-func decodeFlat(b []byte) ([]Entry, error) {
+// DecodeFlat reads the version list of the flat container, which a local member and an
+// upstream hold in one form; a version that is no version is dropped. A document that is no
+// version list is an upstream failure.
+func DecodeFlat(b []byte) ([]Entry, error) {
 	var l struct {
 		Versions []string `json:"versions"`
 	}

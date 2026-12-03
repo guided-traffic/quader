@@ -204,26 +204,32 @@ func postedSignatures(in []rows.PostedSignature) []json.RawMessage {
 
 // Merge applies the per-version source rule (R-ANS-022): the entry of a version comes from the lowest (tier, position) member that
 // holds it, a remote member the caller may not fill supplies the versions it has cached only (R-AUTHZ-008), and the versions the
-// members hold with different archive digests are counted.
-func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, parts []formats.MemberDocument) ([]byte, error) {
+// members hold with different archive digests are counted. A remote member whose list, one of its pages or its collection document
+// cannot be read is left out (ADR-325); the merge is then partial, which the handlers answer with 503 (Q-ANS-44).
+func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	kind, ns, name, _, ok := documentOf(p)
 	switch {
 	case ok && kind == vdocVersions:
 		return a.mergeVersions(ctx, rq, ns, name, parts)
 	case ok && kind == vdocCollection:
-		return mergeTimes(parts)
+		return mergeTimes(ctx, parts)
 	}
-	return nil, errs.E(errs.Internal, errs.CodeInternal, "The path is no merged document of the Ansible format.")
+	return formats.MergeResult{}, errs.E(errs.Internal, errs.CodeInternal, "The path is no merged document of the Ansible format.")
 }
 
 // mergeVersions merges the version lists of the members.
-func (a virtualAdapter) mergeVersions(ctx context.Context, rq *formats.Request, ns, name string, parts []formats.MemberDocument) ([]byte, error) {
+func (a virtualAdapter) mergeVersions(ctx context.Context, rq *formats.Request, ns, name string, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	budget := newPageBudget()
+	var res formats.MergeResult
 	var in []merge.Part
 	for _, d := range parts {
 		ps, err := a.f.memberParts(ctx, rq, d, ns, name, budget)
-		if err != nil {
-			return nil, err
+		switch {
+		case formats.LeavesOut(ctx, d, err):
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err})
+			continue
+		case err != nil:
+			return formats.MergeResult{}, err
 		}
 		in = append(in, ps...)
 	}
@@ -243,9 +249,10 @@ func (a virtualAdapter) mergeVersions(ctx context.Context, rq *formats.Request, 
 	}
 	doc, err := json.Marshal(out)
 	if err != nil {
-		return nil, wrapInternal(err)
+		return formats.MergeResult{}, wrapInternal(err)
 	}
-	return doc, nil
+	res.Doc = doc
+	return res, nil
 }
 
 // timesDoc is the merged collection document: the times are merged, and the collection is deprecated when the first member that holds
@@ -257,7 +264,8 @@ type timesDoc struct {
 }
 
 // mergeTimes merges the collection documents of the members: the earliest creation and the latest update (R-ANS-022).
-func mergeTimes(parts []formats.MemberDocument) ([]byte, error) {
+func mergeTimes(ctx context.Context, parts []formats.MemberDocument) (formats.MergeResult, error) {
+	var res formats.MergeResult
 	var ts []merge.Times
 	deprecated := false
 	for _, d := range parts {
@@ -270,7 +278,12 @@ func mergeTimes(parts []formats.MemberDocument) ([]byte, error) {
 			Deprecated bool   `json:"deprecated"`
 		}
 		if err := json.Unmarshal(d.Doc, &t); err != nil {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's collection document is not a document the registry reads.", errs.WithCause(err))
+			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's collection document is not a document the registry reads.", errs.WithCause(err))
+			if !formats.LeavesOut(ctx, d, err) {
+				return formats.MergeResult{}, err
+			}
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err})
+			continue
 		}
 		if len(ts) == 0 {
 			deprecated = t.Deprecated
@@ -279,7 +292,8 @@ func mergeTimes(parts []formats.MemberDocument) ([]byte, error) {
 	}
 	c := merge.MergeCollection(nil, ts)
 	doc, err := json.Marshal(timesDoc{CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Deprecated: deprecated})
-	return doc, wrapInternal(err)
+	res.Doc = doc
+	return res, wrapInternal(err)
 }
 
 // parseDocTime reads a time of a Galaxy document; one that does not parse is the zero time, which is no information.

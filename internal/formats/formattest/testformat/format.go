@@ -65,6 +65,8 @@ const (
 	UpstreamLeak Defect = "upstream-leak"
 	// MergeLastWins lets the highest (tier, position) part win a version: check 5.
 	MergeLastWins Defect = "merge-last-wins"
+	// MergeFailsWhole lets a remote member whose document cannot be read fail the whole merge: check 5.
+	MergeFailsWhole Defect = "merge-fails-whole"
 	// InspectAccepts makes Inspect accept every input: check 6.
 	InspectAccepts Defect = "inspect-accepts"
 	// InspectWrongKind makes Inspect answer 400 for what is a bound crossed: check 6.
@@ -1288,8 +1290,10 @@ type virtualAdapter struct{ f Format }
 
 func (virtualAdapter) Strategy(formats.Path) formats.Strategy { return formats.Merge }
 
-// Merge takes every version from the lowest (tier, position) part that holds it.
-func (a virtualAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) ([]byte, error) {
+// Merge takes every version from the lowest (tier, position) part that holds it, and leaves out a remote member whose
+// document it cannot read.
+func (a virtualAdapter) Merge(ctx context.Context, _ *formats.Request, _ formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
+	var res formats.MergeResult
 	sorted := append([]formats.MemberDocument(nil), parts...)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		if sorted[i].Tier != sorted[j].Tier {
@@ -1308,7 +1312,12 @@ func (a virtualAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.P
 			Versions map[string]any `json:"versions"`
 		}
 		if err := untrusted.UnmarshalJSON(p.Doc, untrusted.Limits{DocumentBytes: 4 << 20}, &d); err != nil {
-			return nil, err
+			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's document is no document of the test format.", errs.WithCause(err))
+			if !formats.LeavesOut(ctx, p, err) || a.f.has(string(MergeFailsWhole)) {
+				return formats.MergeResult{}, err
+			}
+			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: p.Member, Cause: err})
+			continue
 		}
 		for v, e := range d.Versions {
 			if _, ok := versions[v]; !ok {
@@ -1316,7 +1325,9 @@ func (a virtualAdapter) Merge(_ context.Context, _ *formats.Request, _ formats.P
 			}
 		}
 	}
-	return json.Marshal(map[string]any{"versions": versions})
+	doc, err := json.Marshal(map[string]any{"versions": versions})
+	res.Doc = doc
+	return res, err
 }
 
 // ArtifactPrefix: the artifacts of a package are below the path of its document.

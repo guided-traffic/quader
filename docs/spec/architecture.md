@@ -1962,8 +1962,9 @@ type CatalogueDeclaration struct {
 type VirtualAdapter interface {
 	Strategy(p Path) Strategy
 	// Merge combines member documents. Each part carries its member's tier and position, so the format
-	// can apply the per-version source rule of repositories-and-proxy.md.
-	Merge(ctx context.Context, rq *Request, p Path, parts []MemberDocument) ([]byte, error)
+	// can apply the per-version source rule of repositories-and-proxy.md. A remote member it cannot read
+	// (LeavesOut) is left out and named in the result; the engine serves the rest as a partial merge.
+	Merge(ctx context.Context, rq *Request, p Path, parts []MemberDocument) (MergeResult, error)
 	// LocalDocument renders a local member's document from its rows (R-ARCH-012) for the core's
 	// merged-metadata cache (R-ARCH-015 step 3), so no format code orchestrates that cache.
 	LocalDocument(ctx context.Context, rq *Request, member RepoRef, p Path, variant string) (doc []byte, rev RevSeq, found bool, err error)
@@ -2663,6 +2664,9 @@ it never fails or delays the answer, and the host decides afterwards whether the
 remote one; the host then decides on the member that serves the probe's content (Q-REPO-367). `ProbeFiles` is the content of a probe whose files are
 all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (1,000) bounds the files of one
 background download.
+`VirtualAdapter.Merge` returns a `MergeResult`: the merged document and, as `LeftOutMember`s, the remote members it left out because
+`LeavesOut` holds for what it met reading them (a member failure while the request goes on); the engine serves such a merge as partial
+(R-REPO-020, contract version 20, [ADR-325](../decisions.md#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing)).
 `Resolver.Plan` returns a `VirtualPlan` of `PlannedMember`s (member, tier, position, whether the caller may fill it);
 `Resolver.KeepsAway` answers whether a claim, pin rule or exclude pattern keeps a search term away from a member;
 `Resolver.Resolved` counts a resolution a format walked itself by its `ResolutionSource` (`ResolvedLocal`, `ResolvedCache`,

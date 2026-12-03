@@ -69,7 +69,7 @@ func TestR_DEB_036_TheMergeLeavesOutWhatARemoteMembersRulesRefuse(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := string(out); !strings.Contains(s, "Version: 1.0") || strings.Contains(s, "Version: 2.0") {
+	if s := string(out.Doc); !strings.Contains(s, "Version: 1.0") || strings.Contains(s, "Version: 2.0") {
 		t.Fatalf("the merge of the curated member alone:\n%s", s)
 	}
 	out, err = virtualAdapter{}.Merge(context.Background(), rq, formats.Path{}, []formats.MemberDocument{
@@ -78,7 +78,7 @@ func TestR_DEB_036_TheMergeLeavesOutWhatARemoteMembersRulesRefuse(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := string(out); !strings.Contains(s, "members/plain/pool/main/h/hello/hello_2.0_amd64.deb") {
+	if s := string(out.Doc); !strings.Contains(s, "members/plain/pool/main/h/hello/hello_2.0_amd64.deb") {
 		t.Fatalf("2.0 is not supplied by the member that delivers it:\n%s", s)
 	}
 }
