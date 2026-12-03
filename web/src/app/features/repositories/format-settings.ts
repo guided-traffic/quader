@@ -41,7 +41,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
  * member named after the format, edited in place. Every member of the schema that applies to the
  * class gets a native control by its type; an object is a group of its members under a heading of
  * `headingLevel`, without a frame. Labels, descriptions and the labels of an enum's values are the
- * schema's (English, Q-UI-79, R-UI-088). An empty field, and a value equal to the default, leave the
+ * schema's texts in the reader's language (`settingNodes`, Q-UI-79, R-UI-088). An empty field, and a value equal to the default, leave the
  * setting to the format's default when the document is written (Q-UI-80).
  */
 @Component({
@@ -70,13 +70,13 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
               >
                 @switch (levelOf(n)) {
                   @case (3) {
-                    <h3 class="group-heading" [id]="n.id + '-h'" translate="no" lang="en">{{ n.label }}</h3>
+                    <h3 class="group-heading" [id]="n.id + '-h'">{{ n.label }}</h3>
                   }
                   @case (4) {
-                    <h4 class="group-heading" [id]="n.id + '-h'" translate="no" lang="en">{{ n.label }}</h4>
+                    <h4 class="group-heading" [id]="n.id + '-h'">{{ n.label }}</h4>
                   }
                   @default {
-                    <h5 class="group-heading" [id]="n.id + '-h'" translate="no" lang="en">{{ n.label }}</h5>
+                    <h5 class="group-heading" [id]="n.id + '-h'">{{ n.label }}</h5>
                   }
                 }
                 <ng-container *ngTemplateOutlet="notes; context: { $implicit: n }" />
@@ -94,16 +94,14 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                     [attr.aria-describedby]="describedBy(n)"
                     (change)="set(n, $any($event.target).checked)"
                   />
-                  <span translate="no" lang="en">{{ n.label }}</span>
+                  <span>{{ n.label }}</span>
                 </label>
                 <ng-container *ngTemplateOutlet="notes; context: { $implicit: n }" />
               </div>
             }
             @case ('choice') {
               <div class="field">
-                <label class="field-label" [for]="n.id" translate="no" lang="en">{{
-                  n.label
-                }}</label>
+                <label class="field-label" [for]="n.id">{{ n.label }}</label>
                 <select
                   class="select-input field-w-name"
                   [id]="n.id"
@@ -115,7 +113,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                     <option value="" [selected]="selected(n) < 0" i18n="@@repo.format.automatic">Automatic</option>
                   }
                   @for (label of choice(n).labels; track $index) {
-                    <option [value]="$index" [selected]="$index === selected(n)" translate="no" lang="en">
+                    <option [value]="$index" [selected]="$index === selected(n)">
                       {{ label }}
                     </option>
                   }
@@ -127,7 +125,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
               <div class="field">
                 @if (listNode(n).options; as options) {
                   <fieldset class="check-list" [id]="n.id" tabindex="-1" [attr.aria-describedby]="describedBy(n)">
-                    <legend class="field-label" translate="no" lang="en">{{ n.label }}</legend>
+                    <legend class="field-label">{{ n.label }}</legend>
                     @for (o of options; track o; let i = $index) {
                       <label class="check-row">
                         <input
@@ -136,13 +134,13 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                           [checked]="entries(n).includes(o)"
                           (change)="toggle(n, o, $any($event.target).checked)"
                         />
-                        <span translate="no" lang="en">{{ listNode(n).labels?.[i] ?? o }}</span>
+                        <span>{{ listNode(n).labels?.[i] ?? o }}</span>
                       </label>
                     }
                     <ng-container *ngTemplateOutlet="notes; context: { $implicit: n }" />
                   </fieldset>
                 } @else {
-                  <label class="field-label" [for]="n.id" translate="no" lang="en">{{ n.label }}</label>
+                  <label class="field-label" [for]="n.id">{{ n.label }}</label>
                   <textarea
                     class="area-input field-w-full"
                     [id]="n.id"
@@ -162,9 +160,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
             }
             @case ('other') {
               <div class="field">
-                <span class="field-label" [id]="n.id" tabindex="-1" translate="no" lang="en">{{
-                  n.label
-                }}</span>
+                <span class="field-label" [id]="n.id" tabindex="-1">{{ n.label }}</span>
                 <ng-container *ngTemplateOutlet="notes; context: { $implicit: n }" />
                 <p class="hint" i18n="@@repo.format.other">
                   This setting cannot be changed here. Set it through the API.
@@ -176,9 +172,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
             }
             @default {
               <div class="field">
-                <label class="field-label" [for]="n.id" translate="no" lang="en">{{
-                  n.label
-                }}</label>
+                <label class="field-label" [for]="n.id">{{ n.label }}</label>
                 @if (isMultiline(n)) {
                   <textarea
                     class="area-input field-w-full"
@@ -219,7 +213,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
     <ng-template #notes let-item>
       @let n = asNode(item);
       @if (n.description) {
-        <p class="hint" [id]="n.id + '-d'" lang="en">{{ n.description }}</p>
+        <p class="hint" [id]="n.id + '-d'">{{ n.description }}</p>
       }
       @for (e of errors(n.id); track $index) {
         <p class="field-error" [id]="n.id + '-e'">{{ message(e) }}</p>

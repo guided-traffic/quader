@@ -34,8 +34,9 @@ describe('Format settings rendered from the schema', () => {
     const removed = el<HTMLInputElement>(root, '#f-npm-serveRemovedVersions');
     expect(removed.type).toBe('checkbox');
     expect(removed.checked).toBe(false);
+    // The schema has no title here; the label is npm's unit of the member (setting-texts.generated.ts).
     expect(el(root, 'label[for="f-npm-serveRemovedVersions"]').textContent).toContain(
-      'serveRemovedVersions',
+      'Serve removed versions',
     );
     expect(root.querySelector('#f-npm-serveRemovedVersions-v')).toBeNull();
     expect(root.querySelector('#f-npm-latestGuard')).toBeNull();
@@ -44,14 +45,17 @@ describe('Format settings rendered from the schema', () => {
     const group = el<HTMLElement>(root, '#f-npm-audit');
     expect(group.getAttribute('role')).toBe('group');
     const heading = el<HTMLHeadingElement>(group, 'h3#f-npm-audit-h');
-    expect(heading.textContent?.trim()).toBe('audit');
+    expect(heading.textContent?.trim()).toBe('Security audit');
     expect(group.getAttribute('aria-labelledby')).toBe('f-npm-audit-h');
     expect(getComputedStyle(group).borderTopStyle).toBe('none');
-    expect(el(group, '#f-npm-audit-d').getAttribute('lang')).toBe('en');
+    // The description is in the reader's language, not marked English (R-UI-088).
+    const description = el(group, '#f-npm-audit-d');
+    expect(description.textContent).toBe('How npm audit, pnpm audit and yarn npm audit are answered for this repository.');
+    expect(description.getAttribute('lang')).toBeNull();
 
-    // A value with a label shows the label, one without it shows the value as written.
+    // Each value by its label: the unit of the value, which the schema here lacks for disabled.
     const mode = el<HTMLSelectElement>(root, '#f-npm-audit-mode');
-    expect([...mode.options].map((o) => o.textContent?.trim())).toEqual(['Forward to an advisory service', 'disabled']);
+    expect([...mode.options].map((o) => o.textContent?.trim())).toEqual(['Forward to an advisory service', 'Off']);
     expect(mode.options[mode.selectedIndex]?.textContent?.trim()).toBe('Forward to an advisory service');
 
     expect(el<HTMLInputElement>(root, '#f-npm-audit-providerURL').type).toBe('url');

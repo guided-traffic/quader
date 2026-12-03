@@ -2,6 +2,9 @@
 // root imports it for its effect.
 package all
 
+// The texts of every format's settings schema as units of the web's translation (R-UI-088).
+//go:generate go run ../../tools/settingtexts -out ../../../web/src/app/features/repositories/setting-texts.generated.ts
+
 import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible"

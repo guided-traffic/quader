@@ -25914,7 +25914,7 @@
     </unit>
     <unit id="repo.format.automatic">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:115,117</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:113,115</note>
       </notes>
       <segment>
         <source>Automatic</source>
@@ -25922,7 +25922,7 @@
     </unit>
     <unit id="repo.format.list">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:158,159</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:156,157</note>
       </notes>
       <segment>
         <source>One entry per line.</source>
@@ -25930,7 +25930,7 @@
     </unit>
     <unit id="repo.format.other">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:170,171</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:166,167</note>
       </notes>
       <segment>
         <source> This setting cannot be changed here. Set it through the API. </source>
@@ -29473,6 +29473,614 @@
       </notes>
       <segment>
         <source>A request without a credential at this installation fills the cache of this repository, because filling it needs only the right to read; one through a Bastion never does. To let only a caller who may deploy fill it, set its cache fill action to deploy through the API.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.ansible.authUrl.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:20</note>
+      </notes>
+      <segment>
+        <source>Token endpoint URL</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.ansible.authUrl.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:21</note>
+      </notes>
+      <segment>
+        <source>For a hub behind single sign-on: where Quader exchanges the stored offline token for a short-lived access token, with Authentication set to Bearer token. Leave it empty if the upstream accepts the token as it is.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.ansible.clientId.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:24</note>
+      </notes>
+      <segment>
+        <source>Client ID</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.ansible.clientId.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:25</note>
+      </notes>
+      <segment>
+        <source>The client ID Quader presents when it exchanges the token. Change it only if the hub&apos;s sign-on expects another one.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.ansible.fetchDocumentation.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:28</note>
+      </notes>
+      <segment>
+        <source>Fetch documentation</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.ansible.fetchDocumentation.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:29</note>
+      </notes>
+      <segment>
+        <source>Fetch the documentation of each version from the upstream and keep it, so that the package page shows its documentation and contents. Turn it off to make no such requests.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.architectures.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:32</note>
+      </notes>
+      <segment>
+        <source>Architectures</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.architectures.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:33</note>
+      </notes>
+      <segment>
+        <source>The architectures apt clients can install from, such as amd64 and arm64; in a local repository an upload of another architecture adds it. Architecture-independent packages appear under each one, so the architecture all is not listed here.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.components.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:36</note>
+      </notes>
+      <segment>
+        <source>Components</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.components.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:37</note>
+      </notes>
+      <segment>
+        <source>The components to serve, such as main and contrib, merged from all members.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.compression.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:40</note>
+      </notes>
+      <segment>
+        <source>Compression</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.compression.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:41</note>
+      </notes>
+      <segment>
+        <source>Package indexes are always offered gzip-compressed; choose xz to offer smaller xz-compressed ones as well.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.label.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:44</note>
+      </notes>
+      <segment>
+        <source>Label</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.label.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:45</note>
+      </notes>
+      <segment>
+        <source>The label apt reports for this repository, which pinning rules can match. Left empty, it is the repository&apos;s key.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:48</note>
+      </notes>
+      <segment>
+        <source>Mirror</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:49</note>
+      </notes>
+      <segment>
+        <source>What a mirror of the APT archive keeps.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.architectures.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:52</note>
+      </notes>
+      <segment>
+        <source>Architectures</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.architectures.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:53</note>
+      </notes>
+      <segment>
+        <source>The architectures whose packages are kept, such as amd64. Architecture-independent packages are always kept, so the architecture all is not listed here.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.components.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:56</note>
+      </notes>
+      <segment>
+        <source>Components</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.components.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:57</note>
+      </notes>
+      <segment>
+        <source>The components to keep, such as main, contrib or non-free-firmware.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.sources.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:60</note>
+      </notes>
+      <segment>
+        <source>Source packages</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.sources.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:61</note>
+      </notes>
+      <segment>
+        <source>Also keep the source packages.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.suites.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:64</note>
+      </notes>
+      <segment>
+        <source>Suites</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.suites.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:65</note>
+      </notes>
+      <segment>
+        <source>The suites to mirror, such as bookworm and bookworm-updates. A mirror needs at least one.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.translations.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:68</note>
+      </notes>
+      <segment>
+        <source>Translations</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.mirror.translations.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:69</note>
+      </notes>
+      <segment>
+        <source>The languages of the package descriptions to keep, such as en or de.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.origin.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:72</note>
+      </notes>
+      <segment>
+        <source>Origin</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.origin.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:73</note>
+      </notes>
+      <segment>
+        <source>The origin apt reports for this repository, which pinning rules can match. Up to 64 characters, no colon.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.suites.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:76</note>
+      </notes>
+      <segment>
+        <source>Suites</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.suites.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:77</note>
+      </notes>
+      <segment>
+        <source>Further suites to serve from the remote members, such as bookworm-backports. The suites of the local members are always served.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.upstreamKeys.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:80</note>
+      </notes>
+      <segment>
+        <source>Upstream keys</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.deb.upstreamKeys.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:81</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s public signing keys, pasted as one armored OpenPGP block of up to 32 keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:84</note>
+      </notes>
+      <segment>
+        <source>Security audit</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:85</note>
+      </notes>
+      <segment>
+        <source>How npm audit, pnpm audit and yarn npm audit are answered for this repository.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.maxBodySize.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:88</note>
+      </notes>
+      <segment>
+        <source>Largest audit request</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.maxBodySize.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:89</note>
+      </notes>
+      <segment>
+        <source>The largest audit request Quader accepts, 1 KiB to 10 MiB, written like 1MiB. Raise it if the audits of very large projects are refused.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.mode.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:92</note>
+      </notes>
+      <segment>
+        <source>Mode</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.mode.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:93</note>
+      </notes>
+      <segment>
+        <source>Automatic answers from Quader&apos;s advisory data while vulnerability scanning is on, and otherwise forwards on a remote or virtual repository and is off on a local one. Forwarding sends only the names of public packages a remote has already fetched, never internal ones.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.mode.value.disabled">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:95</note>
+      </notes>
+      <segment>
+        <source>Off</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.mode.value.forward">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:96</note>
+      </notes>
+      <segment>
+        <source>Forward to an advisory service</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.mode.value.local">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:97</note>
+      </notes>
+      <segment>
+        <source>From Quader&apos;s advisory data</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.providerURL.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:101</note>
+      </notes>
+      <segment>
+        <source>Provider URL</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.providerURL.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:102</note>
+      </notes>
+      <segment>
+        <source>Only when forwarding: the registry that answers the audits; leave it empty to ask the upstream. It receives the upstream credential only if its host is the upstream&apos;s or a further host that receives the credential.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.timeout.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:105</note>
+      </notes>
+      <segment>
+        <source>Timeout</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.audit.timeout.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:106</note>
+      </notes>
+      <segment>
+        <source>Only when forwarding: how long to wait for the answer, 1 to 300 seconds, written like 30s.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.distTagStrategy.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:109</note>
+      </notes>
+      <segment>
+        <source>Dist-tag strategy</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.distTagStrategy.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:110</note>
+      </notes>
+      <segment>
+        <source>Which value the other dist-tags, such as next or beta, take when the values of the members differ.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.distTagStrategy.value.highest-semver">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:112</note>
+      </notes>
+      <segment>
+        <source>Highest version</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.distTagStrategy.value.member-order">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:113</note>
+      </notes>
+      <segment>
+        <source>First member in order</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.distTagStrategy.value.newest-published">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:114</note>
+      </notes>
+      <segment>
+        <source>Most recently published</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.latestGuard.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:118</note>
+      </notes>
+      <segment>
+        <source>Guard the latest tag</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.latestGuard.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:119</note>
+      </notes>
+      <segment>
+        <source>A publish of a version below latest, or of a pre-release while latest is a release, is stored without moving latest. Turn it off if every publish under latest should move it.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.latestStrategy.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:122</note>
+      </notes>
+      <segment>
+        <source>Latest tag strategy</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.latestStrategy.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:123</note>
+      </notes>
+      <segment>
+        <source>Which latest tag this virtual repository offers when the latest tags of its members differ.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.latestStrategy.value.highest-member-latest">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:125</note>
+      </notes>
+      <segment>
+        <source>Highest version</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.latestStrategy.value.newest-published">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:126</note>
+      </notes>
+      <segment>
+        <source>Most recently published</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.serveRemovedVersions.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:130</note>
+      </notes>
+      <segment>
+        <source>Serve removed versions</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.npm.serveRemovedVersions.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:131</note>
+      </notes>
+      <segment>
+        <source>Keep serving cached versions and packages that the upstream has removed, to exact downloads such as from a lockfile; they are no longer listed. Leave it off so that what the upstream took down, often malware, stops being served.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.deleteMode.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:134</note>
+      </notes>
+      <segment>
+        <source>Delete mode</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.deleteMode.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:135</note>
+      </notes>
+      <segment>
+        <source>What dotnet nuget delete and nuget delete do in this repository: Unlist hides the version from search and keeps it downloadable, Delete for good removes it. A delete in Quader&apos;s own pages or API always removes the version.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.deleteMode.value.delete">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:137</note>
+      </notes>
+      <segment>
+        <source>Delete for good</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.deleteMode.value.unlist">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:138</note>
+      </notes>
+      <segment>
+        <source>Unlist</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.forwardSearch.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:142</note>
+      </notes>
+      <segment>
+        <source>Forward search</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.forwardSearch.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:143</note>
+      </notes>
+      <segment>
+        <source>Pass searches on to the upstream, so that clients also find packages nobody has fetched through Quader yet. Turn it off to search only what this repository has cached and to keep search terms inside your network.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.vulnerabilityInfo.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:146</note>
+      </notes>
+      <segment>
+        <source>Vulnerability information</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.vulnerabilityInfo.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:147</note>
+      </notes>
+      <segment>
+        <source>Whether NuGet clients warn about known vulnerabilities of packages from this repository, using Quader&apos;s advisory data. Automatic gives the warnings while vulnerability scanning is on.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.vulnerabilityInfo.value.local">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:149</note>
+      </notes>
+      <segment>
+        <source>From Quader&apos;s advisory data</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.nuget.vulnerabilityInfo.value.off">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:150</note>
+      </notes>
+      <segment>
+        <source>Off</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.mirror.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:154</note>
+      </notes>
+      <segment>
+        <source>Mirror</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.mirror.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:155</note>
+      </notes>
+      <segment>
+        <source>What a mirror of the registry keeps: which tags. The platforms are the repository&apos;s list.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.mirror.excludeTags.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:158</note>
+      </notes>
+      <segment>
+        <source>Tags never mirrored</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.mirror.excludeTags.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:159</note>
+      </notes>
+      <segment>
+        <source>Tags never to mirror, even when they match a tag to mirror; the same wildcards apply.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.mirror.tags.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:162</note>
+      </notes>
+      <segment>
+        <source>Tags to mirror</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.mirror.tags.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:163</note>
+      </notes>
+      <segment>
+        <source>The tags to mirror, one pattern per line, where a star matches any text and a question mark one character. A tag named without a wildcard is always kept, whatever the number of versions per package.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.platforms.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:166</note>
+      </notes>
+      <segment>
+        <source>Platforms</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.platforms.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:167</note>
+      </notes>
+      <segment>
+        <source>The platforms of a multi-platform image this repository downloads ahead, such as linux/amd64 or linux/arm64/v8: when a client asks for a tag without pulling it, and in a mirror&apos;s passes. Leave it empty for every platform.</source>
       </segment>
     </unit>
     <unit id="upstream.auth.none">

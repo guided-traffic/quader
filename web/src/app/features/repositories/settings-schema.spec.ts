@@ -1,4 +1,5 @@
-import { DEB_SETTINGS_SCHEMA, RICH_SETTINGS_SCHEMA } from '../../api/testing/fakes-catalog';
+import { clearTranslations, loadTranslations } from '@angular/localize';
+import { DEB_SETTINGS_SCHEMA, NPM_SETTINGS_SCHEMA, RICH_SETTINGS_SCHEMA } from '../../api/testing/fakes-catalog';
 import {
   SettingSchema,
   errorTarget,
@@ -47,22 +48,60 @@ describe('Settings schema model', () => {
     const audit = remote[1];
     if (audit?.kind !== 'group') throw new Error('audit is no group');
     expect(audit.id).toBe('f-npm-audit');
-    expect(audit.description).toBe('The security audit.');
+    // npm's units of the members (setting-texts.generated.ts) name them; a member npm's schema does not have keeps the schema's
+    // title, else its name.
+    expect(audit.description).toBe('How npm audit, pnpm audit and yarn npm audit are answered for this repository.');
     expect(audit.children.map((n) => [n.name, n.kind, n.id, n.label])).toEqual([
-      ['mode', 'choice', 'f-npm-audit-mode', 'mode'],
-      ['providerURL', 'text', 'f-npm-audit-providerURL', 'providerURL'],
-      ['timeout', 'text', 'f-npm-audit-timeout', 'timeout'],
-      ['maxBodySize', 'text', 'f-npm-audit-maxBodySize', 'maxBodySize'],
+      ['mode', 'choice', 'f-npm-audit-mode', 'Mode'],
+      ['providerURL', 'text', 'f-npm-audit-providerURL', 'Provider URL'],
+      ['timeout', 'text', 'f-npm-audit-timeout', 'Timeout'],
+      ['maxBodySize', 'text', 'f-npm-audit-maxBodySize', 'Largest audit request'],
       ['retries', 'number', 'f-npm-audit-retries', 'Retries'],
       ['hosts', 'other', 'f-npm-audit-hosts', 'hosts'],
     ]);
-    expect(audit.children[0]).toMatchObject({ options: ['forward', 'disabled'], labels: ['Forward to an advisory service', 'disabled'] });
+    expect(audit.children[0]).toMatchObject({ options: ['forward', 'disabled'], labels: ['Forward to an advisory service', 'Off'] });
     expect(audit.children[1]).toMatchObject({
       url: true,
       fallback: null,
       path: ['audit', 'providerURL'],
     });
     expect(audit.children[4]).toMatchObject({ integer: true, fallback: 2 });
+  });
+
+  it("R-UI-088 a member's title, description and value labels are its units in the reader's language; a member no format's schema has shows the schema's texts, else its name and its values as written", () => {
+    loadTranslations({
+      'format-setting.npm.latestStrategy.title': 'Strategie für das Tag latest',
+      'format-setting.npm.latestStrategy.description': 'Welches Tag latest dieses virtuelle Repository anbietet.',
+      'format-setting.npm.latestStrategy.value.newest-published': 'Zuletzt veröffentlicht',
+    });
+    try {
+      const [strategy] = settingNodes(NPM_SETTINGS_SCHEMA as SettingSchema, 'virtual', 'npm');
+      expect(strategy).toMatchObject({
+        name: 'latestStrategy',
+        label: 'Strategie für das Tag latest',
+        description: 'Welches Tag latest dieses virtuelle Repository anbietet.',
+        labels: ['Highest version', 'Zuletzt veröffentlicht'],
+      });
+    } finally {
+      clearTranslations();
+    }
+
+    const other = settingNodes(
+      {
+        type: 'object',
+        properties: {
+          named: { title: 'Named', description: 'Its own words.', type: 'boolean' },
+          bare: { type: 'string', enum: ['one', 'two'], 'x-quader-enum-titles': { one: 'One' } },
+        },
+      },
+      'remote',
+      'example',
+    );
+    expect(other.map((n) => [n.label, n.description])).toEqual([
+      ['Named', 'Its own words.'],
+      ['bare', null],
+    ]);
+    expect(other[1]).toMatchObject({ labels: ['One', 'two'] });
   });
 
   it('R-NPM-038 a local npm repository is not offered forwarding: no mode Forward, no Provider URL, no Timeout; remote and virtual are', () => {

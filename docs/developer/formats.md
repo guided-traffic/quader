@@ -249,8 +249,33 @@ after the format (R-REPO-004). Four pieces make it one mechanism, and none of th
 `formats.Validate` refuses a format that declares a schema and has no `formatMembers` entry, and a format named like another member of the document (`repository.IsReservedMember`). The schema is
 served as `settingsSchema` of `GET /api/v1/formats`, and the creation form and the settings page render the member from it, labelled with each member's `title` (R-ARCH-004, [web-ui.md](web-ui.md#the-repository-settings-form-rendered-from-the-formats-schema)):
 a setting needs no UI code as long as it uses the rendered subset (objects, booleans, enums, strings, integers, numbers; `title`, `description`,
-`default`, `x-quader-classes`, `x-quader-enum-titles`), and its `description` is the text the form shows. The OpenAPI schema of the
+`default`, `x-quader-classes`, `x-quader-enum-titles`), and its `description` is the text the form shows, in the reader's language
+([The texts in both languages](#the-texts-in-both-languages)). The OpenAPI schema of the
 member (`NpmSettings`, `NugetSettings`, `OciSettings`, `DebSettings`, `AnsibleSettings`) is written by hand, describes each setting for the API reader, and `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`, `…Nuget…`, `…Oci…`, `…Deb…` and `…Ansible…` ([format_settings_test.go](../../internal/api/v1/format_settings_test.go)) fail on any difference to the registered schema. A format with settings adds its member to `repository.Settings` and to `formatMembers` (npm: `NPM`; NuGet: `NuGet`; OCI: `OCI`; Debian: `Deb`).
+
+### The texts in both languages
+
+The form shows a schema's texts in the reader's language (R-UI-088, Q-UI-79 as amended on 2026-12-03). The schema stays the one source of
+the English; a generator turns each text into a unit of the web's translation, so a German text is written once, by hand, beside every other.
+
+```mermaid
+flowchart LR
+  S["each format's<br/>settings.schema.json"] -->|go generate ./internal/formats/all| T["setting-texts.generated.ts<br/>one $localize per text"]
+  T -->|make web-i18n| X["messages.xlf"]
+  X --> D["messages.de.xlf<br/>German by hand"]
+  T --> F["settingNodes:<br/>label, description, value labels"]
+```
+
+| Text of a member | Unit ID |
+|---|---|
+| `title` | `format-setting.<format>.<path>.title` (`format-setting.npm.audit.mode.title`) |
+| `description` | `format-setting.<format>.<path>.description` |
+| a label of `x-quader-enum-titles`, of the member or of its `items` | `format-setting.<format>.<path>.value.<value>` |
+
+A format that adds or changes a text runs `go generate ./internal/formats/all` ([settingtexts](../../internal/tools/settingtexts/main.go)), then
+`make web-i18n`, and writes the German target of each new unit in the formal register ([GLOSSARY.md](../../web/src/locale/GLOSSARY.md)).
+`TestR_UI_088_EveryTextOfAFormatsSettingsHasAGermanUnit` fails until the table matches the schemas and every unit has a German text that
+translates the schema's English; `make generate-check` and `make web-i18n-check` fail on the same drift.
 
 ## The guide of a format
 
@@ -686,7 +711,9 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck` ([What a signed link needs of a format](#what-a-signed-link-needs-of-a-format));
    without evidence it declares nothing, and every format has its row either way.
    If it has settings: embed the schema, set `Facts.SettingsSchema`, add the member to `repository.Settings` and to `formatMembers`, the schema to `api/openapi.yaml`
-   (`<Format>Settings`, referenced from `Repository`) and read the member with defaults ([Format settings](#format-settings)).
+   (`<Format>Settings`, referenced from `Repository`) and read the member with defaults ([Format settings](#format-settings)); run
+   `go generate ./internal/formats/all` and write the German of each new `format-setting.*` unit into `messages.de.xlf`
+   ([The texts in both languages](#the-texts-in-both-languages)).
    `Names.Normalize` is the widest rule the format accepts anywhere (a remote may serve a name a local repository would refuse): `!ok` means the string is no name of the
    format, and routing then refuses it instead of looking up the spelling as written ([virtual.md](virtual.md)); a rule only local repositories apply belongs in `Inspect`.
    A route of kind `Upload` must not accept a write to a path that `Classify` marks computed (`Register` refuses it, R-ARCH-012); a change of rows that no client uploaded, such as a dist-tag, is an `Admin` route.

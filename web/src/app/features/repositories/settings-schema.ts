@@ -1,5 +1,6 @@
 import { FieldWidth } from '../../shared/access/fields';
 import { JsonObject } from '../../shared/merge-patch';
+import { SettingTexts, settingTexts } from './setting-texts.generated';
 
 /**
  * The part of JSON Schema 2020-12 that the settings schemas of the formats use (`settingsSchema` of
@@ -38,8 +39,9 @@ interface NodeBase {
   readonly pointer: string;
   /** The id of the control, derived from the pointer. */
   readonly id: string;
-  /** The schema's `title`, else the member name. */
+  /** The member's title in the reader's language (`settingTexts`), else the schema's `title`, else the member name. */
   readonly label: string;
+  /** The member's description in the reader's language, else the schema's. */
   readonly description: string | null;
 }
 
@@ -149,14 +151,23 @@ export function shownValue(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-/** The label of each of `options` (`x-quader-enum-titles`, keyed by the value as text), else the value as written. */
-function labelsOf(s: SettingSchema, options: readonly unknown[]): readonly string[] {
-  const titles = isObject(s['x-quader-enum-titles']) ? s['x-quader-enum-titles'] : {};
-  return options.map((o) => {
-    const title = titles[shownValue(o)];
-    return typeof title === 'string' && title !== '' ? title : shownValue(o);
-  });
+/** The first of `texts` that is a text that is not empty, else null. */
+function firstText(...texts: readonly unknown[]): string | null {
+  for (const t of texts) if (typeof t === 'string' && t !== '') return t;
+  return null;
 }
+
+/**
+ * The label of each of `options`: its label in the reader's language (`texts.values`), else the schema's (`x-quader-enum-titles`),
+ * keyed by the value as text, else the value as written.
+ */
+function labelsOf(s: SettingSchema, options: readonly unknown[], texts: SettingTexts | undefined): readonly string[] {
+  const titles = isObject(s['x-quader-enum-titles']) ? s['x-quader-enum-titles'] : {};
+  return options.map((o) => firstText(texts?.values?.[shownValue(o)], titles[shownValue(o)]) ?? shownValue(o));
+}
+
+/** The texts of every format's settings in the reader's language, by the member's pointer (R-UI-088). */
+type Texts = Readonly<Record<string, SettingTexts>>;
 
 function node(
   name: string,
@@ -164,14 +175,16 @@ function node(
   cls: string,
   path: readonly string[],
   pointer: string,
+  all: Texts,
 ): SettingNode | null {
+  const texts = all[pointer];
   const base: NodeBase = {
     name,
     path,
     pointer,
     id: controlIdOf(pointer),
-    label: typeof s.title === 'string' && s.title !== '' ? s.title : name,
-    description: typeof s.description === 'string' && s.description !== '' ? s.description : null,
+    label: firstText(texts?.title, s.title) ?? name,
+    description: firstText(texts?.description, s.description),
   };
   const fallback = s.default;
   if (Array.isArray(s.enum)) {
@@ -180,12 +193,12 @@ function node(
       const classes = byValue[shownValue(o)];
       return !Array.isArray(classes) || classes.includes(cls);
     });
-    return { ...base, kind: 'choice', options, labels: labelsOf(s, options), fallback };
+    return { ...base, kind: 'choice', options, labels: labelsOf(s, options, texts), fallback };
   }
   switch (typeOf(s)) {
     case 'object': {
       if (!isObject(s.properties)) return { ...base, kind: 'other' };
-      const children = nodesOf(s, cls, path, pointer);
+      const children = nodesOf(s, cls, path, pointer, all);
       return children.length > 0 ? { ...base, kind: 'group', children } : null;
     }
     case 'boolean':
@@ -209,7 +222,7 @@ function node(
       const options = Array.isArray(items.enum) && items.enum.every((o) => typeof o === 'string')
         ? (items.enum as readonly string[])
         : null;
-      return { ...base, kind: 'list', options, labels: options ? labelsOf(items, options) : null, fallback };
+      return { ...base, kind: 'list', options, labels: options ? labelsOf(items, options, texts) : null, fallback };
     }
     case 'integer':
     case 'number':
@@ -224,11 +237,12 @@ function nodesOf(
   cls: string,
   path: readonly string[],
   pointer: string,
+  all: Texts,
 ): SettingNode[] {
   const out: SettingNode[] = [];
   for (const [name, child] of Object.entries(s.properties ?? {})) {
     if (!isSchema(child) || !appliesTo(child, cls)) continue;
-    const n = node(name, child, cls, [...path, name], `${pointer}/${pointerSegment(name)}`);
+    const n = node(name, child, cls, [...path, name], `${pointer}/${pointerSegment(name)}`, all);
     if (n) out.push(n);
   }
   return out;
@@ -237,14 +251,17 @@ function nodesOf(
 /**
  * The members of a format's settings schema that apply to a repository of `cls`, in schema order,
  * for the member named `format` of the document. An object whose members all belong to other
- * classes is left out. Empty for a format without a schema.
+ * classes is left out. Empty for a format without a schema. A member's title, description and value
+ * labels are its units of `setting-texts.generated.ts`, which the generator writes from every format's
+ * schema with the schema's English as their source (R-UI-088); the schema's own texts stand only for
+ * a member the table does not hold.
  */
 export function settingNodes(
   schema: SettingSchema | null | undefined,
   cls: string,
   format: string,
 ): readonly SettingNode[] {
-  return isSchema(schema) ? nodesOf(schema, cls, [], `/${pointerSegment(format)}`) : [];
+  return isSchema(schema) ? nodesOf(schema, cls, [], `/${pointerSegment(format)}`, settingTexts()) : [];
 }
 
 /** The value at `path` of the member, or undefined. */

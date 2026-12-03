@@ -1159,7 +1159,8 @@ async function* allSections(page: Page): AsyncGenerator<string> {
 async function* remoteSections(page: Page): AsyncGenerator<string> {
   for await (const step of allSections(page)) {
     if (step === 'sections') {
-      const details = page.locator('main quader-upstream-settings').getByRole('button', { name: 'Upstream details' });
+      // By its place, not its English name: the German pass renders this walk too.
+      const details = page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle');
       await details.click();
       await expect(page.locator('main #f-remote-downloadOnProbe')).toBeVisible();
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -4033,7 +4034,7 @@ export const screens: readonly Screen[] = [
   // What an Owner of the project maintains, and the settings a reader is offered in the list.
   // The settings page of each class, standard sections open and every detail opened in a second picture (R-UI-087).
   { id: 'repository-settings-npm-local', path: `${P}/repositories/npm-internal/settings`, kinds: all, walk: allSections },
-  { id: 'repository-settings-npm-remote', path: `${P}/repositories/npmjs/settings`, kinds: all, walk: remoteSections },
+  { id: 'repository-settings-npm-remote', path: `${P}/repositories/npmjs/settings`, kinds: all, walk: remoteSections, de: admins },
   {
     id: 'repository-settings-npm-mirror-unbounded',
     path: `${P}/repositories/npmjs/settings`,
@@ -4108,8 +4109,8 @@ export const screens: readonly Screen[] = [
   // The administrator's area (Q-UI-127).
   { id: 'repository-settings-oci-remote', path: `${O}/repositories/docker-hub-remote/settings`, kinds: all, walk: remoteSections },
   { id: 'repository-settings-oci-virtual', path: `${O}/repositories/containers/settings`, kinds: admins, walk: allSections },
-  { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections },
-  { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: remoteSections },
+  { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections, de: true },
+  { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: remoteSections, de: true },
   { id: 'repository-settings-deb-remote', path: `${O}/repositories/debian/settings`, kinds: admins, walk: remoteSections },
   // The section Mirror of an OCI and a Debian remote switched to the mode mirror, with the format's own mirror settings (G5-65).
   { id: 'repository-settings-oci-mirror', path: `${O}/repositories/docker-hub-remote/settings`, kinds: ['admin'], walk: mirrorMode },

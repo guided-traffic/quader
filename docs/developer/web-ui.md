@@ -1032,7 +1032,8 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
 
 | File | Responsibility |
 |---|---|
-| [settings-schema.ts](../../web/src/app/features/repositories/settings-schema.ts) | `settingNodes(schema, class, format)`: the members that apply to the class, as a tree of nodes with pointer, control id, label, description and default; `pruneDefaults`, `valueAt`, `withValue`, `numberOrText`, `targetOf` and `errorTarget` (the control a field error belongs to), `settingEntries` (the review) |
+| [settings-schema.ts](../../web/src/app/features/repositories/settings-schema.ts) | `settingNodes(schema, class, format)`: the members that apply to the class, as a tree of nodes with pointer, control id, label, description (both in the reader's language) and default; `pruneDefaults`, `valueAt`, `withValue`, `numberOrText`, `targetOf` and `errorTarget` (the control a field error belongs to), `settingEntries` (the review) |
+| [setting-texts.generated.ts](../../web/src/app/features/repositories/setting-texts.generated.ts) | `settingTexts()`: every title, description and value label of every format's schema as a `$localize` unit, by the member's pointer; written by `go generate ./internal/formats/all` ([formats.md](formats.md#the-texts-in-both-languages)) |
 | [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts) | `<quader-format-settings [nodes] [pointer] [(value)] [fieldErrors]>`: the controls, the defaults, the descriptions and the field errors |
 | [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts) | `RepositoryForm.formatMember` holds the member; `settingsOf(form, {name, schema})` writes it without its defaults; `documentOf` names it after the format |
 
@@ -1048,7 +1049,7 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
 | `type: integer` or `number` | a text field with a numeric keyboard; a number is sent when the text is one as JSON writes it, otherwise the text, which the server refuses at the field |
 | `type: [<type>, "null"]` | the control of `<type>`; an empty field leaves the member out, so the default (which may be `null`) applies |
 | `x-quader-classes` | at every level, a member whose list lacks the repository's class is not rendered (the server checks it at the top level and answers `not_applicable`) |
-| `default`, `description`, `title` | the value shown while a member is absent, the hint below the control (`lang="en"`), the label |
+| `default`, `description`, `title` | the value shown while a member is absent, the hint below the control, the label |
 | anything else (an array of anything but strings, `oneOf`, `$ref`, an object without `properties`) | the label, the description, the stored value as JSON and "Set it through the API"; the value is kept as it is |
 
 **Rules.**
@@ -1056,13 +1057,13 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
 - *A default is not written* ([Q-UI-80](../spec/api-and-ui.md#q-ui-80--a-setting-equal-to-its-default-is-not-written)). `settingsOf` leaves out a setting equal to its default, an
   object left empty by that, and the member when nothing is left; a `required` member and a member the schema does not know stay. Both sides of the
   edit form's merge patch are pruned the same way, so a stored explicit default is no change, and a value set back to its default sends `null`.
-- *Texts* ([Q-UI-79](../spec/api-and-ui.md#q-ui-79--the-labels-and-descriptions-of-the-settings-form-are-the-schemas), amended; [R-UI-088](../spec/api-and-ui.md#r-ui-088--a-title-and-a-heading-name-one-thing)). Labels, descriptions and value labels are the schema's, in English
-  (`lang="en"`); only the texts the form adds are translated (`repo.format.*`). A label is the member's `title`, which every member of every format's schema has;
-  the key is shown only for a member without one. A description says in one or two sentences of plain words what the setting does and when to change it;
-  the specification's wording (status and error codes, configuration keys, edge cases) is in the format's spec page and the OpenAPI member.
-  `TestR_UI_088_EverySettingOfAFormatHasATitleAndPlainTexts` in `internal/formats` refuses a requirement or decision ID, an HTTP status, a dotted
-  configuration key, an error code, a camelCase member name or `null` in a title, a description or a value label, a description of more than two
-  sentences, and an `enum` value without a label.
+- *Texts* ([Q-UI-79](../spec/api-and-ui.md#q-ui-79--the-labels-and-descriptions-of-the-settings-form-are-the-schemas), amended; [R-UI-088](../spec/api-and-ui.md#r-ui-088--a-title-and-a-heading-name-one-thing)). Labels, descriptions and value labels are the schema's
+  texts in the reader's language: `settingNodes` takes each from its unit in `settingTexts()`, whose English is the schema's
+  ([formats.md](formats.md#the-texts-in-both-languages)); a member no format's schema has (a test's) shows the schema's text, else its key. A
+  description says in one or two sentences of plain words what the setting does and when to change it; the specification's wording is in the
+  format's spec page and the OpenAPI member. `TestR_UI_088_EverySettingOfAFormatHasATitleAndPlainTexts` in `internal/formats` refuses an ID, an
+  HTTP status, a configuration key, an error code, a camelCase member name or `null` in a text, a description of more than two sentences and an
+  `enum` value without a label.
 - *Defaults as values* ([R-UI-084](../spec/api-and-ui.md#r-ui-084--a-default-is-the-value-of-its-field)). A text, a number and a list show the member's
   value or the schema's `default` (`text`, `listText`); a field the user empties shows the default again once left (`showDefaultAgain`) and the member
   stays unwritten. A choice without a static default offers **Automatic** first. No "Default: …" line remains.
@@ -1485,7 +1486,7 @@ sentence ([Q-UI-1080](../spec/api-and-ui.md#q-ui-1080--a-server-sends-a-code-the
    **Technical details**, `lang="en"`, `translate="no"`, the code after the text as code, so a report carries both. It is the one
    fold of a server's text; a screen does not build its own.
 4. **What a person or an upstream wrote** is shown as it is, a name or an upstream's text marked `translate="no"`; a text that is
-   English by decision (a format's guide and its settings schema) is marked `lang="en"`; the documentation site is English throughout.
+   English by decision (the text of a format's guide) is marked `lang="en"`; the documentation site is English throughout.
 
 Two checks hold it, neither of which sees everything:
 

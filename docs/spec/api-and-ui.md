@@ -7505,6 +7505,9 @@ Priority: **MVP** · Covers: UI-031
 - A format setting's label is the `title` of its member in the format's settings schema (Q-UI-79), which every member of every
   format's schema has ("Tags to mirror", not `tags`). A title or a description of a schema is read by users and names no
   requirement or decision ID.
+- The form shows a schema's title, description and value labels in the reader's language, like every hand-written text (R-UI-045):
+  each is a unit `format-setting.<format>.<path>.<field>` whose English is the schema's text, generated from the schemas, and whose
+  German is written in `messages.de.xlf` (Q-UI-79, amended 2026-12-03).
 - A format setting's description says what the setting does for the user and when to change it, in one or two sentences of plain
   words: no HTTP status, no error code, no configuration key or member name, no `null`, and a limit in words ("1 to 300 seconds,
   written like 30s"). The wording of the specification stays with the format's page of the specification and the member's
@@ -7523,6 +7526,10 @@ Acceptance criteria:
 - No title, description or value label of the five schemas holds an HTTP status, a dotted configuration key, an error code, a
   member name in camelCase or `null`, no description has more than two sentences, and every value of a member's `enum` has a
   label (`TestR_UI_088_EverySettingOfAFormatHasATitleAndPlainTexts`).
+- Every title, description and value label of every registered format's schema has its unit in `setting-texts.generated.ts` and a
+  German text in `messages.de.xlf` that translates the schema's English
+  (`TestR_UI_088_EveryTextOfAFormatsSettingsHasAGermanUnit`); the German settings page of an npm remote shows **Sicherheitsaudit**
+  and **Entfernte Versionen ausliefern**.
 - The creation form of an npm remote shows **Security audit** as a heading in Advanced settings, with no frame around its fields,
   and its **Mode** offers Automatic, "From Quader's advisory data", "Forward to an advisory service" and "Off".
 
@@ -10350,7 +10357,7 @@ server knows, it sends as a code with its parameters
   `lang="en"` and not translated, for whoever has to report it.
 - **What stays as it came.** What a person typed (descriptions, notes, reasons of a release or a block, a banner's message), what an
   upstream wrote (a package's description, an advisory's summary), names and identifiers, and the texts that are English by decision
-  and marked `lang="en"`: a format's guide (Q-UI-86) and a format's settings schema (Q-UI-79). What a person
+  and marked `lang="en"`: a format's guide (Q-UI-86); a format's settings schema is translated (Q-UI-79, amended 2026-12-03). What a person
   or an upstream wrote is marked `translate="no"` (a package's description in its page's header, an upstream's hit and package, a
   request's note and a decline's reason; since the German pass of 2026-11-25 also a repository's description in its page's header,
   a package's description in a repository's list, the descriptions of a project, a repository and a package among the search's
@@ -14460,6 +14467,19 @@ page of the specification and in the OpenAPI member, so the plain text costs no 
 owner wants the descriptions in German (option (c) of the first table, localized schemas) or a reader of the API asks for the
 edge cases in the served schema. **Applied in the spec:** R-UI-088; [architecture.md](architecture.md) R-ARCH-008 names
 `x-quader-enum-titles`; `settingsSchema` of `GET /api/v1/formats` in the OpenAPI document.
+
+**Amended 2026-12-03 (the owner's finding in the D11 renders: the schema's settings were English on the German screens, every
+hand-written setting German):** the revisit condition is met. The texts are translated; the question is how.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Units generated from the schemas (chosen) | `go generate ./internal/formats/all` writes `setting-texts.generated.ts`: one `$localize` unit `format-setting.<format>.<path>.<field>` per title, description and value label, keyed by the member's pointer, its English the schema's; the German is written in `messages.de.xlf`; `settingNodes` takes each text from its unit | The compile-time i18n of R-UI-045 as for every other text; the schema stays the one English source and no UI code names a setting; a test names every text without a German unit | A schema change needs a regeneration and a German text in the same change, as every hand-written text does |
+| (b) A hand-written table like the guide's headings (`guide-titles.ts`) | One `$localize` per text, typed by hand | No generator | Every English text twice, by hand |
+| (c) Localized schemas from the server | `title` and `description` per locale in the schema | No web code | A second text per member in every schema, a server change for a UI language, and the German outside the translation files and their checks (glossary, formal register, long words) |
+| (d) Translate at runtime by the English text | A lookup from English to German | No IDs | Against Q-UI-5 (no runtime translation); two members with one English share one German whatever their context |
+
+**Choice:** (a). The German addresses the reader formally and follows the glossary like every other target. **Rationale:** it keeps
+one mechanism for every text of the UI and costs no hand-written English. **Applied in the spec:** R-UI-088.
 
 ### Q-UI-80 · A setting equal to its default is not written
 
@@ -27885,7 +27905,7 @@ them as `names`. Where the API had only the text, it gains the code: a preview's
 (`make web-i18n-check`, the formal German and the glossary's checks) and rendered in German; a diagnosis loses nothing by being folded
 and gains a sentence the reader understands. The texts that are English by decision (the manual, a format's guide, Q-UI-86; a format's
 settings schema, Q-UI-79) keep their `lang="en"`; the development agent revisits Q-UI-79 with this rule when the owner wants a format's
-settings in German, and the lint rule's list of names when a new English member of the API is shown.
+settings in German (done on 2026-12-03, Q-UI-79 amended), and the lint rule's list of names when a new English member of the API is shown.
 
 **Applied in the spec:** R-UI-214; the OpenAPI document: `RemoteDownloadPreview.note`, `RepositoryWarning.code`, `CiWarning.code` and
 `MirrorErrors.lastCode` as enums, `CiWarning.names`, `ValkeyView.reasonCode`. Code:
