@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ApiError } from '../../api/problem';
 import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { FakePackagesApi, ansibleDocsFixture, ansibleFixture, debFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
@@ -266,6 +267,23 @@ describe('The package page: its versions (R-UI-110)', () => {
     buttons[0]!.click();
     await settle(r.fixture);
     r.root.remove();
+  });
+
+  it('R-UI-216 while the newest version cannot be read, an image only remote repositories hold is not called Pushed, and the failure is shown', async () => {
+    const remoteOnly = (fake: FakePackagesApi): void => {
+      ociImagesFixture(fake, [['5.4.7', 'latest'], ['5.4.6']], []);
+      for (const v of fake.versionList) if (v.format === 'oci') v.repositories = v.repositories.map((r) => ({ ...r, class: 'remote' }));
+    };
+    const failed = await open({ format: 'oci' }, (fake) => {
+      remoteOnly(fake);
+      fake.version = async () => {
+        throw new ApiError(502, null, null, null, { call: { method: 'GET', path: '/api/v1/packages/x/versions/5.4.7' } });
+      };
+    }, 'team/app');
+    expect(headers(failed)).toEqual(['Tag', 'Size', 'Published', 'Last download', 'Actions']);
+    expect(text(failed.root.querySelector('[data-testid="error-notice"]')!)).toContain('/versions/5.4.7');
+    const read = await open({ format: 'oci' }, remoteOnly, 'team/app');
+    expect(headers(read)).toEqual(['Tag', 'Size', 'Fetched', 'Last download', 'Actions']);
   });
 
   it('R-UI-007 an unknown package shows the not-found error', async () => {

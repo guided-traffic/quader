@@ -99,7 +99,20 @@ describe('Repository content page', () => {
     }
   });
 
-  it('R-UI-216 a read beside the page that failed alone reads again by itself on its tick and heals the page, without a notice or a reload', async () => {
+  it('R-UI-216 while the formats cannot be read, the page shows their failure where it says whether the format is scanned, never "not scanned"', async () => {
+    const r = await open(NPM_REPO, ({ catalog }) => {
+      catalog.formatsError = new ApiError(502, null, null, null, { call: { method: 'GET', path: '/api/v1/formats' } });
+    });
+    expect(r.root.querySelector('h1')?.textContent).toContain('npm-local');
+    expect(text(r.root)).not.toContain('not scanned for vulnerabilities');
+    const notice = r.root.querySelector('[data-testid="error-notice"]')!;
+    expect(text(notice)).toContain('The server did not answer through the gateway in front of it.');
+    expect(text(notice)).toContain('GET /api/v1/formats');
+    // The package list stands under it.
+    expect(r.root.querySelector('quader-repository-items')).not.toBeNull();
+  });
+
+  it('R-UI-216 a read beside the page that failed alone reads again by itself on its tick and heals the page, without a reload', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       let reads = 0;
@@ -112,9 +125,10 @@ describe('Repository content page', () => {
         };
       });
       const details = (): Element | undefined => [...r.root.querySelectorAll('nav a, [role="tab"]')].find((a) => text(a) === 'Details');
-      // The repository answered: the page stands without a notice, and without the formats it cannot name its addresses.
+      // The repository answered: the page stands, the formats' failure stands where it would say whether the format is scanned, and
+      // without the formats it cannot name its addresses.
       expect(r.root.querySelector('h1')?.textContent).toContain('npm-local');
-      expect(r.root.querySelector('[data-testid="error-notice"]')).toBeNull();
+      expect(r.root.querySelectorAll('[data-testid="error-notice"]')).toHaveLength(1);
       expect(details()).toBeUndefined();
       expect(reads).toBe(1);
       vi.advanceTimersByTime(3_000);

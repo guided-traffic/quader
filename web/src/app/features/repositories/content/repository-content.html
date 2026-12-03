@@ -131,7 +131,11 @@
       <!-- The ClamAV definitions: a row per database with the version in use, its build time and its age (R-UI-194). -->
       <quader-clamav-databases [repository]="ref()" />
     } @else {
-    @if (!scanned()) {
+    @if (formatsFailure(); as e) {
+      <!-- Whether the format is scanned is the catalog's fact: while its read has failed, its failure stands here, never "not scanned"
+           (R-UI-216, Q-UI-1196). -->
+      <quader-error-notice [error]="e" (retry)="formatsFailure.retry()" />
+    } @else if (formats.hasValue() && !scanned()) {
       <p class="content-note">{{ shape().notScannedText }}</p>
     }
     <quader-repository-items

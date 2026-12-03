@@ -275,10 +275,14 @@ export class PackageDetailView {
   ]);
   /**
    * The word of the date the versions arrived (Q-UI-1314): an image's Pushed, or Fetched where only remote repositories hold its newest
-   * version; every other format's Published.
+   * version; every other format's Published, and that word while the newest version cannot be read.
    */
   protected readonly arrived = computed(() =>
-    arrivedLabel(this.format(), (valueOf(this.latest)?.repositories ?? []).map((r) => r.class)),
+    // While the newest version is not read (its read failed, or runs) its holders are not known: the word every format shares, never
+    // Pushed for an image only remote repositories hold (R-UI-216); a failure stands where the README does.
+    this.latest.hasValue()
+      ? arrivedLabel(this.format(), (valueOf(this.latest)?.repositories ?? []).map((r) => r.class))
+      : contentShapeOf('').publishedLabel,
   );
   /** A digest's first twelve hex digits, the form a list shows a hash in (the style guide); its title and its copy have the whole. */
   protected shortDigest(digest: string): string {

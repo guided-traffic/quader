@@ -10647,7 +10647,10 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   3 s, then twice as long up to 5 minutes, only while the window is seen, and no more once it answered (`readAgainWhileFailed` of
   [paged-resource.ts](../../web/src/app/shared/paged-resource.ts), which every read of a page's `also` has); what the page shows of
   its failure stays until a read answers. A place to install from whose server's address failed is not kept: the next panel reads it
-  again.
+  again. A statement such a read decides shows the read's failure in its place while it lasts, never a fact it cannot know: a
+  repository's page says whether its format is scanned from the formats, the offline commands of the malware settings and the advisory
+  sources name the server's address, and a package's page calls an image's date Pushed or Fetched by the holders of its newest version
+  (the word every format shares while that version is not read).
 - **One cause, one notice** ([Q-UI-1185](#q-ui-1185--notices-of-one-cause-in-one-place-are-one-notice-by-themselves)): notices shown
   at once in one place (the page, or one overlay) whose failures have the same status, code and server's sentence are one notice, the
   first in the page's order, which names every call and whose Retry reads every view; the others show nothing. Every
@@ -10679,7 +10682,14 @@ window is seen again (two cases more, about 0.05 s, fake timers).
 [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts): the formats fail alone
 while the repository answers, the page stands without a notice and without its tab Details, and the formats' own tick 3 s later
 brings the tab, without a reload (about 0.1 s). [repository-destinations.spec.ts](../../web/src/app/core/repository-destinations.spec.ts):
-a place to install from whose address failed is read again by the next panel. [lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs): the rule
+a place to install from whose address failed is read again by the next panel. A side read's failure where its statement stands, one
+case each, about 0.05 s: the repository's page with its formats failed says no "not scanned" and shows the failure with its call
+([repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts)), the malware settings and
+the advisory sources with the address failed show no placeholder host and the failure in place of the commands
+([malware-settings.spec.ts](../../web/src/app/features/settings/malware-settings.spec.ts),
+[vulnerability-pages.spec.ts](../../web/src/app/features/vulnerabilities/vulnerability-pages.spec.ts)), an image only remote
+repositories hold is not called Pushed while its newest version cannot be read
+([package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts)). [lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs): the rule
 of [read-failure-rule.mjs](../../web/scripts/read-failure-rule.mjs) refuses a failure made by hand and a retry that clears its failure
 before the answer, of a notice and of a data table.
 [interceptors.spec.ts](../../web/src/app/core/http/interceptors.spec.ts) (three cases) and
@@ -28464,7 +28474,10 @@ tab Vulnerabilities, no "Blocked in"), the upstream registry ("the definitions a
 | (c) Read again only by the next load | As before | — | The owner's F5 |
 
 **Choice:** (a). A read whose absence only leaves something out (a format's display name, a convenience button) is read again with the
-page and by itself while it failed alone (R-UI-216), and shows no notice. **Rationale:** the person sees either the fact or that it could not be read, never a
+page and by itself while it failed alone (R-UI-216), and shows no notice. Applied again on 2026-12-03 to three statements the audit had
+left: a repository's page said "not scanned for vulnerabilities" while its formats could not be read, the offline commands of the
+malware settings and the advisory sources named the placeholder host while the address could not be read, and an image's date read
+Pushed while the holders of its newest version could not be read. **Rationale:** the person sees either the fact or that it could not be read, never a
 "none" that is not true.
 
 **Applied in the spec:** R-UI-216. Code: `also` of `failureOf` in [paged-resource.ts](../../web/src/app/shared/paged-resource.ts), the

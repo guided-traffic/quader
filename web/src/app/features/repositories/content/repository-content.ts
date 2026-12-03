@@ -161,6 +161,11 @@ export class RepositoryContent {
    * vulnerabilities" of an npm repository (the reproduction of 2026-11-25).
    */
   protected readonly failure = failureOf(this.loaded, { also: [this.formats, this.baseUrl] });
+  /**
+   * The formats' failure where the page states whether its format is scanned (R-UI-216, Q-UI-1196): while the catalog cannot be read,
+   * the page cannot know, and says why instead of "not scanned"; it stays until the formats answer, which they do by themselves.
+   */
+  protected readonly formatsFailure = failureOf(this.formats);
   protected readonly descriptor = computed<FormatDescriptor | undefined>(() =>
     (valueOf(this.formats) ?? []).find((f) => f.name === this.repository()?.format),
   );

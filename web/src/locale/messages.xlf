@@ -21070,7 +21070,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-settings.ts:197,200</note>
         <note category="location">src/app/features/settings/auth-settings.html:170,172</note>
-        <note category="location">src/app/features/settings/malware-settings.html:213,215</note>
+        <note category="location">src/app/features/settings/malware-settings.html:219,221</note>
         <note category="location">src/app/features/settings/signature-settings.html:195,197</note>
       </notes>
       <segment>
@@ -22582,7 +22582,7 @@
     </unit>
     <unit id="files.virtual-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:169,171</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:173,175</note>
       </notes>
       <segment>
         <source>A virtual repository stores only what it generates itself, such as an index; the files of its members are on their pages.</source>
@@ -22590,7 +22590,7 @@
     </unit>
     <unit id="files.raw-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:171,174</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:175,178</note>
       </notes>
       <segment>
         <source>The raw files of the repository, as Quader stores them.</source>
@@ -22598,7 +22598,7 @@
     </unit>
     <unit id="files.delete">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:194,195</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:198,199</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -22606,7 +22606,7 @@
     </unit>
     <unit id="repo.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:204,205</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:208,209</note>
         <note category="location">src/app/features/repositories/repository-detail.html:626,627</note>
         <note category="location">src/app/features/repositories/repository-list.html:266,267</note>
       </notes>
@@ -22616,7 +22616,7 @@
     </unit>
     <unit id="repo.item.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:233,235</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:237,239</note>
       </notes>
       <segment>
         <source>Loading the item.</source>
@@ -22624,7 +22624,7 @@
     </unit>
     <unit id="repo.loading.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:240,242</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:244,246</note>
         <note category="location">src/app/features/repositories/repository-detail.html:47,48</note>
       </notes>
       <segment>
@@ -22633,7 +22633,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:203</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:208</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -22641,7 +22641,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:205</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:210</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -22649,7 +22649,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:207</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:212</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -22657,7 +22657,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:322</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:327</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -22665,7 +22665,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:323</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:328</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -22673,7 +22673,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:336</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:341</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -22681,7 +22681,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:435</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:440</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -22689,7 +22689,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:436</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:441</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -22697,7 +22697,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:457</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:462</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -22705,7 +22705,7 @@
     </unit>
     <unit id="files.delete.folder-many">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:539</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:544</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items. They are deleted for good.</source>
@@ -22713,7 +22713,7 @@
     </unit>
     <unit id="files.delete.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:540</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:545</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items. They are deleted for good.</source>
@@ -22721,7 +22721,7 @@
     </unit>
     <unit id="files.delete.file">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:548</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:553</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -22729,7 +22729,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:551</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:556</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -22737,7 +22737,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:553</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:558</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -22745,8 +22745,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:561</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:571</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:566</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:576</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -22754,7 +22754,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:572</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:577</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -37123,8 +37123,8 @@
     <unit id="malware.settings.only-checked">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:28,29</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:219</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:336</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:221</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:337</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded</source>
@@ -37165,7 +37165,7 @@
     <unit id="malware.settings.scanning">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:62</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:222</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:224</note>
       </notes>
       <segment>
         <source>Scanning</source>
@@ -37215,7 +37215,7 @@
     <unit id="malware.rescan.confirm">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:105,108</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:360</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:361</note>
       </notes>
       <segment>
         <source>Scan everything again</source>
@@ -37392,7 +37392,7 @@
     </unit>
     <unit id="malware.settings.only-checked-note">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:220</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:222</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked yet wait for their scan; artifacts that could not be checked are refused until an instance auditor releases them under Security audit › Malware.</source>
@@ -37400,7 +37400,7 @@
     </unit>
     <unit id="malware.settings.backlog-note">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:223</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:225</note>
       </notes>
       <segment>
         <source>Under the switch, an artifact without a verdict waits for its scan when it is downloaded; one that could not be checked is refused.</source>
@@ -37408,7 +37408,7 @@
     </unit>
     <unit id="malware.settings.backlog-uncounted">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:282</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:283</note>
       </notes>
       <segment>
         <source>Quader has not counted yet how many artifacts have no verdict or could not be checked. They will wait or be refused until they are scanned or released.</source>
@@ -37416,7 +37416,7 @@
     </unit>
     <unit id="malware.settings.backlog-question">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:286</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:287</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="unchecked" disp="n"/> artifacts have no verdict yet and <ph id="1" equiv="notCheckable" disp="m"/> could not be checked. They will wait or be refused until they are scanned or released.</source>
@@ -37424,7 +37424,7 @@
     </unit>
     <unit id="malware.settings.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:296</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:297</note>
       </notes>
       <segment>
         <source>Let only checked artifacts be downloaded?</source>
@@ -37432,7 +37432,7 @@
     </unit>
     <unit id="malware.settings.confirm">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:298</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:299</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -37440,7 +37440,7 @@
     </unit>
     <unit id="malware.settings.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:308</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:309</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded now.</source>
@@ -37448,7 +37448,7 @@
     </unit>
     <unit id="malware.settings.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:309</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:310</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked can be downloaded again.</source>
@@ -37456,7 +37456,7 @@
     </unit>
     <unit id="malware.rescan.title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:356</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:357</note>
       </notes>
       <segment>
         <source>Scan every artifact again?</source>
@@ -37464,7 +37464,7 @@
     </unit>
     <unit id="malware.rescan.text">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:358</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:359</note>
       </notes>
       <segment>
         <source>Every verdict is scanned again with the signature database in use, after the work that waits. Each verdict stays in force until its new scan.</source>
@@ -37472,7 +37472,7 @@
     </unit>
     <unit id="malware.rescan.done">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:368</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:369</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> verdicts are marked to be scanned again.</source>
@@ -53697,7 +53697,7 @@
     </unit>
     <unit id="vuln.sources.mirror">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:297,298</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:302,303</note>
       </notes>
       <segment>
         <source>Load the files into the mirror</source>
@@ -53705,7 +53705,7 @@
     </unit>
     <unit id="vuln.sources.mirror-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:301,303</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:306,308</note>
       </notes>
       <segment>
         <source>
@@ -53715,7 +53715,7 @@
     </unit>
     <unit id="vuln.sources.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:359</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:367</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -53723,7 +53723,7 @@
     </unit>
     <unit id="vuln.sources.empty">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:360</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:368</note>
       </notes>
       <segment>
         <source>There is no advisory source yet.</source>
@@ -53731,7 +53731,7 @@
     </unit>
     <unit id="vuln.sources.copy">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:361</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:369</note>
       </notes>
       <segment>
         <source>Copy the commands</source>
@@ -53739,7 +53739,7 @@
     </unit>
     <unit id="vuln.sources.database-fill">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:362</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:370</note>
       </notes>
       <segment>
         <source>Fill the repository of the image database</source>
@@ -53747,7 +53747,7 @@
     </unit>
     <unit id="vuln.sources.database-fill-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:363</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:371</note>
       </notes>
       <segment>
         <source>The image database comes from a local repository of this installation, which makes no request for it. Copy the database into it with oras, from a machine that reaches both the publisher and this installation, or in two steps through a file.</source>
@@ -53755,7 +53755,7 @@
     </unit>
     <unit id="vuln.sources.col-source">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:372</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:380</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -53763,7 +53763,7 @@
     </unit>
     <unit id="vuln.sources.col-mode">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:373</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:381</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -53771,7 +53771,7 @@
     </unit>
     <unit id="vuln.sources.help-mode">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:373</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:381</note>
       </notes>
       <segment>
         <source>online reads the public archive, repository reads a mirror repository, off stops the sync and keeps the data as it was.</source>
@@ -53779,7 +53779,7 @@
     </unit>
     <unit id="vuln.sources.col-state">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:374</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:382</note>
       </notes>
       <segment>
         <source>State</source>
@@ -53787,7 +53787,7 @@
     </unit>
     <unit id="vuln.sources.help-state">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:374</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:382</note>
       </notes>
       <segment>
         <source>Stale means the last successful sync is older than the configured limit.</source>
@@ -53795,7 +53795,7 @@
     </unit>
     <unit id="vuln.sources.col-synced">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:375</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:383</note>
       </notes>
       <segment>
         <source>Last sync</source>
@@ -53803,7 +53803,7 @@
     </unit>
     <unit id="vuln.sources.col-failures">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:377</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:385</note>
       </notes>
       <segment>
         <source>Failures</source>
@@ -53811,7 +53811,7 @@
     </unit>
     <unit id="vuln.sources.help-failures">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:378</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:386</note>
       </notes>
       <segment>
         <source>The count of consecutive failed runs and the error of the last one.</source>
@@ -53819,7 +53819,7 @@
     </unit>
     <unit id="vuln.sources.col-records">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:380</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:388</note>
       </notes>
       <segment>
         <source>Records</source>
@@ -53827,7 +53827,7 @@
     </unit>
     <unit id="vuln.sources.col-rejected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:381</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:389</note>
       </notes>
       <segment>
         <source>Rejected</source>
@@ -53835,7 +53835,7 @@
     </unit>
     <unit id="vuln.sources.help-rejected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:381</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:389</note>
       </notes>
       <segment>
         <source>Records of the last run that were rejected: they failed validation or crossed the size or compression limit of a record. Below it, the count of the last full sync, which an incremental run does not change. A rejected record that was stored before keeps its stored copy.</source>
@@ -53843,7 +53843,7 @@
     </unit>
     <unit id="vuln.sources.col-unevaluable">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:382</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:390</note>
       </notes>
       <segment>
         <source>Unevaluable</source>
@@ -53851,7 +53851,7 @@
     </unit>
     <unit id="vuln.sources.help-unevaluable">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:382</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:390</note>
       </notes>
       <segment>
         <source>Affected ranges Quader cannot compare with a version; a version they name is not flagged by them.</source>
@@ -53859,7 +53859,7 @@
     </unit>
     <unit id="vuln.sources.col-next">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:383</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:391</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -53867,7 +53867,7 @@
     </unit>
     <unit id="vuln.sources.mode-online">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:401</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:409</note>
       </notes>
       <segment>
         <source>Online</source>
@@ -53875,7 +53875,7 @@
     </unit>
     <unit id="vuln.sources.mode-repository">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:403</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:411</note>
       </notes>
       <segment>
         <source>Mirror repository</source>
@@ -53883,7 +53883,7 @@
     </unit>
     <unit id="vuln.sources.mode-off">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:405</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:413</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -53891,7 +53891,7 @@
     </unit>
     <unit id="vuln.sources.error.unknown">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:417</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:425</note>
       </notes>
       <segment>
         <source>The last run failed.</source>
@@ -53899,7 +53899,7 @@
     </unit>
     <unit id="vuln.sources.queued">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:443</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:451</note>
       </notes>
       <segment>
         <source>The run is queued. Reload the page to see its result.</source>
@@ -61880,7 +61880,7 @@
     </unit>
     <unit id="pkg.ver.images">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:287</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:291</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -61888,7 +61888,7 @@
     </unit>
     <unit id="pkg.ver.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:288</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:292</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -61896,7 +61896,7 @@
     </unit>
     <unit id="pkg.ver.filter-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:290</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:294</note>
       </notes>
       <segment>
         <source>Filter tags</source>
@@ -61904,7 +61904,7 @@
     </unit>
     <unit id="pkg.ver.filter">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:290</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:294</note>
       </notes>
       <segment>
         <source>Filter versions</source>
@@ -61912,7 +61912,7 @@
     </unit>
     <unit id="pkg.details">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:292</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:296</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -61920,7 +61920,7 @@
     </unit>
     <unit id="pkg.details-hint-no-repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:294</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:298</note>
       </notes>
       <segment>
         <source>The package&apos;s keywords and when it was first published.</source>
@@ -61928,7 +61928,7 @@
     </unit>
     <unit id="pkg.details-hint">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:296</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:300</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its downloads.</source>
@@ -61936,7 +61936,7 @@
     </unit>
     <unit id="pkg.details-hint-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:297</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:301</note>
       </notes>
       <segment>
         <source>The repositories that hold the package and its keywords.</source>
@@ -61944,7 +61944,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:301</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:305</note>
       </notes>
       <segment>
         <source>No image has a tag that matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -61952,7 +61952,7 @@
     </unit>
     <unit id="pkg.ver.none-matching">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:302</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:306</note>
       </notes>
       <segment>
         <source>No version matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -61960,7 +61960,7 @@
     </unit>
     <unit id="pkg.ver.never-title">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:305</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:309</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1050</note>
       </notes>
       <segment>
