@@ -88,7 +88,7 @@ A local repository writes the documentation at publish from the archive's text a
 
 ## Settings
 
-**Who:** the project's Owner, and holders of `repositories:write-config`; tombstones need manage
+**Who:** the project's Owner, and holders of `repositories:write-config`; tombstones need manage, whose holder finds **Tombstones** on the repository's settings page also without reading its configuration
 
 A remote starts at **Ansible Galaxy** (`https://galaxy.ansible.com/api/`, further hosts `github.com` and `codeload.github.com` for role archives), with a metadata period of 600 seconds and a remembered "not found" of 300. It always verifies each collection archive against the SHA-256 the upstream announces, so checksum policies that skip it are refused. Signatures pass through unchanged; Quader signs none.
 

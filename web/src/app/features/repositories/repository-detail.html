@@ -41,6 +41,47 @@
   }
 </ng-template>
 
+<!-- The panels whose acts need `manage` on the repository (R-UI-087): in the settings, and for a holder of `manage` who may not read
+     the configuration in the consumer view, by the same permission check. -->
+<ng-template #debPanels>
+  <quader-disclosure
+    i18n-heading="@@repo.tab.deb-keys"
+    heading="Signing keys"
+    i18n-hint="@@repo.settings.deb-keys-hint"
+    hint="The keys that sign the repository's indexes."
+    (expandedChange)="open('deb-keys', $event)"
+  >
+    @if (isOpened('deb-keys')) {
+      <quader-deb-signing-keys [key]="ref()" [canManage]="canManage()" />
+    }
+  </quader-disclosure>
+  <quader-disclosure
+    i18n-heading="@@repo.settings.deb-index"
+    heading="Indexes"
+    i18n-hint="@@repo.settings.deb-index-hint"
+    hint="The state of each suite's indexes, and a rebuild."
+    (expandedChange)="open('deb-index', $event)"
+  >
+    @if (isOpened('deb-index')) {
+      <quader-deb-index-state [key]="ref()" [canManage]="canManage()" />
+    }
+  </quader-disclosure>
+</ng-template>
+
+<ng-template #tombstonesPanel>
+  <quader-disclosure
+    i18n-heading="@@repo.tab.ansible-tombstones"
+    heading="Tombstones"
+    i18n-hint="@@repo.settings.tombstones-hint"
+    hint="Deleted collection versions whose names stay taken."
+    (expandedChange)="open('ansible-tombstones', $event)"
+  >
+    @if (isOpened('ansible-tombstones')) {
+      <quader-ansible-tombstones [key]="ref()" [canManage]="canManage()" />
+    }
+  </quader-disclosure>
+</ng-template>
+
 @if (loadFailure(); as f) {
   <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
 } @else if (loaded.isLoading() && !stored() && !consumer()) {
@@ -59,6 +100,16 @@
       <dt i18n="@@repo.field.description">Description</dt>
       <dd [attr.translate]="worded() ? null : 'no'">{{ descriptionOf(c.description) || '–' }}</dd>
     </dl>
+    @if (consumerPanels()) {
+      <div class="details consumer-panels">
+        @if (debSection()) {
+          <ng-container *ngTemplateOutlet="debPanels" />
+        }
+        @if (ansibleTombstonesSection()) {
+          <ng-container *ngTemplateOutlet="tombstonesPanel" />
+        }
+      </div>
+    }
   </div>
 } @else if (stored(); as repo) {
   @if (form(); as current) {
@@ -447,28 +498,7 @@
         </quader-disclosure>
 
         @if (debSection()) {
-          <quader-disclosure
-            i18n-heading="@@repo.tab.deb-keys"
-            heading="Signing keys"
-            i18n-hint="@@repo.settings.deb-keys-hint"
-            hint="The keys that sign the repository's indexes."
-            (expandedChange)="open('deb-keys', $event)"
-          >
-            @if (isOpened('deb-keys')) {
-              <quader-deb-signing-keys [key]="ref()" [canManage]="canManageDeb()" />
-            }
-          </quader-disclosure>
-          <quader-disclosure
-            i18n-heading="@@repo.settings.deb-index"
-            heading="Indexes"
-            i18n-hint="@@repo.settings.deb-index-hint"
-            hint="The state of each suite's indexes, and a rebuild."
-            (expandedChange)="open('deb-index', $event)"
-          >
-            @if (isOpened('deb-index')) {
-              <quader-deb-index-state [key]="ref()" [canManage]="canManageDeb()" />
-            }
-          </quader-disclosure>
+          <ng-container *ngTemplateOutlet="debPanels" />
         }
 
         @if (ansibleImportsSection()) {
@@ -485,17 +515,7 @@
           </quader-disclosure>
         }
         @if (ansibleTombstonesSection()) {
-          <quader-disclosure
-            i18n-heading="@@repo.tab.ansible-tombstones"
-            heading="Tombstones"
-            i18n-hint="@@repo.settings.tombstones-hint"
-            hint="Deleted collection versions whose names stay taken."
-            (expandedChange)="open('ansible-tombstones', $event)"
-          >
-            @if (isOpened('ansible-tombstones')) {
-              <quader-ansible-tombstones [key]="ref()" [canManage]="canChange()" />
-            }
-          </quader-disclosure>
+          <ng-container *ngTemplateOutlet="tombstonesPanel" />
         }
 
         @if (serviceAccountsSection()) {

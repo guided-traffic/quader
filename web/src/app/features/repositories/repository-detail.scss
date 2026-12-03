@@ -134,3 +134,9 @@
   gap: var(--quader-space-2);
   margin-block-start: var(--quader-space-3);
 }
+
+// The panels a holder of `manage` finds under the facts of the consumer view (R-UI-087): set off from the facts as the settings' closed
+// sections are from the open ones.
+.consumer-panels {
+  margin-block-start: var(--quader-space-6);
+}

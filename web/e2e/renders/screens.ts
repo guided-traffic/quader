@@ -99,6 +99,7 @@ import { downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
+import { managePanels } from './manage-panels';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
@@ -4517,6 +4518,10 @@ export const screens: readonly Screen[] = [
   // The member list of a virtual Debian repository with each remote member's merged release date (R-DEB-030, H-727): a fresh member, one
   // frozen two weeks back, a local member without a date.
   { id: 'repository-settings-deb-virtual', path: `${O}/repositories/apt/settings`, kinds: admins, walk: debMemberDates, de: true },
+  // The consumer view of a holder of manage who may not read the configuration (R-UI-087): the keys and indexes of a local Debian repository
+  // and the tombstones of a local Ansible one under its facts, closed and open; the permission check answered in the browser (manage-panels.ts).
+  { id: 'repository-consumer-deb-manage', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/${longDebKey}`), de: true },
+  { id: 'repository-consumer-ansible-manage', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`), de: true },
   { id: 'admin-dashboard', path: '/ui/admin/dashboard', kinds: admins, walk: dashboardStorage, de: true },
   // The top bar's Downloads (R-UI-210 to R-UI-212), answered in the browser (upstream-downloads.ts): the button with nothing running,
   // with 3 and with 140 in the main and in the admin area; the panel with five running and 100 finished, the filter set, everything

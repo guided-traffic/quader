@@ -381,6 +381,36 @@ describe('Repository edit form', () => {
       expect(text(manager.root)).toContain('Rebuild all indexes');
     });
 
+    it('R-UI-087 R-DEB-015 a holder of manage who may not read the configuration finds the keys and the indexes under the consumer view; a reader finds none', async () => {
+      const consumerOf = (manage: boolean) =>
+        renderScreen(RepositoryDetail, {
+          inputs: { project: 'web', key: 'deb-local' },
+          // A plain user: no capability and no system role, so the permission check alone decides.
+          capabilities: [],
+          setup: (get) => {
+            const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+            withDeb('local')(fake);
+            fake.consumerOnly = true;
+            (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage' || (manage && c.repository === 'web/deb-local');
+          },
+        });
+      const manager = await consumerOf(true);
+      expect(text(manager.root)).toContain('You may use this repository but not read or change its configuration.');
+      expect(tabNames(manager)).toEqual(['Signing keys', 'Indexes']);
+      expect(manager.root.querySelector('textarea, form')).toBeNull();
+      await openTab(manager, 'Signing keys');
+      expect(text(manager.root)).toContain('3F2A 0000');
+      expect(text(manager.root)).toContain('Generate a next key');
+      await openTab(manager, 'Index');
+      expect(text(manager.root)).toContain('Rebuild all indexes');
+      await expectAccessible(manager.root);
+
+      const reader = await consumerOf(false);
+      expect(text(reader.root)).toContain('You may use this repository but not read or change its configuration.');
+      expect(tabNames(reader)).toEqual([]);
+      expect((reader.get(DebApi) as FakeDebApi).calls).toEqual([]);
+    });
+
     it('R-DEB-020 a remote repository has no signing keys and no index state of its own and shows the fingerprints of its upstream keys read-only', async () => {
       const r = await openDeb('remote', {
         upstreamKeys: 'BLOCK',
@@ -468,11 +498,45 @@ describe('Repository edit form', () => {
       expect(r.root.querySelector<HTMLInputElement>('#f-ansible-clientId')?.value).toBe('cloud-services');
     });
 
-    it('R-ANS-012 someone who cannot write the configuration sees the tombstones without the clearing', async () => {
-      const r = await openAnsible('local', undefined, ['repositories:read-config']);
+    it('R-ANS-012 someone who cannot write the configuration sees the tombstones without the clearing, unless a policy grants manage', async () => {
+      const r = await renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'ansible-local' },
+        capabilities: ['repositories:read-config'],
+        setup: (get) => {
+          withAnsible('local')(get(RepositoriesApi) as FakeRepositoriesApi);
+          (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage';
+        },
+      });
       await openTab(r, 'Tombstones');
       expect(text(r.root)).toContain('acme.tools');
-      expect([...r.root.querySelectorAll('button')].map((b) => text(b))).not.toContain('Clear');
+      expect([...r.root.querySelectorAll('button')].map((b) => text(b))).not.toContain('Clear acme.tools 1.0.0');
+      const manager = await openAnsible('local', undefined, ['repositories:read-config']);
+      await openTab(manager, 'Tombstones');
+      expect(manager.root.querySelector('[data-testid="ansible-tombstone-clear"]')).not.toBeNull();
+    });
+
+    it('R-UI-087 R-ANS-012 a holder of manage who may not read the configuration finds the tombstones under the consumer view; a reader does not', async () => {
+      const consumerOf = (manage: boolean) =>
+        renderScreen(RepositoryDetail, {
+          inputs: { project: 'web', key: 'ansible-local' },
+          // A plain user: no capability and no system role, so the permission check alone decides.
+          capabilities: [],
+          setup: (get) => {
+            const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+            withAnsible('local')(fake);
+            fake.consumerOnly = true;
+            (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage' || manage;
+          },
+        });
+      const manager = await consumerOf(true);
+      expect(tabNames(manager)).toEqual(['Tombstones']);
+      await openTab(manager, 'Tombstones');
+      expect(text(manager.root)).toContain('acme.tools');
+      expect(manager.root.querySelector('[data-testid="ansible-tombstone-clear"]')).not.toBeNull();
+      await expectAccessible(manager.root);
+      const reader = await consumerOf(false);
+      expect(tabNames(reader)).toEqual([]);
+      expect((reader.get(AnsibleApi) as FakeAnsibleApi).calls).toEqual([]);
     });
   });
 });

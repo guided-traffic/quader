@@ -131,12 +131,3 @@ field to be saved (the field is `autocomplete="off"`, which not every manager ho
 real for an operator whose browser or machine is not trusted with the signing identity of an archive. The API accepts the same
 request from `curl` with the key read from a file, which keeps it out of a browser; the import is for an archive whose clients already
 trust a key, so it is rare.
-
-### H-766 · A holder of `manage` who may not read the repository's configuration has no key or index panel
-
-The API enforces `manage` on the repository for every key change and for the rebuild, and the key and index panels offer them to whoever
-may save the settings or holds `manage` (a permission check of the page). The panels stand on the settings page, which only a holder of
-`repositories:read-config` or an Owner of the project sees; a principal whose policy grants `manage` alone sees the consumer view and
-has to use the API for a promotion or a rebuild. Not a bypass; a gap in what the screen offers. Live for projects whose policies grant
-`manage` to principals without `repositories:read-config`.
-

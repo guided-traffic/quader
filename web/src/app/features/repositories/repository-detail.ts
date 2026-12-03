@@ -323,34 +323,47 @@ export class RepositoryDetail implements HasUnsavedChanges {
     },
   });
   protected readonly mirrorDefaults = computed(() => valueOf(this.mirrorDefaultsResource) ?? null);
-  /** The signing keys and the indexes: a local or virtual Debian repository (R-DEB-014, R-DEB-015). */
+  /**
+   * The signing keys and the indexes: a local or virtual Debian repository (R-DEB-014, R-DEB-015), in the settings or, for a holder of
+   * `manage`, the consumer view (`consumerPanels`).
+   */
   protected readonly debSection = computed(() => {
-    const repo = this.stored();
+    const repo = this.stored() ?? this.consumer();
     return repo?.format === 'deb' && repo.class !== 'remote';
   });
-  /**
-   * Whether the caller holds `manage` on the repository, which the server asks of a key change and an index rebuild (R-DEB-018,
-   * deb-signing.md): a permission policy can grant it to someone who may not edit the repository's settings. Asked only for a Debian
-   * repository whose panels are shown.
-   */
-  private readonly manageRight = resource({
-    params: () => (this.debSection() ? this.ref() : undefined),
-    loader: async ({ params }) => (await this.session.check([{ repository: params, action: 'manage' }]))[0] || this.session.hasRole('admin'),
-  });
-  /** The key and index panels offer their changes to whoever may save the settings or holds `manage`, while it is not being deleted. */
-  protected readonly canManageDeb = computed(
-    () => (this.canWrite() || valueOf(this.manageRight) === true) && this.stored()?.lifecycle !== 'deleting',
-  );
   /** The import tasks: a local or virtual Ansible Galaxy repository (R-ANS-009, R-ANS-026). */
   protected readonly ansibleImportsSection = computed(() => {
     const repo = this.stored();
     return repo?.format === 'ansible' && repo.class !== 'remote';
   });
-  /** The tombstones: a local Ansible Galaxy repository (R-ANS-012, R-ANS-026). */
+  /** The tombstones: a local Ansible Galaxy repository (R-ANS-012, R-ANS-026), in the settings or the consumer view as the keys. */
   protected readonly ansibleTombstonesSection = computed(() => {
-    const repo = this.stored();
+    const repo = this.stored() ?? this.consumer();
     return repo?.format === 'ansible' && repo.class === 'local';
   });
+  /**
+   * Whether the caller holds `manage` on the repository, which the server asks of a key change, an index rebuild (R-DEB-018,
+   * deb-signing.md) and a tombstone's list and clearing (R-ANS-012): a permission policy can grant it to someone who may not edit the
+   * repository's settings, or not even read them. Asked only for a repository with such a panel.
+   */
+  private readonly manageRight = resource({
+    params: () => (this.debSection() || this.ansibleTombstonesSection() ? this.ref() : undefined),
+    loader: async ({ params }) => (await this.session.check([{ repository: params, action: 'manage' }]))[0] || this.session.hasRole('admin'),
+  });
+  /**
+   * The panels whose acts need `manage` (Signing keys, Indexes, Tombstones) offer them to whoever may save the settings or holds
+   * `manage`, while the repository is not being deleted. The server decides every call.
+   */
+  protected readonly canManage = computed(
+    () => (this.canWrite() || valueOf(this.manageRight) === true) && this.stored()?.lifecycle !== 'deleting',
+  );
+  /**
+   * What the API lets a person do, the screen offers: a holder of `manage` who may not read the configuration finds those panels under
+   * the facts of the consumer view (R-UI-087), by the same permission check; a reader finds none.
+   */
+  protected readonly consumerPanels = computed(
+    () => this.consumer() !== null && valueOf(this.manageRight) === true && (this.debSection() || this.ansibleTombstonesSection()),
+  );
   /**
    * The repository's service accounts (R-UI-181, R-AUTH-046): for a holder of `identities:read` and an Owner of the project, on an
    * active repository.

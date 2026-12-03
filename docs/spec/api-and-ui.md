@@ -7502,8 +7502,18 @@ The settings page follows the style guide's settings pages: one column of at mos
 - The section Mirror shows an unset member of `remote.mirror` with the default of `getRepositoryDefaults` (R-REPO-063) for the
   repository's project and format, and a save leaves a member equal to it unwritten; the client keeps no copy of these defaults.
   A caller the server refuses them to sees the stored members only.
-- A caller who may not change the repository sees the fields read-only and no save; the reduced view of a caller without
-  `repositories:read-config` is unchanged.
+- A caller who may not change the repository sees the fields read-only and no save. A caller without `repositories:read-config` sees
+  the reduced view of R-REPO-010; where a permission policy grants it `manage` on the repository (a permission check of the page),
+  **Signing keys** and **Indexes** (Debian local and virtual) and **Tombstones** (Ansible local) stand under its facts with their acts,
+  since the API lets that caller do them (*added on 2026-12-03*; H-766 of [deb-signing.md](../security/deb-signing.md) closed). The
+  acts of those panels are offered to whoever may save the settings or holds `manage`, in either view.
+
+  | Panel in the settings | The API's right for its acts | Consumer view |
+  |---|---|---|
+  | Signing keys, Indexes | `manage` (keys, rebuild); `read` (lists) | With `manage` |
+  | Tombstones | `manage` (list and clear) | With `manage` |
+  | Mirror status, **Run a pass now** | `manage` or `repositories:write-config` (run); read-config, `manage` or Owner (status) | Not shown: the panel stands in the section Mirror, whose mode the reduced view does not carry, and **Run a pass now** is offered with **Pause** to an editor of the settings only |
+  | Import tasks | `read` | Not shown |
 - A repository of the project `upstream` shows what R-UI-190 says: the product's members read-only, the state, the level, the
   address and the account with a link to its page in the admin area, and the narrowing settings editable.
 
