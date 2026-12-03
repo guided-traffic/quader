@@ -157,6 +157,17 @@ type Subject struct {
 	// Link is the one file the link subject reads (Kind link, R-AUTHZ-044): nil for a link that opens nothing, which reads nothing. Set
 	// by edge.SubjectOf only; nil for every other subject.
 	Link *LinkTarget
+	// Narrowed is what the principal lost between the request's authentication and the commit-time re-check of its write, which
+	// renews the groups and the external status ([Subject.Renewed], identity-and-authentication.md Q-AUTH-612): a refusal that only
+	// this loss causes names it. Nil for every subject that was not renewed or lost nothing.
+	Narrowed *Narrowing
+}
+
+// Narrowing is what the principal of a request lost while its write's body arrived: the groups it is no longer a member of, and
+// whether it became external (R-AUTH-044).
+type Narrowing struct {
+	Left     []principal.GroupRef
+	External bool
 }
 
 // LinkTarget is the file a link opens (storage.md R-STOR-112): the repository and the item's path.
@@ -235,6 +246,10 @@ type Decision struct {
 	// Sources names what allowed the request on Allow: policy names, "role:admin"
 	// for content:bypass (R-AUTHZ-029).
 	Sources []string
+	// narrowed is the loss of a renewed subject that alone refused the decision ([Subject.Narrowed]), with the principal's name:
+	// the 403 names it. Nil for every other decision.
+	narrowed *Narrowing
+	who      string
 }
 
 // Decider is the decision point as a request uses it (R-AUTHZ-015

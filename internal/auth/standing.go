@@ -102,20 +102,38 @@ func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.S
 // auth.revocation_bound), the token or the session by its ID from PostgreSQL. A revoked token is 401 invalid_token, an ended session
 // 401 session_expired, a principal disabled or deleted 401 principal_disabled; a token that expired or a session that timed out while
 // the body arrived does not refuse, as for a job. A subject without a token or a session (the anonymous caller, a client certificate,
-// a system subject) has no credential to ask again and passes; none of them holds a session or a token a person can withdraw.
-func (s *JobStanding) Reauthenticate(ctx context.Context, sub authz.Subject) error {
+// a system subject) has no credential to ask again and passes unchanged; none of them holds a session or a token a person can
+// withdraw, nor a group.
+//
+// The subject returned holds the principal's groups and external status as the same cache entry holds them now ([authz.Subject.Renewed]):
+// the reads the authentication stage makes for a new request (Stage.groups, Stage.external), so a member removed from a group while
+// the body arrived is decided without it, within auth.revocation_bound. A CI token's principal is its mapping, which is no group's
+// member: its groups stay empty, as the stage's, and its bundle's groups are decided on the new index.
+func (s *JobStanding) Reauthenticate(ctx context.Context, sub authz.Subject) (authz.Subject, error) {
 	if sub.Anonymous || (sub.TokenID == "" && sub.SessionID == "") {
-		return nil
+		return sub, nil
 	}
-	if _, err := s.principal(ctx, sub.ID, sub.Kind, writeVoice); err != nil {
-		return err
+	p, err := s.principal(ctx, sub.ID, sub.Kind, writeVoice)
+	if err != nil {
+		return sub, err
 	}
 	j := authz.JobSubjectOf(sub)
 	if j.TokenID != "" {
-		_, _, err := s.token(ctx, j, writeVoice)
-		return err
+		_, _, err = s.token(ctx, j, writeVoice)
+	} else {
+		err = s.session(ctx, j, writeVoice)
 	}
-	return s.session(ctx, j, writeVoice)
+	if err != nil {
+		return sub, err
+	}
+	groups, err := s.principals.Groups(ctx, sub.ID)
+	switch {
+	case errors.Is(err, principal.ErrNotFound): // deleted between the two reads
+		return sub, writeVoice.withdrawn(errs.CodePrincipalDisabled, "The principal that "+writeVoice.did+" no longer exists")
+	case err != nil:
+		return sub, unavailable(err)
+	}
+	return sub.Renewed(groups, p.External), nil
 }
 
 // principal reads the principal of id: active and of kind, or the refusal in v's words.

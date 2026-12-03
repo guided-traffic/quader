@@ -196,8 +196,9 @@ no rule of its own for path patterns: `CatalogEntry` derives the test the writer
 `Classify` and `PackageDocumentPath` ([inpackage.go](../../internal/formats/inpackage.go)). In the kit, `formattest.Resolver` answers `ReadScope` from the host's `Allow`; a test's own resolver
 embeds it. An allowed write decision is remembered with the request and recorded in the transaction of the write
 (`Ingest().Commit` and `Host.Write`), where the generic layer records its own (R-AUTHZ-029). Before that transaction opens, the host
-authenticates the request's credential again (`Options.Credentials`, Q-AUTH-612) and decides every remembered write again on a new index
-(`Host.recheck`, the commit-time re-check of R-AUTHZ-015, Q-ARCH-225): a token revoked, a session ended or a grant removed while a body
+authenticates the request's credential again (`Options.Credentials`, Q-AUTH-612), takes the subject with the groups the principal holds
+now as the request's, and decides every remembered write again on a new index
+(`Host.recheck`, the commit-time re-check of R-AUTHZ-015, Q-ARCH-225): a token revoked, a session ended, a group left or a grant removed while a body
 was arriving refuses the write, the new decisions are the ones recorded, and the request decides on the new index from then on, so
 `Claim` and `AutoClaim` in the transaction see it too.
 

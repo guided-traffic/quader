@@ -2357,7 +2357,8 @@ withdrawing end of the session or a disable removes nothing ([storage.md](storag
 It holds for a request whose body is still arriving, too: a write of `/files/`, of the screen's content route or of a format
 authenticates its credential again after the body and before it is decided again and commits ([authorization.md](authorization.md)
 R-AUTHZ-015), with the same reads as the job. A token revoked is 401 `invalid_token`, a session ended 401 `session_expired`, a
-principal disabled or deleted 401 `principal_disabled`; nothing is committed. A token that expired or a session that timed out
+principal disabled or deleted 401 `principal_disabled`; a group left is decided on, and a refusal it causes is 403 naming it;
+nothing is committed. A token that expired or a session that timed out
 meanwhile does not refuse: no one withdrew it, and the request was accepted while it lived (Q-AUTH-612).
 
 **Retention.** The `token-cleanup` task (R-AUTH-043) deletes token rows `retention_after_end`
@@ -6963,15 +6964,31 @@ host take it beside their decider (`rawfiles.Options.Credentials`, `formathost.O
 for every host that serves requests). A revoked token is 401 `invalid_token`, an ended session 401 `session_expired`, a disabled or
 deleted principal 401 `principal_disabled`, each with a challenge; nothing is committed, the spool goes as an aborted upload's does.
 An expiry does not refuse, as for the delete job (Q-AUTHZ-261). A subject without a token or a session (anonymous, a certificate, a
-system subject) has nothing to read again. The groups are not read again here: the delete job reads them for every batch, a write
-decides on the groups its request began with.
+system subject) has nothing to read again.
+
+*Amended on 2026-12-03 (under the same D5 rule):* the re-check also reads the principal's groups and its external status again,
+through the principal cache as its status (one entry holds all three), and the write is decided on them: a member removed from the granting
+group while the body arrived no longer commits (it did, because the write was decided on the groups the request began with). The
+reader is the stage's own (`principal.Store.Groups`, the same store), so the groups are the ones a new request would get, within
+`auth.revocation_bound`. A CI token's principal is its mapping, which is no group's member (`memberRef` admits users and service
+accounts): its groups stay empty, as the stage's, and its group grants come from its frozen bundle, decided on the new index. The
+subject keeps what was lost (`authz.Subject.Narrowed`); a refusal that the groups and status the request began with would have
+allowed is 403 `forbidden` whose sentence names it ("… is no longer a member of the group writers …"), also for a read that would
+be 404: the request knew the repository when it began. No new setting.
+
+| Changed while the body arrived | Answer |
+|---|---|
+| Member removed from the only granting group | 403 `forbidden`, the sentence names the group |
+| Member removed from one of two granting groups | the write commits |
+| User marked external | decided as external (R-AUTHZ-030); a refusal the mark alone causes says so |
 
 **Applied in the spec:** R-AUTH-023 (revocation latency), [authorization.md](authorization.md) R-AUTHZ-015. Code:
 [standing.go](../../internal/auth/standing.go) (`Reauthenticate`), [jobsubject.go](../../internal/authz/jobsubject.go)
-(`Reauthenticator`), `caller` in [handler.go](../../internal/api/rawfiles/handler.go), `recheck` in
-[state.go](../../internal/formathost/state.go). Tests: `TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived`,
-`TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits` (unit), `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits` (integration
-area `transfer`).
+(`Reauthenticator`, `Subject.Renewed`), `DecideOn` in [decide.go](../../internal/authz/decide.go), `caller` in
+[handler.go](../../internal/api/rawfiles/handler.go), `recheck` in [state.go](../../internal/formathost/state.go). Tests:
+`TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived`, `TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits`,
+`TestR_AUTHZ_015_ARefusalOfANarrowedSubjectNamesWhatItLost` (unit), `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits`
+(integration area `transfer`).
 
 ## What this does not cover
 

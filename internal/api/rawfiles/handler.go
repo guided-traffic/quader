@@ -269,15 +269,17 @@ func (h *Handler) caller(r *http.Request, key qname.Repo) (files.Caller, error) 
 		Access: acc, Subject: acc.Subject,
 		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx),
 		Received: httpserver.InfoFrom(ctx).Received, BaseURL: strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/"),
-		// A write that waited for its body authenticates its credential again and decides again on a new index (R-AUTHZ-015,
-		// Q-AUTH-612).
+		// A write that waited for its body authenticates its credential again and decides again on a new index, for the subject
+		// with the groups its principal holds now (R-AUTHZ-015, Q-AUTH-612).
 		Recheck: func(ctx context.Context, key qname.Repo) (files.Access, error) {
+			sub := acc.Subject
 			if h.creds != nil {
-				if err := h.creds.Reauthenticate(ctx, acc.Subject); err != nil {
+				var err error
+				if sub, err = h.creds.Reauthenticate(ctx, sub); err != nil {
 					return nil, err
 				}
 			}
-			fresh, err := edge.Begin(ctx, acc.D, acc.Subject, key)
+			fresh, err := edge.Begin(ctx, acc.D, sub, key)
 			if err != nil {
 				return nil, err
 			}

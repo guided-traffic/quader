@@ -159,7 +159,8 @@ func TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived(t *
 	stands := func(context.Context, string) (string, error) { return id, nil }
 	ended := func(context.Context, string) (string, error) { return "", session.ErrWithdrawn }
 	ask := func(p standingPrincipals, tok standingTokens, ses SessionStanding, sub authz.Subject) error {
-		return NewJobStanding(p, tok, ses).Reauthenticate(ctx, sub)
+		_, err := NewJobStanding(p, tok, ses).Reauthenticate(ctx, sub)
+		return err
 	}
 	refused := func(t *testing.T, err error, code, detail string) {
 		t.Helper()
@@ -202,6 +203,32 @@ func TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived(t *
 		err := ask(standingPrincipals{p: active}, standingTokens{err: errors.New("connection refused")}, stands, byToken)
 		if errs.KindOf(err) != errs.Unavailable {
 			t.Fatalf("token row unreadable: %v", err)
+		}
+	})
+	// R-AUTHZ-002: the write is decided on the groups and the external status of now, read with the credential.
+	t.Run("R-AUTHZ-002 the subject returned holds the groups and the external status of now and keeps what was lost", func(t *testing.T) {
+		writers, keepers := principal.GroupRef{ID: "g-w", Name: "writers"}, principal.GroupRef{ID: "g-k", Name: "keepers"}
+		began := byToken
+		began.Groups = []principal.GroupRef{writers, keepers}
+		now := active
+		now.External = true
+		got, err := NewJobStanding(standingPrincipals{p: now, groups: []principal.GroupRef{keepers}},
+			standingTokens{info: token.Info{Owner: active}}, stands).Reauthenticate(ctx, began)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Groups) != 1 || got.Groups[0] != keepers || !got.External {
+			t.Fatalf("groups %v, external %v: want keepers and external", got.Groups, got.External)
+		}
+		if n := got.Narrowed; n == nil || len(n.Left) != 1 || n.Left[0] != writers || !n.External {
+			t.Fatalf("narrowed = %+v, want writers left and external gained", n)
+		}
+	})
+	t.Run("R-AUTHZ-002 a subject without a credential passes unchanged, with the groups it was authenticated with", func(t *testing.T) {
+		cert := authz.Subject{Kind: principal.KindCertificate, CertSerial: "0a", Groups: []principal.GroupRef{{ID: "g", Name: "g"}}}
+		got, err := NewJobStanding(standingPrincipals{err: errors.New("never asked")}, standingTokens{}, ended).Reauthenticate(ctx, cert)
+		if err != nil || len(got.Groups) != 1 || got.Narrowed != nil {
+			t.Fatalf("%+v, %v", got, err)
 		}
 	})
 }

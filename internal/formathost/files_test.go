@@ -2,9 +2,11 @@ package formathost
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
@@ -139,6 +141,8 @@ type recheckDecider struct {
 	first, fresh *authz.Index
 	asked        []*authz.Index
 	revoke       bool
+	// grants, when set, are the groups whose members are allowed; every other subject is refused.
+	grants []string
 }
 
 func (d *recheckDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {
@@ -146,11 +150,15 @@ func (d *recheckDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*
 	return d.fresh, nil
 }
 
-func (d *recheckDecider) DecideOn(_ context.Context, idx *authz.Index, _ authz.Subject, c authz.Coordinate) authz.Decision {
+func (d *recheckDecider) DecideOn(_ context.Context, idx *authz.Index, sub authz.Subject, c authz.Coordinate) authz.Decision {
 	d.got = c
 	d.asked = append(d.asked, idx)
+	refused := authz.Decision{Outcome: authz.DenyVisible, Reason: authz.ReasonNoGrant, Missing: authz.Deploy}
 	if d.revoke && idx != d.first {
-		return authz.Decision{Outcome: authz.DenyVisible, Reason: authz.ReasonNoGrant, Missing: authz.Deploy}
+		return refused
+	}
+	if d.grants != nil && !slices.ContainsFunc(sub.Groups, func(g principal.GroupRef) bool { return slices.Contains(d.grants, g.Name) }) {
+		return refused
 	}
 	return authz.Decision{Outcome: authz.Allow}
 }
@@ -244,6 +252,35 @@ func TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits(t *testing.T) {
 			}
 		})
 	}
+	// R-AUTHZ-002: the write is decided on the groups the credential's read returns, and the request keeps them.
+	writers, keepers := principal.GroupRef{ID: "g-w", Name: "writers"}, principal.GroupRef{ID: "g-k", Name: "keepers"}
+	member := func(groups ...principal.GroupRef) (*Host, *recheckDecider, *formats.Request) {
+		h, d, rq := start(false)
+		d.grants = []string{"writers", "keepers"}
+		h.o.Credentials = leftWriters{}
+		rq.Subject = authz.Subject{Name: "member", ID: "p1", TokenID: "tok-1", Groups: groups}
+		return h, d, rq
+	}
+	t.Run("R-AUTHZ-015 a member removed from the granting group while the body arrived is refused before the transaction", func(t *testing.T) {
+		h, d, rq := member(writers)
+		ran := false
+		err := h.Write(ctx, rq, func(formats.Tx, formats.PackageWriter) error { ran = true; return nil })
+		if errs.KindOf(err) != errs.Forbidden || ran {
+			t.Fatalf("err = %v, the transaction ran: %v", err, ran)
+		}
+		if d.fresh == nil || len(rq.Subject.Groups) != 0 || rq.Subject.Narrowed == nil {
+			t.Fatalf("the write was not decided on the groups of now: %+v", rq.Subject)
+		}
+	})
+	t.Run("R-AUTHZ-015 a member whose remaining group still grants goes on, on the groups of now", func(t *testing.T) {
+		h, d, rq := member(writers, keepers)
+		if err := h.recheck(ctx, rq); err != nil {
+			t.Fatal(err)
+		}
+		if rq.Index != d.fresh || len(rq.Subject.Groups) != 1 || rq.Subject.Groups[0] != keepers {
+			t.Fatalf("the request decides on %+v", rq.Subject.Groups)
+		}
+	})
 }
 
 // withdrawnCredential answers the re-authentication of a write: the credential of sub was withdrawn, every other stands.
@@ -253,12 +290,25 @@ type withdrawnCredential struct {
 	asked []authz.Subject
 }
 
-func (w *withdrawnCredential) Reauthenticate(_ context.Context, s authz.Subject) error {
+func (w *withdrawnCredential) Reauthenticate(_ context.Context, s authz.Subject) (authz.Subject, error) {
 	w.asked = append(w.asked, s)
 	if s.TokenID == w.sub.TokenID && s.SessionID == w.sub.SessionID {
-		return errs.E(errs.Unauthenticated, w.code, "The credential that sent this write was withdrawn; nothing of it was stored.")
+		return s, errs.E(errs.Unauthenticated, w.code, "The credential that sent this write was withdrawn; nothing of it was stored.")
 	}
-	return nil
+	return s, nil
+}
+
+// leftWriters answers the re-authentication of a write whose principal was removed from the group writers while the body arrived.
+type leftWriters struct{}
+
+func (leftWriters) Reauthenticate(_ context.Context, s authz.Subject) (authz.Subject, error) {
+	var now []principal.GroupRef
+	for _, g := range s.Groups {
+		if g.Name != "writers" {
+			now = append(now, g)
+		}
+	}
+	return s.Renewed(now, s.External), nil
 }
 
 // Signatures declares none: a format of this test (signatures.md R-SIG-022).

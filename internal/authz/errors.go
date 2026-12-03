@@ -3,6 +3,7 @@ package authz
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -114,6 +115,9 @@ func (d Decision) Err() error {
 		}
 		return NotFound()
 	case DenyVisible:
+		if d.narrowed != nil {
+			return errs.E(errs.Forbidden, errs.CodeForbidden, d.narrowedText())
+		}
 		switch d.Reason {
 		case ReasonEndpointReadOnly:
 			return errs.E(errs.Forbidden, codeEndpointReadOnly, "This endpoint is read-only.")
@@ -136,6 +140,31 @@ func (d Decision) forbiddenText() string {
 		return fmt.Sprintf("The action %s is not permitted.", d.Missing)
 	}
 	return "The operation is not permitted."
+}
+
+// narrowedText is the 403 of a decision that the loss of a renewed subject alone refused (Q-AUTH-612): the action refused, then what
+// the principal lost since its request began. The groups named are the principal's own former ones.
+func (d Decision) narrowedText() string {
+	who := d.who
+	if who == "" {
+		who = "the principal"
+	}
+	var lost []string
+	if n := len(d.narrowed.Left); n > 0 {
+		names := make([]string, n)
+		for i, g := range d.narrowed.Left {
+			names[i] = g.Name
+		}
+		of := "the group " + names[0]
+		if n > 1 {
+			of = "the groups " + strings.Join(names[:n-1], ", ") + " and " + names[n-1]
+		}
+		lost = append(lost, "is no longer a member of "+of)
+	}
+	if d.narrowed.External {
+		lost = append(lost, "is now an external user")
+	}
+	return fmt.Sprintf("%s Since the request began, %s %s; nothing of the write was stored.", d.forbiddenText(), who, strings.Join(lost, " and "))
 }
 
 // ownedText names the coordinate the caller sent and never an owner: who owns a

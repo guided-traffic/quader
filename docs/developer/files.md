@@ -27,7 +27,7 @@ quotas are P1.
 - **One index per request.** The entry point begins the request's index once (`edge.Resolve`: `rawfiles`, and the shared step of
   the items operations) and hands the service an `edge.Access` in `Caller.Access`; the service never begins one. The one
   exception is deliberate: a deploy authenticates its credential again and decides again after its body arrived on a new holder
-  (`Caller.Recheck`, Q-ARCH-208, Q-AUTH-612), because that re-check must see a grant removed, a token revoked or a session ended
+  (`Caller.Recheck`, Q-ARCH-208, Q-AUTH-612), because that re-check must see a grant removed, a group left, a token revoked or a session ended
   while the body was on the wire (R-AUTHZ-015).
 - **PostgreSQL decides, nothing is kept between requests.** `Stat`, `ItemInfo`, `Children` and `Stats` read PostgreSQL on every
   call. The only state in memory is write-only: the download statistics (`items.Stats`) and the repository activity
@@ -123,7 +123,8 @@ leading slash; the stored media type is the request's `Content-Type` parsed with
    that is none (`maxUpload` returns an error) refuses the upload with 500 instead of reading as "no limit" (Q-STOR-145).
 4. The commit-time re-check of R-AUTHZ-015: the credential is authenticated again (`rawfiles` hands `auth.JobStanding.Reauthenticate`
    into `Caller.Recheck`: 401 for a revoked token, an ended session or a disabled principal, Q-AUTH-612), then the write is decided
-   again now that the body has arrived, on a new holder (`Caller.afterBody`, Q-ARCH-208), `deploy` with `overwrite` for an existing item with other bytes, `deploy` alone otherwise,
+   again now that the body has arrived, on a new holder for the subject with the groups the principal holds now
+   (`authz.Subject.Renewed`; `Caller.afterBody`, Q-ARCH-208), `deploy` with `overwrite` for an existing item with other bytes, `deploy` alone otherwise,
    **before** the object is written and before the commit transaction opens (a stale index makes a decision wait). That decision
    is the one `RecordAllowed` records. Whether `overwrite` is held is settled there too (`mayOverwrite`, `PathsAllowed`, no audit
    event), for the case that a concurrent upload creates the path before the link step: the link step then replaces content or

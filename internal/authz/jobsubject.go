@@ -79,8 +79,49 @@ func (j JobSubject) Subject(now Standing) Subject {
 
 // Reauthenticator asks again whether the credential a request's subject was authenticated with still stands, for a write whose body
 // has arrived, before the write is decided again and commits (R-AUTHZ-015, identity-and-authentication.md Q-AUTH-612): a token
-// revoked, a session ended or a principal disabled since the request began refuses with the 401 a new request would get. The
-// authentication layer implements it (auth.JobStanding); the decision point does not authenticate.
+// revoked, a session ended or a principal disabled since the request began refuses with the 401 a new request would get. It returns
+// the subject the write is decided on, renewed with the groups and the external status the principal holds now ([Subject.Renewed]).
+// The authentication layer implements it (auth.JobStanding); the decision point does not authenticate.
 type Reauthenticator interface {
-	Reauthenticate(ctx context.Context, s Subject) error
+	Reauthenticate(ctx context.Context, s Subject) (Subject, error)
+}
+
+// Renewed is s with the groups and the external status its principal holds now, read with its credential at the commit-time re-check
+// of a write (R-AUTHZ-002, Q-AUTH-612): a membership ended or an external mark set while the body arrived narrows the write as it
+// narrows a new request, and a group joined widens it. What the request was authenticated with and the result does not hold is
+// kept in Narrowed, so a refusal it causes names it; renewing a renewed subject keeps the loss counted from the request's start.
+func (s Subject) Renewed(groups []principal.GroupRef, external bool) Subject {
+	began, wasExternal := s.Groups, s.External
+	if s.Narrowed != nil {
+		began = append(slices.Clone(s.Groups), s.Narrowed.Left...)
+		wasExternal = s.External && !s.Narrowed.External
+	}
+	var n Narrowing
+	for _, g := range began {
+		if !slices.ContainsFunc(groups, func(h principal.GroupRef) bool { return h.ID == g.ID }) &&
+			!slices.ContainsFunc(n.Left, func(h principal.GroupRef) bool { return h.ID == g.ID }) {
+			n.Left = append(n.Left, g)
+		}
+	}
+	n.External = external && !wasExternal
+	s.Groups, s.External, s.Narrowed = slices.Clone(groups), external, nil
+	if len(n.Left) > 0 || n.External {
+		s.Narrowed = &n
+	}
+	return s
+}
+
+// began is the subject as the request was authenticated, before [Subject.Renewed]: the groups it left back, the external mark it
+// gained taken away.
+func (s Subject) began() Subject {
+	if s.Narrowed == nil {
+		return s
+	}
+	n := *s.Narrowed
+	s.Groups = append(slices.Clone(s.Groups), n.Left...)
+	if n.External {
+		s.External = false
+	}
+	s.Narrowed = nil
+	return s
 }

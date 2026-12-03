@@ -213,24 +213,27 @@ Q-STOR-190).
 ### A write whose body is still arriving
 
 A deploy through `/files/` or the screen's content route, and every write of a format, is checked again after its body has arrived
-and before its commit transaction opens (R-AUTHZ-015): first the credential, then the grants (Q-AUTH-612, Q-ARCH-208, Q-ARCH-225).
+and before its commit transaction opens (R-AUTHZ-015): first the credential, with the principal's groups and external status of now,
+then the grants (Q-AUTH-612, Q-ARCH-208, Q-ARCH-225).
 
 | Changed while the body arrived | Read at the re-check | Answer |
 |---|---|---|
 | Token revoked | its row by ID, from PostgreSQL | 401 `invalid_token` |
 | Session ended | its row by ID, from PostgreSQL | 401 `session_expired` |
 | Principal disabled or deleted | the principal cache, within `auth.revocation_bound` | 401 `principal_disabled` |
+| Member removed from the granting group | the principal cache, within `auth.revocation_bound` | 403 naming the group; a remaining group that grants keeps the write |
 | Grant removed | the index the replica holds then (R-AUTHZ-028) | 403, or 404 where the caller may no longer read |
 | Token expired, session timed out | — | none: no one withdrew them |
 
 A refused write commits no item: a spooled body is removed when the request ends, as an aborted upload's is, and the parts of an upload
 session ([upload-sessions.md](upload-sessions.md)) stay staged until the session expires, as an abandoned session's do. The re-check and the
 commit are two steps, so a change in the milliseconds between them does not stop the write; that lies inside the bounds above and
-R-AUTH-023's. Code: `JobStanding.Reauthenticate` ([auth/standing.go](../../internal/auth/standing.go)), called by the files caller's
+R-AUTH-023's. A refusal that only the group left causes is 403 naming it, also for a read that would be 404: the caller knew the
+repository when its request began. Code: `JobStanding.Reauthenticate` ([auth/standing.go](../../internal/auth/standing.go)), called by the files caller's
 `Recheck` ([rawfiles/handler.go](../../internal/api/rawfiles/handler.go)) and `Host.recheck`
 ([formathost/state.go](../../internal/formathost/state.go)). Tests: `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits`
 (integration), `TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits`,
-`TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived` (unit).
+`TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived`, `TestR_AUTHZ_015_ARefusalOfANarrowedSubjectNamesWhatItLost` (unit).
 
 `Quader-Authz-Min-Epoch` can only make a replica wait or refuse; it cannot widen a permission. A malformed value is 400, an
 anonymous request ignores the header, so the epoch cannot be probed without a credential, and the replica reads the

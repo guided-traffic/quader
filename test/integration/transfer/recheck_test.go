@@ -18,8 +18,9 @@ import (
 
 // TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits changes what a deploy's
 // caller holds while its body is still arriving: a grant removed, a token revoked,
-// a session ended. The commit-time re-check refuses the write, for a new file and
-// for an identical re-upload alike, and nothing is stored (R-AUTHZ-015, Q-ARCH-208,
+// a session ended, a group left. The commit-time re-check refuses the write, for a
+// new file and for an identical re-upload alike, and nothing is stored; a member
+// whose remaining group still grants stores it (R-AUTHZ-015, Q-ARCH-208,
 // identity-and-authentication.md Q-AUTH-612). Integration in process, one stack,
 // bodies of 28 KiB.
 func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
@@ -29,13 +30,19 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 	r.createRepository("generic-up", nil)
 	e.user("uploader")
 	e.user("revoked")
+	e.user("member", "writers")
+	e.user("twice", "writers", "keepers")
 	browser := e.stack.BrowserSession(testenv.Person{ID: e.user("signed-in").ID}).Headers()
 	// The two whose credential is withdrawn keep their grant throughout: only the credential changes.
 	e.grant(r, "up-withdrawn", []string{"generic-up"}, authz.PatternLists{}, map[string][]string{
 		"user:revoked": {"read", "deploy"}, "user:signed-in": {"read", "deploy"},
 	})
-	waitFor(t, "the grant of the two taking effect", 10*time.Second, func() bool {
-		return r.get("revoked", "/files/it/generic-up/").status == 200
+	// The two members hold their grant through their groups only: what changes is a membership.
+	e.grant(r, "up-groups", []string{"generic-up"}, authz.PatternLists{}, map[string][]string{
+		"group:writers": {"read", "deploy"}, "group:keepers": {"read", "deploy"},
+	})
+	waitFor(t, "the grants taking effect", 10*time.Second, func() bool {
+		return r.get("revoked", "/files/it/generic-up/").status == 200 && r.get("twice", "/files/it/generic-up/").status == 200
 	})
 	grant := func() {
 		e.grant(r, "up-deploy", []string{"generic-up"}, authz.PatternLists{}, map[string][]string{"user:uploader": {"read", "deploy"}})
@@ -132,5 +139,45 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 			}
 		}, browser...)
 		refused(t, res, errs.CodeSessionExpired, "rel/session.bin", puts)
+	})
+	// leave removes user from the group writers and waits until the replica's principal cache no longer counts it a member
+	// (R-AUTH-023), so the refusal is the commit-time re-check's and not the authentication stage's of a later request.
+	leave := func(t *testing.T, user string) func() {
+		return func() {
+			res := r.do("admin", http.MethodPatch, "/api/v1/groups/writers/members", strings.NewReader(`{"remove":["`+user+`"]}`),
+				"Content-Type", "application/json")
+			if res.status != http.StatusOK {
+				t.Fatalf("remove the member: %d %s", res.status, res.body)
+			}
+			waitFor(t, "the membership change reaching the replica", 10*time.Second, func() bool {
+				me := r.get(user, "/api/v1/authz/me")
+				return me.status == http.StatusOK && !strings.Contains(me.text(), `"group:writers"`)
+			})
+		}
+	}
+	// R-AUTHZ-002: the groups are read again with the credential, so a membership ended while the body arrives ends the grant it
+	// gave (the owner's D5: a narrowing ends the old grant at once).
+	t.Run("R-AUTHZ-015 a member removed from the granting group while the body arrives is refused at commit with 403", func(t *testing.T) {
+		puts := r.obj.puts()
+		res := upload("member", "/files/it/generic-up/rel/member.bin", content, leave(t, "member"))
+		if res.status != http.StatusForbidden || res.json(t)["code"] != errs.CodeForbidden ||
+			!strings.Contains(res.text(), "member is no longer a member of the group writers") {
+			t.Fatalf("the deploy was answered %d %s, want 403 naming the group left", res.status, res.body)
+		}
+		if n := e.number("SELECT count(*) FROM items WHERE path = 'rel/member.bin'"); n != 0 {
+			t.Fatalf("%d items were written", n)
+		}
+		if got := r.obj.puts(); got != puts {
+			t.Fatalf("%d objects were written", got-puts)
+		}
+	})
+	t.Run("R-AUTHZ-015 a member whose remaining group still grants is stored", func(t *testing.T) {
+		res := upload("twice", "/files/it/generic-up/rel/twice.bin", content, leave(t, "twice"))
+		if res.status != http.StatusCreated {
+			t.Fatalf("the deploy was answered %d %s, want 201: the group keepers still grants it", res.status, res.body)
+		}
+		if n := e.number("SELECT count(*) FROM items WHERE path = 'rel/twice.bin'"); n != 1 {
+			t.Fatalf("%d items were written, want 1", n)
+		}
 	})
 }

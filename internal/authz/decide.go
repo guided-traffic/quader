@@ -142,9 +142,29 @@ func (e *Engine) Know(ctx context.Context, idx *Index, sub Subject, key qname.Re
 func (e *Engine) DecideOn(ctx context.Context, idx *Index, sub Subject, c Coordinate) Decision {
 	start := time.Now()
 	d := e.evaluate(idx, sub, c)
+	if sub.Narrowed != nil && (d.Outcome == DenyHidden || d.Outcome == DenyVisible) {
+		d = e.narrowedRefusal(idx, sub, c, d)
+	}
 	e.m.eval.Observe(time.Since(start).Seconds())
 	e.count(d, sub, c)
 	e.audit(ctx, sub, c, d)
+	return d
+}
+
+// narrowedRefusal is the refusal d of a renewed subject (Q-AUTH-612) when the subject as its request was authenticated would have
+// been allowed on the same index: the loss alone refused it, so the answer is 403 naming the loss, also where a new request would
+// get 404, because the request knew the repository when it began (R-AUTHZ-016). Any other refusal stays as it was.
+func (e *Engine) narrowedRefusal(idx *Index, sub Subject, c Coordinate, d Decision) Decision {
+	if e.evaluate(idx, sub.began(), c).Outcome != Allow {
+		return d
+	}
+	if d.Missing == "" {
+		d.Missing = Read
+		if len(c.Actions) > 0 {
+			d.Missing = c.Actions[0]
+		}
+	}
+	d.Outcome, d.narrowed, d.who = DenyVisible, sub.Narrowed, sub.Name
 	return d
 }
 

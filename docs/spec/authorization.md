@@ -1776,7 +1776,10 @@ func MayPopulate(sub Subject, idx *Index, m Repo, mc Coordinate) bool {
   the commit transaction. A refusal at commit discards the upload and answers 403. The re-check
   first authenticates the request's credential again: a token revoked, a session ended or a
   principal disabled since the request began is 401, as a new request would be
-  ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023, Q-AUTH-612). The
+  ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023, Q-AUTH-612). With
+  the same read it takes the principal's groups and external status as they are now and decides on
+  them (R-AUTHZ-002): a refusal that the groups the request began with would have allowed is 403
+  and names the group left. The
   re-check waits for a stale index like any decision; it never holds the commit transaction open
   while it waits (R-ARCH-019). `/files/` decides a deploy again after its body (Q-ARCH-208); a format's
   writes are decided again by the host before their transaction opens, and the ownership check in

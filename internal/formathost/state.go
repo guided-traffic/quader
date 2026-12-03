@@ -115,7 +115,8 @@ func (st *requestState) track(s *spooled) {
 // body may have taken minutes; a grant removed meanwhile stops the write, as it
 // stops a deploy through /files/ (Q-ARCH-225), and so does a token revoked, a
 // session ended or a principal disabled: the request's credential is
-// authenticated again first (Options.Credentials, Q-AUTH-612). A refusal is the
+// authenticated again first (Options.Credentials, Q-AUTH-612), and a group left
+// meanwhile, because the request takes the subject with the groups of now. A refusal is the
 // decision's error or the 401 of the credential; the decisions recorded in the
 // transaction are the new ones.
 func (h *Host) recheck(ctx context.Context, rq *formats.Request) error {
@@ -130,9 +131,13 @@ func (h *Host) recheck(ctx context.Context, rq *formats.Request) error {
 		return nil
 	}
 	if h.o.Credentials != nil {
-		if err := h.o.Credentials.Reauthenticate(ctx, rq.Subject); err != nil {
+		// The request decides on the subject with the groups its principal holds now from here on, the ownership check in the
+		// transaction included (R-AUTHZ-002).
+		sub, err := h.o.Credentials.Reauthenticate(ctx, rq.Subject)
+		if err != nil {
 			return err
 		}
+		rq.Subject = sub
 	}
 	var keys []qname.Repo
 	for _, a := range allowed {
