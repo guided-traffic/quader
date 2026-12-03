@@ -9703,7 +9703,10 @@ action that switches all on and one that sets the visibility of all
      A registry that is off while nothing lists it and its cache holds nothing shows none: the switch says it is off. The UI offers no
      action that deletes a switched-off registry's cache (its content view offers no delete in a disabled repository, R-UI-011), so the
      sentence points to none.
-  5. **Listed by**: the number of virtual repositories that list it (`num`), or the en dash.
+  5. **Virtual**: the number of virtual repositories that list it (`num`), or the en dash; its help "The number of virtual
+     repositories, in every project, that list the registry as a member." The header is as short as the one to three digits under
+     it (the owner, 2026-12-03: ""Aufgenommen von" ist zu lang. Das macht die Spalte zu fett für ein Sting mit am Ende wahrscheinlich
+     1-2 Zeichen").
   6. One action, **Details** (R-UI-163), which opens R-UI-188.
   The list is live (R-UI-213): it reads `listUpstreamRepositories` again every 30 s (`LIVE_SLOW_MS`) while seen and no write of its
   own is open, so a switch, a membership or a cache another administrator or a client changes shows without a reload.
@@ -9816,7 +9819,7 @@ Priority: **MVP** · Covers: quader-only
      receiving such an account is refused before it is sent: "The account of this registry comes from the installation's configuration,
      so an address that sends it to other hosts is changed there too."; the account-again question is never asked for it. A Secret's name
      never breaks at one of its hyphens.
-  4. **Details**, closed: **Listed by** (the virtual repositories by qualified name, as links to their settings, as far as the caller
+  4. **Details**, closed: **Virtual**, the label of the list's column (the virtual repositories by qualified name, as links to their settings, as far as the caller
      reads them, and the number of the others: `listedByNames` and `listedBy` of the item read,
      [Q-API-363](#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)), the settings an
      administrator narrows (a link to the repository's settings page, R-UI-190, for offline and the notes), the
@@ -9824,7 +9827,8 @@ Priority: **MVP** · Covers: quader-only
      repository's document when Details is first opened).
 - A retired repository's page says "Quader no longer offers this registry. It serves nothing, its cached content is removed, and a
   virtual repository that lists it skips it." (the state `retired` of R-REPO-068: `404 repository_disabled`, the purge of R-REPO-067
-  step 5, a placeholder of R-REPO-072) and shows only **Listed by**. A retired system repository is never shown: the reconcile removes
+  step 5, a placeholder of R-REPO-072) and shows only the section **Listed by** (a section's heading, which keeps its words; the
+  label of a fact and of the list's column is **Virtual**). A retired system repository is never shown: the reconcile removes
   it ([Q-REPO-490](repositories-and-proxy.md#q-repo-490--a-system-repository-the-product-no-longer-declares-is-removed-not-retired)).
 - Read-only for a caller without `repositories:write-config`.
 

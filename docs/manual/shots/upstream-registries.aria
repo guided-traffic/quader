@@ -7,16 +7,16 @@
 - table "Upstream registries":
   - caption: Upstream registries
   - rowgroup:
-    - row "Registry On Visibility Status About the column Status Listed by About the column Listed by Actions":
+    - row "Registry On Visibility Status About the column Status Virtual About the column Virtual Actions":
       - columnheader "Registry"
       - columnheader "On"
       - columnheader "Visibility"
       - columnheader "Status About the column Status":
         - text: Status
         - button "About the column Status"
-      - columnheader "Listed by About the column Listed by":
-        - text: Listed by
-        - button "About the column Listed by"
+      - columnheader "Virtual About the column Virtual":
+        - text: Virtual
+        - button "About the column Virtual"
       - columnheader "Actions"
   - rowgroup:
     - row "Ansible Galaxy":
@@ -168,7 +168,7 @@
           - /url: /ui/admin/upstream/nuget-org
     - row "OCI (Docker)":
       - rowheader "OCI (Docker)"
-    - 'row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on. Listed by 1 Details Docker Hub"':
+    - 'row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on. Virtual 1 Details Docker Hub"':
       - rowheader "Docker Hub upstream/docker-hub":
         - link "Docker Hub":
           - /url: /ui/admin/upstream/docker-hub
@@ -185,7 +185,7 @@
       - 'cell "Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on."':
         - text: Status
         - 'img "Off: the virtual repository platform/containers lists it and gets nothing from it until it is on."': link_off
-      - cell "Listed by 1"
+      - cell "Virtual 1"
       - cell "Details Docker Hub":
         - link "Details Docker Hub":
           - /url: /ui/admin/upstream/docker-hub

@@ -132,7 +132,7 @@ describe("A well-known repository's page (R-UI-188)", () => {
     expect(text(root.querySelector('.subject')!)).not.toContain('Upstream registry');
     expect(text(root)).toContain('Its settings page and its dates.');
     expect(text(root)).not.toContain('Who lists the registry');
-    expect(text(root)).not.toContain('Listed by');
+    expect([...root.querySelectorAll('dt')].map((dt) => text(dt))).not.toContain('Virtual');
     const unused = await render('clamav', { setup: (a) => a.set('clamav', { inUse: false }) });
     expect(text(unused.root)).toContain('Not in use by the malware scan.');
   });

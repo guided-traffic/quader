@@ -356,7 +356,8 @@ export class UpstreamRegistries {
     { id: 'status', label: $localize`:@@wellknown.col.status:Status`, end: true, help: statusHelp() },
     {
       id: 'listed',
-      label: $localize`:@@wellknown.col.listed:Listed by`,
+      // As short as the 1 to 3 digits under it (the owner, 2026-12-03: "Aufgenommen von" made the column too wide for its count).
+      label: $localize`:@@wellknown.col.virtual:Virtual`,
       numeric: true,
       help: $localize`:@@wellknown.help.listed:The number of virtual repositories, in every project, that list the registry as a member.`,
     },

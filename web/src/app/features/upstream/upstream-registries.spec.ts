@@ -202,7 +202,7 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
   it('R-UI-187 every column but Registry stands at the end, the switch alone says the state and no pill widens its column', async () => {
     const { root } = await render({ setup: statusCases });
     const heads = [...root.querySelectorAll<HTMLElement>('quader-data-table.registries thead th')];
-    expect(heads.map((th) => text(th).replace(/info$/, ''))).toEqual(['Registry', 'On', 'Visibility', 'Status', 'Listed by', 'Actions']);
+    expect(heads.map((th) => text(th).replace(/info$/, ''))).toEqual(['Registry', 'On', 'Visibility', 'Status', 'Virtual', 'Actions']);
     expect(heads.map((th) => th.classList.contains('end') || th.classList.contains('num'))).toEqual([false, true, true, true, true, false]);
     for (const name of ['Quay', 'npm public registry', 'nuget.org']) {
       expect(row(root, name).querySelector('td.state-cell .badge')).toBeNull();
