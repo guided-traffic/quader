@@ -18,7 +18,7 @@ gaps H-1340 to H-1345 on [security/bastion-handover.md](../security/bastion-hand
 lifts Q-BAS-10 for that and for nothing else. The development agent's decision of 2026-11-22 on Q-BAS-167, option (b), a read shape
 per package for a registry token and for every reader narrowed by package, is specified in
 [Read shapes per package](#read-shapes-per-package) (R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260 and Q-BAS-261, H-1380,
-H-1381, H-1383 and H-1390, H-1384 closed by Q-BAS-544, H-1382 by Q-BAS-545) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
+H-1383 and H-1390, H-1384 closed by Q-BAS-544, H-1382 by Q-BAS-545, H-1381 by Q-BAS-554) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
 R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, the deferred table, Q-BAS-198, Q-BAS-200 and
 H-1242, and takes the interface's version 5, so that the handover takes 6. The owner's decisions of 2026-11-26 on a Bastion's limits, its
 configuration from the main installation, the throughput between the two and a Bastion that names nothing of the main installation (W-34)
@@ -771,7 +771,13 @@ R-BAS-022, R-BAS-024, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-wi
 - `subject.kind`: `token` (valid; `expiresAt` is the token's expiry), `anonymous` (no credential; the main installation serves
   anonymous reads), `anonymous_refused` (no credential; it serves none: `anonymousReads` is false), `invalid` (malformed, unknown, expired, revoked, owner disabled:
   R-AUTH-002 does not tell which, and neither does this answer), or `throttled` with `retryAfterSeconds` (the address is in
-  R-AUTH-038's throttled mode and the credential is not exempt).
+  R-AUTH-038's throttled mode and the credential is not exempt, or a valid token's subject is blocked or at a request figure at one
+  of the repositories, [Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)).
+- **A blocked or limited subject is renewed nothing** (Q-BAS-554). Before it answers a valid token, the check asks stage 7's counters
+  whether the subject's next request to a named repository would be refused, by its block (R-LIM-025) or a request figure, without
+  counting it (R-LIM-001: a check is no request of the caller). If so, it answers `throttled` with the wait and no shape, and the
+  Bastion keeps nothing from it: a hit ends with the answers, and the next read is the conditional request, which stage 7 refuses with
+  `429`. In `audit` nothing is held.
 - `repositories`: at most `bastions.check.max_repositories` qualified names `<projectKey>/<repoKey>`, the addresses the
   Bastion classified (R-BAS-018); for each, the read shape of R-BAS-012 and, for `none`, the status the caller would receive
   for a read of the repository (`401` for an anonymous caller, otherwise `404` or `403` by R-AUTHZ-016 and R-AUTHZ-017). An
@@ -5162,7 +5168,7 @@ Priority: **P1** · Covers: quader-only
 | The malware gate (R-MAL-018) | the serve | a find or a withdrawn release yields `content`; the switch turned on is not in the feed (H-1102) | 3 s, or 10 min |
 | The vulnerability block (R-VULN-033 to R-VULN-037) | the serve | a block set in triage yields `content`; an automatic block is not in the feed (H-385) | 3 s, or 10 min |
 | The signature gate (R-SIG-063, R-SIG-064) | the serve (manifests) | withdrawn releases and narrowed trust yield `content`; a pending `503` is never kept | 3 s |
-| Download limits (byte budgets, parallel transfers, a block) and request figures | `Admit` (never on a `304`); stage 7 | not applied to hits, as for full readers today (R-LIM-001); because package answers renew by use, the renewing conditional request of a blocked or limited subject is refused within one period | at most `answers.period` ([H-1381](#h-1381--the-main-installations-limits-and-blocks-do-not-reach-hits-from-per-package-answers)) |
+| Download limits (byte budgets, parallel transfers, a block) and request figures | `Admit` (never on a `304`); stage 7 | not applied to hits (R-LIM-001); the answers of a blocked or limited subject are renewed neither by its conditional request, which stage 7 refuses, nor by the check | at most `answers.period` ([Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)) |
 | Download recording | `Served` | the Bastion's download events (R-BAS-039, R-BAS-059) | buffered |
 
 A `full` package answer obeys exactly the validity rules of a `full` answer on the repository, and the entry the same freshness and
@@ -12965,7 +12971,7 @@ Its entry in the decision log: [ADR-254](../decisions.md#adr-254--read-shapes-pe
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) By use, as URL answers do (Q-BAS-84) (chosen) | Once the answer has expired, the next read sends a conditional request whose marking renews it | Registry tokens gain nothing from a refresh; the main installation's limits act within one period ([H-1381](#h-1381--the-main-installations-limits-and-blocks-do-not-reach-hits-from-per-package-answers)) | A long-lived narrowed token pays one conditional request per package per period |
+| (a) By use, as URL answers do (Q-BAS-84) (chosen) | Once the answer has expired, the next read sends a conditional request whose marking renews it | Registry tokens gain nothing from a refresh; the main installation's limits act within one period (H-1381, closed by [Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)) | A long-lived narrowed token pays one conditional request per package per period |
 | (b) By the background refresh, as shape answers | A collapsed check in the last fifth of the period | No request on the read path | Keeps a blocked subject's answer alive without the limits being consulted |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-020, R-BAS-084. *As built on 2026-11-23 (package P4):* no background refresh asks a
@@ -13136,7 +13142,7 @@ is the record of the decision.
 
 Context: R-BAS-084 renews a package answer by use: "once the answer has expired, the next read sends one conditional request, and its
 marking renews the answer" ([Q-BAS-248](#q-bas-248--package-answers-renew-by-use)), and
-[H-1381](#h-1381--the-main-installations-limits-and-blocks-do-not-reach-hits-from-per-package-answers) counted on that conditional request
+H-1381 (closed by [Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)) counted on that conditional request
 meeting the main installation's limits and blocks within one period. The build showed that a package answer and the shape answer it rides
 on are obtained together, from one marking or one check, and so end together: the next read then holds no usable shape answer, which is
 step 4 of R-BAS-085, a check with the entry's package, and the check consults no limit.
@@ -17520,6 +17526,40 @@ names), `TestR_BAS_015_TheMappingTableOfTheFeed`, `TestR_BAS_096_ARuleEntryDrops
 milliseconds, no data). **Applied in the spec:** R-BAS-015, R-BAS-020, R-BAS-096, the wire of version 20,
 [security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place); H-2284 closed.
 
+### Q-BAS-554 · The check renews nothing for a blocked or limited subject
+
+Status: **Decided by the development agent under the owner's rule** (his D5: a narrowing holds at once; a block must hold). It closes
+H-1381.
+
+Context: hits are charged nowhere at the main installation (R-LIM-001), so a subject it blocked (R-LIM-025) or held to a request
+figure kept reading warm content through a Bastion while its answers were usable. A partial reader's answers ended within one period,
+because their renewal is the conditional request, which stage 7 refuses; a full reader's shape answer was renewed by the check in the
+background, which consulted no limit, so it read on without end.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The check asks stage 7's counters for the subject's block and request figures, counts nothing, and answers `throttled` (chosen) | `Engine.Holds`, one round trip of reads; the existing kind `throttled`, which the Bastion keeps nothing of | Every subject's hits end within one period; hits stay uncharged; the wire's form is unchanged | A check costs one more round trip to the counters; a subject at its figure for a moment loses a renewal, and its next read is the conditional request |
+| (b) The check charges a request | | The check is counted as the read it renews | A background check would spend the caller's figure and could block it, against R-LIM-001 |
+| (c) The Bastion drops the answers on a refusal | A feed entry per block | At once | Blocks are set by the flush, many per hour under a flood; a feed entry per block for every Bastion |
+
+**Choice:** (a). What holds now:
+
+| Caller | Renewed by | When blocked or at its figure |
+|---|---|---|
+| A full reader | the check in the last fifth of its shape answer's period | `throttled`, nothing renewed; after the period the read is the conditional request, refused `429` |
+| A partial reader on a package | the conditional request after its answers ended | refused `429` by stage 7, nothing renewed |
+| An anonymous caller | the check | not held: its answers are every anonymous caller's (R-BAS-019), so holding them would end the answers of every anonymous caller for one address's block; its hits meet the Bastion's own budgets and block by address (R-BAS-096) |
+
+The `throttled` kind took a second meaning without a change of form; the Bastion's handling is the same for both, and the change rides on
+interface version 20 with Q-BAS-553, both unreleased. In `audit` nothing is held, as stage 7 refuses nothing; a failure of the counters
+holds nothing either. Code: `checkHeld` in [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go), `Engine.Holds` in
+[engine.go](../../internal/limits/engine.go), `bastionHolds` in [wire_bastion.go](../../internal/app/wire_bastion.go). Tests:
+`TestR_LIM_025_HoldsSeesTheBlockAndTheRequestFiguresAndCountsNothing` (unit, milliseconds),
+`TestR_BAS_020_ARefusedRenewalEndsTheAnswers` (unit over the engine's double, milliseconds, blobs of 64 bytes), the case
+`R-BAS-011 the Bastion check renews nothing for the blocked token` of `TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse`
+(integration, area `limits`, two checks of bytes). **Applied in the spec:** R-BAS-011, R-BAS-085's table, Q-BAS-248, Q-BAS-270 (their
+references), [security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place); H-1381 closed.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -18208,22 +18248,6 @@ served from the cache under the rules of a full reader, and a change the feed do
 makes it real: an automatic vulnerability block, the malware scanning's switch turned on, or an upstream withdrawal during a rollout that
 pulls through a Bastion. What narrows it: shorter periods, and a transactional event for automatic blocks, which would put that case into
 the feed.
-
-### H-1381 · The main installation's limits and blocks do not reach hits from per-package answers
-
-Stage: R-BAS-084 and R-BAS-085; [usage-and-limits.md](usage-and-limits.md) R-LIM-001 and R-LIM-025. Subject: a subject at its request
-figures, or blocked, that reads through a Bastion.
-
-Live since R-BAS-084 and R-BAS-085 were built (2026-11-23). Hits are charged nowhere (R-LIM-001, "Later"), so a subject at its request
-figures or blocked (R-LIM-025) keeps reading warm content through a Bastion while its package answer is usable, at most one period
-([Q-BAS-248](#q-bas-248--package-answers-renew-by-use)): since
-[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background) the
-read after its package and shape answers ended is the conditional request, which the main installation's stage 7 answers `429` for such a
-subject, and a `429` is followed by no check (`TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`, over the engine's
-double). **Without end for a full reader**, whose shape answer the background refresh renews through the check, which consults no limit
-(`refreshShape` in [background.go](../../internal/bastion/engine/background.go);
-[bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)), read in the code and not run. What makes it real: a blocked or limited
-subject with a usable answer at a Bastion. What would close it: the check consulting the subject's block and request figures.
 
 ### H-1383 · Per-package sharing rests on the core's notes and kit check 21
 

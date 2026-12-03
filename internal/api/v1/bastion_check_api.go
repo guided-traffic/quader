@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -83,6 +84,10 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	for i, text := range req.Repositories {
 		names[i], _ = qname.ParseRepo(text) // checkRequest has validated the text
 	}
+	if held, ok := s.checkHeld(cctx, subject, p, names); ok {
+		writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: held, Repositories: map[string]iface.RepositoryRead{}})
+		return
+	}
 	acc, err := begin.Begin(cctx, "", names...)
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -100,6 +105,23 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 		ans.Repositories[text] = repositoryRead(sh, subject.Kind == iface.SubjectAnonymous)
 	}
 	writeInterface(w, r, http.StatusOK, ans)
+}
+
+// checkHeld answers a signed-in caller whose next request stage 7 would refuse now, by its block (R-LIM-025) or a request figure
+// at one of the repositories, as throttled with the wait (Q-BAS-554): the Bastion renews none of its answers, so a hit ends with
+// them and the next read is the conditional request, which stage 7 refuses. The look counts nothing (R-LIM-001). An anonymous
+// caller is not held here: its answers are every anonymous caller's (R-BAS-019), and its hits meet the Bastion's own budgets by
+// address (R-BAS-096).
+func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpserver.Principal, names []qname.Repo) (iface.Subject, bool) {
+	if subject.Kind != iface.SubjectToken || s.o.Bastion.Holds == nil {
+		return iface.Subject{}, false
+	}
+	wait, held := s.o.Bastion.Holds(ctx, p, names)
+	if !held {
+		return iface.Subject{}, false
+	}
+	secs := max(1, int((wait+time.Second-1)/time.Second))
+	return iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &secs}, true
 }
 
 // checkRequest validates the semantics of a check body (R-BAS-011) and returns the client address.

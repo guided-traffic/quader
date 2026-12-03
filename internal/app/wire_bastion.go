@@ -322,6 +322,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		// The public catalogue the builder keeps (R-BAS-101, wire_bastion_catalogue.go).
 		Catalogue:     catalogue.NewDB(in.db),
 		SubjectLimits: a.bastionSubjectLimits(),
+		Holds:         a.bastionHolds(),
 	}
 }
 
@@ -365,24 +366,56 @@ func (a *App) bastionUsage() bastionmain.UsageOptions {
 // index resolves for it at the registration's place, its administrator decided on the installed authorization index. It reads no
 // database. nil on a replica without the download limits.
 func (a *App) bastionSubjectLimits() func(context.Context, httpserver.Principal, string) *iface.SubjectLimits {
-	dl, az := part[downloadLimitsArea](a.parts), part[authzArea](a.parts)
+	dl := part[downloadLimitsArea](a.parts)
 	if dl.index == nil {
 		return nil
 	}
+	callerOf := a.bastionLimitsCaller()
 	return func(ctx context.Context, p httpserver.Principal, bastionID string) *iface.SubjectLimits {
 		if p.Anonymous {
 			return nil
 		}
+		subj, ok := limits.SubjectOf(callerOf(ctx, p))
+		if !ok {
+			return nil
+		}
+		return bastionmain.SubjectLimits(dl.index.get(), subj, bastionID)
+	}
+}
+
+// bastionHolds is what the Bastion check asks before it renews a signed-in caller's answers (bastion.md Q-BAS-554): whether the
+// main installation's stage 7 would refuse the caller's next request to one of the repositories now, by its block (R-LIM-025) or
+// a request figure, and the longest wait. It counts nothing (Engine.Holds). nil on a replica without the download limits.
+func (a *App) bastionHolds() func(context.Context, httpserver.Principal, []qname.Repo) (time.Duration, bool) {
+	dl := part[downloadLimitsArea](a.parts)
+	if dl.engine == nil {
+		return nil
+	}
+	callerOf := a.bastionLimitsCaller()
+	return func(ctx context.Context, p httpserver.Principal, repos []qname.Repo) (time.Duration, bool) {
+		caller := callerOf(ctx, p)
+		var longest time.Duration
+		held := false
+		for _, repo := range repos {
+			if wait, ok := dl.engine.Holds(ctx, caller, repo); ok {
+				held, longest = true, max(longest, wait)
+			}
+		}
+		return longest, held
+	}
+}
+
+// bastionLimitsCaller derives the caller of the download limits from a principal the Bastion check authenticated, as a request of
+// the main installation derives it: an administrator by the installed authorization index.
+func (a *App) bastionLimitsCaller() func(context.Context, httpserver.Principal) limits.Caller {
+	az := part[authzArea](a.parts)
+	return func(ctx context.Context, p httpserver.Principal) limits.Caller {
 		admin := false
 		if az.engine != nil {
 			idx := az.engine.Index()
 			admin = idx != nil && idx.HoldsAdmin(edge.SubjectOf(httpserver.WithPrincipal(ctx, p)))
 		}
-		subj, ok := limits.SubjectOf(httplimit.CallerOfPrincipal(ctx, p, admin))
-		if !ok {
-			return nil
-		}
-		return bastionmain.SubjectLimits(dl.index.get(), subj, bastionID)
+		return httplimit.CallerOfPrincipal(ctx, p, admin)
 	}
 }
 

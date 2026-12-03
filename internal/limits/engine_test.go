@@ -885,6 +885,51 @@ func TestR_LIM_025_TheBlock(t *testing.T) {
 	})
 }
 
+// TestR_LIM_025_HoldsSeesTheBlockAndTheRequestFiguresAndCountsNothing: what the Bastion check asks before it renews answers
+// (bastion.md Q-BAS-554): a caller at its request figure and a blocked caller are held with their wait, a look counts no request,
+// and in audit nothing is held. Milliseconds, no data.
+func TestR_LIM_025_HoldsSeesTheBlockAndTheRequestFiguresAndCountsNothing(t *testing.T) {
+	f := BuiltinProfiles()[ProfileAnonymous]
+	f[RefusedPerHour], f[RequestsPerHour] = 60, 3
+	ctx := context.Background()
+	for _, mode := range []Mode{ModeEnforce, ModeAudit} {
+		r := newRig(t, mode, f)
+		who := anonCaller("198.51.100.21")
+		for range 10 {
+			if _, held := r.e.Holds(ctx, who, qname.Repo{}); held {
+				t.Fatalf("%s: a caller without a request is held", mode)
+			}
+		}
+		for i := range 3 {
+			c := r.e.Begin(who, qname.Repo{})
+			if st := r.e.Check(ctx, c, time.Time{}, nil); st.Err != nil {
+				t.Fatalf("%s: request %d of 3 refused after ten looks: %v", mode, i+1, st.Err)
+			}
+			r.e.Finish(c)
+		}
+		blocked := anonCaller("198.51.100.22")
+		for range 61 {
+			r.e.FailedCredential(blocked, qname.Repo{})
+		}
+		r.e.Flush(ctx)
+		r.e.Flush(ctx)
+		atFigure, held := r.e.Holds(ctx, who, qname.Repo{})
+		blockedFor, isBlocked := r.e.Holds(ctx, blocked, qname.Repo{})
+		if mode == ModeAudit {
+			if held || isBlocked {
+				t.Fatalf("audit holds a caller: at its figure %v, blocked %v", held, isBlocked)
+			}
+			continue
+		}
+		if !held || atFigure <= 0 || atFigure > 2*time.Hour { // the sliding window frees room after the window's end
+			t.Fatalf("the caller at requestsPerHour 3: held %v for %s", held, atFigure)
+		}
+		if !isBlocked || blockedFor < 890*time.Second || blockedFor > 900*time.Second {
+			t.Fatalf("the blocked caller: held %v for %s", isBlocked, blockedFor)
+		}
+	}
+}
+
 // TestR_LIM_003_ATokenRequestIsRecordedOnceUnderTheSubjectItsHandlerAuthenticated: the registry's token service is anonymous at
 // stage 7 and charged to the subject its handler authenticated (Retarget). The usage store records the token request once, under
 // that subject and never under the address, whether or not a flush of the charge buffer fell between stage 7 and the handler; a

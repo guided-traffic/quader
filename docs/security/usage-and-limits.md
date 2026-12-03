@@ -155,6 +155,11 @@ included, is counted against the caller's budget at that place, in the Bastion's
   Bastion's charge at once: the feed drops the answers that name the rules the change displaces, or the member's, and the next request
   asks again ([Q-BAS-553](../spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once));
   a rule's new figures come with the handshake.
+- **A block at the main installation ends a Bastion's hits.** Hits are charged nowhere at the main installation (R-LIM-001), but the answers
+  that let a Bastion serve them are renewed only for a signed-in subject that is neither blocked nor at a request figure: the check
+  answers such a subject `throttled` and the conditional request is refused `429`, so its hits end within `bastion.answers.period`
+  ([Q-BAS-554](../spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)). An anonymous address's block
+  does not reach a Bastion's shared anonymous answers; there the Bastion's own budgets and block by address hold it.
 - **Audit at a Bastion is not "nothing refused".** The budgets of its place stop refusing; its flood protection, the anonymous ceiling, the
   slots and the throughput hold (Q-LIM-309), unlike the instance's Audit (H-1015).
 - **Personal data.** A Bastion's usage rows hold addresses and subjects like the main installation's (R-LIM-028) and are deleted with them;

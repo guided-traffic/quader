@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
@@ -233,6 +234,41 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 		}
 		if a := e.st.Do(e.r, "GET", e.filePath, prober2, nil); a.Status != 200 {
 			t.Fatalf("another token: %d %s", a.Status, a.Body)
+		}
+	})
+
+	t.Run("R-BAS-011 the Bastion check renews nothing for the blocked token", func(t *testing.T) {
+		// A Bastion asks the check to renew a caller's answers (R-BAS-011): the blocked token is answered throttled with its wait and
+		// no shape, so the Bastion serves it no hit past its answers' period; another token is answered as before. The look counts
+		// nothing: the other token's read after it is admitted.
+		if a := e.st.Do(e.r, "POST", "/api/v1/bastions", e.admin, map[string]any{"name": "partners"}); a.Status != 201 {
+			t.Fatalf("the registration: %d %s", a.Status, a.Body)
+		}
+		a := e.st.Do(e.r, "POST", "/api/v1/bastions/partners/tokens", e.admin, map[string]any{"ttlSeconds": 86400})
+		bst, _ := a.JSON(t)["token"].(string)
+		if a.Status != 201 || bst == "" {
+			t.Fatalf("the Bastion token: %d %s", a.Status, a.Body)
+		}
+		check := func(cred string) map[string]any {
+			t.Helper()
+			body := map[string]any{"credential": cred, "clientAddress": "203.0.113.7", "repositories": []string{"it/" + rFiles}}
+			a := e.st.Do(e.r, "POST", iface.PathCheck, bst, body, iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
+			if a.Status != 200 {
+				t.Fatalf("the check: %d %s", a.Status, a.Body)
+			}
+			return a.JSON(t)
+		}
+		ans := check(prober)
+		sub, _ := ans["subject"].(map[string]any)
+		wait, _ := sub["retryAfterSeconds"].(float64)
+		if sub["kind"] != string(iface.SubjectThrottled) || wait < 1 || wait > 900 || len(ans["repositories"].(map[string]any)) != 0 {
+			t.Fatalf("the blocked token's check: %v", ans)
+		}
+		if sub, _ := check(prober2)["subject"].(map[string]any); sub["kind"] != string(iface.SubjectToken) {
+			t.Fatalf("another token's check: %v", sub)
+		}
+		if a := e.st.Do(e.r, "GET", e.filePath, prober2, nil); a.Status != 200 {
+			t.Fatalf("another token after the checks: %d %s", a.Status, a.Body)
 		}
 	})
 

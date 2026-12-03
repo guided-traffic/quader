@@ -11026,10 +11026,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-462 questions on [spec/bastion.md](spec/bastion.md).
+463 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 462 questions</summary>
+<summary>Q-BAS: 463 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11495,6 +11495,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-551](spec/bastion.md#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots) | A replica's paced transfers hold at most half of its request slots | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The paced transfers of a replica hold at most half of `max_in_flight`; a new one beyond waits as for a lease, at most 10 s among the waiting quarter, and is then refused `429 too_many_parallel_transfers` with `Retry-After` | — |
 | [Q-BAS-552](spec/bastion.md#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows) | A Bastion sends its usage in batches of at most 10,000 rows | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A batch carries at most 10,000 usage rows; a flush sends its usage in as many batches as it needs; the body bound becomes `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB and a larger body is refused `413` | — |
 | [Q-BAS-553](spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once) | A rule created or deleted at a Bastion's place, and a joined group, stale the answers at once | Decided by the development agent under the owner's rule | (a) A feed kind `rule` naming the rules whose callers resolve again; an added member a `principal` entry | — |
+| [Q-BAS-554](spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject) | The check renews nothing for a blocked or limited subject | Decided by the development agent under the owner's rule | (a) The check asks stage 7's counters for the subject's block and request figures, counts nothing, and answers `throttled` | — |
 
 </details>
 

@@ -74,5 +74,7 @@ package iface
 // replica sends the usage of a flush in as many batches as it needs.
 //
 // Version 20 (R-BAS-015, R-BAS-096, Q-BAS-553): the feed kind [FeedRule] with its list rules, which makes the answers that name a
-// rule of a Bastion's place stale when the rule was deleted or a rule that ranks above it was created.
+// rule of a Bastion's place stale when the rule was deleted or a rule that ranks above it was created. Before its release 20 also took
+// a change of meaning without a change of form (R-BAS-011, Q-BAS-554): the check answers [SubjectThrottled] for a token whose subject
+// is blocked or at a request figure of the download limits, which the Bastion keeps nothing of, as before.
 const InterfaceVersion = 20

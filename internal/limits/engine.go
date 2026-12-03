@@ -447,6 +447,52 @@ func (e *Engine) Check(ctx context.Context, c *Charge, at time.Time, class Class
 	return st
 }
 
+// Holds reports whether stage 7 would refuse the caller's next request to repo now by its block (R-LIM-025) or a request figure
+// (R-LIM-004), and the wait until it would not: the Bastion check renews no answer for such a caller (bastion.md Q-BAS-554). It
+// reads the block marker and the request windows of the budget key in one round trip and counts nothing, so a check is no request
+// of the caller (R-LIM-001). In audit nothing is held, as stage 7 refuses nothing; a failure of the counters holds nothing either,
+// as the check would then hand out what a direct read is refused only while the counters cannot be read.
+func (e *Engine) Holds(ctx context.Context, caller Caller, repo qname.Repo) (time.Duration, bool) {
+	s, _ := SubjectOf(caller)
+	if s.Kind == KindSystem {
+		return 0, false
+	}
+	res, key, mode := e.resolve(s, repo)
+	if mode != ModeEnforce {
+		return 0, false
+	}
+	f, now := res.Figures, e.now()
+	bucket := cluster.LimitBucket(key)
+	take := cluster.LimitOp{Kind: cluster.OpTake, Bucket: bucket, Marker: true, Now: now, N: 1}
+	var ws []window
+	if bw := burstWindow(f); bw > 0 {
+		ws = append(ws, window{i: addWindow(&take, burstCounter(bw), bucket, bw, now, f.Burst()), w: bw, limit: f.Burst()})
+	}
+	if f[RequestsPerHour] > 0 {
+		ws = append(ws, window{i: addWindow(&take, ctrRequestsHour, bucket, hour, now, f[RequestsPerHour]), w: hour, limit: f[RequestsPerHour]})
+	}
+	for i := range take.Windows {
+		take.Windows[i].Peek = true // read, never counted
+	}
+	var b cluster.LimitBatch
+	b.Add(take)
+	out, local, err := e.run(ctx, &b)
+	if err != nil {
+		return 0, false
+	}
+	r := out[0]
+	if wait, blocked := markerRemaining(r.Value, e.now()); blocked {
+		return wait, true
+	}
+	for _, w := range ws {
+		if st := r.Windows[w.i]; !st.Fits {
+			_, el := cluster.WindowIndex(now, w.w)
+			return cluster.RoomAfter(st.Cur, st.Prev, el, w.w, e.scaled(w.limit, local), 1), true
+		}
+	}
+	return 0, false
+}
+
 // checkBlock decides the block of the budget key from the marker the take read (R-LIM-025).
 func (e *Engine) checkBlock(ctx context.Context, c *Charge, mk string, st *Stage, enforce bool) {
 	if mk == "" {

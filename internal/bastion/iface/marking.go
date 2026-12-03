@@ -243,7 +243,9 @@ const (
 	// main installation tells which to nobody (R-AUTH-002).
 	SubjectInvalid SubjectKind = "invalid"
 	// SubjectThrottled: the address is in the failed-credential throttle's
-	// throttled mode and the credential is not exempt (R-AUTH-038). Check only.
+	// throttled mode and the credential is not exempt (R-AUTH-038), or the
+	// token's subject is blocked or at a request figure of the download limits
+	// (R-LIM-025, Q-BAS-554), so the Bastion renews none of its answers. Check only.
 	SubjectThrottled SubjectKind = "throttled"
 )
 

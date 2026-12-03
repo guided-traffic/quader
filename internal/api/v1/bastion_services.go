@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
@@ -58,6 +59,10 @@ type BastionServices struct {
 	// SubjectLimits names what the Bastion of the registration bastionID charges a signed-in caller against (R-BAS-096, Q-BAS-328):
 	// the subject's key and the rule of the Bastion's place; nil names nothing, and the check answer carries no member limits.
 	SubjectLimits func(ctx context.Context, p httpserver.Principal, bastionID string) *iface.SubjectLimits
+	// Holds reports whether the main installation's stage 7 would refuse the signed-in caller p's next request to one of repos now,
+	// by its block (R-LIM-025) or a request figure, and the longest wait; the check then answers throttled and renews no answer
+	// (Q-BAS-554). It counts nothing. nil holds no caller.
+	Holds func(ctx context.Context, p httpserver.Principal, repos []qname.Repo) (time.Duration, bool)
 }
 
 // BastionFeedSource is what the handshake and the feed operation read of the revocation feed (R-BAS-010, R-BAS-015):

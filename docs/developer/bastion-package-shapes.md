@@ -99,8 +99,10 @@ The order:
 | The metric | `metrics.AnswerPackage` | the value `package` of `kind` of `quader_bastion_answers` and `quader_bastion_answers_total` |
 
 What the build changed in the design: a package answer ends together with the shape answer it was obtained with, so its renewal is the check
-of step 4 more often than the conditional request R-BAS-084 named, and the check consults no limit
-([Q-BAS-270](../spec/bastion.md#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check), H-1381 widened).
+of step 4 more often than the conditional request R-BAS-084 named, and the check consulted no limit
+([Q-BAS-270](../spec/bastion.md#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check), H-1381 widened;
+since [Q-BAS-554](../spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject) it consults the block and the
+request figures).
 
 ## Tests and what they cost
 
@@ -167,10 +169,6 @@ credential, which the Bastion passes on while anonymous reads are on
   `304` alike, carry `Quader-Bastion-Package` with the image and `Package-Read: full` for a registry token of the image.
 - **Other formats' packages.** Whether Debian's pool files and the documents of Ansible Galaxy and the ClamAV definitions name a package in
   their targets.
-- **A finding about today's code, read and not run:** a blocked full reader's shape answer keeps being renewed by the background refresh,
-  since the check consults no limit (the timing asymmetry of a first read, H-1384, was closed on 2026-12-03 by Q-BAS-544)
-  ([H-1381](../spec/bastion.md#h-1381--the-main-installations-limits-and-blocks-do-not-reach-hits-from-per-package-answers),
-  [background.go](../../internal/bastion/engine/background.go), [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)).
 - **Lenient decoding.** That a replica of the previous release ignores the member `package` of entries
   ([sign.go](../../internal/bastion/cache/sign.go), line 93) and of Valkey records ([answerstore.go](../../internal/bastion/engine/answerstore.go),
   line 145): read, not run. A replica of the previous release that renews an entry writes it without the member, which clears the package:
