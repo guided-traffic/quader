@@ -192,10 +192,12 @@ func TestR_BAS_015_AnUnpublishNamesTheRepositoryAndEveryVirtualRepositoryIncludi
 	}
 }
 
-// TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped: events written by the real services, not by the
-// test: a group member removed (the member is named in the event, the entry carries the ID) and a user disabled.
-// The settings and grants entries of a lowered level are the project service's events (work package 1e).
-func TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped(t *testing.T) {
+// TestR_BAS_015_TheRealIdentityEventsAreMappedAndAnAddedMemberIsNamed: events written by the real services, not by the
+// test. A user or service account created and a group's own creation yield no entry; the members a group is created with are
+// added members and yield one principal entry naming them, since a member added may take the group's rule at a Bastion's place
+// (Q-BAS-553); a member removed (named in the event, the entry carries the ID) and a user disabled yield one each. The settings
+// and grants entries of a lowered level are the project service's events (work package 1e).
+func TestR_BAS_015_TheRealIdentityEventsAreMappedAndAnAddedMemberIsNamed(t *testing.T) {
 	s, _, bst := feedSite(t, siteOpts{})
 	b := s.bastionClient(bst)
 	ctx := context.Background()
@@ -209,11 +211,15 @@ func TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped(t *testing.T) 
 		t.Fatal(err)
 	}
 	bot := s.serviceAccount("ci-bot")
+	if created, _ := b.poll(0); len(created) != 0 {
+		t.Fatalf("a created user or service account reached the feed: %v", created)
+	}
 	if _, err := s.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "devs", Members: []string{"alice", "sa:ci-bot"}}); err != nil {
 		t.Fatal(err)
 	}
-	if all, _ := b.poll(0); len(all) != 0 {
-		t.Fatalf("widenings reached the feed: %v", all)
+	added, _ := b.poll(0)
+	if len(added) != 1 || added[0].Kind != iface.FeedPrincipal || !slices.Equal(sortedCopy(added[0].Principals), sortedCopy([]string{alice.ID, bot.ID})) {
+		t.Fatalf("a group created with two members: %+v, want one principal entry naming %v", added, []string{alice.ID, bot.ID})
 	}
 	if _, err := s.manager.PatchMembers(ctx, admin, "devs", "manual", nil, []string{"alice", "sa:ci-bot"}); err != nil {
 		t.Fatal(err)
@@ -221,7 +227,14 @@ func TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped(t *testing.T) 
 	if err := s.manager.DisableUser(ctx, admin, "alice", principal.DisableOptions{Reason: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	all, _ := b.poll(0)
+	// The lookback sends the entry of the added members again; what is new after it are the removal's and the disable's.
+	var all []iface.FeedEntry
+	again, _ := b.poll(0)
+	for _, e := range again {
+		if e.ID != added[0].ID {
+			all = append(all, e)
+		}
+	}
 	var kinds []iface.FeedKind
 	for _, e := range all {
 		kinds = append(kinds, e.Kind)
