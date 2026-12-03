@@ -32,7 +32,7 @@ func TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit(t *testing.T) {
 
 	args := map[string]string{
 		"package_id": pkg, "after_at": "'infinity'", "after_version": "''", "withheld": "'{}'", "whole": "true",
-		"allowed": "'{}'", "max_rows": "51",
+		"allowed": "'{}'", "readable": "'{}'", "holder_repo": "0", "holder_name": "''", "max_rows": "51",
 	}
 	first := testenv.QueryText(t, "package_view.sql", "PackageViewVersionPageDesc", args)
 	args["after_at"], args["after_version"] = "(now() + interval '1000 seconds')", "'0.0.1000'"
@@ -49,7 +49,7 @@ func TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit(t *testing.T) {
 	}
 
 	keyArgs := map[string]string{
-		"package_id": pkg, "after_key": `'\x02'::bytea`, "withheld": "'{}'", "whole": "true", "allowed": "'{}'", "max_rows": "51",
+		"package_id": pkg, "after_key": `'\x02'::bytea`, "withheld": "'{}'", "whole": "true", "allowed": "'{}'", "readable": "'{}'", "holder_repo": "0", "holder_name": "''", "max_rows": "51",
 	}
 	kFirst := testenv.QueryText(t, "package_view.sql", "PackageViewVersionKeyDesc", keyArgs)
 	mid, _ := e.st.VersionKey("npm", "0.0.1000-rc.1")
@@ -67,7 +67,7 @@ func TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit(t *testing.T) {
 	}
 	repo := e.st.Text(`SELECT id::text FROM repositories WHERE key = 'npm-local'`)
 	latest := testenv.QueryText(t, "package_view.sql", "PackageViewLatest", map[string]string{
-		"withheld": "'{}'", "whole": "'{" + repo + "}'", "rows": "'{}'", "packages": "ARRAY['npm' || chr(31) || 'left-pad']",
+		"withheld": "'{}'", "whole": "'{" + repo + "}'", "rows": "'{}'", "readable": "'{}'", "packages": "ARRAY['npm' || chr(31) || 'left-pad']",
 		"scope": "'{" + repo + "}'", "has_repos": "false", "repos": "'{}'",
 	})
 	if read := e.st.RowsRead(latest)["package_versions"]; read > 2 {
@@ -75,7 +75,7 @@ func TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit(t *testing.T) {
 	}
 	list := testenv.QueryText(t, "package_view.sql", "PackageViewList", map[string]string{
 		"any_file": "'{deb}'", "document": "'{oci}'", "withheld": "'{}'", "formats": "'{npm}'", "has_repos": "true", "repos": "'{" + repo + "}'",
-		"name_prefix": "''", "exact_name": "''", "exact_format": "''", "whole": "'{" + repo + "}'", "rows": "'{}'", "q": "''",
+		"name_prefix": "''", "exact_name": "''", "exact_format": "''", "whole": "'{" + repo + "}'", "rows": "'{}'", "readable": "'{}'", "q": "''",
 		"q_ids": "'{}'", "q_ranks": "'{}'", "signed": "false", "after_relevance": "0", "keyword": "''", "keyword_ids": "'{}'", "has_from": "false",
 		"created_from": "''", "has_to": "false", "created_to": "''", "deprecated": "false", "deprecated_ids": "'{}'", "depends": "false", "depends_ids": "'{}'", "has_after": "false",
 		"sort": "'name'", "descending": "false", "after_time": "''", "after_name": "''",

@@ -331,6 +331,13 @@ type Exposure struct {
 	Versioning Versioning
 }
 
+// Rewrite is one rule of a rewrite of a name: Pattern is a regular expression anchored at both ends that Go's regexp and PostgreSQL
+// read alike (repository.Regexp), Replacement the text that replaces the match, with \1 to \9 for the pattern's groups as
+// PostgreSQL's regexp_replace takes them.
+type Rewrite struct {
+	Pattern, Replacement string
+}
+
 // Entry is one format in the catalog.
 type Entry struct {
 	Facts
@@ -348,6 +355,11 @@ type Entry struct {
 	// it as they apply to the protocol's package document (R-AUTHZ-005, Q-AUTHZ-250). Nil: such a question carries
 	// no path, and a grant with path patterns does not match it (fail closed).
 	DocumentPath func(name string) (path string, ok bool)
+	// DocumentRewrite is DocumentPath as data a statement of the database applies (api-and-ui.md Q-API-165): the first rule whose
+	// pattern matches a normalized name gives its document's path; no rule matching is no path. formats.Register derives it from the
+	// format's optional formats.DocumentRewriter, and the conformance kit holds it to PackageDocumentPath on the sample names. Nil:
+	// a listing whose readers have path patterns decides the rows of the format's repositories in Go.
+	DocumentRewrite []Rewrite
 	// InPackage reports whether a path pattern names only paths inside a package - npm's "<name>/-/…", NuGet's
 	// "<id>/<version>/…", OCI's "<name>/_tags/…" - and the package of the first such path; formats.Register derives it
 	// for a format with package names from the format's Classify and PackageDocumentPath. Path patterns name packages
@@ -362,7 +374,11 @@ type Entry struct {
 	// a claim on both; the decision point matches a pattern of a grant, a token scope or an exposure rule on both. Nil: every name
 	// has one spelling.
 	Spellings func(upstreamURL, name string) (canonical, other string)
-	Exposure  Exposure
+	// SpellingRewrite is the other spelling of Spellings as data a statement of the database applies (Q-API-165): the first rule
+	// whose pattern matches a name gives its other spelling, no rule matching is none. formats.Register derives it from the format's
+	// NameSpeller. Nil where Spellings is nil.
+	SpellingRewrite func(upstreamURL string) []Rewrite
+	Exposure        Exposure
 	// Ecosystem is the OSV ecosystem name of the format's vulnerability adapter (R-VULN-009), "" for a format without
 	// one. formats.Register derives it; the repository model reads it to refuse the member `vulnerabilities` where it
 	// does not apply (R-VULN-002), and the scanning derives the ecosystems it syncs from the entries that have one

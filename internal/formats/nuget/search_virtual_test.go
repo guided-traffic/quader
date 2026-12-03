@@ -195,6 +195,7 @@ func TestR_AUTHZ_016_TheReadScopeOfTheCallerAppliesToEachMemberSeparately(t *tes
 
 // memberScope answers by repository key.
 type memberScope struct {
+	formats.NoCompiledRows
 	shapes map[string]formats.ReadShape
 	may    func(repo, pkg, version string) bool
 }

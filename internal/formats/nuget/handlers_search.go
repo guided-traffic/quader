@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -23,10 +24,11 @@ const (
 	// searchScanBatch is the page a scan of a repository the caller reads row by row asks
 	// the store for: keys only, no metadata.
 	searchScanBatch = 500
-	// maxSearchScan bounds the packages the scans of one request look at, all members of a
-	// virtual repository together (Q-NUGET-76). A request that matches more answers 400 and
-	// never a partial count: the scan is linear in the matches, and a caller with a narrow
-	// grant on a large repository narrows the query (Q-NUGET-45). The bound is the one the
+	// maxSearchScan bounds the packages the scans of one request look at in which Go decides
+	// rows the statement did not, all members of a virtual repository together (Q-NUGET-76): the
+	// delivery rules of a remote, and a caller whose read the decision point cannot compile
+	// (Q-API-489). A request that matches more answers 400 and never a partial count. A scan whose
+	// statement returns only what the caller may read is not bounded. The bound is the one the
 	// package listings use for the same decision (R-API-029).
 	maxSearchScan = 200_000
 )
@@ -105,10 +107,10 @@ func (f *Format) runSearch(ctx context.Context, rq *formats.Request, st Store, p
 type searchTarget struct {
 	key qname.Repo
 	id  int64
-	// admits is the test of the include and exclude patterns that apply to the IDs of the
-	// search (R-REPO-005, Q-NUGET-77): the repository's own and, for a member, the virtual
-	// repository's. nil when no pattern restricts.
-	admits func(lowerID string) bool
+	// admits is the include and exclude patterns that apply to the IDs of the search
+	// (R-REPO-005, Q-NUGET-77): the repository's own and, for a member, the virtual
+	// repository's.
+	admits admission
 	// delivers is the delivery rules of a remote (R-NUGET-035, remote-curation.md R-CUR-003): a version they refuse is not found, and
 	// an ID without a delivered version not at all. nil when the repository delivers everything.
 	delivers func(lowerID, lowerVersion string) bool
@@ -118,30 +120,50 @@ type searchTarget struct {
 type patterned interface {
 	Restricts() bool
 	Admits(path string, folder bool) bool
+	NameRegexps() (include, exclude string, ok bool)
 }
 
-// patternsOf returns the test of the include and exclude patterns of the repositories: an ID
-// is admitted when every one of them admits it. NuGet's patterns match the lower-case ID (the
-// pattern subject is the name), as Authorize applies them to a document or a file. nil when
-// no repository restricts.
-func patternsOf(repos ...patterned) func(lowerID string) bool {
-	var restricting []patterned
+// admission is the include and exclude patterns of the repositories that restrict: an ID is
+// admitted when every one of them admits it. NuGet's patterns match the lower-case ID (the
+// pattern subject is the name), as Authorize applies them to a document or a file. The zero
+// value admits every ID.
+type admission struct{ repos []patterned }
+
+// patternsOf returns the admission of the repositories.
+func patternsOf(repos ...patterned) admission {
+	var a admission
 	for _, r := range repos {
 		if r.Restricts() {
-			restricting = append(restricting, r)
+			a.repos = append(a.repos, r)
 		}
 	}
-	if len(restricting) == 0 {
-		return nil
-	}
-	return func(lowerID string) bool {
-		for _, r := range restricting {
-			if !r.Admits(lowerID, false) {
-				return false
-			}
+	return a
+}
+
+// restricts reports whether a pattern restricts.
+func (a admission) restricts() bool { return len(a.repos) > 0 }
+
+// admits reports whether every repository admits the ID.
+func (a admission) admits(lowerID string) bool {
+	for _, r := range a.repos {
+		if !r.Admits(lowerID, false) {
+			return false
 		}
-		return true
 	}
+	return true
+}
+
+// compiled adds the patterns to a compiled row decision, one factor per repository (Q-API-489); ok
+// is false for patterns no expression over the name states.
+func (a admission) compiled(f rowfilter.Repo) (rowfilter.Repo, bool) {
+	for _, r := range a.repos {
+		include, exclude, ok := r.NameRegexps()
+		if !ok {
+			return rowfilter.Repo{}, false
+		}
+		f = f.And([]rowfilter.Set{{NameInclude: include, NameExclude: exclude}})
+	}
+	return f, true
 }
 
 // searchRepo is the search of one repository's rows for the caller whose read scope is given:
@@ -158,11 +180,21 @@ func searchRepo(ctx context.Context, st Store, scope formats.ReadScope, t search
 	switch {
 	case shape == formats.ReadNone:
 		return nil, 0, nil
-	case shape == formats.ReadAll && t.admits == nil && t.delivers == nil:
+	case shape == formats.ReadAll && !t.admits.restricts() && t.delivers == nil:
 		return searchWhole(ctx, st, q, p)
 	}
+	if f, ok := compiledRows(scope, shape, t); ok {
+		// The statement returns only the versions the caller may read (Q-API-489): the scan walks what
+		// the caller can see, and only the delivery rules, which Go decides, spend the budget. The
+		// rows are asked again below, which the compiled decision agrees with and which notes a
+		// Bastion's packages (R-BAS-081).
+		q.Readable = rowfilter.Filter{t.id: f}.JSON()
+		if t.delivers == nil {
+			budget = nil
+		}
+	}
 	mayRead := func(lowerID, lowerVersion string) bool {
-		if t.admits != nil && !t.admits(lowerID) {
+		if !t.admits.admits(lowerID) {
 			return false
 		}
 		if t.delivers != nil && !t.delivers(lowerID, lowerVersion) {
@@ -171,6 +203,19 @@ func searchRepo(ctx context.Context, st Store, scope formats.ReadScope, t search
 		return shape == formats.ReadAll || scope.MayRead(t.key, lowerID, lowerVersion)
 	}
 	return searchRows(ctx, st, q, p, mayRead, budget)
+}
+
+// compiledRows is the caller's read of the target with its patterns as the statement applies it, ok
+// false where Go decides a row.
+func compiledRows(scope formats.ReadScope, shape formats.ReadShape, t searchTarget) (rowfilter.Repo, bool) {
+	f := rowfilter.All()
+	if shape != formats.ReadAll {
+		var ok bool
+		if f, ok = scope.CompileRows(t.key); !ok {
+			return rowfilter.Repo{}, false
+		}
+	}
+	return t.admits.compiled(f)
 }
 
 // searchWhole is the search of a caller who reads every package: the store counts and cuts
@@ -245,12 +290,14 @@ func searchRows(ctx context.Context, st Store, q rows.SearchQuery, p search.Para
 		window       []windowEntry
 	)
 	start := func() {
-		budget.refund(spent)
+		if budget != nil {
+			budget.refund(spent)
+		}
 		total, spent, window = 0, 0, nil
 	}
 	visit := func(batch []rows.SearchHit) (bool, error) {
 		spent += len(batch)
-		if !budget.spend(len(batch)) {
+		if budget != nil && !budget.spend(len(batch)) {
 			return false, errScanTooLarge()
 		}
 		for _, h := range batch {

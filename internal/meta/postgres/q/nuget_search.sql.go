@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 )
 
 const nuGetSearchCount = `-- name: NuGetSearchCount :one
@@ -261,6 +262,10 @@ WITH terms AS MATERIALIZED (
        AND nv.listed AND pv.trashed_at IS NULL
        AND ($5::boolean OR NOT nv.is_prerelease)
        AND ($6::boolean OR NOT nv.is_semver2)
+       AND (NOT $7::boolean
+            OR pv.package_id IN (SELECT readable_packages($8::jsonb))
+            OR ($8::jsonb -> $4::bigint::text ->> 'v' IS NOT NULL
+                AND row_readable($4::bigint, nv.lower_id, pv.version, $8::jsonb)))
 ), candidates AS (
     SELECT v.lower_id,
            (array_agg(v.search_doc ORDER BY v.sort_key DESC))[1] AS latest_doc,
@@ -298,6 +303,8 @@ type NuGetSearchScanParams struct {
 	RepositoryID int64
 	Prerelease   bool
 	Semver2      bool
+	Filtered     bool
+	Readable     json.RawMessage
 }
 
 type NuGetSearchScanRow struct {
@@ -315,7 +322,10 @@ type NuGetSearchScanRow struct {
 // version decides neither whether a package matches nor what is counted. The rank is the one
 // of NuGetSearchPage, the tier of the latest visible version, so a caller who reads the
 // repository whole and one who reads it row by row see the packages in one order. Keys only:
-// the page is read afterwards with NuGetSearchVersions.
+// the page is read afterwards with NuGetSearchVersions. With filtered, readable is the caller's
+// read compiled by the decision point (internal/rowfilter, api-and-ui.md Q-API-489) and the scan
+// holds only the versions readable_packages or row_readable (00193) allows, so it walks what the caller may read; the
+// format still asks the read scope about each, and decides the delivery rules of a remote.
 func (q *Queries) NuGetSearchScan(ctx context.Context, arg NuGetSearchScanParams) ([]NuGetSearchScanRow, error) {
 	rows, err := q.db.Query(ctx, nuGetSearchScan,
 		arg.RowOffset,
@@ -324,6 +334,8 @@ func (q *Queries) NuGetSearchScan(ctx context.Context, arg NuGetSearchScanParams
 		arg.RepositoryID,
 		arg.Prerelease,
 		arg.Semver2,
+		arg.Filtered,
+		arg.Readable,
 	)
 	if err != nil {
 		return nil, err

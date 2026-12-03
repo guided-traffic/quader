@@ -509,7 +509,10 @@ func (Resolver) ReadScope(_ context.Context, rq *formats.Request, _ []qname.Repo
 // kitScope is the read scope Allow stands for: every repository is read whole while Allow is nil, and row by row once a
 // test decides targets with it. A package and each of its versions are decided on the package document's path, as the
 // decision point decides them (Q-AUTHZ-255).
-type kitScope struct{ h *Host }
+type kitScope struct {
+	formats.NoCompiledRows
+	h *Host
+}
 
 func (s kitScope) Shape(qname.Repo) formats.ReadShape {
 	if s.h.opts.Allow == nil {

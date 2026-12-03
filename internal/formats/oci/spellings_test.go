@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 )
 
 const dockerHub = "https://registry-1.docker.io"
@@ -91,6 +92,30 @@ func TestNameSpellingsNameTheCanonicalSpellingFirst(t *testing.T) {
 		canonical, other := f.NameSpellings(c.url, c.name)
 		if canonical != c.canonical || other != c.other {
 			t.Errorf("NameSpellings(%q, %q) = %q, %q; want %q, %q", c.url, c.name, canonical, other, c.canonical, c.other)
+		}
+	}
+}
+
+// TestR_OCI_025_TheRulesOfTheOtherSpellingGiveWhatNameSpellingsGives: the rules a listing's statement applies (NameSpellingRewrite,
+// api-and-ui.md Q-API-489) give every name the other spelling NameSpellings gives it, on Docker Hub without and with a namespace prefix,
+// on another upstream and on none.
+func TestR_OCI_025_TheRulesOfTheOtherSpellingGiveWhatNameSpellingsGives(t *testing.T) {
+	f := &Format{}
+	for _, up := range []string{dockerHub, dockerHub + "/bitnami", "https://ghcr.io", ""} {
+		rules := rowfilter.Repo{Spelling: f.NameSpellingRewrite(up)}
+		if rules.Spelling == nil {
+			t.Fatalf("%q: no rules", up)
+		}
+		for _, name := range []string{"busybox", "library/busybox", "library/a/b", "acme/tool", "library", "a.b-c_d"} {
+			canonical, other := f.NameSpellings(up, name)
+			want := other
+			if other != "" && name != canonical {
+				want = canonical
+			}
+			got, _ := rules.OtherSpelling(name)
+			if got != want {
+				t.Errorf("%q on %q: the rules give %q, NameSpellings %q", name, up, got, want)
+			}
 		}
 	}
 }

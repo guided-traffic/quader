@@ -1041,6 +1041,19 @@ by the next. `TestR_HA_013_NoIndexOrStoredColumnFoldsCase` (integration area `se
 inserts rows by SQL calls `Stack.FoldText`. 00176 empties `nuget_version.search_fields`: the first writer and the fill of 00172 built the
 ID's words of the lower-case ID, so the fill writes every NuGet row again with the words of the ID as published (R-NUGET-010).
 
+## A listing's row decision (00193)
+
+[00193_row_readable](../../internal/meta/postgres/migrations/00193_row_readable.sql) adds two functions over the caller's read compiled
+by the decision point ([internal/rowfilter](../../internal/rowfilter), [api-and-ui.md](../spec/api-and-ui.md) Q-API-489):
+`readable_packages(filter)` (stable SQL, `jit` off) returns the packages of the filters without a version expression in one set-based
+pass, which a statement asks as `p.id IN (SELECT readable_packages(...))`, computed once and probed by hash; `row_readable(repo, name,
+version, filter)` (immutable SQL) decides one version, for a filter marked `v` (an exposure rule's version globs). The statements of
+[package_view.sql](../../internal/meta/postgres/queries/package_view.sql) and `NuGetSearchScan` (with `filtered`) use both; a statement of
+one package takes the filter only when it is versioned, else `Scope.packageRead` decides the package once. On 200,000 versions the
+per-version function costs about 13 µs a row and the set-based one a fraction of it ([H-299](../security/permissions.md#h-299--the-cost-of-a-package-list-for-a-caller-with-row-level-grants-depends-on-versions-the-caller-cannot-read)).
+`rowfilter.Evaluator` is the same evaluation in Go, and `TestR_API_029_CompiledRowsAgreeInTheDatabase` holds both functions to the
+decision point's answers. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with

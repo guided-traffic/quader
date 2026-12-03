@@ -176,7 +176,10 @@ SELECT l.lower_id, l.display_name, l.declared_id, l.version_id, l.lower_version,
 -- version decides neither whether a package matches nor what is counted. The rank is the one
 -- of NuGetSearchPage, the tier of the latest visible version, so a caller who reads the
 -- repository whole and one who reads it row by row see the packages in one order. Keys only:
--- the page is read afterwards with NuGetSearchVersions.
+-- the page is read afterwards with NuGetSearchVersions. With filtered, readable is the caller's
+-- read compiled by the decision point (internal/rowfilter, api-and-ui.md Q-API-489) and the scan
+-- holds only the versions readable_packages or row_readable (00193) allows, so it walks what the caller may read; the
+-- format still asks the read scope about each, and decides the delivery rules of a remote.
 WITH terms AS MATERIALIZED (
     SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
            NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id
@@ -203,6 +206,10 @@ WITH terms AS MATERIALIZED (
        AND nv.listed AND pv.trashed_at IS NULL
        AND (sqlc.arg(prerelease)::boolean OR NOT nv.is_prerelease)
        AND (sqlc.arg(semver2)::boolean OR NOT nv.is_semver2)
+       AND (NOT sqlc.arg(filtered)::boolean
+            OR pv.package_id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+            OR (sqlc.arg(readable)::jsonb -> sqlc.arg(repository_id)::bigint::text ->> 'v' IS NOT NULL
+                AND row_readable(sqlc.arg(repository_id)::bigint, nv.lower_id, pv.version, sqlc.arg(readable)::jsonb)))
 ), candidates AS (
     SELECT v.lower_id,
            (array_agg(v.search_doc ORDER BY v.sort_key DESC))[1] AS latest_doc,

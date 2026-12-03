@@ -184,9 +184,10 @@ func (s *Store) searchScan(ctx context.Context, query rows.SearchQuery) ([]rows.
 		if err != nil {
 			return err
 		}
+		filtered, readable := readableOf(query)
 		rs, err := qs.NuGetSearchScan(ctx, q.NuGetSearchScanParams{
 			RepositoryID: query.RepoID, Prerelease: query.Prerelease, Semver2: query.SemVer2, Terms: terms,
-			RowOffset: int64(max(query.Offset, 0)), RowLimit: int64(query.Limit),
+			RowOffset: int64(max(query.Offset, 0)), RowLimit: int64(query.Limit), Filtered: filtered, Readable: readable,
 		})
 		if err != nil {
 			return err
@@ -221,7 +222,9 @@ func (s *Store) SearchScan(ctx context.Context, query rows.SearchQuery, batch in
 		if !ok {
 			return errs.E(errs.Internal, errs.CodeInternal, "nuget: the transaction is not the database's")
 		}
-		rs, err := ptx.Query(ctx, q.NuGetSearchScanSQL, int64(0), int64(math.MaxInt64), terms, query.RepoID, query.Prerelease, query.SemVer2)
+		filtered, readable := readableOf(query)
+		rs, err := ptx.Query(ctx, q.NuGetSearchScanSQL, int64(0), int64(math.MaxInt64), terms, query.RepoID, query.Prerelease, query.SemVer2,
+			filtered, readable)
 		if err != nil {
 			return err
 		}
@@ -252,6 +255,14 @@ func (s *Store) SearchScan(ctx context.Context, query rows.SearchQuery, batch in
 		}
 		return err
 	})
+}
+
+// readableOf is the compiled read of a scan query as the statement takes it: whether it filters, and the filter ("{}" for none).
+func readableOf(query rows.SearchQuery) (bool, json.RawMessage) {
+	if len(query.Readable) == 0 {
+		return false, json.RawMessage("{}")
+	}
+	return true, json.RawMessage(query.Readable)
 }
 
 // scanHitOf builds the hit of a scan row: the listed visible versions with their match flags,

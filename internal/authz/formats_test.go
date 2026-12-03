@@ -33,18 +33,20 @@ func testRegistry() *catalog.Registry {
 			ID: "npm", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "npm",
 			PatternSubject: catalog.SubjectName, PackageNames: true,
 		},
-		Names:        exactNames{},
-		DocumentPath: npmDocumentPath,
-		InPackage:    npmInPackage,
-		Exposure:     catalog.Exposure{Exposable: true, Packages: true, Versions: true, Tags: true, Versioning: semverish{}},
+		Names:           exactNames{},
+		DocumentPath:    npmDocumentPath,
+		DocumentRewrite: []catalog.Rewrite{{Pattern: `(?s)^(.+)$`, Replacement: `\1`}},
+		InPackage:       npmInPackage,
+		Exposure:        catalog.Exposure{Exposable: true, Packages: true, Versions: true, Tags: true, Versioning: semverish{}},
 	})
 	r.Register(catalog.Entry{
 		Facts: catalog.Facts{
 			ID: "nuget", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "nuget",
 			PatternSubject: catalog.SubjectName, PackageNames: true, LowerCasePaths: true,
 		},
-		Names:        lowerNames{},
-		DocumentPath: nugetDocumentPath,
+		Names:           lowerNames{},
+		DocumentPath:    nugetDocumentPath,
+		DocumentRewrite: []catalog.Rewrite{{Pattern: `(?s)^(.+)$`, Replacement: `\1/index.json`}},
 	})
 	// Two formats whose packages have no document and so no path (catalog.Facts.NoPackageDocument, Q-AUTHZ-343): an APT-like
 	// one that no exposure rule narrows, and a database-like one an exposure rule narrows by paths alone, as ClamAV's.
@@ -53,8 +55,9 @@ func testRegistry() *catalog.Registry {
 			ID: "apt", Classes: []catalog.Class{catalog.Local}, Layout: "apt", PatternSubject: catalog.SubjectName, PackageNames: true,
 			NoPackageDocument: "an APT archive has no document per package",
 		},
-		Names:        exactNames{},
-		DocumentPath: noDocumentPath,
+		Names:           exactNames{},
+		DocumentPath:    noDocumentPath,
+		DocumentRewrite: []catalog.Rewrite{},
 	})
 	r.Register(catalog.Entry{
 		Facts: catalog.Facts{

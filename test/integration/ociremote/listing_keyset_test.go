@@ -34,7 +34,7 @@ func TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit(t *testing.T) {
 	mid := e.st.Text(`SELECT fetched_at::text FROM remote_cache_entries WHERE path = 'library/alpine/_tags/m1000'`)
 	args := map[string]string{
 		"repo_id": repo, "name": "'library/alpine'", "after_at": "'infinity'", "after_version": "''", "withheld": "'{}'",
-		"whole": "true", "allowed": "'{}'", "max_rows": "51",
+		"whole": "true", "allowed": "'{}'", "readable": "'{}'", "holder_repo": "0", "holder_name": "''", "max_rows": "51",
 	}
 	first := testenv.QueryText(t, "package_view.sql", "PackageViewTagPageDesc", args)
 	args["after_at"], args["after_version"] = "'"+mid+"'", "'m1000'"
@@ -65,7 +65,7 @@ func TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit(t *testing.T) {
 	}
 
 	keyArgs := map[string]string{
-		"repo_id": repo, "name": "'library/alpine'", "after_key": `'\x02'::bytea`, "withheld": "'{}'", "whole": "true", "allowed": "'{}'",
+		"repo_id": repo, "name": "'library/alpine'", "after_key": `'\x02'::bytea`, "withheld": "'{}'", "whole": "true", "allowed": "'{}'", "readable": "'{}'", "holder_repo": "0", "holder_name": "''",
 		"max_rows": "51",
 	}
 	kFirst := testenv.QueryText(t, "package_view.sql", "PackageViewTagKeyDesc", keyArgs)
@@ -86,7 +86,7 @@ func TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit(t *testing.T) {
 		}
 	}
 	latest := testenv.QueryText(t, "package_view.sql", "PackageViewLatest", map[string]string{
-		"withheld": "'{}'", "whole": "'{" + repo + "}'", "rows": "'{}'", "packages": "ARRAY['oci' || chr(31) || 'library/alpine']",
+		"withheld": "'{}'", "whole": "'{" + repo + "}'", "rows": "'{}'", "readable": "'{}'", "packages": "ARRAY['oci' || chr(31) || 'library/alpine']",
 		"scope": "'{" + repo + "}'", "has_repos": "false", "repos": "'{}'",
 	})
 	// The candidates of the latest tag: the highest release, the highest pre-release and the newest tag that is no version, one entry

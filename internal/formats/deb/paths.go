@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
 // The layout of R-DEB-003 and R-DEB-008. A local repository stores a package file at its canonical pool path and generates the
@@ -186,3 +187,6 @@ func classifyFile(segs []string) formats.PathInfo {
 // PackageDocumentPath reports ok false: an APT archive has no document per package. A remote answers the shadowing check from its
 // parsed index rows through its NameServer (R-DEB-023, Q-REPO-270).
 func (f *Format) PackageDocumentPath(string) (formats.Path, bool) { return formats.Path{}, false }
+
+// PackageDocumentRewrite implements formats.DocumentRewriter: no package has a document.
+func (f *Format) PackageDocumentRewrite() []catalog.Rewrite { return []catalog.Rewrite{} }

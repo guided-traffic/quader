@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys}, formats/oci/manifest, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys}, formats/oci/manifest, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -71,6 +71,10 @@ func layerTable() []layerRule {
 		// The one case fold of text (ha-and-helm.md R-HA-013, Q-HA-511): standard library and golang.org/x/text only, so that the
 		// writers that store a folded column, the searches that fold a question and the migration Job's fill fold alike.
 		{"internal/textfold", layerLeaf},
+		// The row decision of a listing compiled into data a statement applies (api-and-ui.md Q-API-165): the catalog's rewrite rules
+		// and the standard library only, a leaf so that the decision point compiles it, the package view and a format's search hand it
+		// to their statements and the tests evaluate it in Go.
+		{"internal/rowfilter", layerLeaf},
 		// The OpenPGP signer and verifier of the Debian repositories (R-DEB-015, R-DEB-016, R-DEB-020, Q-ARCH-383): with the verifier of
 		// OpenPGP signatures on artifacts (internal/signatures/scheme/openpgp, signatures.md R-SIG-006) the only importer
 		// of the OpenPGP module, standard library otherwise. A leaf so that the format (edge), its data port (domain) and the

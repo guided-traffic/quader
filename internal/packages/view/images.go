@@ -197,7 +197,7 @@ func (s *Service) imagesSeen(ctx context.Context, w *walk, cands []imageCandidat
 		for _, k := range w.admitted {
 			idx, err := qs.PackageViewImageSeen(ctx, q.PackageViewImageSeenParams{
 				Versions: versions, Digests: digests, Keys: keys, Ats: ats, PackageID: k.holder.PackageID, RepoID: k.holder.RepoID, Name: k.name,
-				Remote: k.remote, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, ByTime: !w.loaded,
+				Remote: k.remote, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, ByTime: !w.loaded,
 			})
 			if err != nil {
 				return err
@@ -206,7 +206,7 @@ func (s *Service) imagesSeen(ctx context.Context, w *walk, cands []imageCandidat
 				seen[at[j-1]] = true
 			}
 			unkeyed, err := qs.PackageViewImageUnkeyed(ctx, q.PackageViewImageUnkeyedParams{
-				PackageID: k.holder.PackageID, Digests: digests, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed,
+				PackageID: k.holder.PackageID, Digests: digests, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name,
 			})
 			if err != nil {
 				return err
@@ -337,7 +337,7 @@ func (s *Service) imageFacts(ctx context.Context, w *walk, digests [][]byte) (ma
 		for _, k := range w.admitted {
 			rs, err := qs.PackageViewImageTags(ctx, q.PackageViewImageTagsParams{
 				Digests: digests, PackageID: k.holder.PackageID, RepoID: k.holder.RepoID, Name: k.name, Remote: k.remote,
-				Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed,
+				Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name,
 			})
 			if err != nil {
 				return err
@@ -366,7 +366,7 @@ func (s *Service) imageFacts(ctx context.Context, w *walk, digests [][]byte) (ma
 				}
 			}
 			ds, err := qs.PackageViewImageDownloads(ctx, q.PackageViewImageDownloadsParams{
-				RepoID: k.holder.RepoID, Name: k.name, Digests: digests, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed,
+				RepoID: k.holder.RepoID, Name: k.name, Digests: digests, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name,
 			})
 			if err != nil {
 				return err

@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 )
 
@@ -278,6 +279,11 @@ func (names) Normalize(s string) (string, bool) {
 	}
 	n, ok := lowerID(s)
 	return n, ok
+}
+
+// PackageDocumentRewrite implements formats.DocumentRewriter: the document of a normalized (lower-case) ID is "{lower_id}/index.json".
+func (f *Format) PackageDocumentRewrite() []catalog.Rewrite {
+	return []catalog.Rewrite{{Pattern: `(?s)^(.+)$`, Replacement: `\1/` + indexFile}}
 }
 
 // PackageDocumentPath is the package document of R-NUGET-001: the version list of the ID,

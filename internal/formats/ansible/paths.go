@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
 // Two kinds of path meet in this format and must not be mixed up.
@@ -76,6 +77,15 @@ func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
 		return formats.Path{}, false
 	}
 	return formats.Path{Path: CollectionDocumentPath(ns, n)}, true
+}
+
+// PackageDocumentRewrite implements formats.DocumentRewriter: PackageDocumentPath for the names a repository stores, a role's
+// "role/<id>" and a collection's "<namespace>.<name>".
+func (f *Format) PackageDocumentRewrite() []catalog.Rewrite {
+	return []catalog.Rewrite{
+		{Pattern: `(?s)^role/([0-9]{1,12})$`, Replacement: dirRoles + `/\1/` + roleVersionsDocument},
+		{Pattern: `(?s)^([a-z0-9_]+)\.([a-z0-9_]+)$`, Replacement: dirCollections + `/\1/\2/` + CollectionDocument},
+	}
 }
 
 // Classify is the request descriptor of R-REPO-003 for a canonical path (R-ANS-002). A path it cannot classify is metadata, which

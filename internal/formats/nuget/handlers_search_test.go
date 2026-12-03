@@ -92,6 +92,7 @@ func (s *searchFake) calls() []rows.SearchQuery {
 
 // scopeFake is the read scope of one caller.
 type scopeFake struct {
+	formats.NoCompiledRows
 	shape formats.ReadShape
 	may   func(pkg, version string) bool
 }

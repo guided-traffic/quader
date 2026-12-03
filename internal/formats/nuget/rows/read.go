@@ -86,6 +86,10 @@ type SearchQuery struct {
 	// applied. The format then applies the terms to the versions the caller may read. It
 	// implies KeysOnly; the order is the one of the query without it.
 	PerVersion bool
+	// Readable, when set, is the caller's read of the repository compiled into the JSON the
+	// statement's row_readable applies (internal/rowfilter, api-and-ui.md Q-API-489): the scan
+	// returns only the versions it allows.
+	Readable []byte
 	// Only, when set, replaces the terms, the type and the page: the hits are the packages
 	// holding one of these listed versions, each with those versions alone, and Latest is
 	// the highest of them. The scan that found the versions has applied the terms and the

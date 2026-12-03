@@ -545,14 +545,33 @@ that format cannot place in a package. What the caller learns is that the file e
 
 ### H-299 · The cost of a package list for a caller with row-level grants depends on versions the caller cannot read
 
-Live today for a caller whose read of a repository is narrowed by a package pattern, a path pattern, a token scope with elements or an
-endpoint with exposure rules (`authz.ReadRows`), on every operation of R-API-029. Before the statements run, the service lists the
-versions of those repositories (at most 200 000) and asks the decision point about each, so the time of an answer grows with the
-versions in the repository, hidden ones included, and the answer is `400` above the bound whatever the caller may read of it. What
-it reveals is an order of magnitude of the size of a repository the caller can read in part; what makes it real is a caller who can
-measure the time of its own requests and who has such a grant. A caller with an unrestricted read of a repository (`ReadAll`) pays
-nothing for the versions of other repositories. Closing it needs the pattern set compiled into the statement; Q-API-165 names the
-condition for doing so.
+Narrowed on 2026-12-03 (api-and-ui.md Q-API-489). A caller whose read of a repository is narrowed (`authz.ReadRows`) has the decision compiled
+into the statements of R-API-029 (`CompileRows`; `readable_packages` and `row_readable` of 00193): no bound refuses it. What remains:
+
+- **Go-decided forms.** Where the decision point cannot state the decision exactly (an exposure rule with a version range or without
+  pre-releases, a CI token, a system, certificate or link subject, a repository's include or exclude patterns over the path, a path pattern of
+  a format without rules for its documents' paths), the service lists the versions of those repositories (at most 200 000) and asks
+  `MayRead` about each: the time grows with the versions, hidden ones included, and the answer is `400` above the bound. Live for an endpoint
+  with such exposure rules and for CI tokens.
+- **A filter with version globs.** An exposure rule's version include or exclude globs make the filter decide each version with
+  `row_readable`, about 15 µs a version: the time of a list grows with the repository's versions at that rate. Live for an endpoint whose
+  rules name versions by glob.
+- **Every other narrowed read** is decided per package in one pass (`readable_packages`), whose time grows with the repository's packages at
+  the rate a reader of the whole repository pays: measured once (2026-12-03, `TestMeasureCompiledRows`, an npm and a NuGet repository of
+  20,000 packages of 10 versions each, a reader of one package in ten, medians on a shared developer machine):
+
+  | Read | Whole reader | Narrowed reader |
+  |---|---|---|
+  | count of the 200,000 versions | 53 ms (no filter) | 63 ms (`readable_packages`); 3,357 ms with `row_readable` per version |
+  | `GET /api/v1/packages` by name, 25 | 291 ms | 489 ms |
+  | the same by update time (counts every version) | 787 ms | 610 ms |
+  | NuGet search, no query | 2,822 ms | 1,564 ms |
+  | NuGet search `q=team` | 3,280 ms | 1,687 ms |
+
+  Before the change the narrowed reader was decided in Go, one `MayRead` per version. The cost is bounded by the repository's size as a
+  whole reader's is, so this part tells a narrowed caller no more than a reader of the whole repository learns from its own time.
+
+A caller with an unrestricted read of a repository (`ReadAll`) pays nothing for the versions of other repositories.
 
 ### H-326 · A token scoped to a virtual repository by its key reaches the members the repository has when it is used
 
@@ -572,22 +591,16 @@ All of this stays inside the owner's own rights; the bound is the owner, the lif
 
 ### H-335 · A NuGet search by a caller with row-level grants scans up to 200,000 matches per request
 
-Live today for a caller whose read of a NuGet repository is narrowed row by row (`authz.ReadRows`: a package or path pattern in a grant, a token
-scope with elements, or an endpoint with exposure rules), and for every caller of a repository with include or exclude patterns (Q-NUGET-77),
-who calls `GET …/v3/search` (R-NUGET-010, Q-NUGET-45). SQL cannot ask the decision point which versions the caller may read, so `totalHits`
-stays exact by scanning the candidates in rank order and asking `MayRead` per listed version; the scan stops with `400` above 200,000
-packages and never returns a partial count. The scan is one statement in one transaction that tests the terms on every listed visible
-version of the repository, so that a term meets only the versions the caller may read (`NuGetSearchScan`, Q-NUGET-74), ranks the
-repository once and hands its rows to the format in batches of 500 as they arrive (`Store.SearchScan`); the database work of one request
-is one pass over the versions of the repository and a sort of its candidates, and the transaction holds a connection for the whole scan.
-The CPU on the replica is proportional to the candidates (not to the page): a query that matches a large repository, repeated, can hold a replica and the database busy, and each request
-pays the scan again because nothing caches it. A caller with an unrestricted read (`ReadAll`) of a repository without patterns is counted and
-paged by SQL and pays no scan. What bounds it today is the 1,024-byte and 16-term limit of `q` and the 200,000 cap; nothing caches or
-rate-limits the scan itself. Closing it needs the readable package names handed to the statement (the condition is in Q-NUGET-45 and
-Q-NUGET-74); H-299 is the same cost for the package list. Through a virtual repository the scans of the members, a remote member's
-cache-only search included, share the one budget of
-200,000 packages, and at most four members are asked at once ([search_virtual.go](../../internal/formats/nuget/search_virtual.go), Q-NUGET-76),
-so a request holds at most four database connections and looks at no more packages than one repository may, whatever the number of members.
+Narrowed on 2026-12-03 (Q-API-489). The scan of a caller whose read of a NuGet repository is narrowed row by row, or of a repository with
+include or exclude patterns over the name (Q-NUGET-77), applies the compiled read in its statement (`NuGetSearchScan` with
+`readable_packages`, or `row_readable` for a filter with version globs), so it hands the format only versions the caller may read and
+spends no budget; measured on 200,000 versions it takes less time than a whole reader's search (H-299's table). The scan is one statement
+in one transaction that tests the terms on every listed visible version the caller may read (Q-NUGET-74) and hands its rows over in
+batches of 500 (`Store.SearchScan`); the transaction holds a connection for the whole scan and nothing caches it, as for a whole reader.
+The bound of 200,000 packages with `400` stays where Go decides rows the statement did not: the delivery rules of a remote (R-CUR-003)
+and the forms of H-299 that stay in Go. Through a virtual repository at most four members are asked at once
+([search_virtual.go](../../internal/formats/nuget/search_virtual.go), Q-NUGET-76), so a request holds at most four database connections,
+and the scans in which Go decides rows share one budget of 200,000 packages.
 
 ### H-2475 · A user declared before anyone signed in is bound to whoever signs in first with that username
 

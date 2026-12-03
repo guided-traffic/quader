@@ -59,7 +59,7 @@ func (sc Scope) dependentRepos(format, project string) (repos []int64, whole boo
 		if !in {
 			whole = false
 		}
-		if in || slices.Contains(sc.rowRepos, id) {
+		if in || slices.Contains(sc.rowRepos, id) || slices.Contains(sc.compiled, id) {
 			repos = append(repos, id)
 		}
 	}
@@ -80,7 +80,7 @@ func (sc Scope) ofFormats(repos []int64, formats []string) []int64 {
 // dependencyNames are the names a package is used under in the repositories: its own, and the names its visible versions provide.
 func (s *Service) dependencyNames(ctx context.Context, sc Scope, qs *q.Queries, name string, repos, withheld []int64) ([]string, error) {
 	provided, err := qs.PackageViewProvided(ctx, q.PackageViewProvidedParams{
-		Repos: ids(repos), Name: name, Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows),
+		Repos: ids(repos), Name: name, Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 	})
 	if err != nil {
 		return nil, err
@@ -110,7 +110,7 @@ func (s *Service) Dependents(ctx context.Context, sc Scope, format, name, projec
 			return err
 		}
 		rows, err = qs.PackageViewDependents(ctx, q.PackageViewDependentsParams{
-			Repos: repos, Names: names, Self: name, Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows),
+			Repos: repos, Names: names, Self: name, Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 			MaxRows: rows32(limit),
 		})
 		return err

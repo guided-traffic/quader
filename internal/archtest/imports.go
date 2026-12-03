@@ -231,6 +231,9 @@ func formatAllowed() []string {
 		// The charge of a request's work memory, a leaf: a format charges the parse of a document to the replica's memory guard before
 		// it starts (R-ARCH-005, Q-ARCH-1080).
 		"internal/workmem",
+		// A listing's row decision compiled into data, a leaf: a format hands the caller's compiled read and its repositories' patterns
+		// to its data port's search, whose statement applies them (api-and-ui.md Q-API-489).
+		"internal/rowfilter",
 	}
 }
 

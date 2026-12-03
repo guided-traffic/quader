@@ -109,7 +109,7 @@ type fakeResolver struct {
 	refuse  map[string]error
 }
 
-type allScope struct{}
+type allScope struct{ formats.NoCompiledRows }
 
 func (allScope) Shape(qname.Repo) formats.ReadShape      { return formats.ReadAll }
 func (allScope) MayRead(qname.Repo, string, string) bool { return true }

@@ -134,7 +134,7 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 		for _, hit := range r.hits {
 			// A local member's hits passed both filters in its scan; these are the filters of
 			// what a remote member contributes, which no read scope decided.
-			if a := admits[r.member.Member.Name.String()]; a != nil && !a(hit.LowerID) {
+			if !admits[r.member.Member.Name.String()].admits(hit.LowerID) {
 				removed++
 				continue
 			}
@@ -174,9 +174,9 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 // repository's, nil when neither restricts (R-REPO-005, Q-NUGET-77). A search has no name, so
 // the plan did not apply them. The patterns are read from the virtual repository's own member
 // list; a planned member that is not on it is a fault of the plan.
-func memberPatterns(rq *formats.Request, plan *formats.VirtualPlan) (map[string]func(lowerID string) bool, error) {
+func memberPatterns(rq *formats.Request, plan *formats.VirtualPlan) (map[string]admission, error) {
 	all := rq.Repo.Members()
-	out := make(map[string]func(string) bool, len(plan.Members))
+	out := make(map[string]admission, len(plan.Members))
 	for _, m := range plan.Members {
 		found := false
 		for j := range all {
@@ -238,7 +238,7 @@ func exposedHit(view formats.ExposureView, h rows.SearchHit) (rows.SearchHit, bo
 // the upstream's less what the page removed for an unrestricted caller; for a row-level caller it
 // is what the member's page supports, one client page (take) ahead while the upstream reports
 // more, also when the member is asked to count only (Q-NUGET-163).
-func (f *Format) searchRemote(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, take int, admits func(string) bool, budget *scanBudget) ([]rows.SearchHit, int, error) {
+func (f *Format) searchRemote(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, take int, admits admission, budget *scanBudget) ([]rows.SearchHit, int, error) {
 	return f.searchRemoteMember(ctx, rq, st, m, p, take, admits, budget)
 }
 

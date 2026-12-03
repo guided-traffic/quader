@@ -1721,8 +1721,11 @@ remain as their owners define them.)
 - The visibility filter is decided per repository by the decision point and passed into the statements that
   count (Q-API-165): a caller who may read only some versions of a package sees a `versionCount`,
   `downloadCount`, `createdAt`, `updatedAt`, `repositories` and `latestVersion` computed from those, in the list, in
-  the package summary and in the version list. A request that would need the decision point to decide more than
-  200 000 versions one by one answers `400` and asks for a narrower filter; it never answers a partial set. On an
+  the package summary and in the version list. The patterns of the caller's grants, token scope and endpoint and the
+  repository's own are compiled into the statements, which return only what the caller may read (Q-API-489). Where the
+  decision point decides versions one by one in Go instead (an exposure rule with a version range or without pre-releases,
+  a CI token), a request that would need more than 200 000 of them answers `400` and asks for a narrower filter; it never
+  answers a partial set. On an
   endpoint with exposure rules (R-EP-014) the same rule applies to the exposed packages and versions, and a
   dist-tag in the `metadata` names a version only when the caller may read it. A version of a name that the
   include and exclude patterns of its repository do not admit (R-REPO-005) is not served, and so is not listed
@@ -15701,6 +15704,8 @@ R-API-029 requires that every aggregate of the list counts only versions the cal
 **Choice:** (c). `authz.ReadScoper.ReadScopeOn` (`internal/authz/visible.go`) returns a `ReadScope` for the request's index: `Shape(key)` is `ReadAll` only when an unrestricted read grant (or `content:bypass`) holds, the token scope does not narrow and the endpoint exposes everything; `ReadNone` for a repository the index does not know, a virtual one (it holds no rows; it shows its members' rows) and one without a read grant; `ReadRows` otherwise. `MayRead(repo, package, version)` is `DecideOn` without the audit event and the denial counters. `view.Service.Scope` lists the versions of the `ReadRows` repositories (at most `DefaultMaxRows`, 200 000; more answers `400`, never a partial set), asks `MayRead` of each and passes the keys of `ReadAll` and the readable `repo, package, version` triples to the statements of `package_view.sql` as arrays. A test (`TestR_API_029_ReadScopeAgreesWithTheDecisionPoint`) checks the classification against `DecideOn` over every subject, endpoint, repository, package and version of a fixture. A repository with include or exclude patterns is never read whole: its versions are decided row by row, with the patterns (`Topology.Admits`) in front of the grant. A virtual repository is shown in a version's `repositories` only when the caller may read it and one of its members holds the version.
 
 **Rationale:** (c) makes the filter part of the statement that counts, so no aggregate can include a hidden version, and keeps the cost proportional to what a narrowed caller can see. The bound turns "too broad" into a refusal that says so. The development agent revisits this when an installation has callers with package-narrowed grants on repositories with more than 200 000 versions: the per-row decision then moves into the statement as a compiled pattern set.
+
+**Amended (2026-12-03, Q-API-489):** the revisit condition is met by the owner's rule of generous enterprise defaults (decision #15): a `ReadRows` repository, and one read whole that has include or exclude patterns, is decided by the statements themselves from its compiled decision; only the forms Q-API-489 leaves to Go list their versions and ask `MayRead`, under the bound. The test is `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` with the compiled form, and `TestR_API_029_CompiledRowsAgreeInTheDatabase` for PostgreSQL.
 
 **Applied in the spec:** R-API-029 (the visibility rule and its bound); [security: permissions](../security/permissions.md).
 
@@ -31442,6 +31447,49 @@ Status: **Decided by the development agent** on 2026-12-01 (the status badges' p
 | (b) Always this installation | One host | Plain | The main installation is often not reachable from another site |
 
 **Choice:** (a). **Applied in the spec:** R-API-087.
+
+### Q-API-489 · A narrowed read is compiled into the statement: patterns as regular expressions, the formats' names as rewrite rules
+
+Status: **Decided by the development agent** on 2026-12-03 (decision #15 of the open-decisions plan, under the owner's rule "enterprise
+defaults, generous"); it stands until the owner objects.
+
+Context: Q-API-165 decided the rows of a repository the caller reads only in part in Go, one `MayRead` per version, at most 200 000 per
+request (H-299), and the NuGet search the same with a budget of 200,000 packages (Q-NUGET-74, H-335). A reader with a package pattern on a
+large remote got `400`, and the time of a list grew with the versions it could not read.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Compile the decision into data the statement applies (chosen) | `authz.RowCompiler.CompileRows` states `MayRead` of one repository as alternatives of factors of pattern sets (`internal/rowfilter`); each glob of R-AUTHZ-005 becomes one regular expression Go and PostgreSQL read alike (`repository.Regexp`); the path of a package's document and the other spelling of a name are rewrite rules the format states (`formats.DocumentRewriter`, `formats.NameSpellingRewriter`, `catalog.Rewrite`); the functions `readable_packages` (once per statement, for a filter without a version expression) and `row_readable` (per version, for one with) of 00193 evaluate it | The database returns only what the caller may read; no bound for these readers; Go keeps the one decision point and the tests hold the compiled form to it row by row | A per-row function in the statements; the rewrite rules are a second statement of what `PackageDocumentPath` says, held to it by the kit |
+| (b) A table of readable names per caller | Materialize the decision | Plain joins | A copy per caller and per change of a grant; the exposure's version globs need versions |
+| (c) Keep Go and raise the bound | One constant | Nothing new | The time oracle and the refusal stay, only later |
+
+**Choice:** (a). The forms and where they are decided:
+
+| Form (R-AUTHZ-005, R-EP-012) | Decided |
+|---|---|
+| A name glob (`*`, `**`, `?`, `\` escape, literal) of a grant, a token scope, an exposure rule, a repository's include/exclude | SQL: one anchored expression per list, over the normalized name, compared bytewise |
+| A path glob (`*` within a segment, `**` as whole segments, `?`, escape) | SQL: over `/` and the path of the package's document from the format's rewrite rules; the format's case fold of paths as `lower()` |
+| A path glob of a format that states no rules for its documents' paths | Go, with the bound (every format of the product states them) |
+| A path pattern on a format whose packages have no document | SQL: fails closed as in Go (no path) |
+| Both spellings of an official Docker Hub image | SQL: the other spelling from the format's rules; Go where a format states none |
+| An exposure rule's version include and exclude globs | SQL, over the stored version |
+| An exposure rule with a version range, or one that does not admit pre-releases | Go, with the bound: the format's version order decides them |
+| A repository's include/exclude patterns whose subject is the path | Go, with the bound |
+| Levels, `content:bypass`, `content:metadata-read`, a role, a repository's account, the distribution of a Bastion | Decided per repository, compiled as alternatives without patterns |
+| A CI token, the system, certificate and link subjects | Go, with the bound |
+
+`TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` checks the compiled form against `DecideOn` over every form above and writes the filters
+and answers to `internal/authz/testdata/compiled_rows.json`; `TestR_API_029_CompiledRowsAgreeInTheDatabase` holds both functions to the
+same answers; the conformance kit holds each format's rewrite rules to `PackageDocumentPath` (check 10). The formats' contract gains the two
+optional interfaces and `ReadScope.CompileRows` (additions, ContractVersion stays,
+[ADR-328](../decisions.md#adr-328--a-format-states-its-documents-paths-and-its-names-other-spellings-as-rewrite-rules-and-a-read-scope-compiles-its-rows)). No setting.
+
+**Rationale:** a narrowed read is the common case of an enterprise installation (a team reads its own packages of a shared remote), and the
+refusal above 200 000 versions made the product unusable exactly where it is large. The decision point stays the one place that decides:
+the compiled form is derived from the same index and checked against it, and what cannot be stated exactly stays in Go under the bound.
+
+**Applied in the spec:** R-API-029; [formats/nuget.md](formats/nuget.md) R-NUGET-010; [architecture.md](architecture.md) R-ARCH-008
+(the contract block); [security: permissions](../security/permissions.md) H-299, H-335.
 
 ### Q-UI-1350 · Used by stands under the dependencies, in their block
 

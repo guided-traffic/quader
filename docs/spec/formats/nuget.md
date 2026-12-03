@@ -1121,9 +1121,12 @@ package whose latest version under the filters is visible:
   page. The page is then read once with the readable versions alone, so `version`, `versions`,
   `packageTypes` and `totalDownloads` never come from a version the caller may not read, and
   `packageType` is decided on the latest readable version. The scan reaches the last candidate, so
-  `totalHits` is exact; it stops with 400 when the query matches more than 200,000 packages, all
-  members of a virtual repository together (Q-NUGET-45, Q-NUGET-76). The rank of the scan is the
-  rank of the SQL page, so both callers see the packages in one order.
+  `totalHits` is exact. The caller's read and the patterns are compiled into the scan's statement,
+  which then holds only the versions the caller may read (api-and-ui.md Q-API-489); where Go decides
+  versions the statement did not (the delivery rules of a remote, a read the decision point cannot
+  compile), the scan stops with 400 when the query matches more than 200,000 packages, all members of
+  a virtual repository together (Q-NUGET-45, Q-NUGET-76). The rank of the scan is the rank of the SQL
+  page, so both callers see the packages in one order.
 
 Configuration (system file):
 
@@ -1700,7 +1703,8 @@ R-REPO-019's filtering:
 
 1. Each member is queried in parallel with the request's filters, `skip=0` and
    `take = min(skip + take, virtualMergeWindow)`, at most four members at a time, and the scans of
-   the local members share the one bound of 200,000 packages of R-NUGET-010 (Q-NUGET-76). The
+   the local members in which Go decides rows share the one bound of 200,000 packages of R-NUGET-010
+   (Q-NUGET-76). The
    members are those of `Resolver.Plan`, which leaves out every member the caller cannot read and
    says which remote members the caller may fill; rows are kept by the caller's
    `Resolver.ReadScope` (architecture.md Q-ARCH-271), which decides each row as a read through this

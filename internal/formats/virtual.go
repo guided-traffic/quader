@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -213,7 +214,17 @@ type ReadScope interface {
 	// for a question about the package. A version is decided on the package document's path, as its
 	// package is (R-AUTHZ-005); only an endpoint's exposure rules tell one version from another.
 	MayRead(repo qname.Repo, pkg, version string) bool
+	// CompileRows states MayRead for the rows of one repository as the filter a statement of the format's data port applies
+	// (internal/rowfilter, api-and-ui.md Q-API-489), so the database returns only the versions the caller may read; ok is false
+	// where the decision point decides the rows in Go (an exposure rule with a version range, a CI subject).
+	CompileRows(repo qname.Repo) (rowfilter.Repo, bool)
 }
+
+// NoCompiledRows is the CompileRows of a ReadScope whose rows are always decided by MayRead.
+type NoCompiledRows struct{}
+
+// CompileRows implements [ReadScope]: never compiled.
+func (NoCompiledRows) CompileRows(qname.Repo) (rowfilter.Repo, bool) { return rowfilter.Repo{}, false }
 
 // Resolver is virtual resolution as a format meets it (C-5).
 type Resolver interface {

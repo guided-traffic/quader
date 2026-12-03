@@ -84,6 +84,7 @@ func auditHostReading(t *testing.T, class formats.Class, config string, scope fo
 
 // auditScope is a read scope of a shape; with rows, may decides each name.
 type auditScope struct {
+	formats.NoCompiledRows
 	shape formats.ReadShape
 	may   func(pkg string) bool
 }

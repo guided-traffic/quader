@@ -16,9 +16,16 @@ func spellingRegistry() *catalog.Registry {
 		Facts: catalog.Facts{
 			ID: "img", Classes: []catalog.Class{catalog.Local, catalog.Remote}, Layout: "img", PatternSubject: catalog.SubjectName, PackageNames: true,
 		},
-		Names:        exactNames{},
-		DocumentPath: func(name string) (string, bool) { return name + "/_taglist", name != "" },
-		Exposure:     catalog.Exposure{Exposable: true, Packages: true},
+		Names:           exactNames{},
+		DocumentPath:    func(name string) (string, bool) { return name + "/_taglist", name != "" },
+		DocumentRewrite: []catalog.Rewrite{{Pattern: `(?s)^(.+)$`, Replacement: `\1/_taglist`}},
+		SpellingRewrite: func(upstreamURL string) []catalog.Rewrite {
+			if upstreamURL != "https://hub.test" {
+				return []catalog.Rewrite{}
+			}
+			return []catalog.Rewrite{{Pattern: `(?s)^([^/]+)$`, Replacement: `library/\1`}, {Pattern: `(?s)^library/([^/]+)$`, Replacement: `\1`}}
+		},
+		Exposure: catalog.Exposure{Exposable: true, Packages: true},
 		Spellings: func(upstreamURL, name string) (string, string) {
 			if upstreamURL != "https://hub.test" {
 				return name, ""

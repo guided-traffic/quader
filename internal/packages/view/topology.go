@@ -193,6 +193,17 @@ func (t Topology) Members(id int64) []int64 { return t.members[id] }
 // (R-REPO-005); a repository the topology does not know has none.
 func (t Topology) Restricts(id int64) bool { return t.repos[id].Restricts() }
 
+// NameRegexps returns the include and exclude patterns of a repository as the regular expressions over the normalized name that a
+// statement applies (repository.Repository.NameRegexps, Q-API-489); ok is false for path patterns and for a repository the topology
+// does not know.
+func (t Topology) NameRegexps(id int64) (include, exclude string, ok bool) {
+	r, known := t.repos[id]
+	if !known {
+		return "", "", false
+	}
+	return r.NameRegexps()
+}
+
 // Admits applies the include and exclude patterns of a repository to a normalized
 // package name (R-REPO-005): the patterns are routing rules that bind every caller,
 // and a version they do not admit is not served, so it is not listed either.

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
 // The storage layout of R-OCI-007. Segments that start with '_' cannot be name components (R-OCI-002), so the layout never
@@ -53,6 +54,11 @@ func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
 		return formats.Path{}, false
 	}
 	return formats.Path{Path: TaglistPath(n)}, true
+}
+
+// PackageDocumentRewrite implements formats.DocumentRewriter: the document of an image name is "<name>/_taglist".
+func (f *Format) PackageDocumentRewrite() []catalog.Rewrite {
+	return []catalog.Rewrite{{Pattern: `(?s)^(.+)$`, Replacement: `\1/` + fileTaglist}}
 }
 
 // Classify says how a canonical path of the layout behaves (R-OCI-007): manifests and blobs are immutable content, a tag and

@@ -38,9 +38,11 @@ formats.CacheStatus: field TTL time.Duration
 formats.Capabilities: field AttestationReferrer AttestationReferrer
 formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
+formats.Capabilities: field DocumentRewriter DocumentRewriter
 formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemsRestorer ItemsRestorer
 formats.Capabilities: field NameSpeller NameSpeller
+formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
 formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field ScreenPublisher ScreenPublisher
@@ -142,6 +144,7 @@ formats.Digests: field SHA256 []byte
 formats.Digests: field SHA512 []byte
 formats.Discoverer: method DiscoveryDocument() (Path, string, bool)
 formats.Discoverer: method ParseDiscovery(context.Context, RemoteContext, []byte) (any, error)
+formats.DocumentRewriter: method PackageDocumentRewrite() []catalog.Rewrite
 formats.DownloadUnit: type uint8
 formats.EndpointFacts: field Bound bool
 formats.EndpointFacts: field BoundRepo qname.Repo
@@ -322,11 +325,13 @@ formats.NameQuery: field Via RepoRef
 formats.NameQuery: field ViaSettings json.RawMessage
 formats.NameServer: method ServesName(context.Context, Host, NameQuery) (bool, bool, error)
 formats.NameSpeller: method NameSpellings(string, string) (string, string)
+formats.NameSpellingRewriter: method NameSpellingRewrite(string) []catalog.Rewrite
 formats.NewVersion: field Attributes json.RawMessage
 formats.NewVersion: field CreatedBy string
 formats.NewVersion: field DisplayVersion string
 formats.NewVersion: field LeadItem *ItemRef
 formats.NewVersion: field Version string
+formats.NoCompiledRows: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.Origin: method String() string
 formats.Origin: type uint8
 formats.OwnershipWrite: field FirstVersion bool
@@ -393,6 +398,7 @@ formats.QueryResult: field ContentType string
 formats.QueryResult: field FetchedAt time.Time
 formats.RankedVersion: field ID VersionID
 formats.RankedVersion: field Rank int
+formats.ReadScope: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.ReadScope: method MayRead(qname.Repo, string, string) bool
 formats.ReadScope: method Shape(qname.Repo) ReadShape
 formats.ReadShape: type uint8
@@ -912,12 +918,14 @@ catalog.Class: type string
 catalog.Entry: embedded Facts
 catalog.Entry: field ClientDigest bool
 catalog.Entry: field DocumentPath func(string) (string, bool)
+catalog.Entry: field DocumentRewrite []Rewrite
 catalog.Entry: field Ecosystem string
 catalog.Entry: field Exposure Exposure
 catalog.Entry: field ImageEcosystem string
 catalog.Entry: field InPackage func(string) (string, bool)
 catalog.Entry: field Mirror bool
 catalog.Entry: field Names Names
+catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
 catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
@@ -980,6 +988,8 @@ catalog.Registry: method NormalizeName(string, string) (string, bool)
 catalog.Registry: method Register(Entry)
 catalog.Registry: method VersionOrderOf(string) (VersionOrder, bool)
 catalog.RequestKind: type string
+catalog.Rewrite: field Pattern string
+catalog.Rewrite: field Replacement string
 catalog.SettingViolation: field Code string
 catalog.SettingViolation: field Detail string
 catalog.SettingViolation: field Pointer string

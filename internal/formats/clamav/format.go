@@ -214,6 +214,9 @@ func positive(s string) bool {
 // on the paths of its files.
 func (Format) PackageDocumentPath(string) (formats.Path, bool) { return formats.Path{}, false }
 
+// PackageDocumentRewrite implements formats.DocumentRewriter: no database has a document.
+func (Format) PackageDocumentRewrite() []catalog.Rewrite { return []catalog.Rewrite{} }
+
 // Exposure is the paths-only adapter: nothing is narrowed by database or version (R-CLAMAV-008), and since a database has no path
 // a rule takes no path pattern that restricts either (Q-AUTHZ-343): a rule exposes the repository whole.
 func (Format) Exposure() formats.ExposureAdapter { return pathsOnly{} }

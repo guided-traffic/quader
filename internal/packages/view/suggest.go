@@ -3,6 +3,7 @@ package view
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 
@@ -181,7 +182,7 @@ func (s *Service) markDeprecated(ctx context.Context, topo Topology, out []Sugge
 	var rows []q.PackageViewLatestRow
 	if err := s.read(ctx, func(qs *q.Queries) (err error) {
 		rows, err = qs.PackageViewLatest(ctx, q.PackageViewLatestParams{
-			Withheld: ids(withheld), Whole: ids(repos), Rows: []string{}, Packages: pkgs, Scope: ids(repos), HasRepos: true, Repos: ids(repos),
+			Withheld: ids(withheld), Whole: ids(repos), Rows: []string{}, Readable: json.RawMessage("{}"), Packages: pkgs, Scope: ids(repos), HasRepos: true, Repos: ids(repos),
 		})
 		return err
 	}); err != nil {

@@ -173,7 +173,7 @@ func (w *walk) loadUnranked(ctx context.Context, hs []q.PackageViewHoldersRow) e
 	k := w.admitted[0]
 	err := w.s.read(ctx, func(qs *q.Queries) (err error) {
 		rows, err = qs.PackageViewUnrankedNames(ctx, q.PackageViewUnrankedNamesParams{
-			PackageIds: packageIDs(hs), Withheld: k.withheld, Whole: ids(w.sc.whole), Rows: keys(w.sc.rows),
+			PackageIds: packageIDs(hs), Withheld: k.withheld, Whole: ids(w.sc.whole), Rows: keys(w.sc.rows), Readable: w.sc.readableArg(),
 		})
 		return err
 	})
@@ -275,7 +275,7 @@ func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at
 		out, keyed = out[:0], 0
 		if k.desc {
 			rs, err := qs.PackageViewVersionUnrankedDesc(ctx, q.PackageViewVersionUnrankedDescParams{
-				PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+				PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 			})
 			for _, r := range rs {
 				add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
@@ -284,7 +284,7 @@ func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at
 				return err
 			}
 			ts, err := qs.PackageViewTagUnrankedDesc(ctx, q.PackageViewTagUnrankedDescParams{
-				RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+				RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 			})
 			for _, r := range ts {
 				add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
@@ -292,7 +292,7 @@ func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at
 			return err
 		}
 		rs, err := qs.PackageViewVersionUnrankedAsc(ctx, q.PackageViewVersionUnrankedAscParams{
-			PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+			PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range rs {
 			add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
@@ -301,7 +301,7 @@ func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at
 			return err
 		}
 		ts, err := qs.PackageViewTagUnrankedAsc(ctx, q.PackageViewTagUnrankedAscParams{
-			RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+			RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range ts {
 			add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)

@@ -1,13 +1,19 @@
 -- The package view across repositories (R-API-029): internal/packages/view.
 --
 -- Every statement counts only the versions the caller may read, in the statement
--- that counts them. The caller's right is passed in as data, three ways:
+-- that counts them. The caller's right is passed in as data, four ways:
 --   whole        IDs of the repositories whose every package and version the caller
 --                may read (authz.ReadAll);
+--   readable     the caller's patterns per repository whose rows depend on the package or the version (authz.ReadRows), compiled
+--                by the decision point (internal/rowfilter, Q-API-489, 00193): readable_packages decides the packages of the
+--                filters without a version expression once per statement, row_readable the versions of a filter with one (v);
 --   rows         one entry "<repository id>\x1f<package name>\x1f<version>" per
---                version the caller may read in the other repositories
---                (authz.ReadRows), decided by the decision point row by row;
+--                version the caller may read in the repositories whose rows the decision point decides one by one in Go (an
+--                exposure rule with a version range, a CI subject; view.Service.Scope);
 --   withheld     ids of stored versions the format does not serve.
+-- A statement of one package of one repository (holder_repo, holder_name) takes whole and allowed, the readable versions decided in
+-- Go, as booleans and a list, and readable for the holder when its filter has a version expression (a package the filter decides
+-- whole is whole or nothing).
 -- The versions are those of package_version_listing: the rows of package_versions and the tags of a remote OCI repository, which
 -- are read from the repository's cache entries (R-OCI-036); the second kind has a negative id and no lead item.
 --
@@ -69,7 +75,10 @@ WITH walk AS (
               AND EXISTS (SELECT 1 FROM package_version_listing pv
                            WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
                              AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                                  OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                                  OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                                      AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
                           OFFSET 0)) w
     WHERE (w.name, w.format) > (sqlc.arg(after_name)::text, sqlc.arg(after_format)::text)
     GROUP BY w.name, w.format
@@ -86,7 +95,10 @@ WITH walk AS (
               AND EXISTS (SELECT 1 FROM package_version_listing pv
                            WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
                              AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                                  OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                                  OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                                      AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
                           OFFSET 0)) w
     WHERE (NOT sqlc.arg(has_after)::boolean OR (w.name, w.format) < (sqlc.arg(after_name)::text, sqlc.arg(after_format)::text))
     GROUP BY w.name, w.format
@@ -106,7 +118,10 @@ WITH walk AS (
      AND (sqlc.arg(exact_name)::text = '' OR (r.format = sqlc.arg(exact_format)::text AND (p.name COLLATE "C") = sqlc.arg(exact_name)::text))
      AND (NOT sqlc.arg(walk)::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
      AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+          OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+          OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+              AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
 ), qr AS (
   -- The two lists side by side: unnest in the select list zips arrays of one length.
   SELECT unnest(sqlc.arg(q_ids)::bigint[]) AS id, unnest(sqlc.arg(q_ranks)::integer[]) AS rank
@@ -189,7 +204,8 @@ WITH walk AS (
     JOIN repositories r ON r.format = g.format
     JOIN packages p ON p.repo_id = r.id AND p.name = g.name
    WHERE (NOT sqlc.arg(has_repos)::boolean OR p.repo_id = ANY(sqlc.arg(repos)::bigint[]))
-     AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[]) OR cardinality(sqlc.arg(rows)::text[]) > 0)
+     AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[]) OR cardinality(sqlc.arg(rows)::text[]) > 0
+          OR sqlc.arg(readable)::jsonb -> p.repo_id::text IS NOT NULL)
 ), dl AS (
   SELECT f.format, f.name, sum(f.downloads)::bigint AS downloads
     FROM (-- the lead file of a visible version
@@ -200,7 +216,10 @@ WITH walk AS (
            WHERE NOT (h.format = ANY(sqlc.arg(any_file)::text[]) OR h.format = ANY(sqlc.arg(document)::text[]))
              AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
              AND (h.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[])
+                  OR h.package_id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                  OR (sqlc.arg(readable)::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                      AND row_readable(h.repo_id, h.pname, pv.version, sqlc.arg(readable)::jsonb)))
           UNION ALL
           -- any file of a visible version
           SELECT h.format, h.name, s.downloads
@@ -211,7 +230,10 @@ WITH walk AS (
            WHERE h.format = ANY(sqlc.arg(any_file)::text[])
              AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
              AND (h.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[])
+                  OR h.package_id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                  OR (sqlc.arg(readable)::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                      AND row_readable(h.repo_id, h.pname, pv.version, sqlc.arg(readable)::jsonb)))
           UNION ALL
           -- a downloaded file of the package that holds the bytes of a visible version's document: the version's lead item (a stored
           -- tag) or a remote's tag entry, and that belongs to no other version
@@ -221,13 +243,19 @@ WITH walk AS (
                      AND (i.version_id IS NULL OR i.version_id = pv.id)
                      AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
                      AND (h.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                          OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[])))
+                          OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[])
+                          OR h.package_id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                          OR (sqlc.arg(readable)::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                              AND row_readable(h.repo_id, h.pname, pv.version, sqlc.arg(readable)::jsonb))))
                + (SELECT count(*) FROM oci_remote_tags t
                    WHERE t.package_id = h.package_id AND t.manifest_sha256 = i.blob_sha256
                      AND (i.version_id IS NULL OR i.version_id = t.id)
                      AND NOT (t.id = ANY(sqlc.arg(withheld)::bigint[]))
                      AND (h.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                          OR concat_ws(chr(31), h.repo_id::text, h.pname, t.version) = ANY(sqlc.arg(rows)::text[]))))
+                          OR concat_ws(chr(31), h.repo_id::text, h.pname, t.version) = ANY(sqlc.arg(rows)::text[])
+                          OR h.package_id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                          OR (sqlc.arg(readable)::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                              AND row_readable(h.repo_id, h.pname, t.version, sqlc.arg(readable)::jsonb)))))
             FROM holders h
             JOIN items i ON i.repo_id = h.repo_id AND i.kind = 'file'
                         AND i.path >= h.pname || '/' AND i.path < h.pname || '0' AND starts_with(i.path, h.pname || '/')
@@ -286,7 +314,10 @@ SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.cre
    AND (cardinality(sqlc.arg(versions)::text[]) = 0 OR pv.version = ANY(sqlc.arg(versions)::text[]))
    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+        OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+        OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
  ORDER BY pv.created_at, pv.id;
 
 -- name: PackageViewVersionNames :many
@@ -302,7 +333,10 @@ SELECT pv.id AS version_id, r.format, p.name, pv.version, pv.created_at, r.id AS
    AND concat_ws(chr(31), r.format, p.name) = ANY(sqlc.arg(packages)::text[])
    AND (NOT sqlc.arg(has_repos)::boolean OR p.repo_id = ANY(sqlc.arg(repos)::bigint[]))
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+        OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+        OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
  ORDER BY pv.created_at, pv.id;
 
 -- name: PackageViewHolders :many
@@ -325,7 +359,9 @@ SELECT pv.version::text AS version, pv.created_at
  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
    AND (pv.created_at, (pv.version COLLATE "C")) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
  ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
  LIMIT sqlc.arg(max_rows)::int;
 
@@ -336,7 +372,9 @@ SELECT pv.version::text AS version, pv.created_at
  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
    AND (pv.created_at, (pv.version COLLATE "C")) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
  ORDER BY pv.created_at, (pv.version COLLATE "C")
  LIMIT sqlc.arg(max_rows)::int;
 
@@ -353,7 +391,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -373,7 +413,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -412,7 +454,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT pv.prerelease
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -421,12 +466,18 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.prerelease
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
            AND NOT EXISTS (SELECT 1 FROM package_versions rv
                             WHERE rv.package_id = p.id AND rv.trashed_at IS NULL AND NOT rv.prerelease AND rv.sort_key >= '\x01'::bytea
                               AND NOT (rv.id = ANY(sqlc.arg(withheld)::bigint[]))
                               AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                                   OR concat_ws(chr(31), p.repo_id::text, p.name, rv.version) = ANY(sqlc.arg(rows)::text[])))
+                                   OR concat_ws(chr(31), p.repo_id::text, p.name, rv.version) = ANY(sqlc.arg(rows)::text[])
+                                   OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                                   OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                                       AND row_readable(p.repo_id, p.name, rv.version, sqlc.arg(readable)::jsonb))))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -435,7 +486,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
          ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
          LIMIT 1)
        UNION ALL
@@ -448,7 +502,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, e.tag, sqlc.arg(readable)::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -467,7 +524,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, e.tag, sqlc.arg(readable)::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -486,7 +546,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
            AND e.tag_sort_key < '\x01'::bytea
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, e.tag, sqlc.arg(readable)::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -501,7 +564,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb))))
   ) l
  WHERE concat_ws(chr(31), r.format, p.name) = ANY(sqlc.arg(packages)::text[])
    AND p.name = ANY(ARRAY(SELECT substr(k, strpos(k, chr(31)) + 1) FROM unnest(sqlc.arg(packages)::text[]) k))
@@ -523,7 +589,9 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
     AND pv.sort_key < sqlc.arg(after_key)::bytea AND pv.sort_key >= '\x01'::bytea
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[]))
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
   ORDER BY pv.sort_key DESC
   LIMIT sqlc.arg(max_rows)::int)
 UNION ALL
@@ -531,7 +599,9 @@ UNION ALL
    FROM package_versions pv
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])));
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
 
 -- name: PackageViewVersionKeyAsc :many
 -- PackageViewVersionKeyDesc lowest first: the keyset above the cursor's; the first page passes the empty key, below every key. The rows
@@ -541,7 +611,9 @@ UNION ALL
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
     AND pv.sort_key > sqlc.arg(after_key)::bytea AND pv.sort_key >= '\x01'::bytea
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[]))
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
   ORDER BY pv.sort_key
   LIMIT sqlc.arg(max_rows)::int)
 UNION ALL
@@ -549,7 +621,9 @@ UNION ALL
    FROM package_versions pv
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])));
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
 
 -- name: PackageViewTagKeyDesc :many
 -- PackageViewVersionKeyDesc for the tags of a name in a remote OCI repository (R-OCI-036): in the order of the index
@@ -562,7 +636,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND e.tag_sort_key < sqlc.arg(after_key)::bytea AND e.tag_sort_key >= '\x01'::bytea
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -582,7 +658,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND e.tag_sort_key > sqlc.arg(after_key)::bytea AND e.tag_sort_key >= '\x01'::bytea
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -605,7 +683,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
     AND (pv.created_at, (pv.version COLLATE "C")) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[]))
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
   ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
   LIMIT sqlc.arg(max_rows)::int)
 UNION ALL
@@ -613,7 +693,9 @@ UNION ALL
    FROM package_versions pv
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])));
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
 
 -- name: PackageViewVersionUnrankedAsc :many
 -- PackageViewVersionUnrankedDesc oldest first: the keyset above the cursor's; the first page passes '-infinity' and an empty version.
@@ -622,7 +704,9 @@ UNION ALL
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
     AND (pv.created_at, (pv.version COLLATE "C")) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[]))
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
   ORDER BY pv.created_at, (pv.version COLLATE "C")
   LIMIT sqlc.arg(max_rows)::int)
 UNION ALL
@@ -630,7 +714,9 @@ UNION ALL
    FROM package_versions pv
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])));
+    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
 
 -- name: PackageViewTagUnrankedDesc :many
 -- PackageViewVersionUnrankedDesc for the tags of a name in a remote OCI repository (R-OCI-036): the tags that are no version, by their
@@ -643,7 +729,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -663,7 +751,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+   AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -685,7 +775,10 @@ SELECT pv.version::text AS version, pv.created_at, p.repo_id, pv.sort_key, pv.do
  WHERE pv.package_id = ANY(sqlc.arg(package_ids)::bigint[]) AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+        OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+        OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
 UNION ALL
 SELECT pv.version::text, pv.created_at, p.repo_id, pv.sort_key, pv.document_sha256
   FROM package_versions pv
@@ -693,7 +786,10 @@ SELECT pv.version::text, pv.created_at, p.repo_id, pv.sort_key, pv.document_sha2
  WHERE pv.package_id = ANY(sqlc.arg(package_ids)::bigint[]) AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+        OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+        OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
 UNION ALL
 SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
   FROM packages p
@@ -703,7 +799,10 @@ SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY(sqlc.arg(rows)::text[])
+        OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+        OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, e.tag, sqlc.arg(readable)::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -738,14 +837,18 @@ SELECT c.i::int AS idx
                       WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = c.digest
                         AND s.sort_key > c.key
                         AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-                        AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])) OFFSET 0)
+                        AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+                             OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                                 AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb))) OFFSET 0)
              OR (sqlc.arg(remote)::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
                       WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = c.digest
                        AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key > c.key
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-                        AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+                        AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+                             OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                                 AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
                         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
                         AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                              OR e.background_sha256 = e.blob_sha256
@@ -757,20 +860,26 @@ SELECT c.i::int AS idx
                       WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = c.digest
                         AND s.sort_key >= '\x01'::bytea
                         AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-                        AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])) OFFSET 0)
+                        AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+                             OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                                 AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb))) OFFSET 0)
              OR (sqlc.arg(by_time)::boolean AND EXISTS (SELECT 1 FROM package_versions s
                       WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = c.digest
                         AND s.sort_key < '\x01'::bytea
                         AND (s.created_at, (s.version COLLATE "C")) > (c.at, (c.version COLLATE "C"))
                         AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-                        AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])) OFFSET 0))
+                        AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+                             OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                                 AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb))) OFFSET 0))
              OR (sqlc.arg(remote)::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
                       WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = c.digest
                        AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key >= '\x01'::bytea
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-                        AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+                        AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+                             OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                                 AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
                         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
                         AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                              OR e.background_sha256 = e.blob_sha256
@@ -784,7 +893,9 @@ SELECT c.i::int AS idx
                         AND (e.fetched_at, e.tag) > (c.at, (c.version COLLATE "C"))
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-                        AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+                        AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+                             OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                                 AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
                         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
                         AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                              OR e.background_sha256 = e.blob_sha256
@@ -801,7 +912,9 @@ SELECT s.version::text AS version, s.created_at, s.document_sha256::bytea AS dig
  WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = ANY(sqlc.arg(digests)::bytea[])
    AND s.sort_key IS NULL
    AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[]));
+   AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb)));
 
 -- name: PackageViewImageTags :many
 -- The list by content (R-API-029, Q-API-432): the visible versions of one holder that name the given contents, the leader and the aliases
@@ -815,20 +928,26 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key >= '\x01'::bytea
            AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[]))
+           AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+                OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                    AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb)))
          ORDER BY s.sort_key DESC LIMIT 101)
        UNION ALL
        (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key < '\x01'::bytea
            AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[]))
+           AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+                OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                    AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb)))
          ORDER BY s.created_at DESC, (s.version COLLATE "C") DESC LIMIT 101)
        UNION ALL
        (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest AND s.sort_key IS NULL
            AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])))
+           AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+                OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                    AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb))))
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
          WHERE sqlc.arg(remote)::boolean AND e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = d.digest
@@ -836,7 +955,9 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
            AND e.tag_sort_key >= '\x01'::bytea
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+           AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+                OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                    AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -851,7 +972,9 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
            AND e.tag_sort_key < '\x01'::bytea
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[]))
+           AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
+                OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                    AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, e.tag, sqlc.arg(readable)::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -874,7 +997,9 @@ SELECT i.blob_sha256::bytea AS digest, COALESCE(sum(st.downloads), 0)::bigint AS
         OR EXISTS (SELECT 1 FROM package_versions s
                     WHERE s.id = i.version_id AND s.trashed_at IS NULL
                       AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-                      AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[]))))
+                      AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
+                           OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+                               AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb)))))
  GROUP BY i.blob_sha256;
 
 -- name: PackageViewFiles :many
@@ -949,7 +1074,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT pv.prerelease
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -958,7 +1086,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.prerelease
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -967,7 +1098,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
          ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
          LIMIT 1)
        UNION ALL
@@ -976,7 +1110,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
            AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb))))
   ) l
  WHERE p.repo_id = ANY(sqlc.arg(scope)::bigint[])
  ORDER BY p.repo_id, p.name, l.version;
@@ -993,7 +1130,10 @@ SELECT DISTINCT d.name::text AS name
  WHERE p.repo_id = ANY(sqlc.arg(repos)::bigint[]) AND p.name = sqlc.arg(name)::text
    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+        OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+        OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
  ORDER BY 1
  LIMIT 64;
 
@@ -1016,7 +1156,10 @@ WITH vis AS (
      AND p.name <> sqlc.arg(self)::text
      AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
      AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[]))
+          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+          OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+          OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+              AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
 ), newest AS (
   SELECT DISTINCT ON (v.name) v.name, v.display_name, v.version, v.version_id, v.repo_id
     FROM vis v

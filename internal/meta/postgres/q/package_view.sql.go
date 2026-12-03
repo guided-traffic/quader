@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -124,7 +125,10 @@ WITH vis AS (
      AND p.name <> $3::text
      AND NOT (pv.id = ANY($4::bigint[]))
      AND (p.repo_id = ANY($5::bigint[])
-          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($6::text[]))
+          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($6::text[])
+          OR p.id IN (SELECT readable_packages($7::jsonb))
+          OR ($7::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+              AND row_readable(p.repo_id, p.name, pv.version, $7::jsonb)))
 ), newest AS (
   SELECT DISTINCT ON (v.name) v.name, v.display_name, v.version, v.version_id, v.repo_id
     FROM vis v
@@ -133,7 +137,7 @@ WITH vis AS (
   SELECT n.name, n.display_name, n.version, n.version_id, n.repo_id, count(*) OVER ()::bigint AS total
     FROM newest n
    ORDER BY n.name
-   LIMIT $7::int
+   LIMIT $8::int
 )
 SELECT pg.name, pg.display_name, pg.version::text AS version, pg.version_id, pg.repo_id, pg.total,
        array_agg(v.kind::text ORDER BY v.kind, v.via, v.range)::text[] AS kinds,
@@ -152,6 +156,7 @@ type PackageViewDependentsParams struct {
 	Withheld []int64
 	Whole    []int64
 	Rows     []string
+	Readable json.RawMessage
 	MaxRows  int32
 }
 
@@ -183,6 +188,7 @@ func (q *Queries) PackageViewDependents(ctx context.Context, arg PackageViewDepe
 		arg.Withheld,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -306,17 +312,22 @@ SELECT i.blob_sha256::bytea AS digest, COALESCE(sum(st.downloads), 0)::bigint AS
         OR EXISTS (SELECT 1 FROM package_versions s
                     WHERE s.id = i.version_id AND s.trashed_at IS NULL
                       AND NOT (s.id = ANY($4::bigint[]))
-                      AND ($5::boolean OR s.version = ANY($6::text[]))))
+                      AND ($5::boolean OR s.version = ANY($6::text[])
+                           OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+                               AND row_readable($8::bigint, $9::text, s.version, $7::jsonb)))))
  GROUP BY i.blob_sha256
 `
 
 type PackageViewImageDownloadsParams struct {
-	RepoID   int64
-	Digests  [][]byte
-	Name     string
-	Withheld []int64
-	Whole    bool
-	Allowed  []string
+	RepoID     int64
+	Digests    [][]byte
+	Name       string
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
 }
 
 type PackageViewImageDownloadsRow struct {
@@ -336,6 +347,9 @@ func (q *Queries) PackageViewImageDownloads(ctx context.Context, arg PackageView
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 	)
 	if err != nil {
 		return nil, err
@@ -358,10 +372,10 @@ func (q *Queries) PackageViewImageDownloads(ctx context.Context, arg PackageView
 const packageViewImageSeen = `-- name: PackageViewImageSeen :many
 WITH c AS MATERIALIZED (
   SELECT v.i, v.version, d.digest, k.key, a.at::timestamptz AS at
-    FROM unnest($9::text[]) WITH ORDINALITY AS v(version, i)
-    JOIN unnest($10::bytea[]) WITH ORDINALITY AS d(digest, i) ON d.i = v.i
-    JOIN unnest($11::bytea[]) WITH ORDINALITY AS k(key, i) ON k.i = v.i
-    JOIN unnest($12::text[]) WITH ORDINALITY AS a(at, i) ON a.i = v.i
+    FROM unnest($12::text[]) WITH ORDINALITY AS v(version, i)
+    JOIN unnest($13::bytea[]) WITH ORDINALITY AS d(digest, i) ON d.i = v.i
+    JOIN unnest($14::bytea[]) WITH ORDINALITY AS k(key, i) ON k.i = v.i
+    JOIN unnest($15::text[]) WITH ORDINALITY AS a(at, i) ON a.i = v.i
 )
 SELECT c.i::int AS idx
   FROM c
@@ -370,14 +384,18 @@ SELECT c.i::int AS idx
                       WHERE s.package_id = $1::bigint AND s.trashed_at IS NULL AND s.document_sha256 = c.digest
                         AND s.sort_key > c.key
                         AND NOT (s.id = ANY($2::bigint[]))
-                        AND ($3::boolean OR s.version = ANY($4::text[])) OFFSET 0)
-             OR ($5::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
-                      WHERE e.repo_id = $6::bigint AND e.tag_name = $7::text AND e.blob_sha256 = c.digest
+                        AND ($3::boolean OR s.version = ANY($4::text[])
+                             OR ($5::jsonb -> $6::bigint::text IS NOT NULL
+                                 AND row_readable($6::bigint, $7::text, s.version, $5::jsonb))) OFFSET 0)
+             OR ($8::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
+                      WHERE e.repo_id = $9::bigint AND e.tag_name = $10::text AND e.blob_sha256 = c.digest
                        AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key > c.key
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY($2::bigint[]))
-                        AND ($3::boolean OR e.tag = ANY($4::text[]))
+                        AND ($3::boolean OR e.tag = ANY($4::text[])
+                             OR ($5::jsonb -> $6::bigint::text IS NOT NULL
+                                 AND row_readable($6::bigint, $7::text, e.tag, $5::jsonb)))
                         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
                         AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                              OR e.background_sha256 = e.blob_sha256
@@ -389,34 +407,42 @@ SELECT c.i::int AS idx
                       WHERE s.package_id = $1::bigint AND s.trashed_at IS NULL AND s.document_sha256 = c.digest
                         AND s.sort_key >= '\x01'::bytea
                         AND NOT (s.id = ANY($2::bigint[]))
-                        AND ($3::boolean OR s.version = ANY($4::text[])) OFFSET 0)
-             OR ($8::boolean AND EXISTS (SELECT 1 FROM package_versions s
+                        AND ($3::boolean OR s.version = ANY($4::text[])
+                             OR ($5::jsonb -> $6::bigint::text IS NOT NULL
+                                 AND row_readable($6::bigint, $7::text, s.version, $5::jsonb))) OFFSET 0)
+             OR ($11::boolean AND EXISTS (SELECT 1 FROM package_versions s
                       WHERE s.package_id = $1::bigint AND s.trashed_at IS NULL AND s.document_sha256 = c.digest
                         AND s.sort_key < '\x01'::bytea
                         AND (s.created_at, (s.version COLLATE "C")) > (c.at, (c.version COLLATE "C"))
                         AND NOT (s.id = ANY($2::bigint[]))
-                        AND ($3::boolean OR s.version = ANY($4::text[])) OFFSET 0))
-             OR ($5::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
-                      WHERE e.repo_id = $6::bigint AND e.tag_name = $7::text AND e.blob_sha256 = c.digest
+                        AND ($3::boolean OR s.version = ANY($4::text[])
+                             OR ($5::jsonb -> $6::bigint::text IS NOT NULL
+                                 AND row_readable($6::bigint, $7::text, s.version, $5::jsonb))) OFFSET 0))
+             OR ($8::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
+                      WHERE e.repo_id = $9::bigint AND e.tag_name = $10::text AND e.blob_sha256 = c.digest
                        AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key >= '\x01'::bytea
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY($2::bigint[]))
-                        AND ($3::boolean OR e.tag = ANY($4::text[]))
+                        AND ($3::boolean OR e.tag = ANY($4::text[])
+                             OR ($5::jsonb -> $6::bigint::text IS NOT NULL
+                                 AND row_readable($6::bigint, $7::text, e.tag, $5::jsonb)))
                         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
                         AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                              OR e.background_sha256 = e.blob_sha256
                              OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats st ON st.item_id = i.id
                                          WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                                            AND i.trashed_at IS NULL AND st.downloads > 0 OFFSET 0)) OFFSET 0))
-             OR ($5::boolean AND $8::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
-                      WHERE e.repo_id = $6::bigint AND e.tag_name = $7::text AND e.blob_sha256 = c.digest
+             OR ($8::boolean AND $11::boolean AND EXISTS (SELECT 1 FROM remote_cache_entries e
+                      WHERE e.repo_id = $9::bigint AND e.tag_name = $10::text AND e.blob_sha256 = c.digest
                        AND e.kind = 'metadata' AND e.variant = ''
                         AND e.tag_sort_key < '\x01'::bytea
                         AND (e.fetched_at, e.tag) > (c.at, (c.version COLLATE "C"))
                         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
                         AND NOT (-e.id = ANY($2::bigint[]))
-                        AND ($3::boolean OR e.tag = ANY($4::text[]))
+                        AND ($3::boolean OR e.tag = ANY($4::text[])
+                             OR ($5::jsonb -> $6::bigint::text IS NOT NULL
+                                 AND row_readable($6::bigint, $7::text, e.tag, $5::jsonb)))
                         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
                         AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                              OR e.background_sha256 = e.blob_sha256
@@ -426,18 +452,21 @@ SELECT c.i::int AS idx
 `
 
 type PackageViewImageSeenParams struct {
-	PackageID int64
-	Withheld  []int64
-	Whole     bool
-	Allowed   []string
-	Remote    bool
-	RepoID    int64
-	Name      string
-	ByTime    bool
-	Versions  []string
-	Digests   [][]byte
-	Keys      [][]byte
-	Ats       []string
+	PackageID  int64
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
+	Remote     bool
+	RepoID     int64
+	Name       string
+	ByTime     bool
+	Versions   []string
+	Digests    [][]byte
+	Keys       [][]byte
+	Ats        []string
 }
 
 // The list by content (R-API-029, Q-API-432): of the candidates of one batch of the walk, the ones whose content a visible version of this
@@ -456,6 +485,9 @@ func (q *Queries) PackageViewImageSeen(ctx context.Context, arg PackageViewImage
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.Remote,
 		arg.RepoID,
 		arg.Name,
@@ -491,28 +523,36 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          WHERE s.package_id = $2::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key >= '\x01'::bytea
            AND NOT (s.id = ANY($3::bigint[]))
-           AND ($4::boolean OR s.version = ANY($5::text[]))
+           AND ($4::boolean OR s.version = ANY($5::text[])
+                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+                    AND row_readable($7::bigint, $8::text, s.version, $6::jsonb)))
          ORDER BY s.sort_key DESC LIMIT 101)
        UNION ALL
        (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = $2::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key < '\x01'::bytea
            AND NOT (s.id = ANY($3::bigint[]))
-           AND ($4::boolean OR s.version = ANY($5::text[]))
+           AND ($4::boolean OR s.version = ANY($5::text[])
+                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+                    AND row_readable($7::bigint, $8::text, s.version, $6::jsonb)))
          ORDER BY s.created_at DESC, (s.version COLLATE "C") DESC LIMIT 101)
        UNION ALL
        (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = $2::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest AND s.sort_key IS NULL
            AND NOT (s.id = ANY($3::bigint[]))
-           AND ($4::boolean OR s.version = ANY($5::text[])))
+           AND ($4::boolean OR s.version = ANY($5::text[])
+                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+                    AND row_readable($7::bigint, $8::text, s.version, $6::jsonb))))
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
-         WHERE $6::boolean AND e.repo_id = $7::bigint AND e.tag_name = $8::text AND e.blob_sha256 = d.digest
+         WHERE $9::boolean AND e.repo_id = $10::bigint AND e.tag_name = $11::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key >= '\x01'::bytea
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY($3::bigint[]))
-           AND ($4::boolean OR e.tag = ANY($5::text[]))
+           AND ($4::boolean OR e.tag = ANY($5::text[])
+                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+                    AND row_readable($7::bigint, $8::text, e.tag, $6::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -522,12 +562,14 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          ORDER BY e.tag_sort_key DESC LIMIT 101)
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
-         WHERE $6::boolean AND e.repo_id = $7::bigint AND e.tag_name = $8::text AND e.blob_sha256 = d.digest
+         WHERE $9::boolean AND e.repo_id = $10::bigint AND e.tag_name = $11::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key < '\x01'::bytea
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY($3::bigint[]))
-           AND ($4::boolean OR e.tag = ANY($5::text[]))
+           AND ($4::boolean OR e.tag = ANY($5::text[])
+                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+                    AND row_readable($7::bigint, $8::text, e.tag, $6::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -539,14 +581,17 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
 `
 
 type PackageViewImageTagsParams struct {
-	Digests   [][]byte
-	PackageID int64
-	Withheld  []int64
-	Whole     bool
-	Allowed   []string
-	Remote    bool
-	RepoID    int64
-	Name      string
+	Digests    [][]byte
+	PackageID  int64
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
+	Remote     bool
+	RepoID     int64
+	Name       string
 }
 
 type PackageViewImageTagsRow struct {
@@ -567,6 +612,9 @@ func (q *Queries) PackageViewImageTags(ctx context.Context, arg PackageViewImage
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.Remote,
 		arg.RepoID,
 		arg.Name,
@@ -600,15 +648,20 @@ SELECT s.version::text AS version, s.created_at, s.document_sha256::bytea AS dig
  WHERE s.package_id = $1::bigint AND s.trashed_at IS NULL AND s.document_sha256 = ANY($2::bytea[])
    AND s.sort_key IS NULL
    AND NOT (s.id = ANY($3::bigint[]))
-   AND ($4::boolean OR s.version = ANY($5::text[]))
+   AND ($4::boolean OR s.version = ANY($5::text[])
+        OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+            AND row_readable($7::bigint, $8::text, s.version, $6::jsonb)))
 `
 
 type PackageViewImageUnkeyedParams struct {
-	PackageID int64
-	Digests   [][]byte
-	Withheld  []int64
-	Whole     bool
-	Allowed   []string
+	PackageID  int64
+	Digests    [][]byte
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
 }
 
 type PackageViewImageUnkeyedRow struct {
@@ -627,6 +680,9 @@ func (q *Queries) PackageViewImageUnkeyed(ctx context.Context, arg PackageViewIm
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 	)
 	if err != nil {
 		return nil, err
@@ -656,7 +712,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT pv.prerelease
            AND NOT (pv.id = ANY($1::bigint[]))
            AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $4::jsonb)))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -665,12 +724,18 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.prerelease
            AND NOT (pv.id = ANY($1::bigint[]))
            AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $4::jsonb)))
            AND NOT EXISTS (SELECT 1 FROM package_versions rv
                             WHERE rv.package_id = p.id AND rv.trashed_at IS NULL AND NOT rv.prerelease AND rv.sort_key >= '\x01'::bytea
                               AND NOT (rv.id = ANY($1::bigint[]))
                               AND (p.repo_id = ANY($2::bigint[])
-                                   OR concat_ws(chr(31), p.repo_id::text, p.name, rv.version) = ANY($3::text[])))
+                                   OR concat_ws(chr(31), p.repo_id::text, p.name, rv.version) = ANY($3::text[])
+                                   OR p.id IN (SELECT readable_packages($4::jsonb))
+                                   OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                                       AND row_readable(p.repo_id, p.name, rv.version, $4::jsonb))))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -679,7 +744,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
            AND NOT (pv.id = ANY($1::bigint[]))
            AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $4::jsonb)))
          ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
          LIMIT 1)
        UNION ALL
@@ -692,7 +760,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY($1::bigint[]))
            AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($3::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, e.tag, $4::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -711,7 +782,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY($1::bigint[]))
            AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($3::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, e.tag, $4::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -730,7 +804,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
            AND e.tag_sort_key < '\x01'::bytea
            AND NOT (-e.id = ANY($1::bigint[]))
            AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($3::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, e.tag, $4::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -745,12 +822,15 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
            AND NOT (pv.id = ANY($1::bigint[]))
            AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[])))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $4::jsonb))))
   ) l
- WHERE concat_ws(chr(31), r.format, p.name) = ANY($4::text[])
-   AND p.name = ANY(ARRAY(SELECT substr(k, strpos(k, chr(31)) + 1) FROM unnest($4::text[]) k))
-   AND p.repo_id = ANY($5::bigint[])
-   AND (NOT $6::boolean OR p.repo_id = ANY($7::bigint[]))
+ WHERE concat_ws(chr(31), r.format, p.name) = ANY($5::text[])
+   AND p.name = ANY(ARRAY(SELECT substr(k, strpos(k, chr(31)) + 1) FROM unnest($5::text[]) k))
+   AND p.repo_id = ANY($6::bigint[])
+   AND (NOT $7::boolean OR p.repo_id = ANY($8::bigint[]))
  ORDER BY p.repo_id, l.version
 `
 
@@ -758,6 +838,7 @@ type PackageViewLatestParams struct {
 	Withheld []int64
 	Whole    []int64
 	Rows     []string
+	Readable json.RawMessage
 	Packages []string
 	Scope    []int64
 	HasRepos bool
@@ -797,6 +878,7 @@ func (q *Queries) PackageViewLatest(ctx context.Context, arg PackageViewLatestPa
 		arg.Withheld,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 		arg.Packages,
 		arg.Scope,
 		arg.HasRepos,
@@ -839,7 +921,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT pv.prerelease
            AND NOT (pv.id = ANY($3::bigint[]))
            AND (p.repo_id = ANY($4::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[])
+                OR p.id IN (SELECT readable_packages($6::jsonb))
+                OR ($6::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $6::jsonb)))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -848,7 +933,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.prerelease
            AND NOT (pv.id = ANY($3::bigint[]))
            AND (p.repo_id = ANY($4::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[])
+                OR p.id IN (SELECT readable_packages($6::jsonb))
+                OR ($6::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $6::jsonb)))
          ORDER BY pv.sort_key DESC
          LIMIT 1)
        UNION ALL
@@ -857,7 +945,10 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
            AND NOT (pv.id = ANY($3::bigint[]))
            AND (p.repo_id = ANY($4::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[]))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[])
+                OR p.id IN (SELECT readable_packages($6::jsonb))
+                OR ($6::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $6::jsonb)))
          ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
          LIMIT 1)
        UNION ALL
@@ -866,9 +957,12 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
          WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
            AND NOT (pv.id = ANY($3::bigint[]))
            AND (p.repo_id = ANY($4::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[])))
+                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[])
+                OR p.id IN (SELECT readable_packages($6::jsonb))
+                OR ($6::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, pv.version, $6::jsonb))))
   ) l
- WHERE p.repo_id = ANY($6::bigint[])
+ WHERE p.repo_id = ANY($7::bigint[])
  ORDER BY p.repo_id, p.name, l.version
 `
 
@@ -878,6 +972,7 @@ type PackageViewLatestOfPackagesParams struct {
 	Withheld []int64
 	Whole    []int64
 	Rows     []string
+	Readable json.RawMessage
 	Scope    []int64
 }
 
@@ -903,6 +998,7 @@ func (q *Queries) PackageViewLatestOfPackages(ctx context.Context, arg PackageVi
 		arg.Withheld,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 		arg.Scope,
 	)
 	if err != nil {
@@ -944,12 +1040,15 @@ WITH walk AS (
               AND EXISTS (SELECT 1 FROM package_version_listing pv
                            WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($6::bigint[]))
                              AND (p.repo_id = ANY($7::bigint[])
-                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[]))
+                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
+                                  OR p.id IN (SELECT readable_packages($9::jsonb))
+                                  OR ($9::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                                      AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
                           OFFSET 0)) w
-    WHERE (w.name, w.format) > ($5::text, $9::text)
+    WHERE (w.name, w.format) > ($5::text, $10::text)
     GROUP BY w.name, w.format
     ORDER BY w.name, w.format
-    LIMIT $10::int)
+    LIMIT $11::int)
   UNION ALL
   (SELECT w.name, w.format
      FROM (SELECT (p.name COLLATE "C")::text AS name, r.format
@@ -957,16 +1056,19 @@ WITH walk AS (
              JOIN repositories r ON r.id = p.repo_id
             WHERE $3::boolean AND $2::boolean
               AND p.repo_id = ANY($4::bigint[])
-              AND (NOT $11::boolean OR (p.name COLLATE "C") <= $5::text)
+              AND (NOT $12::boolean OR (p.name COLLATE "C") <= $5::text)
               AND EXISTS (SELECT 1 FROM package_version_listing pv
                            WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($6::bigint[]))
                              AND (p.repo_id = ANY($7::bigint[])
-                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[]))
+                                  OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
+                                  OR p.id IN (SELECT readable_packages($9::jsonb))
+                                  OR ($9::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                                      AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
                           OFFSET 0)) w
-    WHERE (NOT $11::boolean OR (w.name, w.format) < ($5::text, $9::text))
+    WHERE (NOT $12::boolean OR (w.name, w.format) < ($5::text, $10::text))
     GROUP BY w.name, w.format
     ORDER BY w.name DESC, w.format DESC
-    LIMIT $10::int)
+    LIMIT $11::int)
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
          COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold
@@ -975,49 +1077,52 @@ WITH walk AS (
     JOIN repositories r ON r.id = p.repo_id
    WHERE pv.trashed_at IS NULL
      AND NOT (pv.id = ANY($6::bigint[]))
-     AND (cardinality($12::text[]) = 0 OR r.format = ANY($12::text[]))
-     AND (NOT $13::boolean OR p.repo_id = ANY($14::bigint[]))
-     AND ($15::text = '' OR starts_with(p.name_fold, $15::text))
-     AND ($16::text = '' OR (r.format = $17::text AND (p.name COLLATE "C") = $16::text))
+     AND (cardinality($13::text[]) = 0 OR r.format = ANY($13::text[]))
+     AND (NOT $14::boolean OR p.repo_id = ANY($15::bigint[]))
+     AND ($16::text = '' OR starts_with(p.name_fold, $16::text))
+     AND ($17::text = '' OR (r.format = $18::text AND (p.name COLLATE "C") = $17::text))
      AND (NOT $3::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
      AND (p.repo_id = ANY($7::bigint[])
-          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[]))
+          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
+          OR p.id IN (SELECT readable_packages($9::jsonb))
+          OR ($9::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+              AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
 ), qr AS (
   -- The two lists side by side: unnest in the select list zips arrays of one length.
-  SELECT unnest($18::bigint[]) AS id, unnest($19::integer[]) AS rank
+  SELECT unnest($19::bigint[]) AS id, unnest($20::integer[]) AS rank
 ), grouped AS (
   SELECT v.format, v.name, min(v.display_name)::text AS display_name,
          min(v.created_at)::timestamptz AS created_at, max(v.created_at)::timestamptz AS updated_at,
          count(DISTINCT v.version)::bigint AS version_count,
-         (CASE WHEN $20::text = '' THEN 0
-               ELSE GREATEST((CASE WHEN min(v.name_fold) = $20::text THEN 3000
-                                   WHEN starts_with(min(v.name_fold), $20::text) THEN 2000
-                                   WHEN strpos(min(v.name_fold), $20::text) > 0 THEN 1000
+         (CASE WHEN $21::text = '' THEN 0
+               ELSE GREATEST((CASE WHEN min(v.name_fold) = $21::text THEN 3000
+                                   WHEN starts_with(min(v.name_fold), $21::text) THEN 2000
+                                   WHEN strpos(min(v.name_fold), $21::text) > 0 THEN 1000
                                    ELSE 0 END),
-                             (CASE WHEN min(v.display_fold) = $20::text THEN 3000
-                                   WHEN starts_with(min(v.display_fold), $20::text) THEN 2000
-                                   WHEN strpos(min(v.display_fold), $20::text) > 0 THEN 1000
+                             (CASE WHEN min(v.display_fold) = $21::text THEN 3000
+                                   WHEN starts_with(min(v.display_fold), $21::text) THEN 2000
+                                   WHEN strpos(min(v.display_fold), $21::text) > 0 THEN 1000
                                    ELSE 0 END)) + COALESCE(max(qr.rank), 0) END)::bigint AS relevance,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
-            FILTER (WHERE $21::boolean OR $22::boolean))[1]::bigint AS latest_vid
+            FILTER (WHERE $22::boolean OR $23::boolean))[1]::bigint AS latest_vid
     FROM vis v
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
-  HAVING ($20::text = '' OR strpos(min(v.name_fold), $20::text) > 0
-          OR strpos(min(v.display_fold), $20::text) > 0 OR bool_or(qr.id IS NOT NULL))
-     AND ($23::text = '' OR bool_or(v.vid = ANY($24::bigint[])))
-     AND (NOT $25::boolean OR bool_or(v.vid = ANY($26::bigint[])))
-     AND (NOT $27::boolean OR min(v.created_at) >= NULLIF($28::text, '')::timestamptz)
-     AND (NOT $29::boolean OR min(v.created_at) < NULLIF($30::text, '')::timestamptz)
+  HAVING ($21::text = '' OR strpos(min(v.name_fold), $21::text) > 0
+          OR strpos(min(v.display_fold), $21::text) > 0 OR bool_or(qr.id IS NOT NULL))
+     AND ($24::text = '' OR bool_or(v.vid = ANY($25::bigint[])))
+     AND (NOT $26::boolean OR bool_or(v.vid = ANY($27::bigint[])))
+     AND (NOT $28::boolean OR min(v.created_at) >= NULLIF($29::text, '')::timestamptz)
+     AND (NOT $30::boolean OR min(v.created_at) < NULLIF($31::text, '')::timestamptz)
 ), page AS (
   SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance
     FROM grouped g
-   WHERE (NOT $22::boolean OR g.latest_vid = ANY($31::bigint[]))
-     AND (NOT $21::boolean OR EXISTS (
+   WHERE (NOT $23::boolean OR g.latest_vid = ANY($32::bigint[]))
+     AND (NOT $22::boolean OR EXISTS (
            SELECT 1
              FROM package_version_listing lv
              JOIN packages lp ON lp.id = lv.package_id
@@ -1030,20 +1135,20 @@ WITH walk AS (
               AND (SELECT t.state FROM signature_trust t
                     WHERE t.signature_id = s.id AND (t.project_id IS NULL OR t.project_id = lr.project_id)
                     ORDER BY t.project_id NULLS LAST LIMIT 1) IN ('internal', 'public')))
-     AND (NOT $11::boolean
+     AND (NOT $12::boolean
       OR CASE $1::text
            WHEN 'createdAt' THEN CASE WHEN $2::boolean
-                THEN (g.created_at, g.name, g.format) < (NULLIF($32::text, '')::timestamptz, $5::text, $9::text)
-                ELSE (g.created_at, g.name, g.format) > (NULLIF($32::text, '')::timestamptz, $5::text, $9::text) END
+                THEN (g.created_at, g.name, g.format) < (NULLIF($33::text, '')::timestamptz, $5::text, $10::text)
+                ELSE (g.created_at, g.name, g.format) > (NULLIF($33::text, '')::timestamptz, $5::text, $10::text) END
            WHEN 'updatedAt' THEN CASE WHEN $2::boolean
-                THEN (g.updated_at, g.name, g.format) < (NULLIF($32::text, '')::timestamptz, $5::text, $9::text)
-                ELSE (g.updated_at, g.name, g.format) > (NULLIF($32::text, '')::timestamptz, $5::text, $9::text) END
+                THEN (g.updated_at, g.name, g.format) < (NULLIF($33::text, '')::timestamptz, $5::text, $10::text)
+                ELSE (g.updated_at, g.name, g.format) > (NULLIF($33::text, '')::timestamptz, $5::text, $10::text) END
            WHEN 'relevance' THEN CASE WHEN $2::boolean
-                THEN (-g.relevance, g.name, g.format) < (-$33::bigint, $5::text, $9::text)
-                ELSE (-g.relevance, g.name, g.format) > (-$33::bigint, $5::text, $9::text) END
+                THEN (-g.relevance, g.name, g.format) < (-$34::bigint, $5::text, $10::text)
+                ELSE (-g.relevance, g.name, g.format) > (-$34::bigint, $5::text, $10::text) END
            ELSE CASE WHEN $2::boolean
-                THEN (g.name, g.format) < ($5::text, $9::text)
-                ELSE (g.name, g.format) > ($5::text, $9::text) END
+                THEN (g.name, g.format) < ($5::text, $10::text)
+                ELSE (g.name, g.format) > ($5::text, $10::text) END
          END)
    ORDER BY
    (CASE WHEN $1::text = 'createdAt' AND NOT $2::boolean THEN g.created_at END) ASC NULLS LAST,
@@ -1056,15 +1161,16 @@ WITH walk AS (
    (CASE WHEN $2::boolean THEN g.name END) DESC NULLS LAST,
    (CASE WHEN NOT $2::boolean THEN g.format END) ASC NULLS LAST,
    (CASE WHEN $2::boolean THEN g.format END) DESC NULLS LAST
-   LIMIT $10::int
+   LIMIT $11::int
 ), holders AS (
   -- The package rows of the page's packages in the scope.
   SELECT g.format, g.name, p.id AS package_id, p.repo_id, p.name AS pname
     FROM page g
     JOIN repositories r ON r.format = g.format
     JOIN packages p ON p.repo_id = r.id AND p.name = g.name
-   WHERE (NOT $13::boolean OR p.repo_id = ANY($14::bigint[]))
-     AND (p.repo_id = ANY($7::bigint[]) OR cardinality($8::text[]) > 0)
+   WHERE (NOT $14::boolean OR p.repo_id = ANY($15::bigint[]))
+     AND (p.repo_id = ANY($7::bigint[]) OR cardinality($8::text[]) > 0
+          OR $9::jsonb -> p.repo_id::text IS NOT NULL)
 ), dl AS (
   SELECT f.format, f.name, sum(f.downloads)::bigint AS downloads
     FROM (-- the lead file of a visible version
@@ -1072,10 +1178,13 @@ WITH walk AS (
             FROM holders h
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN item_download_stats s ON s.item_id = pv.lead_item_id
-           WHERE NOT (h.format = ANY($34::text[]) OR h.format = ANY($35::text[]))
+           WHERE NOT (h.format = ANY($35::text[]) OR h.format = ANY($36::text[]))
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
-                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[]))
+                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
+                  OR h.package_id IN (SELECT readable_packages($9::jsonb))
+                  OR ($9::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                      AND row_readable(h.repo_id, h.pname, pv.version, $9::jsonb)))
           UNION ALL
           -- any file of a visible version
           SELECT h.format, h.name, s.downloads
@@ -1083,10 +1192,13 @@ WITH walk AS (
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN items i ON i.version_id = pv.id AND i.kind = 'file'
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY($34::text[])
+           WHERE h.format = ANY($35::text[])
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
-                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[]))
+                  OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
+                  OR h.package_id IN (SELECT readable_packages($9::jsonb))
+                  OR ($9::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                      AND row_readable(h.repo_id, h.pname, pv.version, $9::jsonb)))
           UNION ALL
           -- a downloaded file of the package that holds the bytes of a visible version's document: the version's lead item (a stored
           -- tag) or a remote's tag entry, and that belongs to no other version
@@ -1096,18 +1208,24 @@ WITH walk AS (
                      AND (i.version_id IS NULL OR i.version_id = pv.id)
                      AND NOT (pv.id = ANY($6::bigint[]))
                      AND (h.repo_id = ANY($7::bigint[])
-                          OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])))
+                          OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
+                          OR h.package_id IN (SELECT readable_packages($9::jsonb))
+                          OR ($9::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                              AND row_readable(h.repo_id, h.pname, pv.version, $9::jsonb))))
                + (SELECT count(*) FROM oci_remote_tags t
                    WHERE t.package_id = h.package_id AND t.manifest_sha256 = i.blob_sha256
                      AND (i.version_id IS NULL OR i.version_id = t.id)
                      AND NOT (t.id = ANY($6::bigint[]))
                      AND (h.repo_id = ANY($7::bigint[])
-                          OR concat_ws(chr(31), h.repo_id::text, h.pname, t.version) = ANY($8::text[]))))
+                          OR concat_ws(chr(31), h.repo_id::text, h.pname, t.version) = ANY($8::text[])
+                          OR h.package_id IN (SELECT readable_packages($9::jsonb))
+                          OR ($9::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
+                              AND row_readable(h.repo_id, h.pname, t.version, $9::jsonb)))))
             FROM holders h
             JOIN items i ON i.repo_id = h.repo_id AND i.kind = 'file'
                         AND i.path >= h.pname || '/' AND i.path < h.pname || '0' AND starts_with(i.path, h.pname || '/')
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY($35::text[])) f
+           WHERE h.format = ANY($36::text[])) f
    GROUP BY f.format, f.name
 )
 SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, COALESCE(d.downloads, 0)::bigint AS downloads,
@@ -1136,6 +1254,7 @@ type PackageViewListParams struct {
 	Withheld       []int64
 	Whole          []int64
 	Rows           []string
+	Readable       json.RawMessage
 	AfterFormat    string
 	MaxRows        int32
 	HasAfter       bool
@@ -1179,15 +1298,21 @@ type PackageViewListRow struct {
 // The package view across repositories (R-API-029): internal/packages/view.
 //
 // Every statement counts only the versions the caller may read, in the statement
-// that counts them. The caller's right is passed in as data, three ways:
+// that counts them. The caller's right is passed in as data, four ways:
 //
 //	whole        IDs of the repositories whose every package and version the caller
 //	             may read (authz.ReadAll);
+//	readable     the caller's patterns per repository whose rows depend on the package or the version (authz.ReadRows), compiled
+//	             by the decision point (internal/rowfilter, Q-API-489, 00193): readable_packages decides the packages of the
+//	             filters without a version expression once per statement, row_readable the versions of a filter with one (v);
 //	rows         one entry "<repository id>\x1f<package name>\x1f<version>" per
-//	             version the caller may read in the other repositories
-//	             (authz.ReadRows), decided by the decision point row by row;
+//	             version the caller may read in the repositories whose rows the decision point decides one by one in Go (an
+//	             exposure rule with a version range, a CI subject; view.Service.Scope);
 //	withheld     ids of stored versions the format does not serve.
 //
+// A statement of one package of one repository (holder_repo, holder_name) takes whole and allowed, the readable versions decided in
+// Go, as booleans and a list, and readable for the holder when its filter has a version expression (a package the filter decides
+// whole is whole or nothing).
 // The versions are those of package_version_listing: the rows of package_versions and the tags of a remote OCI repository, which
 // are read from the repository's cache entries (R-OCI-036); the second kind has a negative id and no lead item.
 //
@@ -1246,6 +1371,7 @@ func (q *Queries) PackageViewList(ctx context.Context, arg PackageViewListParams
 		arg.Withheld,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 		arg.AfterFormat,
 		arg.MaxRows,
 		arg.HasAfter,
@@ -1309,7 +1435,10 @@ SELECT DISTINCT d.name::text AS name
  WHERE p.repo_id = ANY($1::bigint[]) AND p.name = $2::text
    AND NOT (pv.id = ANY($3::bigint[]))
    AND (p.repo_id = ANY($4::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[])
+        OR p.id IN (SELECT readable_packages($6::jsonb))
+        OR ($6::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, $6::jsonb)))
  ORDER BY 1
  LIMIT 64
 `
@@ -1320,6 +1449,7 @@ type PackageViewProvidedParams struct {
 	Withheld []int64
 	Whole    []int64
 	Rows     []string
+	Readable json.RawMessage
 }
 
 // The names the visible versions of a package provide (Debian's Provides, R-API-086, Q-API-457): a package that depends on one of them
@@ -1332,6 +1462,7 @@ func (q *Queries) PackageViewProvided(ctx context.Context, arg PackageViewProvid
 		arg.Withheld,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 	)
 	if err != nil {
 		return nil, err
@@ -1359,7 +1490,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND e.tag_sort_key > $3::bytea AND e.tag_sort_key >= '\x01'::bytea
    AND NOT (-e.id = ANY($4::bigint[]))
-   AND ($5::boolean OR e.tag = ANY($6::text[]))
+   AND ($5::boolean OR e.tag = ANY($6::text[])
+        OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+            AND row_readable($8::bigint, $9::text, e.tag, $7::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -1368,17 +1501,20 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
                     WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                       AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
  ORDER BY e.tag_sort_key
- LIMIT $7::int
+ LIMIT $10::int
 `
 
 type PackageViewTagKeyAscParams struct {
-	RepoID   int64
-	Name     string
-	AfterKey []byte
-	Withheld []int64
-	Whole    bool
-	Allowed  []string
-	MaxRows  int32
+	RepoID     int64
+	Name       string
+	AfterKey   []byte
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
+	MaxRows    int32
 }
 
 type PackageViewTagKeyAscRow struct {
@@ -1397,6 +1533,9 @@ func (q *Queries) PackageViewTagKeyAsc(ctx context.Context, arg PackageViewTagKe
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1430,7 +1569,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND e.tag_sort_key < $3::bytea AND e.tag_sort_key >= '\x01'::bytea
    AND NOT (-e.id = ANY($4::bigint[]))
-   AND ($5::boolean OR e.tag = ANY($6::text[]))
+   AND ($5::boolean OR e.tag = ANY($6::text[])
+        OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+            AND row_readable($8::bigint, $9::text, e.tag, $7::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -1439,17 +1580,20 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
                     WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                       AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
  ORDER BY e.tag_sort_key DESC
- LIMIT $7::int
+ LIMIT $10::int
 `
 
 type PackageViewTagKeyDescParams struct {
-	RepoID   int64
-	Name     string
-	AfterKey []byte
-	Withheld []int64
-	Whole    bool
-	Allowed  []string
-	MaxRows  int32
+	RepoID     int64
+	Name       string
+	AfterKey   []byte
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
+	MaxRows    int32
 }
 
 type PackageViewTagKeyDescRow struct {
@@ -1470,6 +1614,9 @@ func (q *Queries) PackageViewTagKeyDesc(ctx context.Context, arg PackageViewTagK
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1503,7 +1650,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) > ($3::text::timestamptz, ($4::text COLLATE "C"))
    AND NOT (-e.id = ANY($5::bigint[]))
-   AND ($6::boolean OR e.tag = ANY($7::text[]))
+   AND ($6::boolean OR e.tag = ANY($7::text[])
+        OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+            AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -1512,7 +1661,7 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
                     WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                       AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
  ORDER BY e.fetched_at, e.tag
- LIMIT $8::int
+ LIMIT $11::int
 `
 
 type PackageViewTagPageAscParams struct {
@@ -1523,6 +1672,9 @@ type PackageViewTagPageAscParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -1541,6 +1693,9 @@ func (q *Queries) PackageViewTagPageAsc(ctx context.Context, arg PackageViewTagP
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1569,7 +1724,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) < ($3::text::timestamptz, ($4::text COLLATE "C"))
    AND NOT (-e.id = ANY($5::bigint[]))
-   AND ($6::boolean OR e.tag = ANY($7::text[]))
+   AND ($6::boolean OR e.tag = ANY($7::text[])
+        OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+            AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -1578,7 +1735,7 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
                     WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                       AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
  ORDER BY e.fetched_at DESC, e.tag DESC
- LIMIT $8::int
+ LIMIT $11::int
 `
 
 type PackageViewTagPageDescParams struct {
@@ -1589,6 +1746,9 @@ type PackageViewTagPageDescParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -1611,6 +1771,9 @@ func (q *Queries) PackageViewTagPageDesc(ctx context.Context, arg PackageViewTag
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1639,7 +1802,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) > ($3::text::timestamptz, ($4::text COLLATE "C"))
    AND NOT (-e.id = ANY($5::bigint[]))
-   AND ($6::boolean OR e.tag = ANY($7::text[]))
+   AND ($6::boolean OR e.tag = ANY($7::text[])
+        OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+            AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -1648,7 +1813,7 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
                     WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                       AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
  ORDER BY e.fetched_at, e.tag
- LIMIT $8::int
+ LIMIT $11::int
 `
 
 type PackageViewTagUnrankedAscParams struct {
@@ -1659,6 +1824,9 @@ type PackageViewTagUnrankedAscParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -1679,6 +1847,9 @@ func (q *Queries) PackageViewTagUnrankedAsc(ctx context.Context, arg PackageView
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1712,7 +1883,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) < ($3::text::timestamptz, ($4::text COLLATE "C"))
    AND NOT (-e.id = ANY($5::bigint[]))
-   AND ($6::boolean OR e.tag = ANY($7::text[]))
+   AND ($6::boolean OR e.tag = ANY($7::text[])
+        OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+            AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -1721,7 +1894,7 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
                     WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                       AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
  ORDER BY e.fetched_at DESC, e.tag DESC
- LIMIT $8::int
+ LIMIT $11::int
 `
 
 type PackageViewTagUnrankedDescParams struct {
@@ -1732,6 +1905,9 @@ type PackageViewTagUnrankedDescParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -1754,6 +1930,9 @@ func (q *Queries) PackageViewTagUnrankedDesc(ctx context.Context, arg PackageVie
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1786,7 +1965,10 @@ SELECT pv.version::text AS version, pv.created_at, p.repo_id, pv.sort_key, pv.do
  WHERE pv.package_id = ANY($1::bigint[]) AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
    AND NOT (pv.id = ANY($2::bigint[]))
    AND (p.repo_id = ANY($3::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($4::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($4::text[])
+        OR p.id IN (SELECT readable_packages($5::jsonb))
+        OR ($5::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, $5::jsonb)))
 UNION ALL
 SELECT pv.version::text, pv.created_at, p.repo_id, pv.sort_key, pv.document_sha256
   FROM package_versions pv
@@ -1794,7 +1976,10 @@ SELECT pv.version::text, pv.created_at, p.repo_id, pv.sort_key, pv.document_sha2
  WHERE pv.package_id = ANY($1::bigint[]) AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
    AND NOT (pv.id = ANY($2::bigint[]))
    AND (p.repo_id = ANY($3::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($4::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($4::text[])
+        OR p.id IN (SELECT readable_packages($5::jsonb))
+        OR ($5::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, $5::jsonb)))
 UNION ALL
 SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
   FROM packages p
@@ -1804,7 +1989,10 @@ SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
    AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND NOT (-e.id = ANY($2::bigint[]))
    AND (p.repo_id = ANY($3::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($4::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($4::text[])
+        OR p.id IN (SELECT readable_packages($5::jsonb))
+        OR ($5::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, e.tag, $5::jsonb)))
    AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
    AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
@@ -1819,6 +2007,7 @@ type PackageViewUnrankedNamesParams struct {
 	Withheld   []int64
 	Whole      []int64
 	Rows       []string
+	Readable   json.RawMessage
 }
 
 type PackageViewUnrankedNamesRow struct {
@@ -1839,6 +2028,7 @@ func (q *Queries) PackageViewUnrankedNames(ctx context.Context, arg PackageViewU
 		arg.Withheld,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 	)
 	if err != nil {
 		return nil, err
@@ -1920,24 +2110,31 @@ const packageViewVersionKeyAsc = `-- name: PackageViewVersionKeyAsc :many
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
     AND pv.sort_key > $2::bytea AND pv.sort_key >= '\x01'::bytea
     AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[]))
+    AND ($4::boolean OR pv.version = ANY($5::text[])
+         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb)))
   ORDER BY pv.sort_key
-  LIMIT $6::int)
+  LIMIT $9::int)
 UNION ALL
 (SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
    FROM package_versions pv
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[])))
+    AND ($4::boolean OR pv.version = ANY($5::text[])
+         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb))))
 `
 
 type PackageViewVersionKeyAscParams struct {
-	PackageID int64
-	AfterKey  []byte
-	Withheld  []int64
-	Whole     bool
-	Allowed   []string
-	MaxRows   int32
+	PackageID  int64
+	AfterKey   []byte
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
+	MaxRows    int32
 }
 
 type PackageViewVersionKeyAscRow struct {
@@ -1956,6 +2153,9 @@ func (q *Queries) PackageViewVersionKeyAsc(ctx context.Context, arg PackageViewV
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1987,24 +2187,31 @@ const packageViewVersionKeyDesc = `-- name: PackageViewVersionKeyDesc :many
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
     AND pv.sort_key < $2::bytea AND pv.sort_key >= '\x01'::bytea
     AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[]))
+    AND ($4::boolean OR pv.version = ANY($5::text[])
+         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb)))
   ORDER BY pv.sort_key DESC
-  LIMIT $6::int)
+  LIMIT $9::int)
 UNION ALL
 (SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
    FROM package_versions pv
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[])))
+    AND ($4::boolean OR pv.version = ANY($5::text[])
+         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb))))
 `
 
 type PackageViewVersionKeyDescParams struct {
-	PackageID int64
-	AfterKey  []byte
-	Withheld  []int64
-	Whole     bool
-	Allowed   []string
-	MaxRows   int32
+	PackageID  int64
+	AfterKey   []byte
+	Withheld   []int64
+	Whole      bool
+	Allowed    []string
+	Readable   json.RawMessage
+	HolderRepo int64
+	HolderName string
+	MaxRows    int32
 }
 
 type PackageViewVersionKeyDescRow struct {
@@ -2029,6 +2236,9 @@ func (q *Queries) PackageViewVersionKeyDesc(ctx context.Context, arg PackageView
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -2064,7 +2274,10 @@ SELECT pv.id AS version_id, r.format, p.name, pv.version, pv.created_at, r.id AS
    AND concat_ws(chr(31), r.format, p.name) = ANY($2::text[])
    AND (NOT $3::boolean OR p.repo_id = ANY($4::bigint[]))
    AND (p.repo_id = ANY($5::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($6::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($6::text[])
+        OR p.id IN (SELECT readable_packages($7::jsonb))
+        OR ($7::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, $7::jsonb)))
  ORDER BY pv.created_at, pv.id
 `
 
@@ -2075,6 +2288,7 @@ type PackageViewVersionNamesParams struct {
 	Repos    []int64
 	Whole    []int64
 	Rows     []string
+	Readable json.RawMessage
 }
 
 type PackageViewVersionNamesRow struct {
@@ -2097,6 +2311,7 @@ func (q *Queries) PackageViewVersionNames(ctx context.Context, arg PackageViewVe
 		arg.Repos,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 	)
 	if err != nil {
 		return nil, err
@@ -2129,9 +2344,11 @@ SELECT pv.version::text AS version, pv.created_at
  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
    AND (pv.created_at, (pv.version COLLATE "C")) > ($2::text::timestamptz, ($3::text COLLATE "C"))
    AND NOT (pv.id = ANY($4::bigint[]))
-   AND ($5::boolean OR pv.version = ANY($6::text[]))
+   AND ($5::boolean OR pv.version = ANY($6::text[])
+        OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+            AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
  ORDER BY pv.created_at, (pv.version COLLATE "C")
- LIMIT $7::int
+ LIMIT $10::int
 `
 
 type PackageViewVersionPageAscParams struct {
@@ -2141,6 +2358,9 @@ type PackageViewVersionPageAscParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -2158,6 +2378,9 @@ func (q *Queries) PackageViewVersionPageAsc(ctx context.Context, arg PackageView
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -2184,9 +2407,11 @@ SELECT pv.version::text AS version, pv.created_at
  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
    AND (pv.created_at, (pv.version COLLATE "C")) < ($2::text::timestamptz, ($3::text COLLATE "C"))
    AND NOT (pv.id = ANY($4::bigint[]))
-   AND ($5::boolean OR pv.version = ANY($6::text[]))
+   AND ($5::boolean OR pv.version = ANY($6::text[])
+        OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+            AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
  ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
- LIMIT $7::int
+ LIMIT $10::int
 `
 
 type PackageViewVersionPageDescParams struct {
@@ -2196,6 +2421,9 @@ type PackageViewVersionPageDescParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -2218,6 +2446,9 @@ func (q *Queries) PackageViewVersionPageDesc(ctx context.Context, arg PackageVie
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -2244,15 +2475,19 @@ const packageViewVersionUnrankedAsc = `-- name: PackageViewVersionUnrankedAsc :m
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
     AND (pv.created_at, (pv.version COLLATE "C")) > ($2::text::timestamptz, ($3::text COLLATE "C"))
     AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[]))
+    AND ($5::boolean OR pv.version = ANY($6::text[])
+         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
   ORDER BY pv.created_at, (pv.version COLLATE "C")
-  LIMIT $7::int)
+  LIMIT $10::int)
 UNION ALL
 (SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
    FROM package_versions pv
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[])))
+    AND ($5::boolean OR pv.version = ANY($6::text[])
+         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb))))
 `
 
 type PackageViewVersionUnrankedAscParams struct {
@@ -2262,6 +2497,9 @@ type PackageViewVersionUnrankedAscParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -2281,6 +2519,9 @@ func (q *Queries) PackageViewVersionUnrankedAsc(ctx context.Context, arg Package
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -2312,15 +2553,19 @@ const packageViewVersionUnrankedDesc = `-- name: PackageViewVersionUnrankedDesc 
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
     AND (pv.created_at, (pv.version COLLATE "C")) < ($2::text::timestamptz, ($3::text COLLATE "C"))
     AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[]))
+    AND ($5::boolean OR pv.version = ANY($6::text[])
+         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
   ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
-  LIMIT $7::int)
+  LIMIT $10::int)
 UNION ALL
 (SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
    FROM package_versions pv
   WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
     AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[])))
+    AND ($5::boolean OR pv.version = ANY($6::text[])
+         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb))))
 `
 
 type PackageViewVersionUnrankedDescParams struct {
@@ -2330,6 +2575,9 @@ type PackageViewVersionUnrankedDescParams struct {
 	Withheld     []int64
 	Whole        bool
 	Allowed      []string
+	Readable     json.RawMessage
+	HolderRepo   int64
+	HolderName   string
 	MaxRows      int32
 }
 
@@ -2354,6 +2602,9 @@ func (q *Queries) PackageViewVersionUnrankedDesc(ctx context.Context, arg Packag
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
+		arg.Readable,
+		arg.HolderRepo,
+		arg.HolderName,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -2410,7 +2661,10 @@ SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.cre
    AND (cardinality($5::text[]) = 0 OR pv.version = ANY($5::text[]))
    AND NOT (pv.id = ANY($6::bigint[]))
    AND (p.repo_id = ANY($7::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[]))
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
+        OR p.id IN (SELECT readable_packages($9::jsonb))
+        OR ($9::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
  ORDER BY pv.created_at, pv.id
 `
 
@@ -2423,6 +2677,7 @@ type PackageViewVersionsParams struct {
 	Withheld   []int64
 	Whole      []int64
 	Rows       []string
+	Readable   json.RawMessage
 }
 
 type PackageViewVersionsRow struct {
@@ -2453,6 +2708,7 @@ func (q *Queries) PackageViewVersions(ctx context.Context, arg PackageViewVersio
 		arg.Withheld,
 		arg.Whole,
 		arg.Rows,
+		arg.Readable,
 	)
 	if err != nil {
 		return nil, err

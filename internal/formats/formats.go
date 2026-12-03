@@ -307,6 +307,24 @@ type NameSpeller interface {
 	NameSpellings(upstreamURL, name string) (canonical, other string)
 }
 
+// NameSpellingRewriter is the optional hook of a NameSpeller that states the other spelling as the rules a statement of the database
+// applies (catalog.Rewrite, api-and-ui.md Q-API-489): the first rule whose pattern matches a name gives its other spelling in a remote
+// repository whose upstream is upstreamURL, no rule matching is none; an empty list for an upstream that gives every name one
+// spelling. Register derives the catalog's SpellingRewrite from it. A NameSpeller without it has the rows of a reader whose patterns
+// meet a second spelling decided in Go. [CapabilitiesOf] finds it.
+type NameSpellingRewriter interface {
+	NameSpellingRewrite(upstreamURL string) []catalog.Rewrite
+}
+
+// DocumentRewriter is the optional hook of a format with package names that states PackageDocumentPath as the rules a statement of the
+// database applies (catalog.Rewrite, api-and-ui.md Q-API-489): the first rule whose pattern matches a normalized name gives the path of
+// its document, no rule matching is none (an empty list for a format whose packages have no document). Register derives the catalog's
+// DocumentRewrite from it and the conformance kit holds it to PackageDocumentPath on the sample names (check 10). A format without it
+// has the rows of a reader with path patterns decided in Go. [CapabilitiesOf] finds it.
+type DocumentRewriter interface {
+	PackageDocumentRewrite() []catalog.Rewrite
+}
+
 // RemovalLocker is the optional hook of a format whose writers take a lock of their own first (a package row): LockRemoval runs in the
 // transaction of a removal, before the item store deletes the rows of the files at paths, with the writer of the transaction, so that the
 // removal waits in the order a commit does (OCI: a manifest push takes the package row and then holds the rows of the layers it names).
@@ -341,6 +359,10 @@ type Capabilities struct {
 	// NameSpeller names the canonical and the other spelling of a package name in a remote repository (Q-OCI-279); nil for a format
 	// whose names have one.
 	NameSpeller NameSpeller
+	// NameSpellingRewriter states the other spelling of a name as rewrite rules (Q-API-489); nil for a format that states none.
+	NameSpellingRewriter NameSpellingRewriter
+	// DocumentRewriter states the path of a package's document as rewrite rules (Q-API-489); nil for a format that states none.
+	DocumentRewriter DocumentRewriter
 	// ViewSizer reports the size of a version that is not the sum of its files (ADR-177); nil for a format whose versions are.
 	ViewSizer ViewSizer
 	// ViewEmbedder reads a file a version's package embeds for the screens (formats/nuget.md R-NUGET-038: an icon, a licence file); nil
@@ -386,6 +408,12 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if s, ok := f.(NameSpeller); ok {
 		c.NameSpeller = s
+	}
+	if w, ok := f.(NameSpellingRewriter); ok {
+		c.NameSpellingRewriter = w
+	}
+	if d, ok := f.(DocumentRewriter); ok {
+		c.DocumentRewriter = d
 	}
 	if k, ok := f.(ServeFactsKeyer); ok {
 		c.ServeFacts = k
@@ -500,6 +528,12 @@ func CatalogEntry(f Format) catalog.Entry {
 	}
 	if sp := caps.NameSpeller; sp != nil {
 		e.Spellings = sp.NameSpellings
+		if w := caps.NameSpellingRewriter; w != nil {
+			e.SpellingRewrite = w.NameSpellingRewrite
+		}
+	}
+	if d := caps.DocumentRewriter; d != nil && d.PackageDocumentRewrite() != nil {
+		e.DocumentRewrite = d.PackageDocumentRewrite()
 	}
 	e.Mirror = caps.Remote.Mirror != nil
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })

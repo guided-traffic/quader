@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"math"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -28,7 +30,8 @@ import (
 // make a count wrong without saying so.
 const (
 	// DefaultMaxRows bounds the versions of the repositories whose rows the decision
-	// point decides one by one (authz.ReadRows).
+	// point decides one by one in Go: those whose row decision it cannot compile
+	// (authz.RowCompiler, Q-API-489), an exposure rule with a version range among them.
 	DefaultMaxRows = 200_000
 	// DefaultMaxMatches bounds the versions a search term may match.
 	DefaultMaxMatches = 100_000
@@ -89,7 +92,12 @@ func tooBroad(what string) error {
 type Scope struct {
 	topo  Topology
 	whole []int64
-	rows  []string
+	// readable are the compiled row decisions of the repositories the statements decide row by row themselves (Q-API-489), and
+	// readableJSON the form the statements take; compiled are their IDs, sorted.
+	readable     rowfilter.Filter
+	readableJSON json.RawMessage
+	compiled     []int64
+	rows         []string
 	// rowRepos are the repositories that have any of rows, sorted.
 	rowRepos        []int64
 	virtualReadable map[int64]bool
@@ -97,6 +105,9 @@ type Scope struct {
 	wiki func(repo qname.Repo, pkg, version string) bool
 	// path is the question of a file of a version by its path (authz.PathReader.MayReadPath); nil answers no.
 	path func(repo qname.Repo, pkg, version, path string) bool
+	// packageRead says whether the caller may read every version of a package of a repository the statements decide with a compiled
+	// filter without a version expression: the repository's patterns admit the name and the decision point allows the package.
+	packageRead func(repoID int64, name string) bool
 	// hold is the question of the serve point of stored content whether a download of the file would be served to the caller now
 	// (WithHold); nil asks nothing.
 	hold Hold
@@ -127,9 +138,10 @@ func (sc Scope) MayReadWiki(repo qname.Repo, pkg, version string) bool {
 	return sc.wiki != nil && sc.wiki(repo, pkg, version)
 }
 
-// Repos returns the physical repositories the scope has any row of, sorted.
+// Repos returns the physical repositories the scope may have a row of, sorted: those read whole, those whose rows the statements
+// decide, and those with a row the decision point decided readable.
 func (sc Scope) Repos() []int64 {
-	out := append(slices.Clone(sc.whole), sc.rowRepos...)
+	out := append(append(slices.Clone(sc.whole), sc.rowRepos...), sc.compiled...)
 	slices.Sort(out)
 	return slices.Compact(out)
 }
@@ -187,7 +199,11 @@ type ScopeRequest struct {
 // repositories the caller may read; they decide which of them a version is shown
 // in.
 func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, virtualReadable []int64, r ScopeRequest) (Scope, error) {
-	sc := Scope{topo: topo, virtualReadable: map[int64]bool{}, wiki: rs.MayReadWiki}
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{}, wiki: rs.MayReadWiki, readable: rowfilter.Filter{}}
+	sc.packageRead = func(id int64, name string) bool {
+		key := topo.Name(id)
+		return topo.Admits(id, name) && (rs.Shape(key) == authz.ReadAll || rs.MayRead(key, name, ""))
+	}
 	if pr, ok := rs.(authz.PathReader); ok {
 		sc.path = pr.MayReadPath
 	}
@@ -199,12 +215,26 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		switch shape := rs.Shape(topo.Name(id)); {
 		case shape == authz.ReadAll && !topo.Restricts(id):
 			sc.whole = append(sc.whole, id)
-		case shape != authz.ReadNone:
-			// A repository with include or exclude patterns serves only the names they
-			// admit (R-REPO-005), whatever the caller may read: it is decided row by row.
+		case shape == authz.ReadNone:
+		default:
+			// A repository with include or exclude patterns serves only the names they admit (R-REPO-005), whatever the caller may
+			// read, and a narrowed read depends on the row: the statements decide its rows with the compiled decision (Q-API-489),
+			// and the decision point decides them one by one where it cannot compile it.
+			if f, ok := compiledRows(rs, shape, topo, id); ok {
+				switch {
+				case slices.ContainsFunc(f.Alts, func(a [][]rowfilter.Set) bool { return len(a) == 0 }):
+					// An alternative without a factor reads every row: the repository is read whole.
+					sc.whole = append(sc.whole, id)
+				case len(f.Alts) > 0:
+					sc.readable[id] = f
+					sc.compiled = append(sc.compiled, id)
+				}
+				continue
+			}
 			rowIDs = append(rowIDs, id)
 		}
 	}
+	sc.readableJSON = sc.readable.JSON()
 	if len(rowIDs) == 0 {
 		return sc, nil
 	}
@@ -237,6 +267,34 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 	slices.Sort(sc.rowRepos)
 	sc.rowRepos = slices.Compact(sc.rowRepos)
 	return sc, nil
+}
+
+// compiledRows is the row decision of a repository the caller reads whole or row by row, with the repository's include and exclude
+// patterns, as the statements apply it; ok is false where the decision point cannot compile it or the patterns are not over the name.
+func compiledRows(rs authz.ReadScope, shape authz.ReadShape, topo Topology, id int64) (rowfilter.Repo, bool) {
+	include, exclude, ok := topo.NameRegexps(id)
+	if !ok {
+		return rowfilter.Repo{}, false
+	}
+	f := rowfilter.All()
+	if shape != authz.ReadAll {
+		rc, ok := rs.(authz.RowCompiler)
+		if !ok {
+			return rowfilter.Repo{}, false
+		}
+		if f, ok = rc.CompileRows(topo.Name(id)); !ok {
+			return rowfilter.Repo{}, false
+		}
+	}
+	return f.And([]rowfilter.Set{{NameInclude: include, NameExclude: exclude}}), true
+}
+
+// readableArg is the readable argument of the statements across repositories, "{}" for none.
+func (sc Scope) readableArg() json.RawMessage {
+	if sc.readableJSON == nil {
+		return json.RawMessage("{}")
+	}
+	return sc.readableJSON
 }
 
 // keys and ids turn a nil slice into an empty one: the driver sends a nil slice as
@@ -435,7 +493,7 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 	p := q.PackageViewListParams{
 		Sort: o.Sort, Descending: o.Desc, MaxRows: rows32(limit + 1), Walk: walk, WalkRepos: ids(walkRepos),
 		Withheld: ids(withheld), Formats: keys(formats), HasRepos: f.HasRepositories, Repos: ids(repos),
-		NamePrefix: textfold.Fold(f.NamePrefix), Whole: ids(sc.whole), Rows: keys(sc.rows),
+		NamePrefix: textfold.Fold(f.NamePrefix), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 		Q: textfold.Fold(f.Q), QIds: ids(qIDs), QRanks: ranks(qRanks), Keyword: f.Keyword, KeywordIds: ids(kwIDs), Signed: f.Signed,
 		Deprecated: f.Deprecated, DeprecatedIds: ids(depIDs), Depends: f.DependsOn != "", DependsIds: ids(dependIDs),
 		HasFrom: f.CreatedFrom != nil, CreatedFrom: stamp(f.CreatedFrom),
@@ -469,7 +527,7 @@ func (s *Service) Package(ctx context.Context, sc Scope, format, name string) (P
 	}
 	p := q.PackageViewListParams{
 		Sort: "name", MaxRows: 1, Withheld: ids(withheld), Formats: []string{format},
-		ExactFormat: format, ExactName: name, Whole: ids(sc.whole), Rows: keys(sc.rows),
+		ExactFormat: format, ExactName: name, Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 		Repos: []int64{}, QIds: []int64{}, QRanks: []int32{}, KeywordIds: []int64{}, DeprecatedIds: []int64{}, DependsIds: []int64{},
 		WalkRepos: []int64{},
 	}
@@ -762,7 +820,7 @@ func (s *Service) versionRows(ctx context.Context, sc Scope, pkgIDs []int64, ver
 	err := s.read(ctx, func(qs *q.Queries) (err error) {
 		rows, err = qs.PackageViewVersions(ctx, q.PackageViewVersionsParams{
 			WithSize: withSize, PackageIds: ids(pkgIDs), Versions: keys(versions), Withheld: ids(withheld),
-			Whole: ids(sc.whole), Rows: keys(sc.rows), AnyFile: anyFile, Document: document,
+			Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(), AnyFile: anyFile, Document: document,
 		})
 		return err
 	})
@@ -775,7 +833,7 @@ func (s *Service) latestCandidates(ctx context.Context, sc Scope, pkgs []string,
 	var rows []q.PackageViewLatestRow
 	err := s.read(ctx, func(qs *q.Queries) (err error) {
 		rows, err = qs.PackageViewLatest(ctx, q.PackageViewLatestParams{
-			Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows), Packages: pkgs, Scope: ids(sc.Repos()),
+			Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(), Packages: pkgs, Scope: ids(sc.Repos()),
 			HasRepos: hasRepos, Repos: ids(repos),
 		})
 		return err
@@ -789,7 +847,7 @@ func (s *Service) versionNames(ctx context.Context, sc Scope, pkgs []string, wit
 	var rows []q.PackageViewVersionNamesRow
 	err := s.read(ctx, func(qs *q.Queries) (err error) {
 		rows, err = qs.PackageViewVersionNames(ctx, q.PackageViewVersionNamesParams{
-			Withheld: ids(withheld), Packages: pkgs, HasRepos: hasRepos, Repos: ids(repos), Whole: ids(sc.whole), Rows: keys(sc.rows),
+			Withheld: ids(withheld), Packages: pkgs, HasRepos: hasRepos, Repos: ids(repos), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 		})
 		return err
 	})
@@ -1076,7 +1134,18 @@ func (s *Service) keysetPage(ctx context.Context, sc Scope, a Adapter, h q.Packa
 func keysetQueryOf(sc Scope, h q.PackageViewHoldersRow, name string, withheld []int64, o VersionOrder) keysetQuery {
 	whole := slices.Contains(sc.whole, h.RepoID)
 	var allowed []string
-	if !whole {
+	readable := json.RawMessage("{}")
+	f, compiled := sc.readable[h.RepoID]
+	switch {
+	case whole:
+	case compiled && f.Versioned():
+		// The statements decide the holder's versions one by one (row_readable).
+		readable = rowfilter.Filter{h.RepoID: f}.JSON()
+	case compiled:
+		// A filter without a version expression decides the package and every version of it alike (Q-AUTHZ-255): the holder is
+		// read whole or not at all, which the decision point answers once.
+		whole = sc.packageRead != nil && sc.packageRead(h.RepoID, name)
+	default:
 		prefix := strconv.FormatInt(h.RepoID, 10) + "\x1f" + name + "\x1f"
 		for _, r := range sc.rows {
 			if v, ok := strings.CutPrefix(r, prefix); ok {
@@ -1087,7 +1156,7 @@ func keysetQueryOf(sc Scope, h q.PackageViewHoldersRow, name string, withheld []
 	class, _ := sc.topo.Class(h.RepoID)
 	return keysetQuery{
 		holder: h, name: name, desc: o.Desc, remote: class == repository.Remote, withheld: ids(withheld), whole: whole,
-		allowed: keys(allowed),
+		allowed: keys(allowed), readable: readable,
 	}
 }
 
@@ -1099,6 +1168,8 @@ type keysetQuery struct {
 	withheld     []int64
 	whole        bool
 	allowed      []string
+	// readable is the holder's compiled decision when it has a version expression, else "{}".
+	readable json.RawMessage
 }
 
 // keysetBatchOf reads at most n versions after the cursor (at, cur) in the order of the query: the package's rows and, for a remote
@@ -1137,7 +1208,7 @@ func (s *Service) keysetBatchOf(ctx context.Context, k keysetQuery, at, cur stri
 func keysetRows(ctx context.Context, qs *q.Queries, k keysetQuery, at, cur string, n int, out []pageKey) ([]pageKey, error) {
 	if k.desc {
 		rs, err := qs.PackageViewVersionPageDesc(ctx, q.PackageViewVersionPageDescParams{
-			PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+			PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range rs {
 			out = append(out, pageKey{version: r.Version, published: r.CreatedAt.Time})
@@ -1145,7 +1216,7 @@ func keysetRows(ctx context.Context, qs *q.Queries, k keysetQuery, at, cur strin
 		return out, err
 	}
 	rs, err := qs.PackageViewVersionPageAsc(ctx, q.PackageViewVersionPageAscParams{
-		PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+		PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 	})
 	for _, r := range rs {
 		out = append(out, pageKey{version: r.Version, published: r.CreatedAt.Time})
@@ -1157,7 +1228,7 @@ func keysetRows(ctx context.Context, qs *q.Queries, k keysetQuery, at, cur strin
 func keysetTags(ctx context.Context, qs *q.Queries, k keysetQuery, at, cur string, n int, out []pageKey) ([]pageKey, error) {
 	if k.desc {
 		rs, err := qs.PackageViewTagPageDesc(ctx, q.PackageViewTagPageDescParams{
-			RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+			RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range rs {
 			out = append(out, pageKey{version: r.Version, published: r.CreatedAt.Time})
@@ -1165,7 +1236,7 @@ func keysetTags(ctx context.Context, qs *q.Queries, k keysetQuery, at, cur strin
 		return out, err
 	}
 	rs, err := qs.PackageViewTagPageAsc(ctx, q.PackageViewTagPageAscParams{
-		RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+		RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 	})
 	for _, r := range rs {
 		out = append(out, pageKey{version: r.Version, published: r.CreatedAt.Time})
@@ -1258,7 +1329,7 @@ func keyRows(ctx context.Context, qs *q.Queries, a Adapter, k keysetQuery, at []
 	}
 	if k.desc {
 		rs, err := qs.PackageViewVersionKeyDesc(ctx, q.PackageViewVersionKeyDescParams{
-			PackageID: k.holder.PackageID, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+			PackageID: k.holder.PackageID, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range rs {
 			add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
@@ -1266,7 +1337,7 @@ func keyRows(ctx context.Context, qs *q.Queries, a Adapter, k keysetQuery, at []
 		return out, keyed, err
 	}
 	rs, err := qs.PackageViewVersionKeyAsc(ctx, q.PackageViewVersionKeyAscParams{
-		PackageID: k.holder.PackageID, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+		PackageID: k.holder.PackageID, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 	})
 	for _, r := range rs {
 		add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
@@ -1278,7 +1349,7 @@ func keyRows(ctx context.Context, qs *q.Queries, a Adapter, k keysetQuery, at []
 func keyTags(ctx context.Context, qs *q.Queries, k keysetQuery, at []byte, n int, out []pageKey) ([]pageKey, error) {
 	if k.desc {
 		rs, err := qs.PackageViewTagKeyDesc(ctx, q.PackageViewTagKeyDescParams{
-			RepoID: k.holder.RepoID, Name: k.name, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+			RepoID: k.holder.RepoID, Name: k.name, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range rs {
 			out = append(out, pageKey{version: r.Version, published: r.CreatedAt.Time, key: r.SortKey, digests: digestsOf(r.Digest)})
@@ -1286,7 +1357,7 @@ func keyTags(ctx context.Context, qs *q.Queries, k keysetQuery, at []byte, n int
 		return out, err
 	}
 	rs, err := qs.PackageViewTagKeyAsc(ctx, q.PackageViewTagKeyAscParams{
-		RepoID: k.holder.RepoID, Name: k.name, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, MaxRows: rows32(n),
+		RepoID: k.holder.RepoID, Name: k.name, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 	})
 	for _, r := range rs {
 		out = append(out, pageKey{version: r.Version, published: r.CreatedAt.Time, key: r.SortKey, digests: digestsOf(r.Digest)})

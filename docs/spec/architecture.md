@@ -463,7 +463,7 @@ Normative rules:
   1. Edge: `httpserver`, `api/v1`, `api/edge`, `api/dispatch`, `webui`, `formats` (the contract and the format handlers), `formathost`.
   2. Domain: `repository`, `files`, `items`, `packages`, `proxy`, `virtual`, `formatdata`, `authz`, `auth`, `jobs`, `audit`, `backup`, `journal`.
   3. Infrastructure: `meta/postgres`, `blob` (the store and its spool; the S3 client is `blob/s3`), `cluster`, `outbound`, `secrets`.
-  4. Leaf: `config`, `errs`, `buildinfo`, `observability`, `cache`, `meta`, `upstreamurl` (the one builder of an upstream address below a remote's URL, each path segment encoded once, R-REPO-025; the engine and every format use it), `hopmark` (the loop mark of a remote's upstream requests, R-REPO-025), `panics` (the one way to start a goroutine in the request path, R-ARCH-028; every format, the Bastion and the documentation site may import it), `workmem` (the charge of a request's work memory to its ticket of the memory guard, R-ARCH-005, Q-ARCH-1080; a format and the avatar processor may import it), `backup/tables`, `backup/target` (the port of the backup target, Q-BAK-15), `tlsfiles`, `syncwrite` (the flushed write of every large local file, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-225, [storage.md](storage.md) Q-STOR-486), `textfold` (the one case fold of text: the folded columns, the folded question and the pattern of a filter, [ha-and-helm.md](ha-and-helm.md) Q-HA-511; a format and the Bastion may import it), `formats/catalog`, `formats/nuget/id`, `formats/nuget/version`, `formats/nuget/nupkg`, `formats/nuget/nuspec`, `formats/deb/control`, `formats/deb/debfile`, `formats/deb/version`, `formats/deb/index` (the Debian rule libraries: the deb822 parser and writer, the package archive reader, dpkg's version order and the index renderers, shared by the format, its data port and its jobs, Q-ARCH-383), `formats/deb/archivekeys` (the archive keyrings of Debian and Ubuntu, embedded once and read by the format's presets and the shipped trust anchors of the signatures, R-SIG-017), `formats/ansible/version`, `formats/ansible/collection`, `formats/ansible/galaxydoc`, `formats/ansible/merge` (the Ansible Galaxy rule libraries: semantic versions and their sort key, the collection archive reader, the Galaxy documents and the merge of version lists, shared by the format, its data port and the importer, R-ANS-002, R-ANS-004, R-ANS-010), `formats/npm/semver` (the version order and the dist-tag rule, shared by the format and its data port's journal replay, R-NPM-047), `formats/npm/manifest`, `formats/npm/tarball` (the manifest rules and the tarball reader, shared by the publish and the data port's description of a cached version and its README, R-NPM-050, R-NPM-051), `formats/oci/manifest` (the OCI manifest and configuration reader, shared by the push and the data port's description of a stored manifest, R-OCI-040), `formats/<id>/rows`, `auth/scope`, `auth/jws` (the compact-JWS verifier the login and the CI exchange share, Q-CI-19), `ci/reason`, `ci/claims`, `ci/subject` (the pure parts of the CI federation, Q-CI-21). Every layer may import them, and they import only each other.
+  4. Leaf: `config`, `errs`, `buildinfo`, `observability`, `cache`, `meta`, `upstreamurl` (the one builder of an upstream address below a remote's URL, each path segment encoded once, R-REPO-025; the engine and every format use it), `hopmark` (the loop mark of a remote's upstream requests, R-REPO-025), `panics` (the one way to start a goroutine in the request path, R-ARCH-028; every format, the Bastion and the documentation site may import it), `workmem` (the charge of a request's work memory to its ticket of the memory guard, R-ARCH-005, Q-ARCH-1080; a format and the avatar processor may import it), `backup/tables`, `backup/target` (the port of the backup target, Q-BAK-15), `tlsfiles`, `syncwrite` (the flushed write of every large local file, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-225, [storage.md](storage.md) Q-STOR-486), `textfold` (the one case fold of text: the folded columns, the folded question and the pattern of a filter, [ha-and-helm.md](ha-and-helm.md) Q-HA-511; a format and the Bastion may import it), `rowfilter` (a listing's row decision compiled into data a statement applies, [api-and-ui.md](api-and-ui.md) Q-API-489), `formats/catalog`, `formats/nuget/id`, `formats/nuget/version`, `formats/nuget/nupkg`, `formats/nuget/nuspec`, `formats/deb/control`, `formats/deb/debfile`, `formats/deb/version`, `formats/deb/index` (the Debian rule libraries: the deb822 parser and writer, the package archive reader, dpkg's version order and the index renderers, shared by the format, its data port and its jobs, Q-ARCH-383), `formats/deb/archivekeys` (the archive keyrings of Debian and Ubuntu, embedded once and read by the format's presets and the shipped trust anchors of the signatures, R-SIG-017), `formats/ansible/version`, `formats/ansible/collection`, `formats/ansible/galaxydoc`, `formats/ansible/merge` (the Ansible Galaxy rule libraries: semantic versions and their sort key, the collection archive reader, the Galaxy documents and the merge of version lists, shared by the format, its data port and the importer, R-ANS-002, R-ANS-004, R-ANS-010), `formats/npm/semver` (the version order and the dist-tag rule, shared by the format and its data port's journal replay, R-NPM-047), `formats/npm/manifest`, `formats/npm/tarball` (the manifest rules and the tarball reader, shared by the publish and the data port's description of a cached version and its README, R-NPM-050, R-NPM-051), `formats/oci/manifest` (the OCI manifest and configuration reader, shared by the push and the data port's description of a stored manifest, R-OCI-040), `formats/<id>/rows`, `auth/scope`, `auth/jws` (the compact-JWS verifier the login and the CI exchange share, Q-CI-19), `ci/reason`, `ci/claims`, `ci/subject` (the pure parts of the CI federation, Q-CI-21). Every layer may import them, and they import only each other.
      `formats/<id>/rows` is the values of a format's data port, shared by the format and `formatdata/<id>` (Q-ARCH-193). It is a leaf by rule, not by a
      list entry: archtest's `layerOf` gives every `internal/formats/<id>/rows` the leaf layer, and `CheckLayers` fails it when it imports anything but `errs` and
      the standard library (npm and NuGet each have one).
@@ -803,6 +803,7 @@ quader/
 │   ├── secrets/
 │   ├── tlsfiles/                # TLS material read from PEM files and reloaded by content (leaf layer, R-ARCH-035)
 │   ├── textfold/                # the one case fold of text: Fold, Words, PrefixQuery, Pattern (leaf layer, R-HA-013, Q-HA-511)
+│   ├── rowfilter/               # a listing's row decision as data a statement applies, and its evaluation in Go (leaf layer, Q-API-489)
 │   ├── upstreamurl/             # the one builder of an upstream address: Join, Dir, Path, each segment encoded once (leaf layer, R-REPO-025)
 │   ├── hopmark/                 # the loop mark of a remote's upstream requests (leaf layer, R-REPO-025)
 │   ├── panics/                  # Go and Contain: every goroutine of the request path, a panic logged and contained (leaf layer, R-ARCH-028)
@@ -2029,6 +2030,8 @@ type Capabilities struct {
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
+	NameSpellingRewriter NameSpellingRewriter // nil for a format that states no rules for the other spelling (api-and-ui.md Q-API-489, ADR-328)
+	DocumentRewriter DocumentRewriter  // nil for a format that states no rules for its documents' paths (api-and-ui.md Q-API-489, ADR-328)
 	SignatureCoverage SignatureCoverage // nil for a format whose signatures cover the artifact itself (signatures.md R-SIG-030)
 	AttestationReferrer AttestationReferrer // nil for a format whose attestations the API alone serves (signatures.md R-SIG-054)
 	Deprecations  DeprecationFinder    // nil for a format whose versions are never deprecated (api-and-ui.md R-API-085, ADR-286)
@@ -2049,6 +2052,20 @@ type SourceSpeller interface {
 // ADR-327).
 type NameSpeller interface {
 	NameSpellings(upstreamURL, name string) (canonical, other string)
+}
+
+// NameSpellingRewriter is the optional interface of a NameSpeller that states the other spelling as rules a statement of the database
+// applies (catalog.Rewrite: the first rule whose pattern matches a name gives its other spelling); an empty list for an upstream that
+// gives every name one spelling. A listing passes them with the caller's patterns into its statement (api-and-ui.md Q-API-489).
+type NameSpellingRewriter interface {
+	NameSpellingRewrite(upstreamURL string) []catalog.Rewrite
+}
+
+// DocumentRewriter is the optional interface of a Format with package names that states PackageDocumentPath as rules a statement of the
+// database applies (catalog.Rewrite); an empty list for a format whose packages have no document. The conformance kit holds it to
+// PackageDocumentPath on the sample names (check 10); a listing passes it with the caller's path patterns into its statement (Q-API-489).
+type DocumentRewriter interface {
+	PackageDocumentRewrite() []catalog.Rewrite
 }
 
 // ViewSizer is the optional interface of a Format whose version has a size that is not the sum of the version's files (an OCI tag:
@@ -2674,7 +2691,9 @@ background download.
 `ResolvedUpstream`, `ResolvedNone`; [ADR-321](../decisions.md#adr-321--a-format-that-walks-a-virtual-repositorys-members-itself-counts-the-resolution));
 `Resolver.ReadScope` returns the caller's `ReadScope` for the rows of a listing, whose `ReadShape` says per repository whether
 every row, none or only the rows `MayRead` allows can be read; `MayRead` decides a version as its package, on the package
-document's path (Q-AUTHZ-255), so a format's document filters versions by the endpoint's exposure view alone.
+document's path (Q-AUTHZ-255), so a format's document filters versions by the endpoint's exposure view alone; `CompileRows` states
+`MayRead` for one repository as the filter a statement of the format's data port applies (`internal/rowfilter`,
+[api-and-ui.md](api-and-ui.md) Q-API-489), `NoCompiledRows` the answer of a scope that has none.
 
 The delivery rules of a remote repository are the contract's own service over the snapshot ([remote-curation.md](remote-curation.md)
 R-CUR-003, ADR-277): `Delivery` returns the compiled rule set of the request's repository (`*rules.Set` of

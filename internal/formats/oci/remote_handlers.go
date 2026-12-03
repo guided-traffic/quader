@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -74,6 +75,18 @@ func (f *Format) NameSpellings(upstreamURL, name string) (canonical, other strin
 		return name, alt
 	}
 	return alt, name
+}
+
+// NameSpellingRewrite implements formats.NameSpeller: otherSpellingOf as rules, on a Docker Hub remote without a namespace prefix a
+// one-component name gains library/ and library/<one component> loses it; every other upstream gives none.
+func (f *Format) NameSpellingRewrite(upstreamURL string) []catalog.Rewrite {
+	if libraryName(upstreamURL, "x") == "x" {
+		return []catalog.Rewrite{}
+	}
+	return []catalog.Rewrite{
+		{Pattern: `(?s)^([^/]+)$`, Replacement: `library/\1`},
+		{Pattern: `(?s)^library/([^/]+)$`, Replacement: `\1`},
+	}
 }
 
 // SourceSpellings is the other spelling of the item a cross-repository mount takes its blob from (Q-OCI-129): on a Docker Hub remote without

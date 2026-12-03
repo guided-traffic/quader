@@ -57,7 +57,7 @@ type searchSource struct {
 	// admits is the test of the include and exclude patterns the cache-only search applies in its
 	// scan: the remote's own and, for a member, the virtual repository's as well (Q-NUGET-77), so
 	// that the count it reports holds no ID the merge would remove. nil when none restricts.
-	admits func(lowerID string) bool
+	admits admission
 	// budget is the scan budget of the request; the members of a virtual repository share one
 	// (Q-NUGET-76).
 	budget *scanBudget
@@ -85,7 +85,7 @@ func (f *Format) pageOf(h formats.Host, take int) int {
 // search (R-NUGET-018 step 1) with the patterns the merge applies to the member (admits), the
 // request's scan budget, and the take of the client's request (take), which p, asked for the merge
 // window, does not carry.
-func (f *Format) searchRemoteMember(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, take int, admits func(string) bool, budget *scanBudget) ([]rows.SearchHit, int, error) {
+func (f *Format) searchRemoteMember(ctx context.Context, rq *formats.Request, st Store, m formats.PlannedMember, p search.Params, take int, admits admission, budget *scanBudget) ([]rows.SearchHit, int, error) {
 	call, err := memberRequest(rq, m.Member.Name)
 	if err != nil {
 		return nil, 0, err

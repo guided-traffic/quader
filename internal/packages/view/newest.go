@@ -46,7 +46,7 @@ func (s *Service) NewestOf(ctx context.Context, sc Scope, format string, pkgs []
 	var rows []q.PackageViewLatestOfPackagesRow
 	if err := s.read(ctx, func(qs *q.Queries) (err error) {
 		rows, err = qs.PackageViewLatestOfPackages(ctx, q.PackageViewLatestOfPackagesParams{
-			RepoIds: repoIDs, Names: names, Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows), Scope: repos,
+			RepoIds: repoIDs, Names: names, Withheld: ids(withheld), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(), Scope: repos,
 		})
 		return err
 	}); err != nil {

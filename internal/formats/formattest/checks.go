@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/httpserver/content"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 )
 
 // Bounds of check 6 (R-ARCH-028 acceptance): a crafted input is rejected within
@@ -1063,6 +1064,23 @@ func (r *run) hasWriteRoutes() bool {
 	return false
 }
 
+// documentRewrite is part of check 10: a format that states its documents' paths as rewrite rules (formats.DocumentRewriter, Q-API-165)
+// gives every sample name the path PackageDocumentPath gives it, and none where it gives none.
+func (r *run) documentRewrite(name, want string, has bool) {
+	d := formats.CapabilitiesOf(r.f).DocumentRewriter
+	if d == nil {
+		return
+	}
+	got, ok := rowfilter.Repo{Document: d.PackageDocumentRewrite()}.DocumentPath(name)
+	if ok != has || got != want {
+		r.failf("the rewrite of the document path gives %q (%v) for %q, PackageDocumentPath %q (%v)", got, ok, name, want, has)
+	}
+	if r.d.LowerCasePaths && got != strings.ToLower(got) {
+		// The statement compares a document's path as it is, where the decision point folds the paths of such a format (Q-AUTHZ-254).
+		r.failf("the document path %q of %q is not in lower case, and the format's paths are", got, name)
+	}
+}
+
 // names is check 10: the document path of every sample name is a GET route, and
 // the spellings of one name lead to one path.
 func (r *run) names() {
@@ -1082,7 +1100,12 @@ func (r *run) names() {
 				r.failf("the sample name %q is no package name of the format", sp)
 				continue
 			}
+			if again, _ := r.d.Names.Normalize(n); again != n {
+				// A listing's statement compares the stored name with patterns folded once (Q-API-165): a normalized name normalizes to itself.
+				r.failf("the normalized name %q of %q normalizes to %q", n, sp, again)
+			}
 			p, ok := r.f.PackageDocumentPath(n)
+			r.documentRewrite(n, p.Path, ok && p.Path != "")
 			// A format that says its packages have no document (catalog.Facts.NoPackageDocument, an APT archive) answers ok false
 			// for every name, and the names are held to their normalization alone; the decision point then decides a package on
 			// the paths of its files (R-REPO-003, Q-REPO-270), and the writers refuse a path pattern that restricts (Q-AUTHZ-343).

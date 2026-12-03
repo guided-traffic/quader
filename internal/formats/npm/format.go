@@ -240,6 +240,11 @@ func (f *Format) PackageDocumentPath(pkg string) (formats.Path, bool) {
 	return formats.Path{Path: n.String()}, true
 }
 
+// PackageDocumentRewrite implements formats.DocumentRewriter: the document of a normalized name is the name itself.
+func (f *Format) PackageDocumentRewrite() []catalog.Rewrite {
+	return []catalog.Rewrite{{Pattern: `(?s)^(.+)$`, Replacement: `\1`}}
+}
+
 // clients are the native clients of the acceptance matrix (R-NPM-045).
 func clients() []formats.Client {
 	return []formats.Client{

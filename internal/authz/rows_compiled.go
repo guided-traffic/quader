@@ -1,0 +1,259 @@
+package authz
+
+import (
+	"slices"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/rowfilter"
+)
+
+// The row decision of a listing compiled into data a statement applies (api-and-ui.md R-API-029, Q-API-165, H-299): the database
+// returns only the versions the caller may read, so the time of a listing does not grow with the versions the caller cannot read and
+// no bound refuses a reader of a large repository. CompileRows states, for one repository, what readScope.MayRead decides of every
+// stored name and version, as evaluateWith decides a package-level read: the distribution of a Bastion, the endpoint's exposure, the
+// level, content:bypass, content:metadata-read, the grants, the role, the repository's account and the token scope, each pattern by
+// repository.Regexp. What it cannot state exactly it leaves to MayRead (ok false): a fixed subject (system, certificate, link), a CI
+// subject, an exposure rule with a version range or without pre-releases (the format's version order decides those), a path pattern
+// of a format that states no rule for its documents' paths, and a spelling of a format that states no rule for it.
+
+// RowCompiler is the optional property of a [ReadScope] that compiles MayRead for the rows of one repository.
+type RowCompiler interface {
+	// CompileRows returns the filter that answers MayRead(repo, name, version) for every stored (normalized) name and version
+	// (rowfilter.Evaluator, the database's readable_packages and row_readable); ok is false when the decision of some row is not one it can state.
+	CompileRows(repo qname.Repo) (rowfilter.Repo, bool)
+}
+
+var _ RowCompiler = (*readScope)(nil)
+
+// factor is one factor under construction: always holds for every row, otherwise a row must pass one of sets (none: no row).
+type factor struct {
+	always bool
+	sets   []rowfilter.Set
+}
+
+var factorAlways = factor{always: true}
+
+// alternative is a list of factors; one that never holds is dropped.
+func alternative(fs ...factor) ([][]rowfilter.Set, bool) {
+	out := [][]rowfilter.Set{}
+	for _, f := range fs {
+		switch {
+		case f.always:
+		case len(f.sets) == 0:
+			return nil, false
+		default:
+			if slices.ContainsFunc(f.sets, rowfilter.Set.Unrestricted) {
+				continue
+			}
+			out = append(out, f.sets)
+		}
+	}
+	return out, true
+}
+
+// CompileRows implements [RowCompiler].
+func (s *readScope) CompileRows(key qname.Repo) (rowfilter.Repo, bool) {
+	sub := s.sub
+	r := s.idx.repo(key)
+	switch {
+	case !s.idx.addressedReaches(s.addressed, key) || r == nil:
+		return rowfilter.None(), true
+	case r.Class == repository.Virtual:
+		// A virtual repository holds no rows; MayRead decides a question about one.
+		return rowfilter.Repo{}, false
+	case sub.Bastion != "" && (!s.idx.distributes(sub.Bastion, key) || (!s.addressed.IsZero() && !s.idx.distributes(sub.Bastion, s.addressed))):
+		return rowfilter.None(), true
+	case isSystem(sub) || isCertificate(sub) || isLink(sub) || s.st.isCI:
+		return rowfilter.Repo{}, false
+	}
+	c := rowCompiler{s: s, r: r}
+	ceiling, ok := c.ceiling()
+	if !ok {
+		return rowfilter.Repo{}, false
+	}
+	out := rowfilter.Repo{Alts: [][][]rowfilter.Set{}}
+	for _, a := range c.allowed() {
+		if alt, ok := alternative(append(a, ceiling)...); ok {
+			out.Alts = append(out.Alts, alt)
+		}
+	}
+	return c.finish(out)
+}
+
+type rowCompiler struct {
+	s *readScope
+	r *repoInfo
+}
+
+// ceiling is the endpoint's exposure (ceilingRefuses, ExposureCeiling.Admits) as a factor; ok is false for a ceiling it cannot state.
+func (c rowCompiler) ceiling() (factor, bool) {
+	e, idx, endpoint := c.s.e, c.s.idx, c.s.sub.Endpoint
+	switch cl := e.o.Ceiling.(type) {
+	case nil, NoCeiling:
+		return factorAlways, true
+	case *ExposureCeiling:
+		if endpoint == "" || cl.Mode(endpoint) == ExposureModeAll {
+			return factorAlways, true
+		}
+		addressed := c.s.addressed
+		if addressed.IsZero() {
+			addressed = c.r.Name
+		}
+		ra := idx.repo(addressed)
+		if ra == nil {
+			return factor{}, true
+		}
+		x := cl.exposure(ra.Format)
+		ee := idx.exposure[endpoint]
+		if !x.Exposable || ee == nil {
+			return factor{}, true
+		}
+		var f factor
+		for _, rule := range ee.byRepo[ra.ID] {
+			if !rule.enabled {
+				continue
+			}
+			if rule.vrange != "" || !rule.prereleases {
+				// The format's version order decides a range and a pre-release (catalog.Versioning): Go decides the rows.
+				return factor{}, false
+			}
+			set := setOf(resourceSet{packages: rule.packages, paths: rule.paths}, ra)
+			if rule.constrainsVersions && x.Versioning == nil {
+				// A version cannot be judged without the format's versioning, so the rule refuses every version (compiledRule.evaluate).
+				set.VersionInclude = "(?s)^$"
+			} else {
+				set.VersionInclude, set.VersionExclude = repository.Regexp(rule.versions.include), repository.Regexp(rule.versions.exclude)
+			}
+			f.sets = append(f.sets, set)
+		}
+		return f, true
+	}
+	return factor{}, false
+}
+
+// allowed is allowedAction for a read of a package of the repository, as alternatives of factors.
+func (c rowCompiler) allowed() [][]factor {
+	st, r := c.s.st, c.r
+	if st.bypass {
+		return [][]factor{{}}
+	}
+	sc := c.scope()
+	var alts [][]factor
+	if lv, ok := leveledBy(st, Read, r, Coordinate{Part: PartArtifacts}); ok && !r.unlisted {
+		// An unlisted repository's level reads no package row (unlistedReads, R-GENERIC-018).
+		if lv == LevelPublic {
+			return [][]factor{{}}
+		}
+		alts = append(alts, []factor{sc})
+	}
+	if st.metadata {
+		alts = append(alts, []factor{sc})
+	}
+	if g, ok := st.idx.accountGrantOf(st.sub, r.ID); ok && g.actions.Has(Read) {
+		alts = append(alts, []factor{sc})
+	}
+	if roleActions(st.roleIn(r.proj), r).Has(Read) {
+		alts = append(alts, []factor{sc})
+	}
+	var grants factor
+	for _, p := range st.pset {
+		for _, g := range st.idx.grantsFor(r.ID, p) {
+			if g.actions.Has(Read) {
+				grants.sets = append(grants.sets, setOf(g.res, r))
+			}
+		}
+	}
+	if len(grants.sets) > 0 {
+		alts = append(alts, []factor{grants, sc})
+	}
+	return alts
+}
+
+// scope is the token scope (scopeAdmits, scopeAdmitsThrough) for a read of a package of the repository.
+func (c rowCompiler) scope() factor {
+	sc := c.s.sub.Scope
+	if sc == nil || sc.Inherit {
+		return factorAlways
+	}
+	f := factor{}
+	f.sets = c.scopeSets(sc.Repositories, c.r)
+	addressed := c.s.addressed
+	if addressed.IsZero() || addressed == c.r.Name {
+		return f
+	}
+	v := c.s.idx.repo(addressed)
+	if v == nil || v.Class != repository.Virtual || !c.s.idx.reaches(v, c.r.Name, 0) {
+		return f
+	}
+	name := v.Name.String()
+	var exact []scope.Grant
+	for _, el := range sc.Repositories {
+		if slices.Contains(el.Repositories, name) {
+			exact = append(exact, el)
+		}
+	}
+	f.sets = append(f.sets, c.scopeSets(exact, v)...)
+	return f
+}
+
+// scopeSets are the sets of the elements of a token scope that admit a read on the repository r (scopeAdmits).
+func (c rowCompiler) scopeSets(elements []scope.Grant, r *repoInfo) []rowfilter.Set {
+	e := c.s.e
+	var out []rowfilter.Set
+	for _, el := range elements {
+		acts, bad := ParseActions(el.Actions)
+		if len(bad) > 0 || !acts.Has(Read) || !e.compile.selectorsMatch(el.Repositories, instanceContext, r.repoView) {
+			continue
+		}
+		pkgs, err := e.compile.set(dimPackage, el.Packages.Include, el.Packages.Exclude, r.Format, e.namesOf(r.Format))
+		if err != nil {
+			continue
+		}
+		paths, err := e.compile.set(dimPath, el.Paths.Include, el.Paths.Exclude, r.Format, pathFoldIn(e.o.Formats, r.Format))
+		if err != nil {
+			continue
+		}
+		out = append(out, setOf(resourceSet{packages: pkgs, paths: paths}, r))
+	}
+	return out
+}
+
+// setOf is a resource set of the repository r (matchesIn): the name and the path in it may have a second spelling there. The fold of
+// the path dimension (res.paths.names, Q-AUTHZ-254) needs no part: it is the fold of a format whose canonical paths, its documents'
+// among them, are lower case already (rowfilter.Set).
+func setOf(res resourceSet, r *repoInfo) rowfilter.Set {
+	return rowfilter.Set{
+		NameInclude: repository.Regexp(res.packages.include), NameExclude: repository.Regexp(res.packages.exclude),
+		PathInclude: repository.Regexp(res.paths.include), PathExclude: repository.Regexp(res.paths.exclude),
+		Spelled: r.spell != nil,
+	}
+}
+
+// finish adds the rules of the document's path and of the spelling the sets need; ok is false where the format states none.
+func (c rowCompiler) finish(out rowfilter.Repo) (rowfilter.Repo, bool) {
+	var paths, spelled bool
+	for _, a := range out.Alts {
+		for _, f := range a {
+			for _, s := range f {
+				paths = paths || s.PathInclude != "" || s.PathExclude != ""
+				spelled = spelled || s.Spelled && (s.NameInclude != "" || s.NameExclude != "" || s.PathInclude != "" || s.PathExclude != "")
+			}
+		}
+	}
+	if paths {
+		en, _ := c.s.e.o.Formats.Lookup(c.r.Format)
+		if en.DocumentPath != nil && en.DocumentRewrite == nil {
+			return rowfilter.Repo{}, false
+		}
+		out.Document = en.DocumentRewrite
+	}
+	if spelled {
+		if c.r.spellRules == nil {
+			return rowfilter.Repo{}, false
+		}
+		out.Spelling = c.r.spellRules
+	}
+	return out, true
+}

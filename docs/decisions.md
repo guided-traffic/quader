@@ -3665,6 +3665,40 @@ No other format reads a fill within configurable limits, so no other format chan
 
 **Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-015, Q-NUGET-171; [security/nuget-remote.md](security/nuget-remote.md).
 
+### ADR-328 · A format states its documents' paths and its names' other spellings as rewrite rules, and a read scope compiles its rows
+
+**Status:** Decided by the development agent on 2026-12-03 under the owner's rule "enterprise defaults, generous", decision #15
+([Q-API-489](spec/api-and-ui.md#q-api-489--a-narrowed-read-is-compiled-into-the-statement-patterns-as-regular-expressions-the-formats-names-as-rewrite-rules)).
+It adds to the frozen format contract and keeps `ContractVersion` (20): the optional interfaces `formats.DocumentRewriter` and
+`formats.NameSpellingRewriter`, their fields of `formats.Capabilities`, `formats.ReadScope.CompileRows` with its default
+`formats.NoCompiledRows`, `catalog.Rewrite` and the fields `catalog.Entry.DocumentRewrite` and `catalog.Entry.SpellingRewrite`.
+
+**Context.** A listing and the NuGet search decided the rows of a caller who reads a repository only in part in Go, one `MayRead` per
+version, and refused above 200,000 (H-299, H-335). Compiling the caller's patterns into the statement needs, for every row, the two
+things the decision point derives from the name with the format's code: the path of the package's document, on which a path pattern
+decides a package (Q-AUTHZ-250), and the other spelling of an official image, on which every pattern matches as well (ADR-327).
+
+**Decision.**
+
+- A format states `PackageDocumentPath` as rewrite rules (`DocumentRewriter.PackageDocumentRewrite`): the first rule whose pattern
+  matches a normalized name gives the path, none matching gives none; an empty list for a format whose packages have no document. A
+  `NameSpeller` states its other spelling the same way per upstream (`NameSpellingRewriter`). A rule's pattern is an anchored regular
+  expression Go and PostgreSQL read alike and its replacement takes `\1` to `\9`. `formats.Register` derives the catalog's fields; npm,
+  NuGet, OCI, Ansible, Debian and ClamAV state the rules, OCI the spelling.
+- The conformance kit holds the rules to `PackageDocumentPath` on every sample name and, for a format whose paths compare in lower case,
+  holds the paths to lower case (check 10); OCI's unit test holds the spelling rules to `NameSpellings`.
+- `ReadScope.CompileRows` returns `MayRead` for one repository as the filter of `internal/rowfilter`, ok false where the decision point
+  decides in Go; the host's scope answers from `authz.RowCompiler`, a test double embeds `NoCompiledRows`. A format hands the filter to
+  its data port; NuGet's scan applies it with `readable_packages` and `row_readable` (00193).
+
+**Consequences.** A format without the rules keeps working: the rows of a reader with path patterns, or with patterns that meet a second
+spelling, are decided in Go under the bound. The rules are a second statement of what `PackageDocumentPath` says, held to it only on the
+kit's sample names. Formats outside the tree are not affected: every addition is optional.
+
+**Alternatives considered.** A SQL function per format for the document's path (the core would know each format's layout, Q-API-166's
+option (c)); a stored column of the document's path written at every package write (a write and a backfill in every format for a value
+the name determines); keeping path patterns and spellings in Go (the bound stays for exactly the readers of large remotes).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -10279,10 +10313,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-189 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+190 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 189 questions</summary>
+<summary>Q-API: 190 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10335,7 +10369,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-163](spec/api-and-ui.md#q-api-163--the-version-details-the-readme-and-their-tags) | The version details, the README and their tags | Decided by the development agent | (b) `hasReadme` on the version details | — |
 | [Q-API-164](spec/api-and-ui.md#q-api-164--a-package-id-is-derived-from-the-format-and-the-normalized-name) | A package id is derived from the format and the normalized name | Decided by the development agent | (c) The format and the name, encoded | — |
 | [Q-API-165](spec/api-and-ui.md#q-api-165--the-visibility-filter-is-decided-per-repository-and-passed-into-the-statement) | The visibility filter is decided per repository and passed into the statement | Decided by the development agent | (c) Classify the repositories, pass the classification as data | — |
-| [Q-API-166](spec/api-and-ui.md#q-api-166--the-format-reaches-the-view-data-through-an-adapter-on-its-data-port) | The format reaches the view data through an adapter on its data port | Decided by the development agent | (b) A `ViewAdapter` on the format contract that reads through the format's data port | — |
+| [Q-API-166](spec/api-and-ui.md#q-api-166--the-format-reaches-the-view-data-through-an-adapter-on-its-data-port) | The format reaches the view data through an adapter on its data port | Decided by the development agent | (b) A `ViewAdapter` on the format contract that reads through the format's data port | [ADR-328](#adr-328--a-format-states-its-documents-paths-and-its-names-other-spellings-as-rewrite-rules-and-a-read-scope-compiles-its-rows) |
 | [Q-API-167](spec/api-and-ui.md#q-api-167--the-readme-is-rendered-on-the-server-on-demand-and-not-cached-yet) | The README is rendered on the server on demand and not cached yet | Decided by the development agent | (a) Render on demand, tag from the inputs | — |
 | [Q-API-168](spec/api-and-ui.md#q-api-168--client-setup-templates-produce-the-structure-the-api-produces-the-credential-mode-the-package-and-the-quoting) | Client setup: templates produce the structure, the API produces the credential mode, the package and the quoting | Decided by the development agent | (b) The API rewrites the rendered text | — |
 | [Q-API-169](spec/api-and-ui.md#q-api-169--the-package-protocols-have-rate-limit-classes-of-their-own) | The package protocols have rate-limit classes of their own | Decided by the development agent | (a) Three more classes for `/api/<format>/`, with buckets and budgets of their own | — |
@@ -10475,6 +10509,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-486](spec/api-and-ui.md#q-api-486--one-picture-per-state-the-wall-on-both-doors) | One picture per state, the wall on both doors | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) The same picture for a state at the main installation and at a Bastion, with the wall's mark | — |
 | [Q-API-487](spec/api-and-ui.md#q-api-487--a-stale-bastion-withholds-the-green-it-cannot-vouch-for) | A stale Bastion withholds the green it cannot vouch for | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) While the replica's state is stale (R-BAS-111) a clean check of a green class reads **Checked** with the plain shield and a grade S, A or B **N/A · Not checked**; a grade C to E, an overdue check, malware and a verified signature stay | — |
 | [Q-API-488](spec/api-and-ui.md#q-api-488--a-snippet-names-the-distributing-bastions-host-else-this-installations) | A snippet names the distributing Bastion's host, else this installation's | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) The host of a Bastion that distributes the repository, the first chosen with a select **Host** where several do; else this installation's base URL; a Bastion's pages name the Bastion | — |
+| [Q-API-489](spec/api-and-ui.md#q-api-489--a-narrowed-read-is-compiled-into-the-statement-patterns-as-regular-expressions-the-formats-names-as-rewrite-rules) | A narrowed read is compiled into the statement: patterns as regular expressions, the formats' names as rewrite rules | Decided by the development agent on 2026-12-03 (decision #15 of the open-decisions plan, under the owner's rule "enterprise defaults, generous") | (a) Compile the decision into data the statement applies | [ADR-328](#adr-328--a-format-states-its-documents-paths-and-its-names-other-spellings-as-rewrite-rules-and-a-read-scope-compiles-its-rows) |
 
 </details>
 
@@ -11022,7 +11057,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-238](spec/authorization.md#q-authz-238--disabling-a-repository-is-journaled-as-repositorydisabled-with-a-handler-of-its-own) | Disabling a repository is journaled as `repository.disabled` with a handler of its own | Decided by the development agent | (b) A transactional event `repository.disabled` that an update records next to `repository.updated` when it sets `disabled`, with the entry `{repositoryId, key}`; the replay disables the repository by ID | — |
 | [Q-AUTHZ-239](spec/authorization.md#q-authz-239--a-deleted-repository-is-journaled-and-replayed-as-disabled) | A deleted repository is journaled and replayed as disabled | Decided by the development agent | (b) `repository.deleted` carries the entry `{repositoryId, key}` in both phases; the replay disables the repository | — |
 | [Q-AUTHZ-240](spec/authorization.md#q-authz-240--an-owner-changes-the-owners-of-a-name-through-a-narrowed-token-only-where-its-scope-lists-manage-on-the-name) | An owner changes the owners of a name through a narrowed token only where its scope lists manage on the name | Decided by the development agent | (a) The owner path of a narrowed token needs an element of its scope that lists `manage` on the repository and the name | — |
-| [Q-AUTHZ-250](spec/authorization.md#q-authz-250--a-protocol-request-is-decided-on-the-canonical-path-of-what-it-serves-or-writes-and-a-package-without-a-path-fails-a-path-set) | A protocol request is decided on the canonical path of what it serves or writes, and a package without a path fails a path set | Decided by the development agent | (a) The format states the canonical path, the decision point fails closed without one, and the core decides its own package questions on the package document's path | [ADR-169](#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes) |
+| [Q-AUTHZ-250](spec/authorization.md#q-authz-250--a-protocol-request-is-decided-on-the-canonical-path-of-what-it-serves-or-writes-and-a-package-without-a-path-fails-a-path-set) | A protocol request is decided on the canonical path of what it serves or writes, and a package without a path fails a path set | Decided by the development agent | (a) The format states the canonical path, the decision point fails closed without one, and the core decides its own package questions on the package document's path | [ADR-169](#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes), [ADR-328](#adr-328--a-format-states-its-documents-paths-and-its-names-other-spellings-as-rewrite-rules-and-a-read-scope-compiles-its-rows) |
 | [Q-AUTHZ-251](spec/authorization.md#q-authz-251--an-exposure-rules-view-and-check-exposure-decide-a-package-on-its-documents-path) | An exposure rule's view and check-exposure decide a package on its document's path | Decided by the development agent | (a) The view and check-exposure decide a package, its versions and its tags on the package document's path, and a rule's path set fails a package item without one | [ADR-169](#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes) |
 | [Q-AUTHZ-252](spec/authorization.md#q-authz-252--a-permission-check-that-names-a-path-is-decided-on-its-paths-package-and-a-path-of-another-package-answers-false) | A permission check that names a path is decided on its path's package, and a path of another package answers false | Decided by the development agent | (a) Classify the path as the items operations do; a named package that is not the path's, or a path that is not canonical, answers false | — |
 | [Q-AUTHZ-253](spec/authorization.md#q-authz-253--path-patterns-over-a-format-with-lower-case-paths-are-lower-case-and-every-path-pattern-on-a-package-format-is-warned-about) | Path patterns over a format with lower-case paths are lower case, and every path pattern on a package format is warned about | Decided by the development agent | (a) Refuse an upper-case path pattern where the resource set covers a repository of a format with lower-case paths; warn on every path pattern on a package format | [ADR-169](#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes) |

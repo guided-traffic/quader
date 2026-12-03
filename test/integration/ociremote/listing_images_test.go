@@ -128,7 +128,7 @@ func TestR_API_029_TheListByContentIsTheGroupingOfTheListByTag(t *testing.T) {
 	seen := testenv.QueryText(t, "package_view.sql", "PackageViewImageSeen", map[string]string{
 		"versions": "ARRAY[" + strings.Join(vs, ",") + "]", "digests": "ARRAY[" + strings.Join(ds, ",") + "]",
 		"keys": "ARRAY[" + strings.Join(ks, ",") + "]", "ats": "ARRAY[" + strings.Join(as, ",") + "]",
-		"package_id": "(SELECT id FROM packages WHERE name = 'library/alpine')", "withheld": "'{}'", "whole": "true", "allowed": "'{}'",
+		"package_id": "(SELECT id FROM packages WHERE name = 'library/alpine')", "withheld": "'{}'", "whole": "true", "allowed": "'{}'", "readable": "'{}'", "holder_repo": "0", "holder_name": "''",
 		"remote": "true", "repo_id": "(SELECT id FROM repositories WHERE key = '" + rAnon + "')", "name": "'library/alpine'", "by_time": "true",
 	})
 	if n := e.st.Text("SELECT count(*)::text FROM (" + seen + ") x"); n != "64" {

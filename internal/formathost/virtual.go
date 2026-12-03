@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
@@ -207,6 +208,14 @@ func (s readScope) Shape(repo qname.Repo) formats.ReadShape {
 		return formats.ReadRows
 	}
 	return formats.ReadNone
+}
+
+// CompileRows implements [formats.ReadScope]: the decision point's compiled row decision (authz.RowCompiler, Q-API-489).
+func (s readScope) CompileRows(repo qname.Repo) (rowfilter.Repo, bool) {
+	if rc, ok := s.rs.(authz.RowCompiler); ok {
+		return rc.CompileRows(repo)
+	}
+	return rowfilter.Repo{}, false
 }
 
 func (s readScope) MayRead(repo qname.Repo, pkg, version string) bool {

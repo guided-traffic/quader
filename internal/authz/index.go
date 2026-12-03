@@ -115,6 +115,18 @@ type repoInfo struct {
 	// spell is the format's spellings of a name bound to the upstream of a remote repository (catalog.Entry.Spellings), nil for one
 	// whose names have one spelling (otherSpelling).
 	spell func(name string) (canonical, other string)
+	// spellRules is spell as the rules a statement of the database applies (catalog.Entry.SpellingRewrite), nil where spell is nil or
+	// the format states no rules (CompileRows then leaves a row a spelling decides to Go).
+	spellRules []catalog.Rewrite
+}
+
+// spellingRulesOf is spellingOf as the rules of catalog.Entry.SpellingRewrite.
+func spellingRulesOf(reg *catalog.Registry, format string, class repository.Class, upstreamURL string) []catalog.Rewrite {
+	e, known := catalog.Or(reg).Lookup(format)
+	if !known || e.Spellings == nil || e.SpellingRewrite == nil || class != repository.Remote {
+		return nil
+	}
+	return e.SpellingRewrite(upstreamURL)
 }
 
 // spellingOf binds the format's spellings of a name (catalog.Entry.Spellings) to the upstream of a remote repository; nil for a repository
@@ -458,6 +470,7 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 			certificateReaders: r.ClientsEnabled && project == wellknown.ProjectKey && clients[r.Key],
 		}
 		info.spell = spellingOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
+		info.spellRules = spellingRulesOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
 		if artifacts == LevelPublic {
 			b.x.publicContent = true
 		}

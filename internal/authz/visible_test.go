@@ -1,10 +1,17 @@
 package authz
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"flag"
+	"maps"
+	"os"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 )
@@ -88,61 +95,265 @@ func TestR_API_029_ReadScopeShapes(t *testing.T) {
 // TestR_API_029_ReadScopeAgreesWithTheDecisionPoint: whatever shape a repository has,
 // it never promises more or less than DecideOn answers for a package read of a
 // repository that holds rows: ReadAll allows every row, ReadNone allows none, and
-// MayRead is the decision of DecideOn.
+// MayRead is the decision of DecideOn on the package's document (Q-AUTHZ-250). The
+// compiled form a listing's statement applies (CompileRows, Q-API-489) answers what
+// DecideOn answers for every row wherever it compiles, over every pattern form of
+// R-AUTHZ-005 in grants, token scopes, exposure rules and both spellings of a name,
+// and the forms it leaves to Go are the ones the comment of rows_compiled.go names.
+// The compiled filters and their answers are written to testdata/compiled_rows.json,
+// which the integration test TestR_API_029_CompiledRowsAgreeInTheDatabase holds
+// PostgreSQL's row_readable to; -update-compiled-rows rewrites the file.
 func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
-	e := newTestEngine(t, readScopeFixture(), func(o *Options) { o.Ceiling = exposureCeiling() })
-	keys := []string{"npm-a", "npm-b", "npm-v"}
-	subjects := map[string]Subject{
-		"bot": botSub, "alice": aliceSub, "bob": bobSub, "carol": carolSub, "admin": adminSub,
-		"scoped bot": tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/npm-a"}, Actions: []string{"read"}}}}),
-	}
-	pkgs := []string{"@a/x", "@acme/sdk", "@b/y", "plain"}
-	versions := []string{"", "1.0.0", "2.1.0", "3.0.0-beta"}
-	checked := 0
-	for name, base := range subjects {
-		for _, ep := range []string{"", "default", "customers", "nowhere"} {
-			sub := onEP(base, ep)
-			ctx := context.Background()
-			idx, err := e.Begin(ctx, sub, qrs(keys)...)
-			if err != nil {
-				t.Fatal(err)
-			}
-			rs, err := e.ReadScopeOn(ctx, idx, sub, qr(""), qrs(keys))
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, k := range keys {
-				for _, p := range pkgs {
-					for _, v := range versions {
-						c := Coordinate{Repository: qr(k), Package: p, Version: v, Kind: KindMetadata, Actions: []Action{Read}}
-						decided := e.DecideOn(ctx, idx, sub, c).Outcome == Allow
-						if got := rs.MayRead(qr(k), p, v); got != decided {
-							t.Errorf("%s on %q reads %s %s@%s: MayRead %v, DecideOn %v", name, ep, k, p, v, got, decided)
-						}
-						// A virtual repository holds no rows: ReadNone says so, and its gate
-						// allows a read whatever the shape.
-						shape := rs.Shape(qr(k))
-						if k == "npm-v" {
-							shape = ReadRows
-						}
-						switch shape {
-						case ReadAll:
-							if !decided {
-								t.Errorf("%s on %q: %s is ReadAll and %s@%s is refused", name, ep, k, p, v)
+	cases := &compiledCases{}
+	t.Run("the fixture of the shapes", func(t *testing.T) {
+		e := newTestEngine(t, readScopeFixture(), func(o *Options) { o.Ceiling = exposureCeiling() })
+		subjects := map[string]Subject{
+			"bot": botSub, "alice": aliceSub, "bob": bobSub, "carol": carolSub, "admin": adminSub,
+			"scoped bot": tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/npm-a"}, Actions: []string{"read"}}}}),
+		}
+		agree(t, e, cases, agreement{
+			keys: []string{"npm-a", "npm-b", "npm-v"}, subjects: subjects, endpoints: []string{"", "default", "customers", "nowhere"},
+			addressed: []string{""}, pkgs: []string{"@a/x", "@acme/sdk", "@b/y", "plain"}, versions: []string{"", "1.0.0", "2.1.0", "3.0.0-beta"},
+			goOnly: func(_, ep, via, k string) bool { return ep == "customers" && via == "" && k == "npm-a" },
+		})
+	})
+	t.Run("every pattern form", func(t *testing.T) {
+		reg := spellingRegistry()
+		e := newTestEngine(t, compiledRowsFixture(), func(o *Options) {
+			o.Formats = reg
+			o.Ceiling = NewExposureCeiling(map[string]string{"default": ExposureModeAll, "customers": ExposureModeRules, "partners": ExposureModeRules}, reg)
+		})
+		meta := userSub("user-meta", "meta", "group-auditors")
+		subjects := map[string]Subject{
+			"bot": botSub, "alice": aliceSub, "bob": bobSub, "carol": carolSub, "admin": adminSub, "meta": meta, "anonymous": anonSub,
+			"external": func() Subject { s := userSub("user-ext", "ext"); s.External = true; return s }(),
+			"scoped bot": tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{
+				{Repositories: []string{"it/npm-a"}, Packages: scope.Patterns{Include: []string{"@acme/*"}}, Actions: []string{"read"}},
+				{Repositories: []string{"it/nu"}, Paths: scope.Patterns{Exclude: []string{"acme.secret/**"}}, Actions: []string{"read"}},
+				{Repositories: []string{"it/hub"}, Packages: scope.Patterns{Include: []string{"busybox"}}, Actions: []string{"read"}},
+				{Repositories: []string{"it/npm-int"}, Packages: scope.Patterns{Exclude: []string{"plain"}}, Actions: []string{"read"}},
+				{Repositories: []string{"it/npm-b"}, Actions: []string{"write"}},
+			}}),
+			"virtual scope": tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{
+				{Repositories: []string{"it/npm-v"}, Packages: scope.Patterns{Include: []string{"@acme/**"}}, Actions: []string{"read"}},
+			}}),
+			"scoped meta": tokenScop(meta, scope.Scope{System: []string{string(ContentMetadataRead)}, Repositories: []scope.Grant{
+				{Repositories: []string{"@any-local"}, Paths: scope.Patterns{Include: []string{"@acme/**", "*/index.json"}}, Actions: []string{"read"}},
+			}}),
+			"scoped alice": tokenScop(aliceSub, scope.Scope{Repositories: []scope.Grant{
+				{Repositories: []string{"it/npm-int", "it/nu"}, Packages: scope.Patterns{Include: []string{"pl?in", "acme.*"}}, Actions: []string{"read"}},
+			}}),
+		}
+		agree(t, e, cases, agreement{
+			keys:      []string{"npm-a", "npm-b", "npm-v", "npm-pub", "npm-int", "npm-unl", "nu", "hub", "ghcr", "apt", "defs"},
+			subjects:  subjects,
+			endpoints: []string{"", "default", "customers", "partners"},
+			addressed: []string{"", "npm-v"},
+			pkgs: []string{
+				"@a/x", "@acme/sdk", "@acme/secret-x", "@acme/sub/deep", "@b/y", "plain", "plin", "pl/in", "a*b", "axb",
+				"acme.core", "acme.internal", "acme.secret", "busybox", "library/busybox", "library/alpine", "alpine", "acme/tool", "x",
+			},
+			versions: []string{"", "1.0.0", "1.0.5", "1.2.0", "2.1.0", "3.0.0-beta"},
+			goOnly: func(sub, ep, via, k string) bool {
+				switch {
+				case via != "":
+					return false
+				case ep == "customers" && k == "npm-a", ep == "partners" && k == "npm-int":
+					// A version range and a rule without pre-releases are the format's version order's to decide.
+					return true
+				}
+				// A path pattern of a format that states no rule for its documents' paths, where no exposure rule hides the
+				// repository first.
+				return k == "defs" && (sub == "bob" || sub == "scoped meta") && (ep == "" || ep == "default")
+			},
+		})
+	})
+	writeCompiledCases(t, cases)
+}
+
+// compiledRowsFixture holds a repository for each form a compiled row decision has to state:
+//
+//	npm-a    local npm, member of npm-v: a name pattern with "**", an exclude and "?" (carol), a path pattern (bob)
+//	npm-b    local npm: a name pattern with "*" (alice), an escaped "*" (carol); exposed on partners by name and version globs
+//	npm-pub  public: every subject reads it; npm-int internal: an internal subject reads it under its token scope
+//	npm-unl  public and unlisted: a level reads no row of it, a grant does
+//	nu       local NuGet-like: names and patterns fold to lower case, paths compare in lower case
+//	hub      remote of an upstream whose names have two spellings; ghcr of one that has one
+//	apt      no package document: a path pattern meets no path; defs the same without the rules of the document's path
+func compiledRowsFixture() *fixture {
+	f := newFixture().
+		repo("npm-a", "local", "npm", "").
+		repo("npm-b", "local", "npm", "").
+		repo("npm-v", "virtual", "npm", `{"virtual": {"members": ["npm-a"]}}`).
+		repo("npm-pub", "local", "npm", "").
+		repo("npm-int", "local", "npm", "").
+		repo("npm-unl", "local", "npm", `{"unlisted": true}`).
+		repo("nu", "local", "nuget", "").
+		repo("hub", "remote", "img", `{"remote":{"url":"https://hub.test"}}`).
+		repo("ghcr", "remote", "img", `{"remote":{"url":"https://ghcr.test"}}`).
+		repo("apt", "local", "apt", "").
+		repo("defs", "local", "defs", "")
+	f.levels("npm-pub", "public", "public").levels("npm-int", "internal", "internal").levels("npm-unl", "public", "public")
+	f.policy(policyDef{name: "bot", selectors: []string{"@any"}, entries: map[string][]string{idBot: {"read"}}})
+	f.policy(policyDef{name: "alice-b", selectors: []string{"npm-b"}, pkgInc: []string{"@a/*"}, entries: map[string][]string{idAlice: {"read"}}})
+	f.policy(policyDef{name: "alice-nu", selectors: []string{"nu"}, pkgInc: []string{"Acme.*"}, pathExc: []string{"*.internal/**"}, entries: map[string][]string{idAlice: {"read"}}})
+	f.policy(policyDef{name: "bob-path", selectors: []string{"npm-a"}, pathInc: []string{"@acme/**"}, pathExc: []string{"@acme/secret*"}, entries: map[string][]string{idBob: {"read"}}})
+	f.policy(policyDef{name: "bob-hub", selectors: []string{"hub", "ghcr"}, pkgInc: []string{"busybox"}, entries: map[string][]string{idBob: {"read"}}})
+	f.policy(policyDef{name: "bob-apt", selectors: []string{"apt", "defs"}, pathExc: []string{"x"}, entries: map[string][]string{idBob: {"read"}}})
+	f.policy(policyDef{name: "carol-a", selectors: []string{"npm-a"}, pkgInc: []string{"@acme/**", "pl?in"}, pkgExc: []string{"@acme/secret*"}, entries: map[string][]string{idCarol: {"read"}}})
+	f.policy(policyDef{name: "carol-b", selectors: []string{"npm-b"}, pkgInc: []string{"a\\*b"}, entries: map[string][]string{idCarol: {"read"}}})
+	f.policy(policyDef{name: "carol-hub", selectors: []string{"hub"}, pkgInc: []string{"*", "*/*"}, pkgExc: []string{"library/alpine"}, entries: map[string][]string{idCarol: {"read"}}})
+	f.policy(policyDef{name: "carol-unl", selectors: []string{"npm-unl"}, pkgInc: []string{"plain"}, entries: map[string][]string{idCarol: {"read"}}})
+	f.bind(RoleAdmin, idOps).bind(RoleAuditor, "group-auditors")
+	f.exposure(ruleDef{endpoint: "customers", name: "acme", repo: "npm-a", dims: ruleDims{
+		Packages: PatternLists{Include: []string{"@acme/*"}}, Versions: VersionLists{Range: ptr(">=2.0.0")},
+	}})
+	f.exposure(ruleDef{endpoint: "partners", name: "a-ones", repo: "npm-b", dims: ruleDims{
+		Packages: PatternLists{Include: []string{"@a/*", "a\\*b"}}, Versions: VersionLists{Include: []string{"1.*"}, Exclude: []string{"1.0.*"}}, Prereleases: true,
+	}})
+	f.exposure(ruleDef{endpoint: "partners", name: "acme-docs", repo: "nu", dims: ruleDims{Paths: PatternLists{Include: []string{"acme.*/**"}}, Prereleases: true}})
+	f.exposure(ruleDef{endpoint: "partners", name: "short", repo: "hub", dims: ruleDims{Packages: PatternLists{Include: []string{"busybox"}}, Prereleases: true}})
+	f.exposure(ruleDef{endpoint: "partners", name: "through", repo: "npm-v", dims: ruleDims{Packages: PatternLists{Include: []string{"@acme/**"}}, Prereleases: true}})
+	f.exposure(ruleDef{endpoint: "partners", name: "pub", repo: "npm-pub", dims: ruleDims{Prereleases: true}})
+	f.exposure(ruleDef{endpoint: "partners", name: "off", repo: "npm-pub", disabled: true, dims: ruleDims{Prereleases: true}})
+	f.exposure(ruleDef{endpoint: "partners", name: "int", repo: "npm-int", dims: ruleDims{Prereleases: false}})
+	return f
+}
+
+// agreement is one run of the agreement check: every subject on every endpoint, addressing each repository named, reads every
+// package and version of every key.
+type agreement struct {
+	keys      []string
+	subjects  map[string]Subject
+	endpoints []string
+	addressed []string
+	pkgs      []string
+	versions  []string
+	// goOnly names the subject, endpoint, addressed repository and key whose rows the decision point decides in Go: CompileRows
+	// must refuse them and compile every other one of a shape other than ReadNone. A virtual repository is always Go's.
+	goOnly func(sub, ep, via, key string) bool
+}
+
+func agree(t *testing.T, e *Engine, cases *compiledCases, a agreement) {
+	t.Helper()
+	ctx := context.Background()
+	checked, compiled := 0, 0
+	for _, name := range slices.Sorted(maps.Keys(a.subjects)) {
+		for _, ep := range a.endpoints {
+			for _, via := range a.addressed {
+				sub := onEP(a.subjects[name], ep)
+				idx, err := e.Begin(ctx, sub, qrs(a.keys)...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				rs, err := e.ReadScopeOn(ctx, idx, sub, qr(via), qrs(a.keys))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, k := range a.keys {
+					filter, ok := rs.(RowCompiler).CompileRows(qr(k))
+					eval := filter.Evaluator()
+					wantGo := k == "npm-v" || a.goOnly(name, ep, via, k)
+					if ok == wantGo && rs.Shape(qr(k)) != ReadNone {
+						t.Errorf("%s on %q via %q: %s compiles %v", name, ep, via, k, ok)
+					}
+					readable := make([]byte, 0, len(a.pkgs)*len(a.versions))
+					for _, p := range a.pkgs {
+						for _, v := range a.versions {
+							c := Coordinate{Repository: qr(k), Package: p, Version: v, Kind: KindMetadata, Actions: []Action{Read}, Addressed: qr(via)}
+							// A row of a repository the addressed one does not reach is no read the client asked for (Q-AUTHZ-168).
+							decided := idx.addressedReaches(qr(via), qr(k)) && e.DecideOn(ctx, idx, sub, e.atPackage(idx, c)).Outcome == Allow
+							if got := rs.MayRead(qr(k), p, v); got != decided {
+								t.Errorf("%s on %q via %q reads %s %s@%s: MayRead %v, DecideOn %v", name, ep, via, k, p, v, got, decided)
 							}
-						case ReadNone:
-							if decided {
-								t.Errorf("%s on %q: %s is ReadNone and %s@%s is allowed", name, ep, k, p, v)
+							switch shape := rs.Shape(qr(k)); {
+							case k == "npm-v":
+								// A virtual repository holds no rows: ReadNone says so, and its gate allows a read whatever the shape.
+							case shape == ReadAll && !decided:
+								t.Errorf("%s on %q via %q: %s is ReadAll and %s@%s is refused", name, ep, via, k, p, v)
+							case shape == ReadNone && decided:
+								t.Errorf("%s on %q via %q: %s is ReadNone and %s@%s is allowed", name, ep, via, k, p, v)
 							}
+							if ok {
+								if got := eval.Allows(p, v); got != decided {
+									t.Errorf("%s on %q via %q reads %s %s@%s: the compiled form %v, DecideOn %v (%s)", name, ep, via, k, p, v, got, decided, rowfilter.Filter{1: filter}.JSON())
+								}
+								readable = append(readable, map[bool]byte{false: '0', true: '1'}[decided])
+							}
+							checked++
 						}
-						checked++
+					}
+					if ok {
+						compiled++
+						cases.add(compiledCase{Filter: filter, Names: a.pkgs, Versions: a.versions, Readable: string(readable)})
 					}
 				}
 			}
 		}
 	}
-	if checked == 0 {
-		t.Fatal("nothing was checked")
+	if checked == 0 || compiled == 0 {
+		t.Fatalf("%d rows checked, %d filters compiled", checked, compiled)
+	}
+}
+
+// compiledCase is one compiled filter of a repository and the decision point's answers: Readable holds '1' or '0' per name and
+// version, the names outer, in the order of Names and Versions.
+type compiledCase struct {
+	Filter   rowfilter.Repo `json:"filter"`
+	Names    []string       `json:"names"`
+	Versions []string       `json:"versions"`
+	Readable string         `json:"readable"`
+}
+
+// compiledCases are the distinct filters of a run, each once.
+type compiledCases struct {
+	seen  map[string]bool
+	cases []compiledCase
+}
+
+func (c *compiledCases) add(k compiledCase) {
+	key := string(rowfilter.Filter{0: k.Filter}.JSON()) + k.Readable
+	if c.seen == nil {
+		c.seen = map[string]bool{}
+	}
+	if !c.seen[key] {
+		c.seen[key] = true
+		c.cases = append(c.cases, k)
+	}
+}
+
+var updateCompiledRows = flag.Bool("update-compiled-rows", false, "rewrite testdata/compiled_rows.json from the decision point")
+
+const compiledRowsFile = "testdata/compiled_rows.json"
+
+// writeCompiledCases compares the cases with testdata/compiled_rows.json, or rewrites it with -update-compiled-rows.
+func writeCompiledCases(t *testing.T, c *compiledCases) {
+	t.Helper()
+	if t.Failed() {
+		return
+	}
+	// One case per line: the file is read by the integration test, not by people.
+	b := []byte("[\n")
+	for i, k := range c.cases {
+		line, err := json.Marshal(k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 {
+			b = append(b, ",\n"...)
+		}
+		b = append(b, line...)
+	}
+	b = append(b, "\n]\n"...)
+	if *updateCompiledRows {
+		if err := os.WriteFile(compiledRowsFile, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	have, err := os.ReadFile(compiledRowsFile)
+	if err != nil || !bytes.Equal(have, b) {
+		t.Fatalf("%s is not the decision point's (%v): rewrite it with go test ./internal/authz -run %s -update-compiled-rows", compiledRowsFile, err, t.Name())
 	}
 }
 
