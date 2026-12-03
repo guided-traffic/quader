@@ -485,9 +485,9 @@ func loadState(ctx context.Context, db q.DBTX) (state, error) {
 
 // verifyApplied compares the checksum of every applied step this binary knows
 // with the embedded file (R-HA-018). Applied steps this binary does not know are
-// newer than it and are not its business. A file may be edited before the first
-// stable release (Q-ARCH-340), and a database that applied its earlier version
-// is then refused here: it is recreated, not patched.
+// newer than it and are not its business. A file on main is never edited
+// (R-ARCH-026, TestR_ARCH_026_AMigrationOnMainIsNeverEdited), so a mismatch
+// means a defective build or a database of another branch.
 func verifyApplied(steps []Step, applied map[int]q.SchemaMigration) error {
 	for _, s := range steps {
 		a, ok := applied[s.Version]
@@ -495,7 +495,7 @@ func verifyApplied(steps []Step, applied map[int]q.SchemaMigration) error {
 			continue
 		}
 		if !bytes.Equal(a.Checksum, s.Checksum[:]) {
-			return fmt.Errorf("migration %s.sql was changed after this database applied it (checksum mismatch); nothing was applied: before the first stable release a changed migration needs a new database", s.Name)
+			return fmt.Errorf("migration %s.sql was changed after this database applied it (checksum mismatch); nothing was applied", s.Name)
 		}
 		if a.Name != s.Name {
 			return fmt.Errorf("migration %05d was applied as %s but this binary embeds it as %s", s.Version, a.Name, s.Name)

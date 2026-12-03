@@ -5679,13 +5679,11 @@ Acceptance criteria:
 Priority: **MVP** · Covers: OPS-073, OPS-074, HA-066, HA-069
 
 **Before the first stable release the compatibility promises of this requirement do not apply** (owner, 2026-11-06,
-`CLAUDE.md`, [Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release)): N and N-1 need not run against one schema, a migration file may be edited, renamed or
-removed, and a step may drop, rename or tighten whatever its phase. An upgrade may need a new database, and no rollback
+`CLAUDE.md`, [Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release)): N and N-1 need not run against one schema, and a step may drop, rename or tighten whatever its phase. An upgrade may need a new database, and no rollback
 is supported. Two mechanisms are switched off, ready to be switched on at the first stable release ([the switches](../developer/releasing.md#switched-off-until-the-first-stable-release)): the
 CI checks of the migration files (job `compat`) and the expand/contract rules of the parser (`EnforceMigrationPhases` in
 `internal/meta/postgres/steps.go`). The runner and the gates below stay on, because they protect the database a binary
-runs against, not an older version: the checksum check refuses a database that applied another version of a file (it is then
-recreated), a replica serves only once the schema reaches its `requiredSchema`, a half-restored database is refused,
+runs against, not an older version: the checksum check refuses a database that applied another version of a file, a replica serves only once the schema reaches its `requiredSchema`, a half-restored database is refused,
 and a step that declares itself a contract step keeps its guard and its floor.
 
 [ha-and-helm.md](ha-and-helm.md) owns what a migration may do and how an upgrade is guarded: the
@@ -5701,9 +5699,10 @@ Files:
   in a comment or in whitespace (the runner checksums the bytes), and never renamed or removed. A
   defect is fixed forward with a new file of the next number, in one of the classes of R-HA-018
   ([Q-ARCH-283](#q-arch-283--is-a-migration-on-main-immutable-and-what-does-the-check-hold-to)). The compat check reads `main`'s history for this (acceptance criteria below).
-  Until the first stable release this rule and its check are switched off ([Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release)): a file may
-  be edited, renamed or removed, and a database that applied an earlier version of an edited file
-  fails step 3 below and is recreated.
+  Until the first stable release the compat check is switched off ([Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release)); the rule holds
+  regardless, because installations upgrade (2026-12-03: an edited `00094_clamav.sql` stopped the owner's upgrade from 0.191.6).
+  The unit test `TestR_ARCH_026_AMigrationOnMainIsNeverEdited` compares every file with its checksum in
+  `internal/meta/postgres/testdata/migration-checksums.txt`, a list that is only appended to.
 - A file starts with Quader's header comments. While the expand/contract rules are switched off
   (`EnforceMigrationPhases = false`), every one of them is optional:
   - `-- quader:phase expand` or `-- quader:phase contract`, which is R-HA-018's class. With the rules
@@ -5775,9 +5774,8 @@ remaining steps ([backup-and-restore.md](backup-and-restore.md) R-BAK-021, R-BAK
 From the first stable release on, migration files are not squashed or removed within a major, in
 addition to never being edited once applied (R-HA-018). Every later release of a major can therefore
 restore every earlier backup of it. A major release that drops old steps names, in its release
-notes, the last release that restores older backups (R-BAK-023). While the immutability is switched
-off before the first stable release (Q-ARCH-340), a file may be edited or removed, so a later build
-restores an earlier backup only while the steps up to the backup's step are unchanged.
+notes, the last release that restores older backups (R-BAK-023). Before the first stable release a
+step may still drop or rewrite what an earlier backup holds (Q-ARCH-340).
 
 Gates:
 - **Gate in `quader migrate`** (R-HA-018's contract guard). Before a contract step is applied, the

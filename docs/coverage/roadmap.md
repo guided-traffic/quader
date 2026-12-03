@@ -258,8 +258,8 @@ Rules that hold across all milestones:
 - No change renders a ReadWriteMany volume, a PersistentVolumeClaim, a StatefulSet or session
   affinity, or keeps request state in a package-level variable: R-HA-061's template check and
   R-ARCH-032's architecture test fail CI otherwise.
-- Migrations follow expand/contract (INV-3) from the first stable release on. Until then there is no backward compatibility, a
-  migration file may be edited, and an upgrade may need a new database (the owner, 2026-11-06,
+- Migrations follow expand/contract (INV-3) from the first stable release on. Until then there is no backward compatibility, and
+  an upgrade may need a new database; a migration file on `main` is still never edited (R-ARCH-026) (the owner, 2026-11-06,
   [Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)).
 - A requirement counts as implemented when a test that names it passes on `main`
   ([Q-ROAD-4](#q-road-4--how-the-coverage-generator-learns-implementation-status)).

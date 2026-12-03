@@ -17,7 +17,7 @@ CREATE TABLE clamav_version (
     db                text        NOT NULL CHECK (db IN ('main', 'daily', 'bytecode')),
     version           integer     NOT NULL CHECK (version >= 1),
     -- The container's file name, NULL while only the detached signature is stored.
-    file              text        NULL CHECK (file ~ '^(main|daily|bytecode)\.(cvd|cld)$'),
+    file              text        NULL CHECK (file ~ '^(main|daily|bytecode)\.(cvd|cud)$'),
     built_at          timestamptz NULL,
     metadata          jsonb       NULL,
     sign_name         text        NULL CHECK (length(sign_name) <= 64),

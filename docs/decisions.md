@@ -8772,8 +8772,9 @@ to be one a CI token must not call.
 
 **Status:** Decided by the owner on 2026-11-02 — option (b) of [Q-ARCH-283](spec/architecture.md#q-arch-283--is-a-migration-on-main-immutable-and-what-does-the-check-hold-to)
 
-**Superseded until the first stable release** by [Q-ARCH-340](spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release) (owner, 2026-11-06): a migration may be edited, and a changed
-migration needs a new database; the immutability check, part of the `compat` job, is switched off.
+**Partly superseded until the first stable release** by [Q-ARCH-340](spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release) (owner, 2026-11-06): the immutability
+check of the `compat` job is switched off. The rule itself holds again since 2026-12-03, when an edited migration stopped the owner's
+installation from upgrading; a unit test compares every file with a list of checksums that is only appended to (R-ARCH-026).
 
 **Context.** On 2026-11-02 the migration `00019_projects.sql`, committed on `main` in `007c3dfc`, was rewritten in `f5273866` into
 expand steps. The owner's dev cluster had applied the first version, and every rollout then failed with a checksum mismatch; the

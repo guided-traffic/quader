@@ -120,7 +120,8 @@ Priority: **P1** · Covers: quader-only
 - **Written by one writer.** The database task commits each new container and signature in process, as system work with the actor
   `system:malware-database`, with the container's metadata of R-CLAMAV-003 as the commit's payload; the format's `OnCommit` hook writes the
   package row, the version row and the side row of the metadata in the commit's transaction, through the format's data port
-  (`internal/formatdata/clamav`, table `clamav_version`, migration 00094). A commit at another path, or one without its payload, is
+  (`internal/formatdata/clamav`, table `clamav_version`, migrations 00094 and 00181; 00181 admits `.cld` and turns a row of a `.cud` stored
+  before into history). A commit at another path, or one without its payload, is
   refused ([Q-CLAMAV-17](#q-clamav-17--a-commit-without-its-metadata-is-refused)). The cleanup removes items through the item store, and
   `OnItemsRemoved` marks the version's files as removed and keeps the side row and the version row as history (R-MAL-034,
   [Q-CLAMAV-15](#q-clamav-15--the-version-row-stays-as-history-when-its-files-go)).

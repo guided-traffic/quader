@@ -151,8 +151,10 @@ runner compares it with `max_connections` when `database.preflight.expected_*_re
 ## Migrations
 
 Files: `internal/meta/postgres/migrations/NNNNN_<name>.sql`, embedded. Numbers run 1..N without a gap. Until the first
-stable release there is no backward compatibility ([Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release), `CLAUDE.md`): a migration file may be edited, a step
-may drop, rename or tighten anything, and nothing has to keep the previous release working against the new schema. The
+stable release there is no backward compatibility ([Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release), `CLAUDE.md`): a step
+may drop, rename or tighten anything, and nothing has to keep the previous release working against the new schema. A migration file
+on `main` is still never edited, renamed or removed: installations upgrade, and the runner refuses a database that applied another
+version of a file ([How to fix a migration that is on `main`](#how-to-fix-a-migration-that-is-on-main)). The
 expand/contract rules of the files are switched off for that (`EnforceMigrationPhases = false` in
 [steps.go](../../internal/meta/postgres/steps.go); how to switch them on: [Switched off until the first stable release](releasing.md#switched-off-until-the-first-stable-release)), and so is the
 CI check that no migration on `main` changes (the job `compat`). A file may start with header comments, each of them optional
@@ -178,8 +180,10 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 
 ### How to add a migration
 
-1. Create the next number. A header is needed only for `no-transaction` or a contract step. Unqualified names: the runner
-   sets `search_path`.
+1. Create the next number and append its checksum to
+   [migration-checksums.txt](../../internal/meta/postgres/testdata/migration-checksums.txt):
+   `go test ./internal/meta/postgres -run TestR_ARCH_026_AMigrationOnMainIsNeverEdited -append-migration-checksums`. A header is
+   needed only for `no-transaction` or a contract step. Unqualified names: the runner sets `search_path`.
 2. New table: register its export class in the owning package (`tables.Register`); a `bigint` revision column
    (`rev_seq`, `revision`, `epoch`, `*_version`) needs `meta.RegisterRevisionColumn`. The integration tests
    `TestTableRegistry` and `TestRevisionColumns` fail otherwise. A table with an `ON DELETE CASCADE` key to `repositories`
@@ -213,25 +217,18 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 
 ### How to fix a migration that is on `main`
 
-Until the first stable release, fix the file itself ([Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)). The CI checks that compare the migration files
-with a release and with the history of `main` are switched off with the job `compat`; `make compat-check` would still report
-the edit.
+Fix it forward with a new file of the next number; never edit, rename or remove the file on `main`. A database that applied the
+file refuses an edited one (`verifyApplied`: `migration <name>.sql was changed after this database applied it (checksum mismatch)`,
+exit status 1, nothing applied), so the migration Job fails and `helm upgrade` stops before the Deployments change. That happened
+on 2026-12-03: `00094_clamav.sql` had been edited in place, and the owner's installation could not upgrade from 0.191.6 until the
+file was restored and `00181_clamav_cld.sql` made the change.
 
-1. Edit the file so that it creates what the schema should be. Removing or renumbering a file renumbers every file after it:
-   the numbers must still run 1..N without a gap.
-2. Run `make generate` (sqlc reads the migration files as its schema) and the integration tier, which migrates an empty
-   database.
-3. A database that applied the earlier version of the file is refused by the runner's checksum check (`verifyApplied`:
-   `migration <name>.sql was changed after this database applied it (checksum mismatch)`, exit status 1, nothing applied), so
-   the migration Job fails and `helm upgrade` stops before the Deployments change. Recreate that database; the rule adds no
-   repair path (`CLAUDE.md`). A replica does not compare checksums: started on such a database by other means
-   (`migrations.mode: disabled`), it serves once `schema_state.applied` reaches its `RequiredSchema()`, whatever version of the
-   file the database applied.
-
-From the first stable release on, compatibility comes first again; with the job `compat` switched on, a migration on `main`
-is then fixed forward with a new file, as
-[Q-ARCH-283](../spec/architecture.md#q-arch-283--is-a-migration-on-main-immutable-and-what-does-the-check-hold-to) decided
-before Q-ARCH-340 switched it off.
+`TestR_ARCH_026_AMigrationOnMainIsNeverEdited` ([checksums_test.go](../../internal/meta/postgres/checksums_test.go), a unit test)
+holds the rule: it compares every embedded file with the checksum listed in
+[migration-checksums.txt](../../internal/meta/postgres/testdata/migration-checksums.txt) and fails on an edited, renamed, removed
+or unlisted file. The list is only appended to (`-append-migration-checksums`); a rewritten line shows in the diff. The CI checks
+of the job `compat`, which compare the files with a release and with the history of `main`, stay switched off until the first
+stable release ([Q-ARCH-340](../spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)).
 
 `sqlc` reads the migration files as its schema. `job_state` is created inside a `DO` block on purpose: sqlc
 then maps it to a Go string instead of generating enum helpers that import `database/sql/driver` (forbidden,

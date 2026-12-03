@@ -50,7 +50,7 @@ product declares and the malware scanning's database task writes in process. The
 | [cvd/](../../internal/formats/clamav/cvd/) | A leaf: the header of a container (`ParseHeader`, every field), the names (`Container`, `Sign`, `SignName`), the table of functionality levels (`LevelOf`), the member list of an archive (`ReadMembers`, `DefaultBounds`), the count of a detached signature (`SignatureCount`) |
 | [cvd/cvdtest/](../../internal/formats/clamav/cvd/cvdtest/) | Containers of a few hundred bytes for the tests: every header field, the archive's MD5 in field 6, an index |
 | [rows/](../../internal/formats/clamav/rows/) | The values of the data port |
-| [internal/formatdata/clamav](../../internal/formatdata/clamav/store.go) | The data port over `clamav_version` (migration [00094_clamav.sql](../../internal/meta/postgres/migrations/00094_clamav.sql), statements in [clamav.sql](../../internal/meta/postgres/queries/clamav.sql)) and the methods of the database task |
+| [internal/formatdata/clamav](../../internal/formatdata/clamav/store.go) | The data port over `clamav_version` (migrations [00094_clamav.sql](../../internal/meta/postgres/migrations/00094_clamav.sql) and [00181_clamav_cld.sql](../../internal/meta/postgres/migrations/00181_clamav_cld.sql), statements in [clamav.sql](../../internal/meta/postgres/queries/clamav.sql)) and the methods of the database task |
 
 ## The interface of the database task
 

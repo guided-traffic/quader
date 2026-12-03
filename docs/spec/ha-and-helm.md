@@ -2931,8 +2931,8 @@ one schema, and an upgrade may need a new database; no rollback is supported. Th
 migration files are switched off, ready to be switched on at the first stable release
 ([the switches](../developer/releasing.md#switched-off-until-the-first-stable-release)): with `EnforceMigrationPhases = false` in
 `internal/meta/postgres/steps.go` every file header is optional, a step's phase does not restrict
-its statements, and `requiredSchema` is the highest migration number the binary embeds; with the job
-`compat` switched off, a migration file may be edited. The runner, the checksum check, the gate and
+its statements, and `requiredSchema` is the highest migration number the binary embeds; the job
+`compat` is switched off, while a migration file on `main` is still never edited (R-ARCH-026). The runner, the checksum check, the gate and
 the contract guard of a step that declares itself a contract step stay on, as described below.
 
 **Status.** `GET /api/v1/system/migrations` is built (`getMigrationStatus`, finding F-59 closed on 2026-11-06): the `api` role
@@ -3034,11 +3034,9 @@ CREATE TABLE schema_state (
 
 - A checksum mismatch between an applied step and the embedded SQL (an edited migration) fails the
   Job.
-- From the first stable release on, a migration file is immutable once it is on `main`
-  (R-ARCH-026, Q-ARCH-283), and a defect in a step is fixed forward with a new step of the class
-  the change needs: expand for an addition, contract one minor later for a removal (the table
-  above). Until then the check of this rule is switched off ([Q-ARCH-340](architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)): a file may be edited,
-  and a database that applied the earlier version fails the checksum check above and is recreated.
+- A migration file is immutable once it is on `main` (R-ARCH-026, Q-ARCH-283), and a defect in a
+  step is fixed forward with a new step. From the first stable release on its class is the one the
+  change needs: expand for an addition, contract one minor later for a removal (the table above).
 - There are no down migrations. From the first stable release on, rolling back one release is
   supported without a database restore (R-HA-019); before it no rollback is supported.
 
