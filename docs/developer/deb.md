@@ -325,7 +325,9 @@ path of their own, so the writers of grants refuse a path pattern that restricts
 primary and next key, or of a remote's `deb.upstreamKeys` (404 `deb_no_upstream_keys` without them), with its SHA-256 as the `ETag`.
 
 **The index state.** `GET …/deb/index` ([api/v1/deb_index.go](../../internal/api/v1/deb_index.go)) reads the state, with `waitFor` through
-`buildStore.WaitPublished` (a poll every 250 ms, no transaction, at most `deb.index_wait_max`).
+`buildStore.WaitPublished` (a poll every 250 ms, no transaction, at most `deb.index_wait_max`). For a virtual suite `buildStore.Suites` also
+reads the member `Date`s out of `inputs` (`mergedDates`), and the handler names them as the member list does (`memberReleases`) for a
+configuration reader only (H-727).
 
 ## The remote class
 

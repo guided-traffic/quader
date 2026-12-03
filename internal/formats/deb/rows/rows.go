@@ -217,6 +217,9 @@ type Suite struct {
 	SignedBy []string
 	// DirtySince is the time of the first change no build has published yet (R-DEB-010); nil when there is none.
 	DirtySince *time.Time
+	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's key (the
+	// index state read, H-727); nil for a local suite and before the first build.
+	MergedDates map[string]time.Time
 }
 
 // Key is a signing key of a repository without its private part (deb_signing_keys, R-DEB-015).

@@ -1,6 +1,8 @@
 ### Members and what a build says about them
 
-`GET …/deb/index` shows the state of each suite. A build that cannot merge a member keeps the previous index and says why in `reason`:
+`GET …/deb/index` shows the state of each suite and, in `memberReleases`, the `Date` of the release each remote member contributed; the member list on the repository's page shows it with its age. A member whose date stops moving is frozen on its last verified copy: its upstream is unreachable or serves releases no key verifies, and no build fails for it.
+
+A build that cannot merge a member keeps the previous index and says why in `reason`:
 
 | Reason | Meaning and remedy |
 |---|---|

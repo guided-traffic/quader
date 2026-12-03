@@ -94,6 +94,7 @@ import {
 import { auditRows } from './audit-rows';
 import { downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
+import { debMemberDates } from './deb-member-dates';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, manyFilesDeb } from './debdocs';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
@@ -4203,6 +4204,9 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-ansible', path: `${O}/repositories/collections/settings`, kinds: all, walk: allSections },
   { id: 'repository-settings-ansible-remote', path: `${O}/repositories/galaxy/settings`, kinds: admins, walk: remoteSections },
   { id: 'repository-settings-ansible-virtual', path: `${O}/repositories/ansible/settings`, kinds: admins, walk: allSections },
+  // The member list of a virtual Debian repository with each remote member's merged release date (R-DEB-030, H-727): a fresh member, one
+  // frozen two weeks back, a local member without a date.
+  { id: 'repository-settings-deb-virtual', path: `${O}/repositories/apt/settings`, kinds: admins, walk: debMemberDates, de: true },
   { id: 'admin-dashboard', path: '/ui/admin/dashboard', kinds: admins, walk: dashboardStorage, de: true },
   // The top bar's Downloads (R-UI-210 to R-UI-212), answered in the browser (upstream-downloads.ts): the button with nothing running,
   // with 3 and with 140 in the main and in the admin area; the panel with five running and 100 finished, the filter set, everything

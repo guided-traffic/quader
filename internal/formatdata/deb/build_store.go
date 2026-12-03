@@ -59,7 +59,9 @@ func (s buildStore) Suites(ctx context.Context, repoID int64) ([]rows.Suite, err
 		}
 		out = out[:0]
 		for _, r := range list {
-			out = append(out, suiteOf(repoID, r.Suite, r.ChangeSeq, r.BuiltSeq, r.Generation, r.ReleaseUs, r.PublishedUs, r.State, r.Reason, r.SignedBy))
+			st := suiteOf(repoID, r.Suite, r.ChangeSeq, r.BuiltSeq, r.Generation, r.ReleaseUs, r.PublishedUs, r.State, r.Reason, r.SignedBy)
+			st.MergedDates = mergedDates(r.Inputs)
+			out = append(out, st)
 		}
 		return nil
 	})

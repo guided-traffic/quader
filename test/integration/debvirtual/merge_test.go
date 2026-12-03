@@ -3,6 +3,7 @@
 package debvirtual
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,47 @@ func TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey(t *testing.T
 	if s, ok := e.suite(rApt, "stable"); !ok || s.State != "current" {
 		t.Errorf("state = %+v", s)
 	}
+
+	// H-727: the index state names, to a configuration reader, the Date of the release the build merged from the remote member, which
+	// is the release the remote stored; the local member has none, and a reader of the repository alone is told no member.
+	want := e.st.Number(`SELECT extract(epoch FROM max(r.release_date))::bigint FROM deb_remote_releases r JOIN repositories p ON p.id = r.repo_id
+		WHERE p.key = $1 AND r.dir = 'dists/stable'`, rRemote)
+	rels, has := e.memberReleases(rApt, "stable", e.admin)
+	if !has || len(rels) != 1 || rels[0].Member != rRemote || rels[0].Date.Unix() != want {
+		t.Errorf("the member releases of %s = %+v (listed %v), want %s dated %d", rApt, rels, has, rRemote, want)
+	}
+	if rels, has := e.memberReleases(rApt, "stable", e.carol); has {
+		t.Errorf("a reader of %s alone is told its members: %+v", rApt, rels)
+	}
+}
+
+type memberRelease struct {
+	Member string    `json:"member"`
+	Date   time.Time `json:"date"`
+}
+
+// memberReleases reads the release dates the index state names for a suite's members; has is false when the answer names none.
+func (e *venv) memberReleases(repo, suite, token string) (list []memberRelease, has bool) {
+	e.t.Helper()
+	a := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/deb/index", token, nil)
+	if a.Status != 200 {
+		e.t.Fatalf("index state of %s = %d %s", repo, a.Status, a.Body)
+	}
+	var body struct {
+		Suites []struct {
+			Distribution   string           `json:"distribution"`
+			MemberReleases *[]memberRelease `json:"memberReleases"`
+		} `json:"suites"`
+	}
+	if err := json.Unmarshal(a.Body, &body); err != nil {
+		e.t.Fatal(err)
+	}
+	for _, s := range body.Suites {
+		if s.Distribution == suite && s.MemberReleases != nil {
+			return *s.MemberReleases, true
+		}
+	}
+	return nil, false
 }
 
 // R-DEB-025 (Q-DEB-110, F-118): a remote member whose upstream lists its architecture all packages in binary-all only (the stub does)

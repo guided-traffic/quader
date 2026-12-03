@@ -1,8 +1,10 @@
 import { outputToObservable, toSignal } from '@angular/core/rxjs-interop';
 import { TestBed } from '@angular/core/testing';
 import { scan } from 'rxjs';
+import { DebApi } from '../../api/deb-api';
 import { ApiError } from '../../api/problem';
 import { Repository, RepositoriesApi } from '../../api/repositories-api';
+import { FakeDebApi } from '../../api/testing/fakes-deb';
 import { FakeRepositoriesApi, FakeRepository, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 import { UpstreamApi } from '../../api/upstream-api';
 import { FakeUpstreamApi } from '../../api/testing/fakes-upstream';
@@ -368,5 +370,80 @@ describe('A well-known repository as a member (R-UI-189)', () => {
       ['npm-local', 'Does not hold it'],
       ['upstream/npmjs', 'Not switched on, so not asked'],
     ]);
+  });
+});
+
+describe('Virtual Debian repository member list (R-DEB-030, H-727)', () => {
+  const HOUR = 60 * 60 * 1000;
+  const debDoc = (members: string[]): Repository =>
+    ({ key: 'apt', project: 'web', class: 'virtual', format: 'deb', layout: 'deb', virtual: { members, deployTarget: null } }) as unknown as Repository;
+
+  async function renderDeb(index: (fake: FakeDebApi) => void) {
+    const r = await renderScreen(VirtualMembers, {
+      inputs: { repo: debDoc(['deb-local', 'debian', 'debian-frozen']), canWrite: true, failure: null },
+      setup: (get) => {
+        (get(RepositoriesApi) as FakeRepositoriesApi).repositories = [
+          repo('deb-local', 'local', { format: 'deb' }),
+          repo('debian', 'remote', { format: 'deb' }),
+          repo('debian-frozen', 'remote', { format: 'deb' }),
+        ];
+        index(get(DebApi) as FakeDebApi);
+      },
+    });
+    await settle(r.fixture);
+    return r;
+  }
+
+  const item = (root: ParentNode, key: string): HTMLElement => {
+    const li = [...root.querySelectorAll<HTMLElement>('[data-testid="vm-effective"] li')].find((e) => e.firstElementChild?.textContent?.trim() === key);
+    if (!li) throw new Error(`no member ${key} in the effective order`);
+    return li;
+  };
+
+  it('R-DEB-030 each remote member shows the Date of the release the last build merged with its age; a local member shows none', async () => {
+    const fresh = new Date(Date.now() - 3 * HOUR).toISOString();
+    const old = new Date(Date.now() - 14 * 24 * HOUR).toISOString();
+    const { root } = await renderDeb((fake) => {
+      fake.index = {
+        suites: [
+          {
+            distribution: 'stable',
+            changeSeq: 0,
+            publishedSeq: 0,
+            generation: 4,
+            state: 'current',
+            memberReleases: [
+              { member: 'debian', date: fresh },
+              { member: 'debian-frozen', date: old },
+            ],
+          },
+        ],
+      };
+    });
+    expect(item(root, 'deb-local').querySelector('[data-testid="vm-release"]')).toBeNull();
+
+    const current = item(root, 'debian').querySelector('[data-testid="vm-release"]')!;
+    expect(text(current)).toContain('Release date (stable):');
+    expect(text(current)).toContain('3 hours ago');
+    expect(current.querySelector('time')?.getAttribute('datetime')).toBe(fresh);
+
+    const frozen = item(root, 'debian-frozen').querySelector('[data-testid="vm-release"]')!;
+    expect(text(frozen)).toContain('2 weeks ago');
+    expect(frozen.querySelector('time')?.getAttribute('datetime')).toBe(old);
+    await expectAccessible(root);
+  });
+
+  it('R-DEB-030 a caller who may not read the indexes sees the members without dates and no failure', async () => {
+    const { root } = await renderDeb((fake) => {
+      fake.failure = new ApiError(403, { code: 'forbidden', detail: 'The operation is not permitted.' }, null);
+    });
+    expect(root.querySelectorAll('[data-testid="vm-effective"] li')).toHaveLength(3);
+    expect(root.querySelector('[data-testid="vm-release"]')).toBeNull();
+    expect(root.querySelector('[data-testid="error-notice"]')).toBeNull();
+  });
+
+  it('R-DEB-030 an npm virtual repository does not read the Debian index state', async () => {
+    const r = await render({ members: ['npm-local'] });
+    expect((r.get(DebApi) as FakeDebApi).calls).not.toContain('indexState');
   });
 });

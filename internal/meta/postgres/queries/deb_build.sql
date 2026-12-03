@@ -2,10 +2,11 @@
 -- queries/deb_local.sql, the signing keys queries/deb_keys.sql.
 
 -- name: DebSuiteStates :many
--- Every suite of a repository with the fingerprints of the keys that signed its current generation.
+-- Every suite of a repository with the fingerprints of the keys that signed its current generation and, for a virtual repository, the
+-- inputs its last build recorded (the Date of each remote member's merged release, H-727).
 SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch FROM s.release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE((extract(epoch FROM s.published_at) * 1000000)::bigint, 0)::bigint AS published_us, s.state, COALESCE(s.reason, '')::text AS reason,
-       COALESCE(g.signed_by, '{}'::text[])::text[] AS signed_by
+       COALESCE(g.signed_by, '{}'::text[])::text[] AS signed_by, s.inputs
   FROM deb_suites s
   LEFT JOIN deb_generations g ON g.repo_id = s.repo_id AND g.suite = s.suite AND g.generation = s.generation
  WHERE s.repo_id = sqlc.arg(repo_id)::bigint

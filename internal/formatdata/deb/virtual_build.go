@@ -120,6 +120,28 @@ type memberRecord struct {
 	Cache string `json:"cache,omitempty"`
 }
 
+// mergedDates reads the Date of each remote member's release from the inputs a virtual suite's last build recorded, by member key: what
+// the index state read shows beside the member, so that a member frozen on an old release is seen (H-727). A local member's record has
+// no Date; inputs that are absent or do not read give none.
+func mergedDates(inputs json.RawMessage) map[string]time.Time {
+	var in virtualInputs
+	if len(inputs) == 0 || json.Unmarshal(inputs, &in) != nil {
+		return nil
+	}
+	var out map[string]time.Time
+	for key, rec := range in.Members {
+		d, err := time.Parse(time.RFC3339, rec.Date)
+		if rec.Date == "" || err != nil {
+			continue
+		}
+		if out == nil {
+			out = map[string]time.Time{}
+		}
+		out[key] = d.UTC()
+	}
+	return out
+}
+
 func (x *Indexer) snapshotVirtual(ctx context.Context, vr VirtualRepo) (rows.VirtualInputs, error) {
 	var locals []int64
 	for _, m := range vr.Members {

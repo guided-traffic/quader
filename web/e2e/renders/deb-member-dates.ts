@@ -1,0 +1,73 @@
+import { Page, Route, expect } from '@playwright/test';
+import { longDebKey, otherProject } from './seed';
+
+/** The remote member of the walk that the seed does not hold: the one frozen on a release two weeks old. */
+const frozenKey = 'debian-security';
+
+const HOUR = 3_600_000;
+
+/** A time `hours` before `now`, as the API writes it (RFC 3339, seconds). */
+function before(now: number, hours: number): string {
+  return new Date(now - hours * HOUR).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/** The real answer of a GET, fetched without the browser's validator so that it has a body to change. */
+async function changeReal(route: Route, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  const headers = { ...route.request().headers() };
+  delete headers['if-none-match'];
+  const res = await route.fetch({ headers });
+  await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Record<string, unknown>)), headers: { ...res.headers(), etag: '' } });
+}
+
+/**
+ * The member list of the virtual Debian repository apt (R-DEB-030, H-727): its local member without a release date, the remote debian
+ * whose last merged releases are three hours and two days old, and debian-security, frozen on a release two weeks old. The members, the
+ * candidate debian-security and the index state are answered in the browser, since the profile's remotes reach no archive; whether the
+ * caller may read the configuration stays the server's.
+ */
+export async function* debMemberDates(page: Page): AsyncGenerator<string> {
+  const now = Date.now();
+  const base = `/api/v1/projects/${otherProject}/repositories/apt`;
+  const repo = (url: URL): boolean => url.pathname === base;
+  const index = (url: URL): boolean => url.pathname === `${base}/deb/index`;
+  const list = (url: URL): boolean => url.pathname === '/api/v1/repositories';
+  await page.route(repo, (route) =>
+    changeReal(route, (body) => ({ ...body, virtual: { ...(body['virtual'] as object), members: [longDebKey, 'debian', frozenKey] } })),
+  );
+  await page.route(list, (route) =>
+    changeReal(route, (body) => {
+      const items = body['items'] as Record<string, unknown>[];
+      const debian = items.find((r) => r['project'] === otherProject && r['key'] === 'debian');
+      return debian ? { ...body, items: [...items, { ...debian, key: frozenKey, description: 'security.debian.org, cached.' }] } : body;
+    }),
+  );
+  const suite = (distribution: string, generation: number, members: readonly [string, number][]) => ({
+    distribution,
+    changeSeq: 0,
+    publishedSeq: 0,
+    generation,
+    releaseDate: before(now, 1),
+    state: 'current',
+    signedBy: ['3F2A0000000000000000000000000000000090C0'],
+    memberReleases: members.map(([member, hours]) => ({ member, date: before(now, hours) })),
+  });
+  const state = {
+    suites: [
+      suite('stable', 41, [
+        ['debian', 3],
+        [frozenKey, 14 * 24],
+      ]),
+      suite('testing', 17, [['debian', 2 * 24]]),
+    ],
+  };
+  await page.route(index, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state) }));
+  const answered = page.waitForResponse((res) => index(new URL(res.url())));
+  await page.reload();
+  await answered;
+  await expect(page.locator('[data-testid="vm-release"]')).toHaveCount(3);
+  yield '';
+  await page.unroute(repo);
+  await page.unroute(list);
+  await page.unroute(index);
+}

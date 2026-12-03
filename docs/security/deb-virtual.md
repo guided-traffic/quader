@@ -76,10 +76,10 @@ cost of that choice.
 **Verified in this repo.** `test/integration/debvirtual` runs the production composition root with a local member, a remote member that reads the
 counting stub and a real signature check: the merge and the signature with the virtual repository's key, the claim, the gate for four principals
 and the anonymous caller, the member paths, the upload through the deploy target, a key change that unverifies a stored release, a release older
-than the recorded `Date`, the carried-over `Valid-Until`, the shadowing check through a real virtual repository, a package the upstream dropped
-that stays listed while the remote member holds its file and leaves with it, the same package listed by a virtual repository created after the
-drop, a reader who may not fill the remote member reading the signed cached-only index and the file it lists once an administrator
-stored it, and `apt-get update` and
+than the recorded `Date`, the merged `Date` the index state names to a configuration reader and to no other reader, the carried-over
+`Valid-Until`, the shadowing check through a real virtual repository, a package the upstream dropped that stays listed while the remote member
+holds its file and leaves with it, the same package listed by a virtual repository created after the drop, a reader who may not fill the remote
+member reading the signed cached-only index and the file it lists once an administrator stored it, and `apt-get update` and
 `apt-get install` from `debian:13` and `ubuntu:22.04`. **Not verified end to end:** `member_expired` (the stub can serve a `Valid-Until` in the past
 or six days ahead, not one that passes between two builds; `TestAdmitRelease…` in
 [virtual_build_test.go](../../internal/formatdata/deb/virtual_build_test.go) holds the rule) and the dropping of the recorded `Date` when a member
@@ -98,9 +98,11 @@ that sets a long period.
 
 The remote engine stores a newer release only when a current key verifies it and keeps serving the last verified one otherwise, and a build
 that cannot ask the upstream merges that copy (R-DEB-026). Many archives set no `Valid-Until`; for them nothing bounds the age of the copy, and
-an attacker who can block the upstream or replace its answers with documents no key verifies freezes the member without any failure showing in
-the state of the virtual repository. The virtual repository's own signature date does not advance while the inputs are unchanged. Live for a
-member whose archive sets no `Valid-Until`; the operator sees it in the member's release `Date`, which no screen shows next to the age.
+an attacker who can block the upstream or replace its answers with documents no key verifies freezes the member: no build fails, no state says
+so, and nothing refuses or warns about an old copy. What shows it is the `Date` of the release each build merged: the member list of the
+virtual repository writes it beside every remote member with its age, per suite (`memberReleases` of the index state, R-DEB-014), so a member
+two weeks behind reads "2 weeks ago". Live for a member whose archive sets no `Valid-Until`, until an operator looks: there is no maximum
+age, and no setting for one.
 
 ### H-728 · A deployer of a local member adds a suite to every virtual repository that lists it
 

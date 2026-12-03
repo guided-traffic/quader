@@ -66,6 +66,22 @@ func TestAdmitReleaseRefusesARollbackOfTheRecordedDate(t *testing.T) {
 	}
 }
 
+// H-727, R-DEB-014: the index state reads, from the inputs a virtual suite's last build recorded, the Date of each remote member's merged
+// release; a local member's record has none, and inputs that are absent or do not read give none.
+func TestR_DEB_014_TheIndexStateReadsTheDateOfEachRemoteMembersMergedRelease(t *testing.T) {
+	inputs := []byte(`{"fingerprint":"v1","members":{"debian":{"date":"2026-11-19T08:00:00Z","identity":"https://deb.example/debian/"},` +
+		`"deb-local":{"generation":4},"broken":{"date":"yesterday"}}}`)
+	got := mergedDates(inputs)
+	if len(got) != 1 || !got["debian"].Equal(*at("2026-11-19T08:00:00Z")) {
+		t.Fatalf("mergedDates = %v", got)
+	}
+	for _, none := range [][]byte{nil, []byte(`null`), []byte(`{`), []byte(`{"members":{"deb-local":{"generation":1}}}`)} {
+		if got := mergedDates(none); got != nil {
+			t.Errorf("mergedDates(%s) = %v, want none", none, got)
+		}
+	}
+}
+
 // TestR_DEB_036_ARulesChangeChangesTheSuitesFingerprint: a remote member's delivery rules are an input of the merge, so a new revision of
 // them rebuilds the suite, and a member without rules leaves the fingerprint as it was (R-DEB-036, R-CUR-003).
 func TestR_DEB_036_ARulesChangeChangesTheSuitesFingerprint(t *testing.T) {

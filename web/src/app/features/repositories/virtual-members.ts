@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, output, resource, signal, viewChild } from '@angular/core';
+import { DebApi, DebIndexState } from '../../api/deb-api';
 import { ApiError } from '../../api/problem';
 import {
   Repository,
@@ -13,11 +14,37 @@ import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { MemberPicker } from './member-picker';
 import { WellKnownMembers, memberState } from './well-known-members';
 import { Busy } from '../../shared/ui/busy';
+import { TimeAgo } from '../../shared/ui/time-ago';
+import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
 
 /** What the editor asks its screen to store: the ordered member keys and the default deployment target (`null`: none). */
 export interface MemberChange {
   readonly members: readonly string[];
   readonly deployTarget: string | null;
+}
+
+/** A remote member's release of one suite, as the last build of the virtual repository merged it (H-727). */
+export interface MemberRelease {
+  readonly suite: string;
+  /** The release's `Date`, RFC 3339. */
+  readonly date: string;
+}
+
+/**
+ * The release dates of a virtual Debian repository's members, by member, from its index state (R-DEB-014, H-727): for each remote member
+ * the `Date` of each suite's release the last build merged, in the order of the suites, so that a member frozen on an old release is
+ * seen. A local member has none.
+ */
+export function releasesByMember(state: DebIndexState | null | undefined): ReadonlyMap<string, readonly MemberRelease[]> {
+  const out = new Map<string, MemberRelease[]>();
+  for (const s of state?.suites ?? []) {
+    for (const r of s.memberReleases ?? []) {
+      const list = out.get(r.member) ?? [];
+      list.push({ suite: s.distribution, date: r.date });
+      out.set(r.member, list);
+    }
+  }
+  return out;
 }
 
 /** The words of a decision of the resolution explanation (R-REPO-019); an unknown decision is shown as the server wrote it. */
@@ -77,15 +104,20 @@ export function placeholderDecisionText(state: 'switched-off' | 'not-switched-on
  * are offered (R-REPO-017, Q-REPO-212), and the format's well-known repositories of the project `upstream` in a group of their own
  * (R-UI-189, Q-REPO-371); virtual members arrive with R-REPO-018. A member that takes no part (not switched on, switched off, no
  * longer offered) keeps its place; the section's head counts them and the effective order marks them as skipped (Q-UI-833).
+ *
+ * Of a virtual Debian repository the effective order shows, beside each remote member, the `Date` of the release of each suite that the
+ * last build merged from it, with its age (H-727): a member whose upstream cannot be reached keeps contributing its stored copy, and only
+ * its date shows that it stands still. There is no threshold and no warning; the date is read again by itself while the list is seen.
  */
 @Component({
   selector: 'quader-virtual-members',
-  imports: [Busy, ErrorNotice, MemberPicker, SelectField, TextField],
+  imports: [Busy, ErrorNotice, MemberPicker, SelectField, TextField, TimeAgo],
   templateUrl: './virtual-members.html',
   styleUrl: './virtual-members.scss',
 })
 export class VirtualMembers {
   private readonly api = inject(RepositoriesApi);
+  private readonly deb = inject(DebApi);
 
   /** The stored repository; a new one (after a save or a reload) is the new baseline. */
   readonly repo = input.required<Repository>();
@@ -116,11 +148,18 @@ export class VirtualMembers {
       this.wellKnownMembers.of(await this.wellKnownMembers.format(params.format), params.readable, params.writes),
   });
   protected readonly wellKnown = computed(() => valueOf(this.wellKnownRead) ?? null);
+  private readonly ref = computed(() => `${this.repo().project ?? ''}/${this.repo().key}`);
+  /** The index state of a virtual Debian repository, for its members' release dates (H-727); undefined for any other format. */
+  private readonly debState = resource({
+    params: () => (this.repo().format === 'deb' ? this.ref() : undefined),
+    loader: ({ params }) => this.readDebState(params),
+  });
+  protected readonly releases = computed(() => releasesByMember(valueOf(this.debState)));
   /**
    * The failure of the candidates or of the well-known repositories (R-UI-216): shown where they stand, so a pool that could not be
    * read never reads as "no repository to add", and read again by itself (Q-UI-1196).
    */
-  protected readonly candidatesFailure = failureOf([this.candidates, this.wellKnownRead]);
+  protected readonly candidatesFailure = failureOf([this.candidates, this.wellKnownRead, this.debState]);
 
   /** The members that take no part, by name (R-UI-189): the section's head names them. */
   protected readonly skipped = computed(() => this.members().filter((k) => memberState(k, this.wellKnown()) !== null));
@@ -182,6 +221,24 @@ export class VirtualMembers {
     })),
   );
   protected readonly samplePath = signal('');
+
+  constructor() {
+    // A build changes the dates without the viewer's act (R-UI-213): read again in place, at the cadence of a summary.
+    live({
+      reload: () => refreshResource(this.debState, () => this.readDebState(this.ref())),
+      every: () => (this.repo().format === 'deb' ? LIVE_IDLE_MS : null),
+    });
+  }
+
+  /** The index state; a caller who may not read the repository's indexes is shown no dates, which is no failure. */
+  private async readDebState(ref: string): Promise<DebIndexState | null> {
+    try {
+      return await this.deb.indexState(ref);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) return null;
+      throw e;
+    }
+  }
   protected readonly explaining = signal(false);
   protected readonly explanation = signal<RepositoryResolution | null>(null);
   protected readonly explainError = signal<ApiError | null>(null);

@@ -24,6 +24,8 @@ type DebSuiteState struct {
 	State        string
 	Reason       string
 	SignedBy     []string
+	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's key (H-727).
+	MergedDates map[string]time.Time
 }
 
 // DebIndexService reads the index state of a local Debian repository. The composition root implements it over the data port.
@@ -77,6 +79,32 @@ type suiteJSON struct {
 	State        string     `json:"state"`
 	Reason       *string    `json:"reason,omitempty"`
 	SignedBy     *[]string  `json:"signedBy,omitempty"`
+	// MemberReleases is set for a virtual repository's suite and a caller who may read its configuration only.
+	MemberReleases *[]memberReleaseJSON `json:"memberReleases,omitempty"`
+}
+
+type memberReleaseJSON struct {
+	Member string    `json:"member"`
+	Date   time.Time `json:"date"`
+}
+
+// memberReleases lists the merged release Date of each remote member of a virtual repository in member order, under the name the
+// member list writes (H-727). The build records a member by its key alone, so a key that two members share (one of the project, one of
+// the project upstream) is attributed to neither.
+func memberReleases(v repository.Repository, dates map[string]time.Time) []memberReleaseJSON {
+	count := map[string]int{}
+	for _, m := range v.Members() {
+		count[m.Name.Key]++
+	}
+	out := []memberReleaseJSON{}
+	for _, m := range v.Members() {
+		d, ok := dates[m.Name.Key]
+		if !ok || count[m.Name.Key] > 1 {
+			continue
+		}
+		out = append(out, memberReleaseJSON{Member: repository.MemberRef(v.Name.Project, m.Name), Date: d.UTC()})
+	}
+	return out
 }
 
 func suiteBody(s DebSuiteState) suiteJSON {
@@ -135,6 +163,11 @@ func (s *Server) GetDebIndexState(w http.ResponseWriter, r *http.Request, projec
 	if err == nil {
 		list, err = svc.State(r.Context(), repoID)
 	}
+	// The members of a virtual repository are part of its configuration (R-REPO-010): their release dates go to its readers only.
+	members := false
+	if err == nil && repo.Class == repository.Virtual {
+		members, err = s.readsConfig(r.Context(), projectKey)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -143,7 +176,12 @@ func (s *Server) GetDebIndexState(w http.ResponseWriter, r *http.Request, projec
 		Suites []suiteJSON `json:"suites"`
 	}{Suites: make([]suiteJSON, 0, len(list))}
 	for _, st := range list {
-		body.Suites = append(body.Suites, suiteBody(st))
+		sb := suiteBody(st)
+		if members {
+			rel := memberReleases(repo, st.MergedDates)
+			sb.MemberReleases = &rel
+		}
+		body.Suites = append(body.Suites, sb)
 	}
 	writeJSON(w, r, http.StatusOK, body)
 }

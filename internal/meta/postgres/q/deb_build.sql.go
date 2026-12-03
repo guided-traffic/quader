@@ -487,7 +487,7 @@ const debSuiteStates = `-- name: DebSuiteStates :many
 
 SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch FROM s.release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE((extract(epoch FROM s.published_at) * 1000000)::bigint, 0)::bigint AS published_us, s.state, COALESCE(s.reason, '')::text AS reason,
-       COALESCE(g.signed_by, '{}'::text[])::text[] AS signed_by
+       COALESCE(g.signed_by, '{}'::text[])::text[] AS signed_by, s.inputs
   FROM deb_suites s
   LEFT JOIN deb_generations g ON g.repo_id = s.repo_id AND g.suite = s.suite AND g.generation = s.generation
  WHERE s.repo_id = $1::bigint
@@ -504,11 +504,13 @@ type DebSuiteStatesRow struct {
 	State       string
 	Reason      string
 	SignedBy    []string
+	Inputs      json.RawMessage
 }
 
 // Statements of the Debian index builder (R-DEB-010, R-DEB-012, R-DEB-014, T-17 WP4). The local class's rows are
 // queries/deb_local.sql, the signing keys queries/deb_keys.sql.
-// Every suite of a repository with the fingerprints of the keys that signed its current generation.
+// Every suite of a repository with the fingerprints of the keys that signed its current generation and, for a virtual repository, the
+// inputs its last build recorded (the Date of each remote member's merged release, H-727).
 func (q *Queries) DebSuiteStates(ctx context.Context, repoID int64) ([]DebSuiteStatesRow, error) {
 	rows, err := q.db.Query(ctx, debSuiteStates, repoID)
 	if err != nil {
@@ -528,6 +530,7 @@ func (q *Queries) DebSuiteStates(ctx context.Context, repoID int64) ([]DebSuiteS
 			&i.State,
 			&i.Reason,
 			&i.SignedBy,
+			&i.Inputs,
 		); err != nil {
 			return nil, err
 		}

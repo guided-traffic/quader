@@ -12673,7 +12673,19 @@ type DebIndexState struct {
 		ChangeSeq    int64  `json:"changeSeq"`
 		Distribution string `json:"distribution"`
 		Generation   int64  `json:"generation"`
-		PublishedSeq int64  `json:"publishedSeq"`
+
+		// MemberReleases A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
+		// member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A
+		// member frozen on an old release shows here, since a build that cannot ask its upstream merges the stored copy. A
+		// local member, and a remote member whose upstream has no such suite, is not listed. Absent for a local repository
+		// and for any other caller.
+		MemberReleases *[]struct {
+			Date time.Time `json:"date"`
+
+			// Member The member as the virtual repository's `members` names it.
+			Member string `json:"member"`
+		} `json:"memberReleases,omitempty"`
+		PublishedSeq int64 `json:"publishedSeq"`
 
 		// Reason Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`.
 		Reason      *string                  `json:"reason,omitempty"`

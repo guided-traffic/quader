@@ -28,6 +28,12 @@
   padding-inline-start: var(--quader-space-5);
 }
 
+/* A remote member's release date of a suite (H-727): a line of its own under the member, which wraps at the dot on a narrow screen. */
+.release {
+  display: block;
+  font: var(--quader-type-body-small);
+}
+
 .explain {
   display: flex;
   flex-wrap: wrap;

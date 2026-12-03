@@ -700,6 +700,12 @@ Priority: **P2** · Covers: PKG-DEB-016
 }
 ```
 
+- **A virtual repository's members** (H-727). Each suite of a virtual repository carries `memberReleases`: for each remote member, in member
+  order and named as `virtual.members` names it, the `Date` of the release of the suite that the last successful build merged
+  (`deb_suites.inputs`), `[{"member": "debian", "date": "2026-11-19T08:00:00Z"}]`. A member frozen on an old release shows there, since a
+  build that cannot ask its upstream merges the stored copy and fails nothing. The member list is configuration (R-REPO-010): the field goes
+  to a caller who may read it and is absent for anyone else and for a local repository. A key that two members share (one of the project,
+  one of `upstream`) is named for neither, because the build records a member by its key.
 - The wait holds no transaction: it reads the suite rows at most every 250 ms. It is a read and no upload waits for it
   (Q-DEB-25).
 - The reindex endpoint is built with this phase; a format without a job-built index answers 405 `not_applicable` until its own
@@ -713,6 +719,8 @@ Acceptance criteria:
 
 - An upload's `changeSeq` n: `GET …/deb/index?waitFor=stable:n` answers within the delay bound of R-DEB-010 with `publishedSeq`
   ≥ n; for a suite that no change reaches it answers after `deb.index_wait_max` with the current state.
+- After a build of `apt`, its `stable` names `debian` in `memberReleases` with the `Date` of the release `debian` stored, and not
+  `deb-local`; a principal with `read` on `apt` alone gets no `memberReleases`.
 - A second `POST …/reindex` while the first is queued or running answers 409 `reindex_running`; a reindex while an automatic
   build waits with a delay of 60 s answers 202 with that job, which runs at once as a full build; after the last file of `testing`
   was deleted, a reindex makes `dists/testing/InRelease` answer 404.
@@ -1534,9 +1542,16 @@ Priority: **P2** · Covers: PKG-DEB-010
   (R-DEB-014: each suite's state with the reason of a failed build in words, and the full rebuild). A remote repository has neither;
   its format tab shows the read-only `upstreamKeyFingerprints` beside the editable `upstreamKeys`. The settings of R-DEB-008 and
   R-DEB-024 are the format tab: each list as one entry per line, `compression` as a checkbox.
+- **The member list of a virtual repository** (H-727) shows under each remote member in the effective resolution order, per suite, the
+  `Date` of the release the last build merged from it with its age ("Release date (stable): 2 weeks ago · 19.11.2026 08:00:00 (Thu.)",
+  `quader-time-ago`), from `memberReleases` of R-DEB-014, read again by itself while the list is seen. A local member shows none. There is
+  no maximum age and no warning: the date is what makes a frozen member visible. A caller whom the index state refuses sees the members
+  without dates.
 
 Acceptance criteria:
 
+- The member list of `apt` shows under `debian` "Release date (stable):" with the merged `Date` and its age, and nothing under
+  `deb-local`.
 - The package screen of `hello` in `deb-local` lists `2.10-3` with the architectures `amd64` and `arm64` and the coordinate
   `stable/main`; the API returns them in `metadata`.
 

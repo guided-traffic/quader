@@ -80,6 +80,11 @@
           @if (m.skipped) {
             <span class="class-tag" i18n="@@wellknown.effective-skipped">Skipped</span>
           }
+          @for (r of releases().get(m.key) ?? []; track r.suite) {
+            <span class="release" data-testid="vm-release">
+              <ng-container i18n="@@virtual.release-date">Release date (<span translate="no">{{ r.suite }}</span>):</ng-container>&ngsp;<quader-time-ago [at]="r.date" />
+            </span>
+          }
         </li>
       }
     </ol>

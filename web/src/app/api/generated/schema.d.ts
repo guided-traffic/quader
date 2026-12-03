@@ -8003,7 +8003,8 @@ export interface paths {
         /**
          * Read the state of the indexes of a Debian repository
          * @description Each suite's state (R-DEB-014): the `changeSeq` an upload answered with, the `publishedSeq` the published generation was built
-         *     from, the generation, the release date, the keys that signed it and, for a failed build, the reason. With `waitFor`
+         *     from, the generation, the release date, the keys that signed it, for a failed build the reason and, for a virtual repository,
+         *     the release `Date` each remote member contributed (`memberReleases`, to a configuration reader). With `waitFor`
          *     (`<suite>:<changeSeq>[,…]`) the answer waits until every named suite's `publishedSeq` reaches its value or `deb.index_wait_max`
          *     has passed, and reports the state either way. The wait holds no transaction. Needs `read` on the repository.
          */
@@ -19985,6 +19986,19 @@ export interface components {
                 /** @description Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`. */
                 reason?: string | null;
                 signedBy?: string[];
+                /**
+                 * @description A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
+                 *     member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A
+                 *     member frozen on an old release shows here, since a build that cannot ask its upstream merges the stored copy. A
+                 *     local member, and a remote member whose upstream has no such suite, is not listed. Absent for a local repository
+                 *     and for any other caller.
+                 */
+                memberReleases?: {
+                    /** @description The member as the virtual repository's `members` names it. */
+                    member: string;
+                    /** Format: date-time */
+                    date: string;
+                }[];
             }[];
         };
         /**
