@@ -10958,18 +10958,18 @@ Acceptance criteria:
 ### R-UI-222 · Every table of versions says each version's downloads, and an image's digest
 Priority: **MVP** · Covers: quader-only
 
-The same owner's rule, for the table of a package's versions (R-UI-110). The table keeps its form at 1,024 px (Q-UI-969): what it gains
-stands under a cell it has ([Q-UI-1318](#q-ui-1318--a-versions-downloads-and-an-images-digest-stand-under-a-cell-the-table-has)).
+The same owner's rule, for the table of a package's versions (R-UI-110). What the table gains stands under a cell it has
+([Q-UI-1318](#q-ui-1318--a-versions-downloads-and-an-images-digest-stand-under-a-cell-the-table-has)), so it adds no width; the table
+stands at 1,440 px and as blocks at 1,024 px
+([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)).
 
 - **Downloads**: in every format's table, under **Last download**, "410 downloads": `downloadCount` of each version (R-API-079), which
   the list carries already.
 - **Digest**: an image's row names its manifest under its tags: the first twelve hex digits, the whole as its title, as a file's hash
   stands under its path (Q-UI-1002); its copy button is on the tag's page (Details).
 - The date's column is the format's word ([Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen)).
-- The marks **Deprecated** and **Unlisted** of R-API-085 stand beside a version's name as **Pre-release** does. The line under **Last
-  download** adds no width to the table: rendered with a deprecated and an unlisted NuGet version, the table is blocks at 1,024 px with
-  the line and without it, from the version's cell, which holds its marks and its signature badge on one line
-  ([H-2173](#h-2173--a-version-with-a-mark-and-a-signature-badge-puts-its-table-into-blocks-at-1024-px)).
+- The marks **Deprecated** and **Unlisted** of R-API-085 stand beside a version's name as **Pre-release** does, and wrap between each
+  other and the signature badge, as an image's tags wrap.
 
 Acceptance criteria:
 
@@ -35340,14 +35340,17 @@ the new server answers otherwise shows as that screen's error, and a correction 
 load without a navigation, no load under a person who types). The Bastion's web interface reads below `/ui/data/v1/`, whose answers name
 no build: its window follows a new build only where a script is gone (H-2324). Live after every release for a screen left open.
 
-### H-2173 · A version with a mark and a signature badge puts its table into blocks at 1,024 px
+### H-2173 · The table of versions stands as blocks at 1,024 px
 
-Stage: the version's cell of the table of versions (R-UI-110), which keeps the version, its marks (**Pre-release**, **Deprecated**,
-**Unlisted**, R-API-085) and its signature badge on one line. Subject: a package one of whose versions carries a mark and a badge (the
-seed's NuGet package: "2.0.0-preview.1 Pre-release Invalid signature"). The cell's least width puts the table into blocks at 1,024 px
-beside the side bar, against Q-UI-969; measured on 2026-11-26 with the downloads' line under **Last download** and without it, the same.
-Live wherever signatures are checked and a version is marked. What closes it: the cell wraps between its badges, as an image's row wraps
-between its tags.
+Stage: the table of a package's versions (R-UI-110) at 1,024 px beside the pinned side bar, 697 px of room, against Q-UI-969. Subject:
+every package whose table shows grades and malware scans (every seeded npm, NuGet and Ansible package). Measured on 2026-12-03: an npm
+package without a mark needs 946 px at its columns' least, the seed's NuGet package 985. The headers set it: every column but **Malware
+scan** and the actions is sortable, and a sortable header keeps its label, its arrow and its help sign on one line (**Vulnerabilities**
+187 px, **Last download** 189); the columns of the row's Install (105 px) and **Malware scan** (127) came on 2026-11-27, after npm's
+table was last a table at 1,024 px (Q-UI-1318). The version's cell is not the cause: its marks and its signature badge wrap between each other, so its
+least is its widest badge (153 px for "Verified · internal"), though this entry named it as the cause on 2026-11-26. At 1,440 px the table stands, and
+the renders hold it there (`tablesFrom` of the version lists in `screens.ts`). Live. What closes it: a choice of what leaves a column at
+1,024 px (a fact under the version, as an image's digest; a sortable header that wraps; a column dropped below 64 rem, Q-UI-308).
 
 ### H-2172 · An image's date word follows the version's holders, not each row
 
