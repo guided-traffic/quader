@@ -198,6 +198,11 @@ Priority: **MVP** · Covers: DIST-024
   stops startup with an error that names the key and the role.
   The role has `server.ops_tls` as well (R-BAS-044), is chosen by `--role bastion` and by nothing else, and takes `--log-level` as
   its one flag ([Q-BAS-50](#q-bas-50--the-role-has-a-configuration-tree-of-its-own-chosen-by---role-alone)).
+- The client listener holds at most four times `server.max_in_flight` connections open, 4,096 with the role's default, as the main
+  installation's does ([architecture.md](architecture.md) R-ARCH-005,
+  [Q-ARCH-1081](architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap)):
+  at the cap a new connection waits until one closes. The Ingress's per-address limit in front counts requests in flight, not
+  connections (R-BAS-038).
 - *Revised on 2026-11-26 by the owner's statement on W-35 ([Q-BAS-14](#q-bas-14--no-web-interface-at-the-bastion), R-BAS-101 to
   R-BAS-103):* the role gains a read-only web interface for anonymous visitors, switched on per registration at the main installation
   (`gui`, `docs`), fed by the public catalogue the replica mirrors over the interface; it still has no management API, no login and no

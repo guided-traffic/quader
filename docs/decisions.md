@@ -10386,10 +10386,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-298 questions on [spec/architecture.md](spec/architecture.md).
+299 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 298 questions</summary>
+<summary>Q-ARCH: 299 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10691,6 +10691,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1078](spec/architecture.md#q-arch-1078--the-public-documentation-server-is-a-program-of-its-own-and-its-legal-texts-come-from-the-deployment) | The public documentation server is a program of its own, and its legal texts come from the deployment | Decided by the development agent on 2026-11-29 | — | — |
 | [Q-ARCH-1079](spec/architecture.md#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own) | The reads of a stored package's contents have a queue of their own | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no setting beyond the worker count every queue has. | — |
 | [Q-ARCH-1080](spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts) | The work memory of a request is charged to the guard before the work starts | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
+| [Q-ARCH-1081](spec/architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap) | A client listener holds at most four connections per request of its in-flight limit and waits at the cap | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting; (d) is not built and H-322 stays open with that reason. | — |
 
 </details>
 

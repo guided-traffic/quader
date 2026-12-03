@@ -49,7 +49,7 @@ type BastionServer struct {
 	BaseURL         string       `yaml:"base_url" default:"" validate:"required" doc:"The origin this Bastion answers for, for example https://packages.example.com; the Bastion sends it to the main installation as the forwarded host and requires the handshake to honour it (R-BAS-010, R-BAS-017)."`
 	TrustedProxies  []string     `yaml:"trusted_proxies" default:"[]" doc:"Addresses or CIDRs of the Bastion's own ingress that set the forwarding header (R-BAS-019). A /0 prefix is refused."`
 	ForwardedHeader string       `yaml:"forwarded_header" default:"x-forwarded-for" validate:"oneof=x-forwarded-for|forwarded" doc:"The one header family the ingress rewrites; the other is never read (R-ARCH-006)."`
-	MaxInFlight     int          `yaml:"max_in_flight" default:"1024" validate:"min=1" doc:"Concurrent requests per replica."`
+	MaxInFlight     int          `yaml:"max_in_flight" default:"1024" validate:"min=1" doc:"Concurrent requests per replica. The client listener holds at most four times as many connections open; beyond, a new connection waits until one closes (Q-ARCH-1081)."`
 	TLS             ServerTLS    `yaml:"tls" chart:"managed" doc:"TLS of the client listener (R-BAS-044); rendered by the chart from tls.existingSecret or the cert-manager Certificate."`
 	OpsTLS          ServerOpsTLS `yaml:"ops_tls" chart:"managed" doc:"TLS of the ops listener (R-BAS-044); inherits server.tls by default."`
 }

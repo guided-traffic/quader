@@ -232,6 +232,16 @@ func TestR_BAS_001_TheRoleServesItsTwoListenersAndAnswersWithItsOwnProblems(t *t
 
 // TestR_BAS_001_TheOpsListenerExportsTheBastionMetricsFromTheStart: /metrics holds every metric of the table of
 // R-BAS-040 at start, the constants of the configuration, and the interface version of the Bastion.
+func TestR_ARCH_005_TheBastionsClientListenerHoldsAtMostFourConnectionsPerRequestOfItsInFlightLimit(t *testing.T) {
+	h := start(t, minimal(writeTokenFile(t, t.TempDir()), ""))
+	if got := h.srv.client.MaxConnections(); got != 4*1024 {
+		t.Errorf("client listener: connection cap %d, want %d (four times server.max_in_flight)", got, 4*1024)
+	}
+	if got := h.srv.ops.MaxConnections(); got != 0 {
+		t.Errorf("ops listener: connection cap %d, want none", got)
+	}
+}
+
 func TestR_BAS_001_TheOpsListenerExportsTheBastionMetricsFromTheStart(t *testing.T) {
 	h := start(t, minimal(writeTokenFile(t, t.TempDir()), ""))
 	waitReady(t, h)

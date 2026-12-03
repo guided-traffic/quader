@@ -277,7 +277,7 @@ func (a *App) startScanner() error {
 	default:
 		router = scannerRouter(s.svc)
 	}
-	srv, err := a.newServer(s.unit(), a.cfg.Server.Listen, router, s.listenerTLS)
+	srv, err := a.newServer(s.unit(), a.cfg.Server.Listen, router, s.listenerTLS, 0)
 	if err != nil {
 		return err
 	}

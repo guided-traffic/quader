@@ -181,6 +181,7 @@ but its operations listener (Q-ARCH-564). The request path and the files are in 
 ## Request path (client listener)
 
 ```text
+capListener ── at most 4 × max_in_flight open connections; at the cap Accept waits (conncap.go)
 net/http server ── track (stall deadlines, active-request registry for the shutdown)
   └─ 1 recovery        panic -> 500 problem "internal"; logger into context; r.Pattern resolved; Connection: close while draining
      └─ 2 trace        observability Tracer.Middleware (traceparent, trace ID)   [injected]
@@ -196,6 +197,12 @@ net/http server ── track (stall deadlines, active-request registry for the s
 ```
 
 `track` ([server.go](../../internal/httpserver/server.go)) bounds a peer that stops moving bytes, never the server's own work (Q-ARCH-403): body chunks move the read and write deadline, both deadlines are released when the body ends (and none is set for a request without a body; over HTTP/2 each is a running stream timer), `stallWriter` arms the write deadline before and after every response write, and the handler's return arms it once more for what net/http still has buffered. A test of these deadlines must not depend on wall-clock gaps over a socket: `TestStallTimeout` records the deadlines set on the connection instead.
+
+`capListener` ([conncap.go](../../internal/httpserver/conncap.go)) takes a place before it accepts, so a connection beyond
+`httpserver.ConnectionCap` of the endpoint's in-flight limit stays in the kernel's accept queue until one closes; a kept-alive
+connection holds its place between requests. It logs once when the cap is reached and once when an accept finds room again
+([Q-ARCH-1081](../spec/architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap)).
+The ops listener and a scanner's listener have no cap.
 
 [chain.go](../../internal/httpserver/chain.go) builds this in one function; a test records the order
 (`R-ARCH-005 stages run in the fixed order`). The route label of the log and the metrics is

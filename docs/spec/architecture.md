@@ -922,6 +922,13 @@ Listeners (INV-6; Q-ARCH-11 keeps the layout and the ports as they are):
   from request data (Q-EP-1). A `web` process opens the client listeners of the endpoints of its
   pool, a `worker` process none.
 - An address without a host binds every interface on IPv4 and IPv6 (HA-020).
+- **A connection cap.** A client listener holds at most four connections open per request its in-flight limit admits: 16,384 for
+  the default endpoint with `server.max_in_flight` 4,096, four times its own for a further endpoint, 256 for the scan listener. A
+  kept-alive connection holds its place between its requests. At the cap the listener accepts nothing until one closes; nothing is
+  refused. The next connection completes its handshake in the kernel's accept queue and waits there unanswered, and once that queue
+  is full the kernel drops its SYN and the client retries: a client sees a slow connect or a slow first byte, never an error. The
+  listener logs when it reaches the cap and when it accepts at once again. The ops listener and a scanner's listener have no cap
+  ([Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap)).
 - HTTP/1.1 is always on. Both listeners serve TLS when `server.tls` is set, and HTTP/2 is served over
   TLS (R-ARCH-035). A reverse proxy or Ingress in front may end the client's TLS and connect to Quader
   over TLS again, which the chart wires (R-HA-063). TLS at the edge alone is no longer the design: plain
@@ -1140,7 +1147,7 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   of a large object ([operations-and-observability.md](operations-and-observability.md) R-OPS-008), and the
   start's log line names the responses the kernel's share writes at once (`kernel_writers`). The heap
   gate and the kernel gate log when they close and when they open, with their reading.
-- Not bounded by the guard: connections that send no request (H-324), the growth of a cache after a request was admitted (H-539), memory a replica retains
+- Not bounded by the guard: connections that send no request, which the connection cap bounds instead (Q-ARCH-1081), the growth of a cache after a request was admitted (H-539), memory a replica retains
   beyond its cache budgets and its own 64 MiB (H-323), slots that slow requests hold (H-322), and the kernel's share where the cgroup is not the replica's own (H-988).
 
 Transfer rules:
@@ -13868,6 +13875,57 @@ So 25 times the body covers a dense manifest, and 32 MiB covers the largest body
 what the parse returns holds about 2 MiB at the limit. With the defaults a container of 1 GiB (0.8 × 870 MiB with empty caches)
 parses about 21 manifests at that limit at once and admits the rest of its slots for everything else.
 
+### Q-ARCH-1081 · A client listener holds at most four connections per request of its in-flight limit and waits at the cap
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #54, H-324 closed, H-322 kept): a
+question whose answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
+
+Context: R-ARCH-005. Step 4 counts requests; a connection that has sent none held its memory and file descriptor outside every
+bound until `server.read_header_timeout` (10 s) or `server.idle_timeout` (120 s) closed it, and nothing bounded how many a replica
+accepted (H-324). The other half of the queue item, a share of the memory slots per client address (H-322), would refuse the build
+agents that reach an installation through one proxy or NAT address.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) At most `4 × max_in_flight` open connections per client listener; at the cap `Accept` waits (chosen) | 16,384 with the defaults; kept-alive connections count | A bound on connections from the one number that already sizes the replica; nothing is refused, a client waits | One client that holds every place delays every other new connection until its own close |
+| (b) The same cap, refusing beyond it | The connection is closed at once | The waiting client learns at once | A build fails on a burst it would have survived by waiting (D11) |
+| (c) A setting `server.max_connections` | The operator sizes it | Tunable | A knob nobody asked for; `max_in_flight` already sizes the listener |
+| (d) A share per client address, of the slots or of the connections | H-322's fix | One address cannot take every place | Every build agent behind one corporate proxy shares one share |
+| (e) As it was | No cap | Nothing to build | Memory and file descriptors without a bound before the guard |
+
+**Choice:** (a), no new setting; (d) is not built and H-322 stays open with that reason. Four connections per request: a client
+keeps connections alive between its requests (npm about 15, docker 3), so most open connections carry none at a given
+moment. The cap is per client listener and from its own in-flight limit: the default endpoint `server.max_in_flight`, a further
+endpoint its own, the scan listener 64 (256 connections), a Bastion `server.max_in_flight` (4,096). The ops listener and a scanner's
+listener, whose callers are the kubelet, the metrics scraper and the installation's own replicas, have none.
+
+At the cap the listener takes no connection from the kernel until one closes. A new connection's TCP handshake still completes in
+the kernel's accept queue (`net.core.somaxconn`, 4,096 in the cluster's pods), where its TLS ClientHello or request waits
+unanswered; once that queue is full the kernel drops its SYN and the client retries it after 1 s, 2 s, 4 s and so on. So a client sees a
+slow connect or a slow first byte, never an error from Quader, and its own timeouts decide how long it waits. The listener logs
+`client listener at its connection cap` when an accept finds the cap reached and `client listener below its connection cap again`
+when one finds room at once, one pair per period
+([conncap.go](../../internal/httpserver/conncap.go), `TestR_ARCH_005_TheClientListenerCapsItsConnections`).
+
+**Measured once** (2026-12-03, `golang:1.27.4` on Linux arm64 in Docker, 2,000 connections from a second process, the live heap
+plus goroutine stacks of the server process after two GC cycles, a plain `net/http.Server`, one goroutine per connection in every
+row; a one-off program, not kept):
+
+| Connection | Holds | At the cap of 16,384 |
+|---|---|---|
+| TLS, connected, no byte sent | 11.1 KiB | 178 MiB |
+| TLS, handshake done, no request | 32.8 KiB | 525 MiB |
+| TLS, kept alive after one request | 24.9 KiB | 399 MiB |
+| plain HTTP, connected, no byte sent | 14.0 KiB | 224 MiB |
+| plain HTTP, kept alive after one request | 18.0 KiB | 288 MiB |
+
+A Bastion's cap of 4,096 holds at most 131 MiB. That memory is Go heap: the heap gate of step 4 sees it and refuses requests while it
+is high, but the memory slots do not charge it. The cap derives from `max_in_flight`, not from the memory: on the chart's 2 GiB
+container the worst row is about a third of the heap gate's mark (1,393 MiB). On 1 GiB with the default caches full (648 MiB), the
+TLS rows at the cap pass the Go limit (870 MiB) and can pass the container's; a client keeps them there only by opening about 1,600
+TLS connections a second per replica, since each that sends nothing is closed after 10 s. A cap from the memory would close that
+case; this decision does not build one.
+
 ## What this does not cover
 
 
@@ -14012,6 +14070,13 @@ anonymously or a token with `read`, and enough connections from one place. Rate 
 count requests, not their duration. Mitigation today: a limit on concurrent connections per client
 address at the edge, and more replicas.
 
+Kept open by decision ([Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap)):
+no share of the slots per client address, nor of the connection cap's places, where one address that holds them all makes every
+other new connection wait until its own close (`server.read_header_timeout` 10 s for a connection that sends nothing). An
+enterprise's build agents often reach Quader through one proxy or NAT address, and a share would make their builds fail (the
+owner's rule D11 of 2026-12-02: internal processes must not fail). The main installation is internal; an internet-facing slow
+client is the Bastion's case, bounded at its edge ([bastion.md](bastion.md) R-BAS-038).
+
 ### H-323 · A replica that retains memory above the low-water mark refuses every request
 
 Stage: the heap gate of R-ARCH-005 (Q-ARCH-240, Q-ARCH-242).
@@ -14026,21 +14091,6 @@ cache budgets plus the replica's own 64 MiB at that mark, and a replica logs the
 What stays: memory the replica keeps beyond the measured 64 MiB and the budgets (state that grows with the installation, a leak), which
 no check sees, and a replica outside the chart, which only logs. The operator sees it in `quader_http_requests_shed_total{reason="heap"}`
 and the gate's log line.
-
-### H-324 · Connections that send no request are outside the memory guard
-
-Stage: the client listeners (`net/http` and TLS) before step 1 of R-ARCH-005.
-
-Live for every installation. Subject: the memory and file descriptors of a `web` replica.
-
-The guard counts requests. An open connection that has not sent a request holds its TLS state, its
-read and write buffers and one or two goroutines, a few tens of KiB, until
-`server.read_header_timeout` (10 s) or `server.idle_timeout` (120 s) ends it. Nothing bounds the
-number of connections a replica accepts.
-
-What makes it real: a client that opens connections faster than the timeouts close them, tens of
-thousands at a time. Mitigation today: connection limits at the edge and the pod's file-descriptor
-limit.
 
 ### H-988 · Where the replica's cgroup is not its own, the kernel's memory is outside the guard
 

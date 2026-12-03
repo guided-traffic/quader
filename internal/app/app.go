@@ -393,7 +393,7 @@ func (a *App) Start(ctx context.Context) error {
 		Live: a.health.LiveHandler(), Ready: a.health.ReadyHandler(), Metrics: a.metricsHandler(),
 		AccessLog: a.tele.opsStages(a.cfg), Log: a.log,
 	})
-	ops, err := a.newServer("ops", a.cfg.Server.OpsListen, opsHandler, a.opsTLS)
+	ops, err := a.newServer("ops", a.cfg.Server.OpsListen, opsHandler, a.opsTLS, 0)
 	if err != nil {
 		return err
 	}
@@ -799,7 +799,10 @@ func checkAPIRoutes(doc *v1.Document, router *httpserver.Router) error {
 	return doc.CheckRoutes(append(router.Patterns(), router.Dropped()...))
 }
 
-func (a *App) newServer(name, addr string, h httpHandler, tls *httpserver.ListenerTLS) (*httpserver.Server, error) {
+// newServer builds one listener. maxInFlight is the in-flight limit of a client listener's endpoint, from which its connection
+// cap derives (Q-ARCH-1081); zero leaves the listener uncapped: the ops listener and a scanner's, whose callers are the
+// installation's own.
+func (a *App) newServer(name, addr string, h httpHandler, tls *httpserver.ListenerTLS, maxInFlight int) (*httpserver.Server, error) {
 	s := a.cfg.Server
 	cut, sendBuffer := a.tele.metrics.TransferCut, int(s.SendBuffer)
 	if name == "ops" {
@@ -809,7 +812,8 @@ func (a *App) newServer(name, addr string, h httpHandler, tls *httpserver.Listen
 	return httpserver.NewServer(httpserver.ServerConfig{
 		Name: name, Addr: addr, Handler: h, TLS: tls, Log: a.log.With("component", "http", "listener", name),
 		ReadHeaderTimeout: s.ReadHeaderTimeout, IdleTimeout: s.IdleTimeout, MaxHeaderBytes: s.MaxHeaderBytes,
-		SendBuffer: sendBuffer, StallTimeout: s.TransferStallTimeout, OnTransferCut: cut,
+		MaxConnections: httpserver.ConnectionCap(maxInFlight),
+		SendBuffer:     sendBuffer, StallTimeout: s.TransferStallTimeout, OnTransferCut: cut,
 	})
 }
 

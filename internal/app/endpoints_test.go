@@ -134,6 +134,18 @@ func TestEndpointsOnOneReplica(t *testing.T) {
 		}
 	})
 
+	t.Run("R-ARCH-005 each client listener holds at most four connections per request of its in-flight limit, the ops listener is uncapped", func(t *testing.T) {
+		want := map[string]int{"default": 4 * h.app.cfg.Server.MaxInFlight, "customers": 4 * 1024}
+		for _, rt := range h.app.eps {
+			if got := rt.srv.MaxConnections(); got != want[rt.cfg.Name] {
+				t.Errorf("endpoint %s: connection cap %d, want %d", rt.cfg.Name, got, want[rt.cfg.Name])
+			}
+		}
+		if got := h.app.ops.MaxConnections(); got != 0 {
+			t.Errorf("ops listener: connection cap %d, want none", got)
+		}
+	})
+
 	t.Run("R-EP-003 a request on the second listener with the host of the default endpoint answers 421", func(t *testing.T) {
 		code, body := hostGet(t, cust, "quader.example.com", "/api/npm/it/npm-all/")
 		var p map[string]any

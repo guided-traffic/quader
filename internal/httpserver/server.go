@@ -42,6 +42,9 @@ type ServerConfig struct {
 	ReadHeaderTimeout time.Duration
 	IdleTimeout       time.Duration
 	MaxHeaderBytes    int
+	// MaxConnections is the most connections the listener holds open at once (Q-ARCH-1081); at the cap Accept waits until
+	// one closes. A client listener gets ConnectionCap of its in-flight limit; zero is no cap (the ops listener, a scanner's).
+	MaxConnections int
 	// SendBuffer is the SO_SNDBUF of every accepted connection
 	// (server.send_buffer); zero leaves the kernel's autotuning. It bounds what
 	// the kernel holds of a response its client does not read (Q-ARCH-500).
@@ -181,6 +184,9 @@ func (s *Server) Bind() error {
 		return fmt.Errorf("%s listener: %w", s.cfg.Name, err)
 	}
 	s.ln = &lingerListener{Listener: ln, s: s}
+	if n := s.cfg.MaxConnections; n > 0 {
+		s.ln = newCapListener(s.ln, n, s.cfg.Name, s.cfg.Log)
+	}
 	return nil
 }
 
@@ -191,6 +197,9 @@ func (s *Server) Addr() net.Addr {
 	}
 	return s.ln.Addr()
 }
+
+// MaxConnections returns the listener's connection cap; zero is none.
+func (s *Server) MaxConnections() int { return s.cfg.MaxConnections }
 
 // Serve accepts connections until Shutdown or Close. A normal stop returns nil.
 func (s *Server) Serve() error {

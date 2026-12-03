@@ -186,7 +186,7 @@ func (a *App) startEndpoint(rt *endpointRuntime, router *httpserver.Router) erro
 		name = "client:" + rt.cfg.Name
 	}
 	handler := chain.Handler()
-	srv, err := a.newServer(name, rt.cfg.Listen, handler, rt.tls)
+	srv, err := a.newServer(name, rt.cfg.Listen, handler, rt.tls, rt.ep.MaxInFlight())
 	if err != nil {
 		return err
 	}

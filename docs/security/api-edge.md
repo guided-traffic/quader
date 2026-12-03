@@ -44,8 +44,14 @@ buffers, which the heap does not show. What the guard does not stop: one client'
 slow requests holding every slot ([H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client)),
 retained memory beyond the cache budgets that the chart checks ([H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request)),
 a cache that grows after a request was admitted ([H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges)),
-connections that send no request ([H-324](../spec/architecture.md#h-324--connections-that-send-no-request-are-outside-the-memory-guard)),
 and the kernel's memory of a replica whose cgroup is not its own ([H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard)).
+
+Connections are bounded before the guard: a client listener holds at most four per request of its in-flight limit (16,384 with
+the defaults, a Bastion's 4,096), kept-alive ones included, and at the cap a new connection waits in the kernel's queue until one
+closes; none is refused ([Q-ARCH-1081](../spec/architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap),
+[conncap.go](../../internal/httpserver/conncap.go)). So a client that opens connections and sends nothing holds a bounded share (11 to 33 KiB a connection, measured) of
+the replica's memory and file descriptors, and at the cap it delays every other client's new connection until the timeouts
+(`server.read_header_timeout`, `server.idle_timeout`) close its own.
 
 ## Cross-origin access
 
@@ -93,9 +99,8 @@ stored: `Idempotency.Do` rolls the operation back and answers `500`. Rows are re
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-43](../spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica): the general rate limits count per replica while Valkey is unavailable, and lose counters in a failover.
-- [H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client): slow requests of one client take the memory slots of every client.
+- [H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client): slow requests of one client take the memory slots of every client; kept open by decision, because many build agents share one proxy address.
 - [H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request): a replica that retains memory above the low-water mark, beyond the cache budgets the chart checks, refuses every request.
-- [H-324](../spec/architecture.md#h-324--connections-that-send-no-request-are-outside-the-memory-guard): connections that send no request are outside the memory guard.
 - [H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges): a cache that grows after a request was admitted is outside the memory charges.
 - [H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard): where the replica's cgroup is not its own, the kernel's memory is outside the guard.
 

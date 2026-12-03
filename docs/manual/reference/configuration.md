@@ -730,7 +730,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `server.internal_tls.ca_file` `QUADER_SERVER_INTERNAL_TLS_CA_FILE` | string; default `""` | PEM bundle of the CA the links between quader's pods verify against, and that a client certificate of the scanner's listener and of the scan listener must chain to. Read again every server.tls.reload\_interval. The chart sets /var/run/secrets/quader/tls/ca.crt, the ca.crt of the pod's own Secret. Needs server.tls.certificates: without TLS the links are plain HTTP. |
 | `server.listen` `QUADER_SERVER_LISTEN` | string; default `:8080` | Client listener: UI, API, package protocols. |
 | `server.max_header_bytes` `QUADER_SERVER_MAX_HEADER_BYTES` | integer, at least 4096; default `65536` |  |
-| `server.max_in_flight` `QUADER_SERVER_MAX_IN_FLIGHT` | integer, at least 1; default `4096` | Concurrent requests per replica. |
+| `server.max_in_flight` `QUADER_SERVER_MAX_IN_FLIGHT` | integer, at least 1; default `4096` | Concurrent requests per replica. The client listener holds at most four times as many connections open; beyond, a new connection waits until one closes. |
 | `server.ops_listen` `QUADER_SERVER_OPS_LISTEN` | string; default `:8081` | Ops listener: probes and metrics. |
 | `server.ops_tls.certificates` `QUADER_SERVER_OPS_TLS_CERTIFICATES` | list of objects; default `[]` | With inherit false: the ops listener's certificate/key pairs; empty means plain HTTP, allowed only while server.tls is plain too. |
 | `server.ops_tls.certificates[].cert_file` | string, required | PEM certificate chain, leaf first. |
@@ -1165,7 +1165,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `server.base_url` `QUADER_SERVER_BASE_URL` | string, required; default `""` | The origin this Bastion answers for, for example https://packages.example.com; the Bastion sends it to the main installation as the forwarded host and requires the handshake to honour it. |
 | `server.forwarded_header` `QUADER_SERVER_FORWARDED_HEADER` | one of `x-forwarded-for`, `forwarded`; default `x-forwarded-for` | The one header family the ingress rewrites; the other is never read. |
 | `server.listen` `QUADER_SERVER_LISTEN` | string; default `:8443` | Client listener: the Bastion's read flow (TLS). |
-| `server.max_in_flight` `QUADER_SERVER_MAX_IN_FLIGHT` | integer, at least 1; default `1024` | Concurrent requests per replica. |
+| `server.max_in_flight` `QUADER_SERVER_MAX_IN_FLIGHT` | integer, at least 1; default `1024` | Concurrent requests per replica. The client listener holds at most four times as many connections open; beyond, a new connection waits until one closes. |
 | `server.ops_listen` `QUADER_SERVER_OPS_LISTEN` | string; default `:8081` | Ops listener: probes and metrics. |
 | `server.ops_tls.certificates` `QUADER_SERVER_OPS_TLS_CERTIFICATES` | list of objects; default `[]` | With inherit false: the ops listener's certificate/key pairs; empty means plain HTTP, allowed only while server.tls is plain too. |
 | `server.ops_tls.certificates[].cert_file` | string, required | PEM certificate chain, leaf first. |

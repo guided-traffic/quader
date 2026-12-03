@@ -1019,7 +1019,7 @@
             },
             "max_in_flight": {
               "default": 1024,
-              "description": "Concurrent requests per replica.",
+              "description": "Concurrent requests per replica. The client listener holds at most four times as many connections open; beyond, a new connection waits until one closes (Q-ARCH-1081).",
               "minimum": 1,
               "type": "integer",
               "x-quader-env": "QUADER_SERVER_MAX_IN_FLIGHT"
