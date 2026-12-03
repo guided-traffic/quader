@@ -1566,15 +1566,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **#109b, decided by the development agent under Q-UI-1196:** found while building #109 — while a page's formats read has failed, the
   repository page states "This package type is not scanned for vulnerabilities yet", a false fact; the failure is shown where the fact
   stands, and every other statement derived from a failed side read the same way.
+- **The owner on three previews, 2026-12-03: "$94 freigegeben" (#94), "#130 freigegeben", "#108/#109 freigegeben"** — land: a
+  Bastion's card names per object-store connection whether its direct reads work, fail with the store's answer, or were not tried
+  (Bastion interface 22); a refused image index lists each platform's signature decision; an open window takes a new build at its next
+  navigation, a failed side read heals itself and shows its failure where a fact would stand (#109b).
+- **#106b, decided by the development agent (every place that shows the same thing):** #106 sorts a repository's packages by grade on
+  the server over the whole list; the project's, namespace's and search's package lists, which show the same grades, get the same sort.
+  #117: a deployer may add a signature without owning the collection, as on a local repository; a signature only lets the gate pass when
+  it verifies against an accepted anchor, so no ownership check is added.
 - **#117b, decided by the development agent under "simple by default":** #117 lets an Ansible collection be signed on the screen; a
   version published through a gated virtual repository by someone who may not read its configuration stayed signable only through the
   API. The signature operation accepts the virtual repository and posts to its deployment target, `deploy` decided on the target as a
   publish through it is.
+- **Finding, 2026-12-03: integration shard b red after batch four (run 47186371880, released all the same; every e2e leg green
+  again after the #36 fix).** `TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMayRead` executes the dependents
+  statement with its old argument list; #15 added the row filter's argument. A test left behind by #15, corrected by its builder.
 - **Finding, 2026-12-03, fixed with #130:** the removed-anchor line of the signature gate block put its error icon on another line than
   its text in German at 390 px (no gate render had run in German before).
 - **Finding, 2026-12-03 (one line, not chased in this run):** `web/src/app/features/…/mirror-status.spec.ts` failed one assertion
   ("expected 2 to be greater than 2") while `make test` loaded the machine; alone it passes. A timing assertion for the list of tests
-  that hold on a loaded host.
+  that hold on a loaded host. The same for `search-field.spec.ts` ("an anonymous caller waits for three characters and 500 ms…":
+  3993.45 ms measured against at least 3995) at load ~40 during batch six's gate.
 - **Finding, 2026-12-03: three more non-gating jobs red on the UI batch's push (run 47133261684, released all the same).** The docs
   shot `search-open` is stale after the artifact sizes; the e2e journey R-UI-041 looks for the project's "Storage" figure the sizes
   change moved; `TestR_BAS_015_TheRealEventsOfTheIdentityAndSettingsAreMapped` (shard c, red since #62/#63's push) finds a group's new
