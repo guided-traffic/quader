@@ -1,4 +1,5 @@
 import { ComponentFixture } from '@angular/core/testing';
+import { ApiError } from '../../api/problem';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
@@ -95,7 +96,7 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     expect(cells(web)[column]!.getAttribute('title')).toBe('3,221,225,472 B');
   });
 
-  it('R-UI-041 the choice of the Owners is kept for the viewer, and a plain user is offered neither the Owners nor the size', async () => {
+  it('R-UI-041 the choice of the Owners is kept for the viewer, and a plain user is offered no Owners', async () => {
     const first = await renderScreen(ProjectsHome);
     await showDetails(first);
     const again = await renderScreen(ProjectsHome);
@@ -104,7 +105,31 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     const plain = await renderScreen(ProjectsHome, { capabilities: [] });
     expect(text(plain.root)).not.toContain('Show Owners');
     expect(headsOf(plain.root)).not.toContain('Owners');
-    expect(headsOf(plain.root)).not.toContain('Size');
+  });
+
+  it('R-UI-041 R-STOR-049 a plain user and an anonymous visitor see the size the API counts for them, without a click', async () => {
+    // The figure is the caller's share, counted by the API over the repositories it reads (Q-STOR-545): the list shows it as answered.
+    const share = (get: <A>(token: abstract new (...args: never[]) => A) => A): void => {
+      (get(ProjectsApi) as FakeProjectsApi).projects = [sampleProject({ visibility: 'public', repositories: 2, logicalBytes: 1200 })];
+    };
+    const plain = await renderScreen(ProjectsHome, { capabilities: [], setup: share });
+    expect(headsOf(plain.root)).toEqual(['Project', 'Description', 'Visibility', 'Your role', 'Repositories', 'Members', 'Size']);
+    const cell = plain.root.querySelector('tbody tr')!.querySelectorAll('td.num')[2]!;
+    expect(text(cell)).toBe('1.2 KiB');
+    expect(cell.getAttribute('title')).toBe('1,200 B');
+    const help = [...plain.root.querySelectorAll<HTMLElement>('.help-sign')].find((b) => b.getAttribute('aria-label') === 'About the column Size')!;
+    const described = (help.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
+    expect(described.join(' ')).toContain("the project's repositories you can read");
+
+    const anonymous = await renderScreen(ProjectsHome, {
+      setup: (get) => {
+        share(get);
+        (get(SessionApi) as FakeSessionApi).whoamiResult = new ApiError(401, null, null);
+      },
+    });
+    await settle(anonymous.fixture);
+    expect(headsOf(anonymous.root)).toEqual(['Project', 'Description', 'Visibility', 'Repositories', 'Members', 'Size']);
+    expect(text(anonymous.root.querySelector('tbody tr')!.querySelectorAll('td.num')[2]!)).toBe('1.2 KiB');
   });
 
   it('R-UI-041 an Owner without projects:write reads the list and is offered no New project', async () => {

@@ -30,10 +30,10 @@ const OWNERS_ID = 'projects.owners';
  * **Projects**: the place to find a project and explore what it holds. The repositories opened last are the side bar's **Recently
  * opened** (R-UI-167), and the top bar's field is the one search (Q-UI-414). An anonymous visitor sees the public projects, without
  * a role. A caller with exactly one project never sees it: the start route sends them into that project. Creating a project needs
- * `projects:write` (R-UI-041). A holder of `projects:read` sees the column Size, the gross size of the artifacts of each project's
- * repositories (`logicalBytes`, R-STOR-049; the owner, 2026-12-03), read again while the list is seen (R-UI-213), and gets the Owners on
- * demand (the owner's T-25, Q-UI-1041): **Show Owners** in the head adds the column, and the choice is kept for the viewer as an opened
- * Details section is (Q-UI-967); a plain user's list stays as it is.
+ * `projects:write` (R-UI-041). Every reader sees the column Size, the gross size of the artifacts of each project's repositories the
+ * caller reads (`logicalBytes`, R-STOR-049, Q-STOR-545; the owner, 2026-12-03), read again while the list is seen (R-UI-213). A holder of
+ * `projects:read` gets the Owners on demand (the owner's T-25, Q-UI-1041): **Show Owners** in the head adds the column, and the choice
+ * is kept for the viewer as an opened Details section is (Q-UI-967).
  */
 @Component({
   selector: 'quader-projects-home',
@@ -52,7 +52,7 @@ const OWNERS_ID = 'projects.owners';
           <ng-container i18n="@@projects-home.mine">Your projects</ng-container>
         </quader-checkbox>
       }
-      <!-- The administrator's column Owners, on demand (Q-UI-1041); the size is always shown to the administrator. -->
+      <!-- The administrator's column Owners, on demand (Q-UI-1041). -->
       @if (mayShowDetails()) {
         <quader-checkbox headEnd [checked]="details()" (checkedChange)="setDetails($event)">
           <ng-container i18n="@@projects-home.owners">Show Owners</ng-container>
@@ -124,10 +124,8 @@ const OWNERS_ID = 'projects.owners';
               {{ p.members }}
             }
           </td>
-          @if (mayShowDetails()) {
-            <!-- A figure at the column's end (Q-UI-574), the exact bytes its title. -->
-            <td class="num" [attr.title]="exactBytes(p.logicalBytes)">{{ size(p.logicalBytes) }}</td>
-          }
+          <!-- A figure at the column's end (Q-UI-574), the exact bytes its title; the caller's share (Q-STOR-545). -->
+          <td class="num" [attr.title]="exactBytes(p.logicalBytes)">{{ size(p.logicalBytes) }}</td>
         </tr>
       }
     </quader-data-table>
@@ -155,10 +153,7 @@ export class ProjectsHome {
   protected readonly canCreate = computed(() => this.session.has('projects:write'));
 
   private readonly memory = inject(DisclosureMemory);
-  /**
-   * The administrator's facts are for the holder of `projects:read`, who sees every project and every repository in it (R-UI-041,
-   * Q-UI-1041): the size of a project sums repositories a plain user may not read.
-   */
+  /** The Owners are the administrator's fact, for the holder of `projects:read`, who sees every project (R-UI-041, Q-UI-1041). */
   protected readonly mayShowDetails = computed(() => this.session.has('projects:read'));
   /** The column Owners is shown: asked for, and allowed. */
   protected readonly details = computed(() => this.mayShowDetails() && this.memory.isOpen(OWNERS_ID));
@@ -173,8 +168,8 @@ export class ProjectsHome {
   }
 
   constructor() {
-    // The sizes change with every upload and every cached fill: the list reads the projects again while the size is seen (R-UI-213).
-    live({ reload: () => this.context.refresh(), every: () => (this.mayShowDetails() ? LIVE_IDLE_MS : null) });
+    // The sizes change with every upload and every cached fill: the list reads the projects again while it is seen (R-UI-213).
+    live({ reload: () => this.context.refresh(), every: () => LIVE_IDLE_MS });
   }
   /** "web-leads, alice": the Owners by name, as the API orders them; the `user:` and `group:` of a reference is not shown. */
   protected ownerSummary(p: Project): string {
@@ -234,8 +229,7 @@ export class ProjectsHome {
    */
   protected readonly columns = computed<readonly TableColumn[]>(() =>
     this.allColumns.filter(
-      (c) =>
-        !(c.id === 'role' && this.anonymous()) && !(c.id === 'owners' && !this.details()) && !(c.id === 'size' && !this.mayShowDetails()),
+      (c) => !(c.id === 'role' && this.anonymous()) && !(c.id === 'owners' && !this.details()),
     ),
   );
   private readonly allColumns: readonly TableColumn[] = [
@@ -256,7 +250,7 @@ export class ProjectsHome {
       id: 'size',
       label: $localize`:@@projects.col.size:Size`,
       numeric: true,
-      help: $localize`:@@projects.help.size:The gross size of the artifacts in the project's repositories: every file in full, also where the store keeps one copy for several.`,
+      help: $localize`:@@projects.help.size:The gross size of the artifacts in the project's repositories you can read: every file in full, also where the store keeps one copy for several.`,
     },
   ];
 

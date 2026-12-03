@@ -2468,8 +2468,8 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
   ([api-and-ui.md](api-and-ui.md) [Q-API-363](api-and-ui.md#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)).
   `storedFiles` and `storedBytes` *(example values above)* are what the repository holds, for a remote its cache: its untrashed files
   and their logical bytes, the folded counter of [storage.md](storage.md) R-STOR-003 plus the deltas the fold has not taken yet, read
-  for every repository of the project in one statement; the list's column **Status** says from them that a switched-off remote still
-  takes storage (api-and-ui.md R-UI-187).
+  for every repository of the project in one statement; the list's column **Size** shows `storedBytes`, and its column **Status**
+  says from both that a switched-off remote still takes storage (api-and-ui.md R-UI-187).
 - **The member picker's read** ([api-and-ui.md](api-and-ui.md) [Q-API-364](api-and-ui.md#q-api-364--a-writer-of-a-virtual-repository-reads-the-state-and-the-level-of-a-formats-well-known-repositories-through-an-operation-of-its-own)):
   `listFormatUpstreamRepositories`, `GET /api/v1/formats/{format}/upstream-repositories`, answers whoever holds
   `repositories:write-config` and the Owner of any project `{"items": [{"key", "name", "displayName", "state", "visibility"}]}`: the

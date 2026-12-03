@@ -3670,7 +3670,9 @@ export const screens: readonly Screen[] = [
 
   // The start and the project's content (Q-UI-129): the plain user's main path.
   { id: 'home', path: '/ui/', kinds: all },
-  { id: 'projects', path: '/ui/projects', kinds: all, widths: [1100] },
+  // The column Size for every reader, the caller's share (R-UI-041, Q-STOR-545); the plain user's in German too, the administrator's is
+  // projects-details'.
+  { id: 'projects', path: '/ui/projects', kinds: all, widths: [1100], de: ['plain'] },
   // The column Size for the holder of projects:read, and Owners on demand (R-UI-041, Q-UI-1041); in German too (the owner, 2026-12-03).
   { id: 'projects-details', path: '/ui/projects', kinds: auditors, walk: projectDetails, widths: [1100, 1280], de: ['admin'] },
   // The repositories of every project under Your work (R-UI-020, Q-UI-1040, Q-UI-1042): as each kind of user sees them, with the

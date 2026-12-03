@@ -120,9 +120,9 @@ the project's policies go with it.
 
 ## The Projects list
 
-**Projects** under **Your work** lists your projects first, with your role, then the others your level admits. Holders of
-`projects:read` see every project with its **Size**, and **Show Owners**, which adds **Owners**. The admin area has no list of
-projects.
+**Projects** under **Your work** lists your projects first, with your role, then the others your level admits, each with its
+**Size** over the repositories you can read. Holders of `projects:read` see every project, and **Show Owners**, which adds
+**Owners**. The admin area has no list of projects.
 
 The project's side bar holds **Repositories**, **Packages**, **Vulnerabilities**, **Access** (**Members**, **Permission policies**,
 **Service accounts**, **Usage**, **CI identity**) and **Settings**, each as your role allows; a Reader sees neither **Members** nor

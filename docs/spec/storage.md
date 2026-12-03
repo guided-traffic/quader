@@ -3247,8 +3247,7 @@ figure of the installation.
   | Holder of `projects:read` (the admin view) | Every repository of the project, those being deleted included |
   | Any other caller (a member, a signed-in user, an anonymous visitor of a `public` project) | The repositories its list of the project's repositories shows (R-REPO-012) |
 
-  The project's settings page shows it as **Size**, and the project list as the column **Size** for a holder of
-  `projects:read` (R-UI-041).
+  The project's settings page shows it as **Size**, and the project list as the column **Size** to every reader (R-UI-041).
 - **Gross, everywhere** (the owner, 2026-12-03: "Immer Brutto, also ohne die Deduplizierung im Backend hinzuzunehmen"). The same
   counter is each repository's `logicalBytes` in the repository list ([repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-012, the column **Size** of R-UI-020), and its sum over the installation is the dashboard's `artifacts.bytes`

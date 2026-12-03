@@ -6588,12 +6588,14 @@ the model gives the screens:
 - Start page: the project (its mark, its display name and its key under it, R-UI-102), description, the visibility, the caller's
   role (for a member), the number of repositories (those the caller reads, [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)) and of members; the head's search by key or name and **Your projects** (R-UI-100).
   It is the one list of projects: the admin area has none (the owner's T-25,
-  [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). A holder of
-  `projects:read` sees the column **Size** at the row's end, always (the owner, 2026-12-03: "Die größe aller Artefakte zusammen für ein
-  projekt fehlt"): the gross size of the project's repositories (`logicalBytes`, [R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project)),
-  in binary units with the exact bytes as its title, read again every minute while the list is seen (R-UI-213). The head holds the
-  check box **Show Owners**, which adds the column **Owners** (by name, the dash for none); the choice is kept for the viewer as an
-  opened Details section is (Q-UI-967). A plain user's list stays as it is
+  [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). Every reader, an
+  anonymous visitor included, sees the column **Size** at the row's end, always (the owner, 2026-12-03: "Die größe aller Artefakte
+  zusammen für ein projekt fehlt"): the gross size of the project's repositories the caller reads (`logicalBytes`,
+  [R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project), counted by the API per caller,
+  [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)), in binary units with the exact
+  bytes as its title, read again every minute while the list is seen (R-UI-213); its help "The gross size of the artifacts in the
+  project's repositories you can read: …". A holder of `projects:read` gets the check box **Show Owners** in the head, which adds the
+  column **Owners** (by name, the dash for none); the choice is kept for the viewer as an opened Details section is (Q-UI-967)
   ([Q-UI-1041](#q-ui-1041--the-owners-and-the-storage-are-columns-on-demand-of-the-start-page-for-the-holder-of-projectsread)).
 - Create dialog (administrators, `projects:write`), opened by **New project** on the start page: key
   (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$`, immutable), display name, description, the visibility level (R-UI-054), and the first Owner;
@@ -9728,7 +9730,12 @@ action that switches all on and one that sets the visibility of all
      repositories, in every project, that list the registry as a member." The header is as short as the one to three digits under
      it (the owner, 2026-12-03: ""Aufgenommen von" ist zu lang. Das macht die Spalte zu fett für ein Sting mit am Ende wahrscheinlich
      1-2 Zeichen").
-  6. One action, **Details** (R-UI-163), which opens R-UI-188.
+  6. **Size**: the gross size the registry's cache holds (`storedBytes`, [storage.md](storage.md) R-STOR-049), in binary units with
+     the exact bytes as its title (`num`), the form of every list of repositories (R-UI-020); `0 B` for an empty cache, on or off. Its
+     help "The gross size of what the registry's cache holds: every file in full, also where the store keeps one copy for several."
+     The figure of the symbol `inventory_2`'s sentence on the same row, so the two never differ (the development agent, after the
+     owner's sizes of 2026-12-03: a pattern decided at one list goes to every list showing the same thing).
+  7. One action, **Details** (R-UI-163), which opens R-UI-188.
   The list is live (R-UI-213): it reads `listUpstreamRepositories` again every 30 s (`LIVE_SLOW_MS`) while seen and no write of its
   own is open, so a switch, a membership or a cache another administrator or a client changes shows without a reload.
   A note under the name, muted, where it applies: "Address differs from Quader's"; "The account was removed when Quader's address moved
@@ -9775,6 +9782,8 @@ column **Status**):
   names and "and 2 more"), `inventory_2` only for one that is off and holds a cache (with its files and size), nothing for one that is
   off, unlisted and empty; each sentence shows on hover and focus. A registry switched off elsewhere shows its hint after the next live
   read, without a reload.
+- **Size** shows `storedBytes` of each row, on or off, `0 B` for an empty cache, the exact bytes as its title, and the same size as the
+  row's `inventory_2` sentence.
 
 ### R-UI-188 · A well-known repository's page in the admin area
 Priority: **MVP** · Covers: quader-only
@@ -29138,7 +29147,9 @@ Status: **Decided by the development agent** — selected from the options below
 facts are shown on the main list to a holder of `projects:read` as columns on demand, and a plain user's list stays as it is, is the
 owner's (Q-UI-1040); how they are asked for is this decision. **Superseded in part by the owner's rule of 2026-12-03 in
 [R-UI-041](#r-ui-041--projects)**: the size is missing where it waits for a click, so the column **Size** stands without one, and the
-check box is **Show Owners**.
+check box is **Show Owners**. Since the API counts a project's size per caller
+([Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)), **Size** is every reader's column,
+and only the Owners stay the administrator's.
 
 Context: the admin area's list of projects showed the Owners, the members, the repositories and the logical size the project is
 charged ([R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project)). The start page shows the members and the repositories

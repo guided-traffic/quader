@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { Component, LOCALE_ID, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
@@ -33,6 +34,7 @@ import {
   switchLabel,
 } from './upstream-words';
 import { Busy } from '../../shared/ui/busy';
+import { formatSize } from '../packages/format-size';
 
 /** One group of the list: a format and its well-known repositories, in catalog order. */
 interface FormatGroup {
@@ -49,8 +51,8 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
 /**
  * **Upstream registries** of the admin area (R-UI-187, Q-UI-830, the owner's page of 2026-11-20): every well-known repository of
  * the built-in project `upstream` in one list grouped by format in catalog order (`listUpstreamRepositories`), each row with its
- * switch, its level, its status as symbols (the owner, 2026-12-03) and the number of virtual repositories that list it, the registry's
- * name taking the room the others leave at the end of the row, and the system repositories under **System repositories**
+ * switch, its level, its status as symbols (the owner, 2026-12-03), the number of virtual repositories that list it and the gross size its
+ * cache holds (`storedBytes`, R-STOR-049), the registry's name taking the room the others leave at the end of the row, and the system repositories under **System repositories**
  * (Q-UI-834, named as on the project's page by Q-UI-900). **Switch all on** and **Set visibility of all** are the header's actions; a switch and a level are saved at once,
  * with the questions of `UpstreamActions`. A reader (`repositories:read-config` without `repositories:write-config`) sees the
  * words, no control. The search filters by display name and key in the browser: the list is the catalog's and not paged. The list is
@@ -201,6 +203,9 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
                 <quader-no-value />
               }
             </td>
+            <!-- The gross size of what the registry's cache holds, the figure and the form of every list of repositories (R-UI-020,
+                 R-STOR-049; the owner, 2026-12-03): the exact bytes its title. -->
+            <td class="num" [attr.title]="exactBytes(r.storedBytes)">{{ size(r.storedBytes) }}</td>
             <td class="actions">
               <a class="btn btn-tertiary" [routerLink]="[r.key]"
                 ><ng-container i18n="@@wellknown.details">Details</ng-container
@@ -301,6 +306,12 @@ export class UpstreamRegistries {
   protected readonly inUse = inUseBadge;
   protected readonly clientsLabel = clientsSwitchLabel();
   protected readonly clientsWord = clientsWord;
+  protected readonly size = formatSize;
+  private readonly locale = inject(LOCALE_ID);
+  /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
+  protected exactBytes(bytes: number): string {
+    return `${formatNumber(bytes, this.locale, '1.0-0')} B`;
+  }
 
   protected readonly canWrite = computed(() => this.session.has('repositories:write-config'));
   protected readonly items = signal<readonly UpstreamRepository[] | null>(null);
@@ -344,7 +355,7 @@ export class UpstreamRegistries {
 
   /**
    * The registry names it and says what it is (its least width holds "Ubuntu security updates" beside its address) and takes the room
-   * the others leave; the state, the level, the status and the count stand at the row's end, never break and are as wide as their
+   * the others leave; the state, the level, the status, the count and the size stand at the row's end, never break and are as wide as their
    * values (the owner, 2026-12-03: "Dann lieber die Spalten alle außer Registry rechts ausgerichtet und Registry bekommt den
    * Rest-Platz."); Details is the row's one action (R-UI-163).
    */
@@ -360,6 +371,12 @@ export class UpstreamRegistries {
       label: $localize`:@@wellknown.col.virtual:Virtual`,
       numeric: true,
       help: $localize`:@@wellknown.help.listed:The number of virtual repositories, in every project, that list the registry as a member.`,
+    },
+    {
+      id: 'size',
+      label: $localize`:@@wellknown.col.size:Size`,
+      numeric: true,
+      help: $localize`:@@wellknown.help.size:The gross size of what the registry's cache holds: every file in full, also where the store keeps one copy for several.`,
     },
     { id: 'actions', label: $localize`:@@projects.col.actions:Actions`, hideLabel: true },
   ]);

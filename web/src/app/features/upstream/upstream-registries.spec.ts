@@ -249,8 +249,8 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
   it('R-UI-187 every column but Registry stands at the end, the switch alone says the state and no pill widens its column', async () => {
     const { root } = await render({ setup: statusCases });
     const heads = [...root.querySelectorAll<HTMLElement>('quader-data-table.registries thead th')];
-    expect(heads.map((th) => text(th).replace(/info$/, ''))).toEqual(['Registry', 'On', 'Visibility', 'Status', 'Virtual', 'Actions']);
-    expect(heads.map((th) => th.classList.contains('end') || th.classList.contains('num'))).toEqual([false, true, true, true, true, false]);
+    expect(heads.map((th) => text(th).replace(/info$/, ''))).toEqual(['Registry', 'On', 'Visibility', 'Status', 'Virtual', 'Size', 'Actions']);
+    expect(heads.map((th) => th.classList.contains('end') || th.classList.contains('num'))).toEqual([false, true, true, true, true, true, false]);
     for (const name of ['Quay', 'npm public registry', 'nuget.org']) {
       expect(row(root, name).querySelector('td.state-cell .badge')).toBeNull();
       // The cell holds the switch alone, as the cell of a registry never switched on does.
@@ -306,6 +306,23 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
     expect(described).toEqual([
       'Symbols that explain themselves on hover: the Bastions that distribute the registry; virtual repositories that get nothing from it while it is off; cached artifacts it still holds while it is off.',
     ]);
+  });
+
+  it('R-UI-187 R-STOR-049 the column Size shows the gross size each registry\'s cache holds, on or off, the exact bytes its title', async () => {
+    const { root } = await render({ setup: statusCases });
+    const heads = [...root.querySelectorAll<HTMLElement>('quader-data-table.registries thead th')].map((th) => text(th).replace(/info$/, ''));
+    const sizeOf = (name: string): HTMLElement => row(root, name).querySelectorAll<HTMLElement>('th, td')[heads.indexOf('Size')]!;
+    // On with a cache, off with a cache, off and empty: the figure of storedBytes in the form of every list of repositories.
+    expect(text(sizeOf('Docker Hub'))).toBe('8.6 MiB');
+    expect(sizeOf('Docker Hub').getAttribute('title')).toBe('9,000,000 B');
+    expect(text(sizeOf('nuget.org'))).toBe('1.5 GiB');
+    expect(sizeOf('nuget.org').classList.contains('num')).toBe(true);
+    expect(text(sizeOf('Quay'))).toBe('0 B');
+    // The size of the symbol's sentence and of the column are one figure.
+    expect(symbols(root, 'nuget.org')[0]).toContain('of 1.5 GiB');
+    const help = [...root.querySelectorAll<HTMLElement>('.help-sign')].find((b) => b.getAttribute('aria-label') === 'About the column Size')!;
+    const described = (help.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
+    expect(described).toEqual(["The gross size of what the registry's cache holds: every file in full, also where the store keeps one copy for several."]);
   });
 
   it('R-UI-213 the list reads again by itself: a registry another administrator switched off shows its hint without a reload', async () => {

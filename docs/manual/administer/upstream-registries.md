@@ -42,6 +42,8 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
   the same way, once for all of them.
 - A switched-off registry answers `404 repository_disabled`; its switch says it is off.
 
+**Size** is the gross size of the registry's cache, every file counted in full, also while it is off.
+
 **Status** shows a symbol where something needs a look; hover or focus it for its sentence:
 
 | Symbol | Means |

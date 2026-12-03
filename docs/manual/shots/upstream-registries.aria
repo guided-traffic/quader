@@ -7,7 +7,7 @@
 - table "Upstream registries":
   - caption: Upstream registries
   - rowgroup:
-    - row "Registry On Visibility Status About the column Status Virtual About the column Virtual Actions":
+    - row "Registry On Visibility Status About the column Status Virtual About the column Virtual Size About the column Size Actions":
       - columnheader "Registry"
       - columnheader "On"
       - columnheader "Visibility"
@@ -17,11 +17,14 @@
       - columnheader "Virtual About the column Virtual":
         - text: Virtual
         - button "About the column Virtual"
+      - columnheader "Size About the column Size":
+        - text: Size
+        - button "About the column Size"
       - columnheader "Actions"
   - rowgroup:
     - row "Ansible Galaxy":
       - rowheader "Ansible Galaxy"
-    - row "Ansible Galaxy upstream/galaxy Switch on Ansible Galaxy Visibility Internal Internal Details Ansible Galaxy":
+    - row "Ansible Galaxy upstream/galaxy Switch on Ansible Galaxy Visibility Internal Internal Size 0 B Details Ansible Galaxy":
       - rowheader "Ansible Galaxy upstream/galaxy":
         - link "Ansible Galaxy":
           - /url: /ui/admin/upstream/galaxy
@@ -35,12 +38,13 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details Ansible Galaxy":
         - link "Details Ansible Galaxy":
           - /url: /ui/admin/upstream/galaxy
     - row "Debian (APT)":
       - rowheader "Debian (APT)"
-    - row "Debian upstream/debian Switch on Debian Visibility Internal Internal Details Debian":
+    - row "Debian upstream/debian Switch on Debian Visibility Internal Internal Size 0 B Details Debian":
       - rowheader "Debian upstream/debian":
         - link "Debian":
           - /url: /ui/admin/upstream/debian
@@ -54,10 +58,11 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details Debian":
         - link "Details Debian":
           - /url: /ui/admin/upstream/debian
-    - row "Debian security updates upstream/debian-security Switch on Debian security updates Visibility Internal Internal Details Debian security updates":
+    - row "Debian security updates upstream/debian-security Switch on Debian security updates Visibility Internal Internal Size 0 B Details Debian security updates":
       - rowheader "Debian security updates upstream/debian-security":
         - link "Debian security updates":
           - /url: /ui/admin/upstream/debian-security
@@ -71,10 +76,11 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details Debian security updates":
         - link "Details Debian security updates":
           - /url: /ui/admin/upstream/debian-security
-    - row "Ubuntu upstream/ubuntu Switch on Ubuntu Visibility Internal Internal Status Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com) Details Ubuntu":
+    - row "Ubuntu upstream/ubuntu Switch on Ubuntu Visibility Internal Internal Status Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com) Size 0 B Details Ubuntu":
       - rowheader "Ubuntu upstream/ubuntu":
         - link "Ubuntu":
           - /url: /ui/admin/upstream/ubuntu
@@ -91,10 +97,11 @@
       - cell "Status Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)":
         - text: Status
         - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
+      - cell "Size 0 B"
       - cell "Details Ubuntu":
         - link "Details Ubuntu":
           - /url: /ui/admin/upstream/ubuntu
-    - row "Ubuntu security updates upstream/ubuntu-security Switch on Ubuntu security updates Visibility Internal Internal Details Ubuntu security updates":
+    - row "Ubuntu security updates upstream/ubuntu-security Switch on Ubuntu security updates Visibility Internal Internal Size 0 B Details Ubuntu security updates":
       - rowheader "Ubuntu security updates upstream/ubuntu-security":
         - link "Ubuntu security updates":
           - /url: /ui/admin/upstream/ubuntu-security
@@ -108,10 +115,11 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details Ubuntu security updates":
         - link "Details Ubuntu security updates":
           - /url: /ui/admin/upstream/ubuntu-security
-    - row "Ubuntu ports upstream/ubuntu-ports Switch on Ubuntu ports Visibility Internal Internal Details Ubuntu ports":
+    - row "Ubuntu ports upstream/ubuntu-ports Switch on Ubuntu ports Visibility Internal Internal Size 0 B Details Ubuntu ports":
       - rowheader "Ubuntu ports upstream/ubuntu-ports":
         - link "Ubuntu ports":
           - /url: /ui/admin/upstream/ubuntu-ports
@@ -125,12 +133,13 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details Ubuntu ports":
         - link "Details Ubuntu ports":
           - /url: /ui/admin/upstream/ubuntu-ports
     - row "npm":
       - rowheader "npm"
-    - row "npm public registry upstream/npmjs Switch on npm public registry Visibility Internal Internal Details npm public registry":
+    - row "npm public registry upstream/npmjs Switch on npm public registry Visibility Internal Internal Size 0 B Details npm public registry":
       - rowheader "npm public registry upstream/npmjs":
         - link "npm public registry":
           - /url: /ui/admin/upstream/npmjs
@@ -144,12 +153,13 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details npm public registry":
         - link "Details npm public registry":
           - /url: /ui/admin/upstream/npmjs
     - row "NuGet":
       - rowheader "NuGet"
-    - row "nuget.org upstream/nuget-org Switch on nuget.org Visibility Internal Internal Details nuget.org":
+    - row "nuget.org upstream/nuget-org Switch on nuget.org Visibility Internal Internal Size 0 B Details nuget.org":
       - rowheader "nuget.org upstream/nuget-org":
         - link "nuget.org":
           - /url: /ui/admin/upstream/nuget-org
@@ -163,12 +173,13 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details nuget.org":
         - link "Details nuget.org":
           - /url: /ui/admin/upstream/nuget-org
     - row "OCI (Docker)":
       - rowheader "OCI (Docker)"
-    - 'row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on. Virtual 1 Details Docker Hub"':
+    - 'row "Docker Hub upstream/docker-hub Switch on Docker Hub Visibility Internal Internal Status Off: the virtual repository platform/containers lists it and gets nothing from it until it is on. Virtual 1 Size 0 B Details Docker Hub"':
       - rowheader "Docker Hub upstream/docker-hub":
         - link "Docker Hub":
           - /url: /ui/admin/upstream/docker-hub
@@ -186,10 +197,11 @@
         - text: Status
         - 'img "Off: the virtual repository platform/containers lists it and gets nothing from it until it is on."': link_off
       - cell "Virtual 1"
+      - cell "Size 0 B"
       - cell "Details Docker Hub":
         - link "Details Docker Hub":
           - /url: /ui/admin/upstream/docker-hub
-    - row "Quay upstream/quay Switch on Quay Visibility Internal Internal Details Quay":
+    - row "Quay upstream/quay Switch on Quay Visibility Internal Internal Size 0 B Details Quay":
       - rowheader "Quay upstream/quay":
         - link "Quay":
           - /url: /ui/admin/upstream/quay
@@ -203,10 +215,11 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details Quay":
         - link "Details Quay":
           - /url: /ui/admin/upstream/quay
-    - row "GitHub (ghcr.io) upstream/ghcr Switch on GitHub (ghcr.io) Visibility Internal Internal Details GitHub (ghcr.io)":
+    - row "GitHub (ghcr.io) upstream/ghcr Switch on GitHub (ghcr.io) Visibility Internal Internal Size 0 B Details GitHub (ghcr.io)":
       - rowheader "GitHub (ghcr.io) upstream/ghcr":
         - link "GitHub (ghcr.io)":
           - /url: /ui/admin/upstream/ghcr
@@ -220,10 +233,11 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details GitHub (ghcr.io)":
         - link "Details GitHub (ghcr.io)":
           - /url: /ui/admin/upstream/ghcr
-    - row "GitLab upstream/gitlab Switch on GitLab Visibility Internal Internal Details GitLab":
+    - row "GitLab upstream/gitlab Switch on GitLab Visibility Internal Internal Size 0 B Details GitLab":
       - rowheader "GitLab upstream/gitlab":
         - link "GitLab":
           - /url: /ui/admin/upstream/gitlab
@@ -237,6 +251,7 @@
           - option "Private"
           - option "Internal" [selected]
           - option "Public"
+      - cell "Size 0 B"
       - cell "Details GitLab":
         - link "Details GitLab":
           - /url: /ui/admin/upstream/gitlab

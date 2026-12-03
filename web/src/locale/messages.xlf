@@ -339,7 +339,7 @@
     <unit id="wellknown.heading">
       <notes>
         <note category="location">src/app/app.routes.ts:127</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:287</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:292</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
       <segment>
@@ -18012,7 +18012,7 @@
     <unit id="projects.col.project">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:101</note>
-        <note category="location">src/app/features/projects/projects-home.ts:242</note>
+        <note category="location">src/app/features/projects/projects-home.ts:236</note>
         <note category="location">src/app/features/search/search-results.ts:377</note>
         <note category="location">src/app/features/search/search-results.ts:398</note>
         <note category="location">src/app/features/search/search-results.ts:419</note>
@@ -21552,7 +21552,7 @@
     </unit>
     <unit id="projects-home.heading">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:144</note>
+        <note category="location">src/app/features/projects/projects-home.ts:142</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -21560,7 +21560,7 @@
     </unit>
     <unit id="projects-home.hint-anonymous">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:151</note>
+        <note category="location">src/app/features/projects/projects-home.ts:149</note>
       </notes>
       <segment>
         <source>The projects with public content. Sign in to see your own.</source>
@@ -21568,7 +21568,7 @@
     </unit>
     <unit id="projects-home.hint">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:153</note>
+        <note category="location">src/app/features/projects/projects-home.ts:151</note>
       </notes>
       <segment>
         <source>Find a project and explore the repositories and packages it holds.</source>
@@ -21576,7 +21576,7 @@
     </unit>
     <unit id="projects.search">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:186</note>
+        <note category="location">src/app/features/projects/projects-home.ts:181</note>
       </notes>
       <segment>
         <source>Filter projects</source>
@@ -21584,7 +21584,7 @@
     </unit>
     <unit id="projects-home.empty-filtered">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:219</note>
+        <note category="location">src/app/features/projects/projects-home.ts:214</note>
       </notes>
       <segment>
         <source>No project matches.</source>
@@ -21592,7 +21592,7 @@
     </unit>
     <unit id="projects-home.empty-anonymous">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:221</note>
+        <note category="location">src/app/features/projects/projects-home.ts:216</note>
       </notes>
       <segment>
         <source>No project is public. Sign in to see your projects.</source>
@@ -21600,7 +21600,7 @@
     </unit>
     <unit id="projects-home.empty">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:222</note>
+        <note category="location">src/app/features/projects/projects-home.ts:217</note>
       </notes>
       <segment>
         <source>You are not a member of a project yet. An Owner of a project adds you with a role.</source>
@@ -21608,7 +21608,7 @@
     </unit>
     <unit id="projects-home.caption-public">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:227</note>
+        <note category="location">src/app/features/projects/projects-home.ts:222</note>
       </notes>
       <segment>
         <source>Public projects</source>
@@ -21616,7 +21616,7 @@
     </unit>
     <unit id="projects-home.caption">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:228</note>
+        <note category="location">src/app/features/projects/projects-home.ts:223</note>
       </notes>
       <segment>
         <source>Your projects</source>
@@ -21624,7 +21624,7 @@
     </unit>
     <unit id="projects-home.col.description">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:244</note>
+        <note category="location">src/app/features/projects/projects-home.ts:238</note>
         <note category="location">src/app/features/search/search-results.ts:425</note>
       </notes>
       <segment>
@@ -21633,11 +21633,11 @@
     </unit>
     <unit id="projects.col.visibility">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:245</note>
+        <note category="location">src/app/features/projects/projects-home.ts:239</note>
         <note category="location">src/app/features/repositories/repository-class.ts:11</note>
         <note category="location">src/app/features/search/search-results.ts:426</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:355</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:375</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:366</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:392</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -21645,7 +21645,7 @@
     </unit>
     <unit id="projects.col.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:248</note>
+        <note category="location">src/app/features/projects/projects-home.ts:242</note>
         <note category="location">src/app/features/search/search-results.ts:429</note>
       </notes>
       <segment>
@@ -21654,7 +21654,7 @@
     </unit>
     <unit id="projects.help.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:249</note>
+        <note category="location">src/app/features/projects/projects-home.ts:243</note>
         <note category="location">src/app/features/search/search-results.ts:430</note>
       </notes>
       <segment>
@@ -21663,7 +21663,7 @@
     </unit>
     <unit id="projects.col.owners">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:252</note>
+        <note category="location">src/app/features/projects/projects-home.ts:246</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -21671,7 +21671,7 @@
     </unit>
     <unit id="projects.col.repositories">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:253</note>
+        <note category="location">src/app/features/projects/projects-home.ts:247</note>
         <note category="location">src/app/features/search/search-results.ts:433</note>
       </notes>
       <segment>
@@ -21680,7 +21680,7 @@
     </unit>
     <unit id="projects.col.members">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:254</note>
+        <note category="location">src/app/features/projects/projects-home.ts:248</note>
         <note category="location">src/app/features/search/search-results.ts:434</note>
       </notes>
       <segment>
@@ -21689,7 +21689,7 @@
     </unit>
     <unit id="projects.col.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:257</note>
+        <note category="location">src/app/features/projects/projects-home.ts:251</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -21697,10 +21697,10 @@
     </unit>
     <unit id="projects.help.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:259</note>
+        <note category="location">src/app/features/projects/projects-home.ts:253</note>
       </notes>
       <segment>
-        <source>The gross size of the artifacts in the project&apos;s repositories: every file in full, also where the store keeps one copy for several.</source>
+        <source>The gross size of the artifacts in the project&apos;s repositories you can read: every file in full, also where the store keeps one copy for several.</source>
       </segment>
     </unit>
     <unit id="ansible.imports.state.completed">
@@ -29190,7 +29190,7 @@
     <unit id="repo.system.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.ts:328</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:293</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:298</note>
       </notes>
       <segment>
         <source>System repositories</source>
@@ -47593,7 +47593,7 @@
     <unit id="wellknown.col.registry">
       <notes>
         <note category="location">src/app/features/upstream/registry-presets.ts:212</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:352</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:363</note>
       </notes>
       <segment>
         <source>Registry</source>
@@ -47602,8 +47602,8 @@
     <unit id="projects.col.actions">
       <notes>
         <note category="location">src/app/features/upstream/registry-presets.ts:214</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:364</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:376</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:381</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:393</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -47846,7 +47846,7 @@
     </unit>
     <unit id="wellknown.set-all">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:81,83</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:83,85</note>
       </notes>
       <segment>
         <source> Set visibility of all </source>
@@ -47854,7 +47854,7 @@
     </unit>
     <unit id="wellknown.all-on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:94,96</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:96,98</note>
       </notes>
       <segment>
         <source> Switch all on </source>
@@ -47862,7 +47862,7 @@
     </unit>
     <unit id="wellknown.all-on.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:99,102</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:101,104</note>
       </notes>
       <segment>
         <source>Every registry is on.</source>
@@ -47870,7 +47870,7 @@
     </unit>
     <unit id="registries.loading">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:114,115</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:116,117</note>
       </notes>
       <segment>
         <source>Loading the registries.</source>
@@ -47878,8 +47878,8 @@
     </unit>
     <unit id="wellknown.details">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:206,207</note>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:266,267</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:211,212</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:271,272</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -47887,7 +47887,7 @@
     </unit>
     <unit id="wellknown.system.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:221,222</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:226,227</note>
       </notes>
       <segment>
         <source>Repositories Quader reads for its own work, which decides their state.</source>
@@ -47895,7 +47895,7 @@
     </unit>
     <unit id="wellknown.clients.clamav">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:255,257</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:260,262</note>
       </notes>
       <segment>
         <source>Serves the definitions to your ClamAV installations.</source>
@@ -47903,7 +47903,7 @@
     </unit>
     <unit id="wellknown.clients.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:257,259</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:262,264</note>
       </notes>
       <segment>
         <source>Not offered: Quader alone reads it.</source>
@@ -47911,7 +47911,7 @@
     </unit>
     <unit id="wellknown.description">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:288</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:293</note>
       </notes>
       <segment>
         <source>The public registries this installation offers to every project. Each is off until you switch it on.</source>
@@ -47919,7 +47919,7 @@
     </unit>
     <unit id="wellknown.search">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:289</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:294</note>
       </notes>
       <segment>
         <source>Filter registries</source>
@@ -47927,7 +47927,7 @@
     </unit>
     <unit id="wellknown.empty">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:290</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:295</note>
       </notes>
       <segment>
         <source>Quader offers no registry yet.</source>
@@ -47935,7 +47935,7 @@
     </unit>
     <unit id="wellknown.empty-filtered">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:291</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:296</note>
       </notes>
       <segment>
         <source>No registry matches.</source>
@@ -47943,7 +47943,7 @@
     </unit>
     <unit id="wellknown.col.on">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:354</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:365</note>
       </notes>
       <segment>
         <source>On</source>
@@ -47951,7 +47951,7 @@
     </unit>
     <unit id="wellknown.col.status">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:356</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:367</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -47959,7 +47959,7 @@
     </unit>
     <unit id="wellknown.col.virtual">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:360</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:371</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:521,522</note>
       </notes>
       <segment>
@@ -47968,15 +47968,31 @@
     </unit>
     <unit id="wellknown.help.listed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:362</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:373</note>
       </notes>
       <segment>
         <source>The number of virtual repositories, in every project, that list the registry as a member.</source>
       </segment>
     </unit>
+    <unit id="wellknown.col.size">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:377</note>
+      </notes>
+      <segment>
+        <source>Size</source>
+      </segment>
+    </unit>
+    <unit id="wellknown.help.size">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:379</note>
+      </notes>
+      <segment>
+        <source>The gross size of what the registry&apos;s cache holds: every file in full, also where the store keeps one copy for several.</source>
+      </segment>
+    </unit>
     <unit id="wellknown.col.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:367</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:384</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -47984,7 +48000,7 @@
     </unit>
     <unit id="wellknown.col.use">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:368</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:385</note>
       </notes>
       <segment>
         <source>Use</source>
@@ -47992,7 +48008,7 @@
     </unit>
     <unit id="wellknown.col.clients">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:371</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:388</note>
       </notes>
       <segment>
         <source>Clients</source>
@@ -48000,7 +48016,7 @@
     </unit>
     <unit id="wellknown.help.clients">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:373</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:390</note>
       </notes>
       <segment>
         <source>Whether the repository answers clients.</source>
@@ -48008,7 +48024,7 @@
     </unit>
     <unit id="wellknown.level.label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registries.ts:423</note>
+        <note category="location">src/app/features/upstream/upstream-registries.ts:440</note>
       </notes>
       <segment>
         <source>Visibility of <ph id="0" equiv="name" disp="r.displayName"/></source>

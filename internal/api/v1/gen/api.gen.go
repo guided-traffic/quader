@@ -21768,8 +21768,8 @@ type UpstreamReadmeState string
 // level of both parts. `listedBy` is the number of virtual
 // repositories whose member lists or pin rules name the repository and `listedByProjects` the number of their projects;
 // `listedByNames` names them, the first three on the answer of `listUpstreamRepositories` (Q-API-363). `storedFiles` and
-// `storedBytes` are what the repository holds, a remote's cache: the list's status column says that a switched-off remote still
-// takes storage (R-UI-187). `bastions` are the Bastions that
+// `storedBytes` are what the repository holds, a remote's cache: the list's column Size shows `storedBytes`, and its status column
+// says from both that a switched-off remote still takes storage (R-UI-187). `bastions` are the Bastions that
 // distribute the repository, as the repository document's member (R-BAS-134), read here so that the page and the list show the
 // distribution mark beside the level (R-UI-271); an administrator chooses them in the repository's settings. `warnings` are those
 // of the write that answered.
