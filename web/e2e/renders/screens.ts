@@ -98,7 +98,7 @@ import { auditRows } from './audit-rows';
 import { downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
-import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, manyFilesDeb } from './debdocs';
+import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
@@ -3862,6 +3862,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-nuget-plain-details', path: `${ver(O, factsNugetPlain, factsNugetPlain.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-oci-details', path: `${ver(P, factsImage, factsImage.tags[0])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-deb-details', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: ['plain'], de: true, expected: debRelationLookups },
+  // A relation links only where a repository of the version holds the package (R-UI-221): a mixed group and a name held elsewhere.
+  { id: 'package-version-deb-relations', path: `${ver(O, forwarderDeb, forwarderDeb.version)}?tab=details`, kinds: ['plain'], de: true, expected: debRelationLookups },
   { id: 'package-version-ansible-details', path: `${ver(O, factsCollection, factsCollection.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-npm-cached-details', path: `${ver(P, cachedNpm, cachedNpm.version)}?tab=details`, kinds: ['plain'] },
   // "Used by" (R-API-086, used-by.ts): a version used by two packages, one used by eighty (the bound and how many more), one used by none

@@ -158,3 +158,48 @@ func TestR_BAS_131_TheReaderHidesTheRepositoryIndexes(t *testing.T) {
 		t.Errorf("off again, the repository's index = %q %v", body, ok)
 	}
 }
+
+// TestR_UI_221_TheSearchByNamesFindsADependencyOnlyWhereARepositoryOfTheVersionHoldsIt: the read of a version's page (R-UI-221) is a
+// search by names and by the repositories that hold the version. right-pad lies in npm-other, which a virtual npm-all lists through
+// its own index; left-pad and other in npm-local, other not asked. Each name is found only through a repository that holds it, a virtual repository through its
+// index, a name no package has nowhere; while the repositories are hidden only the repositories the summaries name count.
+func TestR_UI_221_TheSearchByNamesFindsADependencyOnlyWhereARepositoryOfTheVersionHoldsIt(t *testing.T) {
+	r := newRig(t)
+	r.main.SetPublic(public("acme/npm-local", "acme/npm-other", "acme/npm-all"))
+	r.publish(leftPad, rightPd, pkg{id: "pkg_C3", name: "other", repo: "acme/npm-local", versions: []string{"3.0.0"}})
+	summary := map[string]any{
+		"id": "pkg_B2", "format": "npm", "name": "right-pad", "key": "right-pad", "latestVersion": "2.0.0",
+		"versionCount": 2, "repositories": []string{"acme/npm-other"}, "updatedAt": "2026-11-02T00:00:00Z",
+	}
+	r.main.PutDocument("repositories/acme/npm-all/index/0", mustJSON(t, map[string]any{"items": []any{summary}}))
+	r.on(true, true)
+	r.tick()
+
+	names := []string{"left-pad", "right-pad", "nope"}
+	found := func(repos ...string) string {
+		t.Helper()
+		var out []string
+		for _, e := range r.search(catalogue.Query{Formats: []string{"npm"}, Names: names, Repositories: repos, Limit: 100}).Items {
+			out = append(out, e.Name)
+		}
+		return strings.Join(out, ",")
+	}
+	for _, c := range []struct {
+		repos []string
+		want  string
+	}{
+		{[]string{"acme/npm-local"}, "left-pad"},
+		{[]string{"acme/npm-all"}, "right-pad"},
+		{[]string{"acme/npm-local", "acme/npm-all"}, "left-pad,right-pad"},
+		{[]string{"acme/npm-local", "acme/npm-other"}, "left-pad,right-pad"},
+		{[]string{"acme/elsewhere"}, ""},
+	} {
+		if got := found(c.repos...); got != c.want {
+			t.Errorf("%v finds %q, want %q", c.repos, got, c.want)
+		}
+	}
+	r.cat.SetSwitches(iface.Switches{GUI: true, Docs: true, HideRepositories: true}, true)
+	if got := found("acme/npm-local", "acme/npm-all"); got != "left-pad" {
+		t.Errorf("hidden, a virtual repository's index still counts: %q", got)
+	}
+}

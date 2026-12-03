@@ -554,6 +554,7 @@ func TestR_API_029_TheListReadsItsPageFirstOnlyInTheOrderOfTheName(t *testing.T)
 		{"deprecated", Filter{Deprecated: true}, Order{Sort: "name"}, false},
 		{"signed", Filter{Signed: true}, Order{Sort: "name"}, false},
 		{"dependsOn", Filter{DependsOn: "lib"}, Order{Sort: "name"}, false},
+		{"names", Filter{Names: []string{"lib"}, HasNames: true}, Order{Sort: "name"}, false},
 		{"createdFrom", Filter{CreatedFrom: &now}, Order{Sort: "name"}, false},
 		{"createdTo", Filter{CreatedTo: &now}, Order{Sort: "name"}, false},
 	} {

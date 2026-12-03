@@ -24319,6 +24319,12 @@ type ListPackagesParams struct {
 	// `ansible`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/dependents` lists past its bound.
 	DependsOn *string `form:"dependsOn,omitempty" json:"dependsOn,omitempty"`
 
+	// Name Package names of the one `format` asked (R-API-029), each read by the format's name rule (NuGet's ID without case): only
+	// the packages of these names. A version's page asks with it, and with the repositories that hold the version, which of its
+	// dependencies those repositories hold (R-UI-221). A text that is no package name of the format stands for nothing. It
+	// needs exactly one `format` and names at most 100 packages; otherwise `400 malformed_request`.
+	Name *[]string `form:"name,omitempty" json:"name,omitempty"`
+
 	// Deprecated `true` keeps the packages whose latest visible version is deprecated (R-API-085): its own deprecation or its package's
 	// (an Ansible Galaxy collection). `false` is no filter.
 	Deprecated *bool `form:"deprecated,omitempty" json:"deprecated,omitempty"`
@@ -33818,6 +33824,19 @@ func (siw *ServerInterfaceWrapper) ListPackages(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dependsOn"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dependsOn", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
 		}
 		return
 	}

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
-import { FakePackagesApi, ansibleFixture, debFixture, ociFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, ociFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -802,6 +802,31 @@ describe('The page of a version (R-UI-111)', () => {
       expect([...details.querySelectorAll<HTMLAnchorElement>('quader-dependency-list a')].map((a) => text(a))).toEqual(['libc6']);
       // A field the server could not parse is its text.
       expect(text(details.querySelector('.dependency-text')!)).toBe('hello-old [amd64');
+      await expectAccessible(r.root);
+    });
+
+    it('R-UI-221 a relation links only to a package a repository of the version holds: APT finds no other one there', async () => {
+      const deb2 = (p: string, name: string, repositories: string[]) => ({ ...DEB_PACKAGE, id: `pkg_${p}`, name, repositories });
+      let fake!: FakePackagesApi;
+      const r = await deb({ tab: 'details' }, (f) => {
+        fake = f;
+        // libc6 and python3-minimal lie in deb-local, which holds the version; hello-doc only in a repository APT does not read here.
+        f.packages.push(deb2('libc6', 'libc6', ['web/deb-local']), deb2('py', 'python3-minimal', ['web/deb-local']));
+        f.packages.push(deb2('doc', 'hello-doc', ['web/deb-elsewhere']));
+      });
+      const list = r.root.querySelector('quader-dependency-list')!;
+      expect([...list.querySelectorAll<HTMLAnchorElement>('a')].map((a) => text(a))).toEqual(['libc6', 'python3-minimal']);
+      const lines = [...list.querySelectorAll('li')];
+      // The alternative with one of each: python3 is text, python3-minimal its link.
+      expect(lines[1]!.querySelector('a')?.getAttribute('href')).toContain('python3-minimal');
+      expect(text(lines[1]!)).toBe('python3:any or python3-minimal');
+      // hello-doc is held elsewhere, so it is text.
+      expect(lines[2]!.querySelector('a')).toBeNull();
+      // One read for every name, in the repositories that hold the version.
+      const reads = fake.listFilters.filter((f) => f.name !== undefined);
+      expect(reads).toEqual([
+        { format: ['deb'], repository: ['web/deb-local'], name: ['libc6', 'python3', 'python3-minimal', 'hello-doc', 'greeter'] },
+      ]);
       await expectAccessible(r.root);
     });
 

@@ -60,12 +60,13 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
    page's packages alone (the lead file or any file of a visible version by a join with `item_download_stats`; the document of an OCI version from the
    package's downloaded files, each counted once per visible version or tag that holds its bytes). Names are compared with collation `C`.
    In the order of the name without a filter that needs every package's versions (`walks`: no `q`, `keyword`, `deprecated`, `signed`,
-   `dependsOn`, `createdFrom`, `createdTo` or name prefix; H-1683) the statement first walks `packages_name_bytes` (00162) from the cursor in
+   `dependsOn`, `createdFrom`, `createdTo`, name prefix or `name`; H-1683) the statement first walks `packages_name_bytes` (00162) from the cursor in
    the direction of the sort (`walk`, one branch per direction): the names of at most `limit + 1` packages of the repositories the scope, the
    filters and the formats leave (`walk_repos`), each with a visible version by the rule of `vis`, checked per package row (an `EXISTS` with
    `OFFSET 0`). `vis` then holds the versions of those names alone (`= ANY(ARRAY(SELECT … FROM walk))`, an index condition; written as `IN`
    the planner walked the whole index and filtered it), a superset of the page that `page` cuts to it, so the counts and times are those of
-   the page's packages. The service plans the statement for its values while the walk is asked or one package is named (`exact_name`).
+   the page's packages. The service plans the statement for its values while the walk is asked or packages are named (`exact_name`,
+   `names` of the filter `name`).
    Every other sort and filter aggregates every visible version of the scope.
 5. For the packages of the page it reads the candidates of their latest version (`PackageViewLatest`, Q-API-429): per package row its highest visible release
    by the stored sort key, its highest pre-release when it has no visible release, and a remote OCI repository's highest tag that is no pre-release and its

@@ -93,6 +93,7 @@ export class BastionPackageReads extends PackageReads {
       project: filters.project,
       repository: filters.repository,
       deprecated: filters.deprecated ? true : undefined,
+      name: filters.name,
       sort: filters.sort,
     });
   }

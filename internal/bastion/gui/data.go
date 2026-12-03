@@ -449,7 +449,7 @@ func next(s string) *string {
 func searchParams() map[string]bool {
 	return map[string]bool{
 		"q": true, "format": true, "project": true, "repository": true, "deprecated": true, "sort": true, "cursor": true, "limit": true,
-		"include": true,
+		"include": true, "name": true,
 	}
 }
 
@@ -467,9 +467,13 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		h.problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The limit is a number from 1 to 100."))
 		return
 	}
+	if len(qs["name"]) > catalogue.MaxLimit {
+		h.problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The parameter \"name\" names at most 100 packages."))
+		return
+	}
 	q := catalogue.Query{
 		Q: qs.Get("q"), Formats: qs["format"], Project: qs.Get("project"), Repositories: qs["repository"],
-		Deprecated: qs.Get("deprecated") == "true", Sort: qs.Get("sort"), After: qs.Get("cursor"), Limit: limit,
+		Deprecated: qs.Get("deprecated") == "true", Names: qs["name"], Sort: qs.Get("sort"), After: qs.Get("cursor"), Limit: limit,
 	}
 	res, err := h.o.Catalogue.Search(q)
 	if err != nil {

@@ -252,6 +252,13 @@ func packageFilter(lq ListQuery) (view.Filter, error) {
 		}
 		f.DependsOn = name
 	}
+	if raw, ok := lq.Filter["name"]; ok {
+		names, err := namesFilter(f.Formats, raw)
+		if err != nil {
+			return f, err
+		}
+		f.Names, f.HasNames = names, true
+	}
 	switch raw := lq.First("signed"); raw {
 	case "", "false":
 	case "true":
@@ -272,6 +279,31 @@ func packageFilter(lq ListQuery) (view.Filter, error) {
 		}
 	}
 	return f, nil
+}
+
+// maxNames bounds the filter name: the dependencies one version's page asks about (60) fit.
+const maxNames = 100
+
+// namesFilter reads the filter name (R-API-029): package names of the one format asked, each read by the format's name rule. A text
+// that is no package name of the format stands for nothing, as an unknown repository does: a version's page asks for the names its
+// dependencies write, which a publisher may have written wrong.
+func namesFilter(formatNames []string, raw []string) ([]string, error) {
+	if len(formatNames) != 1 {
+		return nil, badParam("name", "needs exactly one format")
+	}
+	if len(raw) > maxNames {
+		return nil, badParam("name", "names at most 100 packages")
+	}
+	out := make([]string, 0, len(raw))
+	for _, r := range raw {
+		if len(r) > 256 {
+			continue
+		}
+		if norm, ok := normalizeName(formatNames[0], r); ok && !slices.Contains(out, norm) {
+			out = append(out, norm)
+		}
+	}
+	return out, nil
 }
 
 // namespaceFilter is the name prefix of the filter namespace (R-UI-220): the namespace of the one format asked, as its rule makes it.
@@ -304,7 +336,10 @@ func (s *Server) ListPackages(w http.ResponseWriter, r *http.Request, _ gen.List
 		return
 	}
 	lq, err := ParseList(r, ListSpec{
-		Filters:     []string{"format", "project", "repository", "q", "namePrefix", "namespace", "signed", "keyword", "createdFrom", "createdTo", "include", "deprecated", "dependsOn"},
+		Filters: []string{
+			"format", "project", "repository", "q", "namePrefix", "namespace", "signed", "keyword", "createdFrom", "createdTo", "include",
+			"deprecated", "dependsOn", "name",
+		},
 		Sorts:       []string{"name", "createdAt", "updatedAt", "relevance", "grade"},
 		DefaultSort: "name",
 	}, s.o.API.Config)

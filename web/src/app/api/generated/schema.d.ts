@@ -31201,6 +31201,13 @@ export interface operations {
                  */
                 dependsOn?: string;
                 /**
+                 * @description Package names of the one `format` asked (R-API-029), each read by the format's name rule (NuGet's ID without case): only
+                 *     the packages of these names. A version's page asks with it, and with the repositories that hold the version, which of its
+                 *     dependencies those repositories hold (R-UI-221). A text that is no package name of the format stands for nothing. It
+                 *     needs exactly one `format` and names at most 100 packages; otherwise `400 malformed_request`.
+                 */
+                name?: string[];
+                /**
                  * @description `true` keeps the packages whose latest visible version is deprecated (R-API-085): its own deprecation or its package's
                  *     (an Ansible Galaxy collection). `false` is no filter.
                  */

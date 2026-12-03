@@ -345,12 +345,13 @@ function slug(text: string): string {
 }
 
 /**
- * The one answer of 4xx that is a page's normal state on every screen: a version's page looks every dependency's name up
- * (`GET /api/v1/packages/lookup` with exactly the parameters `format` and `name`, R-UI-221, Q-UI-1311), and a name no repository of
- * the installation holds answers 404, which leaves it text. Nothing wider: another status of that call, another parameter, and a 4xx of
- * any other call still fail the screen.
+ * The one answer of 4xx that is a page's normal state on every screen: a Debian version's tab Changelog looks up the package its
+ * documentation directory names (`GET /api/v1/packages/lookup` with exactly the parameters `format=deb` and `name`, R-DEB-039), and a
+ * name the reader may not read answers 404, which leaves it text. A version's dependencies are one read of the package list, which
+ * answers 200 (R-UI-221). Nothing wider: another status of that call, another parameter, and a 4xx of any other call still fail the
+ * screen.
  */
-const NORMAL_ANSWERS: readonly RegExp[] = [/^GET \/api\/v1\/packages\/lookup\?format=(npm|nuget|ansible|deb)&name=[^&\s]+ answered 404$/];
+const NORMAL_ANSWERS: readonly RegExp[] = [/^GET \/api\/v1\/packages\/lookup\?format=deb&name=[^&\s]+ answered 404$/];
 
 /**
  * The warnings of Angular's and `@angular/aria`'s own development checks: an `NG0…` code, and the line with which `@angular/aria`

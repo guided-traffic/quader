@@ -4598,10 +4598,18 @@ Component: the reader and the operation of R-DEB-039. Subject: a package with mo
 all). The list says how many there are and that it is cut; a path after the cut is neither listed nor found by the filter. Live for such
 packages.
 
-### H-2134 · A relation's name links to a package of that name the reader may read anywhere, not only in the version's repository
+### H-2134 · A relation's name APT would resolve is text where no repository of the version holds a package of that name
 
-Component: the Details tab of a Debian version (R-DEB-038, [api-and-ui.md](../api-and-ui.md) Q-UI-1270). Subject: a relation such as
-`Depends: libfoo1`. The screen asks the package lookup of the installation for each name, as it does for an Ansible collection's
-dependencies, and links the name when any repository the reader may read holds a package of it; the link opens that package's page in the
-project of the version. A name another repository holds is linked though the version's own repository (or the virtual repository it is
-read through) does not hold it, and APT would not find it there. Live; at most 60 names of a version are looked up.
+Component: the Details tab of a Debian version (R-DEB-038, [api-and-ui.md](../api-and-ui.md) R-UI-221, Q-UI-1270). A relation's name
+links only to a package that a repository holding the version holds: one read of the package list by the names and those repositories,
+a virtual one through its members, a remote one with what it has cached (narrowed on 2026-12-03 from a link to the name in any
+repository the reader may read, which APT would not find there). What is left is a name that APT resolves and the screen shows as text:
+
+| Name | Why it is text |
+|---|---|
+| A package a remote of the version has not cached yet | The read sees a remote's cache, not its upstream |
+| A virtual package (`Depends: mail-transport-agent`) | Only another package's `Provides` names it; the read finds packages by their own name |
+| The 61st name of a version and after | The read asks for at most 60 |
+| At a Bastion that hides its repositories, a member's package through a virtual repository | Its repositories' indexes are not kept, so only the repositories a package's summary names count |
+
+Live for such names; it costs a click on the package list, never a wrong page.

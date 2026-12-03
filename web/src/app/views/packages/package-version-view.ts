@@ -52,6 +52,7 @@ import {
   debSource,
   deprecationReasonText,
   dependencyNames,
+  heldNames,
   imageFacts,
   installScriptText,
   licenseLink,
@@ -120,9 +121,12 @@ export type VersionTab =
 
 /** The content routes of the system repositories, `/api/v1/projects/upstream/repositories/<key>/content/` (R-API-025, Q-UI-898). */
 const SYSTEM_CONTENT = systemRepositoryNames().map((name) => contentPath(name, ''));
-/** The formats whose dependencies name packages of the same format, which the block links where this installation holds them. */
+/**
+ * The formats whose dependencies name packages of the same format, which the block links where a repository that holds the version
+ * holds them.
+ */
 const LINKED_DEPENDENCIES: ReadonlySet<string> = new Set(['npm', 'nuget', 'ansible', 'deb']);
-/** How many dependencies of a version are looked up; a name past the bound stays text. */
+/** How many dependencies of a version the read asks about; a name past the bound stays text. */
 const MAX_DEPENDENCY_LOOKUPS = 60;
 /** How many of the newest versions the switch in the head lists before its link to all of them (Q-UI-1243). */
 export const SWITCH_VERSIONS = 10;
@@ -795,39 +799,42 @@ export class PackageVersionView {
   }
 
   /**
-   * The packages a version depends on that this installation holds (Q-UI-245, R-UI-221): each of them is a link to its page, the others
-   * stay text, in every format whose dependencies name its own packages (a Helm chart's name a chart repository's). One lookup per
-   * dependency, which rejects for a package that no visible repository holds; the lookups are bounded, a name past the bound stays text.
+   * The packages a version depends on that a repository holding the version holds (Q-UI-245, R-UI-221, Q-UI-1270): each of them is a
+   * link to its page, the others stay text, in every format whose dependencies name its own packages (a Helm chart's name a chart
+   * repository's). A client resolves a dependency through the repository it installs from, so a package of the same name in another
+   * repository is no answer (formats/debian.md H-2134): the read asks for the names in the repositories that hold the version, a virtual
+   * one standing for its members, a remote one for what it has cached. One read for every name of the version, bounded; a name past the
+   * bound stays text.
    */
   private readonly dependencyNames = computed(
     () => {
       const d = this.detail();
       if (!d || !LINKED_DEPENDENCIES.has(d.format)) return undefined;
       const names = dependencyNames(this.dependencies()).slice(0, MAX_DEPENDENCY_LOOKUPS);
-      return names.length > 0 ? { format: d.format, names } : undefined;
+      const repositories = d.repositories.map((r) => r.key);
+      return names.length > 0 && repositories.length > 0 ? { format: d.format, names, repositories } : undefined;
     },
     {
       equal: (a, b) =>
-        (a?.names ?? []).join('\n') === (b?.names ?? []).join('\n') && a?.format === b?.format && (a === undefined) === (b === undefined),
+        a?.format === b?.format &&
+        (a?.names ?? []).join('\n') === (b?.names ?? []).join('\n') &&
+        (a?.repositories ?? []).join('\n') === (b?.repositories ?? []).join('\n'),
     },
   );
   protected readonly heldDependencies = resource({
     params: () => this.dependencyNames(),
     loader: async ({ params }): Promise<ReadonlySet<string>> => {
-      const held = new Set<string>();
-      await Promise.all(
-        params.names.map(async (name) => {
-          try {
-            await this.api.lookup(params.format, name);
-            held.add(name);
-          } catch (e) {
-            // Not held, or not visible to this caller: the name stays text. A failure that may pass is no such answer: the lookups
-            // are read again with the page (R-UI-216).
-            if (failureMayPass(e)) throw e;
-          }
-        }),
-      );
-      return held;
+      try {
+        const page = await this.api.list({ format: [params.format], repository: params.repositories, name: params.names })(
+          null,
+          params.names.length,
+        );
+        return heldNames(params.format, params.names, page.items);
+      } catch (e) {
+        // A refusal leaves every name text. A failure that may pass is no such answer: the read is made again with the page (R-UI-216).
+        if (failureMayPass(e)) throw e;
+        return new Set();
+      }
     },
   });
   /**

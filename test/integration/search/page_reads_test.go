@@ -80,7 +80,7 @@ func TestR_API_029_ThePackageListInTheOrderOfTheNameReadsItsPageAlone(t *testing
 					"has_to": "false", "created_to": "''", "deprecated": "false", "deprecated_ids": "'{}'", "depends": "false", "depends_ids": "'{}'",
 					"has_after": fmt.Sprint(p.after), "sort": "'name'", "descending": fmt.Sprint(p.desc), "after_time": "''",
 					"after_name": "'" + p.afterName + "'", "after_format": "'" + p.afterFormat + "'", "max_rows": "51",
-					"walk": fmt.Sprint(walk), "walk_repos": "'" + all + "'::bigint[]",
+					"walk": fmt.Sprint(walk), "walk_repos": "'" + all + "'::bigint[]", "names": "'{}'::text[]",
 				})
 			}
 			t.Run("R-API-029 "+c.name+", "+p.name, func(t *testing.T) {

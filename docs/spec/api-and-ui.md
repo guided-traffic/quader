@@ -1749,8 +1749,11 @@ remain as their owners define them.)
   key its format gives it puts it in, on every page and as a candidate of the latest version, until a background migration has filled it
   ([Q-API-430](#q-api-430--a-version-row-without-a-stored-sort-key-is-ordered-by-the-key-its-format-gives-it)); a package several repositories hold, in the order of publication, reads every visible version's name and sorts them in the service
   ([H-1683](#h-1683--the-version-list-of-a-package-several-repositories-hold-in-the-order-of-publication-reads-every-version-and-the-package-list-counts-every-version)).
+  The filter `name` repeats package names of the one `format`, at most 100, each read by the format's name rule, and keeps those packages;
+  a text the rule refuses stands for nothing. With `repository` it is the one read a version's page makes for its dependencies' links
+  ([R-UI-221](#r-ui-221--a-versions-general-properties-read-the-same-in-every-format)).
   The package list in the order of the name, without a filter that a package's versions decide (`q`, `keyword`, `deprecated`, `signed`,
-  `dependsOn`, `createdFrom`, `createdTo`) and without a name prefix or `namespace`, reads the names of its page first, in the bytewise order
+  `dependsOn`, `createdFrom`, `createdTo`) and without a name prefix, `namespace` or `name`, reads the names of its page first, in the bytewise order
   of the name from the cursor, each with a visible version, and counts and dates the versions of those packages alone; the answer is the one
   of the full aggregation, page for page.
   Remote repositories contribute their cached versions only,
@@ -7072,7 +7075,7 @@ The other tabs and facts the reference shows are the page's existing ones; nothi
 | Reference | Quader | Where |
 |---|---|---|
 | Install: description, license, install command, download, Requires Ansible | On the version's page (R-UI-111): the install panel (the command of R-API-030 with the real address), the licences in its facts, the Details tab (**Requires Ansible**, tags), the Files tab (the archive with its SHA-256 and download); the description in the header | R-UI-111, R-ANS-026 |
-| Dependencies | A **Dependencies** section of the Details tab: the collections the version needs with their ranges, each a link to that package's page when the installation holds it (muted text otherwise) | Q-UI-245 |
+| Dependencies | A **Dependencies** section of the Details tab: the collections the version needs with their ranges, each a link to that package's page when a repository that holds the version holds it (muted text otherwise, R-UI-221) | Q-UI-245 |
 | Distributions | The **Repositories** of the Details tab (the repositories that hold the version) | R-UI-111 |
 | Docs site, Website, Issue tracker, Repo | The links of the Details tab: "Docs site" (`documentationUrl`, so named for this format), "Homepage", "Issue tracker" and "Source repository", shown as text links with the external-link marker and only for `http` and `https` | Q-UI-245 |
 | Contents, Import log, Documentation | New tabs: R-UI-062, this requirement, R-UI-060 | |
@@ -7080,7 +7083,7 @@ The other tabs and facts the reference shows are the page's existing ones; nothi
 Acceptance criteria:
 
 - A local version shows its import task with the warning of a documentation bound; the same version through a virtual repository over it shows the task of its target, and a remote version has no Import log tab.
-- A version with `dependencies` shows the Dependencies section with a link for a collection the installation holds; a link with another scheme than `http` or `https` is not rendered as a link.
+- A version with `dependencies` shows the Dependencies section with a link for a collection a repository of the version holds; a link with another scheme than `http` or `https` is not rendered as a link.
 
 ### R-UI-064 · States, the wiki check, responsiveness and tests of the documentation screens
 Priority: **P1** · Covers: quader-only
@@ -10894,9 +10897,11 @@ section **Package details**.
   `optionalDependencies`, `bundleDependencies`, `devDependencies`; NuGet's target framework, **All frameworks** for a group without one,
   "No dependencies." for an empty group; Debian's relation fields as `apt show` names them), no group heading where the format has one
   list (an Ansible collection, a Helm chart); a dependency on a line of its own, its alternatives side by side with "or" between them,
-  the name a link to its page where this installation holds the package and the reader may read it (one lookup per name, at most 60 per
-  version, in npm, NuGet, Debian and Ansible Galaxy), else text; its range or constraint muted after it; npm's optional peer marked
-  **optional**.
+  the name a link to its page where a repository that holds the version holds the package (a virtual one through its members, a remote
+  one what it has cached) and the reader may read it, else text: a client resolves the name through the repository it installs from, so a
+  package of that name elsewhere is no answer (one read of the package list by `name` and `repository` for every name, at most 60 per
+  version, in npm, NuGet, Debian and Ansible Galaxy, at the Bastion too); its range or constraint muted after it; npm's optional peer
+  marked **optional**.
 - **The keywords** (`keywords` of the version, R-API-029: npm's `keywords`, NuGet's `tags`, a collection's `tags`) are chips under
   **Keywords**, each the package list of the project filtered by the format and the keyword (`…/packages?format=npm&keyword=react`), every
   one of them; they are the chip of every list, hit and namespace page (`<quader-package-tags>`, R-ANS-057), which a list shows five of
@@ -24749,6 +24754,10 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). **Rationale:** R-UI-063 asks for a link "when the installation holds it". Revisit if a collection has dozens of dependencies.
 
+*Revised on 2026-12-03 by the development agent ([formats/debian.md](formats/debian.md) H-2134):* a lookup found the package in any
+repository the reader may read, so a name linked where the client would not find it. The lookups are one read of the package list by
+`name` and by the repositories that hold the version (R-API-029, R-UI-221), in every format whose dependencies link.
+
 **Applied in the spec:** R-UI-063.
 
 ### Q-UI-256 · A sample is inline when it is short, and the time of the source line is the viewer's
@@ -30714,7 +30723,9 @@ later package unifies the blocks.
 **Choice:** (a). The headings are the field names as `apt show` writes them (Depends, Pre-Depends, …); German takes the verbs of APT's
 German output (`GLOSSARY.md`). A field the server could not parse stands as text under its heading. The long description stands first
 in Details under "Description": its text paragraphs wrap, its verbatim lines keep their spacing (Debian Policy 5.6.13), as text. The
-links are the lookups the Ansible dependencies make, at most 60 per version. **Applied in the spec:** R-UI-111. Code:
+links are the read the other formats' dependencies make, at most 60 names per version: since 2026-12-03 only in the repositories that hold the
+version, a virtual one through its members, since APT would not find a package of another repository there
+([formats/debian.md](formats/debian.md) H-2134, R-UI-221). **Applied in the spec:** R-UI-111. Code:
 `debRelations`, `debLongDescription` of [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts), the Details tab
 of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html).
 
@@ -35641,3 +35652,11 @@ the walk `page-loads` (the Profile page) and the page state of `loading-states` 
 by the one rule of `_spinner.scss` and not pictured. Live where a screen puts its load of page size deeper than two hosts below the panel
 (in a section or a wrapper of its own): the load then stays at its place's top; none of the 41 does today. What makes it real is a screen
 built so later.
+
+### H-2570 · A dependency a remote has not cached yet is text, though the client would find it
+
+Stage: R-UI-221, the dependency block of an npm, NuGet or Ansible Galaxy version. A dependency links where a repository that holds the
+version holds its package, a remote one with what it has cached (R-API-029's filter `name`); a package the remote's upstream holds and the
+remote has not cached yet stays text, though the client installing through that repository would fetch it. Live for every such
+dependency until a client fetched it once; it costs the reader a search, never a wrong page. Debian's side is
+[formats/debian.md](formats/debian.md) H-2134.

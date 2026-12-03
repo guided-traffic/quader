@@ -101,6 +101,14 @@ describe('The Bastion application (R-UI-228)', () => {
     req.flush({ id: ID, name: '@acme/ui' });
     await lookup;
 
+    // A version's dependencies are one search by their names in the repositories that hold the version (R-UI-221).
+    const dependencies = reads.list({ format: ['npm'], repository: ['acme/npm-local'], name: ['@acme/ui', 'left-pad'] })(null, 2);
+    const hreq = http.expectOne((r) => r.url === '/ui/data/v1/packages');
+    expect(hreq.request.params.getAll('name')).toEqual(['@acme/ui', 'left-pad']);
+    expect(hreq.request.params.getAll('repository')).toEqual(['acme/npm-local']);
+    hreq.flush({ items: [], nextCursor: null });
+    await dependencies;
+
     // An image's list by content is the catalogue's document of the main installation's answer (R-BAS-130, Q-BAS-501); a repository
     // keeps the rows it holds, in pages of the view's size.
     const page = reads.versions(ID, { sort: '-version', group: 'content', repository: ['acme/images'] })(null, 1);

@@ -45,7 +45,8 @@
 -- depends keeps the packages with a visible version among depends_ids, the versions that depend on the name the filter dependsOn asks
 -- (R-API-086, PackageViewDependentVersions). A list of ids is a constant only in a custom plan, where "= ANY" is hashed and the clause of
 -- a filter not asked is planned away; the caller plans the statement for its values whenever a list of ids is given (Q-API-459).
--- exact_name, when set, restricts the rows to one package. Names are ordered bytewise
+-- names, when not empty, keeps the packages of these normalized names (the filter name, R-API-029). exact_name, when set,
+-- restricts the rows to one package. Names are ordered bytewise
 -- (collation C), so the order does not depend on the database's locale and the keyset
 -- comparison of a cursor means the same on every replica.
 -- signed (R-ANS-057, Q-ANS-122): verified is the badge's rule of R-SIG-009 for verified_internal and verified_public: a valid signature
@@ -57,7 +58,7 @@
 -- the package that were downloaded, each counted once per visible version that holds its bytes, so a remote's tags are not read a
 -- second time. The downloads of a package outside the page are never read.
 -- walk, asked by the caller for the order of the name without a filter that needs the versions of every package (no q, keyword,
--- deprecated, signed, dependsOn, createdFrom, createdTo or name_prefix), reads the page's packages before their versions (H-1683): the
+-- deprecated, signed, dependsOn, createdFrom, createdTo, name_prefix or names), reads the page's packages before their versions (H-1683): the
 -- names of at most max_rows packages after the cursor in the order of packages_name_bytes (00162), each with a visible version by the
 -- rule of vis, checked per name (OFFSET 0 keeps the check a check per row; flattened into a join, the planner reads every version to
 -- find the packages that have one). walk_repos are the repositories of the scope, the filters repository and project and the formats.
@@ -118,6 +119,7 @@ WITH walk AS (
      AND (NOT sqlc.arg(has_repos)::boolean OR p.repo_id = ANY(sqlc.arg(repos)::bigint[]))
      AND (sqlc.arg(name_prefix)::text = '' OR starts_with(p.name_fold, sqlc.arg(name_prefix)::text))
      AND (sqlc.arg(exact_name)::text = '' OR (r.format = sqlc.arg(exact_format)::text AND (p.name COLLATE "C") = sqlc.arg(exact_name)::text))
+     AND (cardinality(sqlc.arg(names)::text[]) = 0 OR (p.name COLLATE "C") = ANY(sqlc.arg(names)::text[]))
      AND (NOT sqlc.arg(walk)::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
      AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])

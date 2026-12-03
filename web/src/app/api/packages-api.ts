@@ -77,6 +77,8 @@ export interface PackageFilters {
   readonly deprecated?: boolean;
   /** Only the packages with a version that depends on this package name of the one `format` (R-API-086). */
   readonly dependsOn?: string;
+  /** Only the packages of these names of the one `format`, at most 100 (R-API-029): which of a version's dependencies are held. */
+  readonly name?: readonly string[];
 }
 
 export interface VersionFilters {

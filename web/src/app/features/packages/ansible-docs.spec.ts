@@ -575,9 +575,15 @@ describe('The Documentation tab of an Ansible collection', () => {
   });
 
   describe('the Details tab', () => {
-    it('R-UI-063 R-UI-221 lists the dependencies with a link for a collection the installation holds and text for another', async () => {
+    it('R-UI-063 R-UI-221 lists the dependencies with a link for a collection a repository of the version holds and text for another', async () => {
       const r = await open({ tab: 'details' }, (fake) => {
-        fake.packages.push({ ...fake.packages[0]!, id: 'pkg_01JBQ9GENERAL', format: 'ansible', name: 'community.general' });
+        fake.packages.push({
+          ...fake.packages[0]!,
+          id: 'pkg_01JBQ9GENERAL',
+          format: 'ansible',
+          name: 'community.general',
+          repositories: ['web/ansible-local'],
+        });
         for (const v of fake.versionList) {
           if (v.format === 'ansible' && v.version === '1.2.0') {
             v.metadata = { ...v.metadata, dependencies: { 'community.general': '>=8.0.0', 'other.missing': '*' } };

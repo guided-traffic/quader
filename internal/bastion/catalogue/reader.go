@@ -92,14 +92,16 @@ type Document struct {
 
 // Query is a search of the public packages (the main installation's list, R-API-029, as W-35's B.8 has it): Q a substring of the
 // name, the description or a keyword without regard to case; Formats, Project and Repositories filters; Deprecated only the
-// deprecated ones; Sort one of name (the default), createdAt, updatedAt and relevance, a leading - descending; After the Next of
-// the page before; Limit 50 by default, at most 100.
+// deprecated ones; Names only the packages of these names or keys, as Lookup finds them (a version's page asks which of its
+// dependencies the repositories that hold it hold, R-UI-221); Sort one of name (the default), createdAt, updatedAt and relevance, a
+// leading - descending; After the Next of the page before; Limit 50 by default, at most 100.
 type Query struct {
 	Q            string
 	Formats      []string
 	Project      string
 	Repositories []string
 	Deprecated   bool
+	Names        []string
 	Sort         string
 	After        string
 	Limit        int
@@ -500,7 +502,7 @@ func (c *Catalogue) Search(q Query) (Page, error) {
 	idx, f, scoped := s.searchIndex(q)
 	if idx != nil {
 		for _, e := range idx.entries {
-			if !s.shown(e, scoped) || !matches(e, needle) || !filtered(e, f) {
+			if !s.shown(e, scoped) || !matches(e, needle) || !s.filtered(e, f) {
 				continue
 			}
 			k := keyOf(e, field, needle)
@@ -562,11 +564,14 @@ func (s *snapshot) shown(e *Entry, scoped bool) bool {
 }
 
 // filtered applies the filters of a query to an entry.
-func filtered(e *Entry, q Query) bool {
+func (s *snapshot) filtered(e *Entry, q Query) bool {
 	if q.Deprecated && !e.Deprecated {
 		return false
 	}
 	if len(q.Formats) > 0 && !contains(q.Formats, e.Format) {
+		return false
+	}
+	if len(q.Names) > 0 && !contains(q.Names, e.Name) && !contains(q.Names, e.Key) {
 		return false
 	}
 	if q.Project != "" || len(q.Repositories) > 0 {
@@ -577,11 +582,30 @@ func filtered(e *Entry, q Query) bool {
 				break
 			}
 		}
-		if !in {
+		if !in && !s.throughIndex(e, q.Project, q.Repositories) {
 			return false
 		}
 	}
 	return true
+}
+
+// throughIndex reports whether a repository of the list, in the project when one is asked, holds the entry by its own index
+// (R-BAS-130): a virtual repository's index lists its members' packages, which the entry's repositories (the physical ones that hold
+// a public version) do not name. A repository whose index is not shown (hidden, or not built yet) holds what the entry's repositories
+// say.
+func (s *snapshot) throughIndex(e *Entry, project string, repos []string) bool {
+	if s.hide {
+		return false
+	}
+	for _, r := range repos {
+		if _, ok := s.repos[r]; !ok || (project != "" && !strings.HasPrefix(r, project+"/")) {
+			continue
+		}
+		if idx := s.scoped.repositories[r]; idx != nil && idx.byID[e.ID] != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func contains(list []string, v string) bool {

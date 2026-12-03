@@ -1082,6 +1082,7 @@ WITH walk AS (
      AND (NOT $14::boolean OR p.repo_id = ANY($15::bigint[]))
      AND ($16::text = '' OR starts_with(p.name_fold, $16::text))
      AND ($17::text = '' OR (r.format = $18::text AND (p.name COLLATE "C") = $17::text))
+     AND (cardinality($19::text[]) = 0 OR (p.name COLLATE "C") = ANY($19::text[]))
      AND (NOT $3::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
      AND (p.repo_id = ANY($7::bigint[])
           OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
@@ -1090,26 +1091,26 @@ WITH walk AS (
               AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
 ), qr AS (
   -- The two lists side by side: unnest in the select list zips arrays of one length.
-  SELECT unnest($19::bigint[]) AS id, unnest($20::integer[]) AS rank
+  SELECT unnest($20::bigint[]) AS id, unnest($21::integer[]) AS rank
 ), grouped AS (
   SELECT v.format, v.name, min(v.display_name)::text AS display_name,
          min(v.created_at)::timestamptz AS created_at, max(v.created_at)::timestamptz AS updated_at,
          count(DISTINCT v.version)::bigint AS version_count,
-         (CASE WHEN $21::text = '' THEN 0
-               ELSE GREATEST((CASE WHEN min(v.name_fold) = $21::text THEN 3000
-                                   WHEN starts_with(min(v.name_fold), $21::text) THEN 2000
-                                   WHEN strpos(min(v.name_fold), $21::text) > 0 THEN 1000
+         (CASE WHEN $22::text = '' THEN 0
+               ELSE GREATEST((CASE WHEN min(v.name_fold) = $22::text THEN 3000
+                                   WHEN starts_with(min(v.name_fold), $22::text) THEN 2000
+                                   WHEN strpos(min(v.name_fold), $22::text) > 0 THEN 1000
                                    ELSE 0 END),
-                             (CASE WHEN min(v.display_fold) = $21::text THEN 3000
-                                   WHEN starts_with(min(v.display_fold), $21::text) THEN 2000
-                                   WHEN strpos(min(v.display_fold), $21::text) > 0 THEN 1000
+                             (CASE WHEN min(v.display_fold) = $22::text THEN 3000
+                                   WHEN starts_with(min(v.display_fold), $22::text) THEN 2000
+                                   WHEN strpos(min(v.display_fold), $22::text) > 0 THEN 1000
                                    ELSE 0 END)) + COALESCE(max(qr.rank), 0) END)::bigint AS relevance,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
-            FILTER (WHERE $22::boolean OR $23::boolean))[1]::bigint AS latest_vid,
+            FILTER (WHERE $23::boolean OR $24::boolean))[1]::bigint AS latest_vid,
          (array_agg(v.version ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                             WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
@@ -1121,12 +1122,12 @@ WITH walk AS (
     FROM vis v
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
-  HAVING ($21::text = '' OR strpos(min(v.name_fold), $21::text) > 0
-          OR strpos(min(v.display_fold), $21::text) > 0 OR bool_or(qr.id IS NOT NULL))
-     AND ($24::text = '' OR bool_or(v.vid = ANY($25::bigint[])))
-     AND (NOT $26::boolean OR bool_or(v.vid = ANY($27::bigint[])))
-     AND (NOT $28::boolean OR min(v.created_at) >= NULLIF($29::text, '')::timestamptz)
-     AND (NOT $30::boolean OR min(v.created_at) < NULLIF($31::text, '')::timestamptz)
+  HAVING ($22::text = '' OR strpos(min(v.name_fold), $22::text) > 0
+          OR strpos(min(v.display_fold), $22::text) > 0 OR bool_or(qr.id IS NOT NULL))
+     AND ($25::text = '' OR bool_or(v.vid = ANY($26::bigint[])))
+     AND (NOT $27::boolean OR bool_or(v.vid = ANY($28::bigint[])))
+     AND (NOT $29::boolean OR min(v.created_at) >= NULLIF($30::text, '')::timestamptz)
+     AND (NOT $31::boolean OR min(v.created_at) < NULLIF($32::text, '')::timestamptz)
 ), ranked AS (
   -- The grade key of the sort grade (Q-UI-373): the worst stored rank of a holder whose graded version is the package's latest visible
   -- version, so a version the caller does not see never orders the row; a row without one sorts last in both directions. A package one
@@ -1142,8 +1143,8 @@ WITH walk AS (
 ), page AS (
   SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance, g.grade_key
     FROM ranked g
-   WHERE (NOT $23::boolean OR g.latest_vid = ANY($32::bigint[]))
-     AND (NOT $22::boolean OR EXISTS (
+   WHERE (NOT $24::boolean OR g.latest_vid = ANY($33::bigint[]))
+     AND (NOT $23::boolean OR EXISTS (
            SELECT 1
              FROM package_version_listing lv
              JOIN packages lp ON lp.id = lv.package_id
@@ -1159,17 +1160,17 @@ WITH walk AS (
      AND (NOT $12::boolean
       OR CASE $1::text
            WHEN 'createdAt' THEN CASE WHEN $2::boolean
-                THEN (g.created_at, g.name, g.format) < (NULLIF($33::text, '')::timestamptz, $5::text, $10::text)
-                ELSE (g.created_at, g.name, g.format) > (NULLIF($33::text, '')::timestamptz, $5::text, $10::text) END
+                THEN (g.created_at, g.name, g.format) < (NULLIF($34::text, '')::timestamptz, $5::text, $10::text)
+                ELSE (g.created_at, g.name, g.format) > (NULLIF($34::text, '')::timestamptz, $5::text, $10::text) END
            WHEN 'updatedAt' THEN CASE WHEN $2::boolean
-                THEN (g.updated_at, g.name, g.format) < (NULLIF($33::text, '')::timestamptz, $5::text, $10::text)
-                ELSE (g.updated_at, g.name, g.format) > (NULLIF($33::text, '')::timestamptz, $5::text, $10::text) END
+                THEN (g.updated_at, g.name, g.format) < (NULLIF($34::text, '')::timestamptz, $5::text, $10::text)
+                ELSE (g.updated_at, g.name, g.format) > (NULLIF($34::text, '')::timestamptz, $5::text, $10::text) END
            WHEN 'relevance' THEN CASE WHEN $2::boolean
-                THEN (-g.relevance, g.name, g.format) < (-$34::bigint, $5::text, $10::text)
-                ELSE (-g.relevance, g.name, g.format) > (-$34::bigint, $5::text, $10::text) END
+                THEN (-g.relevance, g.name, g.format) < (-$35::bigint, $5::text, $10::text)
+                ELSE (-g.relevance, g.name, g.format) > (-$35::bigint, $5::text, $10::text) END
            WHEN 'grade' THEN CASE WHEN $2::boolean
-                THEN (g.grade_key, g.name, g.format) < ($35::bigint, $5::text, $10::text)
-                ELSE (g.grade_key, g.name, g.format) > ($35::bigint, $5::text, $10::text) END
+                THEN (g.grade_key, g.name, g.format) < ($36::bigint, $5::text, $10::text)
+                ELSE (g.grade_key, g.name, g.format) > ($36::bigint, $5::text, $10::text) END
            ELSE CASE WHEN $2::boolean
                 THEN (g.name, g.format) < ($5::text, $10::text)
                 ELSE (g.name, g.format) > ($5::text, $10::text) END
@@ -1204,7 +1205,7 @@ WITH walk AS (
             FROM holders h
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN item_download_stats s ON s.item_id = pv.lead_item_id
-           WHERE NOT (h.format = ANY($36::text[]) OR h.format = ANY($37::text[]))
+           WHERE NOT (h.format = ANY($37::text[]) OR h.format = ANY($38::text[]))
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
@@ -1218,7 +1219,7 @@ WITH walk AS (
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN items i ON i.version_id = pv.id AND i.kind = 'file'
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY($36::text[])
+           WHERE h.format = ANY($37::text[])
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
@@ -1251,7 +1252,7 @@ WITH walk AS (
             JOIN items i ON i.repo_id = h.repo_id AND i.kind = 'file'
                         AND i.path >= h.pname || '/' AND i.path < h.pname || '0' AND starts_with(i.path, h.pname || '/')
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY($37::text[])) f
+           WHERE h.format = ANY($38::text[])) f
    GROUP BY f.format, f.name
 )
 SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, COALESCE(d.downloads, 0)::bigint AS downloads,
@@ -1292,6 +1293,7 @@ type PackageViewListParams struct {
 	NamePrefix     string
 	ExactName      string
 	ExactFormat    string
+	Names          []string
 	QIds           []int64
 	QRanks         []int32
 	Q              string
@@ -1372,7 +1374,8 @@ type PackageViewListRow struct {
 // depends keeps the packages with a visible version among depends_ids, the versions that depend on the name the filter dependsOn asks
 // (R-API-086, PackageViewDependentVersions). A list of ids is a constant only in a custom plan, where "= ANY" is hashed and the clause of
 // a filter not asked is planned away; the caller plans the statement for its values whenever a list of ids is given (Q-API-459).
-// exact_name, when set, restricts the rows to one package. Names are ordered bytewise
+// names, when not empty, keeps the packages of these normalized names (the filter name, R-API-029). exact_name, when set,
+// restricts the rows to one package. Names are ordered bytewise
 // (collation C), so the order does not depend on the database's locale and the keyset
 // comparison of a cursor means the same on every replica.
 // signed (R-ANS-057, Q-ANS-122): verified is the badge's rule of R-SIG-009 for verified_internal and verified_public: a valid signature
@@ -1384,7 +1387,7 @@ type PackageViewListRow struct {
 // the package that were downloaded, each counted once per visible version that holds its bytes, so a remote's tags are not read a
 // second time. The downloads of a package outside the page are never read.
 // walk, asked by the caller for the order of the name without a filter that needs the versions of every package (no q, keyword,
-// deprecated, signed, dependsOn, createdFrom, createdTo or name_prefix), reads the page's packages before their versions (H-1683): the
+// deprecated, signed, dependsOn, createdFrom, createdTo, name_prefix or names), reads the page's packages before their versions (H-1683): the
 // names of at most max_rows packages after the cursor in the order of packages_name_bytes (00162), each with a visible version by the
 // rule of vis, checked per name (OFFSET 0 keeps the check a check per row; flattened into a join, the planner reads every version to
 // find the packages that have one). walk_repos are the repositories of the scope, the filters repository and project and the formats.
@@ -1412,6 +1415,7 @@ func (q *Queries) PackageViewList(ctx context.Context, arg PackageViewListParams
 		arg.NamePrefix,
 		arg.ExactName,
 		arg.ExactFormat,
+		arg.Names,
 		arg.QIds,
 		arg.QRanks,
 		arg.Q,

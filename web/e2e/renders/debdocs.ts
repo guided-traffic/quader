@@ -203,12 +203,17 @@ function docLinkedPackage(): Buffer {
   ]);
 }
 
-/** The package of "Used by": it depends on the agent and on a name the agent provides, and suggests a name the agent provides. */
+/**
+ * The package of "Used by": it depends on the agent and on a name the agent provides, and suggests a name the agent provides. Its
+ * relations are mixed (R-UI-221): the agent and acme-agent lie in its repository and link, log-shipper is only provided and
+ * acme-log-shipper lies in another project's remote, so both stay text; one group has one alternative of each.
+ */
 function forwarderPackage(): Buffer {
   const { name, version } = forwarderDeb;
   const fields =
     `Package: ${name}\nVersion: ${version}\nArchitecture: all\nMaintainer: Platform engineering <platform@example.invalid>\n` +
-    'Depends: acme-observability-agent (>= 4.2.0), log-shipper\nSuggests: acme-telemetry-agent\n' +
+    'Depends: acme-observability-agent (>= 4.2.0), log-shipper | acme-agent (>= 1.3.0-1)\nSuggests: acme-telemetry-agent\n' +
+    'Breaks: acme-log-shipper (<< 3.0~)\n' +
     'Section: admin\nPriority: optional\nDescription: forwards the agent\'s logs to a second store\n';
   return ar([
     ['debian-binary', Buffer.from('2.0\n')],
@@ -272,12 +277,13 @@ export async function seedDebDocs(ctx: APIRequestContext, token: string): Promis
 }
 
 /**
- * The answers of a Debian version's page that are its normal state (Q-UI-1270): the page looks every relation's name up, and a name no
- * repository of the installation holds (libc6, adduser) answers 404, which leaves it text.
+ * The answers of a Debian version's page that are its normal state (R-DEB-039): the tab Changelog looks up the package the documentation
+ * directory names, and a name no repository the reader may read holds answers 404, which leaves it text. The relations are one read of
+ * the package list (R-UI-221), which answers 200.
  */
 export const debRelationLookups = [
   {
     match: /^GET \/api\/v1\/packages\/lookup\?format=deb&name=[a-z0-9][a-z0-9.+-]* answered 404$/,
-    why: 'a relation names a package the installation does not hold: its lookup answers 404 and the name stays text',
+    why: 'the documentation directory names a package the reader may not read: its lookup answers 404 and the name stays text',
   },
 ];

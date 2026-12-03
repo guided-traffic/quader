@@ -362,6 +362,10 @@ type Filter struct {
 	// DependsOn keeps a package with a visible version that depends on the package of this normalized name, or on a name it provides
 	// (R-API-086); the filter takes one format, the name's.
 	DependsOn string
+	// Names keeps the packages of these normalized names of the one format asked (R-API-029): a version's page asks which of its
+	// dependencies the repositories that hold it hold. HasNames tells no filter from a filter that names no package.
+	Names    []string
+	HasNames bool
 }
 
 // Order is the sort of the list: name, createdAt, updatedAt, relevance (the best match first, R-ANS-057) or grade (the best grade of
@@ -456,7 +460,7 @@ func (sc Scope) reposOf(f Filter) []int64 {
 // scope holds.
 func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *After, limit int) ([]Package, error) {
 	formats := s.formatsOf(f.Formats)
-	if len(formats) == 0 {
+	if len(formats) == 0 || (f.HasNames && len(f.Names) == 0) {
 		return nil, nil
 	}
 	f = sc.topo.InProject(f)
@@ -503,7 +507,7 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 		Withheld: ids(withheld), Formats: keys(formats), HasRepos: f.HasRepositories, Repos: ids(repos),
 		NamePrefix: textfold.Fold(f.NamePrefix), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 		Q: textfold.Fold(f.Q), QIds: ids(qIDs), QRanks: ranks(qRanks), Keyword: f.Keyword, KeywordIds: ids(kwIDs), Signed: f.Signed,
-		Deprecated: f.Deprecated, DeprecatedIds: ids(depIDs), Depends: f.DependsOn != "", DependsIds: ids(dependIDs),
+		Deprecated: f.Deprecated, DeprecatedIds: ids(depIDs), Depends: f.DependsOn != "", DependsIds: ids(dependIDs), Names: keys(f.Names),
 		HasFrom: f.CreatedFrom != nil, CreatedFrom: stamp(f.CreatedFrom),
 		HasTo: f.CreatedTo != nil, CreatedTo: stamp(f.CreatedTo),
 	}
@@ -517,10 +521,11 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 // walks reports whether the list statement reads the page's packages first, in the order of the name (the walk of PackageViewList,
 // H-1683): only the name decides the order and no filter needs the versions of every package to decide a package. A text, a keyword,
 // deprecated, signed, dependsOn and the creation times are decided on a package's visible versions, the sorts by time and by relevance
-// on all of them, and the name prefix matches the lower-cased name, which the order of the name does not hold together.
+// on all of them, and the name prefix matches the lower-cased name, which the order of the name does not hold together. Names keep a
+// handful of packages, whose versions the statement reads without a walk.
 func walks(f Filter, o Order) bool {
 	return o.Sort == "name" && f.Q == "" && f.Keyword == "" && f.NamePrefix == "" && !f.Deprecated && !f.Signed && f.DependsOn == "" &&
-		f.CreatedFrom == nil && f.CreatedTo == nil
+		f.CreatedFrom == nil && f.CreatedTo == nil && !f.HasNames
 }
 
 // Package returns one package, found false when the scope holds no version of it.
@@ -537,7 +542,7 @@ func (s *Service) Package(ctx context.Context, sc Scope, format, name string) (P
 		Sort: "name", MaxRows: 1, Withheld: ids(withheld), Formats: []string{format},
 		ExactFormat: format, ExactName: name, Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 		Repos: []int64{}, QIds: []int64{}, QRanks: []int32{}, KeywordIds: []int64{}, DeprecatedIds: []int64{}, DependsIds: []int64{},
-		WalkRepos: []int64{},
+		WalkRepos: []int64{}, Names: []string{},
 	}
 	ps, err := s.packages(ctx, sc, p, withheld, false, nil)
 	if err != nil || len(ps) == 0 {
@@ -667,9 +672,11 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 	// A list of ids (a search's matches, a keyword's, the deprecated versions, the dependents of dependsOn) is planned for its values: a
 	// generic plan, which a prepared statement takes after its fifth run, knows neither its length nor the clause it makes void, and the
 	// list filtered by 5,000 dependents ran 1.5 s with it and 0.15 s planned for its values (Q-API-459, docs/developer/packages.md). So
-	// is the walk of a page by the name and the one package of exact_name: a generic plan keeps the clauses of the walk not asked and
-	// cannot take the index of the names through "NOT walk OR …", and read every version of the scope again (H-1683).
-	custom := len(p.QIds) > 0 || len(p.KeywordIds) > 0 || len(p.DeprecatedIds) > 0 || len(p.DependsIds) > 0 || p.Walk || p.ExactName != ""
+	// is the walk of a page by the name, the one package of exact_name and the packages of names: a generic plan keeps the clauses not
+	// asked and cannot take the index of the names through "NOT walk OR …" or "cardinality(names) = 0 OR …", and read every version of
+	// the scope again (H-1683).
+	custom := len(p.QIds) > 0 || len(p.KeywordIds) > 0 || len(p.DeprecatedIds) > 0 || len(p.DependsIds) > 0 || len(p.Names) > 0 || p.Walk ||
+		p.ExactName != ""
 	if err := s.read(ctx, func(qs *q.Queries) (err error) {
 		if custom {
 			if err := qs.SearchCustomPlans(ctx); err != nil {

@@ -422,9 +422,26 @@ export function debRelations(m: Record<string, unknown>): DependencyGroup[] {
   });
 }
 
-/** The names the dependencies of a version name, each once: the lookups of the packages the installation holds (R-UI-221). */
+/** The names the dependencies of a version name, each once: the read of the packages the version's repositories hold (R-UI-221). */
 export function dependencyNames(groups: readonly DependencyGroup[]): string[] {
   return [...new Set(groups.flatMap((g) => g.entries.flatMap((e) => e.alternatives.map((a) => a.name))))];
+}
+
+/** The formats whose package names are the same in any case: NuGet's IDs and Ansible Galaxy's names, which the server folds. */
+const CASE_FOLDED: ReadonlySet<string> = new Set(['nuget', 'ansible']);
+
+/**
+ * The dependency names, as the version writes them, of the packages a read answered (R-UI-221): a name matches a package by its name or
+ * by its key, the name folded where the format folds it.
+ */
+export function heldNames(
+  format: string,
+  asked: readonly string[],
+  answered: readonly { readonly name: string; readonly key?: string }[],
+): ReadonlySet<string> {
+  const known = new Set(answered.flatMap((p) => (p.key === undefined ? [p.name] : [p.name, p.key])));
+  const fold = CASE_FOLDED.has(format);
+  return new Set(asked.filter((n) => known.has(n) || (fold && known.has(n.toLowerCase()))));
 }
 
 /** A paragraph of the extended description of a Debian version (R-DEB-038): text the screen wraps, or lines shown as written. */

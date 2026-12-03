@@ -33,10 +33,11 @@ const downloads = `${P}/repositories/${publicDownloads.repo}`;
 const debian = { format: 'deb', name: 'acme-agent', version: '1.3.0-1' } as const;
 
 /**
- * A page's normal answers that are no failure: a dependency's name the catalogue does not hold answers its lookup 404 and stays text
- * (R-UI-221), as at the main installation.
+ * A page's normal answers that are no failure: the package a Debian package's documentation directory names, which the catalogue does
+ * not hold, answers its lookup 404 and stays text (R-DEB-039), as at the main installation. A version's dependencies are one search,
+ * which answers 200 (R-UI-221).
  */
-const lookups = [{ match: /^GET \/ui\/data\/v1\/packages\/lookup\?format=[a-z]+&name=[^&\s]+ answered 404$/, why: 'a dependency the catalogue does not hold stays text' }];
+const lookups = [{ match: /^GET \/ui\/data\/v1\/packages\/lookup\?format=deb&name=[^&\s]+ answered 404$/, why: 'a package the catalogue does not hold stays text' }];
 
 /** The search of a project's packages: the list as it opens, then a search by a word of one package's name. */
 async function* search(page: Page): AsyncGenerator<string> {
