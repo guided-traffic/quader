@@ -9831,7 +9831,7 @@ Priority: **MVP** · Covers: quader-only
      names the endpoint's address, the note on the CA; the token and the certificate behind its disclosure **Authenticate**; the plain
      download behind **Without freshclam**). Every line, file and script of the setup is the command of a client as every panel of
      commands shows it (`<quader-client-command>`, Q-UI-1240): one line a field with its joined copy button, several the snippet's window
-     with one copy button, whole as on Set up client. No address stands in a field of its own (*revised on 2026-12-03*: the owner's rule
+     with one copy button, whole as on Set up client; each as wide as the section, so the copy buttons end on one line. No address stands in a field of its own (*revised on 2026-12-03*: the owner's rule
      of W-20, an address field outside Set up client is pointless). The fold **Visibility** says what each level needs, one muted line under each choice: Public "Every ClamAV that reaches
      this address updates, without credentials."; Internal "A ClamAV authenticates with a token in its address, which freshclam writes
      into its log, or with a client certificate."; Private "Only tokens of members. Client certificates are not admitted." While an endpoint

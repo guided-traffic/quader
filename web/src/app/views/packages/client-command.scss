@@ -13,8 +13,11 @@
 }
 
 // In the panel of a version's commands (Q-UI-1066, Q-UI-1240) the field takes the panel's width, which no command sizes (the panel opens
-// at its final size, R-UI-217's exception): a command longer than the panel scrolls inside its field, from its start.
-:host(.in-menu) .command-field {
+// at its final size, R-UI-217's exception): a command longer than the panel scrolls inside its field, from its start. A column of
+// commands written on a page (`column`: the ClamAV setup, R-UI-188) does the same, so their copy buttons end on one line with the
+// windows' between them.
+:host(.in-menu) .command-field,
+:host(.column) .command-field {
   inline-size: 100%;
   max-inline-size: 100%;
 }

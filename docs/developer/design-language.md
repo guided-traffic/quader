@@ -191,7 +191,9 @@ every row. Tables stacked on one page (one per role, pool, kind or part) name on
 column starting at the same x in each: every column where their columns are the same, the first n ≥ 2 where they agree only
 there (the System page's roles and scanner kinds: name, node, version, state)
 ([R-UI-277](../spec/api-and-ui.md#r-ui-277--tables-stacked-on-one-page-share-the-column-lines-they-agree-on); the render check
-`column-lines` finds two that do not).
+`column-lines` finds two that do not). Lists of facts stacked in one panel (groups under their headings) stand in one
+`.fact-groups`, each `dl.facts` a subgrid of its two columns, so one term column as wide as the widest term serves them all (the
+render check `facts-lines` finds two that do not).
 
 | Control | Markup | Look |
 |---|---|---|

@@ -320,6 +320,9 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
           }
         </div>
 
+        <!-- The groups of facts share one term column, as wide as the widest term of all of them (the owner's rule of 2026-11-29:
+             stacked lists of the same columns share their column lines). -->
+        <div class="fact-groups">
         @if (s.pass; as p) {
           <h3 i18n="@@mirror.pass.heading">Pass in progress</h3>
           <dl class="facts" data-testid="mirror-pass">
@@ -497,6 +500,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             }
           </dd>
         </dl>
+        </div>
       } @else {
         <quader-loading i18n="@@mirror.status.loading">Loading the status.</quader-loading>
       }
@@ -550,8 +554,14 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
       margin: 0;
     }
     /* A term takes at most 40 % of a narrow list, so that a time keeps its one line beside "Discovery saw everything" at 390 px. */
-    .facts {
+    /* The groups share one term column (.fact-groups of _catalog-screens.scss), here two columns at every width. */
+    .fact-groups {
       grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    }
+    .fact-groups > .hint {
+      margin: 0;
+    }
+    .fact-groups > .facts {
       row-gap: var(--quader-space-1);
     }
     /* Two columns at every width, so not the narrow lists' space above a term (facts-stacked of _catalog-screens.scss): it put each

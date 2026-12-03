@@ -30317,7 +30317,7 @@
     </unit>
     <unit id="mirror.pass.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:324,325</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:327,328</note>
       </notes>
       <segment>
         <source>Pass in progress</source>
@@ -30326,8 +30326,8 @@
     </unit>
     <unit id="mirror.pass.kind">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:326,327</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:368,369</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:329,330</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:371,372</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -30336,8 +30336,8 @@
     </unit>
     <unit id="mirror.pass.method">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:328,329</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:370,371</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:331,332</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:373,374</note>
       </notes>
       <segment>
         <source>Discovery</source>
@@ -30346,7 +30346,7 @@
     </unit>
     <unit id="mirror.pass.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:330,331</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:333,334</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -30355,7 +30355,7 @@
     </unit>
     <unit id="mirror.pass.names">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:332,333</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:335,336</note>
       </notes>
       <segment>
         <source>Names discovered</source>
@@ -30364,7 +30364,7 @@
     </unit>
     <unit id="mirror.pass.done">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:334,335</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:337,338</note>
       </notes>
       <segment>
         <source>Packages done</source>
@@ -30373,7 +30373,7 @@
     </unit>
     <unit id="mirror.pass.pending">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:336,337</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:339,340</note>
       </notes>
       <segment>
         <source>Packages pending</source>
@@ -30382,8 +30382,8 @@
     </unit>
     <unit id="mirror.pass.failed">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:338,339</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:378,379</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:341,342</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:381,382</note>
       </notes>
       <segment>
         <source>Packages failed</source>
@@ -30392,8 +30392,8 @@
     </unit>
     <unit id="mirror.pass.items">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:340,341</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:380,381</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:343,344</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:383,384</note>
       </notes>
       <segment>
         <source>Items stored</source>
@@ -30402,8 +30402,8 @@
     </unit>
     <unit id="mirror.pass.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:342,343</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:382,383</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:345,346</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:385,386</note>
       </notes>
       <segment>
         <source>Bytes stored</source>
@@ -30412,7 +30412,7 @@
     </unit>
     <unit id="mirror.pass.discovery-done">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:344,346</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:347,349</note>
       </notes>
       <segment>
         <source>Discovery</source>
@@ -30421,7 +30421,7 @@
     </unit>
     <unit id="mirror.pass.discovery-finished">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:347,349</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:350,352</note>
       </notes>
       <segment>
         <source>finished</source>
@@ -30430,7 +30430,7 @@
     </unit>
     <unit id="mirror.pass.discovery-running">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:349,351</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:352,354</note>
       </notes>
       <segment>
         <source>still running</source>
@@ -30439,7 +30439,7 @@
     </unit>
     <unit id="mirror.pass.job">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:353,354</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:356,357</note>
       </notes>
       <segment>
         <source>Job</source>
@@ -30448,7 +30448,7 @@
     </unit>
     <unit id="mirror.pass.no-job">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:357,359</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:360,362</note>
       </notes>
       <segment>
         <source>The job has been removed.</source>
@@ -30457,7 +30457,7 @@
     </unit>
     <unit id="mirror.last.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:363,364</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:366,367</note>
       </notes>
       <segment>
         <source>Last complete pass</source>
@@ -30466,7 +30466,7 @@
     </unit>
     <unit id="mirror.last.outcome">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:366,367</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:369,370</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -30475,7 +30475,7 @@
     </unit>
     <unit id="mirror.last.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:372,373</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:375,376</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -30484,7 +30484,7 @@
     </unit>
     <unit id="mirror.last.finished">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:374,375</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:377,378</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -30493,7 +30493,7 @@
     </unit>
     <unit id="mirror.last.packages">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:376,377</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:379,380</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -30502,7 +30502,7 @@
     </unit>
     <unit id="mirror.last.discovery">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:384,386</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:387,389</note>
       </notes>
       <segment>
         <source>Discovery saw everything</source>
@@ -30511,7 +30511,7 @@
     </unit>
     <unit id="mirror.last.yes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:387,388</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:390,391</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -30520,7 +30520,7 @@
     </unit>
     <unit id="mirror.last.no">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:391,392</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:394,395</note>
       </notes>
       <segment>
         <source>No</source>
@@ -30529,7 +30529,7 @@
     </unit>
     <unit id="mirror.last.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:401,404</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:404,407</note>
       </notes>
       <segment>
         <source>No pass has completed yet.</source>
@@ -30538,7 +30538,7 @@
     </unit>
     <unit id="mirror.next.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:404,405</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:407,408</note>
       </notes>
       <segment>
         <source>Next pass</source>
@@ -30547,7 +30547,7 @@
     </unit>
     <unit id="mirror.next.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:407,408</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:410,411</note>
       </notes>
       <segment>
         <source>Due</source>
@@ -30556,7 +30556,7 @@
     </unit>
     <unit id="mirror.next.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:409,410</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:412,413</note>
       </notes>
       <segment>
         <source>No pass is planned.</source>
@@ -30565,7 +30565,7 @@
     </unit>
     <unit id="mirror.next.dispatch">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:413,415</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:416,418</note>
       </notes>
       <segment>
         <source>At the next dispatch, within a minute.</source>
@@ -30574,7 +30574,7 @@
     </unit>
     <unit id="mirror.next.full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:416,418</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:419,421</note>
       </notes>
       <segment>
         <source>Last full pass</source>
@@ -30583,7 +30583,7 @@
     </unit>
     <unit id="mirror.error.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:426,427</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:429,430</note>
       </notes>
       <segment>
         <source>Last error</source>
@@ -30592,7 +30592,7 @@
     </unit>
     <unit id="mirror.error.reason">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:430,432</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:433,435</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -30601,7 +30601,7 @@
     </unit>
     <unit id="mirror.error.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:435,437</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:438,440</note>
       </notes>
       <segment>
         <source>Time</source>
@@ -30610,7 +30610,7 @@
     </unit>
     <unit id="mirror.error.failures">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:443,444</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:446,447</note>
       </notes>
       <segment>
         <source>Failures in a row</source>
@@ -30619,7 +30619,7 @@
     </unit>
     <unit id="mirror.error.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:447,450</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:450,453</note>
       </notes>
       <segment>
         <source>No error.</source>
@@ -30628,7 +30628,7 @@
     </unit>
     <unit id="mirror.rate.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:450,451</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:453,454</note>
       </notes>
       <segment>
         <source>Rate-limit waits</source>
@@ -30637,7 +30637,7 @@
     </unit>
     <unit id="mirror.rate.waits">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:452,453</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:455,456</note>
       </notes>
       <segment>
         <source>Waits</source>
@@ -30646,7 +30646,7 @@
     </unit>
     <unit id="mirror.rate.seconds">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:454,455</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:457,458</note>
       </notes>
       <segment>
         <source>Seconds waited</source>
@@ -30655,7 +30655,7 @@
     </unit>
     <unit id="mirror.rate.last">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:456,458</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:459,461</note>
       </notes>
       <segment>
         <source>Last answer</source>
@@ -30664,8 +30664,8 @@
     </unit>
     <unit id="mirror.rate.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:461</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:493</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:464</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:496</note>
       </notes>
       <segment>
         <source>at</source>
@@ -30674,7 +30674,7 @@
     </unit>
     <unit id="mirror.rate.until">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:468,469</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:471,472</note>
       </notes>
       <segment>
         <source>Waiting until</source>
@@ -30683,7 +30683,7 @@
     </unit>
     <unit id="mirror.bound.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:473,474</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:476,477</note>
       </notes>
       <segment>
         <source>Bound</source>
@@ -30692,7 +30692,7 @@
     </unit>
     <unit id="mirror.bound.max">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:475,477</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:478,480</note>
       </notes>
       <segment>
         <source>Storage limit</source>
@@ -30701,7 +30701,7 @@
     </unit>
     <unit id="mirror.bound.unlimited">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:480,482</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:483,485</note>
       </notes>
       <segment>
         <source>No limit of its own</source>
@@ -30710,7 +30710,7 @@
     </unit>
     <unit id="mirror.bound.used">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:483,484</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:486,487</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -30719,7 +30719,7 @@
     </unit>
     <unit id="mirror.bound.reached">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:485,487</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:488,490</note>
       </notes>
       <segment>
         <source>Reached</source>
@@ -30728,7 +30728,7 @@
     </unit>
     <unit id="mirror.bound.reached-by">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:490</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:493</note>
       </notes>
       <segment>
         <source>Yes, by</source>
@@ -30737,7 +30737,7 @@
     </unit>
     <unit id="mirror.bound.no">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:496,498</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:499,501</note>
       </notes>
       <segment>
         <source>No</source>
@@ -30746,7 +30746,7 @@
     </unit>
     <unit id="mirror.status.loading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:501,503</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:505,507</note>
       </notes>
       <segment>
         <source>Loading the status.</source>
@@ -30755,7 +30755,7 @@
     </unit>
     <unit id="mirror.job.link">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:507,509</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:511,513</note>
       </notes>
       <segment>
         <source>Open the mirror jobs</source>
@@ -30764,7 +30764,7 @@
     </unit>
     <unit id="mirror.job.is">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:509</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:513</note>
       </notes>
       <segment>
         <source>job</source>
@@ -48068,7 +48068,7 @@
     <unit id="vuln.settings.import-now">
       <notes>
         <note category="location">src/app/features/settings/vulnerability-settings.html:31,33</note>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:252,254</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:255,257</note>
       </notes>
       <segment>
         <source>Import now</source>
@@ -48113,7 +48113,7 @@
     </unit>
     <unit id="vuln.settings.waiting">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:66,68</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:68,70</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -48122,7 +48122,7 @@
     </unit>
     <unit id="vuln.settings.oldest">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:70</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:72</note>
       </notes>
       <segment>
         <source>the oldest queued</source>
@@ -48131,7 +48131,7 @@
     </unit>
     <unit id="vuln.settings.scanning-now">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:73,74</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:75,76</note>
       </notes>
       <segment>
         <source>Being scanned</source>
@@ -48140,7 +48140,7 @@
     </unit>
     <unit id="vuln.settings.scanned">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:75,77</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:77,79</note>
       </notes>
       <segment>
         <source>Scanned</source>
@@ -48149,7 +48149,7 @@
     </unit>
     <unit id="vuln.settings.outdated">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:80,81</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:82,83</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ s.outdated | number }}"/> of them under an older database, scanned again in turn</source>
@@ -48158,7 +48158,7 @@
     </unit>
     <unit id="vuln.settings.failed">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:85,86</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:87,88</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -48167,7 +48167,7 @@
     </unit>
     <unit id="vuln.settings.why-waiting">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:90,91</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:92,93</note>
       </notes>
       <segment>
         <source>Why they wait</source>
@@ -48176,7 +48176,7 @@
     </unit>
     <unit id="vuln.settings.why-failed">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:103,104</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:105,106</note>
       </notes>
       <segment>
         <source>Why they failed</source>
@@ -48185,7 +48185,7 @@
     </unit>
     <unit id="vuln.settings.last-failure">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:117,118</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:119,120</note>
       </notes>
       <segment>
         <source>Last failure</source>
@@ -48194,7 +48194,7 @@
     </unit>
     <unit id="vuln.settings.failure.image">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:120,122</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:122,124</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -48203,7 +48203,7 @@
     </unit>
     <unit id="vuln.settings.failure.in">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:123</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:125</note>
       </notes>
       <segment>
         <source>in</source>
@@ -48212,7 +48212,7 @@
     </unit>
     <unit id="vuln.settings.failure.manifest">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:129,130</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:131,132</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -48221,7 +48221,7 @@
     </unit>
     <unit id="vuln.settings.failure.why">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:132</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:134</note>
       </notes>
       <segment>
         <source>Why</source>
@@ -48230,7 +48230,7 @@
     </unit>
     <unit id="vuln.settings.failure.attempts">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:133,134</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:135,136</note>
       </notes>
       <segment>
         <source>Attempts</source>
@@ -48239,7 +48239,7 @@
     </unit>
     <unit id="vuln.settings.failure.when">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:136,137</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:138,139</note>
       </notes>
       <segment>
         <source>When</source>
@@ -48248,7 +48248,7 @@
     </unit>
     <unit id="vuln.settings.scanners">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:146,147</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:149,150</note>
       </notes>
       <segment>
         <source>Image scanners</source>
@@ -48257,7 +48257,7 @@
     </unit>
     <unit id="vuln.sources.scanners-ready">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:149,150</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:152,153</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 ready} other {<ph id="0" equiv="INTERPOLATION"/> ready}}</source>
@@ -48266,7 +48266,7 @@
     </unit>
     <unit id="vuln.sources.scanners-busy">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:151,152</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:154,155</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 scan running} other {<ph id="0" equiv="INTERPOLATION"/> scans running}}</source>
@@ -48275,7 +48275,7 @@
     </unit>
     <unit id="vuln.sources.scanners-database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:153,155</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:156,158</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =0 {all on the database in use} =1 {1 not yet on the database in use} other {<ph id="0" equiv="INTERPOLATION"/> not yet on the database in use}}</source>
@@ -48284,7 +48284,7 @@
     </unit>
     <unit id="vuln.settings.database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:164,165</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:167,168</note>
       </notes>
       <segment>
         <source>Vulnerability database</source>
@@ -48293,7 +48293,7 @@
     </unit>
     <unit id="vuln.settings.db.error.when">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:172,173</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:175,176</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Failed once,} other {Failed <ph id="0" equiv="INTERPOLATION"/> times in a row,}}</source>
@@ -48302,7 +48302,7 @@
     </unit>
     <unit id="vuln.settings.db.error.last">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:173,174</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:176,177</note>
       </notes>
       <segment>
         <source>last</source>
@@ -48311,7 +48311,7 @@
     </unit>
     <unit id="vuln.settings.db.in-use">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:184,186</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:187,189</note>
       </notes>
       <segment>
         <source>In use</source>
@@ -48320,7 +48320,7 @@
     </unit>
     <unit id="vuln.settings.db.none">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:190,191</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:193,194</note>
       </notes>
       <segment>
         <source>None yet</source>
@@ -48329,7 +48329,7 @@
     </unit>
     <unit id="vuln.settings.db.built">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:195,197</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:198,200</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -48338,7 +48338,7 @@
     </unit>
     <unit id="vuln.settings.db.stale">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:199,200</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:202,203</note>
       </notes>
       <segment>
         <source>Stale</source>
@@ -48347,7 +48347,7 @@
     </unit>
     <unit id="vuln.settings.db.current">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:201,202</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:204,205</note>
       </notes>
       <segment>
         <source>Current</source>
@@ -48356,7 +48356,7 @@
     </unit>
     <unit id="vuln.settings.db.imported">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:206,207</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:209,210</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -48365,7 +48365,7 @@
     </unit>
     <unit id="vuln.settings.db.confirmed">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:210,211</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:213,214</note>
       </notes>
       <segment>
         <source>Last confirmed</source>
@@ -48374,7 +48374,7 @@
     </unit>
     <unit id="vuln.settings.db.next">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:213,215</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:216,218</note>
       </notes>
       <segment>
         <source>Next import</source>
@@ -48383,7 +48383,7 @@
     </unit>
     <unit id="vuln.settings.db.no-schedule">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:218,221</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:221,224</note>
       </notes>
       <segment>
         <source>Not scheduled</source>
@@ -48392,7 +48392,7 @@
     </unit>
     <unit id="vuln.settings.db.repository">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:222,224</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:225,227</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -48401,7 +48401,7 @@
     </unit>
     <unit id="vuln.settings.db.stale-note">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:237,239</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:240,242</note>
       </notes>
       <segment>
         <source> The last confirmation of the database is older than <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">vulnerabilities.stale_after</pc>.</pc> Scanning goes on with it; a newer one arrives with the next import that succeeds. </source>
@@ -48410,7 +48410,7 @@
     </unit>
     <unit id="vuln.settings.db.local">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:246,248</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:249,251</note>
       </notes>
       <segment>
         <source> The database comes from a local repository of this installation, which you fill yourself: the commands are under <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/advisory-sources&quot;&gt;" dispEnd="&lt;/a&gt;">Advisory sources</pc>. </source>
@@ -48419,7 +48419,7 @@
     </unit>
     <unit id="vuln.settings.db.loading">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:256,258</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:259,261</note>
       </notes>
       <segment>
         <source>Loading the database.</source>
@@ -48428,7 +48428,7 @@
     </unit>
     <unit id="vuln.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:262,264</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:265,267</note>
       </notes>
       <segment>
         <source>Loading the vulnerability scanning.</source>
@@ -48437,7 +48437,7 @@
     </unit>
     <unit id="vuln.settings.db.error.other">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.ts:224</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.ts:228</note>
       </notes>
       <segment>
         <source>The last import of the database failed.</source>
@@ -48446,7 +48446,7 @@
     </unit>
     <unit id="vuln.settings.import-queued">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.ts:251</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.ts:255</note>
       </notes>
       <segment>
         <source>The import of the database is queued. This page shows its result.</source>

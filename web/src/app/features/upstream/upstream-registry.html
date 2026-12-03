@@ -104,7 +104,7 @@
           <div class="field clamav-setup">
             <span class="field-label" i18n="@@clamav.setup.heading">Set up a ClamAV installation</span>
             <p class="hint" i18n="@@clamav.setup.line">Put this line into freshclam.conf of each ClamAV installation; freshclam then updates from Quader.</p>
-            <quader-client-command format="clamav" [content]="line()" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" data-testid="clamav-line" />
+            <quader-client-command class="column" format="clamav" [content]="line()" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" data-testid="clamav-line" />
             <p class="hint" i18n="@@clamav.setup.ca">Where Quader's certificate is issued by an internal certificate authority, freshclam must trust it: set CURL_CA_BUNDLE to the authority's file in freshclam's environment, or add the authority to the system store.</p>
             @if (r.visibility !== 'public') {
               <p class="hint" i18n="@@clamav.setup.token-below">QUADER_TOKEN is a token of a service account made for this purpose, with no grant beyond reading this repository. freshclam writes the whole address, the token with it, into its log, and ClamAV does not document this way.</p>
@@ -115,25 +115,25 @@
               <quader-disclosure [inline]="true" [heading]="authHeading" data-testid="clamav-authenticate">
                 @if (r.visibility === 'public') {
                   <p class="hint" i18n="@@clamav.setup.token">Only where you lower the level below Public: a token of a service account made for this purpose, with no grant beyond reading this repository, as the password of the address. freshclam writes the whole address, the token with it, into its log, and ClamAV does not document this way.</p>
-                  <quader-client-command format="clamav" [content]="tokenLine()" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" />
+                  <quader-client-command class="column" format="clamav" [content]="tokenLine()" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" />
                 }
                 @if (freshclamCert(); as cert) {
                   <p class="hint" i18n="@@clamav.setup.certificate">With a client certificate, at Internal and Public: freshclam 1.2 or later names the endpoint that admits certificates and finds the certificate, its key and the authority of the endpoint in its environment, for the systemd unit in a drop-in such as /etc/systemd/system/clamav-freshclam.service.d/quader.conf (the unit's name is the distribution's). The certificate must be issued by an authority the endpoint admits; the key is readable by freshclam's user only.</p>
-                  <quader-client-command format="clamav" [content]="cert.conf" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" data-testid="clamav-certificate-line" />
+                  <quader-client-command class="column" format="clamav" [content]="cert.conf" [commandLabel]="lineLabel" [copyLabel]="copyLineLabel" data-testid="clamav-certificate-line" />
                   @if (furtherCertificates(); as further) {
                     <p class="hint" data-testid="clamav-certificate-further">{{ further }}</p>
                   }
-                  <quader-client-command format="clamav" [content]="cert.dropIn" [copyLabel]="copySetupLabel" />
+                  <quader-client-command class="column" format="clamav" [content]="cert.dropIn" [copyLabel]="copySetupLabel" />
                 }
               </quader-disclosure>
             }
             <!-- An installation without freshclam downloads the three files from fixed addresses (Q-CLAMAV-14). -->
             <quader-disclosure [inline]="true" [heading]="withoutHeading" data-testid="clamav-without">
               <p class="hint" i18n="@@clamav.setup.without-text">An installation without freshclam downloads the three databases from fixed addresses, which always serve the version in use, and reloads clamd. Each run fetches the whole files, about 110 MiB.</p>
-              <quader-client-command format="clamav" [content]="download()" [copyLabel]="copyScriptLabel" />
+              <quader-client-command class="column" format="clamav" [content]="download()" [copyLabel]="copyScriptLabel" />
               @if (downloadCert(); as script) {
                 <p class="hint" i18n="@@clamav.setup.without-certificate">With a client certificate, on the endpoint that admits it:</p>
-                <quader-client-command format="clamav" [content]="script" [copyLabel]="copyScriptLabel" />
+                <quader-client-command class="column" format="clamav" [content]="script" [copyLabel]="copyScriptLabel" />
               }
             </quader-disclosure>
             <p class="links">

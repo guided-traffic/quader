@@ -171,6 +171,29 @@ dl.facts {
   }
 }
 
+// Stacked lists of facts of one panel (groups under their headings) share their term column, as wide as the widest term of all of
+// them (the owner's rule of 2026-11-29 for stacked lists; the render check `facts-lines`): their parent is one grid of the two
+// columns, each list a subgrid of it, everything else across both. Narrow, the one column of the stacked facts above.
+.fact-groups {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--quader-space-4);
+
+  > * {
+    grid-column: 1 / -1;
+  }
+
+  > dl.facts {
+    grid-template-columns: subgrid;
+  }
+}
+
+@container content (max-width: 36rem) {
+  .fact-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 36rem) {
   .quader-dialog dl.facts {
     @include facts-stacked;

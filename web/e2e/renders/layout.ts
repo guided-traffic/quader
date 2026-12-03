@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`.
+   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`.
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -1953,6 +1953,46 @@ export function layoutFindings(): LayoutFinding[] {
           `${dt.textContent ?? ''}: ${dd.textContent ?? ''}`,
           `the value starts ${Math.round(Math.abs(off))} px ${off < 0 ? 'above' : 'below'} its term "${(dt.textContent ?? '').trim().slice(0, 40)}" beside it`,
         );
+      }
+    }
+  }
+
+  // ---- facts-lines: the stacked lists of facts of one panel share their value column (the owner's rule of 2026-11-29) -------------
+  // Lists of facts side by side with their terms, children of one element and standing one under the other (a panel's groups under
+  // their headings): each list's values start where the first list's do, within 1 px. The mirror status at 390 px in German
+  // (2026-12-03): its group Grenze put its values at 163 px, every other group at 187 px, each list as wide as its own longest term. A
+  // list whose terms stand above their values, and lists side by side (cards of a row), are left out.
+  const valueStart = (dl: Element): number | null => {
+    if (getComputedStyle(dl).display !== 'grid') return null;
+    for (const dt of dl.querySelectorAll(':scope > dt')) {
+      const dd = dt.nextElementSibling;
+      if (!dd || dd.tagName !== 'DD') continue;
+      const t = dt.getBoundingClientRect();
+      const d = dd.getBoundingClientRect();
+      if (t.width === 0 || d.width === 0) continue;
+      return d.left >= t.right - 1 ? d.left : null;
+    }
+    return null;
+  };
+  const parents = new Set<Element>();
+  for (const dl of document.querySelectorAll('dl')) if (dl.parentElement) parents.add(dl.parentElement);
+  for (const parent of parents) {
+    const lists = [...parent.querySelectorAll(':scope > dl')]
+      .map((dl) => ({ dl, box: dl.getBoundingClientRect(), start: valueStart(dl) }))
+      .filter((l): l is { dl: Element; box: DOMRect; start: number } => l.start !== null && l.box.height > 0);
+    const [first, ...rest] = lists;
+    if (!first) continue;
+    for (const l of rest) {
+      const stacked = l.box.top >= first.box.bottom - 1 && l.box.left < first.box.right && first.box.left < l.box.right;
+      if (stacked && Math.abs(l.start - first.start) > 1) {
+        add(
+          'facts-lines',
+          l.dl,
+          l.dl.textContent ?? '',
+          `its values start at ${Math.round(l.start - first.box.left)} px, the values of the list above in the same panel at ` +
+            `${Math.round(first.start - first.box.left)} px: stacked lists of facts share their value column (one grid, its lists a subgrid)`,
+        );
+        break;
       }
     }
   }

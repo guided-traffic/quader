@@ -214,6 +214,43 @@ test.describe('a term and its value side by side start on one line (R-UI-175)', 
   });
 });
 
+test.describe('the stacked lists of facts of one panel share their value column (the owner, 2026-11-29)', () => {
+  // The mirror status at 390 px in German (2026-12-03): groups under their headings, each list as wide as its own longest term.
+  const groups = (css: string): string =>
+    `<style>.groups { inline-size: 340px; } .groups dl { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 4px 16px; margin: 0; } .groups dd { margin: 0; } ${css}</style>` +
+    '<div class="groups"><h3>Rate-Limit-Wartezeiten</h3><dl><dt>Wartezeiten</dt><dd>3</dd><dt>Gewartete Sekunden</dt><dd>95</dd></dl>' +
+    '<h3>Grenze</h3><dl><dt>Speichergrenze</dt><dd>10,0 GiB</dd><dt>Erreicht</dt><dd>Nein</dd></dl></div>';
+
+  test('the owner, 2026-11-29: two groups each as wide as its own terms are found', async ({ page }) => {
+    const found = await check(page, groups(''));
+    expect(only(found, 'facts-lines'), describe(found)).toHaveLength(1);
+  });
+
+  test('the owner, 2026-11-29: the groups on one grid, each list a subgrid, pass; lists side by side are not compared', async ({ page }) => {
+    const shared = await check(
+      page,
+      groups('.groups { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); column-gap: 16px; } .groups > * { grid-column: 1 / -1; } .groups > dl { grid-template-columns: subgrid; }'),
+    );
+    expect(only(shared, 'facts-lines'), describe(shared)).toEqual([]);
+    const row = await check(page, groups('.groups { display: flex; inline-size: 700px; } .groups > h3 { display: none; } .groups > dl { flex: 1; }'));
+    expect(only(row, 'facts-lines'), describe(row)).toEqual([]);
+  });
+
+  test("the owner, 2026-11-29: the app's fact-groups share the term column of its facts, wide and in the narrow content panel", async ({ page }) => {
+    const body = (width: number): string =>
+      `<div style="container: content / inline-size; inline-size: ${width}px"><div class="fact-groups">` +
+      '<h3>Scanning</h3><dl class="facts"><dt>Waiting</dt><dd>77</dd><dt>Being scanned</dt><dd>2</dd></dl>' +
+      '<h3>Last failure</h3><dl class="facts"><dt>Image</dt><dd>platform/observability</dd><dt>Why</dt><dd>Too large</dd></dl></div></div>';
+    for (const width of [900, 340]) {
+      const found = await check(page, body(width), '', true);
+      expect(only(found, 'facts-lines'), describe(found)).toEqual([]);
+      expect(only(found, 'facts-apart'), describe(found)).toEqual([]);
+    }
+    const apart = await check(page, body(900).replace('class="fact-groups"', 'class="other"'), '', true);
+    expect(only(apart, 'facts-lines'), describe(apart)).toHaveLength(1);
+  });
+});
+
 test.describe("a cell's content running into the next cell (R-UI-173)", () => {
   // The System page's replicas at 1,280 px (2026-11-23): the checks' grid column had a least width of 0, the table made the State
   // column narrower than "malwareUpdaterFreshclam" beside its icon, and the words ran under the heartbeat.
