@@ -1304,9 +1304,17 @@ decoded under bounds ([Q-ANS-58](#q-ans-58--the-generator-scans-the-python-sourc
 - **Which strings.** For a `.py` item whose type is not `module_utils` or `doc_fragments`, up to 2 MiB of source is scanned for module-level
   assignments `DOCUMENTATION`, `EXAMPLES` and `RETURN` whose value is one string literal (single, double or triple quotes; prefixes `r`, `u`, `R`, `U`; a
   parenthesized literal; implicit concatenation of adjacent literals). A sidecar `plugins/<dir>/<name>.yml` (or `.yaml`) next to the module or
-  plugin holds the same three keys as YAML and wins over the source. Anything else (an f-string, a value built by a name or a call, a literal
-  inside a class or a function) is **not read**: the item stays in the list with `has_docs` false and no warning, except for a literal that
-  exceeds 512 KiB or does not close, which is a warning (`docs_literal_too_large`, `docs_literal_unterminated`). A `doc_fragments` source is
+  plugin holds the same three keys as YAML and wins over the source. Anything else is **not read**, and the item stays in the list with
+  `has_docs` false. Whether that warns is decided by what the scanner can see
+  ([Q-ANS-150](#q-ans-150--a-documentation-string-built-in-python-warns-a-plugin-without-one-does-not)):
+
+  | The source | Warning |
+  |---|---|
+  | A module-level `DOCUMENTATION`, `EXAMPLES` or `RETURN` whose last `=` assigns no string literal (an f-string, bytes, a dict, a name, a call, an operator) | `docs_not_read`, naming the string and its line |
+  | A literal over 512 KiB, or one that does not close | `docs_literal_too_large`, `docs_literal_unterminated` |
+  | None of the three assigned by a statement at the start of a line (none at all, one only indented in a class, a function or a block, one bound by an import) | none: the plugin has no documentation |
+
+  A `doc_fragments` source is
   scanned for the literal attributes of its class `ModuleDocFragment`, which are merged into the entries that name them (R-ANS-051);
   `doc_fragments` and `module_utils` are listed and have no `doc` of their own
   ([H-891](#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry)).
@@ -3402,7 +3410,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A lexical scan for module-level `DOCUMENTATION`, `EXAMPLES`, `RETURN` string literals, plus YAML sidecars; YAML decoded into a node tree under the bounds of `meta/runtime.yml`; fragments not merged (chosen) | R-ANS-034 | No execution; what ansible-doc itself does for modules (it reads these strings from the source); bounded; deterministic; a leaf package with a fuzz target | A value built by an expression is not read; fragments are listed, not merged (H-891, H-892) |
+| (a) A lexical scan for module-level `DOCUMENTATION`, `EXAMPLES`, `RETURN` string literals, plus YAML sidecars; YAML decoded into a node tree under the bounds of `meta/runtime.yml`; fragments not merged (chosen) | R-ANS-034 | No execution; what ansible-doc itself does for modules (it reads these strings from the source); bounded; deterministic; a leaf package with a fuzz target | A value built by an expression is not read; fragments are listed, not merged (H-891); a string built in Python warns (Q-ANS-150) |
 | (b) A real Python parser | Parse the module to an AST | Handles every literal form | A Go Python parser is a large dependency and a new untrusted-input parser for little gain |
 | (c) Merge same-collection fragments too | Resolve `extends_documentation_fragment` of `plugins/doc_fragments/` | Closer to ansible-doc for collections that use their own fragments | The merge rules (options override, lists extend, per-key exceptions) are ansible-doc's to define; a wrong merge shows wrong parameters; the builtin and other collections' fragments stay unresolvable anyway |
 
@@ -3410,7 +3418,7 @@ Status: **Decided by the development agent** — selected from the options below
 what the author wrote and names the fragments, (c) can be added later without changing the stored shape (`extendsFragments` already carries the names). Revisit
 when an owner collection uses fragments for its parameters.
 
-**Applied in the spec:** R-ANS-034; H-891, H-892.
+**Applied in the spec:** R-ANS-034; H-891.
 
 ### Q-ANS-59 · The documentation is derived tables, one row per entry, not a document per version
 
@@ -3894,7 +3902,7 @@ ersetzen") makes the documentation site the measure, which merges them. A fragme
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Merge the collection's own fragments by ansible-doc's rules, read from the literal attributes of `class ModuleDocFragment` by the scanner; the entry's option keeps its place, the fragment's follow (chosen) | `fragments.go` | What ansible-doc shows, proven against its output for the same files; nothing is executed; one fragment serves every entry | A fragment computed in Python is not read (H-892) |
+| (a) Merge the collection's own fragments by ansible-doc's rules, read from the literal attributes of `class ModuleDocFragment` by the scanner; the entry's option keeps its place, the fragment's follow (chosen) | `fragments.go` | What ansible-doc shows, proven against its output for the same files; nothing is executed; one fragment serves every entry | A fragment computed in Python is not read; it warns `docs_fragment_not_read` |
 | (b) As (a), with the options sorted by name, as the documentation site lists them | — | The site's order | Quader's tables keep the source's order everywhere else, and a remote's entry (ansible-doc's JSON) is in (a)'s order: the two classes would differ |
 | (c) Also fetch fragments of other collections from repositories this installation holds | — | `community.general.*` fragments merged | A publish would depend on another repository and on the reader's rights to it; `ansible.builtin` is not in any repository |
 
@@ -4289,6 +4297,22 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-ANS-060, R-ANS-022.
 
+### Q-ANS-150 · A documentation string built in Python warns; a plugin without one does not
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** on 2026-12-03 — selected from the options below; it stands
+until the owner objects. Context: the scanner of R-ANS-034 reads literals and runs no Python (Q-ANS-58); a plugin whose `DOCUMENTATION` was
+built in Python was listed without documentation and without a word of why.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A statement at the start of a line that assigns one of the three names with `=` and no literal the scanner reads warns `docs_not_read`, with the name and the line; no assignment, no warning (chosen) | `assigns` in `scan.go` | The author learns why the page is empty; lexical, so the scanner stays the bounded one it is; a plugin that has no documentation stays quiet | An import or an indented assignment stays without a warning; ansible-doc does not read those either |
+| (b) Warn for every plugin without documentation | — | Nothing is missed | Every `module_utils`-like helper and every undocumented filter warns; the import's log fills with noise |
+| (c) Also warn for `from … import DOCUMENTATION` | — | One more form named | A small parser of import statements for a form `ansible-test sanity` refuses anyway |
+
+**Choice:** (a). The last assignment wins, as in Python: a literal followed by `DOCUMENTATION = DOCUMENTATION + EXTRA` warns. A fragment's
+attribute assigned that way warns `docs_fragment_not_read` with the same text. `docgen.Version` is 5, so the reindex adds the warning to the stored `warnings` of versions
+published before. **Applied in the spec:** R-ANS-034 (H-892 closed).
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -4607,15 +4631,6 @@ generator merges the collection's own (R-ANS-051) and lists the others (`extends
 `ansible.builtin.files` (mode, owner, group and the like) or a fragment of another collection is missing from its parameter table, and
 `module_utils` and `doc_fragments` files are listed without a page. Live for every generated entry that extends such a fragment (most file
 modules extend `ansible.builtin.files`); an entry of a **remote** is not affected, its upstream merged them.
-
-### H-892 · The generator reads literals, not Python
-
-A `DOCUMENTATION`, `EXAMPLES` or `RETURN` that is not a module-level string literal, and a fragment's attribute that is not a literal in the
-body of its class (built by concatenation with a name, a call, an f-string, assigned inside a function, or imported from another file), is
-not read: a plugin is listed with `has_docs` false and **no warning**, because a lexical scan cannot tell "no documentation" from
-"documentation in a form it does not understand"; a fragment of the collection that is not read stays listed with the warning
-`docs_fragment_not_read`. Live for collections that generate their documentation at build time (measured on 2026-11-26: `amazon.aws`
-builds its `boto3` fragment in Python, so 95 of its modules keep it unmerged).
 
 ### H-893 · An upstream's HTML and the sanitizer policy can differ in what they keep
 

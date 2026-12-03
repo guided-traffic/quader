@@ -62,6 +62,9 @@ func (g *Generator) readFragment(it *item, attr string) fragment {
 	case !have:
 		g.warns.add(p, CodeFragmentNotRead, "the fragment has no attribute "+attr+" whose value is a string literal, so it is not merged")
 		return fragment{}
+	case lit.status == litNotLiteral:
+		g.warns.add(p, CodeFragmentNotRead, notReadMessage(attr, lit.line)+"; the fragment is not merged")
+		return fragment{}
 	case lit.status == litTooLarge:
 		g.warns.add(p, CodeLiteralTooLarge, attr+" is larger than the bound of a literal")
 		return fragment{}

@@ -6,7 +6,7 @@ import (
 )
 
 // The literal scanner (R-ANS-034, Q-ANS-58): it reads Python source as bytes and finds the module-level assignments of DOCUMENTATION,
-// EXAMPLES and RETURN whose value is one string literal. It evaluates nothing and is no Python parser: it knows the strings, the comments, the
+// EXAMPLES and RETURN whose value is one string literal, and notes one whose value is anything else. It evaluates nothing and is no Python parser: it knows the strings, the comments, the
 // brackets and the line starts, which is what it takes to tell a module-level statement from text inside a string, a call or a function. It
 // uses no regular expression and visits every byte once.
 
@@ -20,12 +20,16 @@ const (
 	litTooLarge
 	// litUnterminated is a literal that does not close before the end of the source.
 	litUnterminated
+	// litNotLiteral is an assignment whose value is no string literal the scanner reads (a call, a name, an operator, an f-string, a
+	// dict): it is not evaluated, and the generator warns (Q-ANS-150).
+	litNotLiteral
 )
 
-// literal is the value of one assignment.
+// literal is the value of one assignment; line is the line of the source the assignment starts on, counted from 1.
 type literal struct {
 	text   string
 	status literalStatus
+	line   int
 }
 
 // docNames are the three module-level names that are read.
@@ -59,7 +63,8 @@ type scanState struct {
 	indent  int
 }
 
-// scanLiterals returns the last literal assigned to each of the three names. maxText bounds the decoded text of one literal.
+// scanLiterals returns the last value assigned to each of the three names: a literal, or litNotLiteral for a value it does not read.
+// maxText bounds the decoded text of one literal.
 func scanLiterals(src []byte, maxText int) map[string]literal {
 	return scan(src, maxText, &scanState{})
 }
@@ -126,15 +131,28 @@ func scan(src []byte, maxText int, st *scanState) map[string]literal {
 	out := map[string]literal{}
 	n := len(src)
 	i, depth, lineStart := 0, 0, true
+	// line is the line of linePos; both move forward only, so counting the lines of the assignments reads every byte once.
+	line, linePos := 1, 0
+	lineAt := func(p int) int {
+		line += bytes.Count(src[linePos:p], []byte{'\n'})
+		linePos = p
+		return line
+	}
 	for i < n {
 		c := src[i]
 		if lineStart && depth == 0 {
 			lineStart = false
 			if name, j, ok := st.lineName(src, i); ok {
-				if next, lit, read := assignment(src, j, maxText); read {
+				next, lit, read := assignment(src, j, maxText)
+				if read {
+					lit.line = lineAt(i)
 					out[name] = lit
 					i = next
 					continue
+				}
+				if assigns(src, j) {
+					// The last assignment is the value Python ends with: one the scanner cannot read replaces a literal before it.
+					out[name] = literal{status: litNotLiteral, line: lineAt(i)}
 				}
 			}
 		}
@@ -172,6 +190,12 @@ func scan(src []byte, maxText int, st *scanState) map[string]literal {
 		}
 	}
 	return out
+}
+
+// assigns reports whether the name that ends at j is assigned with "=": not compared ("=="), annotated (":") or augmented ("+=").
+func assigns(src []byte, j int) bool {
+	k := skipBlank(src, j, false)
+	return k < len(src) && src[k] == '=' && (k+1 >= len(src) || src[k+1] != '=')
 }
 
 // assignment reads "= <literal>[ <literal>...]" after a name that ends at j, with an optional pair of parentheses around the literals. read

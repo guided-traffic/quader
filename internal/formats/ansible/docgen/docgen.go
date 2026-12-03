@@ -27,8 +27,9 @@ import (
 // Version is the version of the code that derives the rows, stored as ansible_version_docs.generator: the reindex rebuilds a version whose
 // stored generator is older (R-ANS-044). It is raised with every change of what the generator makes of a source: 2 keeps the configuration
 // of an option, version_added_collection and positional (R-ANS-049, R-ANS-050); 3 merges the collection's fragments, reads a role's
-// argument specs and the changelog (R-ANS-051 to R-ANS-053); 4 reads a changelog in docs/ as well (R-ANS-053, R-ANS-062).
-const Version = 4
+// argument specs and the changelog (R-ANS-051 to R-ANS-053); 4 reads a changelog in docs/ as well (R-ANS-053, R-ANS-062); 5 warns of a
+// documentation string assigned a value it does not read (docs_not_read, Q-ANS-150).
+const Version = 5
 
 // Limits are the bounds the generator reads under (R-ANS-031). A bound crossed drops that part, sets Truncated and adds a warning; it
 // never fails a publish (R-ANS-034).
@@ -68,17 +69,20 @@ type Member struct {
 const (
 	CodeLiteralTooLarge    = "docs_literal_too_large"
 	CodeLiteralUnterminate = "docs_literal_unterminated"
-	CodeYAMLRefused        = "docs_yaml_refused"
-	CodeBudgetExhausted    = "docs_budget_exhausted"
-	CodeInvalidName        = "docs_invalid_name"
-	CodeEntryTooLarge      = "docs_entry_too_large"
-	CodeEntriesTruncated   = "docs_entries_truncated"
-	CodeVersionTooLarge    = "docs_version_too_large"
-	CodeFileTooLarge       = "docs_file_too_large"
-	CodeFileNotUTF8        = "docs_file_not_utf8"
-	CodeFilesTruncated     = "docs_files_truncated"
-	CodeFileNameConflict   = "docs_file_name_conflict"
-	CodeReadmeNotMarkdown  = "readme_not_markdown"
+	// CodeNotRead is a module-level DOCUMENTATION, EXAMPLES or RETURN assigned a value that is no string literal (Q-ANS-150): the generator
+	// evaluates no Python, so the plugin is listed without that string. A plugin that assigns none of them has no warning.
+	CodeNotRead           = "docs_not_read"
+	CodeYAMLRefused       = "docs_yaml_refused"
+	CodeBudgetExhausted   = "docs_budget_exhausted"
+	CodeInvalidName       = "docs_invalid_name"
+	CodeEntryTooLarge     = "docs_entry_too_large"
+	CodeEntriesTruncated  = "docs_entries_truncated"
+	CodeVersionTooLarge   = "docs_version_too_large"
+	CodeFileTooLarge      = "docs_file_too_large"
+	CodeFileNotUTF8       = "docs_file_not_utf8"
+	CodeFilesTruncated    = "docs_files_truncated"
+	CodeFileNameConflict  = "docs_file_name_conflict"
+	CodeReadmeNotMarkdown = "readme_not_markdown"
 )
 
 // readmeFileName is the name of the README in a set, whatever the manifest called the file (R-ANS-033).
@@ -486,6 +490,9 @@ func (g *Generator) sources(it *item) (examples string, docNode, retNode *yamlNo
 		case litUnterminated:
 			g.warns.add(it.path+".py", CodeLiteralUnterminate, key+" does not close")
 			return nil, ""
+		case litNotLiteral:
+			g.warns.add(it.path+".py", CodeNotRead, notReadMessage(key, lit.line))
+			return nil, ""
 		}
 		parsed, err := parseYAML(lit.text)
 		if err != nil {
@@ -502,6 +509,8 @@ func (g *Generator) sources(it *item) (examples string, docNode, retNode *yamlNo
 			examples = text(n)
 		case lit.status == litOK:
 			examples = lit.text
+		case lit.status == litNotLiteral:
+			g.warns.add(it.path+".py", CodeNotRead, notReadMessage("EXAMPLES", lit.line))
 		case lit.status == litTooLarge:
 			g.warns.add(it.path+".py", CodeLiteralTooLarge, "EXAMPLES is larger than the bound of a literal")
 		default:
@@ -509,6 +518,12 @@ func (g *Generator) sources(it *item) (examples string, docNode, retNode *yamlNo
 		}
 	}
 	return examples, docNode, retNode
+}
+
+// notReadMessage is the text of a docs_not_read warning: the string, the line of its assignment and why it is not read.
+func notReadMessage(name string, line int) string {
+	return fmt.Sprintf("%s on line %d is assigned a value that is not a string literal (built in Python, by a call, a name, an operator or an "+
+		"f-string), so it is not read: the generator reads literals and runs no Python", name, line)
 }
 
 // role builds the entry of a role.

@@ -188,9 +188,9 @@ func TestR_ANS_034_AModuleIsDocumentedFromItsLiterals(t *testing.T) {
 	}
 }
 
-// TestR_ANS_034_WhatTheScannerDoesNotReadIsListedWithoutDocumentation: a DOCUMENTATION assembled by a call, inside a function, in an f-string
-// or in bytes, is not read and gives no warning; __init__ and private files are no items; module_utils and doc_fragments are listed without
-// docs; a sidecar wins over the source.
+// TestR_ANS_034_WhatTheScannerDoesNotReadIsListedWithoutDocumentation: a DOCUMENTATION assembled by a call, in an f-string or in bytes is
+// not read and warns (docs_not_read, Q-ANS-150), one inside a function is no module-level name and does not; __init__ and private files are no
+// items; module_utils and doc_fragments are listed without docs; a sidecar wins over the source.
 func TestR_ANS_034_WhatTheScannerDoesNotReadIsListedWithoutDocumentation(t *testing.T) {
 	set := build(t, docgen.DefaultLimits(), "", map[string]string{
 		"plugins/modules/joined.py":           "DOCUMENTATION = ''.join(['a: b'])\n",
@@ -206,8 +206,14 @@ func TestR_ANS_034_WhatTheScannerDoesNotReadIsListedWithoutDocumentation(t *test
 		"plugins/filter/is_cidr.py":           "DOCUMENTATION = (\n    'short_description: Checks a CIDR\\n'\n    'description: x\\n'\n)\n",
 		"plugins/modules/storage/s3.py":       "DOCUMENTATION = '''short_description: s3'''\n",
 	})
-	if got := codes(set); len(got) != 0 {
-		t.Errorf("warnings = %v, want none", got)
+	var warned []string
+	for _, w := range set.Warnings {
+		warned = append(warned, w.Code+" "+w.Path)
+	}
+	if want := []string{
+		docgen.CodeNotRead + " plugins/modules/bytes.py", docgen.CodeNotRead + " plugins/modules/fstr.py", docgen.CodeNotRead + " plugins/modules/joined.py",
+	}; !reflect.DeepEqual(warned, want) {
+		t.Errorf("warnings = %v, want %v", warned, want)
 	}
 	for _, n := range []string{"joined", "infunc", "fstr", "bytes"} {
 		if e := entry(t, set, "module", n); e.HasDocs {
@@ -241,7 +247,31 @@ func TestR_ANS_034_WhatTheScannerDoesNotReadIsListedWithoutDocumentation(t *test
 	}
 }
 
-// TestR_ANS_034_ABoundOrARefusalDropsThePartAndWarns: an unterminated literal, a literal over its bound, YAML with an anchor, a merge key or
+// TestR_ANS_034_ADocumentationStringBuiltInPythonWarns: a module-level DOCUMENTATION, EXAMPLES or RETURN whose last value is no
+// literal warns docs_not_read with the string's name and line, and the plugin is listed without it; a plugin that assigns none of them, or
+// assigns one only inside a function, has no warning.
+func TestR_ANS_034_ADocumentationStringBuiltInPythonWarns(t *testing.T) {
+	set := build(t, docgen.DefaultLimits(), "", map[string]string{
+		"plugins/modules/built.py":  "DOCUMENTATION = '''short_description: s'''\nDOCUMENTATION = BASE + EXTRA\nEXAMPLES = '''- x: y'''\n",
+		"plugins/modules/none.py":   "def main():\n    pass\n",
+		"plugins/modules/inside.py": "def doc():\n    RETURN = make()\n",
+	})
+	if len(set.Warnings) != 1 {
+		t.Fatalf("warnings = %+v, want the one of built.py", set.Warnings)
+	}
+	w := set.Warnings[0]
+	if w.Code != docgen.CodeNotRead || w.Path != "plugins/modules/built.py" ||
+		!strings.Contains(w.Message, "DOCUMENTATION on line 2 ") || !strings.Contains(w.Message, "not a string literal") {
+		t.Errorf("warning = %+v", w)
+	}
+	for _, n := range []string{"built", "none", "inside"} {
+		if e := entry(t, set, "module", n); e.HasDocs {
+			t.Errorf("%s has docs: %s", n, e.Doc)
+		}
+	}
+}
+
+// TestR_ANS_034_ABoundOrARefusalDropsThePartAndWarns:an unterminated literal, a literal over its bound, YAML with an anchor, a merge key or
 // too many nodes, a bad name and a README that is not Markdown each give a warning and never an error.
 func TestR_ANS_034_ABoundOrARefusalDropsThePartAndWarns(t *testing.T) {
 	many := "DOCUMENTATION = '''\n" + strings.Repeat("- a\n", 30000) + "'''\n"

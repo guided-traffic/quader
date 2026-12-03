@@ -10009,10 +10009,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-112 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+113 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 112 questions</summary>
+<summary>Q-ANS: 113 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10128,6 +10128,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-143](spec/formats/ansible.md#q-ans-143--the-import-warns-of-what-galaxys-importer-checks-without-running-a-program-and-refuses-nothing-for-it) | The import warns of what Galaxy's importer checks without running a program, and refuses nothing for it | — | (a) Warn of the four, refuse nothing | — |
 | [Q-ANS-144](spec/formats/ansible.md#q-ans-144--a-changelog-in-docs-is-a-changelog-and-the-generator-version-is-4) | A changelog in docs/ is a changelog, and the generator version is 4 | — | (a) The finder reads docs/ too, the root's first; `docgen.Version` 4 | — |
 | [Q-ANS-145](spec/formats/ansible.md#q-ans-145--the-screens-publish-takes-no-signature-a-gated-repositorys-version-is-signed-afterwards) | The screens' publish takes no signature; a gated repository's version is signed afterwards | — | (a) The dialog takes the archive only; the version's page says it is refused until signed | — |
+| [Q-ANS-150](spec/formats/ansible.md#q-ans-150--a-documentation-string-built-in-python-warns-a-plugin-without-one-does-not) | A documentation string built in Python warns; a plugin without one does not | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) A statement at the start of a line that assigns one of the three names with `=` and no literal the scanner reads warns `docs_not_read`, with the name and the line; no assignment, no warning | — |
 
 </details>
 
