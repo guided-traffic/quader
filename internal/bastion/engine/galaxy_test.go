@@ -20,7 +20,9 @@ func TestR_BAS_019_TheGalaxyTokenSchemeIsACredentialOfTheProtocolFamily(t *testi
 		if strings.HasPrefix(f.Request.Header.Get("Authorization"), "Token ") && !strings.HasPrefix(f.Request.URL.Path, "/api/ansible/") {
 			return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", "", iface.Subject{Kind: iface.SubjectInvalid}), nil, ""), nil
 		}
-		return resp(http.StatusOK, marking(iface.ClassPass, iface.ReadFull, "web/npm-all", tokenSubject("full", nil)), nil, `{}`), nil
+		// The marking names the addressed repository, as the main installation's does (R-BAS-013): a marking of another repository
+		// teaches no shape for this one, and its check in the background (Q-BAS-544) would land among the requests counted below.
+		return resp(http.StatusOK, marking(iface.ClassPass, iface.ReadFull, s.site.repoOf(f.Request.URL.Path), tokenSubject("full", nil)), nil, `{}`), nil
 	}
 	galaxy := "/api/ansible/web/galaxy/api/v3/collections/acme/tools/"
 	before := len(s.main.requests())
