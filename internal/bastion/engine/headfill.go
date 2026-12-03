@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"io"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
@@ -44,13 +45,33 @@ func (e *engine) fillForHead(q *rq, resp *mainclient.Response, limit int64) bool
 		return false
 	}
 	defer done()
+	read := &headBodyCount{r: got.Body}
+	got.Body = readCloser{Reader: read, Closer: got.Body}
 	e.process(q, got, sent, nil)
+	// The caller caused the transfer and pays for it as if it had received the bytes (R-BAS-096, Q-BAS-549). A caller the answer
+	// named has its charge by now (Q-BAS-471).
+	if q.charge != nil {
+		q.charge.Served(q.ctx(), false, read.n)
+	}
 	return true
 }
 
+// headBodyCount counts the bytes read through it.
+type headBodyCount struct {
+	r io.Reader
+	n int64
+}
+
+func (c *headBodyCount) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
 // admitFill admits the GET of fillForHead as a request to the main installation (R-BAS-035, R-BAS-096): the link, the miss
-// figure of the caller's address and the subject's upstream requests, as for a forward. A refusal writes nothing: the caller
-// receives the HEAD's answer the Bastion holds already (Q-BAS-478).
+// figure of the caller's address, the subject's uncached bytes of the hour, as a download it leads would be (Q-BAS-549), and its
+// upstream requests, as for a forward. A refusal writes nothing: the caller receives the HEAD's answer the Bastion holds already
+// (Q-BAS-478).
 func (e *engine) admitFill(q *rq) bool {
 	if !e.d.Link.Reachable() {
 		return false
@@ -64,6 +85,9 @@ func (e *engine) admitFill(q *rq) bool {
 	if q.charge == nil {
 		q.pendingUpstream++
 		return true
+	}
+	if q.charge.Uncached(q.ctx()) != nil {
+		return false
 	}
 	return q.charge.Upstream(q.ctx()) == nil
 }

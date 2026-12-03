@@ -423,16 +423,12 @@ func (c *Charge) Upstream(ctx context.Context) *Refusal {
 // transfer is paced to the subject's bytes per second of its kind, never below [FloorBytesPerSecond] (Q-BAS-330). The lease is
 // held until [Charge.End].
 func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
-	what, fig, code, limit, rate := "unc", FigureUncachedBytesPerHour, CodeUpstreamLimitReached, value(c.fig.UncachedBytesPerHour), value(c.fig.UncachedBytesPerSecond)
+	what, rate := "unc", value(c.fig.UncachedBytesPerSecond)
 	if cached {
-		what, fig, code, limit, rate = "cac", FigureCachedBytesPerHour, CodeDownloadLimitReached, value(c.fig.CachedBytesPerHour), value(c.fig.CachedBytesPerSecond)
+		what, rate = "cac", value(c.fig.CachedBytesPerSecond)
 	}
-	if limit > 0 {
-		if est, cur, prev, el := c.estimate(ctx, what, hour, 0); est >= float64(limit) {
-			if r := c.decide(&Refusal{Code: code, Figure: fig, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur), float64(prev), el, float64(limit), hour)}); r != nil {
-				return r
-			}
-		}
+	if r := c.hourBytes(ctx, cached); r != nil {
+		return r
 	}
 	if limit := value(c.fig.BytesPerDay); limit > 0 {
 		if est, cur, prev, el := c.estimate(ctx, "day", day, 0); est >= float64(limit) {
@@ -450,6 +446,27 @@ func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
 		c.mu.Unlock()
 	}
 	return nil
+}
+
+// Uncached is the check before the Bastion reads for the caller a document it does not write to it, the GET of a HEAD
+// (Q-BAS-549): the hour figure of the uncached bytes, as before a transfer the caller leads; no day figure, no lease, no pace. The
+// bytes read are then counted as uncached ([Charge.Served]).
+func (c *Charge) Uncached(ctx context.Context) *Refusal { return c.hourBytes(ctx, false) }
+
+// hourBytes checks the hour figure of the cached or the uncached bytes before bytes of that kind are moved for the subject.
+func (c *Charge) hourBytes(ctx context.Context, cached bool) *Refusal {
+	what, fig, code, limit := "unc", FigureUncachedBytesPerHour, CodeUpstreamLimitReached, value(c.fig.UncachedBytesPerHour)
+	if cached {
+		what, fig, code, limit = "cac", FigureCachedBytesPerHour, CodeDownloadLimitReached, value(c.fig.CachedBytesPerHour)
+	}
+	if limit <= 0 {
+		return nil
+	}
+	est, cur, prev, el := c.estimate(ctx, what, hour, 0)
+	if est < float64(limit) {
+		return nil
+	}
+	return c.decide(&Refusal{Code: code, Figure: fig, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur), float64(prev), el, float64(limit), hour)})
 }
 
 // lease is a held transfer of the subject: the counter it was claimed in.
@@ -502,7 +519,8 @@ func (c *Charge) claimLease(ctx context.Context, limit int64) bool {
 }
 
 // Served counts n bytes the request wrote to the caller: from the cache, or as they came from the main installation or the
-// object store (uncached). The counters are raised once a mebibyte and at the end.
+// object store (uncached); and the uncached bytes the Bastion read for the caller without writing them, the GET of a HEAD
+// (Q-BAS-549). The counters are raised once a mebibyte and at the end.
 func (c *Charge) Served(ctx context.Context, cached bool, n int64) {
 	if n <= 0 {
 		return

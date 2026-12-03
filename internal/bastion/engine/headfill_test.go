@@ -3,9 +3,11 @@ package engine
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/budget"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 )
@@ -146,7 +148,8 @@ func TestR_BAS_035_TheGetOfAHeadIsAMissAndARefusedOnePassesTheHeadOn(t *testing.
 
 // TestR_BAS_096_AHeadIsChargedAsARequestAndItsGetAsAnUpstreamRequest: at the Bastion's place a HEAD answered from the cache is
 // charged as one request and nothing upstream, as a cached GET of a document is; the GET of a cold HEAD is a second upstream
-// request. With one upstream request an hour the cold HEAD is answered from the HEAD's own answer and its GET is not sent.
+// request and its body the caller's uncached bytes (Q-BAS-549). With one upstream request an hour the cold HEAD is answered from
+// the HEAD's own answer and its GET is not sent.
 func TestR_BAS_096_AHeadIsChargedAsARequestAndItsGetAsAnUpstreamRequest(t *testing.T) {
 	const path = "/api/npm/web/npm-all/p"
 	t.Run("charged", func(t *testing.T) {
@@ -157,7 +160,7 @@ func TestR_BAS_096_AHeadIsChargedAsARequestAndItsGetAsAnUpstreamRequest(t *testi
 			}
 		})
 		row := anonymousRow(t, use)
-		if row.Requests != 4 || row.UpstreamRequests != 2 || row.CachedBytes != 0 || row.UncachedBytes != 0 {
+		if row.Requests != 4 || row.UpstreamRequests != 2 || row.CachedBytes != 0 || row.UncachedBytes != int64(len(`{"name":"p"}`)) {
 			t.Fatalf("the usage %+v", row)
 		}
 	})
@@ -168,6 +171,31 @@ func TestR_BAS_096_AHeadIsChargedAsARequestAndItsGetAsAnUpstreamRequest(t *testi
 			t.Fatal("the GET the budget refused kept the document")
 		}
 	})
+}
+
+// TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes: the GET a cold HEAD of a 1 KiB document sends is admitted by
+// the caller's uncached bytes of the hour and charges the 1 KiB it reads to them, although the caller receives none of it
+// (Q-BAS-549). With 1 KiB an hour the next cold HEAD's GET is refused: the HEAD's own answer is passed on, nothing is kept and the
+// figure counts the refusal. Documents of 1 KiB.
+func TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes(t *testing.T) {
+	const first, second = "/api/npm/web/npm-all/p", "/api/npm/web/npm-all/q"
+	s, use := budgetSite(t, iface.Figures{UncachedBytesPerHour: limitOf(1024)}, iface.ModeEnforce)
+	body := strings.Repeat("d", 1024)
+	s.site.docs[first], s.site.docs[second] = body, body
+	costOf(t, s.harness, "a cold HEAD", 2, func() { headOK(t, s.harness, first, `"d0"`, body) })
+	if row := anonymousRow(t, use); row.UncachedBytes != 1024 || row.UpstreamRequests != 2 || len(row.Limited) != 0 {
+		t.Fatalf("the usage of the cold HEAD %+v, want 1024 uncached bytes and two upstream requests", row)
+	}
+	reqs := costOf(t, s.harness, "a cold HEAD past the figure", 1, func() { headOK(t, s.harness, second, `"d0"`, body) })
+	if reqs[0].Method != http.MethodHead {
+		t.Fatalf("the HEAD past the figure sent %+v, want its HEAD only", reqs)
+	}
+	if _, ok := s.e.loadEntry(t.Context(), second); ok {
+		t.Fatal("the GET the figure refused kept the document")
+	}
+	if row := anonymousRow(t, use); row.UncachedBytes != 0 || row.UpstreamRequests != 1 || row.Limited[budget.FigureUncachedBytesPerHour] != 1 {
+		t.Fatalf("the usage of the refused GET %+v, want the HEAD's upstream request and the figure's refusal", row)
+	}
 }
 
 // TestR_BAS_059_OnlyTheGetOfAHeadSaysItIsForAHead: the GET a HEAD's fill sends and the conditional GET that revalidates a document

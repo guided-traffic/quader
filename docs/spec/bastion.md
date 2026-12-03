@@ -5774,7 +5774,9 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
   checked before it starts against the hour and day figures, paced
   ([Q-BAS-330](#q-bas-330--a-hit-is-paced-by-the-callers-cached-bytes-per-second-never-below-64-kib-a-second)) and counted as a parallel
   transfer. A `shared` or `private` document, a page of the web interface and documentation are counted only, as R-LIM-007 says of a
-  document.
+  document. The `GET` a cold `HEAD` sends for a document is admitted by the caller's `uncachedBytesPerHour` and its body charged to the
+  caller's uncached bytes, though the caller receives none of it
+  ([Q-BAS-549](#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes)).
 - **Subjects** ([Q-BAS-328](#q-bas-328--the-subject-a-bastion-charges-is-the-one-the-main-installation-names)):
 
 | Caller | Subject key | Where the key comes from |
@@ -5872,7 +5874,8 @@ Acceptance criteria:
   `TestR_BAS_096_TheSubjectsOfARequest` (a technical token's two secrets, a token without limits, one `/64`, an address rule) and
   `TestR_BAS_096_TheBudgetsFiguresAreTheInterfaces`; unit (`internal/bastion/engine`, 0.05 s, an artifact of 64 bytes):
   `TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServedADocument` and
-  `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; integration `bastionshared`
+  `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; since Q-BAS-549
+  `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` (0.01 s, documents of 1 KiB); integration `bastionshared`
   `TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets` (0.2 s, counters); integration `bastion`
   `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation` (about 4 s with its world, one
   npm document): an anonymous caller over two requests an hour refused in npm's shape while another address is served, its usage at the
@@ -16037,7 +16040,8 @@ Status: **Decided by the development agent on 2026-11-26** (package W34-E18) —
 owner objects.
 
 Context: Q-BAS-475 charges the `GET` a `HEAD` sends as a forward: a miss of the caller's address (R-BAS-035), an upstream request of its
-subject (R-BAS-096), a slot and, for the anonymous caller, the ceiling (R-BAS-025, R-BAS-094). When the `GET` is refused or not answered,
+subject (R-BAS-096), a slot and, for the anonymous caller, the ceiling (R-BAS-025, R-BAS-094); since Q-BAS-549 also the subject's uncached
+bytes. When the `GET` is refused or not answered,
 the Bastion already holds the main installation's answer to the `HEAD`.
 
 | Option | What it means | For | Against |
@@ -16096,7 +16100,7 @@ For a `HEAD` it records none of them and charges its request figures. The brief:
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The item store's `Served` records nothing for it (`Options.NoDownload`), and the charge counts no cached bytes, does not pace, admits without the download's checks and takes no parallel lease (`Charge.NoDownload`); request figures, upstream requests and uncached bytes stay (chosen) | One switch in each of the two places every format passes | Every format and every serve point at once; the answer and its marking unchanged | The bytes the Bastion receives are charged at the main installation to no figure of bytes; they are bounded by the memory bound of a document (Q-BAS-477) and the Bastion's own figures (H-2374) |
+| (a) The item store's `Served` records nothing for it (`Options.NoDownload`), and the charge counts no cached bytes, does not pace, admits without the download's checks and takes no parallel lease (`Charge.NoDownload`); request figures, upstream requests and uncached bytes stay (chosen) | One switch in each of the two places every format passes | Every format and every serve point at once; the answer and its marking unchanged | The bytes the Bastion receives are charged at the main installation to no figure of bytes; they are bounded by the memory bound of a document (Q-BAS-477) and, since Q-BAS-549, the caller's uncached bytes at the Bastion |
 | (b) Skip only the audit event | | The audit log right | The statistics and the budget still count a download nobody asked for |
 | (c) Each serve point asks | | Explicit | Five places in four packages to keep in step; a format's own serve point forgotten counts again |
 
@@ -17329,6 +17333,26 @@ A line spooled by a replica of version 17 has no IDs and is recorded as it alway
 **Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-039, Q-BAS-78; H-444 closed; code: `iface.DownloadEvent.ID` in
 [wire.go](../../internal/bastion/iface/wire.go), `spool` and `keepRest` in [reporter.go](../../internal/bastion/downloads/reporter.go),
 `once` in [downloads.go](../../internal/bastionmain/downloads.go), [spooled.go](../../internal/bastionmain/spooled.go), migration 00184.
+
+### Q-BAS-549 · The GET of a HEAD is paid from the caller's uncached bytes
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): whoever causes a transfer pays for it, the leader rule of R-LIM-006. It
+closes H-2374.
+
+Context: the `GET` a cold `HEAD` of a document sends (Q-BAS-476) reads up to the memory bound, 64 MiB, from the main installation while
+the caller receives a few hundred bytes. It was charged as a miss of the address and an upstream request, and its bytes nowhere, so a
+caller that `HEAD`s many distinct large documents moved bytes no byte figure bounded.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The `GET` is admitted by the caller's `uncachedBytesPerHour`, as a download the caller leads is, and the bytes it reads are charged to its uncached bytes (chosen) | A caller past the figure gets the `HEAD`'s own answer (Q-BAS-478); one under it pays the document | The figure that bounds what a caller makes the Bastion read bounds this read too; no new setting | A caller pays bytes it never received |
+| (b) A lower memory bound for the `GET` of a `HEAD` | Larger documents stay a forwarded `HEAD` | Smaller reads | An npm document of thousands of versions is normal at enterprise scale and would cost a forward per `HEAD` again |
+| (c) Leave it | | Nothing to build | The read stays outside every byte figure |
+
+**Choice:** (a). No day figure, lease or pace: the caller receives no download. **Applied in the spec:** R-BAS-096, Q-BAS-478; H-2374
+closed; code: `admitFill` and `fillForHead` in [headfill.go](../../internal/bastion/engine/headfill.go), `Charge.Uncached` in
+[budget.go](../../internal/bastion/budget/budget.go).
 
 ## What this does not cover
 

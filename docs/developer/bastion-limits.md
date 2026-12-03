@@ -431,8 +431,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   sequence from two addresses in `TestR_BAS_021_R_BAS_094_AnAnonymousPullAndAnAnonymousDocumentSpareTheMainInstallation` (area `bastion`,
   about 0.15 s more, one more tag of the same manifest). What it costs and what was measured:
   [developer/bastion.md](bastion.md#a-head-of-a-document-answered-from-the-cache). Decisions Q-BAS-475 to Q-BAS-478 of
-  [spec/bastion.md](../spec/bastion.md#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps); gap H-2374 of
-  [security/bastion.md](../security/bastion.md#h-2374--a-head-makes-the-bastion-read-a-document-its-caller-never-receives).
+  [spec/bastion.md](../spec/bastion.md#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps); gap H-2374, closed on
+  2026-12-03 by [Q-BAS-549](../spec/bastion.md#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes).
 
 ### E19 · Interface version 9: a fill for a HEAD is no download, and a replica says whether its cache is shared
 
