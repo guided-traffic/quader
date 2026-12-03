@@ -62,7 +62,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `auth`
 
 <details>
-<summary>46 keys</summary>
+<summary>45 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -85,9 +85,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `auth.rate_limit.device_code_failures` `QUADER_AUTH_RATE_LIMIT_DEVICE_CODE_FAILURES` | integer, at least 1; default `5` | Wrong device user codes per user within auth.cli\_login.ttl, cluster-wide. |
 | `auth.rate_limit.exempt_cidrs` `QUADER_AUTH_RATE_LIMIT_EXEMPT_CIDRS` | list; default `[]` | Client addresses or CIDRs that are never throttled. |
 | `auth.rate_limit.failures_per_address` `QUADER_AUTH_RATE_LIMIT_FAILURES_PER_ADDRESS` | integer, at least 1; default `300` | Rejected credentials per minute and client address, cluster-wide; a per-replica share while Valkey is unavailable. |
-| `auth.rate_limit.max_pending_flows` `QUADER_AUTH_RATE_LIMIT_MAX_PENDING_FLOWS` | integer, at least 1; default `100000` |  |
 | `auth.rate_limit.recent_token_window` `QUADER_AUTH_RATE_LIMIT_RECENT_TOKEN_WINDOW` | duration, 1s to 1h; default `10m` | Throttle exemption of a credential validated on any replica. |
-| `auth.rate_limit.starts_per_address` `QUADER_AUTH_RATE_LIMIT_STARTS_PER_ADDRESS` | integer, at least 1; default `30` | Requests to the unauthenticated row-creating endpoints per minute and address, cluster-wide. |
+| `auth.rate_limit.starts_per_address` `QUADER_AUTH_RATE_LIMIT_STARTS_PER_ADDRESS` | integer, at least 1; default `30` | Requests per minute and address, cluster-wide, to the unauthenticated endpoints that start a sign-in, create rows or run the password hash. |
 | `auth.revocation_bound` `QUADER_AUTH_REVOCATION_BOUND` | duration, 500ms to 10s; default `2s` | Revocation bound; at least 2 x cluster.epoch\_poll\_interval. |
 | `auth.sessions.absolute_timeout` `QUADER_AUTH_SESSIONS_ABSOLUTE_TIMEOUT` | duration, 5m to 168h; default `12h` | Ends a session this long after its creation. |
 | `auth.sessions.idle_timeout` `QUADER_AUTH_SESSIONS_IDLE_TIMEOUT` | duration, 5m to 24h; default `1h` | Ends a session this long after its last request. |

@@ -241,7 +241,7 @@ prefix, stored only as a SHA-256 hash, revocable immediately, with an expiry and
 Format: `<prefix><32 random bytes, base62><6-character base62 CRC32 of the preceding part>`, so
 secret scanners can recognise and pre-validate a leaked token offline. UI sessions are separate:
 a server-side session row referenced by the `__Host-qdr_session` cookie (CSRF cookie
-`__Host-qdr_csrf`, login-binding cookie `__Host-qdr_oidc_binding`;
+`__Host-qdr_csrf`, login-binding cookie `__Host-qdr_oidc_binding`, sealed login-flow cookie `__Secure-qdr_oidc_flow_*`;
 [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-2). Clients present a
 token as `Authorization: Bearer <token>`, as HTTP Basic password (any username; for NuGet and
 other clients that only speak Basic) or as `X-NuGet-ApiKey` for NuGet pushes.

@@ -379,7 +379,7 @@ Rules that hold for all of them:
 |---|---|---|
 | [00006_audit](../../internal/meta/postgres/migrations/00006_audit.sql) | audit (WP1.7) | `audit_event`, `audit_policy`, `revocation_outbox` |
 | [00007_identity](../../internal/meta/postgres/migrations/00007_identity.sql) | identity (WP1.2) | `principal`, `app_user`, `user_group`, `group_membership`, `service_account`, `api_token`, `auth_settings` |
-| [00008_login](../../internal/meta/postgres/migrations/00008_login.sql) | login (WP1.1) | `user_identity`, `ui_session`, `oidc_login_flow`, `cli_login`, `auth_lockout` |
+| [00008_login](../../internal/meta/postgres/migrations/00008_login.sql) | login (WP1.1) | `user_identity`, `ui_session`, `oidc_login_flow` (dropped by 00186), `cli_login`, `auth_lockout` |
 | [00009_api](../../internal/meta/postgres/migrations/00009_api.sql) | api (WP1.6) | `api_idempotency_keys`, `user_preferences`, `secret_key_canary`; `job.ran_by` and two job indexes |
 | [00010_repositories](../../internal/meta/postgres/migrations/00010_repositories.sql) | repository (WP1.4) | columns of `repositories` |
 | [00011_authz](../../internal/meta/postgres/migrations/00011_authz.sql) | authz (WP1.3) | `authz_policy`, `authz_policy_selector`, `authz_policy_pattern`, `authz_policy_entry`, `authz_role_binding` |
@@ -432,8 +432,7 @@ long reader).
 |---|---|---|---|
 | `user_identity` | The (issuer, subject) link of an OIDC user; a NULL `subject` is a pending link | `user_id` (to `app_user`), `provider_id`, `issuer`, `subject`, `UNIQUE (issuer, subject)`, `UNIQUE (user_id, provider_id)` | data |
 | `ui_session` | Server-side UI sessions with the SHA-256 of the cookie secret and of the CSRF value | `id`, `secret_sha256`, `principal_id` (kind `user`), `authenticated_at`, `last_seen_at`, `idle_timeout`, `absolute_expires_at`, `ended_at`, `end_reason` | transient |
-| `oidc_login_flow` | The state of a browser login; deleted with `DELETE ... RETURNING` on the callback | `state_sha256` (PK), `provider_id`, `browser_binding_sha256`, `code_verifier`, `purpose`, `reauth_session_id`, `expires_at` | transient |
-| `cli_login` | Command-line logins (R-AUTH-034, R-AUTH-036; P1, created now for the pending count, Q-AUTH-17) | `id`, `public_id_sha256`, `poll_secret_sha256`, `status`, `decided_by`, `expires_at` | transient |
+| `cli_login` | Command-line logins (R-AUTH-034, R-AUTH-036; P1, created with the login state, Q-AUTH-17) | `id`, `public_id_sha256`, `poll_secret_sha256`, `status`, `decided_by`, `expires_at` | transient |
 | `auth_lockout` | The break-glass lockout and rotation hold, the only limiter counted in PostgreSQL (R-AUTH-038); one row `account_key = 'break-glass'` | `failures`, `window_started_at`, `locked_until`, `password_changed_at` | data |
 | `break_glass_password` (00178) | The break-glass passwords the replicas mounted, as HMAC-SHA-256 under the sealed key of `break_glass_fingerprint_key`; the highest `generation` is the newest; `ui_session.break_glass_generation` names a session's (Q-AUTH-610) | `generation`, `fingerprint` (unique), `first_seen_at` | data |
 
@@ -722,6 +721,11 @@ only the events whose ID its insert wrote (`BastionSpooledEventsInsert`, `ON CON
 twice is recorded once, and deletes the rows past `keep_until` every ten minutes (`BastionSpooledEventsPrune`), both in
 [bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql) through `SpooledLedger` of
 [spooled.go](../../internal/bastionmain/spooled.go). Data in backups, as the audit trail it matches. Expand phase only.
+
+**00186_oidc_login_flow_drop** ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-005, Q-AUTH-611): drops
+`oidc_login_flow` and its registration in [tables_m1.go](../../internal/meta/postgres/tables_m1.go). A browser sign-in keeps its flow in
+a sealed cookie ([flowcookie.go](../../internal/auth/oidc/flowcookie.go)); its four statements left
+[login.sql](../../internal/meta/postgres/queries/login.sql). Expand phase only.
 
 ## The database's repository of the image scanning (00089)
 

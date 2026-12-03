@@ -415,23 +415,19 @@ func TestR_AUTH_043_SessionCleanup(t *testing.T) {
 	ctx := context.Background()
 	b := e.browser()
 	b.mustLogin("corp")
-	_, _ = b.get(e.baseURL + "/auth/oidc/corp/start") // a pending flow
 	if _, err := e.admin.Exec(ctx, `UPDATE ui_session SET ended_at = now() - interval '31 days', end_reason = 'logout'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.admin.Exec(ctx, `UPDATE oidc_login_flow SET expires_at = now() - interval '1 second'`); err != nil {
-		t.Fatal(err)
-	}
-	t.Run("R-AUTH-043 session-cleanup deletes expired flows and sessions 30 days after their end", func(t *testing.T) {
+	t.Run("R-AUTH-043 session-cleanup deletes sessions 30 days after their end", func(t *testing.T) {
 		res, err := session.Cleanup(ctx, e.replicas[0].db.Main())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Sessions != 1 || res.LoginFlows < 1 {
+		if res.Sessions != 1 {
 			t.Fatalf("%+v", res)
 		}
 		again, err := session.Cleanup(ctx, e.replicas[0].db.Main())
-		if err != nil || again.Sessions != 0 || again.LoginFlows != 0 {
+		if err != nil || again.Sessions != 0 {
 			t.Fatalf("a second run deleted %+v, %v", again, err)
 		}
 	})

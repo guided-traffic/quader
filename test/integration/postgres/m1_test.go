@@ -23,7 +23,7 @@ var m1Tables = map[string]tables.Class{
 	"audit_event": tables.Data, "audit_policy": tables.Data, "revocation_outbox": tables.Data,
 	"principal": tables.Data, "app_user": tables.Data, "user_group": tables.Data, "group_membership": tables.Data,
 	"service_account": tables.Data, "api_token": tables.Data, "auth_settings": tables.Data,
-	"user_identity": tables.Data, "ui_session": tables.Transient, "oidc_login_flow": tables.Transient,
+	"user_identity": tables.Data, "ui_session": tables.Transient,
 	"cli_login": tables.Transient, "auth_lockout": tables.Data,
 	"api_idempotency_keys": tables.Transient, "user_preferences": tables.Data, "secret_key_canary": tables.Data,
 	"authz_policy": tables.Data, "authz_policy_selector": tables.Data, "authz_policy_pattern": tables.Data,

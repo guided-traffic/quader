@@ -304,7 +304,7 @@ moves one of its tables states it on its own page.
 | Table | Owner | Class | Reason |
 |---|---|---|---|
 | `ui_session` | [identity-and-authentication.md](identity-and-authentication.md) | `transient` | Holds raw ID tokens for logout; a restore ends all sessions anyway |
-| `oidc_login_flow`, `cli_login` | identity-and-authentication.md | `transient` | Ten-minute flows; `oidc_login_flow` holds PKCE verifiers in clear |
+| `cli_login` | identity-and-authentication.md | `transient` | Ten-minute command-line logins; a browser login keeps no row (Q-AUTH-611) |
 | `upload_sessions`, `upload_session_parts` | [storage.md](storage.md) R-STOR-011 | `transient` | Their staged bytes under `_uploads/` are not backed up; clients restart their uploads |
 | `pending_sidecars` | [storage.md](storage.md) R-STOR-010 | `transient` | Declarations are valid for at most `storage.sidecars.pending_ttl` |
 | `blob_gc_queue` | storage.md | `transient` | Candidates only; a restored database has no unreferenced blob rows |

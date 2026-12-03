@@ -14,23 +14,22 @@ lock or a rotation reaches every replica.
 ## Parties and what each is trusted with
 
 ```text
-  browser ──(1) /auth/oidc/{p}/start──► Quader api replica ──flow row──► PostgreSQL
-     │                                        │                            ▲
-     │◄──302 to the IdP (state, nonce, PKCE)──┘                            │
-     ├──(2) sign-in at the IdP──► IdP                                      │
-     │◄──302 code, state, iss────┘                                         │
-     └──(3) /auth/oidc/{p}/callback──► any api replica ──DELETE flow──────►│
+  browser ──(1) /auth/oidc/{p}/start──► Quader api replica (writes nothing)
+     │◄──302 to the IdP (state, nonce, PKCE), binding cookie, sealed flow cookie
+     ├──(2) sign-in at the IdP──► IdP
+     │◄──302 code, state, iss────┘
+     └──(3) /auth/oidc/{p}/callback + flow cookie──► any api replica (opens it with the key ring)
                                           │──token, JWKS, userinfo──► IdP (outbound client, 10 s each)
-                                          │──provisioner (identity) + session row──────────────────────►│
-     ◄──__Host-qdr_session, __Host-qdr_csrf──┘
+                                          │──provisioner (identity) + session row──► PostgreSQL
+     ◄──__Host-qdr_session, __Host-qdr_csrf, flow cookie removed
   Valkey: change messages only; never read for a session, a flow or a lock
 ```
 
 | Party | Trusted with | Not trusted with |
 |---|---|---|
 | The IdP | the identity (`iss`, `sub`), the mapped claims, through group rules possibly administrator rights | the redirect target (Quader derives every URL from `server.base_url`), the algorithm (`allowed_signing_algs`, never `none` or `HS*`) |
-| The browser | holding the three `__Host-` cookies | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
-| PostgreSQL | every login state: flows, sessions, lockout, rotation hold, the order of the break-glass passwords | — |
+| The browser | holding the three `__Host-` cookies and, for 10 minutes, the sealed flow cookie of each sign-in it started | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
+| PostgreSQL | every login state but the browser flow: sessions, lockout, rotation hold, the order of the break-glass passwords | — |
 | Valkey | nothing of the login: it carries the change messages of the area `auth` as early evictions | sessions, flows, locks; a lost or forged message neither hides nor delays an end |
 | A sibling subdomain | nothing | planting or shadowing a cookie: the `__Host-` prefix refuses `Domain` and a path other than `/` (Q-AUTH-2) |
 
@@ -40,9 +39,9 @@ lock or a rotation reaches every replica.
 |---|---|---|
 | Session secret (`__Host-qdr_session`, 32 random bytes) | the browser; PostgreSQL holds its SHA-256 (`ui_session.secret_sha256`) | logs, events, Valkey, the change log (a change names the hash of an ended secret, [changes.go](../../internal/auth/session/changes.go)) |
 | CSRF token (`__Host-qdr_csrf`, readable by the UI) | the browser; its SHA-256 in `ui_session.csrf_sha256` | as above |
-| Browser binding (`__Host-qdr_oidc_binding`, 10 min) | the browser; its SHA-256 in `oidc_login_flow` | as above |
-| `state` and `nonce` | the authorization request and the ID token; their SHA-256 in `oidc_login_flow` | the request log: the query of the callback (code, `state`, `session_state`) is redacted whole, as is `id_token_hint` (Q-OPS-91, [redact.go](../../internal/observability/redact.go)) |
-| PKCE `code_verifier` | `oidc_login_flow.code_verifier` in clear for at most 10 minutes; the row is deleted by the callback that uses it (`DELETE … RETURNING`) or by `session-cleanup` | backups: the table is `transient` |
+| Browser binding (`__Host-qdr_oidc_binding`, 10 min) | the browser; its SHA-256 sealed in each flow cookie | as above |
+| `state` and `nonce` | the authorization request and the ID token; the nonce's SHA-256 sealed in the flow cookie, whose name and additional data derive from the state's | the request log: the query of the callback (code, `state`, `session_state`) is redacted whole, as is `id_token_hint` (Q-OPS-91, [redact.go](../../internal/observability/redact.go)); the `Cookie` header is redacted whole |
+| PKCE `code_verifier` | the flow cookie (`__Secure-qdr_oidc_flow_*`, 10 min, `HttpOnly`, path the callback), sealed with AES-256-GCM under a key the key ring derives ([flowcookie.go](../../internal/auth/oidc/flowcookie.go), [Q-AUTH-611](../spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)); the callback removes the cookie | PostgreSQL, backups, a replica after the callback |
 | The provider's ID token | `ui_session.id_token`, the `id_token_hint` of RP-initiated logout (R-AUTH-013) | every API answer; backups (`transient`) |
 | The provider's access and refresh token | the callback's memory until userinfo has answered | anywhere afterwards (INV-8) |
 | OIDC client secret | a mounted file, read again when its modification time or size changes ([provider.go](../../internal/auth/oidc/provider.go), `secretSource`), or one environment variable | PostgreSQL, the configuration file |
@@ -50,22 +49,24 @@ lock or a rotation reaches every replica.
 
 ## Checks a login passes
 
-- **Start** ([flow.go](../../internal/auth/oidc/flow.go), `StartFlow`; the route is `HandleStart` in [login.go](../../internal/api/login/login.go)): a known provider whose discovery succeeded; the
-  pending-flow count under `max_pending_flows`; for `purpose=reauth` a live session; `state`, `nonce` and verifier from
-  `crypto/rand`; `return_to` reduced to a `/ui/` path ([service.go](../../internal/auth/oidc/service.go), `SafeReturnTo`).
-- **Rate limits** ([service.go](../../internal/auth/oidc/service.go), `allow` and `pendingFull`): `GET /auth/oidc/{providerId}/start`
+- **Start** ([flow.go](../../internal/auth/oidc/flow.go), `StartFlow`; the route is `HandleStart` in [login.go](../../internal/api/login/login.go)): a known provider whose discovery succeeded;
+  for `purpose=reauth` a live session; `state`, `nonce` and verifier from `crypto/rand`; `return_to` reduced to a `/ui/` path
+  of at most 1,024 bytes ([service.go](../../internal/auth/oidc/service.go), `SafeReturnTo`); the flow sealed into its cookie.
+  Nothing is written, so no number of addresses fills anything another sign-in needs (H-211, closed by [Q-AUTH-611](../spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)).
+- **Rate limits** ([service.go](../../internal/auth/oidc/service.go), `allow` and `allowCallback`): `GET /auth/oidc/{providerId}/start`
   and `POST /auth/local/login` take one count of the limiter `auth.flow_starts` per client address
   (`auth.rate_limit.starts_per_address` per minute) and answer 429 with `Retry-After` above it. The limiter is the cluster
   limiter set's, counted in Valkey and falling back to per-replica shares while Valkey is away
   (`wireLimits`, [wire_api.go](../../internal/app/wire_api.go)); a refused request still counts, so an address that keeps
   sending stays refused. `GET /auth/oidc/{providerId}/callback` takes one count of `auth.flow_callbacks`, the same rate in a
-  bucket of its own, before its flow row is deleted: made-up `state` values cost an address at most that many `DELETE`s a minute, and an admitted start
-  is never refused at its callback by its own count. `auth.rate_limit.max_pending_flows` unexpired flow rows answer 503 `too_many_pending_logins`; the count
-  is read from PostgreSQL at most every 5 s per replica.
-- **Callback**, in the order of R-AUTH-006: the flow row is deleted and returned in one statement that commits before any
-  outbound call, so a callback is single-use on every replica and holds no transaction while the IdP answers; the flow's
-  provider is the path's (mix-up defense); the binding cookie's SHA-256 is the flow's (login CSRF); `iss` per RFC 9207; then the
-  code exchange with the verifier.
+  bucket of its own, before its flow cookie is opened: a presented cookie costs an address at most that many token requests a
+  minute, and an admitted start is never refused at its callback by its own count.
+- **Callback**, in the order of R-AUTH-006: the flow cookie the `state` names opens under the key ring, for this `state`, before
+  its sealed expiry (otherwise `flow_expired`), and no transaction is open while the IdP answers; the flow's provider is the
+  path's (mix-up defense; in a browser the cookie's path already keeps another provider's flow away); the binding cookie's
+  SHA-256 is the flow's (login CSRF: a flow cookie a sibling subdomain plants names its own browser's binding); `iss` per
+  RFC 9207; then the code exchange with the verifier. The response removes the flow cookie, and the IdP redeems a code once,
+  so a copied cookie with its used code passes no second time.
 - **ID token** ([internal/auth/jws](../../internal/auth/jws), shared with the CI exchange since Q-CI-19;
   [jws.go](../../internal/auth/oidc/jws.go), [idtoken.go](../../internal/auth/oidc/idtoken.go)): compact JWS only, each part strict
   base64url, a header that is a UTF-8 JSON object with unique member names and a `kid` of at most 256 characters;
@@ -244,17 +245,6 @@ five requests per lock stay far below the `starts_per_address` budget of one add
 in has only the command. Exempting `auth.rate_limit.exempt_cidrs` from the lock would let guesses from those networks through
 unbounded, so the lock stays as specified. What makes it real: a local login reachable from networks other than the operators'.
 Keep the break-glass account disabled outside recovery, or restrict `/auth/local/` at the edge.
-
-### H-211 · Many distinct addresses can still fill the pending-flow cap
-
-Stage: `/auth/oidc/*/start` ([flow.go](../../internal/auth/oidc/flow.go), `pendingFull`); the command-line logins that would share the cap
-(R-AUTH-034, R-AUTH-036, P1) are not built. Subject:
-browser sign-in for everyone. Live in the MVP. `auth.flow_starts` counts per address and an IPv6 address per `/64`
-(Q-AUTH-90), and the cap of `max_pending_flows` (100,000 by default) is one number for the cluster. With the defaults one
-address or network creates at most 300 pending flows in their 10-minute life, so about 340 addresses or `/64` networks fill the
-cap, and every replica answers `503 too_many_pending_logins` until the flows expire. Sessions that exist keep working, and the
-break-glass login does not count. What makes it real: an attacker with a few hundred addresses, such as a botnet or a cloud
-account that hands out many `/64` networks. A per-address share of the cap (Q-AUTH-90, option c) would bound it further.
 
 ### H-1004 · A `whoami` in flight with an ended session's cookie clears the sign-in of another tab
 

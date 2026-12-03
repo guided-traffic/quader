@@ -18,8 +18,6 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.break_glass_immutable:The local account cannot be changed here.`;
     case 'local_login_disabled':
       return $localize`:@@problem.local_login_disabled:Local sign-in is switched off.`;
-    case 'too_many_pending_logins':
-      return $localize`:@@problem.too_many_pending_logins:Too many sign-ins are in progress. Try again in a moment.`;
     case 'provider_unavailable':
       return $localize`:@@problem.provider_unavailable:The identity provider is not available right now.`;
     case 'principal_disabled':

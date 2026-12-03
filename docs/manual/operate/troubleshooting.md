@@ -56,7 +56,7 @@ it. A package client hides it: give the time, the address, the command and your 
 | `shadow_check_unavailable` | Whether a remote serves the name could not be learned; nothing was stored | Retry later |
 | `vulnerability_data_unavailable` | The advisory data of the ecosystem is not imported yet | Wait for the first import |
 | `malware_check_pending`, `signature_check_pending` | Only checked artifacts are served, and the check runs | [Below](#a-download-is-refused) |
-| `provider_unavailable`, `too_many_pending_logins`, `break_glass_rotating` | Browser sign-in cannot start now; tokens keep working | Retry; check the identity provider |
+| `provider_unavailable`, `break_glass_rotating` | Browser sign-in cannot start now; tokens keep working | Retry; check the identity provider |
 | `temporarily_unavailable` | The CI token exchange could not finish; `reason` says why | [Refused exchanges](../administer/gitlab-ci.md#troubleshoot-refused-exchanges) |
 | `busy` | A Bastion's budget of requests to the main installation is used up | [Run a Bastion](../bastion/run-a-bastion.md#alerts) |
 

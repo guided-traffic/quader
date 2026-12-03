@@ -57,6 +57,17 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 			!strings.Contains(bind, "Path=/") || strings.Contains(bind, "Domain") {
 			t.Fatalf("binding cookie %q", bind)
 		}
+		// The flow's sealed state: one cookie named after the state, sent to the provider's callback only (Q-AUTH-611).
+		var flow string
+		for _, c := range resp.Header.Values("Set-Cookie") {
+			if strings.HasPrefix(c, oidc.FlowCookieName(q.Get("state"))+"=") {
+				flow = c
+			}
+		}
+		if !strings.Contains(flow, "Secure") || !strings.Contains(flow, "HttpOnly") || !strings.Contains(flow, "SameSite=Lax") ||
+			!strings.Contains(flow, "Path=/auth/oidc/corp/callback") || !strings.Contains(flow, "Max-Age=600") || strings.Contains(flow, "Domain") {
+			t.Fatalf("flow cookie %q", flow)
+		}
 	})
 
 	t.Run("R-AUTH-003 the redirect URI comes from the base URL, never from the Host header", func(t *testing.T) {
@@ -93,10 +104,18 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AUTH-006 a callback opened in a second browser without the binding cookie gives 400 browser_mismatch", func(t *testing.T) {
+	t.Run("R-AUTH-006 a callback opened in a second browser that holds the flow cookie without the binding cookie gives 400 browser_mismatch", func(t *testing.T) {
 		b := e.browser()
 		cb := b.authorize(b.startLogin("corp", ""))
-		resp, body := e.browser().get(cb)
+		// The second browser holds the first one's flow cookie, as a sibling subdomain could plant it, but not its binding.
+		cbURL, _ := url.Parse(cb)
+		other := e.browser()
+		for _, c := range b.jar.Cookies(cbURL) {
+			if c.Name == oidc.FlowCookieName(cbURL.Query().Get("state")) {
+				other.jar.SetCookies(cbURL, []*http.Cookie{{Name: c.Name, Value: c.Value, Path: cbURL.Path, Secure: true}})
+			}
+		}
+		resp, body := other.get(cb)
 		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "browser_mismatch") {
 			t.Fatalf("%d %s", resp.StatusCode, body)
 		}
@@ -216,13 +235,13 @@ func TestR_AUTH_006_ProviderMixUp(t *testing.T) {
 	auth.OIDC.Providers["second"] = e.provider(func(p *config.AuthOIDCProvider) { p.DisplayName = "Second" })
 	e.start(2, auth)
 
-	t.Run("R-AUTH-006 feeding provider A's callback a state created for provider B gives provider_mismatch", func(t *testing.T) {
+	t.Run("R-AUTH-006 feeding provider A's callback a state created for provider B finds no flow there", func(t *testing.T) {
 		b := e.browser()
 		cb := b.authorize(b.startLogin("second", ""))
 		u, _ := url.Parse(cb)
 		wrong := e.baseURL + "/auth/oidc/corp/callback?" + u.RawQuery
 		resp, body := b.get(wrong)
-		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, oidc.ReasonProviderMismatch) {
+		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, oidc.ReasonFlowExpired) {
 			t.Fatalf("%d %s", resp.StatusCode, body)
 		}
 	})

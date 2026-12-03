@@ -1333,19 +1333,6 @@ type OciTombstone struct {
 	DeletedBy  pgtype.UUID
 }
 
-type OidcLoginFlow struct {
-	StateSha256          []byte
-	ProviderID           string
-	BrowserBindingSha256 []byte
-	CodeVerifier         string
-	NonceSha256          []byte
-	Purpose              string
-	ReauthSessionID      pgtype.UUID
-	ReturnTo             string
-	CreatedAt            pgtype.Timestamptz
-	ExpiresAt            pgtype.Timestamptz
-}
-
 type Package struct {
 	ID          int64
 	RepoID      int64

@@ -86,8 +86,8 @@ func (h *Handler) Register(router *httpserver.Router) {
 }
 
 // HandleStart is GET /auth/oidc/{providerId}/start (R-AUTH-005): it redirects to
-// the provider's authorization endpoint and binds the flow to the browser with a
-// cookie. No credential is needed; purpose=reauth needs a live session
+// the provider's authorization endpoint with the binding cookie and the flow's
+// sealed cookie. No credential is needed; purpose=reauth needs a live session
 // (R-AUTH-011).
 func (h *Handler) HandleStart(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -104,18 +104,26 @@ func (h *Handler) HandleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	session.SetBindingCookie(w, out.Binding, out.BindingTTL)
+	http.SetCookie(w, out.Flow)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, out.AuthorizationURL, http.StatusFound)
 }
 
 // HandleCallback is GET /auth/oidc/{providerId}/callback (R-AUTH-006). Any
 // failure ends the login with an error page (400, or 502 when the provider is at
-// fault) and auth.login.failed with the reason; no session is created.
+// fault) and auth.login.failed with the reason; no session is created. A login
+// that ends, either way, removes its flow cookie, so a reload finds no flow.
 func (h *Handler) HandleCallback(w http.ResponseWriter, r *http.Request) {
+	providerID, query := r.PathValue("providerId"), r.URL.Query()
+	var flow string
+	if name := oidc.FlowCookieName(query.Get("state")); name != "" {
+		flow = session.CookieValue(r, name)
+	}
 	out, err := h.svc.Callback(r.Context(), oidc.CallbackInput{
-		ProviderID:    r.PathValue("providerId"),
-		Query:         r.URL.Query(),
+		ProviderID:    providerID,
+		Query:         query,
 		Binding:       session.CookieValue(r, session.CookieBinding),
+		Flow:          flow,
 		SessionCookie: session.CookieValue(r, session.CookieSession),
 		ClientAddr:    h.o.ClientAddr(r),
 		UserAgent:     r.UserAgent(),
@@ -124,15 +132,29 @@ func (h *Handler) HandleCallback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var f *oidc.LoginFailure
 		if errors.As(err, &f) {
+			clearFlow(w, providerID, query.Get("state"), flow)
 			writeErrorPage(w, f)
 			return
 		}
 		httpserver.Problem(w, r, err)
 		return
 	}
+	clearFlow(w, providerID, query.Get("state"), flow)
 	session.SetCookies(w, out.Session.Secret, out.Session.CSRF)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, out.ReturnTo, http.StatusFound)
+}
+
+// clearFlow removes the flow cookie the callback was given. A callback refused
+// before its flow was looked at (an unknown provider, the callback budget)
+// keeps it, so the sign-in can still complete.
+func clearFlow(w http.ResponseWriter, providerID, state, presented string) {
+	if presented == "" {
+		return
+	}
+	if c := oidc.ClearingFlowCookie(providerID, state); c != nil {
+		http.SetCookie(w, c)
+	}
 }
 
 // HandleLogout is POST /auth/logout (R-AUTH-013): with the session cookie and

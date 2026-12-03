@@ -7,8 +7,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// TaskSessionCleanup deletes expired login flows and command-line logins and
-// session rows 30 days after their end (R-AUTH-043). It runs as a maintenance
+// TaskSessionCleanup deletes expired command-line logins and session rows 30
+// days after their end (R-AUTH-043). It runs as a maintenance
 // task on worker replicas, once per slot in the cluster.
 const TaskSessionCleanup = "session-cleanup"
 
@@ -28,9 +28,8 @@ func init() {
 
 // CleanupResult counts what one run deleted.
 type CleanupResult struct {
-	LoginFlows int64 `json:"loginFlows"`
-	CLILogins  int64 `json:"cliLogins"`
-	Sessions   int64 `json:"sessions"`
+	CLILogins int64 `json:"cliLogins"`
+	Sessions  int64 `json:"sessions"`
 }
 
 func runCleanup(ctx context.Context, run *jobs.Run) error {
@@ -41,7 +40,7 @@ func runCleanup(ctx context.Context, run *jobs.Run) error {
 	return run.SetResult(res)
 }
 
-// Cleanup runs the three deletions in batches of at most 1000 rows, each its own
+// Cleanup runs the two deletions in batches of at most 1000 rows, each its own
 // transaction. Every statement is conditional on the row's state, so a run that
 // overlaps another, or resumes on another worker, deletes nothing twice.
 func Cleanup(ctx context.Context, db q.DBTX) (CleanupResult, error) {
@@ -51,7 +50,6 @@ func Cleanup(ctx context.Context, db q.DBTX) (CleanupResult, error) {
 		count *int64
 		run   func(context.Context) (int64, error)
 	}{
-		{&res.LoginFlows, qs.DeleteExpiredLoginFlows},
 		{&res.CLILogins, qs.DeleteExpiredCLILogins},
 		{&res.Sessions, qs.DeleteOldSessions},
 	}

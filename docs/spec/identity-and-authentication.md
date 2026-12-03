@@ -189,7 +189,7 @@ Normative rules:
   else (R-AUTH-023, R-AUTH-038, R-AUTH-042).
 - The request log and every other log MUST redact the following before writing: the
   `Authorization` header, the `X-NuGet-ApiKey` header, the `__Host-qdr_session`,
-  `__Host-qdr_csrf` and `__Host-qdr_oidc_binding` cookies, every substring matching the token
+  `__Host-qdr_csrf`, `__Host-qdr_oidc_binding` and `__Secure-qdr_oidc_flow_*` cookies, every substring matching the token
   pattern of R-AUTH-022 in paths and query strings, and the path segment after `/auth/cli/`. npm logout carries the token in the path
   (R-AUTH-035), and the npm web-login poll URL carries the poll secret there (R-AUTH-034).
 
@@ -412,41 +412,45 @@ whose value is 32 random bytes:
 
 This is the CSRF defense of [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.7.
 
-**Flow state.** The flow state lives in PostgreSQL, so the callback may land on any replica and
-the load balancer needs no session affinity (AUTHN-011, INV-18). No part of it is kept in a
-replica's memory or in Valkey (Q-AUTH-12). The `session-cleanup` task deletes expired rows
-(R-AUTH-043).
+**Flow state (Q-AUTH-611).** No row is written. The state of the flow travels sealed in a cookie the browser holds, one per
+flow, so parallel logins in several tabs keep their own:
 
-**`return_to`.** It MUST be a relative path that starts with `/ui/`, contains no `//`, no `\`
-and no scheme. Any other value is replaced by `/ui/`. This is the open-redirect defense,
-[RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.11.
+| Part | Rule |
+|---|---|
+| Name | `__Secure-qdr_oidc_flow_` and 16 characters of the base64url SHA-256 of `state` |
+| Attributes | `Secure; HttpOnly; SameSite=Lax; Path=/auth/oidc/{providerId}/callback; Max-Age=600`, without `Domain`. `Lax` lets the provider's top-level redirect carry it; the path keeps every other request from carrying it |
+| Value | `<key id>:<base64url of nonce, AES-256-GCM ciphertext and tag>`, under the key the key ring derives for the HKDF info `quader oidc flow v1` ([architecture.md](architecture.md) R-ARCH-021), with the SHA-256 of `state` as additional data |
+| Sealed content | the provider, the SHA-256 of the binding, the PKCE verifier, the SHA-256 of the nonce, the purpose, the session of `purpose=reauth`, `return_to`, and the expiry 10 minutes after the start, which the callback checks |
 
-Data model:
-
-```sql
-CREATE TABLE oidc_login_flow (
-  state_sha256           bytea PRIMARY KEY,          -- SHA-256 of state; state itself is not stored
-  provider_id            text        NOT NULL,
-  browser_binding_sha256 bytea       NOT NULL,
-  code_verifier          text        NOT NULL,       -- needed in clear for the token request
-  nonce_sha256           bytea       NOT NULL,
-  purpose                text        NOT NULL CHECK (purpose IN ('login', 'reauth')),
-  reauth_session_id      uuid,                       -- set when purpose = 'reauth' (R-AUTH-011)
-  return_to              text        NOT NULL,
-  created_at             timestamptz NOT NULL DEFAULT now(),
-  expires_at             timestamptz NOT NULL        -- created_at + 10 min
-);
-CREATE INDEX oidc_login_flow_expires ON oidc_login_flow (expires_at);
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant Q as Quader (any replica)
+    participant P as Provider
+    B->>Q: GET /auth/oidc/corp/start
+    Q-->>B: 302 to P, binding cookie, sealed flow cookie
+    B->>P: authorization request (state, nonce, code_challenge)
+    P-->>B: 302 to /auth/oidc/corp/callback (state, code)
+    B->>Q: callback with binding and flow cookie
+    Q->>P: token request with the verifier from the cookie
+    Q-->>B: 302 to return_to, session cookies, flow cookie removed
 ```
 
-The table has the backup export class `transient` ([backup-and-restore.md](backup-and-restore.md)
-R-BAK-004): it holds PKCE verifiers in clear, and a restore ends every flow in progress.
+Every replica holds the key ring, so the callback may land on any replica and the load balancer needs no session affinity
+(AUTHN-011, INV-18); nothing is kept in a replica's memory or in Valkey. A rotation of the ring ends no flow: every key of the
+ring opens, the active one seals. The flow cookie cannot carry `__Host-`, which requires `Path=/`; a sibling subdomain that
+plants one gains nothing, because the cookie is sealed and names the binding of the browser that started the flow.
+
+**`return_to`.** It MUST be a relative path of at most 1,024 bytes that starts with `/ui/`, contains no `//`, no `\` and no
+scheme. Any other value is replaced by `/ui/`. This is the open-redirect defense,
+[RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.11. The bound keeps a flow cookie under 2 KiB, so several flows in
+parallel tabs fit the request header limits of common proxies.
 
 API:
 
 | Method and path | Response |
 |---|---|
-| `GET /auth/oidc/{providerId}/start?return_to=/ui/…[&purpose=reauth]` | 302 to the authorization endpoint; 404 for an unknown provider; 503 `provider_unavailable` if discovery has not succeeded. `purpose=reauth` needs a live session and records it in `reauth_session_id` (R-AUTH-011). |
+| `GET /auth/oidc/{providerId}/start?return_to=/ui/…[&purpose=reauth]` | 302 to the authorization endpoint; 404 for an unknown provider; 503 `provider_unavailable` if discovery has not succeeded. `purpose=reauth` needs a live session and seals its ID into the flow cookie (R-AUTH-011). |
 
 Acceptance criteria:
 
@@ -454,13 +458,19 @@ Acceptance criteria:
   - it carries `code_challenge_method=S256`, a 43-character `code_challenge`, and `state` and
     `nonce` of 43 characters each;
   - the response sets `__Host-qdr_oidc_binding` with `Secure`, `HttpOnly`, `SameSite=Lax`,
-    `Path=/` and no `Domain`.
+    `Path=/` and no `Domain`;
+  - the response sets the flow cookie named after the `state`, with `Secure`, `HttpOnly`, `SameSite=Lax`,
+    `Path=/auth/oidc/corp/callback`, `Max-Age=600` and no `Domain`.
 - In the e2e profile `scatter` ([architecture.md](architecture.md) R-ARCH-032: three `web`
   replicas, every request to another replica), 50 consecutive logins against the test IdP all
   succeed. With `server.replica_header: always`
   ([operations-and-observability.md](operations-and-observability.md)), the `X-Quader-Replica`
   headers show that start and callback of each login were served by different replicas.
 - `return_to=https://evil.test/` and `return_to=//evil.test` both end the login at `/ui/`.
+- A `return_to` of 1,024 bytes is kept and one of 1,025 bytes becomes `/ui/`; the flow cookie of the longest one, with the
+  longest provider ID and key ID, takes under 2 KiB (`TestR_AUTH_005_TheFlowCookieOfTheLongestReturnPathStaysUnder2KiB`, unit).
+- Two logins started in one browser complete in the other order, each with its own verifier, nonce and return path, also
+  across a rotation of the key ring (`TestR_AUTH_005_TwoFlowsInOneBrowserBothComplete`, unit).
 
 ### R-AUTH-006 · Callback handling and ID-token validation
 Priority: **MVP** · Covers: AUTHN-009
@@ -471,13 +481,15 @@ login with an error page (HTTP 400, or 502 for IdP errors) and the audit event
 
 **Validating the response (steps 1–5):**
 
-1. Delete and return the flow row whose `state_sha256` matches the `state` parameter (`DELETE …
-   RETURNING`). This makes the flow single-use, also when the same callback reaches two replicas
-   at once: only one of them gets the row. Missing or expired gives `flow_expired`. The delete
-   commits on its own, before step 6, because no outbound call runs inside a transaction
-   ([architecture.md](architecture.md) R-ARCH-019).
-2. The flow's provider MUST equal the path's provider. Otherwise `provider_mismatch`.
-3. The SHA-256 of the `__Host-qdr_oidc_binding` cookie MUST equal the flow's binding. Otherwise
+1. Open the flow cookie the `state` parameter names (R-AUTH-005). A missing, malformed or tampered cookie, one sealed for
+   another `state` or under a key the ring no longer holds, and one past its sealed expiry give `flow_expired`. Nothing is
+   read from PostgreSQL before step 10, so no transaction is open while the provider answers
+   ([architecture.md](architecture.md) R-ARCH-019). A login that ends, either way, removes the cookie, so a reload of the
+   callback finds no flow; the provider redeems a code once ([RFC 6749](https://www.rfc-editor.org/rfc/rfc6749) §4.1.2), so a
+   second callback with a copied cookie fails at step 6.
+2. The flow's provider MUST equal the path's provider. Otherwise `provider_mismatch`. In a browser the cookie's path keeps
+   another provider's flow from this callback, which then finds none (`flow_expired`).
+3. The SHA-256 of the `__Host-qdr_oidc_binding` cookie MUST equal the binding sealed in the flow. Otherwise
    `browser_mismatch`.
 4. If the response carries `iss`, it MUST equal the issuer. If discovery advertises
    `authorization_response_iss_parameter_supported: true`, `iss` is mandatory
@@ -543,7 +555,12 @@ Acceptance criteria:
 - Replaying a callback URL that already succeeded gives 400 `flow_expired`.
 - With the test IdP's token endpoint delayed by 5 s, `pg_stat_activity` shows no Quader connection
   in state `idle in transaction` during the callback.
-- A callback opened in a second browser without the binding cookie gives 400 `browser_mismatch`.
+- A callback opened in a second browser gives 400 `flow_expired`: it holds no flow cookie. One that holds the first browser's
+  flow cookie, as a sibling subdomain could plant it, but not its binding cookie gives 400 `browser_mismatch`.
+- A flow cookie presented with another browser's binding gives `browser_mismatch`; an expired or tampered one, one of another
+  `state`, one under a key the ring no longer holds and none at all give `flow_expired`; another provider's flow cookie
+  presented at this callback gives `provider_mismatch`
+  (`TestR_AUTH_006_ACallbackRefusesAFlowCookieThatIsNotThisBrowsersLiveFlow`, unit).
 - A token endpoint that answers `307` to another host fails the login with `token_exchange_failed`, and that host receives nothing
   (`TestR_AUTH_006_TheTokenRequestFollowsNoRedirect`, unit).
 - The test IdP is switched to issue tokens:
@@ -552,8 +569,8 @@ Acceptance criteria:
   - with `alg: none`, it gives `id_token_invalid`;
   - with an extra untrusted audience, it gives `id_token_invalid`.
 - Each failure above writes one `auth.login.failed` audit event that carries the reason.
-- A mix-up test uses two providers. Feeding provider A's callback a `state` created for provider
-  B gives `provider_mismatch`.
+- A mix-up test uses two providers. Feeding provider A's callback in a browser a `state` created for provider B gives
+  `flow_expired`: the flow cookie's path is B's callback.
 
 ### R-AUTH-007 · Claim mapping and just-in-time provisioning
 Priority: **MVP** · Covers: AUTHN-005, AUTHN-006, IAM-001
@@ -935,9 +952,10 @@ Set-Cookie: __Host-qdr_session=<secret>; Secure; HttpOnly; SameSite=Lax; Path=/
 - The `__Host-` prefix (decided in Q-AUTH-2) makes the browser refuse any cookie of this name
   that lacks `Secure` or `Path=/` or carries a `Domain` attribute (cookie name prefixes in
   [draft-ietf-httpbis-rfc6265bis](https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/)).
-  A sibling subdomain or a plain-HTTP response therefore cannot plant or shadow it. All three
-  Quader cookies carry the prefix: `__Host-qdr_session`, `__Host-qdr_csrf` (R-AUTH-012) and
-  `__Host-qdr_oidc_binding` (R-AUTH-005). This amends the cookie name in INV-8.
+  A sibling subdomain or a plain-HTTP response therefore cannot plant or shadow it. The three
+  cookies of `Path=/` carry the prefix: `__Host-qdr_session`, `__Host-qdr_csrf` (R-AUTH-012) and
+  `__Host-qdr_oidc_binding` (R-AUTH-005). This amends the cookie name in INV-8. The flow cookie of R-AUTH-005 is
+  path-scoped to the callback and carries `__Secure-`.
 
 **Validation.** Lookup follows the token path of R-AUTH-023: the replica's in-process session
 cache, invalidated through the change area `auth`, with the same revocation bound and the same
@@ -1386,11 +1404,11 @@ ran the command; how such a Job feeds a Secret is up to [ha-and-helm.md](ha-and-
 Every command writes an audit event with actor `admin-cli`, the pod name and the OS user. Token
 values are never logged.
 
-**After a restore.** `ui_session` (R-AUTH-010), `oidc_login_flow` (R-AUTH-005) and `cli_login`
-(R-AUTH-034) have the backup export class `transient`: no backup ever contains them
-([backup-and-restore.md](backup-and-restore.md) R-BAK-004), and a restore leaves them empty
-(R-BAK-022). A restore therefore ends every UI session, break-glass sessions included, and every
-browser, npm web or device login in progress. Every user signs in again; a session cookie issued
+**After a restore.** `ui_session` (R-AUTH-010) and `cli_login` (R-AUTH-034) have the backup export class `transient`: no
+backup ever contains them ([backup-and-restore.md](backup-and-restore.md) R-BAK-004), and a restore leaves them empty
+(R-BAK-022). A restore therefore ends every UI session, break-glass sessions included, and every npm web or device login in
+progress. A browser login in progress lives in its flow cookie and completes; a re-authentication in progress fails, as its
+session is gone. Every user signs in again; a session cookie issued
 before the restore names no row and gets 401 (R-AUTH-001). Tokens and principals are `data` and
 come back as they were at the snapshot, and the access removals made after it are re-applied from
 the revocation journal (R-AUTH-041, R-BAK-024).
@@ -1416,7 +1434,7 @@ Acceptance criteria:
   [authorization.md](authorization.md) R-AUTHZ-028.
 - A user signed in when a backup was taken, and still signed in when that backup is restored with
   `quader backup restore`, gets 401 with the same session cookie on every `web` replica afterwards.
-  `ui_session`, `oidc_login_flow` and `cli_login` are empty, and the user's PAT created before the
+  `ui_session` and `cli_login` are empty, and the user's PAT created before the
   snapshot still authenticates.
 
 ## Principals
@@ -3334,7 +3352,7 @@ CREATE TABLE cli_login (
   created_at         timestamptz NOT NULL DEFAULT now(),
   expires_at         timestamptz NOT NULL
 );
-CREATE INDEX cli_login_expires ON cli_login (expires_at);  -- session-cleanup, pending-flow count (R-AUTH-038)
+CREATE INDEX cli_login_expires ON cli_login (expires_at);  -- session-cleanup (R-AUTH-043)
 ```
 
 The table has the backup export class `transient` ([backup-and-restore.md](backup-and-restore.md)
@@ -3549,8 +3567,8 @@ Priority: **MVP** · Covers: IAM-042, ADMAPI-012, ADMAPI-050
 
 **Threat model.** Token guessing is infeasible at 256 bits, and the checksum filters random
 input before any database access. The limits below protect three things: the one password in
-the system, the database from floods of well-formed fake tokens, and the endpoints that create
-rows without authentication.
+the system, the database from floods of well-formed fake tokens, and the endpoints that start
+flows or create rows without authentication.
 
 **Where the counters live (Q-AUTH-11).** Requests reach replicas at random and the replica count
 changes with autoscaling, so every limit on callers on this page counts cluster-wide and gives
@@ -3564,7 +3582,7 @@ the replica's own memory, as `server.max_in_flight` does.
 | `auth.credential_failures` | client address | rejected credentials (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
 | `auth.flow_starts` | client address; an IPv6 address counts as its `/64` (Q-AUTH-90) | every request to the endpoints listed below | `starts_per_address` per minute |
 | `auth.token_revocations` | client address, as `auth.flow_starts` | every `POST /api/v1/tokens/revoke`, apart from the sign-in's budget so a flood of revocations from a shared address never blocks its sign-ins | `starts_per_address` per minute |
-| `auth.flow_callbacks` | client address, as `auth.flow_starts` | every `GET /auth/oidc/*/callback` of a known provider, before its flow row is deleted; apart from the start's budget, so a sign-in whose start was admitted is never refused at its callback by that start's count | `starts_per_address` per minute |
+| `auth.flow_callbacks` | client address, as `auth.flow_starts` | every `GET /auth/oidc/*/callback` of a known provider, before its flow cookie is opened; apart from the start's budget, so a sign-in whose start was admitted is never refused at its callback by that start's count | `starts_per_address` per minute |
 | `auth.device_code_failures` | principal ID | wrong user codes (count-only, R-AUTH-036) | `device_code_failures` per `auth.cli_login.ttl` |
 
 Each limiter is registered with the configured value as burst and that value divided by its window
@@ -3624,7 +3642,7 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
   refused one costs an HMAC and nothing the throttle protects; and its one caller, the scanner, must not lock itself out after a clock
   step or a key-ring change has made its tokens fail for a while. A refused scan token still counts in `quader_auth_attempts_total`.
 
-**Unauthenticated endpoints that create rows or run the password hash.** These are limited to
+**Unauthenticated endpoints that start flows, create rows or run the password hash.** These are limited to
 `starts_per_address` per minute and address (an IPv6 address per `/64`), cluster-wide:
 
 - `/auth/oidc/*/start`;
@@ -3632,12 +3650,11 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
 - `/api/v1/auth/device/authorize`;
 - `POST /api/v1/tokens/revoke`, in its own limiter `auth.token_revocations`;
 - `POST /auth/local/login`, whose Argon2id verification runs for every attempt (R-AUTH-014);
-- `/auth/oidc/*/callback`, whose `DELETE … RETURNING` of the flow row runs for every well-formed `state`, in its own
-  limiter `auth.flow_callbacks`. A callback over it answers 429 with `Retry-After` and leaves the flow row in place.
+- `/auth/oidc/*/callback`, whose token request runs for every flow cookie that opens, in its own limiter
+  `auth.flow_callbacks`. A callback over it answers 429 with `Retry-After` and leaves the flow cookie in place.
 
-In addition, more than `max_pending_flows` unexpired pending rows in `oidc_login_flow` and
-`cli_login` together answer 503. Each `web` replica reads that count from PostgreSQL at most every
-5 s, so the decision is at most 5 s behind the table on every replica.
+A start writes no row (Q-AUTH-611), so there is no cap of pending flows: no number of addresses fills anything that the
+sign-in of others needs.
 
 **Client address.** It is determined per [architecture.md](architecture.md), with a trusted
 proxy list. Without that list, forwarded headers are ignored, so a spoofed `X-Forwarded-For`
@@ -3669,7 +3686,6 @@ auth:
     starts_per_address: 30     # default (proposed); per minute and address, cluster-wide; per-replica share while Valkey is unavailable
     device_code_failures: 5    # default (proposed); per user within auth.cli_login.ttl, cluster-wide; per-replica share while Valkey is unavailable (R-AUTH-036)
     recent_token_window: 10m   # default (proposed); throttle exemption of a credential validated on any replica
-    max_pending_flows: 100000  # default (proposed)
     exempt_cidrs: []           # default (proposed)
 ```
 
@@ -3993,7 +4009,7 @@ list of authentication state; a new kind needs a row here before it ships:
 
 | State | System of record | What one replica keeps | Valkey's part | Valkey unavailable or emptied |
 |---|---|---|---|---|
-| Browser login flow: state, nonce, PKCE verifier, browser binding (R-AUTH-005) | `oidc_login_flow` | nothing | none | unaffected |
+| Browser login flow: state, nonce, PKCE verifier, browser binding (R-AUTH-005) | the browser: the sealed flow cookie (Q-AUTH-611) | nothing; the key ring opens the cookie | none | unaffected |
 | npm web login and device login: approval, poll pacing, refused polls (R-AUTH-034, R-AUTH-036) | `cli_login` | nothing | none | unaffected |
 | UI sessions, CSRF hashes, idle deadline (R-AUTH-010) | `ui_session` | cache entries (R-AUTH-023); per session the newest `last_seen_at` it has read, a lower bound of the row that only saves touch statements | change messages only | revocation bound kept by the change-log poll |
 | Tokens, principal status, memberships, runtime settings | PostgreSQL | cache entries (R-AUTH-023) | change messages only | same |
@@ -4005,13 +4021,13 @@ list of authentication state; a new kind needs a row here before it ships:
 | OIDC discovery documents and JWKS (R-AUTH-004) | the provider | its own copy | none | unaffected |
 | Break-glass verifier and OIDC client secrets (R-AUTH-004, R-AUTH-014) | Kubernetes Secrets | read from the mounted files; the loaded break-glass file content, to notice a rotation | none | unaffected |
 | Argon2id verification slots (R-AUTH-014) | none | the number of verifications running | none | unaffected; it protects the replica's own memory |
-| Count of pending flows (R-AUTH-038) | PostgreSQL | a copy at most 5 s old | none | unaffected |
 | De-duplication of `auth.csrf_failed` events (R-AUTH-041) | none | the minute of the last event per session | none | unaffected; it bounds log volume only |
 
 Rules:
-- **Every step on any replica.** A step of a multi-request flow reads its state from PostgreSQL and
-  changes it with a conditional statement, so two replicas serving two steps of one flow at the
-  same moment cannot both succeed: a flow row is consumed once (R-AUTH-006 step 1), an approval
+- **Every step on any replica.** The browser login's state travels sealed in its cookie, which every replica opens with the
+  key ring, and the provider redeems its code once (R-AUTH-006 step 1). A step of a command-line flow reads its state from
+  PostgreSQL and changes it with a conditional statement, so two replicas serving two steps of one flow at the
+  same moment cannot both succeed: an approval
   mints one token (R-AUTH-034, R-AUTH-036), a first login links its identity once (R-AUTH-007),
   logins of one user and the session and token limits run under the principal's row lock
   (R-AUTH-006 step 10, R-AUTH-010, R-AUTH-027), a session's deadlines are decided from its row
@@ -4028,8 +4044,8 @@ Rules:
   (R-AUTH-015) runs in any pod and writes through the change log.
 - **Background loops on `web` replicas** ([architecture.md](architecture.md) R-ARCH-001): the
   discovery refresh and JWKS refetch (R-AUTH-004), the re-read of the client-secret and break-glass
-  files with the rotation check of R-AUTH-014 (R-AUTH-004, R-AUTH-014), the last-used flush
-  (R-AUTH-031) and the pending-flow count (R-AUTH-038). Every iteration carries a deadline, and
+  files with the rotation check of R-AUTH-014 (R-AUTH-004, R-AUTH-014) and the last-used flush
+  (R-AUTH-031). Every iteration carries a deadline, and
   none holds a database connection across an outbound call or a Valkey call.
 - **Drain.** Every request of this page is short; the longest, the OIDC callback, is bounded by the
   three 10 s timeouts of R-AUTH-004 and R-AUTH-006 and finishes within the default drain of
@@ -4062,15 +4078,14 @@ releases its job.
 
 | Task | Does | Default schedule (proposed) | Owning requirement |
 |---|---|---|---|
-| `session-cleanup` | Deletes `oidc_login_flow` and `cli_login` rows past `expires_at`, and `ui_session` rows 30 days after their end | `*/10 * * * *` | R-AUTH-005, R-AUTH-010, R-AUTH-034 |
+| `session-cleanup` | Deletes `cli_login` rows past `expires_at`, and `ui_session` rows 30 days after their end | `*/10 * * * *` | R-AUTH-010, R-AUTH-034 |
 | `token-cleanup` | Deletes `api_token` rows `retention_after_end` after expiry or revocation | `40 3 * * *` | R-AUTH-023 |
 | `token-expiry-notice` | Writes `token.expiring` for tokens entering the notice period | `0 6 * * *` | R-AUTH-032 |
 | `user-dormancy` (P1) | Disables dormant users and emits the dormancy warnings | `30 4 * * *` | R-AUTH-021 |
 
 The schedules are keys of `maintenance.tasks.<name>`
-([operations-and-observability.md](operations-and-observability.md) R-OPS-019). Expired flow rows
-that wait for the next cleanup are never served: every read checks `expires_at`, and the
-pending-flow count of R-AUTH-038 counts unexpired rows only. A task whose run overlaps another run
+([operations-and-observability.md](operations-and-observability.md) R-OPS-019). Expired command-line login rows
+that wait for the next cleanup are never served: every read checks `expires_at`. A task whose run overlaps another run
 of itself, because a job was resumed while its first claimant still ran, changes every row with a
 conditional statement and writes events only for rows it changed (R-AUTH-021, R-AUTH-032).
 
@@ -4643,7 +4658,7 @@ R-ARCH-027.
 
 ### Q-AUTH-12 · Where multi-request login flows keep their state
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)**: the browser login keeps its state in a sealed cookie the browser holds; the command-line logins keep their rows.
 
 Three flows span several requests: the browser login (start, IdP, callback), the npm web login
 (start, approval, polls) and the device login (authorize, approval, polls). Under random
@@ -4814,7 +4829,7 @@ built-in rows with their identifiers, the guard triggers).
 
 ### Q-AUTH-17 · The command-line login table ships with the login state
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)**: `oidc_login_flow` and the pending-flow count are gone; `session-cleanup` still deletes the expired rows of `cli_login`.
 
 `cli_login` belongs to the P1 command-line logins (R-AUTH-034, R-AUTH-036). Two MVP rules read it
 before those requirements exist: `max_pending_flows` counts the unexpired rows of `oidc_login_flow`
@@ -5409,7 +5424,7 @@ new token, the restrictions).
 
 ### Q-AUTH-90 · `auth.flow_starts` counts an IPv6 client per `/64`
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)**: the cap it protected is gone with the flow rows; the `/64` bucket of `auth.flow_starts` stays.
 
 `max_pending_flows` is one cluster-wide cap. Counted per address, one IPv6 host with a `/64` starts flows from as many
 addresses as it likes and fills the cap for everyone (503 `too_many_pending_logins` for ten minutes).
@@ -5423,9 +5438,7 @@ addresses as it likes and fills the cap for everyone (503 `too_many_pending_logi
 **Choice:** (b) (`auth.AddressBucket`).
 
 **Rationale:** the limiter exists to bound unauthenticated row creation per client, and an IPv6 client is a network. The cap
-stays fillable by many distinct networks; that residual is H-211 in
-[login-and-sessions.md](../security/login-and-sessions.md#h-211--many-distinct-addresses-can-still-fill-the-pending-flow-cap).
-The development agent would revisit (c) if the cap is filled in practice.
+stayed fillable by many distinct networks; that residual was H-211, closed by [Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser).
 
 **Applied in the spec:** R-AUTH-038 (the bucket of `auth.flow_starts`, the endpoint list).
 
@@ -6872,6 +6885,40 @@ and `CheckRotation` in [breakglass.go](../../internal/auth/oidc/breakglass.go), 
 [store.go](../../internal/auth/session/store.go), migration `00178_break_glass_password`. Tests:
 `TestR_AUTH_014_AReplicaWithAnOlderPasswordFileRefuses`, `TestR_AUTH_014_ASessionOfAReplacedBreakGlassPasswordDoesNotAuthenticate`
 (unit), `TestR_AUTH_014_ARotationNoRunningReplicaNotices` (integration area `login`).
+
+### Q-AUTH-611 · A browser sign-in's flow state lives in a sealed cookie bound to the browser
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the
+product's purpose or a rule he already gave is decided, not presented). The rule here is availability of sign-in for everyone.
+Closes H-211: every start wrote a row of `oidc_login_flow`, and one cluster-wide cap, `auth.rate_limit.max_pending_flows`
+(100,000), answered `503 too_many_pending_logins` to everyone once a few hundred addresses or `/64` networks had filled it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Seal the flow into a cookie bound to the browser binding (chosen) | The start writes nothing; the callback opens and checks the cookie; the provider redeems a code once | No number of addresses fills anything on the server; no table, cap, cleanup or setting; any replica opens it with the key ring | The server no longer consumes a flow: a copied cookie and binding pass again, but only with a fresh code, which the provider issues only to a new authorization request; up to 2 KiB of cookie per flow travel to the callback |
+| (b) A share of the cap per address (Q-AUTH-90 (c)) | Each address holds at most a few pending rows | Bounds one address | Does nothing against many addresses; a second counter per start |
+| (c) A larger cap | `max_pending_flows` raised | Nothing to build | Grows only linearly with the attacker's addresses, and the table with it |
+
+**Choice:** (a). R-AUTH-005 describes the cookie. Its expiry is sealed and checked by the server; `Max-Age` only tidies the
+browser. The callback removes the cookie whatever the outcome, so a reload finds no flow. `auth.flow_starts` per address stays,
+and so does `auth.flow_callbacks`, which now bounds the token requests a presented cookie can cause. `return_to` stays refused,
+not cut, above its bound, which falls from 2,048 to 1,024 bytes: a cut path is another page or a broken percent-encoding, and
+`/ui/` is what the product already does with every path it refuses; the UI's own routes are far shorter. The setting
+`auth.rate_limit.max_pending_flows`, the problem `too_many_pending_logins` and the table `oidc_login_flow` go (migration
+`00186_oidc_login_flow_drop`).
+
+The command-line logins (R-AUTH-034, R-AUTH-036, not built) keep their rows in `cli_login`: the poller is a terminal that
+holds no cookie of the browser, and the approval that mints a token must be seen once by the poll on any replica. When they
+are built they need a bound of their own on pending rows, such as a count per address answered with 429; a filled table then
+costs those logins only, because the browser sign-in no longer shares a cap with them.
+
+**Applied in the spec:** R-AUTH-005 (the flow cookie, the bound of `return_to`), R-AUTH-006 (steps 1 to 3), R-AUTH-015 (after
+a restore), R-AUTH-038, R-AUTH-042, R-AUTH-043; [backup-and-restore.md](backup-and-restore.md) R-BAK-004. Code:
+[flowcookie.go](../../internal/auth/oidc/flowcookie.go), `StartFlow` and `callback` in [flow.go](../../internal/auth/oidc/flow.go),
+`HandleStart` and `HandleCallback` in [login.go](../../internal/api/login/login.go). Tests:
+`TestR_AUTH_006_ACallbackRefusesAFlowCookieThatIsNotThisBrowsersLiveFlow`, `TestR_AUTH_005_TwoFlowsInOneBrowserBothComplete`,
+`TestR_AUTH_005_TheFlowCookieOfTheLongestReturnPathStaysUnder2KiB` (unit), `TestR_AUTH_042_BrowserLoginAcrossReplicas`
+(integration area `login`).
 
 ## What this does not cover
 

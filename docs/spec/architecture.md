@@ -224,7 +224,7 @@ routes read them. The areas of the client listener are split by route family:
     - on `api`, the identity loops of [identity-and-authentication.md](identity-and-authentication.md)
       R-AUTH-042: the OIDC discovery refresh and JWKS refetch (R-AUTH-004), the re-read of the
       client-secret and break-glass files including the break-glass rotation check (R-AUTH-014),
-      the last-used flush (R-AUTH-031) and the pending-flow count refresh (R-AUTH-038); on `packages`, the last-used
+      the last-used flush (R-AUTH-031); on `packages`, the last-used
       flush;
   - leave work running after a response that a later request depends on.
 
@@ -529,11 +529,12 @@ connection through an edge proxy that balances per request.
 | The window, waits and in-flight background fetches of a mirror's pass, and the background slot counters of a repository ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-054, R-REPO-055, R-REPO-058) | One pass attempt, in the process that runs it | The pass's durable state (cursor, pending names, fence) is in PostgreSQL; a pass continued in another process starts its window at 1, and no request reads any of it. |
 | Circuit breakers for the object store and for Valkey | Seconds | They describe this replica's own network path ([storage.md](storage.md) R-STOR-033, R-ARCH-031). |
 
-- A protocol that spans requests keeps its state in PostgreSQL and its data in S3. Valkey may hold
+- A protocol that spans requests keeps its state in PostgreSQL, or sealed under the key ring in what the client presents, and
+  its data in S3. Valkey may hold
   such state only where its loss costs nothing but one client retry; no protocol below uses it.
   The protocols, MVP unless marked:
-  - browser login: the `oidc_login_flow` row and the binding cookie
-    ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-006);
+  - browser login: no server state; the flow is sealed under the key ring into a cookie the browser holds, bound to the binding
+    cookie ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-005, R-AUTH-006, Q-AUTH-611);
   - npm web login and device login polling (P1): the `cli_login` row (R-AUTH-034, R-AUTH-036);
   - UI sessions: the session row (R-AUTH-010);
   - paged lists: cursors that encode their position and never refer to replica memory

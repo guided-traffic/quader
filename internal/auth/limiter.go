@@ -136,9 +136,8 @@ func NewAddressThrottle(l FailureLimiter, addr netip.Addr, exemptCIDRs []netip.P
 // AddressBucket is the bucket of a client address in auth.flow_starts
 // (R-AUTH-038, Q-AUTH-90): an IPv4 address as it is, an IPv6 address as its
 // /64. One host commonly holds a whole /64, so counting each IPv6 address on its
-// own would let a single client start as many flows as it has addresses and
-// fill max_pending_flows for everyone. A value that is no address is its own
-// bucket.
+// own would let a single client take as many budgets as it has addresses. A
+// value that is no address is its own bucket.
 func AddressBucket(addr string) string {
 	a, err := netip.ParseAddr(addr)
 	if err != nil {

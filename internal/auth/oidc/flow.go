@@ -23,7 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 )
 
-// Purposes of a login flow (oidc_login_flow.purpose).
+// Purposes of a login flow, sealed in its cookie.
 const (
 	purposeLogin  = "login"
 	purposeReauth = "reauth"
@@ -46,18 +46,19 @@ type StartInput struct {
 	ClientAddr string
 }
 
-// StartOutput is where the browser goes and the binding it must carry.
+// StartOutput is where the browser goes and the two cookies it must carry.
 type StartOutput struct {
 	// AuthorizationURL is the provider's authorization endpoint with the request.
 	AuthorizationURL string
 	// Binding is the value of the browser-binding cookie, valid for BindingTTL.
 	Binding    string
 	BindingTTL time.Duration
+	// Flow is the Set-Cookie of the flow's sealed state ([FlowCookieName]), path-scoped to the provider's callback.
+	Flow *http.Cookie
 }
 
-// StartFlow generates state, nonce and the PKCE verifier, stores the flow in
-// PostgreSQL bound to the browser, and returns the authorization request
-// (R-AUTH-005). No credential is needed; purpose=reauth needs a live session
+// StartFlow generates state, nonce and the PKCE verifier and seals the flow into a cookie bound to the browser binding
+// (R-AUTH-005, Q-AUTH-611); nothing is written to PostgreSQL. No credential is needed; purpose=reauth needs a live session
 // (R-AUTH-011). Its errors are the problems the edge writes.
 func (s *Service) StartFlow(ctx context.Context, in StartInput) (StartOutput, error) {
 	p, ok := s.byID[in.ProviderID]
@@ -72,10 +73,6 @@ func (s *Service) StartFlow(ctx context.Context, in StartInput) (StartOutput, er
 		return StartOutput{}, errs.E(errs.Unavailable, errs.CodeProviderUnavailable,
 			"The login provider's discovery has not succeeded yet.", errs.WithRetryAfter(30*time.Second))
 	}
-	if s.pendingFull(ctx) {
-		s.m.RateLimited("pending_flows")
-		return StartOutput{}, errs.E(errs.Unavailable, errs.CodeTooManyPendingLogins, "Too many logins are pending; retry later.", errs.WithRetryAfter(30*time.Second))
-	}
 	purpose, reauthID := purposeLogin, ""
 	if in.Reauth {
 		si, err := s.o.Sessions.Validate(ctx, in.SessionCookie)
@@ -85,27 +82,23 @@ func (s *Service) StartFlow(ctx context.Context, in StartInput) (StartOutput, er
 		purpose, reauthID = purposeReauth, si.ID
 	}
 	state, nonce, verifier := session.NewSecret(), session.NewSecret(), session.NewSecret()
-	// An existing binding is reused, so parallel logins in several tabs do not
-	// overwrite each other (R-AUTH-005).
+	// An existing binding is reused, so parallel logins in several tabs share it; each keeps its own flow cookie (R-AUTH-005).
 	binding := in.Binding
 	if !session.WellFormed(binding) {
 		binding = session.NewSecret()
 	}
-	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
-		return q.New(db).InsertLoginFlow(ctx, q.InsertLoginFlowParams{
-			StateSha256: session.Hash(state), ProviderID: p.ID, BrowserBindingSha256: session.Hash(binding),
-			CodeVerifier: verifier, NonceSha256: session.Hash(nonce), Purpose: purpose, ReauthSessionID: reauthID,
-			ReturnTo: SafeReturnTo(in.ReturnTo), TtlS: flowTTL.Seconds(),
-		})
+	sealed, err := s.flow.seal(state, flowState{
+		ProviderID: p.ID, BindingSha256: session.Hash(binding), CodeVerifier: verifier, NonceSha256: session.Hash(nonce),
+		Purpose: purpose, ReauthSessionID: reauthID, ReturnTo: SafeReturnTo(in.ReturnTo), Expires: s.now().Add(flowTTL),
 	})
 	if err != nil {
-		return StartOutput{}, postgres.Unavailable(err)
+		return StartOutput{}, errs.E(errs.Internal, errs.CodeInternal, "The sign-in could not be started.", errs.WithCause(err))
 	}
 	target, err := p.authorizationURL(doc, state, nonce, verifier)
 	if err != nil {
 		return StartOutput{}, errs.E(errs.Unavailable, errs.CodeProviderUnavailable, "The login provider's authorization endpoint is unusable.", errs.WithCause(err))
 	}
-	return StartOutput{AuthorizationURL: target, Binding: binding, BindingTTL: flowTTL}, nil
+	return StartOutput{AuthorizationURL: target, Binding: binding, BindingTTL: flowTTL, Flow: flowCookie(p.ID, state, sealed, flowTTL)}, nil
 }
 
 // authorizationURL is the authorization request of OpenID Connect Core 1.0
@@ -140,8 +133,10 @@ type CallbackInput struct {
 	// Query is the callback's query: state, code, error, error_description, iss.
 	Query url.Values
 	// Binding and SessionCookie are the browser-binding and session cookies the
-	// request presented.
+	// request presented; Flow is the value of the flow cookie of the query's state
+	// ([FlowCookieName]), "" when absent.
 	Binding       string
+	Flow          string
 	SessionCookie string
 	ClientAddr    string
 	UserAgent     string
@@ -175,7 +170,7 @@ func (f *LoginFailure) Error() string { return "login failed: " + f.Reason }
 // Callback runs R-AUTH-006 from the provider's redirect to the session. Any
 // failure is a [*LoginFailure], except an unknown provider, which is a 404
 // problem, and a callback over its address's auth.flow_callbacks budget, which
-// is a 429 problem before the flow row is read (R-AUTH-038); no session is
+// is a 429 problem before the flow cookie is opened (R-AUTH-038); no session is
 // created then.
 func (s *Service) Callback(ctx context.Context, in CallbackInput) (CallbackOutput, error) {
 	p, ok := s.byID[in.ProviderID]
@@ -202,7 +197,7 @@ type completed struct {
 // callback runs steps 1 to 10 of R-AUTH-006 in order.
 func (s *Service) callback(ctx context.Context, in CallbackInput, p *Provider) (completed, *loginError) {
 	qv := in.Query
-	flow, lerr := s.takeFlow(ctx, qv.Get("state"))
+	flow, lerr := s.flow.open(qv.Get("state"), in.Flow, s.now())
 	if lerr != nil {
 		return completed{}, lerr
 	}
@@ -293,36 +288,14 @@ func systemFailure(err error) *loginError {
 	return &loginError{reason: ReasonProvisioningFailed, cause: err}
 }
 
-// takeFlow is step 1: DELETE ... RETURNING on its own, committed before any
-// outbound call, so the flow is single-use on any replica and no transaction is
-// open while the provider answers (R-ARCH-019).
-func (s *Service) takeFlow(ctx context.Context, state string) (q.TakeLoginFlowRow, *loginError) {
-	if !session.WellFormed(state) {
-		return q.TakeLoginFlowRow{}, fail(ReasonFlowExpired, errors.New("no well-formed state parameter"))
-	}
-	var rows []q.TakeLoginFlowRow
-	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
-		var err error
-		rows, err = q.New(db).TakeLoginFlow(ctx, session.Hash(state))
-		return err
-	})
-	if err != nil {
-		return q.TakeLoginFlowRow{}, &loginError{reason: ReasonUnavailable, unavailable: true, cause: err}
-	}
-	if len(rows) == 0 || !rows[0].Live {
-		return q.TakeLoginFlowRow{}, fail(ReasonFlowExpired, errors.New("the flow is unknown, used or expired"))
-	}
-	return rows[0], nil
-}
-
 // checkResponse is steps 2 to 5: the provider of the flow, the browser binding,
 // the iss parameter of RFC 9207 and an error answer of the provider.
-func (p *Provider) checkResponse(in CallbackInput, flow q.TakeLoginFlowRow) *loginError {
+func (p *Provider) checkResponse(in CallbackInput, flow flowState) *loginError {
 	if flow.ProviderID != p.ID {
 		return fail(ReasonProviderMismatch, fmt.Errorf("the flow belongs to provider %s", flow.ProviderID))
 	}
 	binding := in.Binding
-	if !session.WellFormed(binding) || subtle.ConstantTimeCompare(session.Hash(binding), flow.BrowserBindingSha256) != 1 {
+	if !session.WellFormed(binding) || subtle.ConstantTimeCompare(session.Hash(binding), flow.BindingSha256) != 1 {
 		return fail(ReasonBrowserMismatch, errors.New("the browser binding cookie does not match the flow"))
 	}
 	qv := in.Query
@@ -450,7 +423,7 @@ func (p *Provider) userinfo(ctx context.Context, access, sub string) (claims, *l
 // reauthSession checks a re-authentication before anything is provisioned
 // (R-AUTH-011): the flow's session is still live, belongs to the browser that
 // presents it, and the ID token proves the identity linked to its user.
-func (s *Service) reauthSession(ctx context.Context, in CallbackInput, flow q.TakeLoginFlowRow, v validated) (session.Info, *loginError) {
+func (s *Service) reauthSession(ctx context.Context, in CallbackInput, flow flowState, v validated) (session.Info, *loginError) {
 	si, err := s.o.Sessions.Validate(ctx, in.SessionCookie)
 	if err != nil || si.ID != flow.ReauthSessionID {
 		return session.Info{}, fail(ReasonReauthUserMismatch, errors.New("the session the re-authentication started from is not the browser's live session"))

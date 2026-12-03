@@ -10652,10 +10652,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-106 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+107 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 106 questions</summary>
+<summary>Q-AUTH: 107 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10765,6 +10765,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-428](spec/identity-and-authentication.md#q-auth-428--the-administrator-role-of-a-token-owner-or-a-service-account-is-shown-only-to-a-holder-of-identitiesread-and-to-the-owner-itself) | The administrator role of a token owner or a service account is shown only to a holder of `identities:read` and to the owner itself | Decided by the development agent | (a) Both fields only for a holder of `identities:read`; `ownerIsAdmin` also on the caller's own tokens | — |
 | [Q-AUTH-609](spec/identity-and-authentication.md#q-auth-609--a-system-scope-item-is-declared-as-the-permission-of-x-quader-permission-not-in-an-extension-of-its-own) | A system scope item is declared as the permission of `x-quader-permission`, not in an extension of its own | Decided by the development agent | (a) The item is the `permission` of `x-quader-permission`; the specification drops `x-quader-system-scope` | — |
 | [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-break-glass-session-carries-the-generation-of-its-password) | A break-glass session carries the generation of its password | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A ledger of keyed fingerprints; the session carries its password's generation | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-break-glass-lockout-and-rotation-stay-in-postgresql) |
+| [Q-AUTH-611](spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser) | A browser sign-in's flow state lives in a sealed cookie bound to the browser | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Seal the flow into a cookie bound to the browser binding | — |
 
 </details>
 

@@ -222,32 +222,6 @@ DELETE FROM ui_session
         OR (ended_at IS NULL AND least(absolute_expires_at, last_seen_at + idle_timeout) < now() - interval '30 days')
      LIMIT 1000);
 
--- name: InsertLoginFlow :exec
--- The flow state of R-AUTH-005; state and nonce are stored as hashes only.
-INSERT INTO oidc_login_flow (state_sha256, provider_id, browser_binding_sha256, code_verifier, nonce_sha256,
-                             purpose, reauth_session_id, return_to, expires_at)
-VALUES (sqlc.arg(state_sha256)::bytea, sqlc.arg(provider_id)::text, sqlc.arg(browser_binding_sha256)::bytea,
-        sqlc.arg(code_verifier)::text, sqlc.arg(nonce_sha256)::bytea, sqlc.arg(purpose)::text,
-        NULLIF(sqlc.arg(reauth_session_id)::text, '')::uuid, sqlc.arg(return_to)::text,
-        now() + make_interval(secs => sqlc.arg(ttl_s)::float8));
-
--- name: TakeLoginFlow :many
--- R-AUTH-006 step 1: DELETE ... RETURNING makes the flow single-use on any
--- replica; it commits on its own, before any outbound call.
-DELETE FROM oidc_login_flow WHERE state_sha256 = sqlc.arg(state_sha256)::bytea
-RETURNING provider_id, browser_binding_sha256, code_verifier, nonce_sha256, purpose,
-          coalesce(reauth_session_id::text, '')::text AS reauth_session_id, return_to,
-          (expires_at > now())::bool AS live;
-
--- name: CountPendingFlows :many
--- max_pending_flows of R-AUTH-038 counts the unexpired browser and command-line flows.
-SELECT ((SELECT count(*) FROM oidc_login_flow WHERE expires_at > now())
-      + (SELECT count(*) FROM cli_login WHERE expires_at > now() AND status IN ('pending', 'approved')))::bigint AS n;
-
--- name: DeleteExpiredLoginFlows :execrows
-DELETE FROM oidc_login_flow
- WHERE state_sha256 IN (SELECT state_sha256 FROM oidc_login_flow WHERE expires_at <= now() LIMIT 1000);
-
 -- name: DeleteExpiredCLILogins :execrows
 DELETE FROM cli_login
  WHERE id IN (SELECT id FROM cli_login WHERE expires_at <= now() LIMIT 1000);

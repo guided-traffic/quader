@@ -427,12 +427,6 @@
               "type": "integer",
               "x-quader-env": "QUADER_AUTH_RATE_LIMIT_FAILURES_PER_ADDRESS"
             },
-            "max_pending_flows": {
-              "default": 100000,
-              "minimum": 1,
-              "type": "integer",
-              "x-quader-env": "QUADER_AUTH_RATE_LIMIT_MAX_PENDING_FLOWS"
-            },
             "recent_token_window": {
               "default": "10m",
               "description": "Throttle exemption of a credential validated on any replica.",
@@ -445,7 +439,7 @@
             },
             "starts_per_address": {
               "default": 30,
-              "description": "Requests to the unauthenticated row-creating endpoints per minute and address, cluster-wide.",
+              "description": "Requests per minute and address, cluster-wide, to the unauthenticated endpoints that start a sign-in, create rows or run the password hash.",
               "minimum": 1,
               "type": "integer",
               "x-quader-env": "QUADER_AUTH_RATE_LIMIT_STARTS_PER_ADDRESS"

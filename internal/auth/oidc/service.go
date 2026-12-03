@@ -28,16 +28,9 @@ import (
 // here live in internal/api/login.
 const LoggedOutPath = "/ui/logged-out"
 
-// flowTTL is the lifetime of a login flow and of its binding cookie
-// (R-AUTH-005).
+// flowTTL is the lifetime of a login flow, of its flow cookie and of its binding
+// cookie (R-AUTH-005).
 const flowTTL = 10 * time.Minute
-
-// pendingEvery is how old the pending-flow count may be (R-AUTH-038).
-const pendingEvery = 5 * time.Second
-
-// DefaultMaxPendingFlows is auth.rate_limit.max_pending_flows of R-AUTH-038
-// while the composition root passes none.
-const DefaultMaxPendingFlows = 100000
 
 // Limiter is the cluster-wide limiter auth.flow_starts of R-AUTH-038, counted per
 // client address (R-ARCH-034); the identity area builds it on the api area's
@@ -71,22 +64,21 @@ type Options struct {
 	// CallbackLimiter is auth.flow_callbacks, the callback's own budget per address at the same rate, so a
 	// callback never spends the count its start took (R-AUTH-038); nil limits nothing.
 	CallbackLimiter Limiter
-	// MaxPendingFlows is auth.rate_limit.max_pending_flows; zero takes the default.
-	MaxPendingFlows int
 	// Getenv reads the variable of client_secret_env; nil is os.Getenv.
 	Getenv func(string) string
-	// KeyRing seals the key of the break-glass password fingerprints (Q-AUTH-610); required when the
-	// break-glass account has a password file.
+	// KeyRing seals the flow cookies of the browser sign-in (Q-AUTH-611) and the key of the break-glass password
+	// fingerprints (Q-AUTH-610); required.
 	KeyRing *secrets.KeyRing
+	// Now is the clock of the flow cookies' expiry; nil is time.Now.
+	Now func() time.Time
 }
 
 // Service is the login of one replica that serves the client listener: the
 // providers, the flow of the browser login and the break-glass sign-in. It takes
 // plain inputs and returns plain outputs or errors; the browser routes that parse
 // the request and write cookies, redirects and pages are in internal/api/login.
-// Every step of a
-// flow reads its state from PostgreSQL, so consecutive requests may reach any
-// replica (R-AUTH-042).
+// A flow's state travels in its sealed cookie and every replica holds the key
+// ring, so consecutive requests may reach any replica (R-AUTH-042).
 type Service struct {
 	o         Options
 	log       *slog.Logger
@@ -94,11 +86,7 @@ type Service struct {
 	providers []*Provider // in login-page order
 	byID      map[string]*Provider
 	bg        *BreakGlass
-
-	pmu      sync.Mutex
-	pendAt   time.Time
-	pendN    int64
-	pendBusy bool
+	flow      *flowSealer
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -129,8 +117,8 @@ func New(ctx context.Context, o Options) (*Service, error) {
 	if err := CheckBaseURL(o.Auth, o.BaseURL); err != nil {
 		return nil, err
 	}
-	if o.DB == nil || o.Sessions == nil {
-		return nil, errors.New("oidc: the service needs the database and the session store")
+	if o.DB == nil || o.Sessions == nil || o.KeyRing == nil {
+		return nil, errors.New("oidc: the service needs the database, the session store and the key ring")
 	}
 	if o.Audit == nil {
 		o.Audit = audit.Nop{}
@@ -138,14 +126,15 @@ func New(ctx context.Context, o Options) (*Service, error) {
 	if o.Getenv == nil {
 		o.Getenv = os.Getenv
 	}
-	if o.MaxPendingFlows <= 0 {
-		o.MaxPendingFlows = DefaultMaxPendingFlows
-	}
 	log := o.Log
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	s := &Service{o: o, log: log.With("component", "login"), m: o.Metrics, byID: map[string]*Provider{}}
+	flow, err := newFlowSealer(o.KeyRing)
+	if err != nil {
+		return nil, err
+	}
+	s := &Service{o: o, log: log.With("component", "login"), m: o.Metrics, byID: map[string]*Provider{}, flow: flow}
 	for id, raw := range o.Auth.OIDC.Providers {
 		p, err := newProvider(id, raw, o.BaseURL, o.Clients, o.Getenv, s.log)
 		if err != nil {
@@ -280,11 +269,11 @@ func (s *Service) LoginOptions(publicContent bool) LoginOptions {
 }
 
 // SafeReturnTo is the open-redirect defense of R-AUTH-005: a relative path that
-// starts with /ui/, without //, \, a scheme or control characters; anything
-// else becomes /ui/.
+// starts with /ui/, without //, \, a scheme or control characters, of at most
+// [MaxReturnTo] bytes; anything else becomes /ui/.
 func SafeReturnTo(v string) string {
 	const fallback = "/ui/"
-	if !strings.HasPrefix(v, "/ui/") || len(v) > 2048 || strings.Contains(v, "//") || strings.Contains(v, `\`) {
+	if !strings.HasPrefix(v, "/ui/") || len(v) > MaxReturnTo || strings.Contains(v, "//") || strings.Contains(v, `\`) {
 		return fallback
 	}
 	for _, c := range v {
@@ -325,26 +314,10 @@ func (s *Service) take(ctx context.Context, lim Limiter, name, clientAddr string
 	return errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many login attempts from this address; retry later.", errs.WithRetryAfter(retry))
 }
 
-// pendingFull reports whether max_pending_flows unexpired browser and
-// command-line flows are pending (R-AUTH-038). The count is read from
-// PostgreSQL at most every 5 s on this replica; the request that finds it older
-// refreshes it, the others use the last value.
-func (s *Service) pendingFull(ctx context.Context) bool {
-	s.pmu.Lock()
-	stale := !s.pendBusy && time.Since(s.pendAt) >= pendingEvery
-	if stale {
-		s.pendBusy = true
+// now is the clock of the flow cookies.
+func (s *Service) now() time.Time {
+	if s.o.Now != nil {
+		return s.o.Now()
 	}
-	n := s.pendN
-	s.pmu.Unlock()
-	if stale {
-		c, err := countPending(ctx, s.o.DB)
-		s.pmu.Lock()
-		s.pendBusy = false
-		if err == nil {
-			s.pendN, s.pendAt, n = c, time.Now(), c
-		}
-		s.pmu.Unlock()
-	}
-	return n >= int64(s.o.MaxPendingFlows)
+	return time.Now()
 }

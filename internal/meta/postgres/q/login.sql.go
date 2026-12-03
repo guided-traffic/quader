@@ -106,32 +106,6 @@ func (q *Queries) CountLiveBreakGlassSessions(ctx context.Context) ([]int64, err
 	return items, nil
 }
 
-const countPendingFlows = `-- name: CountPendingFlows :many
-SELECT ((SELECT count(*) FROM oidc_login_flow WHERE expires_at > now())
-      + (SELECT count(*) FROM cli_login WHERE expires_at > now() AND status IN ('pending', 'approved')))::bigint AS n
-`
-
-// max_pending_flows of R-AUTH-038 counts the unexpired browser and command-line flows.
-func (q *Queries) CountPendingFlows(ctx context.Context) ([]int64, error) {
-	rows, err := q.db.Query(ctx, countPendingFlows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var n int64
-		if err := rows.Scan(&n); err != nil {
-			return nil, err
-		}
-		items = append(items, n)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const deleteExpiredCLILogins = `-- name: DeleteExpiredCLILogins :execrows
 DELETE FROM cli_login
  WHERE id IN (SELECT id FROM cli_login WHERE expires_at <= now() LIMIT 1000)
@@ -139,19 +113,6 @@ DELETE FROM cli_login
 
 func (q *Queries) DeleteExpiredCLILogins(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExpiredCLILogins)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteExpiredLoginFlows = `-- name: DeleteExpiredLoginFlows :execrows
-DELETE FROM oidc_login_flow
- WHERE state_sha256 IN (SELECT state_sha256 FROM oidc_login_flow WHERE expires_at <= now() LIMIT 1000)
-`
-
-func (q *Queries) DeleteExpiredLoginFlows(ctx context.Context) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredLoginFlows)
 	if err != nil {
 		return 0, err
 	}
@@ -712,43 +673,6 @@ ON CONFLICT DO NOTHING
 
 func (q *Queries) InsertBreakGlassUser(ctx context.Context, principalID string) error {
 	_, err := q.db.Exec(ctx, insertBreakGlassUser, principalID)
-	return err
-}
-
-const insertLoginFlow = `-- name: InsertLoginFlow :exec
-INSERT INTO oidc_login_flow (state_sha256, provider_id, browser_binding_sha256, code_verifier, nonce_sha256,
-                             purpose, reauth_session_id, return_to, expires_at)
-VALUES ($1::bytea, $2::text, $3::bytea,
-        $4::text, $5::bytea, $6::text,
-        NULLIF($7::text, '')::uuid, $8::text,
-        now() + make_interval(secs => $9::float8))
-`
-
-type InsertLoginFlowParams struct {
-	StateSha256          []byte
-	ProviderID           string
-	BrowserBindingSha256 []byte
-	CodeVerifier         string
-	NonceSha256          []byte
-	Purpose              string
-	ReauthSessionID      string
-	ReturnTo             string
-	TtlS                 float64
-}
-
-// The flow state of R-AUTH-005; state and nonce are stored as hashes only.
-func (q *Queries) InsertLoginFlow(ctx context.Context, arg InsertLoginFlowParams) error {
-	_, err := q.db.Exec(ctx, insertLoginFlow,
-		arg.StateSha256,
-		arg.ProviderID,
-		arg.BrowserBindingSha256,
-		arg.CodeVerifier,
-		arg.NonceSha256,
-		arg.Purpose,
-		arg.ReauthSessionID,
-		arg.ReturnTo,
-		arg.TtlS,
-	)
 	return err
 }
 
@@ -1359,55 +1283,6 @@ func (q *Queries) SessionStandingChain(ctx context.Context, arg SessionStandingC
 			&i.EndReason,
 			&i.Withdrawn,
 			&i.SuccessorID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const takeLoginFlow = `-- name: TakeLoginFlow :many
-DELETE FROM oidc_login_flow WHERE state_sha256 = $1::bytea
-RETURNING provider_id, browser_binding_sha256, code_verifier, nonce_sha256, purpose,
-          coalesce(reauth_session_id::text, '')::text AS reauth_session_id, return_to,
-          (expires_at > now())::bool AS live
-`
-
-type TakeLoginFlowRow struct {
-	ProviderID           string
-	BrowserBindingSha256 []byte
-	CodeVerifier         string
-	NonceSha256          []byte
-	Purpose              string
-	ReauthSessionID      string
-	ReturnTo             string
-	Live                 bool
-}
-
-// R-AUTH-006 step 1: DELETE ... RETURNING makes the flow single-use on any
-// replica; it commits on its own, before any outbound call.
-func (q *Queries) TakeLoginFlow(ctx context.Context, stateSha256 []byte) ([]TakeLoginFlowRow, error) {
-	rows, err := q.db.Query(ctx, takeLoginFlow, stateSha256)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []TakeLoginFlowRow{}
-	for rows.Next() {
-		var i TakeLoginFlowRow
-		if err := rows.Scan(
-			&i.ProviderID,
-			&i.BrowserBindingSha256,
-			&i.CodeVerifier,
-			&i.NonceSha256,
-			&i.Purpose,
-			&i.ReauthSessionID,
-			&i.ReturnTo,
-			&i.Live,
 		); err != nil {
 			return nil, err
 		}

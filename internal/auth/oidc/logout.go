@@ -8,8 +8,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/session"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
-	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // LogoutInput is a session the edge has ended (session.Store.Logout, which checks
@@ -68,18 +66,4 @@ func (s *Service) endSessionURL(out session.LoggedOut) (string, bool) {
 	v.Set("post_logout_redirect_uri", strings.TrimSuffix(s.o.BaseURL, "/")+LoggedOutPath)
 	u.RawQuery = v.Encode()
 	return u.String(), true
-}
-
-// countPending reads the unexpired browser and command-line flows (R-AUTH-038).
-func countPending(ctx context.Context, db *postgres.DB) (int64, error) {
-	var n []int64
-	err := db.Read(ctx, func(d q.DBTX) error {
-		var err error
-		n, err = q.New(d).CountPendingFlows(ctx)
-		return err
-	})
-	if err != nil || len(n) == 0 {
-		return 0, err
-	}
-	return n[0], nil
 }

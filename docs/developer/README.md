@@ -150,8 +150,8 @@ One fact per line; each links to the page that explains it.
 - **Blobs:** content-addressed keys under `<prefix>/sha256/…` on every object-store connection, a row per copy; each connection's S3 client sits behind an outbound factory and a circuit breaker of its own
   ([blob-store.md](blob-store.md)).
 - **Health:** readiness checks, watched loops and the liveness watchdog ([observability.md](observability.md)).
-- **Login:** `GET /auth/oidc/{providerId}/start` writes a flow row and sets `__Host-qdr_oidc_binding`; the callback
-  checks the binding, exchanges the code with PKCE, verifies the ID token, provisions the principal and creates the
+- **Login:** `GET /auth/oidc/{providerId}/start` writes nothing; it sets `__Host-qdr_oidc_binding` and the flow's sealed
+  cookie (Q-AUTH-611); the callback opens that cookie, checks the binding, exchanges the code with PKCE, verifies the ID token, provisions the principal and creates the
   session in a second transaction ([login.md](login.md), Q-AUTH-32).
 - **Break-glass login:** `POST /auth/local/login` reserves an attempt before it verifies the password, and refuses while
   the lockout or the rotation hold applies ([login.md](login.md), Q-AUTH-171 and Q-AUTH-14).

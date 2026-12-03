@@ -41,12 +41,11 @@ func init() {
 	tables.Register("technical_token", tables.Data, tables.Options{})
 	tables.Register("service_account_repository_grant", tables.Data, tables.Options{})
 
-	// Login state (00008_login, R-AUTH-005 to R-AUTH-014, R-AUTH-038). Sessions and
-	// flows hold ID tokens and PKCE verifiers: a restore ends them all (R-AUTH-015).
+	// Login state (00008_login, R-AUTH-010 to R-AUTH-014, R-AUTH-038). Sessions and
+	// command-line logins are short-lived and hold ID tokens or pending approvals: a restore ends them all (R-AUTH-015).
 	// The lockout survives a restore, so a locked account stays locked.
 	tables.Register("user_identity", tables.Data, tables.Options{})
 	tables.Register("ui_session", tables.Transient, tables.Options{})
-	tables.Register("oidc_login_flow", tables.Transient, tables.Options{})
 	tables.Register("cli_login", tables.Transient, tables.Options{})
 	tables.Register("auth_lockout", tables.Data, tables.Options{})
 
