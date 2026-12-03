@@ -18,7 +18,12 @@ import (
 func TestRead(t *testing.T) {
 	st := getStack(t)
 	cfg, _, admin := migrated(t, st)
-	cfg.Retry.MaxElapsed = 3 * time.Second
+	// The reads run under the product's default retry.max_elapsed of 30 s: the tests that do not stand for the bound need it to outlast a
+	// new connection's dial on a loaded host, which took longer than the harness's 3 s at a load of 100 (Q-ARCH-702). The test of the
+	// bound has a handle of its own with 3 s.
+	bounded := cfg
+	bounded.Retry.MaxElapsed = 3 * time.Second
+	cfg.Retry.MaxElapsed = 30 * time.Second
 	db := open(t, cfg, "it-read", meta.RoleWeb)
 	ctx := ctxT(t, 5*time.Minute)
 
@@ -51,8 +56,9 @@ func TestRead(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-019 R-ARCH-023 a read that keeps failing ends as database_unavailable within retry.max_elapsed", func(t *testing.T) {
+		short := open(t, bounded, "it-read-bound", meta.RoleWeb)
 		start := time.Now()
-		err := db.Read(ctx, func(c q.DBTX) error {
+		err := short.Read(ctx, func(c q.DBTX) error {
 			_, err := c.Exec(ctx, `DO $$ BEGIN RAISE EXCEPTION 'down' USING ERRCODE = '57P01'; END $$`)
 			return err
 		})
@@ -61,8 +67,8 @@ func TestRead(t *testing.T) {
 		if !errors.As(err, &e) || e.Kind != errs.Unavailable || e.Code != errs.CodeDatabaseUnavailable {
 			t.Fatalf("err = %v, want database_unavailable", err)
 		}
-		if took > cfg.Retry.MaxElapsed+time.Second {
-			t.Fatalf("took %s, the bound is %s", took, cfg.Retry.MaxElapsed)
+		if took > bounded.Retry.MaxElapsed+time.Second {
+			t.Fatalf("took %s, the bound is %s", took, bounded.Retry.MaxElapsed)
 		}
 	})
 
