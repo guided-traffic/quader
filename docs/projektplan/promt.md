@@ -1429,6 +1429,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (2) Collection's own delete that the store refuses keeps its blob `deleting`, so every upload of that content answers `503` until the
   store accepts — an upload failing for a delete nobody asked to wait on; queued as **#80b**: ordinary collection takes its claim back
   on a refusal, as the released-copy path of #80 does, and keeps the duty to delete. #80 lands with migration `00187` (`00186` is #55's).
+- **#65/#77 preview, the owner on 2026-12-03: "#65 und #77 freigeben"** — lands (the connection test's new sentence for `connect_timeout`).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
