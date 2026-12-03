@@ -56,12 +56,19 @@ quader-code-window {
     font-family: var(--quader-font-mono);
   }
 
+  // The copy button's centre stands 16 px inside the window's edge, as a field's joined copy button's does (32 px wide, on the field's
+  // edge): no end padding, and 2 px narrower for the window's 1 px border, so a column of windows and fields puts every copy button
+  // on one line (R-UI-175, the render check copy-apart).
   .actions {
     display: flex;
     flex: none;
     align-items: center;
     gap: 2px;
-    padding-inline-end: var(--quader-space-1);
+    padding-inline-end: 0;
+
+    > quader-copy-button .btn {
+      inline-size: calc(var(--quader-control-height) - 2px);
+    }
 
     // The window's buttons take its colours: the app's quiet button on the window's bar.
     .btn {

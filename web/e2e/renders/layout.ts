@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`.
+   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`.
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -1991,6 +1991,43 @@ export function layoutFindings(): LayoutFinding[] {
           l.dl.textContent ?? '',
           `its values start at ${Math.round(l.start - first.box.left)} px, the values of the list above in the same panel at ` +
             `${Math.round(first.start - first.box.left)} px: stacked lists of facts share their value column (one grid, its lists a subgrid)`,
+        );
+        break;
+      }
+    }
+  }
+
+  // ---- copy-apart: the copy buttons of a column of fields and windows stand on one line (R-UI-175) -----------------------------
+  // A field's joined copy button (`quader-address-field`) and a snippet window's (`quader-code-window`) in one section that end on the
+  // same edge, within 1 px, are one column: their buttons' centres stand within 1 px of each other. The ClamAV setup of 2026-12-03: the
+  // lines' buttons centred 16 px inside the edge, the windows' 21 px, inside their border and their padding. Fields and windows that
+  // end at different places are not one column and are left out.
+  const columns = new Map<Element, { holder: Element; right: number; centre: number }[]>();
+  for (const btn of document.querySelectorAll(
+    'quader-address-field > quader-copy-button .btn, quader-code-window .actions > quader-copy-button .btn',
+  )) {
+    const holder = btn.closest('quader-address-field, quader-code-window');
+    if (!holder) continue;
+    const b = btn.getBoundingClientRect();
+    const h = holder.getBoundingClientRect();
+    if (b.width === 0 || b.height === 0 || h.width === 0) continue;
+    const section = btn.closest('section, [role="dialog"], .client-command-panel, main') ?? document.body;
+    const list = columns.get(section) ?? [];
+    list.push({ holder, right: h.right, centre: (b.left + b.right) / 2 });
+    columns.set(section, list);
+  }
+  for (const list of columns.values()) {
+    const fields = list.filter((c) => c.holder.tagName === 'QUADER-ADDRESS-FIELD');
+    const windows = list.filter((c) => c.holder.tagName === 'QUADER-CODE-WINDOW');
+    for (const f of fields) {
+      const w = windows.find((x) => Math.abs(x.right - f.right) <= 1);
+      if (w && Math.abs(w.centre - f.centre) > 1) {
+        add(
+          'copy-apart',
+          f.holder,
+          f.holder.querySelector('input')?.value ?? '',
+          `the field's copy button is centred ${Math.round(f.right - f.centre)} px inside the column's edge, the window's in the same column ` +
+            `${Math.round(w.right - w.centre)} px: a column of copy buttons stands on one line`,
         );
         break;
       }

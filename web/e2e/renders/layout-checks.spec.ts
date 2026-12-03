@@ -214,6 +214,36 @@ test.describe('a term and its value side by side start on one line (R-UI-175)', 
   });
 });
 
+test.describe('the copy buttons of a column of fields and windows stand on one line (R-UI-175)', () => {
+  // The ClamAV setup of 2026-12-03: one line's field and a file's window in one section, both the section's width, each with its own
+  // stylesheet: the window's compiled from its file, the field's read from its component.
+  const windowCss = (): string =>
+    compile(join(web, 'src', 'app', 'shared', 'code', 'code-window.scss'), { loadPaths: [join(web, 'src', 'styles')] }).css;
+  // The field as a command in a column has it (`:host(.column) .command-field` of client-command.scss): the column's width.
+  const fieldCss = (): string =>
+    /styles: `([\s\S]*?)`,/.exec(readFileSync(join(web, 'src', 'app', 'shared', 'address-field.ts'), 'utf8'))![1]! +
+    ' quader-address-field { inline-size: 100%; max-inline-size: 100%; }';
+  const column =
+    '<section style="inline-size: 700px">' +
+    '<quader-address-field><input class="address-field-input" readonly value="PrivateMirror https://quader.example.com/api/clamav/upstream/clamav" />' +
+    '<quader-copy-button><button class="btn btn-icon" type="button" aria-label="Copy the line"><span class="material-icons" aria-hidden="true">content_copy</span></button></quader-copy-button></quader-address-field>' +
+    '<p>With a client certificate:</p>' +
+    '<quader-code-window><figure class="window"><div class="bar"><span class="tab"><span class="tab-title">quader.conf</span></span><span class="actions">' +
+    '<quader-copy-button><button class="btn btn-icon btn-tertiary" type="button" aria-label="Copy the setup"><span class="material-icons" aria-hidden="true">content_copy</span></button></quader-copy-button>' +
+    '</span></div><pre class="code">[Service]</pre></figure></quader-code-window></section>';
+
+  test('R-UI-175 a window whose copy button stands inside its padding is found beside a field\'s joined button', async ({ page }) => {
+    const old = windowCss() + ' quader-code-window .actions { padding-inline-end: 4px; } quader-code-window .actions > quader-copy-button .btn { inline-size: 32px; }';
+    const found = await check(page, column, fieldCss() + old, true);
+    expect(only(found, 'copy-apart'), describe(found)).toHaveLength(1);
+  });
+
+  test('R-UI-175 the window and the field as the app styles them share the centre of their copy buttons', async ({ page }) => {
+    const found = await check(page, column, fieldCss() + windowCss(), true);
+    expect(only(found, 'copy-apart'), describe(found)).toEqual([]);
+  });
+});
+
 test.describe('the stacked lists of facts of one panel share their value column (the owner, 2026-11-29)', () => {
   // The mirror status at 390 px in German (2026-12-03): groups under their headings, each list as wide as its own longest term.
   const groups = (css: string): string =>
