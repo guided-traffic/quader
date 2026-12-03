@@ -1520,6 +1520,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   "Artefaktgrößen freigegeben"** — both land. Follow-up decided by the development agent (every place showing the same thing): the
   Upstream registries table gets the same Size column. Open, asked and not yet answered: an action "Cache leeren" for a switched-off
   registry.
+- **#36's second preview approved by the owner, 2026-12-03: "#36 freigegeben"** — lands as Q-REPO-502: the dialog lists every name
+  in a bounded box per kind with its count; the answer carries every name; the confirmation covers exactly the set shown (a value
+  over both lists), and a set changed before saving is asked again with nothing stored.
+- **Finding, 2026-12-03: integration shard a red on the #40/#41 push (run 47125586324, released all the same).**
+  `TestR_REPO_051_NpmPublicRegistryFeed` still expects 404 for a package the upstream feed deleted; since D11 the remote keeps serving
+  it (200 from the cache). A test left behind by D11, not a product defect; it and any other expectation D11 outdated are corrected
+  by the builder of the conncap finding.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
