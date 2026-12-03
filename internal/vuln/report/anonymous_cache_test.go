@@ -20,8 +20,12 @@ type appliedEpochs struct {
 	m  map[string]int64
 }
 
-func (e *appliedEpochs) Applied(area string) int64 { e.mu.Lock(); defer e.mu.Unlock(); return e.m[area] }
-func (e *appliedEpochs) bump(area string)          { e.mu.Lock(); e.m[area]++; e.mu.Unlock() }
+func (e *appliedEpochs) Applied(area string) int64 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.m[area]
+}
+func (e *appliedEpochs) bump(area string) { e.mu.Lock(); e.m[area]++; e.mu.Unlock() }
 
 // anonymousService is a report with the anonymous answer cache on a registry of its own, and a computation that counts its calls.
 func anonymousService(t *testing.T) (*Service, *appliedEpochs, *cache.Registry, versionCompute, *atomic.Int32) {

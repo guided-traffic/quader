@@ -47,9 +47,9 @@ type anonymousVersions struct {
 
 // versionFlight is one computation of a key that concurrent callers wait for.
 type versionFlight struct {
-	done    chan struct{}
-	val     []RepositoryVersion
-	err     error
+	done chan struct{}
+	val  []RepositoryVersion
+	err  error
 	// waiters counts the callers that joined it.
 	waiters int
 }
