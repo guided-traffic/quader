@@ -224,12 +224,17 @@ func (b *BreakGlass) superseded(ctx context.Context) (PasswordStatus, error) {
 	return PasswordOK, nil
 }
 
+// DisplayName is the product's name for its own system account, the local administrator (R-AUTH-014): stored as its display name
+// and written again at every start. A screen shows its own translation for the account of origin system.
+const DisplayName = "Local administrator"
+
 // UserID is the principal ID of the break-glass user, "" while disabled.
 func (b *BreakGlass) UserID() string { return b.userID }
 
 // ensureUser creates the break-glass user row, a user with origin system and
-// is_break_glass, or renames it to the configured username. Concurrent replicas
-// serialize on the unique indexes (R-AUTH-014).
+// is_break_glass, or renames it to the configured username and writes the
+// product's display name again. Concurrent replicas serialize on the unique
+// indexes (R-AUTH-014).
 func ensureUser(ctx context.Context, db *postgres.DB, name string) (string, error) {
 	var id string
 	err := db.InTx(ctx, func(tx meta.Tx) error {
@@ -249,7 +254,7 @@ func ensureUser(ctx context.Context, db *postgres.DB, name string) (string, erro
 				return fmt.Errorf("renaming the local administrator to %q (is the name taken by another user?): %w", name, err)
 			}
 			_ = n
-			return nil
+			return qs.SetBreakGlassDisplayName(ctx, q.SetBreakGlassDisplayNameParams{PrincipalID: id, DisplayName: DisplayName})
 		}
 		created, err := qs.InsertBreakGlassPrincipal(ctx, q.InsertBreakGlassPrincipalParams{ID: session.NewID(), Name: name})
 		if err != nil {
@@ -268,7 +273,7 @@ func ensureUser(ctx context.Context, db *postgres.DB, name string) (string, erro
 			return fmt.Errorf("auth.break_glass.username %q is the name of an existing user; choose another", name)
 		}
 		id = created[0]
-		return qs.InsertBreakGlassUser(ctx, id)
+		return qs.InsertBreakGlassUser(ctx, q.InsertBreakGlassUserParams{PrincipalID: id, DisplayName: DisplayName})
 	})
 	return id, err
 }

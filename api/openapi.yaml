@@ -40023,7 +40023,7 @@ components:
     UserSuggestion:
       type: object
       additionalProperties: false
-      required: [id, username, displayName, disabled, avatarUrl]
+      required: [id, username, displayName, disabled, avatarUrl, origin]
       properties:
         id:
           type: string
@@ -40033,6 +40033,10 @@ components:
           type: string
         displayName:
           type: [string, "null"]
+        origin:
+          type: string
+          enum: [jit, admin, scim, system]
+          description: How the account came to exist, as the user's `origin`; `system` is the local administrator, whose name a screen shows in its own language.
         disabled:
           type: boolean
         avatarUrl:

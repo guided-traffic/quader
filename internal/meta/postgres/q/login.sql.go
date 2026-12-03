@@ -655,12 +655,17 @@ func (q *Queries) InsertBreakGlassPrincipal(ctx context.Context, arg InsertBreak
 
 const insertBreakGlassUser = `-- name: InsertBreakGlassUser :exec
 INSERT INTO app_user (principal_id, origin, is_break_glass, display_name)
-VALUES ($1::text::uuid, 'system', true, 'Local administrator')
+VALUES ($1::text::uuid, 'system', true, $2::text)
 ON CONFLICT DO NOTHING
 `
 
-func (q *Queries) InsertBreakGlassUser(ctx context.Context, principalID string) error {
-	_, err := q.db.Exec(ctx, insertBreakGlassUser, principalID)
+type InsertBreakGlassUserParams struct {
+	PrincipalID string
+	DisplayName string
+}
+
+func (q *Queries) InsertBreakGlassUser(ctx context.Context, arg InsertBreakGlassUserParams) error {
+	_, err := q.db.Exec(ctx, insertBreakGlassUser, arg.PrincipalID, arg.DisplayName)
 	return err
 }
 
@@ -1244,6 +1249,24 @@ func (q *Queries) SessionStandingChain(ctx context.Context, arg SessionStandingC
 		return nil, err
 	}
 	return items, nil
+}
+
+const setBreakGlassDisplayName = `-- name: SetBreakGlassDisplayName :exec
+UPDATE app_user SET display_name = $1::text
+ WHERE principal_id = $2::text::uuid AND is_break_glass
+   AND display_name IS DISTINCT FROM $1::text
+`
+
+type SetBreakGlassDisplayNameParams struct {
+	DisplayName string
+	PrincipalID string
+}
+
+// The product's name for its own system account (R-AUTH-014), written at every start, so a renamed product name reaches a row
+// written before; no change when it is the name already.
+func (q *Queries) SetBreakGlassDisplayName(ctx context.Context, arg SetBreakGlassDisplayNameParams) error {
+	_, err := q.db.Exec(ctx, setBreakGlassDisplayName, arg.DisplayName, arg.PrincipalID)
+	return err
 }
 
 const touchSession = `-- name: TouchSession :many

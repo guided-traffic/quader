@@ -395,6 +395,7 @@ func (s *Server) suggestIdentities(ctx context.Context, sr suggestRequest, out *
 		for _, u := range users {
 			out.Users.Items = append(out.Users.Items, gen.UserSuggestion{
 				Id: uuidOf(u.ID), Username: u.Username, DisplayName: optString(u.DisplayName), Disabled: u.Disabled, AvatarUrl: avatarURL(u.AvatarSHA256),
+				Origin: gen.UserSuggestionOrigin(u.Origin),
 			})
 		}
 	}

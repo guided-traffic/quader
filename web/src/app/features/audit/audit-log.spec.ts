@@ -92,6 +92,18 @@ describe('Audit log', () => {
     expect(id.getAttribute('title')).toBe('0199f1c4-0000-7000-8000-000000000001');
   });
 
+  it('R-AUTH-014 the local administrator as an actor is named in the screen\'s language', async () => {
+    const event = sampleEvent({
+      action: 'auth.breakglass.login',
+      outcome: 'warning',
+      actor: { type: 'breakglass', id: '0199f1c4-7e2b-7a10-9c3d-1b2e3f4a5b6d', name: 'admin', tokenId: null, authMethod: null },
+    });
+    const { root } = await open({}, (audit) => (audit.eventList = [event]));
+    const actor = root.querySelector<HTMLElement>('tbody tr td.actor')!;
+    expect(text(actor)).toContain('Local administrator');
+    expect(text(root)).toContain('Local administrator sign-in');
+  });
+
   it('R-UI-037 an unknown action is shown as the name the server sent', async () => {
     const { root } = await open(
       {},

@@ -27,6 +27,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
+import { shownUserName } from '../../shared/access/local-administrator';
 
 /**
  * One user (R-UI-024). Attributes from the identity provider are read-only and labelled as such;
@@ -180,7 +181,8 @@ export class UserDetail {
     this.etag = loaded.etag;
     this.user.set(loaded.value);
     this.email.set(loaded.value.email ?? '');
-    this.displayName.set(loaded.value.displayName ?? '');
+    // The local administrator's display name is the product's, shown in the screen's language; it is never edited (R-AUTH-014).
+    this.displayName.set(loaded.value.origin === 'system' ? shownUserName(loaded.value) : (loaded.value.displayName ?? ''));
     this.external.set(loaded.value.external);
   }
 

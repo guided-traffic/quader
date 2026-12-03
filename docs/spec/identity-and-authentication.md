@@ -1229,7 +1229,9 @@ Priority: **MVP** · Covers: IAM-002, IAM-010, AUTHN-003, IAM-036, IAM-069
 
 **The account.** The local administrator is an administrator who does not sign in through OIDC. There is exactly one such local
 account (INV-7). It is a user row with
-`is_break_glass = true` and origin `system`, named `auth.break_glass.username`. It always holds
+`is_break_glass = true` and origin `system`, named `auth.break_glass.username`. Its display name is the product's name for it,
+"Local administrator", written again by every replica that starts; a screen shows that name in its own language and no note
+of an identity provider (`shared/access/local-administrator.ts`). It always holds
 system administration: [authorization.md](authorization.md) MUST treat it as administrator
 without a role binding, so that recovery cannot depend on the state it recovers.
 
@@ -6889,7 +6891,7 @@ not give an offline guess of a plaintext password. The session stores the genera
 copy of the fingerprint. The hold stays: a new password still opens it.
 
 *Amended on 2026-12-03 (decided by the development agent under the owner's rule of 2026-12-02):* the rotation hold of Q-AUTH-14 is
-removed, with `auth.break_glass.rotation_hold` and `auth_lockout.password_changed_at` (migration `00188`). A replica with the old file
+removed, with `auth.break_glass.rotation_hold` and `auth_lockout.password_changed_at` (migration `00189`). A replica with the old file
 refuses and a later sighting of the same password ends nothing, so the 2 minutes in which every replica refused protected nothing. Nothing
 else read the hold: its callers were the sign-in (`checkLockout`), the ledger's record and `unusable`, and `quader admin break-glass status`
 (`rotationHoldUntil`). A replica that holds a replaced password reports `passwordStatus: superseded` in the settings status (R-AUTH-040),

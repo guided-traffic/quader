@@ -6,6 +6,7 @@ import { IdentityApi, User, UserFilters } from '../../api/identity-api';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
+import { shownUserName } from '../../shared/access/local-administrator';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { FilterPanel } from '../../shared/ui/filter-panel';
@@ -67,6 +68,8 @@ export class UserList {
   private readonly dialog = inject(QuaderDialog);
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
+  /** The local administrator's name in the screen's language (R-AUTH-014). */
+  protected readonly shownName = shownUserName;
 
   protected readonly list = new PagedResource<User>();
   protected readonly q = signal('');

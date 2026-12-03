@@ -278,6 +278,7 @@ describe('Policy editor (R-UI-027)', () => {
           id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30',
           username: 'alice',
           displayName: 'Alice Archer',
+          origin: 'jit',
           disabled: false,
           avatarUrl: null,
         });

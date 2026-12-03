@@ -157,7 +157,7 @@
                  value the title, as a target's identifier (Q-UI-568); the event's panel shows it whole. Whole, its 36 characters made the
                  column wider than the log's room at 1,440 px and the table fell to blocks (the job ui-layout, 2026-11-23). -->
             @if (e.actor.name) {
-              <span translate="no">{{ e.actor.name }}</span>
+              <span translate="no">{{ actorName(e) }}</span>
             } @else {
               <span class="actor-id" translate="no" [attr.title]="actorName(e)">{{ actorName(e) }}</span>
             }

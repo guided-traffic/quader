@@ -33,6 +33,7 @@ import { StickyWhenFits } from '../../shared/ui/sticky-when-fits';
 import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, breakParts } from '../../shared/break-parts';
 import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
 import { Loading } from '../../shared/ui/loading';
+import { localAdministratorName } from '../../shared/access/local-administrator';
 import { actLabel, groupSize, groupSubject, groupTook, isFileItem } from './audit-group';
 
 /**
@@ -488,6 +489,8 @@ export class AuditLog {
   protected outcomeText = outcomeLabel;
 
   protected actorName(e: AuditEvent): string {
+    // The local administrator in the screen's language (R-AUTH-014); its username stays in the event.
+    if (e.actor.type === 'breakglass') return localAdministratorName();
     return e.actor.name ?? e.actor.id ?? e.actor.type;
   }
 

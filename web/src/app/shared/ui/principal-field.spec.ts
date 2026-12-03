@@ -86,7 +86,7 @@ describe('The principal field (R-UI-150)', () => {
   it('R-UI-150 a group shows its icon and the word Group; a disabled user is not offered', async () => {
     const { fixture, root, options, search } = await render();
     search.users = [
-      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', username: 'web-gone', displayName: null, disabled: true, avatarUrl: null },
+      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', username: 'web-gone', displayName: null, origin: 'jit', disabled: true, avatarUrl: null },
     ];
     typeInto(root, 'Bind to', 'web');
     await waitUntil(fixture, principalSearchAnswered, 'the answer of the search');
@@ -204,9 +204,9 @@ describe('The principal field (R-UI-150)', () => {
 
   describe('the active match when a newer answer replaces the list (R-UI-150)', () => {
     const PEOPLE = [
-      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30', username: 'sam', displayName: 'Sam Reader', disabled: false, avatarUrl: null },
-      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a31', username: 'sara', displayName: null, disabled: false, avatarUrl: null },
-      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a32', username: 'sasha', displayName: null, disabled: false, avatarUrl: null },
+      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30', username: 'sam', displayName: 'Sam Reader', origin: 'jit' as const, disabled: false, avatarUrl: null },
+      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a31', username: 'sara', displayName: null, origin: 'jit' as const, disabled: false, avatarUrl: null },
+      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a32', username: 'sasha', displayName: null, origin: 'jit' as const, disabled: false, avatarUrl: null },
     ];
 
     /** The matches of `sa`; then `sas` is typed and its answer held, so the person walks the list of `sa` meanwhile. */

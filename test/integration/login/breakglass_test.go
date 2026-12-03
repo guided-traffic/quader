@@ -415,3 +415,19 @@ func runQuaderStdin(t *testing.T, bin string, env []string, stdin string, args .
 	}
 	return code, o.String(), e.String()
 }
+
+// TestR_AUTH_014_EveryStartNamesTheLocalAdministrator: the display name of the account is the product's name for it, written again
+// by every replica that starts, so a row written under an earlier name reads the current one after an upgrade. One replica, then a
+// second; one row.
+func TestR_AUTH_014_EveryStartNamesTheLocalAdministrator(t *testing.T) {
+	e, auth, _ := breakGlassEnv(t, 1, nil)
+	ctx := context.Background()
+	if _, err := e.admin.Exec(ctx, `UPDATE app_user SET display_name = 'Break-glass administrator' WHERE is_break_glass`); err != nil {
+		t.Fatal(err)
+	}
+	e.addReplica("web-upgraded", auth)
+	var name string
+	if err := e.admin.QueryRow(ctx, `SELECT display_name FROM app_user WHERE is_break_glass`).Scan(&name); err != nil || name != "Local administrator" {
+		t.Fatalf("display name %q, %v; want Local administrator", name, err)
+	}
+}

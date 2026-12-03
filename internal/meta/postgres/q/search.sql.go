@@ -295,7 +295,7 @@ func (q *Queries) SearchServiceAccounts(ctx context.Context, arg SearchServiceAc
 
 const searchUsers = `-- name: SearchUsers :many
 SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabled')::boolean AS disabled,
-       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
+       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, u.origin
   FROM principal p
   JOIN app_user u ON u.principal_id = p.id
   LEFT JOIN user_avatars a ON a.user_id = p.id
@@ -325,6 +325,7 @@ type SearchUsersRow struct {
 	DisplayName  pgtype.Text
 	Disabled     bool
 	AvatarSha256 string
+	Origin       string
 }
 
 // The users of which every term is part of the username or of the display name, best first by the ranks of R-API-062: 0 the username
@@ -354,6 +355,7 @@ func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]Sea
 			&i.DisplayName,
 			&i.Disabled,
 			&i.AvatarSha256,
+			&i.Origin,
 		); err != nil {
 			return nil, err
 		}

@@ -8,6 +8,7 @@ import { Notifier } from '../../core/notifier';
 import { PreferencesStore } from '../../core/preferences-store';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
+import { shownUserName } from '../../shared/access/local-administrator';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { asApiError } from '../../shared/paged-resource';
 import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
@@ -63,6 +64,8 @@ export class Profile {
   protected readonly session = inject(SessionStore);
 
   protected readonly user = signal<User | null>(null);
+  /** The local administrator's name in the screen's language (R-AUTH-014). */
+  protected readonly shownName = shownUserName;
   protected readonly loadError = signal<ApiError | null>(null);
   protected readonly prefError = signal<ApiError | null>(null);
   protected readonly prefsLoaded = signal(false);

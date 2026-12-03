@@ -26,9 +26,11 @@
         }
       </div>
     </div>
-    <p class="muted" i18n="@@user.attributes-note">
-      Name and email come from the identity provider and are replaced at the user's next sign-in.
-    </p>
+    @if (editable()) {
+      <p class="muted" i18n="@@user.attributes-note">
+        Name and email come from the identity provider and are replaced at the user's next sign-in.
+      </p>
+    }
     @if (canEdit()) {
       <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()" i18n="@@user.save-changes">Save changes</button>
     }

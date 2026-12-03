@@ -17,6 +17,8 @@ type UserSuggestion struct {
 	Disabled                  bool
 	// AvatarSHA256 is the digest of the user's uploaded avatar, empty for none.
 	AvatarSHA256 string
+	// Origin is how the account came to exist; system is the local administrator, whose name a screen translates.
+	Origin string
 }
 
 // GroupSuggestion is a group as a suggestion names it.
@@ -41,7 +43,7 @@ func (m *Manager) SuggestUsers(ctx context.Context, text string, terms []string,
 		}
 		out = make([]UserSuggestion, 0, len(rows))
 		for _, r := range rows {
-			out = append(out, UserSuggestion{ID: r.ID, Username: r.Username, DisplayName: r.DisplayName.String, Disabled: r.Disabled, AvatarSHA256: r.AvatarSha256})
+			out = append(out, UserSuggestion{ID: r.ID, Username: r.Username, DisplayName: r.DisplayName.String, Disabled: r.Disabled, AvatarSHA256: r.AvatarSha256, Origin: r.Origin})
 		}
 		return nil
 	})

@@ -5,6 +5,7 @@ import { packageCommands } from '../packages/package-links';
 import { letterOf } from '../../shared/ui/project-mark';
 import { isSystemRepository, isUpstreamProject } from '../../core/upstream-project';
 import { termsOf } from './highlight';
+import { shownUserName } from '../../shared/access/local-administrator';
 
 /** The filter of the field (R-UI-095): **All**, a kind of the main area, or for an instance administrator users or groups. */
 export type SearchFilter = 'all' | SuggestionKind;
@@ -337,7 +338,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         id: `live-u-${u.username}`,
         area: 'admin',
         kind: 'user',
-        label: u.displayName || u.username,
+        label: shownUserName(u),
         secondary: u.username,
         avatar: u.id,
         disabled: u.disabled,

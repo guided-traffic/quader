@@ -7651,6 +7651,30 @@ func (e UserStatus) Valid() bool {
 	}
 }
 
+// Defines values for UserSuggestionOrigin.
+const (
+	UserSuggestionOriginAdmin  UserSuggestionOrigin = "admin"
+	UserSuggestionOriginJit    UserSuggestionOrigin = "jit"
+	UserSuggestionOriginScim   UserSuggestionOrigin = "scim"
+	UserSuggestionOriginSystem UserSuggestionOrigin = "system"
+)
+
+// Valid indicates whether the value is a known member of the UserSuggestionOrigin enum.
+func (e UserSuggestionOrigin) Valid() bool {
+	switch e {
+	case UserSuggestionOriginAdmin:
+		return true
+	case UserSuggestionOriginJit:
+		return true
+	case UserSuggestionOriginScim:
+		return true
+	case UserSuggestionOriginSystem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ValkeyFactsMode.
 const (
 	Sentinel   ValkeyFactsMode = "sentinel"
@@ -22452,9 +22476,15 @@ type UserSuggestion struct {
 	DisplayName *string `json:"displayName"`
 
 	// Id The ID of the user, the seed of its generated avatar.
-	Id       openapi_types.UUID `json:"id"`
-	Username string             `json:"username"`
+	Id openapi_types.UUID `json:"id"`
+
+	// Origin How the account came to exist, as the user's `origin`; `system` is the local administrator, whose name a screen shows in its own language.
+	Origin   UserSuggestionOrigin `json:"origin"`
+	Username string               `json:"username"`
 }
+
+// UserSuggestionOrigin How the account came to exist, as the user's `origin`; `system` is the local administrator, whose name a screen shows in its own language.
+type UserSuggestionOrigin string
 
 // UserSuggestions defines model for UserSuggestions.
 type UserSuggestions struct {

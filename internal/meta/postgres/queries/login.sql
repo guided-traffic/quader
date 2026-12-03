@@ -340,8 +340,15 @@ RETURNING id::text AS id;
 
 -- name: InsertBreakGlassUser :exec
 INSERT INTO app_user (principal_id, origin, is_break_glass, display_name)
-VALUES (sqlc.arg(principal_id)::text::uuid, 'system', true, 'Local administrator')
+VALUES (sqlc.arg(principal_id)::text::uuid, 'system', true, sqlc.arg(display_name)::text)
 ON CONFLICT DO NOTHING;
+
+-- name: SetBreakGlassDisplayName :exec
+-- The product's name for its own system account (R-AUTH-014), written at every start, so a renamed product name reaches a row
+-- written before; no change when it is the name already.
+UPDATE app_user SET display_name = sqlc.arg(display_name)::text
+ WHERE principal_id = sqlc.arg(principal_id)::text::uuid AND is_break_glass
+   AND display_name IS DISTINCT FROM sqlc.arg(display_name)::text;
 
 -- name: RenameBreakGlassUser :execrows
 UPDATE principal SET name = sqlc.arg(name)::text WHERE id = sqlc.arg(id)::text::uuid AND name <> sqlc.arg(name)::text;

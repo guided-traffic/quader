@@ -1,4 +1,5 @@
 import { User } from '../../api/identity-api';
+import { localAdministratorName } from '../../shared/access/local-administrator';
 
 /** The origin of a user as the screens spell it (R-UI-024). */
 export function originLabel(origin: User['origin']): string {
@@ -10,7 +11,7 @@ export function originLabel(origin: User['origin']): string {
     case 'scim':
       return $localize`:@@user.origin.scim:SCIM`;
     default:
-      return $localize`:@@user.origin.system:Local administrator`;
+      return localAdministratorName();
   }
 }
 

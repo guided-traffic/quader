@@ -60,7 +60,7 @@ SELECT p.key, p.display_name, p.visibility
 -- case (Q-HA-511). At most max_rows; the caller asks for one more than it shows. The avatar's digest is what a field that names a
 -- person shows beside the name (R-UI-150).
 SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabled')::boolean AS disabled,
-       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
+       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, u.origin
   FROM principal p
   JOIN app_user u ON u.principal_id = p.id
   LEFT JOIN user_avatars a ON a.user_id = p.id

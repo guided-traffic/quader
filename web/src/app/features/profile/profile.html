@@ -17,15 +17,17 @@
   <div class="settings">
     <div class="row">
       <quader-text-field width="name" i18n-label="@@profile.username" label="User name" name="username" [value]="u.username" [readonly]="true" />
-      <quader-text-field width="name" i18n-label="@@profile.display-name" label="Display name" name="displayName" [value]="u.displayName ?? ''" [readonly]="true" />
+      <quader-text-field width="name" i18n-label="@@profile.display-name" label="Display name" name="displayName" [value]="u.origin === 'system' ? shownName(u) : (u.displayName ?? '')" [readonly]="true" />
     </div>
     <div class="row">
       <quader-text-field width="name" i18n-label="@@profile.email" label="Email" name="email" [value]="u.email ?? ''" [readonly]="true" />
       <quader-text-field width="name" i18n-label="@@profile.last-login" label="Last sign-in" name="lastLogin" [value]="u.lastLoginAt | time" [readonly]="true" />
     </div>
-    <p class="muted" i18n="@@profile.identity-note">
-      Your name and email come from the identity provider and are replaced at every sign-in.
-    </p>
+    @if (u.origin !== 'system') {
+      <p class="muted" i18n="@@profile.identity-note">
+        Your name and email come from the identity provider and are replaced at every sign-in.
+      </p>
+    }
   </div>
 } @else if (loading()) {
   <quader-loading i18n="@@profile.loading">Loading your account.</quader-loading>

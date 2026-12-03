@@ -230,6 +230,26 @@ describe('User detail (R-UI-024)', () => {
     expect(root.textContent).not.toContain('Revoke all tokens');
   });
 
+  it('R-AUTH-014 the local administrator is named in the screen\'s language, not by its stored name, and carries no note of the identity provider', async () => {
+    // The stored name of a row written before the product named the account so (R-AUTH-014): the screens never show it.
+    const system = sampleUser({ id: '00000000-0000-7000-8000-0000000000bb', username: 'admin', displayName: 'Break-glass administrator', origin: 'system', identities: [] });
+    const setup = (g: <A>(token: abstract new (...args: never[]) => A) => A) => {
+      const api = g(IdentityApi) as FakeIdentityApi;
+      api.userList = [...api.userList, system];
+    };
+    const list = await renderScreen(UserList, { capabilities: ['identities:read', 'identities:write'], setup });
+    const link = [...list.root.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/users/admin')!;
+    expect(text(link)).toBe('Local administrator');
+    expect(text(list.root)).not.toContain('Break-glass administrator');
+
+    const detail = await renderScreen(UserDetail, { inputs: { username: 'admin' }, capabilities: ['identities:read', 'identities:write'], setup });
+    expect(detail.root.querySelector<HTMLInputElement>('input[name="displayName"]')!.value).toBe('Local administrator');
+    expect(text(detail.root)).not.toContain('come from the identity provider');
+    // Another user keeps the note.
+    const bob = await renderScreen(UserDetail, { inputs: { username: 'bob' }, capabilities: ['identities:read', 'identities:write'] });
+    expect(text(bob.root)).toContain('come from the identity provider');
+  });
+
   it('R-UI-051 without identities:write the administrator screen offers no removal', async () => {
     const { root } = await renderScreen(UserDetail, {
       inputs: { username: 'bob' },

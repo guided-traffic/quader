@@ -20067,6 +20067,11 @@ export interface components {
             id: string;
             username: string;
             displayName: string | null;
+            /**
+             * @description How the account came to exist, as the user's `origin`; `system` is the local administrator, whose name a screen shows in its own language.
+             * @enum {string}
+             */
+            origin: "jit" | "admin" | "scim" | "system";
             disabled: boolean;
             /** @description The path of the user's uploaded avatar (`/api/v1/avatars/<sha256>`), `null` for none (R-UI-150). */
             avatarUrl: string | null;

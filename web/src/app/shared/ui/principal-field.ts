@@ -21,6 +21,7 @@ import { ActiveOption, heldEnter, optionDomId } from './active-option';
 import { QuaderAvatar } from './avatar';
 import { Loading } from './loading';
 import { ProjectMark } from './project-mark';
+import { localAdministratorName } from '../access/local-administrator';
 
 /**
  * The kinds of principal a field names. A technical token and a CI project are the two kinds of the download limits' rule dialog
@@ -812,7 +813,7 @@ export class PrincipalField {
     const answer = await this.searchApi.suggest({ q: text, kinds: kinds as readonly SuggestionKind[], limit: SUGGEST_LIMIT, signal });
     const items: PrincipalChoice[] = [];
     for (const u of answer.users?.items ?? []) {
-      if (!u.disabled) items.push({ ref: refOf('user', u.username), kind: 'user', name: u.username, displayName: u.displayName, id: u.id, avatarUrl: u.avatarUrl });
+      if (!u.disabled) items.push({ ref: refOf('user', u.username), kind: 'user', name: u.username, displayName: u.origin === 'system' ? localAdministratorName() : u.displayName, id: u.id, avatarUrl: u.avatarUrl });
     }
     for (const g of answer.groups?.items ?? []) items.push({ ref: refOf('group', g.name), kind: 'group', name: g.name });
     for (const a of answer.serviceAccounts?.items ?? []) {

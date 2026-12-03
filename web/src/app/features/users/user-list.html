@@ -50,7 +50,7 @@
         <span class="who">
           <!-- The badge stands on the name's line, its middle on the name's (the layout check off-line). -->
           <span class="name-line">
-            <a [routerLink]="['/admin/users', u.username]" translate="no">{{ u.displayName || u.username }}</a>
+            <a [routerLink]="['/admin/users', u.username]" translate="no">{{ shownName(u) }}</a>
             @if (u.isExternal) {
               <!-- Why is the badge's tooltip: set on the person, by groups, or both (R-UI-056, R-AUTH-044). -->
               <span class="badge" tabindex="0" [quaderTooltip]="externalReason(u)" i18n="@@users.external-badge">External</span>
