@@ -8578,8 +8578,15 @@ imports and calls itself. The surface file now also records the types of `intern
 The same fix wave added `match.Prepare` and the method `Entry.Affects` (an affected entry normalized once and evaluated
 against many versions, for the bounded local audit of [Q-VULN-71](spec/vulnerability-scanning.md#q-vuln-71--what-the-client-audits-and-the-list-filters-tell-a-caller)): an addition, recorded in the surface file.
 
+**Amendment (2026-12-03, [Q-GENERIC-19](spec/formats/generic.md#q-generic-19--powershell-saves-a-name-with-a-bracket-under-another-name-and-renames-it)).**
+`SetupTemplate` gains `WildcardNameTemplate`, the form of an install template that the client setup runs in place of `Template` when
+the name a download is saved under holds `[` or `]` (Windows PowerShell 5.1 reads `-OutFile` as a wildcard pattern); the generic
+format's `powershell.install` sets it. It is an addition in the sense of R-ARCH-025: no format has to set it, `""` keeps `Template`
+for every name, and no existing field or method changes its meaning or signature, so `ContractVersion` stays 18. Kit check 8 checks
+the form like `Template`, and the architecture test admits it as a template field of the contract (R-API-030).
+
 **Spec:** [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-009, Q-VULN-15, Q-VULN-23, Q-VULN-73;
-[spec/architecture.md](spec/architecture.md) R-ARCH-008.
+[spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/generic.md](spec/formats/generic.md) Q-GENERIC-19.
 
 ## Bastion
 
@@ -11955,7 +11962,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-16](spec/formats/generic.md#q-generic-16--may-be-unlisted-is-a-fact-of-the-format-contract) | "May be unlisted" is a fact of the format contract | Decided by the development agent on 2026-12-01 | (a) A declared fact, `catalog.Facts.Unlistable` | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
 | [Q-GENERIC-17](spec/formats/generic.md#q-generic-17--a-level-readers-path-that-is-no-file-is-a-refused-request) | A level reader's path that is no file is a refused request | Decided by the development agent on 2026-12-01 | (a) A level reader's `404` of a path that is no file counts as refused | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
 | [Q-GENERIC-18](spec/formats/generic.md#q-generic-18--the-repository-stays-visible-at-the-main-installation-and-a-bastions-catalogue-leaves-it-out) | The repository stays visible at the main installation, and a Bastion's catalogue leaves it out | Decided by the development agent on 2026-12-01 | (a) Its name and description stay readable by the level; the catalogue leaves it out | — |
-| [Q-GENERIC-19](spec/formats/generic.md#q-generic-19--powershell-saves-a-name-with-a-bracket-under-another-name-and-renames-it) | PowerShell saves a name with a bracket under another name and renames it | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) For a name with `[` or `]`: download to `quader.download`, then `Remove-Item -LiteralPath` and `Rename-Item -LiteralPath … -NewName`, only if the download succeeded; any other name keeps the one line | — |
+| [Q-GENERIC-19](spec/formats/generic.md#q-generic-19--powershell-saves-a-name-with-a-bracket-under-another-name-and-renames-it) | PowerShell saves a name with a bracket under another name and renames it | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) For a name with `[` or `]`: download to `quader.download`, then `Remove-Item -LiteralPath` and `Rename-Item -LiteralPath … -NewName`, only if the download succeeded; any other name keeps the one line | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 
 </details>
 

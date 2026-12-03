@@ -1023,7 +1023,7 @@ accepted, but the file is created with the backticks (PowerShell issue 9475). Po
 Quader never fills. No other snippet of any format passes a name Quader fills to `-OutFile`, `-Path` or `-LiteralPath`.
 **Not verified:** no Windows PowerShell 5.1 and no PowerShell 7 ran the commands; the behaviour of both is read from PowerShell's source
 (6.0.0's `ResolveFilePath`, `MoveItem` and `RenameItem`), its issues and its documentation. **Applied in the spec:** R-GENERIC-017
-(H-2192 closed).
+(H-2192 closed); [decisions.md](../../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) ADR-150 (the contract's amendment: an addition, `ContractVersion` stays 18).
 
 ## What this does not cover
 

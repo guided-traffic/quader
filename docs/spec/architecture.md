@@ -2253,7 +2253,7 @@ type SetupTemplate struct {
 	Examples []string
 	// WildcardNameTemplate replaces Template for an install template when the name a download is saved under holds "[" or "]":
 	// the form for a client that reads its output path as a wildcard pattern (PowerShell 5.1's -OutFile, formats/generic.md
-	// Q-GENERIC-19); "" keeps Template for every name.
+	// Q-GENERIC-19); "" keeps Template for every name. An addition: the version stays (ADR-150, amendment of 2026-12-03).
 	WildcardNameTemplate string
 }
 
