@@ -124,6 +124,9 @@ type DocState struct {
 	// NoneKnown says that the state none is a recorded answer (a fetch row that is younger than an hour said the upstream has no
 	// documentation, or the version document names no usable address), so a request for the route does not ask the upstream again.
 	NoneKnown bool
+	// RetryDue says that the state unavailable has the reason upstream_error and was recorded more than an hour ago, the life of the
+	// other fetch rows: the next fill of the version document queues the fetch again (R-ANS-042).
+	RetryDue  bool
 	Entries   int
 	Truncated bool
 	BuiltAt   time.Time

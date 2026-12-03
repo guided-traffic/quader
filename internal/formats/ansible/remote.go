@@ -364,9 +364,10 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 }
 
 // queueDocs decides, in the fill transaction of a version document, what becomes of the version's documentation (R-ANS-042): with
-// ansible.fetchDocumentation on it queues the job when the version has no documentation and nothing is known about it, or when the digest
-// the document announces changed; a document that names no usable address records that there is nothing to fetch. A state that is already
-// known (documentation, pending, unavailable, a recorded none) is not asked again until the digest changes.
+// ansible.fetchDocumentation on it queues the job when the version has no documentation and nothing is known about it, when the digest
+// the document announces changed, or when a fetch that failed with upstream_error is more than an hour old; a document that names no usable
+// address records that there is nothing to fetch. Another state that is known (documentation, pending, unavailable for a reason a retry
+// would repeat, a recorded none) is not asked again until the digest changes.
 func queueDocs(ctx context.Context, tx formats.Tx, st Store, repoID int64, data fillData, digestChanged bool) error {
 	if !data.fetchDocs {
 		return nil
@@ -381,7 +382,7 @@ func queueDocs(ctx context.Context, tx formats.Tx, st Store, repoID int64, data 
 			return nil
 		}
 		return st.SetDocFetch(ctx, tx, repoID, data.pkg, data.version, rows.DocFetchNone, "")
-	case digestChanged || state.State == rows.DocNone && !state.NoneKnown:
+	case digestChanged || state.State == rows.DocNone && !state.NoneKnown || state.RetryDue:
 		return st.EnqueueDocsFill(ctx, tx, repoID, data.pkg, data.version)
 	}
 	return nil

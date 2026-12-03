@@ -100,7 +100,7 @@ anonymous request limits bound them is not verified.
 ### H-896 · The jobs that fetch documentation are not capped per repository
 
 Stage: `OnFill` of a version document queues `ansible-docs-fill` (R-ANS-042). A client that asks for the version documents of many versions queues a job for each
-(coalesced per version, not per repository), and a mirror queues one per kept version. The window and the engine's throttle space the requests; nothing caps the
+(coalesced per version, not per repository), again at a fill an hour after a fetch that failed with `upstream_error`, and a mirror queues one per kept version. The window and the engine's throttle space the requests; nothing caps the
 number of queued jobs or the bytes a repository's documentation may take. Live for a remote that proxies a client resolving many versions of a large collection;
 bounded by the mirror's own retention rule for a mirror.
 

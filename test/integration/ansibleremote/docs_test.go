@@ -3,6 +3,7 @@
 package ansibleremote
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -112,6 +113,33 @@ func TestR_ANS_042_TheVersionDocumentQueuesTheFetchAndTheJobFillsTheRows(t *test
 	e.get(r, repo, "v3/collections/acme/tools/versions/1.0.0/")
 	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'ansible-docs-fill'`); n != 1 {
 		t.Errorf("%d jobs ansible-docs-fill after two fills of the version document, want 1", n)
+	}
+	if n := e.docsRequests(); n != 1 {
+		t.Errorf("the stub saw %d documentation requests, want 1", n)
+	}
+}
+
+// TestR_ANS_042_AFetchThatFailedUpstreamIsQueuedAgainAfterAnHour: a fetch row unavailable with upstream_error that is older than an
+// hour (the five attempts of a job spent on an upstream that failed) is queued again by the next fill of the version document, and the job
+// fills the rows; one younger than an hour stays and queues nothing. About one second, one version document and one docs-blob of the stub.
+func TestR_ANS_042_AFetchThatFailedUpstreamIsQueuedAgainAfterAnHour(t *testing.T) {
+	e := newEnv(t, options{})
+	r := e.jobsReplica()
+	aged, recent := e.fresh(), e.fresh()
+	for repo, age := range map[string]string{aged: "2 hours", recent: "10 minutes"} {
+		e.st.Exec(`INSERT INTO ansible_doc_fetches (repo_id, name, version, state, reason, updated_at)
+			VALUES ($1, 'acme.tools', '1.0.0', 'unavailable', 'upstream_error', now() - $2::interval)`, e.repoID(repo), age)
+		if a := e.get(r, repo, "v3/collections/acme/tools/versions/1.0.0/"); a.Status != http.StatusOK {
+			t.Fatalf("version document: %d %s", a.Status, a.Body)
+		}
+	}
+	eventually(t, 30*time.Second, "the documentation of the version whose failure is two hours old", func() bool { return e.docsState(aged) == "available" })
+	if got := e.docsState(recent); got != "unavailable:upstream_error" {
+		t.Errorf("the version whose failure is ten minutes old: %s, want it kept", got)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'ansible-docs-fill' AND dedup_key = $1`,
+		fmt.Sprintf("ansible-docs:%d:acme.tools:1.0.0", e.repoID(recent))); n != 0 {
+		t.Errorf("%d jobs for the version whose failure is ten minutes old, want none", n)
 	}
 	if n := e.docsRequests(); n != 1 {
 		t.Errorf("the stub saw %d documentation requests, want 1", n)

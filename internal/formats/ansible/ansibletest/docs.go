@@ -14,10 +14,10 @@ import (
 
 // The twin of the documentation group of the data port (R-ANS-033 to R-ANS-036). It keeps the sets as they were put and answers the
 // reads with the rules of the PostgreSQL store that a handler can tell apart: the states, a queued row that is older than an hour counting
-// as none, the tree in type and name order with the counts before the query, and the match of a term against the name (a substring) or
+// as none, an upstream_error older than an hour due for a retry, the tree in type and name order with the counts before the query, and the match of a term against the name (a substring) or
 // the search text (a prefix of a word).
 
-// queuedFetchLife is how long a queued fetch row counts (R-ANS-033).
+// queuedFetchLife is how long a queued fetch row counts, and how long an upstream_error holds before a retry (R-ANS-033, R-ANS-042).
 const queuedFetchLife = time.Hour
 
 type docRow struct {
@@ -102,7 +102,10 @@ func (s *Store) docState(k key) rows.DocState {
 	case f.state == rows.DocFetchQueued && s.now().Sub(f.at) < queuedFetchLife:
 		return rows.DocState{State: rows.DocPending}
 	case f.state == rows.DocFetchUnavailable:
-		return rows.DocState{State: rows.DocUnavailable, Reason: f.reason}
+		return rows.DocState{
+			State: rows.DocUnavailable, Reason: f.reason,
+			RetryDue: f.reason == rows.DocReasonUpstreamError && s.now().Sub(f.at) >= queuedFetchLife,
+		}
 	case f.state == rows.DocFetchNone && s.now().Sub(f.at) < queuedFetchLife:
 		return rows.DocState{State: rows.DocNone, NoneKnown: true}
 	}

@@ -163,7 +163,7 @@ func docState(ctx context.Context, qs *q.Queries, repoID int64, name, version st
 	case f.State == rows.DocFetchQueued && f.Fresh:
 		return rows.DocState{State: rows.DocPending}, nil
 	case f.State == rows.DocFetchUnavailable:
-		return rows.DocState{State: rows.DocUnavailable, Reason: f.Reason}, nil
+		return rows.DocState{State: rows.DocUnavailable, Reason: f.Reason, RetryDue: f.Reason == rows.DocReasonUpstreamError && !f.Fresh}, nil
 	case f.State == rows.DocFetchNone && f.Fresh:
 		return rows.DocState{State: rows.DocNone, NoneKnown: true}, nil
 	}

@@ -1680,15 +1680,16 @@ Priority: **P1** · Covers: quader-only
   of R-ANS-035, so there is one code path for the route and the job. The credential, the egress rules and the throttle are the engine's.
 - **Who queues it.** `OnFill` of a **version document** of a remote with `fetchDocumentation` on (through the data port, in the fill transaction: a
   `queued` fetch row and the job, `EnqueueDocsFill(ctx, tx, ...)`, as `Reindex` enqueues in a transaction), when the version has no `available` rows
-  or the version document's digest changed; the mirror pass (R-ANS-040). Nothing else: not a UI read, not a request for the route (that one fetches
+  or the version document's digest changed, or when its fetch failed with `upstream_error` more than an hour ago; the mirror pass (R-ANS-040). Nothing else: not a UI read, not a request for the route (that one fetches
   inline).
 - **A role's README** (R-ANS-056, Q-ANS-111). The same job, named by the role's package `role/<id>` and no version (the key
   `ansible-docs:<repoId>:role/<id>:`), fetches the role's content document `roles/<id>/content.json`, whose fill records the README in
   `ansible_roles`. It is queued (`EnqueueRoleReadme`) by the fill of a role archive and by a lookup's fill, for a role whose package exists and that
   has no README for its commit; a 404 records `absent`, a failure `unavailable` with the reasons above, and a role whose facts went ends the job.
 - **Outcome.** `available` rows (the fill wrote them); an upstream 404 or a `href` that fails the origin check: the fetch row `none` and the job
-  succeeds; `upstream_error`: the job fails and retries; `too_large`, `invalid_document`: the fetch row says so and the job ends permanently (a retry would
-  repeat it). A job for a version that was deleted ends at once.
+  succeeds; `upstream_error`: the job fails and retries, and after its five attempts the row stays `unavailable` for an hour, the life of a
+  `queued` or `none` row, before the next fill of the version document queues it again; `too_large`, `invalid_document`: the fetch row says so
+  and the job ends permanently (a retry would repeat it). A job for a version that was deleted ends at once.
 - **Metrics and audit** are R-ANS-045.
 
 Acceptance criteria:
@@ -1696,6 +1697,8 @@ Acceptance criteria:
 - Eleven concurrent version-document fills of one version queue one job (`Coalesce`), and the stub counts one `docs-blob` request in total.
 - A version document refilled with a changed digest queues a new job; one refilled unchanged does not.
 - With the stub in mode `docs_huge` the fetch row is `unavailable` with `too_large`, the job is not retried, and no row of the other tables exists.
+- `ansibleremote` (integration, about one second): `TestR_ANS_042_AFetchThatFailedUpstreamIsQueuedAgainAfterAnHour`, an `upstream_error` two
+  hours old is queued by the version document's fill and filled, one ten minutes old stays.
 
 ### R-ANS-043 · Storage and bounds of the documentation
 Priority: **P1** · Covers: quader-only
