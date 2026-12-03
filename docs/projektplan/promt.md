@@ -1500,7 +1500,17 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the D11 run `TestR_NPM_017_UnpublishSequence` ("web-a did not start"), `TestR_ARCH_009_ProvenancePublishIsOneTransaction` (client
   timeout) and the package's 30-minute timeout followed; each green alone and before the rebase. A heap bound measured as growth of the
   process heap counts other goroutines' garbage when the collector is starved; to be fixed the way the timing tests were (measure what
-  the publish itself holds), queued.
+  the publish itself holds), queued. **Fixed 2026-12-03:** the test (now `TestR_NPM_007_ASlowPublishIsStreamed`) forces a collection and reads the live
+  heap, publishes 64 MiB and allows 40 MiB; it fails against a publish that buffers the body (110 and 158 MiB) and passes starved and
+  with the collector off. The other two failures were not test defects: integration stack instance 3 stopped answering (PostgreSQL and
+  the object store, about 11:35–11:45 UTC, load average up to 91); recorded as its own finding — the machine is overloaded when four
+  builders, the landing gate and render runs share it.
+- **Follow-ups decided by the development agent, 2026-12-03 (each under the owner's rules):** #20b — a member removed from a group while
+  an upload runs is decided on fresh groups before the commit (D5: a narrowing ends at once; the delete job already re-reads groups);
+  #41 — the "Java archives not analysed" mark also in the grade's details, the grade itself unchanged (no wrong answers); #54 — a new
+  connection at the cap takes the place of the longest idle one (an internal process must not wait for an idle neighbour); #62b — a
+  Bastion charges a caller in several groups the figures the main installation computes (Bastion interface 21); the project size counts
+  only the repositories the caller may read (a private repository's size reached anonymous callers of a public project).
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
