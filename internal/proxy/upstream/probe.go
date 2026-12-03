@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -242,8 +243,9 @@ func probeURL(base *url.URL, probePath string, registryRoot bool) *url.URL {
 func (c *Clients) probe(ctx context.Context, cl *Client, format string) repository.UpstreamTestResult {
 	var probePath string
 	var challengeReachable, registryRoot bool
+	var hint func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
 	if e, ok := c.cat.Lookup(format); ok {
-		probePath, challengeReachable, registryRoot = e.ProbePath, e.ProbeChallengeReachable, e.RegistryRoot
+		probePath, challengeReachable, registryRoot, hint = e.ProbePath, e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
 	}
 	target := probeURL(cl.origin, probePath, registryRoot)
 	s := cl.settings
@@ -278,7 +280,9 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format string) reposito
 		return concluded(res, sent)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody))
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
+	cut := len(body) > maxProbeBody
+	body = body[:min(len(body), maxProbeBody)]
 	res.DurationMs = time.Since(start).Milliseconds()
 	status := resp.StatusCode
 	authed := status != http.StatusUnauthorized && status != http.StatusForbidden
@@ -294,6 +298,13 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format string) reposito
 	if status >= http.StatusBadRequest && res.TokenService == nil {
 		// The upstream's own error answer: what it says is what a person reads to find the cause (Q-REPO-489).
 		res.Body = answerBody(resp.Header.Get("Content-Type"), body, len(body), cl.credentialValues())
+	}
+	if hint != nil {
+		// The format reads the answer for what it says of the address (ADR-329); the verdict stays the status's.
+		a := catalog.ProbeAnswer{Address: asked, Status: status, ContentType: resp.Header.Get("Content-Type"), Body: body, Cut: cut}
+		if h, ok := hint(a); ok {
+			res.Hint = &repository.UpstreamTestHint{Code: h.Code, Message: h.Message}
+		}
 	}
 	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
 		leaf := resp.TLS.PeerCertificates[0]

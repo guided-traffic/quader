@@ -15356,6 +15356,21 @@ export interface components {
                 text: string;
                 cut: boolean;
             } | null;
+            /**
+             * @description What the repository's format reads in the probe's answer about the address (ADR-329): the address answered, but not with
+             *     what the format's clients read there, such as a Galaxy's site instead of its API root. `null` when the format says nothing.
+             *     It never changes `verdict`: a page that answers `200` is still `answered`. `message` is the format's English sentence,
+             *     which names the address asked and never repeats the answer's body; a screen says `code` in its language.
+             *     `ansible_api_root_expected`: no Galaxy API root (a JSON object with `available_versions`) answered; the API root usually
+             *     ends in `/api/`. `nuget_service_index_expected`: no NuGet v3 service index answered; it usually ends in `/v3/index.json`.
+             *     `nuget_service_index_incomplete`: a service index answered that lacks a resource Quader needs, which `message` names.
+             *     `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
+             */
+            hint: {
+                /** @enum {string} */
+                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected";
+                message: string;
+            } | null;
             error: {
                 /** @enum {string} */
                 code: "dns_error" | "connection_refused" | "connect_timeout" | "timeout" | "tls_untrusted" | "egress_denied" | "source_network_unavailable" | "upstream_secret_unavailable" | "offline" | "too_many_redirects" | "insecure_redirect" | "request_failed" | "foreign_host_denied";
@@ -32404,6 +32419,7 @@ export interface operations {
                      *       "sourceAddress": null,
                      *       "tokenService": null,
                      *       "body": null,
+                     *       "hint": null,
                      *       "error": null
                      *     }
                      */

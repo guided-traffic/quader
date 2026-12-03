@@ -1351,7 +1351,8 @@ members of its own for them (repositories-and-proxy.md Q-REPO-5). npm-specific g
   `remote.username` the real account name that owns the token (R-REPO-033 stores either).
 - Credentials go only to the upstream origin and `remote.extraHosts` entries with
   `sendCredentials: true` (R-REPO-033).
-- The upstream test probes `-/ping` (R-REPO-024).
+- The upstream test probes `-/ping` (R-REPO-024). A web page below `500` there gives the hint `npm_registry_expected`
+  ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)): the address is a website, not a registry (`https://www.npmjs.com/` answers one with `403`).
 
 Acceptance criteria:
 

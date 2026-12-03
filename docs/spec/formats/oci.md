@@ -898,6 +898,8 @@ Priority: **P1** · Covers: PKG-DOCKER-033, PKG-DOCKER-038, PKG-OCI-003
   ([R-REPO-064](../repositories-and-proxy.md#r-repo-064--the-upstream-test-follows-a-token-handshake-and-names-the-token-service),
   [Q-REPO-325](../repositories-and-proxy.md#q-repo-325--the-upstream-test-runs-a-registrys-login-for-a-typed-credential)); with
   `authMode: bearer` there is no handshake and the same answer means the stored token was refused (`authenticated: false`).
+  A web page below `500` at `/v2/` gives the hint `oci_registry_expected` ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)): the host is a website, not a
+  registry's API (`https://docker.io/` answers one with `200`; Docker Hub's API is `https://registry-1.docker.io/`).
 - `authMode: bearer` sends the stored secret as a static bearer token and runs no handshake.
 - A write (blob upload, manifest push) to a remote repository answers 405 `UNSUPPORTED`.
 

@@ -882,6 +882,7 @@ export function sampleUpstreamTestResult(over: Partial<UpstreamTestResult> = {})
     sourceAddress: null,
     tokenService: null,
     body: null,
+    hint: null,
     error: null,
     ...over,
   };

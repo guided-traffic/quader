@@ -291,6 +291,9 @@ channel, and since [Q-REPO-489](../spec/repositories-and-proxy.md#q-repo-489--th
 a textual body, so an internal service's error page (a stack trace, a version, an internal host name) is read by the test's caller. What
 the cache never returns, the test now does for an error status; the caller could point a repository at the same address and read its
 successful answers through the cache before ([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)).
+Since [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) the format reads a
+successful answer's body too, and its `hint` says whether the answer has the shape the format's clients read there (a web page, an API
+root, a service index and which required resource it lacks): a fixed sentence per case, never a byte of the body.
 
 ### H-971 · The upstream test tells its caller whether a credential is accepted, from Quader's address
 

@@ -180,6 +180,10 @@ func testCatalog() *catalog.Registry {
 		ID: "indexfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "indexfmt", ProtocolBasePath: "/api/indexfmt/{project}/{key}/",
 		PatternSubject: catalog.SubjectPath,
 	}})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "hintfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "hintfmt", ProtocolBasePath: "/api/hintfmt/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath,
+	}, Hint: hintOfPages})
 	return r
 }
 

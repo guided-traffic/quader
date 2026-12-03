@@ -653,8 +653,10 @@ Priority: **P1** · Covers: PKG-ANSIBLE-009
 
 A remote repository proxies a Galaxy-compatible server (RMT-001, R-REPO-024 to R-REPO-029). `remote.url` is the **API root** of the
 upstream: a URL that answers `GET` with `available_versions` ([Q-ANS-11](#q-ans-11--the-upstream-url-is-an-api-root-and-the-adapter-reads-it-as-a-discovery-document)); `https://galaxy.ansible.com/api/` is the default. The upstream test
-(R-REPO-024) requests it and reads the document; a URL that answers something else is reported with the hint that the API root of a
-Galaxy usually ends in `/api/` (the client's own fallback is not repeated here, so a stored URL is exact).
+(R-REPO-024) requests it, and the format reads the answer: a `2xx`, `400` or `404` without an API root (a JSON object with
+`available_versions`) is reported with the hint `ansible_api_root_expected`, which names the address and says that the API root of a
+Galaxy server usually ends in `/api/` ([ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)); the verdict stays the status's. The client's own fallback to `/api/` is not
+repeated here, so a stored URL is exact.
 
 - The adapter implements `Discoverer` (R-NUGET-014's seam): the discovery document is the stored metadata document `api-root.json`
   of the repository, revalidated like any other (600 s), parsed outside every transaction into the path prefixes of `v3` and `v1`.
@@ -671,8 +673,8 @@ Galaxy usually ends in `/api/` (the client's own fallback is not repeated here, 
 
 Acceptance criteria:
 
-- Creating a remote with `https://galaxy.ansible.com/` (no `/api/`) is refused or reported by the upstream test with the hint, and
-  with `https://galaxy.ansible.com/api/` it is reachable.
+- The upstream test of `https://galaxy.ansible.com/` (no `/api/`, a page with `200`) is `answered` with the hint, and with
+  `https://galaxy.ansible.com/api/` it is `answered` without one (`TestR_ANS_016_TheUpstreamTestHintsAtTheAPIRoot`).
 - With the counting stub (R-ANS-032) as upstream, `ansible-galaxy collection install` through the remote makes the stub count one
   request per document and one per archive, however many clients ask.
 
@@ -4598,13 +4600,6 @@ precedes the README. Where the manifest names a README the archive lacks, a root
 `ansible.role_archive_max_bytes` reaches the response check of a fetch through the configuration of the replica that was bound last in the
 process (`internal/formats/ansible/remote_bind.go`): the check has no Host to ask. Dormant: the replicas of one process share one configuration
 in production. Real only for a test that starts replicas of different limits in one process.
-
-### H-860 · The upstream test does not give the hint for an upstream URL that is no API root
-
-[R-ANS-016](#r-ans-016--remote-repository-upstream-and-discovery) asks that a URL such as `https://galaxy.ansible.com/` is reported "with the hint that the API root of a Galaxy usually ends in
-`/api/`". The 502 of every request through such a repository carries the hint (`parseDiscovery`); the generic upstream test of R-REPO-024 requests
-the URL and judges the status alone, so it reports a URL that answers 200 with something else as reachable. Live today for every remote repository
-of the format; the first request names the reason.
 
 ### H-861 · The digest conflict counter counts a merge that is built, not a request
 

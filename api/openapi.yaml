@@ -13428,6 +13428,7 @@ paths:
                 sourceAddress: null
                 tokenService: null
                 body: null
+                hint: null
                 error: null
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -32923,7 +32924,7 @@ components:
           $ref: "#/components/schemas/RemoteSettings"
     UpstreamTestResult:
       type: object
-      required: [verdict, probeUrl, credential, reachable, httpStatus, authenticated, durationMs, tls, outboundProxy, sourceAddress, tokenService, body, error]
+      required: [verdict, probeUrl, credential, reachable, httpStatus, authenticated, durationMs, tls, outboundProxy, sourceAddress, tokenService, body, hint, error]
       properties:
         verdict:
           type: string
@@ -33040,6 +33041,29 @@ components:
               type: string
             cut:
               type: boolean
+        hint:
+          type: [object, "null"]
+          description: |
+            What the repository's format reads in the probe's answer about the address (ADR-329): the address answered, but not with
+            what the format's clients read there, such as a Galaxy's site instead of its API root. `null` when the format says nothing.
+            It never changes `verdict`: a page that answers `200` is still `answered`. `message` is the format's English sentence,
+            which names the address asked and never repeats the answer's body; a screen says `code` in its language.
+            `ansible_api_root_expected`: no Galaxy API root (a JSON object with `available_versions`) answered; the API root usually
+            ends in `/api/`. `nuget_service_index_expected`: no NuGet v3 service index answered; it usually ends in `/v3/index.json`.
+            `nuget_service_index_incomplete`: a service index answered that lacks a resource Quader needs, which `message` names.
+            `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - ansible_api_root_expected
+                - nuget_service_index_expected
+                - nuget_service_index_incomplete
+                - npm_registry_expected
+                - oci_registry_expected
+            message:
+              type: string
         error:
           type: [object, "null"]
           required: [code, message]

@@ -7330,6 +7330,33 @@ func (e UpstreamTestResultErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for UpstreamTestResultHintCode.
+const (
+	AnsibleApiRootExpected      UpstreamTestResultHintCode = "ansible_api_root_expected"
+	NpmRegistryExpected         UpstreamTestResultHintCode = "npm_registry_expected"
+	NugetServiceIndexExpected   UpstreamTestResultHintCode = "nuget_service_index_expected"
+	NugetServiceIndexIncomplete UpstreamTestResultHintCode = "nuget_service_index_incomplete"
+	OciRegistryExpected         UpstreamTestResultHintCode = "oci_registry_expected"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamTestResultHintCode enum.
+func (e UpstreamTestResultHintCode) Valid() bool {
+	switch e {
+	case AnsibleApiRootExpected:
+		return true
+	case NpmRegistryExpected:
+		return true
+	case NugetServiceIndexExpected:
+		return true
+	case NugetServiceIndexIncomplete:
+		return true
+	case OciRegistryExpected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamTestResultVerdict.
 const (
 	UpstreamTestResultVerdictAccepted           UpstreamTestResultVerdict = "accepted"
@@ -22078,6 +22105,19 @@ type UpstreamTestResult struct {
 		Code    UpstreamTestResultErrorCode `json:"code"`
 		Message string                      `json:"message"`
 	} `json:"error"`
+
+	// Hint What the repository's format reads in the probe's answer about the address (ADR-329): the address answered, but not with
+	// what the format's clients read there, such as a Galaxy's site instead of its API root. `null` when the format says nothing.
+	// It never changes `verdict`: a page that answers `200` is still `answered`. `message` is the format's English sentence,
+	// which names the address asked and never repeats the answer's body; a screen says `code` in its language.
+	// `ansible_api_root_expected`: no Galaxy API root (a JSON object with `available_versions`) answered; the API root usually
+	// ends in `/api/`. `nuget_service_index_expected`: no NuGet v3 service index answered; it usually ends in `/v3/index.json`.
+	// `nuget_service_index_incomplete`: a service index answered that lacks a resource Quader needs, which `message` names.
+	// `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
+	Hint *struct {
+		Code    UpstreamTestResultHintCode `json:"code"`
+		Message string                     `json:"message"`
+	} `json:"hint"`
 	HttpStatus *int `json:"httpStatus"`
 
 	// OutboundProxy The named proxy the request went through; `null` until named proxies exist.
@@ -22139,6 +22179,9 @@ type UpstreamTestResultCredential string
 
 // UpstreamTestResultErrorCode defines model for UpstreamTestResult.Error.Code.
 type UpstreamTestResultErrorCode string
+
+// UpstreamTestResultHintCode defines model for UpstreamTestResult.Hint.Code.
+type UpstreamTestResultHintCode string
 
 // UpstreamTestResultVerdict What the test concluded from everything it saw (Q-REPO-488). A reader says this and derives no verdict from
 // `httpStatus`: the `401` of a registry's Bearer challenge is `accepted` when its token service accepted the account.

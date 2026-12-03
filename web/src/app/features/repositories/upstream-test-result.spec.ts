@@ -3,7 +3,7 @@ import { sampleUpstreamTestResult } from '../../api/testing/fakes-catalog';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { upstreamTestFacts, upstreamTestReport } from './upstream-test-report';
 import { UpstreamTestResultView } from './upstream-test-result';
-import { upstreamVerdictText, upstreamVerdictTone } from './upstream-test-words';
+import { upstreamTestHintText, upstreamVerdictText, upstreamVerdictTone } from './upstream-test-words';
 
 const AT = new Date('2026-11-25T10:42:07Z');
 const DOCKER = {
@@ -195,6 +195,33 @@ describe('The result of a connection test (R-UI-082, R-UI-216)', () => {
     expect(report).toContain('Size of the answer: 5,210 B');
     expect(report.endsWith(body.text)).toBe(true);
     await expectAccessible(r.root);
+  });
+
+  it("R-UI-082 a format's hint on the address stands under the verdict, which stays, and its English sentence among the facts", async () => {
+    const message =
+      'https://galaxy.ansible.com/ answered, but not with the API root of a Galaxy server (a JSON object with available_versions); the API root of a Galaxy server usually ends in /api/.';
+    const value = sampleUpstreamTestResult({
+      verdict: 'answered',
+      credential: 'none',
+      probeUrl: 'https://galaxy.ansible.com/',
+      hint: { code: 'ansible_api_root_expected', message },
+    });
+    const r = await renderScreen(UpstreamTestResultView, { inputs: { result: value, at: AT } });
+    expect(r.root.querySelector('.tone-ok')).not.toBeNull();
+    expect(text(r.root.querySelector('.verdict')!)).toBe('check_circleThe upstream answered.');
+    expect(text(r.root.querySelector('[data-testid="upstream-test-hint"]')!)).toBe(
+      'warningThe address answered, but not with the API root of a Galaxy server, which usually ends in /api/.',
+    );
+    const note = upstreamTestFacts(value, AT, 'en-US').find((f) => f.label === "Server's note")!;
+    expect(note.value).toBe(message);
+    expect(note.english).toBe(true);
+    const report = upstreamTestReport(value, AT, 'en-US').split('\n');
+    expect(report.slice(0, 2)).toEqual(['The upstream answered.', upstreamTestHintText('ansible_api_root_expected')]);
+    expect(report).toContain(`Server's note: ${message}`);
+    await expectAccessible(r.root);
+
+    const plain = await renderScreen(UpstreamTestResultView, { inputs: { result: sampleUpstreamTestResult(), at: AT } });
+    expect(plain.root.querySelector('[data-testid="upstream-test-hint"]')).toBeNull();
   });
 
   it('R-UI-082 R-UI-216 the server\'s sentence is marked as English and the report holds no more than the answer', () => {

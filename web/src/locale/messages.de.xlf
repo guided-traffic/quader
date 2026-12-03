@@ -13798,7 +13798,7 @@
     <unit id="copy.done">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:131</note>
-        <note category="location">src/app/features/repositories/upstream-test-result.ts:147</note>
+        <note category="location">src/app/features/repositories/upstream-test-result.ts:170</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
         <note category="location">src/app/shared/error-notice.ts:417</note>
       </notes>
@@ -13810,7 +13810,7 @@
     <unit id="copy.failed">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:133</note>
-        <note category="location">src/app/features/repositories/upstream-test-result.ts:149</note>
+        <note category="location">src/app/features/repositories/upstream-test-result.ts:172</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
         <note category="location">src/app/shared/error-notice.ts:419</note>
       </notes>
@@ -34472,9 +34472,18 @@
         <target>Meldung des Servers</target>
       </segment>
     </unit>
-    <unit id="failure.time">
+    <unit id="upstream.test.fact.server-note">
       <notes>
         <note category="location">src/app/features/repositories/upstream-test-report.ts:40</note>
+      </notes>
+      <segment>
+        <source>Server&apos;s note</source>
+        <target>Hinweis des Servers</target>
+      </segment>
+    </unit>
+    <unit id="failure.time">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:41</note>
         <note category="location">src/app/shared/failure-report.ts:17</note>
       </notes>
       <segment>
@@ -34484,7 +34493,7 @@
     </unit>
     <unit id="upstream.test.fact.size">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:41</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:42</note>
       </notes>
       <segment>
         <source>Size of the answer</source>
@@ -34493,7 +34502,7 @@
     </unit>
     <unit id="upstream.test.meaning.challenge">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:55</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:56</note>
       </notes>
       <segment>
         <source>the registry asks for a login at its token service, as it does before every login</source>
@@ -34502,7 +34511,7 @@
     </unit>
     <unit id="upstream.test.meaning.login">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:56</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:57</note>
       </notes>
       <segment>
         <source>the upstream asks for a login</source>
@@ -34511,7 +34520,7 @@
     </unit>
     <unit id="upstream.test.meaning.refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:57</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:58</note>
       </notes>
       <segment>
         <source>the upstream refused the credential</source>
@@ -34520,7 +34529,7 @@
     </unit>
     <unit id="upstream.test.meaning.not-found">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:58</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:59</note>
       </notes>
       <segment>
         <source>the upstream has nothing at this address: check the address and the format</source>
@@ -34529,7 +34538,7 @@
     </unit>
     <unit id="upstream.test.meaning.failed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:59</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:60</note>
       </notes>
       <segment>
         <source>the upstream failed</source>
@@ -34538,7 +34547,7 @@
     </unit>
     <unit id="upstream.test.meaning.client">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:60</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:61</note>
       </notes>
       <segment>
         <source>the upstream refused the request</source>
@@ -34547,7 +34556,7 @@
     </unit>
     <unit id="upstream.test.fact.credential.basic">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:67</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:68</note>
       </notes>
       <segment>
         <source>Username and password</source>
@@ -34556,7 +34565,7 @@
     </unit>
     <unit id="upstream.test.fact.credential.bearer">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:69</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:70</note>
       </notes>
       <segment>
         <source>Bearer token</source>
@@ -34565,7 +34574,7 @@
     </unit>
     <unit id="upstream.test.fact.credential.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:71</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:72</note>
       </notes>
       <segment>
         <source>None</source>
@@ -34574,7 +34583,7 @@
     </unit>
     <unit id="upstream.test.token-not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:77</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:78</note>
       </notes>
       <segment>
         <source>not allowed for this repository</source>
@@ -34583,7 +34592,7 @@
     </unit>
     <unit id="upstream.test.fact.via-extra">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:79</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:80</note>
       </notes>
       <segment>
         <source>allowed by the further host <ph id="0" equiv="pattern" disp="ts.extraHost"/></source>
@@ -34592,7 +34601,7 @@
     </unit>
     <unit id="upstream.test.fact.via-origin">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:80</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:81</note>
       </notes>
       <segment>
         <source>the upstream&apos;s own host</source>
@@ -34601,7 +34610,7 @@
     </unit>
     <unit id="upstream.test.fact.receives">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:82</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:83</note>
       </notes>
       <segment>
         <source>receives the credential</source>
@@ -34610,7 +34619,7 @@
     </unit>
     <unit id="upstream.test.fact.receives-not">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:83</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:84</note>
       </notes>
       <segment>
         <source>receives no credential</source>
@@ -34619,7 +34628,7 @@
     </unit>
     <unit id="upstream.test.fact.login.accepted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:93</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:94</note>
       </notes>
       <segment>
         <source>the account was accepted</source>
@@ -34628,7 +34637,7 @@
     </unit>
     <unit id="upstream.test.fact.login.refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:95</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:96</note>
       </notes>
       <segment>
         <source>the account was refused</source>
@@ -34637,7 +34646,7 @@
     </unit>
     <unit id="upstream.test.fact.login.no-verdict">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:96</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:97</note>
       </notes>
       <segment>
         <source>no verdict on the account</source>
@@ -34646,7 +34655,7 @@
     </unit>
     <unit id="upstream.test.fact.login.not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:100</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:101</note>
       </notes>
       <segment>
         <source>Not asked: the repository may not reach the host.</source>
@@ -34655,7 +34664,7 @@
     </unit>
     <unit id="upstream.test.fact.login.no-credential">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:101</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:102</note>
       </notes>
       <segment>
         <source>Not asked: no credential is set.</source>
@@ -34664,7 +34673,7 @@
     </unit>
     <unit id="upstream.test.fact.login.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:102</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:103</note>
       </notes>
       <segment>
         <source>Not asked: the host does not receive the credential.</source>
@@ -34673,7 +34682,7 @@
     </unit>
     <unit id="upstream.test.fact.login.failed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:103</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:104</note>
       </notes>
       <segment>
         <source>Asked, and no answer came.</source>
@@ -34682,7 +34691,7 @@
     </unit>
     <unit id="upstream.test.fact.valid-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-report.ts:127</note>
+        <note category="location">src/app/features/repositories/upstream-test-report.ts:128</note>
       </notes>
       <segment>
         <source>valid until <ph id="0" equiv="date" disp="until"/></source>
@@ -34691,7 +34700,7 @@
     </unit>
     <unit id="error.copy-report">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-result.ts:74,75</note>
+        <note category="location">src/app/features/repositories/upstream-test-result.ts:81,82</note>
         <note category="location">src/app/shared/error-notice.ts:206,207</note>
       </notes>
       <segment>
@@ -34701,7 +34710,7 @@
     </unit>
     <unit id="upstream.test.ok-credentials">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:39</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:42</note>
       </notes>
       <segment>
         <source>The upstream answered and accepted the credentials.</source>
@@ -34710,7 +34719,7 @@
     </unit>
     <unit id="upstream.test.ok">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:41</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:44</note>
       </notes>
       <segment>
         <source>The upstream answered.</source>
@@ -34719,7 +34728,7 @@
     </unit>
     <unit id="upstream.test.login-asked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:43</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:46</note>
       </notes>
       <segment>
         <source>The registry answered and asks for a login at its token service. No credential was tested.</source>
@@ -34728,7 +34737,7 @@
     </unit>
     <unit id="upstream.test.credential-withheld">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:45</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:48</note>
       </notes>
       <segment>
         <source>The registry answered and asks for a login at its token service, which does not receive the credential: the registry is used without it.</source>
@@ -34737,7 +34746,7 @@
     </unit>
     <unit id="upstream.test.denied">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:47</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:50</note>
       </notes>
       <segment>
         <source>The upstream answered and refused the credentials.</source>
@@ -34746,7 +34755,7 @@
     </unit>
     <unit id="upstream.test.login-required">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:49</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:52</note>
       </notes>
       <segment>
         <source>The upstream answered and asks for a login, and no credential is set.</source>
@@ -34755,7 +34764,7 @@
     </unit>
     <unit id="upstream.test.token-foreign">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:51</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:54</note>
       </notes>
       <segment>
         <source>The upstream answered, and its login is on a host this repository may not reach.</source>
@@ -34764,7 +34773,7 @@
     </unit>
     <unit id="upstream.test.token-failed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:53</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:56</note>
       </notes>
       <segment>
         <source>The upstream answered, and its token service failed.</source>
@@ -34773,7 +34782,7 @@
     </unit>
     <unit id="upstream.test.answered-error">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:55</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:58</note>
       </notes>
       <segment>
         <source>The upstream answered with an error.</source>
@@ -34782,7 +34791,7 @@
     </unit>
     <unit id="upstream.test.unreachable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:57</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:60</note>
       </notes>
       <segment>
         <source>The upstream could not be reached.</source>
@@ -34791,7 +34800,7 @@
     </unit>
     <unit id="upstream.test.not-sent">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:59</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:62</note>
       </notes>
       <segment>
         <source>No request was sent to the upstream.</source>
@@ -34800,7 +34809,7 @@
     </unit>
     <unit id="upstream.test.error.dns">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:70</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:73</note>
       </notes>
       <segment>
         <source>The upstream&apos;s host name could not be resolved.</source>
@@ -34809,7 +34818,7 @@
     </unit>
     <unit id="upstream.test.error.refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:72</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:75</note>
       </notes>
       <segment>
         <source>The upstream&apos;s host refused the connection.</source>
@@ -34818,7 +34827,7 @@
     </unit>
     <unit id="upstream.test.error.connect-timeout">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:74</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:77</note>
       </notes>
       <segment>
         <source>The upstream&apos;s host accepted no connection within the connect timeout.</source>
@@ -34827,7 +34836,7 @@
     </unit>
     <unit id="upstream.test.error.timeout">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:76</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:79</note>
       </notes>
       <segment>
         <source>The upstream did not answer in time.</source>
@@ -34836,7 +34845,7 @@
     </unit>
     <unit id="upstream.test.error.tls">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:78</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:81</note>
       </notes>
       <segment>
         <source>The upstream&apos;s certificate is not trusted by this installation.</source>
@@ -34845,7 +34854,7 @@
     </unit>
     <unit id="upstream.test.error.egress">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:80</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:83</note>
       </notes>
       <segment>
         <source>This installation does not allow connections to the upstream&apos;s address.</source>
@@ -34854,7 +34863,7 @@
     </unit>
     <unit id="upstream.test.error.source-network">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:82</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:85</note>
       </notes>
       <segment>
         <source>The replica that ran the test has no address in the repository&apos;s source network.</source>
@@ -34863,7 +34872,7 @@
     </unit>
     <unit id="upstream.test.error.secret">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:84</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:87</note>
       </notes>
       <segment>
         <source>A secret of the upstream&apos;s settings, such as its password, could not be read on this replica. Enter it again.</source>
@@ -34872,7 +34881,7 @@
     </unit>
     <unit id="upstream.test.error.offline">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:86</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:89</note>
       </notes>
       <segment>
         <source>The repository, or the whole installation, is set to offline, so no upstream is contacted.</source>
@@ -34881,7 +34890,7 @@
     </unit>
     <unit id="upstream.test.error.redirects">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:88</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:91</note>
       </notes>
       <segment>
         <source>The upstream redirected too many times.</source>
@@ -34890,7 +34899,7 @@
     </unit>
     <unit id="upstream.test.error.insecure-redirect">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:90</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:93</note>
       </notes>
       <segment>
         <source>The upstream redirected from https to plain http, which is not followed.</source>
@@ -34899,7 +34908,7 @@
     </unit>
     <unit id="upstream.test.error.request">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:92</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:95</note>
       </notes>
       <segment>
         <source>The request to the upstream failed.</source>
@@ -34908,11 +34917,56 @@
     </unit>
     <unit id="upstream.test.error.foreign-host">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-test-words.ts:94</note>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:97</note>
       </notes>
       <segment>
         <source>The upstream sends its login to a host this repository may not reach.</source>
         <target>Der Upstream schickt seine Anmeldung an einen Host, den dieses Repository nicht erreichen darf.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.ansible-api-root">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:108</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with the API root of a Galaxy server, which usually ends in /api/.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit dem API-Root eines Galaxy-Servers, der meist auf /api/ endet.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.nuget-service-index">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:110</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a NuGet v3 service index, which usually ends in /v3/index.json.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit einem NuGet-v3-Dienstindex, der meist auf /v3/index.json endet.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.nuget-incomplete">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:112</note>
+      </notes>
+      <segment>
+        <source>The address answered with a NuGet service index that lacks a resource Quader needs; the server&apos;s note names it.</source>
+        <target>Die Adresse hat mit einem NuGet-Dienstindex geantwortet, dem eine Ressource fehlt, die Quader braucht; der Hinweis des Servers nennt sie.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.npm-registry">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:114</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as an npm registry. The registry of npmjs.com is https://registry.npmjs.org/, not its website.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als npm-Registry. Die Registry von npmjs.com ist https://registry.npmjs.org/, nicht ihre Website.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.oci-registry">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:116</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as an OCI registry. A registry&apos;s address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als OCI-Registry. Die Adresse einer Registry ist der Host ihrer API, etwa https://registry-1.docker.io/ für Docker Hub.</target>
       </segment>
     </unit>
     <unit id="requests.title">

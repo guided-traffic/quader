@@ -2041,9 +2041,41 @@ function testAnswer(over: Record<string, unknown>): Record<string, unknown> {
     sourceAddress: null,
     tokenService: null,
     body: null,
+    hint: null,
     error: null,
     ...over,
   };
+}
+
+/**
+ * A new Ansible remote whose URL is the Galaxy's site, not its API root: **Test connection** answers `answered` with the format's hint
+ * (R-REPO-024, ADR-329), answered by the route, so no Galaxy is contacted. In German too: the walk finds its controls by their place.
+ */
+async function* upstreamHint(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(upstream).toBeVisible();
+  await page.locator('#f-remote-url').fill('https://galaxy.ansible.com/');
+  const body = testAnswer({
+    verdict: 'answered',
+    probeUrl: 'https://galaxy.ansible.com/',
+    credential: 'none',
+    httpStatus: 200,
+    authenticated: true,
+    durationMs: 143,
+    tls: { peerSubject: 'CN=galaxy.ansible.com', notAfter: '2027-02-14T00:00:00Z' },
+    hint: {
+      code: 'ansible_api_root_expected',
+      message:
+        'https://galaxy.ansible.com/ answered, but not with the API root of a Galaxy server (a JSON object with available_versions); the API root of a Galaxy server usually ends in /api/.',
+    },
+  });
+  await page.route('**/upstream-tests', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
 }
 
 /** GitLab's token service as the test names it, with the status of its answer to the login. */
@@ -2274,6 +2306,7 @@ const upstreams: Screen[] = [
   { id: 'upstream-oci', path: `/ui/projects/${mainProject}/repositories/new/oci`, kinds: ['power'], walk: upstreamWalk('GitLab', true) },
   { id: 'upstream-npm', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: upstreamWalk(null, false) },
   { id: 'upstream-deb', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: upstreamWalk(null, false) },
+  { id: 'upstream-ansible-hint', path: `/ui/projects/${mainProject}/repositories/new/ansible`, kinds: ['power'], walk: upstreamHint, only: [1440, 390], de: true },
 ];
 
 /**

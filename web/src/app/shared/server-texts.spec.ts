@@ -6,7 +6,7 @@ import { ciFailureText } from '../features/ci/claim-tester';
 import { mirrorErrorText } from '../features/repositories/mirror-status';
 import { repositoryWarningText } from '../features/repositories/repository-warnings';
 import { previewNoteText } from '../features/repositories/upstream/download-preview-dialog';
-import { upstreamTestErrorText } from '../features/repositories/upstream-test-words';
+import { upstreamTestErrorText, upstreamTestHintText } from '../features/repositories/upstream-test-words';
 import { jobErrorText } from '../features/system/job-table';
 import { valkeyReasonText } from '../features/system/system-status-model';
 import { tokenName } from './access/token-table';
@@ -76,6 +76,11 @@ function sentences(): [string, string][] {
       'foreign_host_denied',
     ],
     (c) => upstreamTestErrorText(c as never),
+  );
+  add(
+    'connection test hint',
+    ['ansible_api_root_expected', 'nuget_service_index_expected', 'nuget_service_index_incomplete', 'npm_registry_expected', 'oci_registry_expected'],
+    (c) => upstreamTestHintText(c as never),
   );
   add('job error', ['job_failed', 'job_timeout', 'attempts_exhausted', 'cancelled', 'superseded'], (c) => jobErrorText(c as never));
   add(
@@ -153,7 +158,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(92);
+    expect(english.length).toBe(97);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');

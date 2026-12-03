@@ -62,6 +62,15 @@ in words whether the upstream answered and whether it accepted the credentials, 
 a failure's code (`dns_error`, `tls_untrusted`, `egress_denied`, `foreign_host_denied`). **Technical details** hold the upstream's own
 answer. Each person has 60 tests, refilled at 60 an hour; above that the test answers `429` with the time to wait.
 
+An address that answers, but not as the format's clients expect, gets a hint under the answer:
+
+| Format | Common mistake | Address to enter |
+|---|---|---|
+| Ansible | `https://galaxy.ansible.com/` (the site) | `https://galaxy.ansible.com/api/` |
+| NuGet | `https://www.nuget.org/`, a v2 feed | the service index, such as `https://api.nuget.org/v3/index.json` |
+| npm | `https://www.npmjs.com/` (the site) | `https://registry.npmjs.org/` |
+| Container images | `https://docker.io/`, `https://hub.docker.com/` | `https://registry-1.docker.io/` |
+
 A container registry's test logs in as a client does. When its token service is on a host the repository does not list, as on a
 self-managed GitLab, the test offers **Allow** for that host. Allow it only when it is the registry's own token service.
 

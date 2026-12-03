@@ -85,6 +85,10 @@ type (
 	Path = repository.Cleaned
 	// Limits are the resource limits of untrusted content (R-ARCH-028).
 	Limits = untrusted.Limits
+	// ProbeAnswer is the answer of the upstream test's probe that a [ProbeHinter] reads (R-REPO-024).
+	ProbeAnswer = catalog.ProbeAnswer
+	// ProbeHint is what a [ProbeHinter] says of it.
+	ProbeHint = catalog.ProbeHint
 	// Tx is the storage transaction as a format holds it: opaque, with no way to
 	// run SQL (meta.Tx's own rule). A format passes it to its data port and never
 	// unwraps it.
@@ -461,6 +465,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
 		c.Remote.Catalogue, _ = ra.(Catalogue)
 		c.Remote.VersionProbe, _ = ra.(VersionProber)
+		c.Remote.Hint, _ = ra.(ProbeHinter)
 	}
 	return c
 }
@@ -538,6 +543,9 @@ func CatalogEntry(f Format) catalog.Entry {
 		e.DocumentRewrite = d.PackageDocumentRewrite()
 	}
 	e.Mirror = caps.Remote.Mirror != nil
+	if h := caps.Remote.Hint; h != nil {
+		e.Hint = h.ProbeHint
+	}
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })
 	if x := f.Exposure(); x != nil {
 		dim := x.Dimensions()

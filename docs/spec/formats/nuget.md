@@ -1308,8 +1308,9 @@ Remote settings shared by all formats are fields of the `remote` section owned b
 - The plug-in requires a `PackageBaseAddress/3.0.0` resource and at least one
   `RegistrationsBaseUrl` type in the upstream index. The configuration is not refused on create
   or update; the first request that needs the index answers 502 `upstream_error` naming the
-  missing resource, and the upstream test of R-REPO-024 shows the same (Q-NUGET-14, Q-NUGET-51).
-  A v2-only upstream fails the same way.
+  missing resource, and the upstream test of R-REPO-024 shows the same as its hint `nuget_service_index_incomplete` (Q-NUGET-14,
+  Q-NUGET-51, [ADR-329](../../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)). An address that answers something else than a service index (nuget.org's site, its v2 feed)
+  gives the hint `nuget_service_index_expected`, which says that the service index usually ends in `/v3/index.json`.
 - Resource discovery picks, from the upstream index: `PackageBaseAddress/3.0.0`; the registration
   hive in the order `RegistrationsBaseUrl/3.6.0`, `/3.4.0`, unversioned; `SearchQueryService/3.5.0`
   before the unversioned type; the autocomplete resource likewise; `VulnerabilityInfo/6.7.0` (P1).

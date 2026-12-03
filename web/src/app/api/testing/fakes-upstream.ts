@@ -184,6 +184,7 @@ export const REACHED: UpstreamTestResult = {
   sourceAddress: null,
   tokenService: null,
   body: null,
+  hint: null,
   error: null,
 };
 

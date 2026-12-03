@@ -1,7 +1,7 @@
 import { reasonPhrase } from '../../api/problem';
 import { UpstreamTestResult } from '../../api/repositories-api';
 import { FAILURE_WORDS, cutNote, timeText } from '../../shared/failure-report';
-import { upstreamTestErrorText, upstreamVerdictText } from './upstream-test-words';
+import { upstreamTestErrorText, upstreamTestHintText, upstreamVerdictText } from './upstream-test-words';
 import { formatTime } from '../../shared/time-format';
 
 /**
@@ -37,6 +37,7 @@ const W = {
   reason: $localize`:@@upstream.test.error:Reason`,
   code: $localize`:@@failure.code:Code`,
   serverMessage: $localize`:@@failure.server-message:Server's message`,
+  serverNote: $localize`:@@upstream.test.fact.server-note:Server's note`,
   time: $localize`:@@failure.time:Time`,
   size: $localize`:@@upstream.test.fact.size:Size of the answer`,
 } as const;
@@ -129,6 +130,7 @@ export function upstreamTestFacts(r: UpstreamTestResult, at: Date, locale: strin
   }
   if (r.outboundProxy) facts.push({ label: W.proxy, value: r.outboundProxy, code: true });
   if (r.sourceAddress) facts.push({ label: W.source, value: r.sourceAddress, code: true });
+  if (r.hint) facts.push({ label: W.serverNote, value: r.hint.message, english: true });
   if (r.error) {
     facts.push({ label: W.reason, value: upstreamTestErrorText(r.error.code) });
     facts.push({ label: W.code, value: r.error.code, code: true });
@@ -149,9 +151,12 @@ export function upstreamBodyFacts(r: UpstreamTestResult, locale: string): readon
   return facts;
 }
 
-/** **Copy report**: the sentence and every fact as plain text, the time in the reader's form and in UTC, then the upstream's answer (Q-UI-1226). */
+/**
+ * **Copy report**: the sentence, the format's hint, and every fact as plain text, the time in the reader's form and in UTC, then the
+ * upstream's answer (Q-UI-1226).
+ */
 export function upstreamTestReport(r: UpstreamTestResult, at: Date, locale: string): string {
-  const lines = [upstreamVerdictText(r.verdict), ''];
+  const lines = [upstreamVerdictText(r.verdict), ...(r.hint ? [upstreamTestHintText(r.hint.code)] : []), ''];
   const line = (f: TestFact): void => {
     const value = f.label === W.time ? `${f.value} (${at.toISOString()})` : f.value;
     lines.push(`${f.label}: ${value}${f.note ? `, ${f.note}` : ''}`);

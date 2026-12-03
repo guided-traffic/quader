@@ -1934,9 +1934,18 @@ type RemoteCaps struct {
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
+	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
 }
 
 func RemoteCapabilities(id ID) RemoteCaps
+
+// ProbeHinter reads the answer of the upstream test's probe (ProbeAnswer = catalog.ProbeAnswer: the address asked, the status, the media
+// type, at most 64 KiB of the body and whether it held more) and gives a hint (ProbeHint = catalog.ProbeHint: a stable code and an
+// English sentence that names the address and never repeats the body) where its clients' documented root is often mistyped. It runs for
+// every answer, whatever its status, and never changes the verdict; Register derives catalog.Entry.Hint from it (ADR-329).
+type ProbeHinter interface {
+	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)
+}
 
 // Catalogue is a remote adapter's view of its upstream for a person (remote-curation.md R-CUR-007, Q-CUR-109): the browsing calls of
 // the leaf internal/mirror/discover (CatalogueCaps, Search, Children, Package, with their types CatalogueCaps, SearchQuery, SearchPage,

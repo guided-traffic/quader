@@ -383,6 +383,17 @@ type RemoteCaps struct {
 	// VersionProbe names what a download of one version starts from (remote-curation.md R-CUR-011); nil for an adapter that cannot
 	// name it, whose downloads of a version without a probe fail at the step plan. A [Catalogue] implements it.
 	VersionProbe VersionProber
+	// Hint reads the answer of the upstream test's probe (R-REPO-024, ADR-329); nil for an adapter that adds nothing to the test.
+	Hint ProbeHinter
+}
+
+// ProbeHinter is an optional interface of a [RemoteAdapter]: the format reads the answer the upstream test received for its probe and
+// says what it means for the address, where its clients' documented root is often mistyped (R-REPO-024, ADR-329): a Galaxy's site
+// instead of its API root, a website where a registry's API should answer. The test's verdict stays what the status says; the hint is
+// a sentence beside it. ProbeHint runs for every answer, whatever its status; ok false adds nothing. It reads the answer and nothing
+// else, and its sentence names the address and never repeats the body. Register derives the catalog's Hint from it.
+type ProbeHinter interface {
+	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)
 }
 
 // RemoteCapabilities returns the capabilities Register recorded for a format; the zero value for an ID that

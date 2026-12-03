@@ -15,6 +15,8 @@ package catalog
 import (
 	"encoding/json"
 	"fmt"
+	"mime"
+	"net/http"
 	"regexp"
 	"slices"
 	"sort"
@@ -395,9 +397,44 @@ type Entry struct {
 	// storage.md R-STOR-071): the only formats whose downloads a signed link of the object store can serve. formats.Register
 	// derives it; the repository model reads it to refuse storage.downloadLinks where it is false (R-STOR-014).
 	ClientDigest bool
+	// Hint reads the answer the upstream test of a remote repository received for its probe and names what it says of the address,
+	// where the format's clients have a documented root that is often mistyped (R-REPO-024, ADR-329): a website or a page where the
+	// API should answer. formats.Register derives it from the remote adapter's optional formats.ProbeHinter. Nil: the format adds
+	// nothing to the test.
+	Hint func(ProbeAnswer) (ProbeHint, bool)
 
 	// settings is the compiled SettingsSchema, filled by Register.
 	settings *settingsSchema
+}
+
+// ProbeAnswer is the answer the upstream test received for its probe (R-REPO-024): any status, the registry's Bearer challenge
+// included.
+type ProbeAnswer struct {
+	// Address is the address the probe asked, without its query and user information (the result's probeUrl).
+	Address     string
+	Status      int
+	ContentType string
+	// Body is the start of the answer's body, at most 64 KiB, the bound of every answer the test reads; Cut is true when the
+	// answer held more.
+	Body []byte
+	Cut  bool
+}
+
+// WebPage reports whether the answer is a page for a browser: its media type is text/html or application/xhtml+xml, or, without a
+// media type, its body sniffs as HTML. No API of a format answers its clients with one.
+func (a ProbeAnswer) WebPage() bool {
+	if a.ContentType == "" {
+		return strings.HasPrefix(http.DetectContentType(a.Body), "text/html")
+	}
+	t, _, err := mime.ParseMediaType(a.ContentType)
+	return err == nil && (t == "text/html" || t == "application/xhtml+xml")
+}
+
+// ProbeHint is what a format says of a probe's answer: a stable code that a screen says in its language, and the English sentence,
+// which names the address. It never repeats the answer's body.
+type ProbeHint struct {
+	Code    string
+	Message string
 }
 
 // Registry holds the formats of one process or one test. It is safe for

@@ -3,6 +3,9 @@ import { UpstreamTestResult } from '../../api/repositories-api';
 /** The code of a failed connection test (R-REPO-064), one of the stable codes of the upstream client. */
 export type UpstreamTestErrorCode = NonNullable<UpstreamTestResult['error']>['code'];
 
+/** The code of a format's hint on a connection test's answer (ADR-329). */
+export type UpstreamTestHintCode = NonNullable<UpstreamTestResult['hint']>['code'];
+
 /** What the server concluded from a connection test (Q-REPO-488). */
 export type UpstreamVerdict = UpstreamTestResult['verdict'];
 
@@ -92,5 +95,24 @@ export function upstreamTestErrorText(code: UpstreamTestErrorCode): string {
       return $localize`:@@upstream.test.error.request:The request to the upstream failed.`;
     case 'foreign_host_denied':
       return $localize`:@@upstream.test.error.foreign-host:The upstream sends its login to a host this repository may not reach.`;
+  }
+}
+
+/**
+ * What the format read in the answer about the address, in the screen's language (ADR-329): the address answered, but not with what the
+ * format's clients read there. The format's English sentence, which names the address, stands among the facts.
+ */
+export function upstreamTestHintText(code: UpstreamTestHintCode): string {
+  switch (code) {
+    case 'ansible_api_root_expected':
+      return $localize`:@@upstream.test.hint.ansible-api-root:The address answered, but not with the API root of a Galaxy server, which usually ends in /api/.`;
+    case 'nuget_service_index_expected':
+      return $localize`:@@upstream.test.hint.nuget-service-index:The address answered, but not with a NuGet v3 service index, which usually ends in /v3/index.json.`;
+    case 'nuget_service_index_incomplete':
+      return $localize`:@@upstream.test.hint.nuget-incomplete:The address answered with a NuGet service index that lacks a resource Quader needs; the server's note names it.`;
+    case 'npm_registry_expected':
+      return $localize`:@@upstream.test.hint.npm-registry:The address answered with a web page, not as an npm registry. The registry of npmjs.com is https://registry.npmjs.org/, not its website.`;
+    case 'oci_registry_expected':
+      return $localize`:@@upstream.test.hint.oci-registry:The address answered with a web page, not as an OCI registry. A registry's address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.`;
   }
 }

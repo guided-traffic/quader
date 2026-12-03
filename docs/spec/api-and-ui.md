@@ -7323,8 +7323,11 @@ Priority: **MVP** · Covers: UI-031, RMT-004
   server's `verdict` in words (Q-UI-124, [Q-REPO-488](repositories-and-proxy.md#q-repo-488--the-upstream-tests-answer-carries-its-verdict),
   [Q-UI-1225](#q-ui-1225--a-test-says-the-servers-verdict-with-one-tone-table)); no screen derives a verdict from the status. Below
   the verdict stands what the test learned, without a click, and **Copy report**, in the one result of every connection test
-  ([Q-UI-1226](#q-ui-1226--a-tests-result-shows-what-it-learned-in-one-shared-component-with-copy-report)). A result goes when a
-  field of the section changes. When the answer is `foreign_host_denied` with a
+  ([Q-UI-1226](#q-ui-1226--a-tests-result-shows-what-it-learned-in-one-shared-component-with-copy-report)). A `hint` of the answer
+  (R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)) stands
+  under the verdict, in the reader's language with a warning sign ("The address answered, but not with the API root of a Galaxy
+  server, which usually ends in /api/."), and the format's English sentence among the facts as **Server's note**; the verdict keeps its
+  tone. A result goes when a field of the section changes. When the answer is `foreign_host_denied` with a
   `tokenService`, the result names that host and offers **Allow <host>**, which adds it to the further hosts (receiving the credential
   when Authentication is not None) and runs the test again ([Q-UI-346](#q-ui-346--test-connection-names-a-token-service-that-is-not-allowed-and-offers-to-allow-it)).
 - Inside the group, the region **Upstream details** (a toggle with `aria-expanded`, closed by default) holds **Further hosts** (one

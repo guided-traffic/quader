@@ -2630,6 +2630,7 @@ API, besides R-REPO-009 to R-REPO-013:
   "sourceAddress": null,
   "tokenService": null,
   "body": null,
+  "hint": null,
   "error": null
 }
 ```
@@ -2675,6 +2676,23 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   (at most 64 KiB), and its text when it is textual UTF-8, with every value of the repository's credential (the `Authorization`
   value, its token or Base64 part, a Basic password; each also query-escaped, path-escaped and in Base64-URL) replaced by `[redacted]`,
   then cut to at most 4,000 bytes (`cut` when longer).
+- `hint` is what the format reads in the answer about the address ([ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)):
+  `null`, or `{"code", "message"}` where an address answered, but not with what the format's clients read there. The format's
+  optional hook reads the address asked, the status, the media type and the body the test read (at most 64 KiB, and whether there was
+  more), for every answer; `message` names the address and never repeats the body; the verdict stays the status's (a site that answers
+  `200` is `answered`). The formats that give one, each for a root its clients' users commonly mistype:
+
+  | Format | `code` | When |
+  |---|---|---|
+  | Ansible | `ansible_api_root_expected` | `2xx`, `400` or `404` without an API root (a JSON object with `available_versions`), such as the site `https://galaxy.ansible.com/` |
+  | NuGet | `nuget_service_index_expected` | `2xx`, `400` or `404` without a service index (a JSON object with `resources`): nuget.org's site, its v2 feed, `https://api.nuget.org/` |
+  | NuGet | `nuget_service_index_incomplete` | `2xx` with a service index that lacks a resource Quader needs, named as the first request names it (Q-NUGET-14) |
+  | npm | `npm_registry_expected` | a web page below `500` at `-/ping`: `https://www.npmjs.com/` answers `403` with one |
+  | OCI | `oci_registry_expected` | a web page below `500` at `/v2/`: `https://docker.io/` answers `200` with one, `hub.docker.com` `404` |
+
+  Debian, the generic format and ClamAV give none: a Debian archive root answers a directory listing like any other directory, and
+  `remote.url` may name a flat directory anywhere, so neither the answer nor the address tells a mistyped root; the other two have no
+  API root.
 - `error` is `null` or `{"code", "message"}` with one of `dns_error`, `connection_refused`,
   `connect_timeout` (no connection within `connectTimeoutMs`), `timeout` (any other: the TLS handshake, the response
   headers), `tls_untrusted`, `egress_denied`, `source_network_unavailable`,
@@ -2703,6 +2721,10 @@ Acceptance criteria:
 - A remote created with only `url` reads back every member of the table with its default.
 - The upstream test against `https://registry.npmjs.org/` returns `reachable: true`; against an
   unknown host it returns `reachable: false` with a DNS error and leaves the circuit state alone.
+- The upstream test against a stub that answers a page with `200` is `answered` and carries the hint of the format's hook, which read
+  the address, the status, the media type and at most 64 KiB of the body; an API answer, and a format without a hook, carry none
+  (`TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint`). Ansible's hook gives `ansible_api_root_expected` for the Galaxy's site and
+  none for an API root (`TestR_ANS_016_TheUpstreamTestHintsAtTheAPIRoot`); each other hook has its unit test beside it.
 - `"connectTimeoutMs": 50` returns 422 `out_of_range`.
 - Two replicas each have a secondary interface in `10.99.0.0/24` (`10.99.0.11`, `10.99.0.12`), and
   the remote has `"sourceNetwork": "10.99.0.0/24"`: the stub records requests from both addresses

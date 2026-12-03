@@ -102,3 +102,27 @@ func TestRegisterRecordsTheMirrorLister(t *testing.T) {
 		t.Fatalf("catalog fact Mirror: with %v, without %v", CatalogEntry(with).Mirror, CatalogEntry(without).Mirror)
 	}
 }
+
+// hintingRemote is a remote adapter with the upstream test's hook (ADR-329).
+type hintingRemote struct{ stubRemote }
+
+func (hintingRemote) ProbeHint(a ProbeAnswer) (ProbeHint, bool) {
+	return ProbeHint{Code: "probe_hint", Message: a.Address}, a.Status == 200
+}
+
+// TestR_REPO_024_RegisterPutsTheProbeHintInTheCatalog: the hook of the upstream test is an optional interface of the remote adapter,
+// found at Register and put in the catalog's entry that the test reads (ADR-329); an adapter without it leaves the entry's Hint nil.
+func TestR_REPO_024_RegisterPutsTheProbeHintInTheCatalog(t *testing.T) {
+	d := valid("probe-hint")
+	d.Classes, d.Catalogue, d.VersionCanon, d.DownloadUnit = []Class{Local, Remote}, testCatalogue, anyCanon{}, DownloadUnitFile
+	e := CatalogEntry(fake{d: d, remote: hintingRemote{}})
+	if e.Hint == nil {
+		t.Fatal("the entry has no hint")
+	}
+	if h, ok := e.Hint(ProbeAnswer{Address: "https://x.example/", Status: 200}); !ok || h.Message != "https://x.example/" {
+		t.Errorf("hint = %+v, %v", h, ok)
+	}
+	if e := CatalogEntry(fake{d: d, remote: stubRemote{}}); e.Hint != nil {
+		t.Error("an adapter without the hook has a hint")
+	}
+}

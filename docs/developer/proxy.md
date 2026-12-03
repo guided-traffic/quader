@@ -158,6 +158,11 @@ error status without a token service `body`, built by `answerBody` of [probe_bod
 media type, the bytes read, and a textual answer's first 4,000 bytes with every value of `Client.credentialValues` replaced. The token
 service's body is read for the verdict and dropped.
 
+Every answer then goes to the format's `catalog.Entry.Hint`, when the format has one (ADR-329): `formats.Register` derives it from the
+remote adapter's optional `formats.ProbeHinter`, which reads a `catalog.ProbeAnswer` (the address asked, the status, the media type, at
+most 64 KiB of the body and `Cut` when there was more; `WebPage` tells a page for a browser) and gives `hint`, a code and a sentence. It
+never touches the verdict. The hooks are `probe_hint.go` of Ansible, NuGet, npm and OCI.
+
 ### Wiring
 
 [wire_proxy.go](../../internal/app/wire_proxy.go) builds `Clients` (the outbound factory, `repository.NewSecretStore`, the key ring, the cache
@@ -168,7 +173,7 @@ is called from the `M2 proxy` marker of the bootstrap, after the repository comp
 
 | Tier | Where | Proves |
 |---|---|---|
-| unit | [upstream_test.go](../../internal/proxy/upstream/upstream_test.go) | Basic and Bearer arrive at a TLS test upstream, references (file, variable, rotation, vanishing, escape attempts), sealed values (copied, moved, damaged, unknown key), the hop policy on a redirect, `Allowed`, the cache and its eviction, the source network with an injected lister, the upstream test (reachable, 401, DNS error, `egress_denied`, untrusted certificate, refused, timeout, offline), `Classify`; [probe_handshake_test.go](../../internal/proxy/upstream/probe_handshake_test.go) the login at a token service reached under a second name (`factoryWith` dials `example.com:<port>` to it) |
+| unit | [upstream_test.go](../../internal/proxy/upstream/upstream_test.go) | Basic and Bearer arrive at a TLS test upstream, references (file, variable, rotation, vanishing, escape attempts), sealed values (copied, moved, damaged, unknown key), the hop policy on a redirect, `Allowed`, the cache and its eviction, the source network with an injected lister, the upstream test (reachable, 401, DNS error, `egress_denied`, untrusted certificate, refused, timeout, offline), `Classify`; [probe_handshake_test.go](../../internal/proxy/upstream/probe_handshake_test.go) the login at a token service reached under a second name (`factoryWith` dials `example.com:<port>` to it); [probe_hint_test.go](../../internal/proxy/upstream/probe_hint_test.go) the answer the format's hook reads and the hint it carries |
 | unit | [secret_check_test.go](../../internal/proxy/upstream/secret_check_test.go) | the background check: a missing reference file and a declared account's file set the gauge and log once over several passes, the state carries version, reason, time and replica, a file that appears clears it, a sealed or disabled repository is not checked, a repository that leaves the snapshot loses its series, `Start` returns before a pass ends |
 | integration | [test/integration/repository/remote_test.go](../../test/integration/repository/remote_test.go) | the same against PostgreSQL: nothing of a secret in any table or audit event, a copied sealed value, a rotation and `ResealSecrets`, the upstream test leaving the circuit alone |
 | integration | [test/integration/api/upstream_test.go](../../test/integration/api/upstream_test.go) | both operations over HTTP with the contract validator |

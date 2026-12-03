@@ -57,8 +57,19 @@ type UpstreamTestResult struct {
 	TokenService *UpstreamTokenService `json:"tokenService"`
 	// Body is the upstream's answer to the probe when it answered with an error
 	// status of its own and named no token service (Q-REPO-489); nil otherwise.
-	Body  *UpstreamAnswerBody `json:"body"`
-	Error *UpstreamTestError  `json:"error"`
+	Body *UpstreamAnswerBody `json:"body"`
+	// Hint is what the format reads in the answer about the address (ADR-329): an address that answered, but not with what the
+	// format's clients read there (a Galaxy's site instead of its API root). nil when the format says nothing. It never changes the
+	// verdict.
+	Hint  *UpstreamTestHint  `json:"hint"`
+	Error *UpstreamTestError `json:"error"`
+}
+
+// UpstreamTestHint is a format's sentence on the probe's answer: a stable code a screen says in its language, and the English
+// sentence, which names the address asked and never repeats the answer's body.
+type UpstreamTestHint struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // UpstreamAnswerBody is the excerpt of an upstream's error answer: its media type,

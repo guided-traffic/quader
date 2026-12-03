@@ -385,6 +385,9 @@ formats.Probe: field Document Path
 formats.Probe: field Files []Path
 formats.Probe: field Name string
 formats.Probe: field Version string
+formats.ProbeAnswer: alias catalog.ProbeAnswer
+formats.ProbeHint: alias catalog.ProbeHint
+formats.ProbeHinter: method ProbeHint(ProbeAnswer) (ProbeHint, bool)
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
 formats.ProbeRoute: field What string
@@ -432,6 +435,7 @@ formats.RemoteCaps: field Exchange CredentialExchanger
 formats.RemoteCaps: field Fill FillInspector
 formats.RemoteCaps: field FillStreams FillStreamer
 formats.RemoteCaps: field Gate FactsGate
+formats.RemoteCaps: field Hint ProbeHinter
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field Revalidate Revalidator
@@ -924,6 +928,7 @@ catalog.Entry: field DocumentPath func(string) (string, bool)
 catalog.Entry: field DocumentRewrite []Rewrite
 catalog.Entry: field Ecosystem string
 catalog.Entry: field Exposure Exposure
+catalog.Entry: field Hint func(ProbeAnswer) (ProbeHint, bool)
 catalog.Entry: field ImageEcosystem string
 catalog.Entry: field InPackage func(string) (string, bool)
 catalog.Entry: field Mirror bool
@@ -983,6 +988,14 @@ catalog.NamespaceRule: method Prefix(string) (string, bool)
 catalog.PatternSubject: type string
 catalog.PresetHost: field Pattern string
 catalog.PresetHost: field SendCredentials bool
+catalog.ProbeAnswer: field Address string
+catalog.ProbeAnswer: field Body []byte
+catalog.ProbeAnswer: field ContentType string
+catalog.ProbeAnswer: field Cut bool
+catalog.ProbeAnswer: field Status int
+catalog.ProbeAnswer: method WebPage() bool
+catalog.ProbeHint: field Code string
+catalog.ProbeHint: field Message string
 catalog.Registry: method CanonicalVersion(string, string) (string, bool)
 catalog.Registry: method Freeze()
 catalog.Registry: method List() []Entry

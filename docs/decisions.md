@@ -3711,6 +3711,40 @@ kit's sample names. Formats outside the tree are not affected: every addition is
 option (c)); a stored column of the document's path written at every package write (a write and a backfill in every format for a value
 the name determines); keeping path patterns and spellings in Go (the bound stays for exactly the readers of large remotes).
 
+### ADR-329 · The upstream test asks the format what the probe's answer says of the address
+
+**Status:** Decided by the development agent on 2026-12-03 under the owner's rule "errors show all available information", decision
+#119 (H-860 closed). It adds to the frozen format contract and keeps `ContractVersion` (20): the optional interface
+`formats.ProbeHinter` with its field `formats.RemoteCaps.Hint`, the aliases `formats.ProbeAnswer` and `formats.ProbeHint`,
+`catalog.ProbeAnswer` with `WebPage`, `catalog.ProbeHint` and the field `catalog.Entry.Hint`.
+
+**Context.** The upstream test of R-REPO-024 judged an answer by its status alone. An address that is not the API its format's clients
+read answered `200` and was reported as working: a Galaxy's site instead of its API root (H-860), nuget.org's site or its v2 feed
+instead of a service index, `https://docker.io/` instead of `https://registry-1.docker.io/`; npm's site answers its `403` page and read
+as a login the upstream asks for. The first request through such a repository fails, and only its 502 named the reason.
+
+**Decision.**
+
+- The test hands every answer to the format's optional hook: the address asked, the status, the media type and the body it read, at
+  most 64 KiB (the bound of every answer the test reads), with `Cut` when there was more. The hook may give a hint, a stable code and an
+  English sentence that names the address and never repeats the body. The result carries it as `hint`; the verdict stays the status's.
+- Hints, each for a root its clients' users commonly mistype (measured on 2026-12-03 with one request each): Ansible
+  `ansible_api_root_expected` for a `2xx`, `400` or `404` without an API root; NuGet `nuget_service_index_expected` for the same
+  statuses without a service index, and `nuget_service_index_incomplete` for a service index that lacks a resource Quader needs,
+  with the sentence its first request's 502 has (Q-NUGET-14); npm `npm_registry_expected` and OCI `oci_registry_expected` for a web page
+  below `500` at the ping and at `/v2/`.
+- No hint for Debian (an archive root answers a directory listing like any directory, and a flat directory may stand anywhere, even
+  below `dists/`), the generic format and ClamAV (no API root).
+- A screen says the code in its language under the verdict and shows the sentence among the facts as the server's note. No setting.
+
+**Consequences.** A new format adds its hook, its code in the API's enum and the code's sentence in both languages: a constant. A hook
+reads a successful answer's body, which the result never returned before; what it says of it is a fixed sentence per case (H-282).
+
+**Alternatives considered.** A verdict of its own for a wrong address (the verdict would judge content the test does not otherwise
+read, and a site that answers is reachable); a generic check of the core for any web page (it cannot tell a Debian archive's listing
+from a site, and its sentence could not name the root the format's clients use); the format's discovery parser as the hook (its
+messages repeat values of the answer, and npm and OCI have none).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
