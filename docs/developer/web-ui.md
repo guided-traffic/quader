@@ -1803,7 +1803,7 @@ reads are quiet, `load(…, quiet)`), and the strip's label reads the queue's co
 pages read the data at call time (as `FakePackagesApi.list` and `versions` do), so a read again sees what changed.
 
 
-### A window on an older build (Q-UI-1370)
+### A window on an older build (Q-UI-1370, R-UI-213)
 
 A screen's script is loaded when the screen is first opened, and its name changes with every build. A window that was loaded from an
 earlier build asks for names the server may no longer hold: the dev server after a rebuild whose reload the window missed, an
@@ -1811,6 +1811,22 @@ installation whose store of earlier releases' files has no copy. The router's ha
 `loadGoneScreen` of [gone-script.ts](../../web/src/app/core/gone-script.ts), loads the link's address from the server then, so the click
 arrives on the build that is served; every other failed navigation (a guard or a screen that throws) is an alert notice with the error's
 text. A lazy route needs nothing for it. A window that was just loaded and misses a script says so and does not load again.
+
+A window also takes a new build whose scripts the server still holds, at its next navigation:
+
+| Step | Where |
+|---|---|
+| The server names its build: 16 hex characters of the SHA-256 over every file of the embedded web build, read once at start (some 15 ms for 6.7 MiB), empty for a binary without one | `webui.BuildOf` of [build.go](../../internal/webui/build.go), `uiBuild` of [wire_ui_assets.go](../../internal/app/wire_ui_assets.go) |
+| Every document carries it: `<meta name="quader-build">` at the head's slot `<!--QUADER_HEAD-->` | `Options.Build` of [webui.go](../../internal/webui/webui.go), [index.html](../../web/src/index.html) |
+| Every answer under `/api/v1/` carries it: `Quader-Build` | `apiHeaders` of [ratelimit.go](../../internal/api/v1/ratelimit.go) |
+| The window keeps the build the last answer named, a refusal's too | `ServedBuild` of [served-build.ts](../../web/src/app/core/served-build.ts), `conventionsInterceptor` |
+| A navigation to another path fails with `ServedBuildChanged` while the two differ; `loadGoneScreen` loads its address from the server | `followServedBuild`, a `canMatch` on every top-level route (`withServedBuild` in [app.config.ts](../../web/src/app/app.config.ts)) |
+
+Nothing happens without a navigation, nor for one that changes only the query or the fragment (a tab, a filter typed into the address),
+nor at the window's first navigation. A page without the meta (the dev server's) compares nothing. During a rolling upgrade the last
+answer decides: a navigation after an answer of the other release loads from the server, which may serve either release, so a reader may
+load once per navigation until the rollout ends; no load happens by itself, so there is no loop. The Bastion's interface reads below
+`/ui/data/v1/` and compares nothing ([H-2240](../spec/api-and-ui.md#h-2240--an-open-screen-keeps-its-build-until-its-next-navigation)).
 
 ## Shell, design tokens and the list components
 

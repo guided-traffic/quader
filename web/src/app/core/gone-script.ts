@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { NavigationError, Router } from '@angular/router';
 import { BrowserNavigation } from './browser-navigation';
 import { Notifier } from './notifier';
+import { ServedBuildChanged } from './served-build';
 
 /**
  * What the three engines say when the script of a screen cannot be loaded: Chromium "Failed to fetch dynamically imported module",
@@ -25,9 +26,17 @@ export function isGoneScript(error: unknown): boolean {
  * the screen the link named. A window that has not ended a navigation yet was just loaded from the server: a script missing there is
  * missing on the server, loading again would not find it, and that is also what stops a second load.
  *
+ * A navigation the guard `followServedBuild` stopped, because the server answered with another build than the window runs, is loaded
+ * from the server the same way (R-UI-213).
+ *
  * Every failure it does not mend is said, with what the engine or the server said of it.
  */
 export function loadGoneScreen(error: NavigationError): void {
+  // The server serves another build than the window runs (R-UI-213, `followServedBuild`): the window takes it at this navigation.
+  if (error.error instanceof ServedBuildChanged) {
+    inject(BrowserNavigation).assign(inject(Location).prepareExternalUrl(error.url));
+    return;
+  }
   const said = error.error instanceof Error ? error.error.message : String(error.error);
   if (!isGoneScript(error.error)) {
     inject(Notifier).alert($localize`:@@nav.failed:This screen could not be opened: ${said}:message:`);

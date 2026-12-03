@@ -107,7 +107,7 @@ func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downlo
 		return apiArea{}, err
 	}
 	return apiArea{
-		rateLimit: v1.EdgeStage(v1.CORS(cfg.CORS.AllowedOrigins), limit),
+		rateLimit: v1.EdgeStage(v1.CORS(cfg.CORS.AllowedOrigins), limit, a.uiBuild()),
 		preflight: v1.Preflight(cfg.CORS.AllowedOrigins),
 	}, nil
 }

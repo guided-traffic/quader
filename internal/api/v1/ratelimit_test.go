@@ -34,7 +34,7 @@ func limitedChain(t *testing.T, cfg config.APIRateLimits, opts ...func(*RateLimi
 		t.Fatal(err)
 	}
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
-	return EdgeStage(CORS([]string{"https://portal.example.com"}), limit)(ok), reg
+	return EdgeStage(CORS([]string{"https://portal.example.com"}), limit, "")(ok), reg
 }
 
 func tightLimits() config.APIRateLimits {
@@ -363,6 +363,21 @@ func TestRateLimitStage(t *testing.T) {
 		}
 		if ui := do(h, "GET", "/ui/", token("a")); ui.Header().Get("Content-Security-Policy") != "" {
 			t.Fatal("the API headers leak onto the UI")
+		}
+	})
+
+	t.Run("R-UI-213 /api/v1/ answers name the web interface's build, other answers do not", func(t *testing.T) {
+		ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
+		h := EdgeStage(nil, nil, "0123456789abcdef")(ok)
+		if got := do(h, "GET", "/api/v1/x", token("a")).Header().Get(HeaderBuild); got != "0123456789abcdef" {
+			t.Fatalf("%s = %q", HeaderBuild, got)
+		}
+		if got := do(h, "GET", "/ui/", token("a")).Header().Get(HeaderBuild); got != "" {
+			t.Fatalf("the build leaks onto the UI's documents: %q", got)
+		}
+		// A binary without the web build names none.
+		if got := do(EdgeStage(nil, nil, "")(ok), "GET", "/api/v1/x", token("a")).Header().Values(HeaderBuild); len(got) != 0 {
+			t.Fatalf("no build, yet %s = %q", HeaderBuild, got)
 		}
 	})
 

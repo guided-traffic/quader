@@ -29,6 +29,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -90,6 +91,9 @@ type Options struct {
 	// OnSharedError is told about a store that could not be asked, which the request answers 503.
 	// Optional; the app logs it.
 	OnSharedError func(locale, path string, err error)
+	// Build names the build of Assets ([BuildOf]): every document carries it in a meta element [BuildMeta] at [HeadSlot], so that
+	// the window knows the build it runs (R-UI-213). Optional; the main installation passes it, the Bastion does not.
+	Build string
 }
 
 // Handler serves the UI. It is safe for concurrent use.
@@ -105,6 +109,7 @@ type Handler struct {
 	referrer      string
 	page          func(http.ResponseWriter, *http.Request, string, string) Fill
 	problem       func(http.ResponseWriter, *http.Request, int)
+	buildMeta     []byte // nil without Options.Build
 }
 
 // bundle is one locale: the index.html template and, for a real build, the asset tree.
@@ -162,6 +167,7 @@ func New(opts Options) (*Handler, error) {
 		referrer:      opts.ReferrerPolicy,
 		page:          opts.Page,
 		problem:       opts.Problem,
+		buildMeta:     buildMetaTag(opts.Build),
 	}
 	if h.referrer == "" {
 		h.referrer = "same-origin"
@@ -369,15 +375,16 @@ func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request, b *bundle) 
 
 	hd := w.Header()
 	status := http.StatusOK
+	// The slots are filled after the nonce went in, so that nothing a fill carries can take the nonce of the page.
+	var f Fill
 	if h.page != nil {
-		// The slots are filled after the nonce went in, so that nothing a fill carries can take the nonce of the page.
-		f := h.page(w, r, b.locale, nonce)
+		f = h.page(w, r, b.locale, nonce)
 		if f.Status != 0 {
 			status = f.Status
 		}
-		body = fillSlot(body, HeadSlot, f.Head)
-		body = fillSlot(body, PageSlot, f.Body)
 	}
+	body = fillSlot(body, HeadSlot, append(slices.Clip(h.buildMeta), f.Head...))
+	body = fillSlot(body, PageSlot, f.Body)
 	hd.Set("Content-Type", "text/html; charset=utf-8")
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	hd.Set("Cache-Control", "no-cache")

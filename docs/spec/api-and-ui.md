@@ -1030,8 +1030,9 @@ Priority: **MVP** · Covers: quader-only
 - Response headers on `/api/v1/`: `Cache-Control: no-store` (personal data and secrets must not be
   cached by browsers or intermediaries), `X-Content-Type-Options: nosniff`,
   `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (a JSON answer can never
-  render as a page), `Referrer-Policy: no-referrer`, `X-Request-Id`. Content responses on
-  `/files` carry the content headers of R-ARCH-007 instead.
+  render as a page), `Referrer-Policy: no-referrer`, `X-Request-Id`, and `Quader-Build`, the build of the web interface the
+  replica serves (R-UI-213; none from a binary without one; it names nothing the page's own script names do not). Content
+  responses on `/files` carry the content headers of R-ARCH-007 instead.
 - JSON answers are compressed when the client accepts it, except answers that contain a secret
   (token creation and rotation), which are sent uncompressed so that their length cannot leak the
   secret through compression.
@@ -10346,7 +10347,24 @@ shows state the server changes without the viewer's own act reads it again by it
   ([Q-UI-1370](#q-ui-1370--a-link-to-a-screen-whose-script-is-gone-loads-its-address-from-the-server-and-a-failed-navigation-is-said)):
   a link to a screen whose script the server no longer holds loads the link's address from the server, so the reader arrives where the
   link led, on the build that is served; a navigation that fails for another reason says so with what was said of it. No click does
-  nothing.
+  nothing. A window whose scripts the server still holds takes a new build at its next navigation: every page names the build it was
+  served from (`<meta name="quader-build">`) and every answer of the management API the build its replica serves (`Quader-Build`,
+  R-API-017); once the last answer named another build, the next navigation to another screen loads its address from the server
+  through the same handler. No notice, no timed reload, no load without a navigation, none for a navigation that changes only the
+  query or the fragment (a tab, a filter typed into the address). During a rolling upgrade the replicas answer with both builds and
+  the last answer decides: a navigation loads from the server, which serves either release, and that is right either way.
+
+  ```mermaid
+  sequenceDiagram
+    participant W as Window (build A)
+    participant S as Server (build B)
+    W->>S: GET /api/v1/…
+    S-->>W: 200, Quader-Build: B
+    Note over W: the screen stays as it is
+    W->>W: the reader opens another screen
+    W->>S: GET /ui/en/<address> (a full load)
+    S-->>W: the page of build B
+  ```
 - **What is live** (the audit of 2026-11-24). Every other screen shows what only a person changes through the UI (members, roles,
   policies, groups, users, service accounts, CI issuers and mappings, endpoints and their rules, limits, settings, upstream registries,
   the guides, the manual, the search's results), and shows another person's change at the next navigation.
@@ -10402,7 +10420,13 @@ the audit log's moving range ([audit-log.spec.ts](../../web/src/app/features/aud
 30 s, and paused, and a running job's progress not read while hidden and read at once when seen again
 ([system-jobs.spec.ts](../../web/src/app/features/system/system-jobs.spec.ts)); the tab Downloads not read while hidden and at once
 when seen again ([remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts)); the banner
-not read while hidden ([banner-store.spec.ts](../../web/src/app/core/banner-store.spec.ts)).
+not read while hidden ([banner-store.spec.ts](../../web/src/app/core/banner-store.spec.ts)). A window on another build
+([served-build.spec.ts](../../web/src/app/core/served-build.spec.ts), five cases, about 0.1 s): an answer that names another build
+makes the next navigation load its address from the server, with its query and fragment, a refusal's too, and the last answer of a
+rollout decides; an answer of the window's own build, a change of the query alone, a page without a build and the first navigation
+load nothing. `TestR_UI_213_EveryDocumentNamesItsBuild` ([build_test.go](../../internal/webui/build_test.go)): the build is named by
+every file's path and content (a changed translation is another build), a binary without the web build names none, every document
+carries it in its head; `TestRateLimitStage` (`R-UI-213 …`): an answer under `/api/v1/` carries `Quader-Build`, the UI's documents do not.
 
 ### R-UI-214 · A screen speaks its own language, never the server's sentence
 Priority: **P1** · Covers: quader-only
@@ -31553,8 +31577,9 @@ not load again and shows "This screen could not be loaded, its script is missing
 also what stops a loop. Every other failed navigation shows "This screen could not be opened:" with the error's text.
 
 **Rationale:** the reader's act was a click on a link, and the least surprising answer is the page the link names; a full load costs what
-opening the address in a new tab costs. The development agent would revisit it when a screen that is open has to follow a new build too
-(H-2240).
+opening the address in a new tab costs. A window whose scripts the server still holds takes a new build at its next navigation through
+the same handler since 2026-12-03 (R-UI-213, `followServedBuild`); a screen that stays open keeps its build
+([H-2240](#h-2240--an-open-screen-keeps-its-build-until-its-next-navigation)).
 
 ### Q-UI-1360 · Many forms of installing a package: the clients stay the tabs, a select Form stands in a client's tab
 
@@ -35214,13 +35239,13 @@ Stage: R-API-086, the task `describe`'s entry. When every version was read, the 
 NuGet, Debian and Ansible Galaxy by their ids to find none left: one index probe each, about 50 ms for 50,000 versions, a second for a
 million. Live at every start of a worker; what makes it real is an installation with millions of versions.
 
-### H-2240 · An open screen keeps the build its window was loaded from
+### H-2240 · An open screen keeps its build until its next navigation
 
-A window follows a new build only when it opens a screen whose script it has not loaded and the server no longer holds
-([Q-UI-1370](#q-ui-1370--a-link-to-a-screen-whose-script-is-gone-loads-its-address-from-the-server-and-a-failed-navigation-is-said)).
-The screens it has loaded go on running the old build against the new server until the window is loaded again: a request the new server
-answers otherwise shows as that screen's error, and a correction of a screen is not seen. Nothing compares the window's build with the
-server's.
+Stage: `followServedBuild` of [served-build.ts](../../web/src/app/core/served-build.ts) (R-UI-213). Subject: a screen that is open when
+the server takes a new build. It goes on running the old build against the new server until the reader opens another screen: a request
+the new server answers otherwise shows as that screen's error, and a correction of the screen is not seen before. That is the rule (no
+load without a navigation, no load under a person who types). The Bastion's web interface reads below `/ui/data/v1/`, whose answers name
+no build: its window follows a new build only where a script is gone (H-2324). Live after every release for a screen left open.
 
 ### H-2173 · A version with a mark and a signature badge puts its table into blocks at 1,024 px
 

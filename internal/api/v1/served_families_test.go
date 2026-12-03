@@ -51,7 +51,7 @@ func roleChain(t *testing.T, role string, token bool) http.Handler {
 			return httpserver.Principal{ID: "u-a", Name: "a", Kind: httpserver.KindUser, Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "a"}}, nil
 		},
 		Preflight: Preflight(origins),
-		RateLimit: EdgeStage(CORS(origins), limit),
+		RateLimit: EdgeStage(CORS(origins), limit, ""),
 	}.Handler()
 }
 

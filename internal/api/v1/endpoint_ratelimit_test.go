@@ -153,7 +153,7 @@ func TestR_EP_015_ARequestStage7RefusesIsGivenBackToTheEndpointsClass(t *testing
 		}
 		h := httpserver.Chain{
 			Router: router, Resolver: res, Authenticate: user,
-			RateLimit: func(next http.Handler) http.Handler { return ep(EdgeStage(nil, stage)(next)) },
+			RateLimit: func(next http.Handler) http.Handler { return ep(EdgeStage(nil, stage, "")(next)) },
 		}.Handler()
 		return h, func(d time.Duration) { apiClock = apiClock.Add(d) }
 	}

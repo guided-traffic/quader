@@ -168,7 +168,7 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 		t.Fatal(err)
 	}
 	chain := httpserver.Chain{Router: router, Resolver: res}
-	f.h = EdgeStage(CORS([]string{"https://ui.example.com"}), nil)(chain.Handler())
+	f.h = EdgeStage(CORS([]string{"https://ui.example.com"}), nil, "")(chain.Handler())
 	return f
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"sync"
 
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/docserver"
@@ -82,6 +83,18 @@ func (a *App) uiTree() fs.FS {
 		return a.o.UIAssets
 	}
 	return dist.FS()
+}
+
+// embeddedBuild names the build the binary embeds, read once per process: hashing it reads every file of every locale.
+var embeddedBuild = sync.OnceValue(func() string { return webui.BuildOf(dist.FS()) })
+
+// uiBuild names the build of uiTree (webui.BuildOf), which every document and every answer of the management API carry, so that a
+// window of another build loads its next navigation from the server (R-UI-213); empty for a binary without the web build.
+func (a *App) uiBuild() string {
+	if a.o.UIAssets != nil {
+		return webui.BuildOf(a.o.UIAssets)
+	}
+	return embeddedBuild()
 }
 
 // uiShared is the shared asset store of the UI handler: nil on a replica without the area (the role packages builds no

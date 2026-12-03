@@ -378,11 +378,16 @@ func setRateLimitFields(w http.ResponseWriter, c classLimiter, name string, v cl
 	w.Header().Add("RateLimit", `"`+class+`";r=`+strconv.Itoa(v.Remaining)+";t="+strconv.FormatInt(t, 10))
 }
 
+// HeaderBuild names the build of the web interface the replica serves (R-API-017, R-UI-213): the window that runs another build
+// loads its next navigation from the server.
+const HeaderBuild = "Quader-Build"
+
 // EdgeStage composes the stages of the management API that sit at the chain's
 // stage 7: the response headers of R-API-017, CORS (R-API-018) and the rate
 // limits (R-API-016), in this order, so a preflight is answered before it
-// counts against a limit.
-func EdgeStage(cors func(http.Handler) http.Handler, limit func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+// counts against a limit. build is the web interface's build ([HeaderBuild]),
+// empty for a replica that serves none.
+func EdgeStage(cors func(http.Handler) http.Handler, limit func(http.Handler) http.Handler, build string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		h := next
 		if limit != nil {
@@ -391,18 +396,22 @@ func EdgeStage(cors func(http.Handler) http.Handler, limit func(http.Handler) ht
 		if cors != nil {
 			h = cors(h)
 		}
-		return apiHeaders(h)
+		return apiHeaders(h, build)
 	}
 }
 
 // apiHeaders sets the response headers every /api/v1/ answer carries
-// (R-API-017) where the endpoint serves the management API. X-Content-Type-Options
+// (R-API-017) where the endpoint serves the management API, and the build of
+// the web interface where the replica serves one. X-Content-Type-Options
 // and X-Request-Id come from the chain. A handler may replace Cache-Control (the
 // problem catalog is cacheable).
-func apiHeaders(next http.Handler) http.Handler {
+func apiHeaders(next http.Handler, build string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if apiRequest(r) {
 			setAPIHeaders(w.Header())
+			if build != "" {
+				w.Header().Set(HeaderBuild, build)
+			}
 		}
 		next.ServeHTTP(w, r)
 	})

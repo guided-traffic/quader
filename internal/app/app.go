@@ -615,6 +615,8 @@ func (a *App) startClient() error {
 		Assets:     a.uiTree(),
 		// A hashed file of the other release of a rolling upgrade (R-HA-020, Q-HA-120).
 		Shared: a.uiShared(),
+		// The window's build, which it compares with the API's answers (R-UI-213).
+		Build: a.uiBuild(),
 		OnSharedError: func(locale, path string, err error) {
 			uiLog.Warn("a hashed file of another release could not be read from the shared asset store; the request is answered 503",
 				"file", locale+"/"+path, "error", err)

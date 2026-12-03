@@ -10,6 +10,7 @@ import { Injector, inject } from '@angular/core';
 import { Observable, catchError, from, of, switchMap, tap, throwError, timer } from 'rxjs';
 import { IDEMPOTENCY_KEY, NO_AUTO_RETRY } from '../../api/client';
 import { AuthzEpoch } from '../authz-epoch';
+import { ServedBuild } from '../served-build';
 import { SessionStore } from '../session-store';
 import { CallFailures, apiErrorOf, callOf, problemOf, retryAfterSeconds as retryAfterOf } from './failure';
 
@@ -45,7 +46,8 @@ function retryAfterSeconds(err: HttpErrorResponse): number | null {
 /**
  * Innermost: the headers of the conventions. `Quader-Authz-Min-Epoch` from the tab's epoch
  * (R-UI-042), `Idempotency-Key` from the request context (R-API-014), JSON accept; and the
- * `Quader-Authz-Epoch` of a successful answer goes back into the epoch holder. CSRF is not here:
+ * `Quader-Authz-Epoch` of a successful answer goes back into the epoch holder, the build every
+ * answer names (`Quader-Build`, R-UI-213) into `ServedBuild`. CSRF is not here:
  * Angular's XSRF support adds `X-CSRF-Token` to unsafe same-origin requests
  * (`withXsrfConfiguration`, R-AUTH-012).
  */
@@ -58,12 +60,20 @@ export const conventionsInterceptor: HttpInterceptorFn = (req, next) => {
   if (min !== null) headers = headers.set('Quader-Authz-Min-Epoch', String(min));
   const key = req.context.get(IDEMPOTENCY_KEY);
   if (key) headers = headers.set('Idempotency-Key', key);
+  const build = inject(ServedBuild);
   return next(req.clone({ headers })).pipe(
-    tap((event) => {
-      if (event instanceof HttpResponse) {
-        const raw = event.headers.get('Quader-Authz-Epoch');
-        if (raw) epoch.note(Number.parseInt(raw, 10));
-      }
+    tap({
+      next: (event) => {
+        if (event instanceof HttpResponse) {
+          const raw = event.headers.get('Quader-Authz-Epoch');
+          if (raw) epoch.note(Number.parseInt(raw, 10));
+          build.note(event.headers);
+        }
+      },
+      // A refusal names the server's build too (R-UI-213).
+      error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse) build.note(err.headers);
+      },
     }),
   );
 };
