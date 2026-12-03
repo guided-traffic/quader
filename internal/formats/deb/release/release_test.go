@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
@@ -145,5 +146,11 @@ func TestRecordCarriesTheDocumentToTheRows(t *testing.T) {
 	rec.VerifiedBy = ""
 	if rec.Usable() {
 		t.Error("an unverified record of a keyed remote is usable")
+	}
+}
+
+func TestSignatureReasonIsEmptyForOtherErrors(t *testing.T) {
+	if release.SignatureReason(errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "x")) != "" || release.SignatureReason(nil) != "" {
+		t.Error("a release error carries a signature reason")
 	}
 }

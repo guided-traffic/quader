@@ -995,8 +995,9 @@ Priority: **P2** · Covers: PKG-DEB-021
   `remote.mode: mirror`) and cannot be a member of a virtual repository (422 `deb_member_unverified` at the member's pointer),
   because both would hand on content nobody checked: a virtual repository signs it with Quader's key (R-DEB-025). Its document
   carries the warning `deb_upstream_unverified`. Removing the keys of a mirror or of a virtual member answers the same 422.
-- Failures are counted in `quader_deb_upstream_signature_failures_total{repo, reason}` and written as the security audit event
-  `deb.upstream_signature_invalid`, at most once per repository, release directory and hour.
+- Failures are counted in `quader_deb_upstream_signature_failures_total{repo, reason}` wherever a request or a job meets them, and
+  written as the security audit event `deb.upstream_signature_invalid` at most once per repository, release directory and hour for the
+  cluster ([Q-DEB-146](#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster)).
 - The keys are public data, stored in the repository document as given; they rotate when the operator changes them (the
   upstream archive's own key changes are the operator's to follow,
   [H-626](#h-626--a-verified-remote-fails-closed-when-its-upstream-signs-with-a-new-key)).
@@ -1713,7 +1714,7 @@ Priority: **P2** · Covers: quader-only
 | `deb.signing_key.reinstated` | a withheld key reinstated (R-DEB-015) | — |
 | `deb.reinstate` | a withheld file reinstated | — |
 | `repository.narrowed` with `debUpstreamKeysRemoved` | fingerprints removed from `deb.upstreamKeys` (R-DEB-020, R-REPO-061) | yes |
-| `deb.upstream_signature_invalid` (security) | a remote's release failed verification; at most once per repository, directory and hour | — |
+| `deb.upstream_signature_invalid` (security) | a remote's release failed verification; at most once per repository, directory and hour for the cluster | — |
 
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|
@@ -3641,15 +3642,16 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `PrepareFill` tags its error with the label of the failure; the handler counts it and asks the data port for the event, which writes it at most once an hour per repository and directory in this replica (chosen) | `PrepareFill` has no host | The failure is counted where it is seen | A job's failure is logged and not counted; two replicas may each write the event once an hour ([H-738](../../security/deb-remote.md#h-738--a-failed-verification-is-written-once-an-hour-per-replica-and-only-where-a-client-meets-it)) |
+| (a) `PrepareFill` tags its error with the label of the failure; the handler counts it and asks the data port for the event, which writes it at most once an hour per repository and directory in this replica (chosen) | `PrepareFill` has no host | The failure is counted where it is seen | A job's failure is logged and not counted; two replicas may each write the event once an hour |
 | (b) A process-wide counter in the format | Counts everything | Complete | The format keeps no state outside its replica value (R-ARCH-032) |
 | (c) Return the failure to the engine for counting | One place | Complete | The engine knows no Debian reasons |
 
-**Choice:** (a).
+**Choice:** (a). **Revised on 2026-12-03** ([Q-DEB-146](#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster)):
+the jobs count too, and the hour is claimed for the cluster.
 
 **Rationale:** The label is the reason of `openpgp.Reason`; it never carries key material.
 
-**Applied in the spec:** R-DEB-020. Code: [remote.go](../../../internal/formats/deb/remote.go) `SignatureReason`, [remote_audit.go](../../../internal/formatdata/deb/remote_audit.go).
+**Applied in the spec:** R-DEB-020. Code: [release.go](../../../internal/formats/deb/release/release.go) `SignatureReason`, [remote_audit.go](../../../internal/formatdata/deb/remote_audit.go).
 
 ### Q-DEB-87 · The fingerprints of `deb.upstreamKeys` are derived when a document is written and are read-only
 
@@ -4265,6 +4267,30 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) One answer per file, chosen by `architecture=`, the first by default (chosen) | The screen offers the architectures when there are several | What `dpkg -c` shows of the file a person installs | One parameter more |
 
 **Choice:** (b). **Applied in the spec:** R-DEB-039.
+
+### Q-DEB-146 · A failed verification is counted wherever it is met, and its event is claimed once an hour for the cluster
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — selected from the options below; it stands until the
+owner objects. Rule: operators who alert on the metric must see every failure, whoever meets it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The data port counts and claims: the format's `Bind` hands it the replica's counter; the handler and every job that meets the failure (the parse, the re-verification, the shadowing check's fetch, a mirror pass, a virtual repository's build) call it; the event is written when an upsert of `deb_remote_signature_events` claims the hour (chosen) | One place for requests and jobs | A failure only a job meets is counted; n replicas write one event an hour | A table of one row per failing directory; a replica asks the database at most once a minute per directory |
+| (b) Count in the jobs through a function the composition root wires, keep the event per replica | No table | The metric is complete | The event stays n per hour for n replicas |
+| (c) Claim the hour in Valkey | No table | Fast | Losing Valkey or its contents may cost performance only ([ha-and-helm.md](../ha-and-helm.md) R-HA-057); a lost claim writes the event again |
+
+**Choice:** (a), as the signing failures claim theirs (`SigningClaimFailedReport`, R-SIG-057).
+
+**Purge:** a retired repository of the built-in project upstream loses its claims with its cached releases (`upstream_repository_purge`,
+Q-REPO-376): a claim is about the content the upstream served, not configuration and not a person's decision.
+
+**Rationale:** The claim is a statement in the database every replica shares; the minute a replica waits between two claims of one
+directory bounds what a broken upstream costs the database while every client's request meets it.
+
+**Applied in the spec:** R-DEB-020, R-DEB-033. Code: [remote_audit.go](../../../internal/formatdata/deb/remote_audit.go),
+[remote_parse.go](../../../internal/formatdata/deb/remote_parse.go) `document`, [bind.go](../../../internal/formats/deb/bind.go).
+Tests: `TestR_DEB_020_AFailedVerificationAJobMeetsIsCounted` (unit), `TestR_DEB_020_TwoReplicasWriteTheEventOfAFailedVerificationOnce`
+(integration).
 
 ## What this does not cover
 

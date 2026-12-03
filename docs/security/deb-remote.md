@@ -48,6 +48,14 @@ when the operator gives it the upstream's keys.
 | A by-hash file | its SHA-256 or SHA-512 is the digest of its path, under every checksum policy (`DigestAddressed`, ADR-319) | the same |
 | A package file | the digest and size the newest parsed index lists, when one does and the policy is `verify-if-available` or `require`; the package and version its control data declares (read with the bounds of R-DEB-034) are the ones that index row lists, or nothing is stored (`upstream_package_mismatch`, R-DEB-036) | the same; without a listed digest it is stored unverified ([H-625](../spec/formats/debian.md#h-625--pool-files-no-parsed-index-names-are-stored-unverified)) or refused with `require` |
 
+**A failed verification** is counted in `quader_deb_upstream_signature_failures_total{repo, reason}` wherever it is met: by a
+client's request and by a job (the parse, the re-verification after a key change, the shadowing check's fetch, a mirror pass, a virtual
+repository's build). The security event `deb.upstream_signature_invalid` is written at most once an hour per repository and release
+directory for the cluster: a row of `deb_remote_signature_events` is the claim, so n replicas write it once
+([Q-DEB-146](../spec/formats/debian.md#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster),
+H-738 closed on 2026-12-03). Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
+`TestR_DEB_020_TwoReplicasWriteTheEventOfAFailedVerificationOnce`.
+
 **After a package file is stored**, the job `deb-remote-describe` reads its control archive for the package screens
 ([R-DEB-037](../spec/formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)): the reader of an
 upload, with the bounds of R-DEB-034, never the data archive. Its ranged reads of the stored blob are not verified against the digest: the
@@ -131,14 +139,6 @@ the next revalidation replaces it. The unverified `Release` names no file of its
 only), so the damage is a refused `Release` and `Release.gpg`; `InRelease`, which every APT since 1.1 reads, is verified before it is
 stored. Live for a remote with keys whose upstream serves a `Release.gpg` that does not belong to its `Release`; real for archives APT
 reads through `Release` and `Release.gpg` only.
-
-### H-738 · A failed verification is written once an hour per replica and only where a client meets it
-
-`quader_deb_upstream_signature_failures_total` and the event `deb.upstream_signature_invalid` are recorded by the handler that sees the
-error of the fill (Q-DEB-86). A fill made by a job (the parse, the re-verification, the shadowing check's fetch) logs a failure and does
-not count it, and every replica writes the event at most once an hour for a repository and directory, so n replicas may write it n times.
-An upstream that only a job meets goes unreported in the metric until a client asks. Live whenever a remote has keys; real for operators
-who alert on the metric only.
 
 ### H-739 · A pdiff patch is passed through unverified
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
@@ -176,8 +177,8 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 	}
 	_, other := signedBy(t, releaseText(now, "stable"))
 	_, err = prepare(t, other, "dists/stable/InRelease", good)
-	if codeOf(err) != errs.CodeDebUpstreamSignatureInvalid || SignatureReason(err) == "" {
-		t.Errorf("foreign key: %v (reason %q)", err, SignatureReason(err))
+	if codeOf(err) != errs.CodeDebUpstreamSignatureInvalid || release.SignatureReason(err) == "" {
+		t.Errorf("foreign key: %v (reason %q)", err, release.SignatureReason(err))
 	}
 	// Without keys the structure is read and nothing is verified: the foreign signature is stored.
 	if p, err = prepare(t, "", "dists/stable/InRelease", good); err != nil || p.Data.(*releaseFill).signer != "" {
@@ -201,12 +202,6 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 	// An index is no release: PrepareFill reads nothing of it.
 	if p, err := prepare(t, keys, "dists/stable/main/binary-amd64/Packages.gz", []byte("x")); err != nil || p.Data != nil {
 		t.Errorf("index: %v", err)
-	}
-}
-
-func TestSignatureReasonIsEmptyForOtherErrors(t *testing.T) {
-	if SignatureReason(errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "x")) != "" || SignatureReason(nil) != "" {
-		t.Error("a release error carries a signature reason")
 	}
 }
 

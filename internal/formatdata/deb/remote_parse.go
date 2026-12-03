@@ -93,6 +93,7 @@ func (j *RemoteJobs) log() *slog.Logger {
 
 // repoInfo is what a job reads of a remote repository's document.
 type repoInfo struct {
+	ID                          int64
 	Class, Format, Key, Project string
 	// Keys is deb.upstreamKeys, "" for none.
 	Keys string
@@ -127,7 +128,7 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 		} `json:"remote"`
 	}
 	_ = json.Unmarshal(row.Config, &doc) //nolint:errcheck // the service validated the document; a row written around it yields the defaults
-	info := repoInfo{Class: row.Class, Format: row.Format, Key: row.Key, Project: row.Project, NotFoundTTL: 300 * time.Second}
+	info := repoInfo{ID: id, Class: row.Class, Format: row.Format, Key: row.Key, Project: row.Project, NotFoundTTL: 300 * time.Second}
 	if doc.Deb.UpstreamKeys != nil {
 		info.Keys = strings.TrimSpace(*doc.Deb.UpstreamKeys)
 	}
@@ -143,6 +144,23 @@ func (r repoInfo) certs() ([]openpgp.Certificate, error) {
 		return nil, nil
 	}
 	return openpgp.ParseStoredCertificates([]byte(r.Keys), openpgp.Limits{})
+}
+
+// document reads a metadata document of the remote through the engine (up.Document) for a job. A release the fill refused because no
+// key of deb.upstreamKeys verifies it is counted and written as the security event, as a client's request would be (R-DEB-020).
+func (j *RemoteJobs) document(ctx context.Context, up discover.Upstream, info repoInfo, dir, name string) ([]byte, bool, error) {
+	doc, found, err := up.Document(ctx, join(dir, name), "")
+	j.signatureFailed(ctx, info, dir, release.SignatureReason(err))
+	return doc, found, err
+}
+
+// signatureFailed counts a failed verification a job met and writes its security event (R-DEB-020, Q-DEB-146); reason "" is none.
+func (j *RemoteJobs) signatureFailed(ctx context.Context, info repoInfo, dir, reason string) {
+	if reason == "" {
+		return
+	}
+	j.log().Warn("a release of a remote does not verify", "repository", info.Project+"/"+info.Key, "dir", dir, "reason", reason)
+	j.Store.SignatureFailed(ctx, info.ID, info.Project, info.Key, dir, reason)
 }
 
 func join(dir, name string) string {
@@ -255,11 +273,11 @@ func (j *RemoteJobs) usableRelease(ctx context.Context, up discover.Upstream, in
 // them). When the upstream answers 404 or 410 for both InRelease and Release of a dists/ directory the suite is recorded absent
 // (Q-DEB-41). With keys and no InRelease, the pair Release and Release.gpg is verified here (R-DEB-019).
 func (j *RemoteJobs) fetchRelease(ctx context.Context, up discover.Upstream, info repoInfo, repoID int64, dir string) error {
-	_, found, err := up.Document(ctx, join(dir, rows.DocInRelease), "")
+	_, found, err := j.document(ctx, up, info, dir, rows.DocInRelease)
 	if err != nil || found {
 		return err
 	}
-	doc, found, err := up.Document(ctx, join(dir, rows.DocRelease), "")
+	doc, found, err := j.document(ctx, up, info, dir, rows.DocRelease)
 	if err != nil {
 		return err
 	}
@@ -279,13 +297,13 @@ func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info 
 	if err != nil || len(certs) == 0 {
 		return err
 	}
-	sig, found, err := up.Document(ctx, join(dir, "Release.gpg"), "")
+	sig, found, err := j.document(ctx, up, info, dir, "Release.gpg")
 	if err != nil || !found {
 		return err
 	}
 	signer, err := openpgp.VerifyDetached(doc, sig, certs, j.now(), openpgp.Limits{})
 	if err != nil {
-		j.log().Warn("the Release of a remote does not verify", "repository", info.Project+"/"+info.Key, "dir", dir, "reason", openpgp.Reason(err))
+		j.signatureFailed(ctx, info, dir, openpgp.Reason(err))
 		return nil
 	}
 	rel, err := release.Parse(doc)

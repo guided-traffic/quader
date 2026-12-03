@@ -281,10 +281,6 @@ func checkRelease(rp remotePath, doc []byte, keys string) (*releaseFill, error) 
 	}, nil
 }
 
-// signatureReason is the field error that carries the label of a failed verification to the handler, which counts it and writes the
-// security event (the fill has no host to do so with).
-const signatureReasonPointer = "/signature/reason"
-
 // releaseError maps the failure of reading a release to the answer of R-DEB-019: a signature that does not verify against the keys of
 // the remote is deb_upstream_signature_invalid, anything else deb_release_invalid.
 func releaseError(err error, keyed bool) error {
@@ -292,27 +288,13 @@ func releaseError(err error, keyed bool) error {
 	if errors.As(err, &ve) && keyed {
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
 			"The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now ("+ve.Reason+").",
-			errs.WithFields(errs.FieldError{Pointer: signatureReasonPointer, Code: ve.Reason, Detail: ve.Detail}), errs.WithCause(err))
+			errs.WithFields(errs.FieldError{Pointer: release.SignatureReasonPointer, Code: ve.Reason, Detail: ve.Detail}), errs.WithCause(err))
 	}
 	var re *release.Error
 	if errors.As(err, &re) {
 		return invalidRelease(re.Reason+".", nil)
 	}
 	return invalidRelease(err.Error()+".", err)
-}
-
-// SignatureReason reads the label of a failed verification from the error of a fill ("" for another error).
-func SignatureReason(err error) string {
-	e, ok := errs.As(err)
-	if !ok || e.Code != errs.CodeDebUpstreamSignatureInvalid {
-		return ""
-	}
-	for _, f := range e.Fields {
-		if f.Pointer == signatureReasonPointer {
-			return f.Code
-		}
-	}
-	return "bad_signature"
 }
 
 // OnFill runs inside the transaction that upserts the document's cache entry, under the entry's row lock (R-ARCH-008). A release

@@ -35,6 +35,9 @@ func init() {
 	// does not export it, and after a restore the task describe, which a starting worker queues while a file is unread, reads
 	// the files again.
 	tables.Register("deb_contents", tables.Transient, tables.Options{})
+	// When a remote's failed verification last wrote its security event (migration 00185, R-DEB-020, Q-DEB-146) is a recent fact: after
+	// a restore the next failure writes the event again.
+	tables.Register("deb_remote_signature_events", tables.Transient, tables.Options{})
 	// Clients hold a suite's changeSeq for the index state read (R-DEB-014): a restore raises both numbers by 2^32 so that none
 	// repeats with different content (R-ARCH-009, R-BAK-022, R-DEB-032).
 	meta.RegisterRevisionColumn("deb_suites", "change_seq")

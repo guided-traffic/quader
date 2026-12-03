@@ -770,6 +770,12 @@ type DebRemoteRelease struct {
 	StoredAt    pgtype.Timestamptz
 }
 
+type DebRemoteSignatureEvent struct {
+	RepoID    int64
+	Dir       string
+	WrittenAt pgtype.Timestamptz
+}
+
 type DebSigningKey struct {
 	ID          pgtype.UUID
 	RepoID      int64

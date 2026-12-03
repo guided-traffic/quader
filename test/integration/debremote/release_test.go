@@ -4,6 +4,7 @@ package debremote
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -99,6 +100,34 @@ func TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifies
 			}
 		})
 	}
+	// Each refusal by a signature is counted, and its security event is written once for its repository (R-DEB-020, Q-DEB-146).
+	refused := 0
+	for _, c := range cases {
+		if c.code == "deb_upstream_signature_invalid" {
+			refused++
+		}
+	}
+	m := e.r.Metrics(t)
+	if n := seriesSum(m, "quader_deb_upstream_signature_failures_total{"); n != float64(refused) {
+		t.Errorf("counted %v failed verifications, want %d:\n%s", n, refused, grepLines(m, "quader_deb_upstream_signature_failures_total"))
+	}
+	eventually(t, 30*time.Second, "the security events of the refused releases", func() bool {
+		return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'deb.upstream_signature_invalid'`) == int64(refused)
+	})
+}
+
+// seriesSum adds the values of every line of a metrics text that starts with prefix.
+func seriesSum(text, prefix string) float64 {
+	var sum float64
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, prefix) {
+			if i := strings.LastIndexByte(l, ' '); i > 0 {
+				v, _ := strconv.ParseFloat(l[i+1:], 64)
+				sum += v
+			}
+		}
+	}
+	return sum
 }
 
 func TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifiedOne(t *testing.T) {

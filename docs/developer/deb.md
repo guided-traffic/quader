@@ -109,6 +109,7 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
 | `deb_signing_keys` | a repository's keys; `private_key` is sealed and `NULL` once retired |
 | `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes and their entries |
+| `deb_remote_signature_events` | when `deb.upstream_signature_invalid` was last written for a remote's directory: the cluster's claim of the hour (Q-DEB-146); transient |
 
 The purge that a restore without remote caches needs is `PurgeRemoteCaches` ([restore_purge.go](../../internal/formatdata/deb/restore_purge.go), R-BAK-008,
 H-630). `test/integration/postgres/deb_test.go` pins the constraints, the registrations and the item lookup's facts; `deb_reseal_test.go` pins the
@@ -346,7 +347,7 @@ MD5Sum and SHA1 answer 404), a patch below a `*.diff` directory, or content. The
 | The package and version a fetched package file declares name its version row, read while it streams; one its index row of the same digest lists otherwise answers 502 `upstream_package_mismatch` (R-DEB-036) | `InspectFill` ([remote_fill.go](../../internal/formats/deb/remote_fill.go)) → `commitFill` (`fillIdentity`) |
 | The shadowing check in the scope of a virtual repository | `ServesName` ([remote_names.go](../../internal/formats/deb/remote_names.go)) → `RemoteStore.ServesName`, `EnsureParsed`; the bridge is [formathost/name_servers.go](../../internal/formathost/name_servers.go) |
 | A release no key verifies is revalidated with a HEAD that says "moved", so the GET carries no validators | `RevalidationRequest` |
-| The metrics `quader_deb_release_rollbacks_total`, `quader_deb_upstream_signature_failures_total`, `quader_deb_unverified_fills_total` and the event `deb.upstream_signature_invalid` | [bind.go](../../internal/formats/deb/bind.go), [remote_audit.go](../../internal/formatdata/deb/remote_audit.go) |
+| The metrics `quader_deb_release_rollbacks_total`, `quader_deb_upstream_signature_failures_total`, `quader_deb_unverified_fills_total` and the event `deb.upstream_signature_invalid` | [bind.go](../../internal/formats/deb/bind.go) (hands the port its counter), [remote_audit.go](../../internal/formatdata/deb/remote_audit.go) (`SignatureFailed`, which the handler and the jobs call) |
 
 **Rows** ([remote_store.go](../../internal/formatdata/deb/remote_store.go), [deb_remote.sql](../../internal/meta/postgres/queries/deb_remote.sql)):
 `deb_remote_releases` (the stored documents, `verified_by`, `floor_date`, the `absent` record), `deb_remote_files` (the files the current release lists

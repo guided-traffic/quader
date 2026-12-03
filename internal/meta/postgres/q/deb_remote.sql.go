@@ -162,6 +162,27 @@ func (q *Queries) DebPutCachedRow(ctx context.Context, arg DebPutCachedRowParams
 	return result.RowsAffected(), nil
 }
 
+const debRemoteClaimSignatureEvent = `-- name: DebRemoteClaimSignatureEvent :execrows
+INSERT INTO deb_remote_signature_events (repo_id, dir) VALUES ($1::bigint, $2::text)
+ON CONFLICT (repo_id, dir) DO UPDATE SET written_at = now()
+ WHERE deb_remote_signature_events.written_at < now() - interval '1 hour'
+`
+
+type DebRemoteClaimSignatureEventParams struct {
+	RepoID int64
+	Dir    string
+}
+
+// One row when deb.upstream_signature_invalid may be written now for the directory: at most once an hour per repository and directory
+// for the cluster (R-DEB-020, Q-DEB-146). The upsert takes the row's lock, so of two replicas that meet the failure at once one claims it.
+func (q *Queries) DebRemoteClaimSignatureEvent(ctx context.Context, arg DebRemoteClaimSignatureEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRemoteClaimSignatureEvent, arg.RepoID, arg.Dir)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const debRemoteClearVerifiedBy = `-- name: DebRemoteClearVerifiedBy :many
 UPDATE deb_remote_releases SET verified_by = NULL
  WHERE repo_id = $1::bigint AND verified_by = ANY($2::text[])

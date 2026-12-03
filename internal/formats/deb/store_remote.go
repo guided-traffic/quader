@@ -50,9 +50,13 @@ type RemoteStore interface {
 	// EnsureParsed enqueues the release fetch and the parse of every index of a scope that is not settled, through the background
 	// path (R-DEB-023, Q-DEB-41), and reports whether any was enqueued.
 	EnsureParsed(ctx context.Context, q rows.NameScope) (enqueued bool, err error)
-	// RecordSignatureInvalid writes the security audit event of a release that failed the verification, at most once an hour for the
-	// repository and the release directory (R-DEB-020); it reports whether it wrote one.
-	RecordSignatureInvalid(ctx context.Context, repoID int64, project, repoKey, dir, reason string) bool
+	// SignatureFailed counts a release that failed the verification against deb.upstreamKeys in the counter Bind gave the port, and
+	// writes the security audit event at most once an hour for the repository and the release directory across the cluster (R-DEB-020,
+	// Q-DEB-146); it reports whether it wrote one. The request's handler and the remote's jobs call it wherever they meet the failure.
+	SignatureFailed(ctx context.Context, repoID int64, project, repoKey, dir, reason string) bool
+	// BindSignatureCounter gives the port the counter of quader_deb_upstream_signature_failures_total of the replica it is bound to:
+	// the jobs of the remote class have no Host to find the replica by.
+	BindSignatureCounter(count func(repo, reason string))
 	// ClearVerifiedBy clears verified_by of the releases that the fingerprints verified (R-DEB-020, Q-DEB-42) and returns how many.
 	ClearVerifiedBy(ctx context.Context, tx formats.Tx, repoID int64, fingerprints []string) (int, error)
 	// Covering reads the stored release documents whose parsed indexes list the file at a path with its digest (signatures.md

@@ -270,3 +270,10 @@ SELECT p.id, p.repo_id, p.name
                   AND NOT EXISTS (SELECT 1 FROM deb_binaries b WHERE b.item_id = i.id))
  ORDER BY p.id
  LIMIT sqlc.arg(row_limit)::int;
+
+-- name: DebRemoteClaimSignatureEvent :execrows
+-- One row when deb.upstream_signature_invalid may be written now for the directory: at most once an hour per repository and directory
+-- for the cluster (R-DEB-020, Q-DEB-146). The upsert takes the row's lock, so of two replicas that meet the failure at once one claims it.
+INSERT INTO deb_remote_signature_events (repo_id, dir) VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text)
+ON CONFLICT (repo_id, dir) DO UPDATE SET written_at = now()
+ WHERE deb_remote_signature_events.written_at < now() - interval '1 hour';

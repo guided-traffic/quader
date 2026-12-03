@@ -16,6 +16,7 @@ package deb
 import (
 	"context"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -89,8 +90,10 @@ func New(o Options) (*Store, error) {
 // group is what every group of the port shares: the options. A group embeds a pointer to it, so the composition is one value.
 type group struct {
 	o Options
-	// sig remembers when a remote's failed verification last wrote its security event (remote_audit.go).
-	sig signatureEvents
+	// sigCount is the replica's counter of failed verifications of a remote's release, which the format binds (remote_audit.go).
+	sigCount atomic.Pointer[func(repo, reason string)]
+	// sigClaims bounds how often this replica asks for the claim of a failed verification's security event (remote_audit.go).
+	sigClaims signatureClaims
 }
 
 // errNotBuilt is the answer of a method whose work package has not landed.

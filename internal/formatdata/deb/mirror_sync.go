@@ -71,7 +71,7 @@ func (s *Store) MirrorSync(ctx context.Context, up discover.Upstream, sc rows.Mi
 // mirrorRelease reads the release of a suite for a pass and judges it: a note names why it plans nothing.
 func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, info repoInfo, certs []openpgp.Certificate, repoID int64, suite, dir string) (*release.Release, string, error) {
 	now := j.now()
-	body, found, err := up.Document(ctx, join(dir, rows.DocInRelease), "")
+	body, found, err := j.document(ctx, up, info, dir, rows.DocInRelease)
 	if err != nil {
 		return nil, "", err
 	}
@@ -79,10 +79,11 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 	if found {
 		var rerr error
 		if rel, _, rerr = release.Signed(body, certs, now); rerr != nil {
+			j.signatureFailed(ctx, info, dir, openpgp.Reason(rerr))
 			return nil, noteReleaseUnverified, nil //nolint:nilerr // the release is noted and plans nothing (Q-DEB-32)
 		}
 	} else {
-		doc, ok, err := up.Document(ctx, join(dir, rows.DocRelease), "")
+		doc, ok, err := j.document(ctx, up, info, dir, rows.DocRelease)
 		if err != nil {
 			return nil, "", err
 		}

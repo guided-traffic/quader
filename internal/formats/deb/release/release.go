@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
@@ -48,6 +49,25 @@ type Error struct{ Reason string }
 func (e *Error) Error() string { return "release: " + e.Reason }
 
 func refuse(format string, args ...any) error { return &Error{Reason: fmt.Sprintf(format, args...)} }
+
+// SignatureReasonPointer is the pointer of the field error that carries the label of a failed verification (openpgp.Reason) in the
+// error deb_upstream_signature_invalid of a fill: the request's handler and the remote's jobs read it to count the failure and write
+// the security event (R-DEB-020).
+const SignatureReasonPointer = "/signature/reason"
+
+// SignatureReason reads the label of a failed verification from the error of a fill ("" for another error).
+func SignatureReason(err error) string {
+	e, ok := errs.As(err)
+	if !ok || e.Code != errs.CodeDebUpstreamSignatureInvalid {
+		return ""
+	}
+	for _, f := range e.Fields {
+		if f.Pointer == SignatureReasonPointer {
+			return f.Code
+		}
+	}
+	return openpgp.ReasonBadSignature
+}
 
 // Parse reads the text of a Release (the signed text of an InRelease, or a Release file).
 func Parse(text []byte) (*Release, error) {

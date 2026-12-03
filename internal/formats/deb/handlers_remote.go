@@ -132,15 +132,15 @@ func (f *Format) metadata(ctx context.Context, rq *formats.Request, st RemoteSto
 	return docView{sum: doc.Digest, fetchedAt: doc.FetchedAt, cacheStatus: doc.Status.Header}, body, nil
 }
 
-// noteSignature counts a release that failed its verification and writes the security event, at most once an hour per directory.
+// noteSignature counts a release that failed its verification and writes the security event, at most once an hour per directory for
+// the cluster (Q-DEB-146).
 func (f *Format) noteSignature(ctx context.Context, rq *formats.Request, st RemoteStore, dir string, err error) {
-	reason := SignatureReason(err)
+	reason := release.SignatureReason(err)
 	if reason == "" {
 		return
 	}
 	repo := rq.RepoRef()
-	f.replicaOf(rq.Host).met.signatureFailed(repo.Name.String(), reason)
-	st.RecordSignatureInvalid(ctx, repo.ID, repo.Name.Project, repo.Name.Key, dir, reason)
+	st.SignatureFailed(ctx, repo.ID, repo.Name.Project, repo.Name.Key, dir, reason)
 }
 
 func isNotFound(err error) bool {

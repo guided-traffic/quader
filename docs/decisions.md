@@ -11732,10 +11732,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-118 questions on [spec/formats/debian.md](spec/formats/debian.md).
+119 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 118 questions</summary>
+<summary>Q-DEB: 119 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11857,6 +11857,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-143](spec/formats/debian.md#q-deb-143--the-changelog-and-the-copyright-are-wiki-content-the-file-list-and-the-licences-are-not) | The changelog and the copyright are wiki content; the file list and the licences are not | Decided by the development agent | (b) The changelog and the copyright are wiki content, the file list and the licences are artifact facts | — |
 | [Q-DEB-144](spec/formats/debian.md#q-deb-144--files-stored-before-the-reader-are-read-by-the-task-describe) | Files stored before the reader are read by the task describe | Decided by the development agent | (c); the task, once named `remote-describe`, is named `describe` since it walks local repositories too. | — |
 | [Q-DEB-145](spec/formats/debian.md#q-deb-145--the-contents-are-those-of-one-package-file-chosen-by-its-architecture) | The contents are those of one package file, chosen by its architecture | Decided by the development agent | (b) One answer per file, chosen by `architecture=`, the first by default | — |
+| [Q-DEB-146](spec/formats/debian.md#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster) | A failed verification is counted wherever it is met, and its event is claimed once an hour for the cluster | Decided by the development agent under the owner's rule of 2026-12-02 | (a), as the signing failures claim theirs (`SigningClaimFailedReport`, R-SIG-057). | — |
 
 </details>
 

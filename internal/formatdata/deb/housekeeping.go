@@ -75,6 +75,7 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 		dir, doc := d[0], d[1]
 		body, found, err := storedDocument(ctx, up, join(dir, doc))
 		if err != nil {
+			j.signatureFailed(ctx, info, dir, release.SignatureReason(err))
 			return err
 		}
 		if !found {
@@ -91,9 +92,13 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 		if err == nil {
 			err = rel.CheckSuite(strings.TrimPrefix(dir, "dists/"), now)
 		}
+		if reason := openpgp.Reason(err); reason != "" {
+			j.signatureFailed(ctx, info, dir, reason)
+			continue
+		}
 		if err != nil {
-			j.log().Info("a stored release is not verified by the keys of the remote", "repository", info.Project+"/"+info.Key, "dir", dir,
-				"reason", openpgp.Reason(err))
+			j.log().Info("a stored release is not the release of its suite or has expired", "repository", info.Project+"/"+info.Key, "dir", dir,
+				"error", err)
 			continue
 		}
 		if _, err := j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocInRelease, sha256.Sum256(body), signer, true)); err != nil {

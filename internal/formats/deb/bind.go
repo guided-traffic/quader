@@ -67,7 +67,8 @@ func (m *metrics) unverifiedFill(repo string) {
 
 // Bind binds the format to the Host a replica built and to the metrics registry of the replica. It registers the metric families on m
 // and must be called once per Host, before the replica serves. The data port of the Host is remembered for the parts of a fill that
-// have no Host (the revalidation of a release, which asks whether the stored one is verified).
+// have no Host (the revalidation of a release, which asks whether the stored one is verified), and it is given the replica's counter of
+// failed verifications, which the jobs of the remote class count in (R-DEB-020).
 func (f *Format) Bind(h formats.Host, _ *config.Config, m *observability.Metrics) {
 	r := &replica{indexReads: make(chan struct{}, maxIndexReads)}
 	if m != nil {
@@ -77,6 +78,9 @@ func (f *Format) Bind(h formats.Host, _ *config.Config, m *observability.Metrics
 	if d := h.FormatData(ID); d != nil {
 		f.ports.Store(d, r)
 		f.port.Store(&portBox{d})
+		if st, ok := d.(RemoteStore); ok && r.met != nil {
+			st.BindSignatureCounter(r.met.signatureFailed)
+		}
 	}
 }
 
