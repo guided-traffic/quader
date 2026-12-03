@@ -78,9 +78,14 @@ func (e *engine) ask(q *rq, kind mainclient.Kind, validator string, bl *baseline
 		hold.release()
 		return nil, sent, nil, err
 	}
+	charge := func() {}
+	if q.asGet {
+		charge = e.countHeadRead(q, resp)
+	}
 	return resp, sent, func() {
 		hold.release()
 		_ = resp.Body.Close() // the body of a fill that took the response over is replaced by an empty one
+		charge()
 	}, nil
 }
 

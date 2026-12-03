@@ -198,6 +198,45 @@ func TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes(t *testing
 	}
 }
 
+// TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes: a HEAD after the metadata period revalidates its kept
+// document with a conditional GET; answered 200 for a changed document of 1 KiB, it charges the 1 KiB it reads to the caller's
+// uncached bytes (Q-BAS-549). With 2 KiB an hour spent by the cold HEAD and that revalidation, the next revalidation is sent as a
+// conditional HEAD, which reads no body, its 200 is passed on, and the figure counts the refusal once. Documents of 1 KiB.
+func TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes(t *testing.T) {
+	const path = "/api/npm/web/npm-all/p"
+	s, use := budgetSite(t, iface.Figures{UncachedBytesPerHour: limitOf(2048)}, iface.ModeEnforce)
+	change := func(c string) string {
+		body := strings.Repeat(c, 1024)
+		s.site.mu.Lock()
+		s.site.docs[path] = body
+		s.site.mu.Unlock()
+		s.site.bump()
+		s.clock.advance(s.cfg.Bastion.Cache.MetadataRevalidateAfter + time.Second)
+		return body
+	}
+	s.site.docs[path] = strings.Repeat("a", 1024)
+	costOf(t, s.harness, "a cold HEAD", 2, func() { headOK(t, s.harness, path, `"d0"`, s.site.docs[path]) })
+	_ = anonymousRow(t, use)
+
+	body := change("b")
+	reqs := costOf(t, s.harness, "a HEAD of the changed document", 1, func() { headOK(t, s.harness, path, `"d1"`, body) })
+	if reqs[0].Method != http.MethodGet || reqs[0].Kind != mainclient.KindConditional {
+		t.Fatalf("the revalidation %+v, want a conditional GET", reqs[0])
+	}
+	if row := anonymousRow(t, use); row.UncachedBytes != 1024 || len(row.Limited) != 0 {
+		t.Fatalf("the usage of the revalidation %+v, want the 1024 bytes it read", row)
+	}
+
+	body = change("c")
+	reqs = costOf(t, s.harness, "a HEAD past the figure", 1, func() { headOK(t, s.harness, path, `"d2"`, body) })
+	if reqs[0].Method != http.MethodHead || reqs[0].Kind != mainclient.KindConditional {
+		t.Fatalf("the revalidation past the figure %+v, want a conditional HEAD", reqs[0])
+	}
+	if row := anonymousRow(t, use); row.UncachedBytes != 0 || row.Limited[budget.FigureUncachedBytesPerHour] != 1 {
+		t.Fatalf("the usage of the revalidation past the figure %+v, want no bytes and one refusal", row)
+	}
+}
+
 // TestR_BAS_059_OnlyTheGetOfAHeadSaysItIsForAHead: the GET a HEAD's fill sends and the conditional GET that revalidates a document
 // for a HEAD carry the statement that they answer a HEAD, so that the main installation counts no download for them (Q-BAS-479);
 // the HEAD itself, a caller's GET and the conditional GET a caller's GET sends carry none. Documents of a few bytes.

@@ -45,15 +45,21 @@ func (e *engine) fillForHead(q *rq, resp *mainclient.Response, limit int64) bool
 		return false
 	}
 	defer done()
-	read := &headBodyCount{r: got.Body}
-	got.Body = readCloser{Reader: read, Closer: got.Body}
 	e.process(q, got, sent, nil)
-	// The caller caused the transfer and pays for it as if it had received the bytes (R-BAS-096, Q-BAS-549). A caller the answer
-	// named has its charge by now (Q-BAS-471).
-	if q.charge != nil {
-		q.charge.Served(q.ctx(), false, read.n)
-	}
 	return true
+}
+
+// countHeadRead counts the body of an answer to a GET sent for a HEAD (rq.asGet: the fill and the conditional GET) and returns
+// the function that charges what was read to the caller's uncached bytes: the caller caused the transfer and pays for it as if
+// it had received the bytes (R-BAS-096, Q-BAS-549). A caller the answer named has its charge by then (Q-BAS-471).
+func (e *engine) countHeadRead(q *rq, resp *mainclient.Response) func() {
+	read := &headBodyCount{r: resp.Body}
+	resp.Body = readCloser{Reader: read, Closer: resp.Body}
+	return func() {
+		if q.charge != nil {
+			q.charge.Served(q.ctx(), false, read.n)
+		}
+	}
 }
 
 // headBodyCount counts the bytes read through it.
@@ -86,18 +92,33 @@ func (e *engine) admitFill(q *rq) bool {
 		q.pendingUpstream++
 		return true
 	}
-	if q.charge.Uncached(q.ctx()) != nil {
+	if !e.admitHeadRead(q) {
 		return false
 	}
 	return q.charge.Upstream(q.ctx()) == nil
 }
 
+// admitHeadRead admits a GET sent for a HEAD by the caller's uncached bytes of the hour, as a download it leads would be
+// (Q-BAS-549). A refusal is decided once per request: the figure counts it once, and a later GET of the same HEAD is refused
+// without asking again.
+func (e *engine) admitHeadRead(q *rq) bool {
+	if q.headReadRefused {
+		return false
+	}
+	if q.charge == nil || q.charge.Uncached(q.ctx()) == nil {
+		return true
+	}
+	q.headReadRefused = true
+	return false
+}
+
 // headAsGet reports whether the conditional request of a HEAD is sent as a GET (Q-BAS-476): the caller's copy of a document,
-// or an entry of a document within the memory bound of a document. A 304 renews what is kept, a 200 replaces it, as for a
-// GET. The conditional request of an artifact, and of a document spooled above the memory bound, stays a HEAD.
+// or an entry of a document within the memory bound of a document, while the caller's uncached bytes of the hour admit it
+// (Q-BAS-549). A 304 renews what is kept, a 200 replaces it, as for a GET. The conditional request of an artifact, of a document
+// spooled above the memory bound, and of a caller past the figure stays a HEAD, which reads no body.
 func (e *engine) headAsGet(q *rq, ent *cache.Entry, priv *privDoc) bool {
 	if q.r.Method != http.MethodHead {
 		return false
 	}
-	return priv != nil || (ent != nil && ent.Kind == cache.EntryDocument && ent.Size <= e.docMemory)
+	return (priv != nil || (ent != nil && ent.Kind == cache.EntryDocument && ent.Size <= e.docMemory)) && e.admitHeadRead(q)
 }

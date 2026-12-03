@@ -99,6 +99,8 @@ type rq struct {
 	charge          *budget.Charge
 	pendingUpstream int
 	budgetRefused   bool
+	// headReadRefused marks a GET for a HEAD the caller's uncached bytes refused (Q-BAS-549): the request asks no second time.
+	headReadRefused bool
 }
 
 // countingWriter counts the body bytes served by their source (quader_bastion_bytes_served_total) and charges them to the

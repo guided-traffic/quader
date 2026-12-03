@@ -5775,8 +5775,9 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
   ([Q-BAS-330](#q-bas-330--a-hit-is-paced-by-the-callers-cached-bytes-per-second-never-below-64-kib-a-second)) and counted as a parallel
   transfer. The paced transfers of a replica hold at most half of its `max_in_flight`; one beyond waits as a lease does and is then refused
   ([Q-BAS-551](#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)). A `shared` or `private` document, a page of the web interface and documentation are counted only, as R-LIM-007 says of a
-  document. The `GET` a cold `HEAD` sends for a document is admitted by the caller's `uncachedBytesPerHour` and its body charged to the
-  caller's uncached bytes, though the caller receives none of it
+  document. The `GET` a `HEAD` sends for a document (the fill of a cold `HEAD`, the conditional `GET` that revalidates a kept one) is
+  admitted by the caller's `uncachedBytesPerHour` and its body charged to the caller's uncached bytes, though the caller receives none of
+  it
   ([Q-BAS-549](#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes)).
 - **Subjects** ([Q-BAS-328](#q-bas-328--the-subject-a-bastion-charges-is-the-one-the-main-installation-names)):
 
@@ -5878,7 +5879,8 @@ Acceptance criteria:
   `TestR_BAS_096_TheBudgetsFiguresAreTheInterfaces`; unit (`internal/bastion/engine`, 0.05 s, an artifact of 64 bytes):
   `TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServedADocument` and
   `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; since Q-BAS-549
-  `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` (0.01 s, documents of 1 KiB); integration `bastionshared`
+  `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` and
+  `TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes` (0.01 s each, documents of 1 KiB); integration `bastionshared`
   `TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets` (0.2 s, counters; since Q-BAS-550 also a lease across the hour's turn); integration `bastion`
   `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation` (about 4 s with its world, one
   npm document): an anonymous caller over two requests an hour refused in npm's shape while another address is served, its usage at the
@@ -17353,9 +17355,13 @@ caller that `HEAD`s many distinct large documents moved bytes no byte figure bou
 | (b) A lower memory bound for the `GET` of a `HEAD` | Larger documents stay a forwarded `HEAD` | Smaller reads | An npm document of thousands of versions is normal at enterprise scale and would cost a forward per `HEAD` again |
 | (c) Leave it | | Nothing to build | The read stays outside every byte figure |
 
-**Choice:** (a). No day figure, lease or pace: the caller receives no download. **Applied in the spec:** R-BAS-096, Q-BAS-478; H-2374
-closed; code: `admitFill` and `fillForHead` in [headfill.go](../../internal/bastion/engine/headfill.go), `Charge.Uncached` in
-[budget.go](../../internal/bastion/budget/budget.go).
+**Choice:** (a). No day figure, lease or pace: the caller receives no download. The same holds for the conditional `GET` that
+revalidates a kept document for a `HEAD`: a `200` reads the whole document, so it is admitted by the same figure and its body charged;
+past the figure the revalidation is sent as a conditional `HEAD`, which reads no body. A request decides the figure once, so a refused
+revalidation whose `HEAD` is answered `200` sends no fill and is counted as one refusal. **Applied in the spec:** R-BAS-096, Q-BAS-478;
+H-2374 closed; code: `admitFill`, `admitHeadRead`, `headAsGet`, `fillForHead` and `countHeadRead` in
+[headfill.go](../../internal/bastion/engine/headfill.go), `ask` in [forward.go](../../internal/bastion/engine/forward.go),
+`Charge.Uncached` in [budget.go](../../internal/bastion/budget/budget.go).
 
 ### Q-BAS-550 · A Bastion's lease counts against the counters of the current and the previous hour
 
