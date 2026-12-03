@@ -132,7 +132,7 @@ type Service struct {
 	// scope answers whether a repository takes part in the scanning, and apply records a detection in one transaction; New sets them to
 	// the evaluation's, a unit test to stand-ins.
 	scope func(ctx context.Context, ref ImageRef) (bool, error)
-	apply func(ctx context.Context, ref ImageRef, det Detection, packages int, digest string, scoped bool) error
+	apply func(ctx context.Context, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error
 }
 
 // New returns the service.
@@ -454,7 +454,7 @@ func (s *Service) detect(ctx context.Context, d store.ImageDue, digest string) e
 	if !scoped {
 		// Off for this repository: the row says the current database, so the job does not come back; R-VULN-001 shows not_covered and a
 		// change of the setting re-arms the row.
-		return s.apply(ctx, ref, Detection{}, 0, digest, false)
+		return s.apply(ctx, ref, Detection{}, store.StoredAnalysis{}, digest, false)
 	}
 	a, found, err := s.o.Images.SBOM(ctx, ref.Digest)
 	if err != nil {
@@ -472,7 +472,7 @@ func (s *Service) detect(ctx context.Context, d store.ImageDue, digest string) e
 		switch {
 		case err == nil:
 			s.log.DebugContext(ctx, "the scanner detected an image", "call", call, "advisories", len(det.Advisories))
-			return s.apply(ctx, ref, det, a.Packages, digest, true)
+			return s.apply(ctx, ref, det, a, digest, true)
 		case !errors.As(err, &se):
 			return err
 		case se.Code == CodeDatabaseLoading:
@@ -549,7 +549,7 @@ func (s *Service) analyse(ctx context.Context, ref ImageRef, repo qname.Repo) (s
 			Detail: fmt.Sprintf("the analysis is %d bytes compressed, more than the %d a stored analysis may hold", len(gz), MaxStoredAnalysisBytes),
 		}
 	}
-	stored := store.StoredAnalysis{SBOM: gz, Analyser: a.AnalyserVersion, Packages: packages}
+	stored := store.StoredAnalysis{SBOM: gz, Analyser: a.AnalyserVersion, Packages: packages, JavaArchives: a.JavaArchives}
 	if err := s.o.Images.PutSBOM(ctx, ref.Digest, stored); err != nil {
 		return store.StoredAnalysis{}, err
 	}
@@ -557,8 +557,8 @@ func (s *Service) analyse(ctx context.Context, ref ImageRef, repo qname.Repo) (s
 	return stored, nil
 }
 
-// recordDetection applies a detection in one transaction: the advisories, the findings and the scan row.
-func (s *Service) recordDetection(ctx context.Context, ref ImageRef, det Detection, packages int, digest string, scoped bool) error {
+// recordDetection applies a detection in one transaction: the advisories, the findings and the scan row with the facts of the analysis.
+func (s *Service) recordDetection(ctx context.Context, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		images, err := store.ImageTxOf(tx)
 		if err != nil {
@@ -570,8 +570,8 @@ func (s *Service) recordDetection(ctx context.Context, ref ImageRef, det Detecti
 			}
 		}
 		return images.Scanned(ctx, store.ImageApplied{
-			RepoID: ref.RepoID, Name: ref.Name, Digest: ref.Digest, DBDigest: digest, OSFamily: det.OSFamily, OSName: det.OSName, EOSL: det.EOSL, Packages: packages,
-			ToolVersion: det.Analyser,
+			RepoID: ref.RepoID, Name: ref.Name, Digest: ref.Digest, DBDigest: digest, OSFamily: det.OSFamily, OSName: det.OSName, EOSL: det.EOSL,
+			Packages: a.Packages, JavaArchives: a.JavaArchives, ToolVersion: det.Analyser,
 		})
 	})
 }

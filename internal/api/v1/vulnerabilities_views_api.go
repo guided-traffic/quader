@@ -454,6 +454,9 @@ func toImageState(m report.ImageState) gen.VulnerabilityImageState {
 	if m.EOSL {
 		out.Eosl = &m.EOSL
 	}
+	if m.JavaArchives {
+		out.JavaArchives = &m.JavaArchives
+	}
 	if m.Packages > 0 {
 		out.Packages = &m.Packages
 	}

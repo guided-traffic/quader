@@ -88,7 +88,7 @@ UPDATE vuln_image_scan
        db_built_at = (SELECT v.watermark FROM vuln_source_state v
                        WHERE v.source = 'trivy' AND v.ecosystem = 'OCI' AND v.etag = sqlc.arg(db_digest)::text),
        os_family = NULLIF(sqlc.arg(os_family)::text, ''), os_name = NULLIF(sqlc.arg(os_name)::text, ''), os_eosl = sqlc.arg(os_eosl)::boolean,
-       packages = sqlc.arg(packages)::int
+       packages = sqlc.arg(packages)::int, java_archives = sqlc.arg(java_archives)::boolean
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest);
 
 -- name: VulnImageFailed :exec
@@ -176,14 +176,15 @@ SELECT f.id::text AS id
 
 -- name: VulnImageSBOMGet :many
 -- The analysis of a manifest digest (R-VULN-043, Q-VULN-199): one per digest, the gzip as the scanner answered it, the analyser version
--- that made it and the image's packages.
-SELECT sbom, analyser::text AS analyser, packages::int AS packages FROM vuln_image_sbom WHERE digest = sqlc.arg(digest);
+-- that made it, the image's packages and whether its layers hold Java archives the analysis skipped (Q-VULN-303).
+SELECT sbom, analyser::text AS analyser, packages::int AS packages, java_archives FROM vuln_image_sbom WHERE digest = sqlc.arg(digest);
 
 -- name: VulnImageSBOMPut :exec
 -- A new analysis of the digest replaces the one before it, whatever version made that one (Q-VULN-199).
-INSERT INTO vuln_image_sbom (digest, analyser, sbom, packages)
-VALUES (sqlc.arg(digest), sqlc.arg(analyser)::text, sqlc.arg(sbom), sqlc.arg(packages)::int)
-ON CONFLICT (digest) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages, created_at = now();
+INSERT INTO vuln_image_sbom (digest, analyser, sbom, packages, java_archives)
+VALUES (sqlc.arg(digest), sqlc.arg(analyser)::text, sqlc.arg(sbom), sqlc.arg(packages)::int, sqlc.arg(java_archives)::boolean)
+ON CONFLICT (digest) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages,
+                                   java_archives = EXCLUDED.java_archives, created_at = now();
 
 -- name: VulnImageSBOMDelete :exec
 -- A detection the analyser refused points at the analysis (Q-VULN-202): it goes, and the next attempt analyses the image again.
@@ -323,7 +324,8 @@ SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::tex
        COALESCE((extract(epoch FROM s.created_at) * 1000000)::bigint, 0)::bigint AS created_us,
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
-       COALESCE(s.packages, 0)::int AS packages, (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
+       COALESCE(s.packages, 0)::int AS packages, COALESCE(s.java_archives, false)::boolean AS java_archives,
+       (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'

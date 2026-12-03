@@ -154,7 +154,7 @@ func wantScanError(t *testing.T, err error, code string) {
 func TestR_VULN_036_ALayoutHoldsTheVerifiedBlobsOfAnImage(t *testing.T) {
 	m := imageWith(tarOf(t, map[string]string{"etc/os-release": "alpine"}, true))
 	dir := t.TempDir()
-	if err := BuildLayout(context.Background(), m, ImageRef{}, dir, lims(), nil); err != nil {
+	if _, err := BuildLayout(context.Background(), m, ImageRef{}, dir, lims(), nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"index.json", "oci-layout"} {
@@ -171,31 +171,31 @@ func TestR_VULN_036_ALayoutHoldsTheVerifiedBlobsOfAnImage(t *testing.T) {
 func TestR_VULN_036_TheBoundsOfAnUntrustedImageHold(t *testing.T) {
 	ctx := context.Background()
 	t.Run("path traversal", func(t *testing.T) {
-		err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"../../etc/shadow": "x"}, false)), ImageRef{}, t.TempDir(), lims(), nil)
+		_, err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"../../etc/shadow": "x"}, false)), ImageRef{}, t.TempDir(), lims(), nil)
 		wantScanError(t, err, CodePathTraversal)
 	})
 	t.Run("decompression bomb", func(t *testing.T) {
 		big := strings.Repeat("0", 3<<20)
 		l := lims()
-		err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": big}, true)), ImageRef{}, t.TempDir(), l, nil)
+		_, err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": big}, true)), ImageRef{}, t.TempDir(), l, nil)
 		wantScanError(t, err, CodeDecompressedSize)
 	})
 	t.Run("too many layers", func(t *testing.T) {
 		l := lims()
 		l.MaxLayers = 1
-		err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": "1"}, false), tarOf(t, map[string]string{"b": "2"}, false)), ImageRef{}, t.TempDir(), l, nil)
+		_, err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": "1"}, false), tarOf(t, map[string]string{"b": "2"}, false)), ImageRef{}, t.TempDir(), l, nil)
 		wantScanError(t, err, CodeTooManyLayers)
 	})
 	t.Run("compressed size", func(t *testing.T) {
 		l := lims()
 		l.MaxImageBytes = 10
-		err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": "1"}, false)), ImageRef{}, t.TempDir(), l, nil)
+		_, err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": "1"}, false)), ImageRef{}, t.TempDir(), l, nil)
 		wantScanError(t, err, CodeImageTooLarge)
 	})
 	t.Run("entries", func(t *testing.T) {
 		l := lims()
 		l.MaxEntries = 1
-		err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": "1", "b": "2"}, false)), ImageRef{}, t.TempDir(), l, nil)
+		_, err := BuildLayout(ctx, imageWith(tarOf(t, map[string]string{"a": "1", "b": "2"}, false)), ImageRef{}, t.TempDir(), l, nil)
 		wantScanError(t, err, CodeTooManyEntries)
 	})
 	t.Run("a blob that is not what the manifest names", func(t *testing.T) {
@@ -205,7 +205,7 @@ func TestR_VULN_036_TheBoundsOfAnUntrustedImageHold(t *testing.T) {
 				m.blobs[d][0] ^= 0xff
 			}
 		}
-		err := BuildLayout(ctx, m, ImageRef{}, t.TempDir(), lims(), nil)
+		_, err := BuildLayout(ctx, m, ImageRef{}, t.TempDir(), lims(), nil)
 		wantScanError(t, err, CodeDigestMismatch)
 	})
 	t.Run("a layer that has not arrived is retried, not terminal", func(t *testing.T) {
@@ -215,7 +215,7 @@ func TestR_VULN_036_TheBoundsOfAnUntrustedImageHold(t *testing.T) {
 				delete(m.blobs, d)
 			}
 		}
-		err := BuildLayout(ctx, m, ImageRef{}, t.TempDir(), lims(), nil)
+		_, err := BuildLayout(ctx, m, ImageRef{}, t.TempDir(), lims(), nil)
 		var se *ScanError
 		if !errors.As(err, &se) || se.Code != CodeLayerMissing || se.Terminal {
 			t.Fatalf("%v", err)
@@ -226,14 +226,50 @@ func TestR_VULN_036_TheBoundsOfAnUntrustedImageHold(t *testing.T) {
 		tw := tar.NewWriter(&buf)
 		_ = tw.WriteHeader(&tar.Header{Name: "usr/lib/link", Typeflag: tar.TypeSymlink, Linkname: "../../lib/x"})
 		_ = tw.Close()
-		if err := BuildLayout(ctx, imageWith(buf.Bytes()), ImageRef{}, t.TempDir(), lims(), nil); err != nil {
+		if _, err := BuildLayout(ctx, imageWith(buf.Bytes()), ImageRef{}, t.TempDir(), lims(), nil); err != nil {
 			t.Fatalf("symlink refused: %v", err)
 		}
 		var h bytes.Buffer
 		tw = tar.NewWriter(&h)
 		_ = tw.WriteHeader(&tar.Header{Name: "bad", Typeflag: tar.TypeLink, Linkname: "../../etc/shadow"})
 		_ = tw.Close()
-		wantScanError(t, BuildLayout(ctx, imageWith(h.Bytes()), ImageRef{}, t.TempDir(), lims(), nil), CodePathTraversal)
+		_, err := BuildLayout(ctx, imageWith(h.Bytes()), ImageRef{}, t.TempDir(), lims(), nil)
+		wantScanError(t, err, CodePathTraversal)
+	})
+}
+
+// TestR_VULN_043_AnImageWithAJavaArchiveSaysItsArchivesWereNotAnalysed: the walk of the layers that checks their limits sees a Java archive
+// the analysis skips, so the analysis states it and no absence of findings reads as clean for it (Q-VULN-303, H-810). A whiteout of an
+// archive and a directory named like one are none.
+func TestR_VULN_043_AnImageWithAJavaArchiveSaysItsArchivesWereNotAnalysed(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		entries map[string]string
+		want    bool
+	}{
+		{"a jar in a layer", map[string]string{"etc/os-release": "alpine", "opt/app/lib/x.jar": "PK"}, true},
+		{"no archive", map[string]string{"etc/os-release": "alpine", "opt/app/x.jarfile": "a"}, false},
+		{"a whiteout of an archive", map[string]string{"opt/app/.wh.x.war": ""}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := BuildLayout(context.Background(), imageWith(tarOf(t, tc.entries, true)), ImageRef{}, t.TempDir(), lims(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.JavaArchives != tc.want {
+				t.Errorf("JavaArchives = %v, want %v", got.JavaArchives, tc.want)
+			}
+		})
+	}
+	t.Run("a directory named like an archive", func(t *testing.T) {
+		var buf bytes.Buffer
+		tw := tar.NewWriter(&buf)
+		_ = tw.WriteHeader(&tar.Header{Name: "opt/app.ear/", Typeflag: tar.TypeDir, Mode: 0o755})
+		_ = tw.Close()
+		got, err := BuildLayout(context.Background(), imageWith(buf.Bytes()), ImageRef{}, t.TempDir(), lims(), nil)
+		if err != nil || got.JavaArchives {
+			t.Fatalf("JavaArchives = %v, %v", got.JavaArchives, err)
+		}
 	})
 }
 

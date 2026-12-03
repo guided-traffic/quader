@@ -13080,10 +13080,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-254 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+255 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 254 questions</summary>
+<summary>Q-REPO: 255 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14767,10 +14767,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-214 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+215 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 214 questions</summary>
+<summary>Q-VULN: 215 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14988,6 +14988,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-300](spec/vulnerability-scanning.md#q-vuln-300--the-status-badges-picture-is-the-owners-design-b-drawn-from-the-products-own-drawings) | The status badge's picture is the owner's design B, drawn from the product's own drawings | Decided by the owner on 2026-12-01 after he saw the sheets of four designs ("Die Wappen passen jetzt. kann so in die Umsetzung.") | (a) The outlines generated from the workspace's fonts into a committed table, placed in Go with the drawing script's own arithmetic; the words and symbols one table that the web's tests hold to the web | — |
 | [Q-VULN-301](spec/vulnerability-scanning.md#q-vuln-301--a-claimed-name-is-withheld-only-from-the-audits-that-reach-the-claiming-repository) | A claimed name is withheld only from the audits that reach the claiming repository | Decided by the owner on 2026-12-02 | (a) A name is internal for an audit only when a local repository the audited repository reaches claims it | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | [Q-VULN-302](spec/vulnerability-scanning.md#q-vuln-302--the-version-report-of-a-caller-without-a-credential-is-kept-ten-seconds-per-version-and-holders) | The version report of a caller without a credential is kept ten seconds per version and holders | Decided by the development agent under the owner's rule of 2026-12-02 | (a), by availability: the cache costs nothing per caller. | — |
+| [Q-VULN-303](spec/vulnerability-scanning.md#q-vuln-303--an-image-that-holds-java-archives-says-that-they-were-not-analysed) | An image that holds Java archives says that they were not analysed | Decided by the development agent under the owner's rule that a client gets no wrong answer | (a) The check of the layers notes a regular file whose name ends in one of the four, the scanner states it with the analysis, the worker keeps it with the analysis and the scan row, the version report and its tab say it | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

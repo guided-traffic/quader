@@ -73358,16 +73358,35 @@
     </unit>
     <unit id="pkg.vuln.none-repositories">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:52,54</note>
+        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:53,55</note>
       </notes>
       <segment>
         <source>No repository you can read holds this version.</source>
         <target>Kein Repository, das Sie lesen dürfen, enthält diese Version.</target>
       </segment>
     </unit>
+    <unit id="pkg.vuln.java-archives">
+      <notes>
+        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:77,78</note>
+      </notes>
+      <segment>
+        <source>Java archives not analysed.</source>
+        <target>Java-Archive nicht analysiert.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.vuln.java-archives-reason">
+      <notes>
+        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:79,82</note>
+      </notes>
+      <segment>
+        <source>The image holds Java archives (.jar, .war, .ear, .par), which the scan does not read: vulnerabilities of the Java libraries
+                  in them are not reported.</source>
+        <target>Das Image enthält Java-Archive (.jar, .war, .ear, .par), die der Scan nicht liest: Schwachstellen der Java-Bibliotheken darin werden nicht gemeldet.</target>
+      </segment>
+    </unit>
     <unit id="pkg.vuln.blocked">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:76,77</note>
+        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:89,90</note>
       </notes>
       <segment>
         <source>Blocked.</source>
@@ -73376,7 +73395,7 @@
     </unit>
     <unit id="pkg.vuln.blocked-reason">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:77,78</note>
+        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:90,91</note>
       </notes>
       <segment>
         <source>Downloads of this version are refused. Reason:</source>
@@ -73385,7 +73404,7 @@
     </unit>
     <unit id="pkg.vuln.unavailable">
       <notes>
-        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:106,110</note>
+        <note category="location">src/app/views/vulnerabilities/package-vulnerabilities.ts:119,123</note>
       </notes>
       <segment>
         <source>The vulnerability report of this version is not available.</source>

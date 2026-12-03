@@ -79,6 +79,9 @@ type ImageState struct {
 	// EOSL says that the distribution no longer provides security updates, so that an absence of findings says little.
 	EOSL     bool
 	Packages int
+	// JavaArchives says that the layers hold Java archives the analysis did not read (Q-VULN-303, H-810): the findings say nothing about
+	// the Java libraries inside them.
+	JavaArchives bool
 	// CreatedAt is when the manifest was queued, StartedAt when a call of the scanner for it started (Q-VULN-276); Kind what a tag's own
 	// manifest is when it stands alone (store.ImageKind*).
 	CreatedAt, StartedAt *time.Time
@@ -119,7 +122,7 @@ func imagesOf(all []store.ImageManifest, repoID int64) []ImageState {
 func imageStateOf(m store.ImageManifest, state string) ImageState {
 	return ImageState{
 		Digest: m.Digest, Platform: m.Platform, State: state, ErrorCode: m.ErrorCode, ScannedAt: m.ScannedAt, OSFamily: m.OSFamily, OSName: m.OSName,
-		EOSL: m.EOSL, Packages: m.Packages, Detected: m.Detected, Judged: m.Judged, CreatedAt: m.CreatedAt, StartedAt: m.StartedAt, Kind: m.Kind,
+		EOSL: m.EOSL, Packages: m.Packages, JavaArchives: m.JavaArchives, Detected: m.Detected, Judged: m.Judged, CreatedAt: m.CreatedAt, StartedAt: m.StartedAt, Kind: m.Kind,
 		Database: Database{Digest: m.DBDigest, BuiltAt: m.DBBuiltAt}, ToolVersion: m.ToolVersion,
 	}
 }

@@ -2442,34 +2442,36 @@ type VulnFindingEvent struct {
 }
 
 type VulnImageSbom struct {
-	Digest    []byte
-	Analyser  string
-	Sbom      []byte
-	CreatedAt pgtype.Timestamptz
-	Packages  int32
+	Digest       []byte
+	Analyser     string
+	Sbom         []byte
+	CreatedAt    pgtype.Timestamptz
+	Packages     int32
+	JavaArchives bool
 }
 
 type VulnImageScan struct {
-	RepoID      int64
-	Name        string
-	Digest      []byte
-	State       string
-	NotBefore   pgtype.Timestamptz
-	Attempts    int32
-	DbDigest    pgtype.Text
-	ScannedAt   pgtype.Timestamptz
-	ErrorCode   pgtype.Text
-	ErrorDetail pgtype.Text
-	OsFamily    pgtype.Text
-	OsName      pgtype.Text
-	OsEosl      bool
-	Packages    int32
-	Judged      pgtype.Text
-	CreatedAt   pgtype.Timestamptz
-	StartedAt   pgtype.Timestamptz
-	DbBuiltAt   pgtype.Timestamptz
-	ToolVersion pgtype.Text
-	FailedAt    pgtype.Timestamptz
+	RepoID       int64
+	Name         string
+	Digest       []byte
+	State        string
+	NotBefore    pgtype.Timestamptz
+	Attempts     int32
+	DbDigest     pgtype.Text
+	ScannedAt    pgtype.Timestamptz
+	ErrorCode    pgtype.Text
+	ErrorDetail  pgtype.Text
+	OsFamily     pgtype.Text
+	OsName       pgtype.Text
+	OsEosl       bool
+	Packages     int32
+	Judged       pgtype.Text
+	CreatedAt    pgtype.Timestamptz
+	StartedAt    pgtype.Timestamptz
+	DbBuiltAt    pgtype.Timestamptz
+	ToolVersion  pgtype.Text
+	FailedAt     pgtype.Timestamptz
+	JavaArchives bool
 }
 
 type VulnKev struct {

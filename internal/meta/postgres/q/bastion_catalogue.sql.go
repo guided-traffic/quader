@@ -264,7 +264,8 @@ SELECT r.format, p.name,
                      FROM ansible_version_docs vd WHERE vd.repo_id = p.repo_id AND vd.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(af.version || ' ' || af.state, ',' ORDER BY af.version)
                      FROM ansible_doc_fetches af WHERE af.repo_id = p.repo_id AND af.name = p.name), '') || '/' ||
-         COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || vs.state || ' ' || vs.os_eosl::text || ' ' || vs.packages::text, ','
+         COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || vs.state || ' ' || vs.os_eosl::text || ' ' || vs.packages::text
+                                     || ' ' || vs.java_archives::text, ','
                                      ORDER BY vs.digest)
                      FROM vuln_image_scan vs WHERE vs.repo_id = p.repo_id AND vs.name = p.name), ''),
          '|' ORDER BY p.id)) AS fingerprint,

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -103,47 +104,56 @@ type imageManifest struct {
 	Layers        []descriptor `json:"layers"`
 }
 
+// Contents is what BuildLayout saw of the image's files while it checked the layers, stated with the analysis (Q-VULN-303).
+type Contents struct {
+	// JavaArchives says that a layer holds a regular file named *.jar, *.war, *.ear or *.par. The analysis skips them (javaArchives,
+	// H-810), so its list names none of the Java libraries inside them and an absence of findings does not cover them.
+	JavaArchives bool
+}
+
 // BuildLayout writes the manifest, its config and its layers as an OCI layout under dir, verifying every blob against its digest and
-// checking every layer against the limits before the analyser reads it. A blob the repository does not hold ends the build with
-// [CodeLayerMissing], which is not terminal: a pull of a remote image brings its layers after its manifest. admit, when not nil, is called
-// with the compressed size of the config and the layers once the manifest passed its checks and before the first blob is written; its error
-// ends the build, so the room for the blobs is held before they exist (Q-VULN-145).
-func BuildLayout(ctx context.Context, src BlobReader, ref ImageRef, dir string, lim ContentLimits, admit func(total int64) error) error {
+// checking every layer against the limits before the analyser reads it, and returns what the layers hold that the analysis skips. A
+// blob the repository does not hold ends the build with [CodeLayerMissing], which is not terminal: a pull of a remote image brings its
+// layers after its manifest. admit, when not nil, is called with the compressed size of the config and the layers once the manifest
+// passed its checks and before the first blob is written; its error ends the build, so the room for the blobs is held before they exist
+// (Q-VULN-145).
+func BuildLayout(ctx context.Context, src BlobReader, ref ImageRef, dir string, lim ContentLimits, admit func(total int64) error) (Contents, error) {
 	raw, err := src.ReadManifest(ctx, ref, maxManifestBytes)
 	if err != nil {
-		return err
+		return Contents{}, err
 	}
 	var m imageManifest
 	if err := untrusted.UnmarshalJSON(raw, untrusted.DefaultLimits().Tighten(untrusted.Limits{DocumentBytes: maxManifestBytes}), &m); err != nil {
-		return &ScanError{Code: CodeManifestInvalid, Detail: "the manifest cannot be read", Terminal: true}
+		return Contents{}, &ScanError{Code: CodeManifestInvalid, Detail: "the manifest cannot be read", Terminal: true}
 	}
 	total, err := checkManifest(m, lim)
 	if err != nil {
-		return err
+		return Contents{}, err
 	}
 	if admit != nil {
 		if err := admit(total); err != nil {
-			return err
+			return Contents{}, err
 		}
 	}
 	blobs := filepath.Join(dir, "blobs", "sha256")
 	if err := os.MkdirAll(blobs, 0o700); err != nil {
-		return &syncwrite.WriteError{Op: "create", Err: err}
+		return Contents{}, &syncwrite.WriteError{Op: "create", Err: err}
 	}
 	if err := copyBlob(ctx, src, ref, m.Config, blobs); err != nil {
-		return err
+		return Contents{}, err
 	}
 	budget := &entryBudget{bytes: lim.MaxUncompressedBytes, entries: lim.MaxEntries}
+	var seen Contents
 	for _, l := range m.Layers {
 		if err := copyBlob(ctx, src, ref, l, blobs); err != nil {
-			return err
+			return Contents{}, err
 		}
-		if err := checkLayer(ctx, filepath.Join(blobs, hexOf(l.Digest)), budget); err != nil {
-			return err
+		if err := checkLayer(ctx, filepath.Join(blobs, hexOf(l.Digest)), budget, &seen); err != nil {
+			return Contents{}, err
 		}
 	}
 	if err := writeBlob(filepath.Join(blobs, hexOf(ref.DigestString())), raw); err != nil {
-		return err
+		return Contents{}, err
 	}
 	index, err := json.Marshal(map[string]any{
 		"schemaVersion": 2,
@@ -152,12 +162,15 @@ func BuildLayout(ctx context.Context, src BlobReader, ref ImageRef, dir string, 
 		}},
 	})
 	if err != nil {
-		return err
+		return Contents{}, err
 	}
 	if err := writeBlob(filepath.Join(dir, "index.json"), index); err != nil {
-		return err
+		return Contents{}, err
 	}
-	return writeBlob(filepath.Join(dir, "oci-layout"), []byte(`{"imageLayoutVersion":"1.0.0"}`))
+	if err := writeBlob(filepath.Join(dir, "oci-layout"), []byte(`{"imageLayoutVersion":"1.0.0"}`)); err != nil {
+		return Contents{}, err
+	}
+	return seen, nil
 }
 
 // writeBlob writes a small file of the layout; a failure is the disk's (Q-VULN-237).
@@ -255,7 +268,8 @@ type entryBudget struct {
 
 // checkLayer reads a layer the way the analyser will, within the limits: it decompresses the stream, walks the tar and refuses an entry
 // whose name climbs out of the root, before any bytes of it are read by the analyser. This is where a decompression bomb ends (R-VULN-036).
-func checkLayer(ctx context.Context, path string, budget *entryBudget) error {
+// The walk is also where seen learns of a Java archive: the entry headers are read anyway, so it costs no read of its own.
+func checkLayer(ctx context.Context, path string, budget *entryBudget, seen *Contents) error {
 	f, err := os.Open(path) //nolint:gosec // a path under the scan's own scratch directory
 	if err != nil {
 		return err
@@ -289,6 +303,9 @@ func checkLayer(ctx context.Context, path string, budget *entryBudget) error {
 		if traverses(h.Name) || (h.Typeflag == tar.TypeLink && traverses(h.Linkname)) {
 			return &ScanError{Code: CodePathTraversal, Detail: "a layer names a path outside the image root", Terminal: true}
 		}
+		if !seen.JavaArchives && h.FileInfo().Mode().IsRegular() && javaArchive(h.Name) {
+			seen.JavaArchives = true
+		}
 		if _, err := io.Copy(io.Discard, contextReader{ctx, tr}); err != nil {
 			if counter.exceeded {
 				return &ScanError{Code: CodeDecompressedSize, Detail: "the layers decompress to more than the limit", Terminal: true}
@@ -298,6 +315,17 @@ func checkLayer(ctx context.Context, path string, budget *entryBudget) error {
 	}
 	budget.bytes = counter.left
 	return nil
+}
+
+// javaArchive reports whether a tar name is a file the analysis skips by javaArchives: its base name ends in .jar, .war, .ear or .par,
+// as the analyser's patterns match, and it is no whiteout of a lower layer's file.
+func javaArchive(name string) bool {
+	base := path.Base(strings.ReplaceAll(name, "\\", "/"))
+	if strings.HasPrefix(base, ".wh.") {
+		return false
+	}
+	ext := path.Ext(base)
+	return base != ext && (ext == ".jar" || ext == ".war" || ext == ".ear" || ext == ".par")
 }
 
 // traverses reports whether a tar name climbs out of the root: a NUL, or a ".." segment in either kind of slash.

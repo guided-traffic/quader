@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -193,13 +194,13 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.give()
-	sbom, cleanup, err := s.analyse(r.Context(), call)
+	sbom, seen, cleanup, err := s.analyse(r.Context(), call)
 	defer cleanup()
 	if err != nil {
 		s.answer(w, r, s.callErrorOf(r.Context(), err), &call)
 		return
 	}
-	s.send(w, r, call, sbom)
+	s.send(w, r, call, sbom, seen)
 }
 
 // take takes a slot without waiting; give gives it back and, as the last one out, lets the reaper end what the analysis left.
@@ -279,8 +280,9 @@ func decodeCall(r *http.Request) (call, error) {
 }
 
 // analyse pulls the image, checks it and runs the analyser, in a working directory of its own whose room is held in the spool before
-// its first file is written. It returns the path of the analysis and the cleanup every exit runs: the directory first, then the room.
-func (s *Service) analyse(rctx context.Context, c call) (string, func(), error) {
+// its first file is written. It returns the path of the analysis, what the check of the layers saw that the analysis skips, and the
+// cleanup every exit runs: the directory first, then the room.
+func (s *Service) analyse(rctx context.Context, c call) (string, imagescan.Contents, func(), error) {
 	ctx, cancel := context.WithCancelCause(rctx)
 	stop := context.AfterFunc(s.stop, func() { cancel(errStopped) })
 	var held func()
@@ -295,12 +297,13 @@ func (s *Service) analyse(rctx context.Context, c call) (string, func(), error) 
 			held()
 		}
 	}
+	var none imagescan.Contents
 	if err := os.MkdirAll(s.o.ScanDir, 0o700); err != nil {
-		return "", cleanup, &syncwrite.WriteError{Op: "create", Err: err}
+		return "", none, cleanup, &syncwrite.WriteError{Op: "create", Err: err}
 	}
 	d, err := os.MkdirTemp(s.o.ScanDir, AnalysisDirPrefix)
 	if err != nil {
-		return "", cleanup, err
+		return "", none, cleanup, err
 	}
 	dir = d
 	admit := func(total int64) error {
@@ -326,14 +329,14 @@ func (s *Service) analyse(rctx context.Context, c call) (string, func(), error) 
 	layout := filepath.Join(dir, "layout")
 	pctx, pcancel := context.WithTimeoutCause(ctx, s.o.PullTimeout, errPullTimeout)
 	started := s.o.Now()
-	err = imagescan.BuildLayout(pctx, pull, imagescan.ImageRef{Repo: c.repo.String(), Name: c.name, Digest: c.sha}, layout, s.o.Content, admit)
+	seen, err := imagescan.BuildLayout(pctx, pull, imagescan.ImageRef{Repo: c.repo.String(), Name: c.name, Digest: c.sha}, layout, s.o.Content, admit)
 	pcancel()
 	s.o.Metrics.step(StepPull, s.o.Now().Sub(started).Seconds())
 	if err != nil {
 		if errors.Is(context.Cause(pctx), errPullTimeout) && ctx.Err() == nil {
-			return "", cleanup, &imagescan.ScanError{Code: imagescan.CodeTimeout, Detail: "the pull of the image did not end within vulnerabilities.images.pull_timeout"}
+			return "", none, cleanup, &imagescan.ScanError{Code: imagescan.CodeTimeout, Detail: "the pull of the image did not end within vulnerabilities.images.pull_timeout"}
 		}
-		return "", cleanup, err
+		return "", none, cleanup, err
 	}
 	sbom := filepath.Join(dir, "sbom.json")
 	started = s.o.Now()
@@ -342,10 +345,10 @@ func (s *Service) analyse(rctx context.Context, c call) (string, func(), error) 
 	err = s.o.Analyser.Analyse(ctx, layout, sbom, dir, lim)
 	s.o.Metrics.step(StepAnalyse, s.o.Now().Sub(started).Seconds())
 	if err != nil {
-		return "", cleanup, err
+		return "", none, cleanup, err
 	}
 	_ = os.RemoveAll(layout) // the layers are not needed for the answer
-	return sbom, cleanup, nil
+	return sbom, seen, cleanup, nil
 }
 
 var (
@@ -418,9 +421,9 @@ func (s *Service) writeProblem(w http.ResponseWriter, ce *callError) {
 	_, _ = w.Write(body)
 }
 
-// send answers the analysis: the CycloneDX document, gzip on the wire, and the analyser version (R-VULN-041). A document above 256
-// MiB is report_too_large.
-func (s *Service) send(w http.ResponseWriter, r *http.Request, c call, sbom string) {
+// send answers the analysis: the CycloneDX document, gzip on the wire, the analyser version and whether the layers hold Java archives
+// the analysis skipped (R-VULN-041, Q-VULN-303). A document above 256 MiB is report_too_large.
+func (s *Service) send(w http.ResponseWriter, r *http.Request, c call, sbom string, seen imagescan.Contents) {
 	st, err := os.Stat(sbom)
 	if err != nil {
 		s.answer(w, r, s.callErrorOf(r.Context(), err), &c)
@@ -443,6 +446,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, c call, sbom stri
 	h.Set("Content-Type", imagescan.AnalysisMediaType)
 	h.Set("Content-Encoding", "gzip")
 	h.Set(imagescan.AnalyserVersionHeader, s.o.Analyser.Version())
+	h.Set(imagescan.JavaArchivesHeader, strconv.FormatBool(seen.JavaArchives))
 	w.WriteHeader(http.StatusOK)
 	zw := gzip.NewWriter(w)
 	_, err = io.Copy(zw, f)

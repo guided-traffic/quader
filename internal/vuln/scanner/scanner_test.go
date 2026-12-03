@@ -276,7 +276,7 @@ func TestR_VULN_041_TheScannerAnswersTheAnalysisOfTheManifestOfACall(t *testing.
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Encoding") != "gzip" || res.Header.Get(imagescan.AnalyserVersionHeader) != "0.76.2" ||
-		res.Header.Get("Content-Type") != imagescan.AnalysisMediaType {
+		res.Header.Get("Content-Type") != imagescan.AnalysisMediaType || res.Header.Get(imagescan.JavaArchivesHeader) != "false" {
 		t.Fatalf("%d %v", res.StatusCode, res.Header)
 	}
 	zr, err := gzip.NewReader(res.Body)

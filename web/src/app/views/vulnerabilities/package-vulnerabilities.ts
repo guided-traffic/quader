@@ -34,7 +34,8 @@ export function blockedRepositories(report: VulnerabilityVersionReport | null): 
 
 /**
  * The *Vulnerabilities* tab of the package page (R-VULN-023): per readable repository that holds the selected version its grade
- * card (R-UI-093: the grade, its rule, the counts as a bar, when it was checked; N/A with why it is not evaluated), a block with
+ * card (R-UI-093: the grade, its rule, the counts as a bar, when it was checked; N/A with why it is not evaluated), for an image whose
+ * layers hold Java archives the note that the scan did not read them (Q-VULN-303), a block with
  * its reason (*malicious package*, *blocked in triage* with the finding that blocks, or what a missing-data block is missing with
  * what happens next: a package's advisory data, an image's database or the state of its scan), and the open findings with severity,
  * identifier, status and fixed versions, each linking to the finding, 25 at a time from the findings API and narrowed by the bar's
@@ -69,6 +70,18 @@ export function blockedRepositories(report: VulnerabilityVersionReport | null): 
             [activeSeverity]="severity()"
             [withReport]="signedIn()"
           />
+          @if (javaArchives(repo)) {
+            <p class="banner-warning" role="note" data-testid="java-archives">
+              <span class="material-icons inline warn" aria-hidden="true">visibility_off</span>
+              <span>
+                <strong i18n="@@pkg.vuln.java-archives">Java archives not analysed.</strong>
+                <ng-container i18n="@@pkg.vuln.java-archives-reason"
+                  >The image holds Java archives (.jar, .war, .ear, .par), which the scan does not read: vulnerabilities of the Java libraries
+                  in them are not reported.</ng-container
+                >
+              </span>
+            </p>
+          }
           @if (repo.blocked) {
             <p class="banner-warning" role="note">
               <span class="material-icons inline warn" aria-hidden="true">block</span>
@@ -154,6 +167,14 @@ export class PackageVulnerabilities {
   /** The versions the findings of the version name in a repository: the version, or an image's manifest digests (R-VULN-037). */
   protected findingVersions(repo: VulnerabilityVersionReport['repositories'][number], version: string): readonly string[] {
     return repo.images?.length ? repo.images.map((m) => m.digest) : [version];
+  }
+
+  /**
+   * A manifest of the image holds Java archives, which the analysis does not read (Q-VULN-303, H-810): its findings, and an absence of
+   * them, say nothing about the Java libraries inside.
+   */
+  protected javaArchives(repo: VulnerabilityVersionReport['repositories'][number]): boolean {
+    return (repo.images ?? []).some((m) => m.javaArchives === true);
   }
 
   /** The findings that block the download: the ones whose own block is computed. */

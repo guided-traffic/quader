@@ -31,6 +31,10 @@ const AnalysesPath = "/scan/v1/analyses"
 // AnalyserVersionHeader names the analyser version an analysis ran with, on the answer of a call.
 const AnalyserVersionHeader = "Quader-Analyser-Version"
 
+// JavaArchivesHeader says, on the answer of a call, whether the image's layers hold Java archives the analysis skipped: "true" or
+// "false" (Q-VULN-303, H-810).
+const JavaArchivesHeader = "Quader-Java-Archives"
+
 // AnalysisMediaType is the media type of the answer: the CycloneDX document of the analysis.
 const AnalysisMediaType = "application/vnd.cyclonedx+json"
 
@@ -86,11 +90,13 @@ func (c Call) LogValue() slog.Value {
 		slog.String("digest", c.Digest), slog.String("scan_id", c.ScanID))
 }
 
-// Analysis is the answer of a call: the analyser's document as the scanner answered it, decoded and bounded, and the analyser
-// version it ran with. The worker checks it ([CheckAnalysis]) and keeps it as answered (R-VULN-043).
+// Analysis is the answer of a call: the analyser's document as the scanner answered it, decoded and bounded, the analyser version it
+// ran with, and whether the layers hold Java archives the analysis skipped (Q-VULN-303). The worker checks it ([CheckAnalysis]) and keeps
+// it as answered (R-VULN-043).
 type Analysis struct {
 	Document        []byte
 	AnalyserVersion string
+	JavaArchives    bool
 }
 
 // Scanner is the two calls as the scan job sees them: the client of the role scanner, or a stand-in of a test. Analyse pulls and
@@ -245,6 +251,10 @@ func readAnalysis(res *http.Response) (Analysis, error) {
 	if !ValidAnalyserVersion(version) {
 		return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: "the scanner's answer names no analyser version of at most 32 letters, digits and . + _ ~ -"}
 	}
+	java := res.Header.Get(JavaArchivesHeader)
+	if java != "true" && java != "false" {
+		return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: "the scanner's answer does not say whether the image holds Java archives (" + JavaArchivesHeader + ": true or false)"}
+	}
 	var r io.Reader = res.Body
 	if strings.EqualFold(res.Header.Get("Content-Encoding"), "gzip") {
 		zr, err := gzip.NewReader(res.Body)
@@ -261,7 +271,7 @@ func readAnalysis(res *http.Response) (Analysis, error) {
 	if int64(len(doc)) > MaxAnalysisBytes {
 		return Analysis{}, &ScanError{Code: CodeReportTooLarge, Detail: fmt.Sprintf("the scanner's answer exceeds %d bytes", MaxAnalysisBytes)}
 	}
-	return Analysis{Document: doc, AnalyserVersion: version}, nil
+	return Analysis{Document: doc, AnalyserVersion: version, JavaArchives: java == "true"}, nil
 }
 
 // problemOf maps an answer that is no analysis to the code, the attempt and the wait of R-VULN-041.

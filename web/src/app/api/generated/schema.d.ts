@@ -18389,6 +18389,8 @@ export interface components {
             osName?: string;
             /** @description The distribution no longer provides security updates, so an absence of findings says little. */
             eosl?: boolean;
+            /** @description The image's layers hold Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the findings say nothing about the Java libraries inside them. Absent when they hold none, and before the first detection. */
+            javaArchives?: boolean;
             /** @description The packages the analysis found. None for an image without a known distribution and language packages. */
             packages?: number;
             /** @description The analyser's version (Trivy's) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was. */

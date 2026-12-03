@@ -132,6 +132,32 @@ export function gradeDetailsVersion(image: boolean): (page: Page) => AsyncGenera
 }
 
 /**
+ * An image whose layers hold Java archives (R-VULN-043, Q-VULN-303): scanned under today's database without a finding, its first platform
+ * stating the archives the analysis did not read. Its tab Vulnerabilities with the note under the grade card.
+ */
+export async function* javaArchivesVersion(page: Page): AsyncGenerator<string> {
+  await routeToday(page);
+  await page.route('**/api/v1/packages/*/versions/*/vulnerabilities**', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { repositories?: Record<string, unknown>[] };
+    for (const r of body.repositories ?? []) {
+      r['grade'] = scannedImage(r['grade'] as Grade, 'S', {}, today(), 3);
+      r['evaluation'] = 'evaluated';
+      r['findings'] = [];
+      r['images'] = [
+        { digest: `sha256:${'a1'.repeat(32)}`, platform: 'linux/amd64', state: 'scanned', scannedAt: hoursAgo(3), osFamily: 'alpine', osName: '3.24.1', javaArchives: true },
+        { digest: `sha256:${'b2'.repeat(32)}`, platform: 'linux/arm64', state: 'scanned', scannedAt: hoursAgo(3), osFamily: 'alpine', osName: '3.24.1' },
+      ];
+    }
+    await route.fulfill({ response: res, body: JSON.stringify(body) });
+  });
+  await page.reload();
+  await expect(page.locator('main [data-testid="java-archives"]').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+}
+
+/**
  * An image's version page at a Bastion (R-UI-258, R-VULN-052): the version's report as the catalogue keeps it with its check's time and
  * database put back from the version's state, without the analyser's version (Q-VULN-296), and today's database as the Bastion answers
  * it, without when the installation fetched it. Its header, then the grade's details opened by the keyboard.

@@ -23065,8 +23065,11 @@ type VulnerabilityImageState struct {
 
 	// ErrorCode Why a scan did not finish.
 	ErrorCode *string `json:"errorCode,omitempty"`
-	OsFamily  *string `json:"osFamily,omitempty"`
-	OsName    *string `json:"osName,omitempty"`
+
+	// JavaArchives The image's layers hold Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the findings say nothing about the Java libraries inside them. Absent when they hold none, and before the first detection.
+	JavaArchives *bool   `json:"javaArchives,omitempty"`
+	OsFamily     *string `json:"osFamily,omitempty"`
+	OsName       *string `json:"osName,omitempty"`
 
 	// Packages The packages the analysis found. None for an image without a known distribution and language packages.
 	Packages *int `json:"packages,omitempty"`

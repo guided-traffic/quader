@@ -194,11 +194,13 @@ func (s *Images) Orphans(ctx context.Context, limit int) ([]string, error) {
 }
 
 // StoredAnalysis is the one analysis of a manifest digest (R-VULN-043, Q-VULN-199): the gzip of the document as the scanner answered it,
-// the analyser version that made it, and the image's packages its check counted.
+// the analyser version that made it, the image's packages its check counted, and whether the layers hold Java archives the analysis
+// skipped (Q-VULN-303).
 type StoredAnalysis struct {
-	SBOM     []byte
-	Analyser string
-	Packages int
+	SBOM         []byte
+	Analyser     string
+	Packages     int
+	JavaArchives bool
 }
 
 // SBOM returns the analysis of a manifest digest; found is false when there is none.
@@ -208,7 +210,7 @@ func (s *Images) SBOM(ctx context.Context, digest [32]byte) (a StoredAnalysis, f
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		a, found = StoredAnalysis{SBOM: rows[0].Sbom, Analyser: rows[0].Analyser, Packages: int(rows[0].Packages)}, true
+		a, found = StoredAnalysis{SBOM: rows[0].Sbom, Analyser: rows[0].Analyser, Packages: int(rows[0].Packages), JavaArchives: rows[0].JavaArchives}, true
 		return nil
 	})
 	return a, found, err
@@ -217,7 +219,9 @@ func (s *Images) SBOM(ctx context.Context, digest [32]byte) (a StoredAnalysis, f
 // PutSBOM stores the analysis of a digest, in place of the one before it.
 func (s *Images) PutSBOM(ctx context.Context, digest [32]byte, a StoredAnalysis) error {
 	return s.tx(ctx, func(qs *q.Queries) error {
-		return qs.VulnImageSBOMPut(ctx, q.VulnImageSBOMPutParams{Digest: digest[:], Analyser: a.Analyser, Sbom: a.SBOM, Packages: rows32(a.Packages)})
+		return qs.VulnImageSBOMPut(ctx, q.VulnImageSBOMPutParams{
+			Digest: digest[:], Analyser: a.Analyser, Sbom: a.SBOM, Packages: rows32(a.Packages), JavaArchives: a.JavaArchives,
+		})
 	})
 }
 
@@ -331,6 +335,8 @@ type ImageManifest struct {
 	OSFamily, OSName string
 	EOSL             bool
 	Packages         int
+	// JavaArchives says that the layers hold Java archives the analysis skipped (Q-VULN-303), as the last detection recorded it.
+	JavaArchives bool
 	// Detected says that a detection of the manifest has finished at some time, Judged what a terminal failure was judged under: what the
 	// gate of a pull reads (R-VULN-015).
 	Detected bool
@@ -375,7 +381,7 @@ func (s *Images) Manifests(ctx context.Context, repos []int64, name, tag string)
 		for _, r := range rows {
 			m := ImageManifest{
 				RepoID: r.RepoID, Digest: r.Digest, Platform: r.Platform, State: r.State, ErrorCode: r.ErrorCode, OSFamily: r.OsFamily, OSName: r.OsName,
-				EOSL: r.OsEosl, Packages: int(r.Packages), Detected: r.Detected, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs),
+				EOSL: r.OsEosl, Packages: int(r.Packages), JavaArchives: r.JavaArchives, Detected: r.Detected, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs),
 				StartedAt: microTimePtr(r.StartedUs), Kind: r.Kind, DBDigest: r.DbDigest, DBBuiltAt: microTimePtr(r.DbBuiltUs), ToolVersion: r.ToolVersion,
 			}
 			if r.ScannedUs > 0 {
@@ -462,6 +468,8 @@ type ImageApplied struct {
 	OSFamily, OSName string
 	EOSL             bool
 	Packages         int
+	// JavaArchives is the stored analysis's statement that the layers hold Java archives it skipped (Q-VULN-303).
+	JavaArchives bool
 	// ToolVersion is the analyser's version the scanner's answer stated (R-VULN-051); empty for a row written without a detection.
 	ToolVersion string
 }
@@ -546,8 +554,9 @@ func (t *ImageTx) SetComponents(ctx context.Context, repoID int64, name, version
 func (t *ImageTx) Scanned(ctx context.Context, a ImageApplied) error {
 	return t.qs.VulnImageScanned(ctx, q.VulnImageScannedParams{
 		RepoID: a.RepoID, Name: a.Name, Digest: a.Digest[:], DbDigest: a.DBDigest, OsFamily: a.OSFamily, OsName: a.OSName, OsEosl: a.EOSL,
-		Packages:    int32(a.Packages), //nolint:gosec // bounded by the analyser's report
-		ToolVersion: a.ToolVersion,
+		Packages:     int32(a.Packages), //nolint:gosec // bounded by the analyser's report
+		JavaArchives: a.JavaArchives,
+		ToolVersion:  a.ToolVersion,
 	})
 }
 

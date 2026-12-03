@@ -765,7 +765,8 @@ SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::tex
        COALESCE((extract(epoch FROM s.created_at) * 1000000)::bigint, 0)::bigint AS created_us,
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
-       COALESCE(s.packages, 0)::int AS packages, (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
+       COALESCE(s.packages, 0)::int AS packages, COALESCE(s.java_archives, false)::boolean AS java_archives,
+       (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
@@ -786,24 +787,25 @@ type VulnImageManifestsParams struct {
 }
 
 type VulnImageManifestsRow struct {
-	RepoID      int64
-	Digest      string
-	Platform    string
-	State       string
-	ErrorCode   string
-	ScannedUs   int64
-	CreatedUs   int64
-	StartedUs   int64
-	OsFamily    string
-	OsName      string
-	OsEosl      bool
-	Packages    int32
-	Detected    bool
-	Judged      string
-	DbDigest    string
-	DbBuiltUs   int64
-	ToolVersion string
-	Kind        string
+	RepoID       int64
+	Digest       string
+	Platform     string
+	State        string
+	ErrorCode    string
+	ScannedUs    int64
+	CreatedUs    int64
+	StartedUs    int64
+	OsFamily     string
+	OsName       string
+	OsEosl       bool
+	Packages     int32
+	JavaArchives bool
+	Detected     bool
+	Judged       string
+	DbDigest     string
+	DbBuiltUs    int64
+	ToolVersion  string
+	Kind         string
 }
 
 // The manifests a tag stands for in the repositories, with how far each is scanned (detected and judged as the gate of a pull reads them,
@@ -835,6 +837,7 @@ func (q *Queries) VulnImageManifests(ctx context.Context, arg VulnImageManifests
 			&i.OsName,
 			&i.OsEosl,
 			&i.Packages,
+			&i.JavaArchives,
 			&i.Detected,
 			&i.Judged,
 			&i.DbDigest,
@@ -955,17 +958,18 @@ func (q *Queries) VulnImageSBOMDelete(ctx context.Context, digest []byte) error 
 }
 
 const vulnImageSBOMGet = `-- name: VulnImageSBOMGet :many
-SELECT sbom, analyser::text AS analyser, packages::int AS packages FROM vuln_image_sbom WHERE digest = $1
+SELECT sbom, analyser::text AS analyser, packages::int AS packages, java_archives FROM vuln_image_sbom WHERE digest = $1
 `
 
 type VulnImageSBOMGetRow struct {
-	Sbom     []byte
-	Analyser string
-	Packages int32
+	Sbom         []byte
+	Analyser     string
+	Packages     int32
+	JavaArchives bool
 }
 
 // The analysis of a manifest digest (R-VULN-043, Q-VULN-199): one per digest, the gzip as the scanner answered it, the analyser version
-// that made it and the image's packages.
+// that made it, the image's packages and whether its layers hold Java archives the analysis skipped (Q-VULN-303).
 func (q *Queries) VulnImageSBOMGet(ctx context.Context, digest []byte) ([]VulnImageSBOMGetRow, error) {
 	rows, err := q.db.Query(ctx, vulnImageSBOMGet, digest)
 	if err != nil {
@@ -975,7 +979,12 @@ func (q *Queries) VulnImageSBOMGet(ctx context.Context, digest []byte) ([]VulnIm
 	items := []VulnImageSBOMGetRow{}
 	for rows.Next() {
 		var i VulnImageSBOMGetRow
-		if err := rows.Scan(&i.Sbom, &i.Analyser, &i.Packages); err != nil {
+		if err := rows.Scan(
+			&i.Sbom,
+			&i.Analyser,
+			&i.Packages,
+			&i.JavaArchives,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1001,16 +1010,18 @@ func (q *Queries) VulnImageSBOMPrune(ctx context.Context) (int64, error) {
 }
 
 const vulnImageSBOMPut = `-- name: VulnImageSBOMPut :exec
-INSERT INTO vuln_image_sbom (digest, analyser, sbom, packages)
-VALUES ($1, $2::text, $3, $4::int)
-ON CONFLICT (digest) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages, created_at = now()
+INSERT INTO vuln_image_sbom (digest, analyser, sbom, packages, java_archives)
+VALUES ($1, $2::text, $3, $4::int, $5::boolean)
+ON CONFLICT (digest) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages,
+                                   java_archives = EXCLUDED.java_archives, created_at = now()
 `
 
 type VulnImageSBOMPutParams struct {
-	Digest   []byte
-	Analyser string
-	Sbom     []byte
-	Packages int32
+	Digest       []byte
+	Analyser     string
+	Sbom         []byte
+	Packages     int32
+	JavaArchives bool
 }
 
 // A new analysis of the digest replaces the one before it, whatever version made that one (Q-VULN-199).
@@ -1020,6 +1031,7 @@ func (q *Queries) VulnImageSBOMPut(ctx context.Context, arg VulnImageSBOMPutPara
 		arg.Analyser,
 		arg.Sbom,
 		arg.Packages,
+		arg.JavaArchives,
 	)
 	return err
 }
@@ -1089,20 +1101,21 @@ UPDATE vuln_image_scan
        db_built_at = (SELECT v.watermark FROM vuln_source_state v
                        WHERE v.source = 'trivy' AND v.ecosystem = 'OCI' AND v.etag = $1::text),
        os_family = NULLIF($3::text, ''), os_name = NULLIF($4::text, ''), os_eosl = $5::boolean,
-       packages = $6::int
- WHERE repo_id = $7::bigint AND name = $8::text AND digest = $9
+       packages = $6::int, java_archives = $7::boolean
+ WHERE repo_id = $8::bigint AND name = $9::text AND digest = $10
 `
 
 type VulnImageScannedParams struct {
-	DbDigest    string
-	ToolVersion string
-	OsFamily    string
-	OsName      string
-	OsEosl      bool
-	Packages    int32
-	RepoID      int64
-	Name        string
-	Digest      []byte
+	DbDigest     string
+	ToolVersion  string
+	OsFamily     string
+	OsName       string
+	OsEosl       bool
+	Packages     int32
+	JavaArchives bool
+	RepoID       int64
+	Name         string
+	Digest       []byte
 }
 
 // The record of a finished detection, with the facts a grade names (R-VULN-051): the analyser's version the scanner's answer stated, and the
@@ -1116,6 +1129,7 @@ func (q *Queries) VulnImageScanned(ctx context.Context, arg VulnImageScannedPara
 		arg.OsName,
 		arg.OsEosl,
 		arg.Packages,
+		arg.JavaArchives,
 		arg.RepoID,
 		arg.Name,
 		arg.Digest,

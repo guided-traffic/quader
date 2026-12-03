@@ -375,11 +375,11 @@ func newJobRig(t *testing.T, stored string) *rig {
 		},
 	}}
 	r.svc.scope = func(context.Context, ImageRef) (bool, error) { return true, nil }
-	r.svc.apply = func(_ context.Context, _ ImageRef, det Detection, packages int, digest string, _ bool) error {
+	r.svc.apply = func(_ context.Context, _ ImageRef, det Detection, a store.StoredAnalysis, digest string, _ bool) error {
 		if digest != testDB {
 			t.Errorf("the detection was recorded under %q", digest)
 		}
-		r.applied, r.packages = append(r.applied, det), append(r.packages, packages)
+		r.applied, r.packages = append(r.applied, det), append(r.packages, a.Packages)
 		return nil
 	}
 	return r

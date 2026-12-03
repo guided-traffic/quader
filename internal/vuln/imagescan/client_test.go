@@ -75,6 +75,7 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 		w.Header().Set("Content-Type", AnalysisMediaType)
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Set(AnalyserVersionHeader, "0.76.2")
+		w.Header().Set(JavaArchivesHeader, "true")
 		zw := gzip.NewWriter(w)
 		_, _ = zw.Write([]byte(`{"bomFormat":"CycloneDX","specVersion":"1.6"}`))
 		_ = zw.Close()
@@ -102,6 +103,10 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 			_, _ = w.Write([]byte("not gzip"))
 		}, CodeAnalyserFailed, true, false, 0},
 		{"an analysis without the analyser version", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("{}")) }, CodeAnalyserFailed, true, false, 0},
+		{"an analysis that does not say whether the image holds Java archives", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(AnalyserVersionHeader, "0.76.2")
+			_, _ = w.Write([]byte("{}"))
+		}, CodeAnalyserFailed, true, false, 0},
 		{"an unknown code", problem(422, "rm -rf", true), CodeAnalyserFailed, true, false, 0},
 	}
 	for _, tc := range cases {
@@ -115,11 +120,11 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 			}
 		})
 	}
-	t.Run("200 is the analysis with its version", func(t *testing.T) {
+	t.Run("200 is the analysis with its version and its statement of Java archives", func(t *testing.T) {
 		s := newScannerStub(t)
 		s.answer = analysis
 		a, err := s.client(t).Analyse(t.Context(), testCall())
-		if err != nil || a.AnalyserVersion != "0.76.2" || !bytes.Contains(a.Document, []byte("CycloneDX")) {
+		if err != nil || a.AnalyserVersion != "0.76.2" || !a.JavaArchives || !bytes.Contains(a.Document, []byte("CycloneDX")) {
 			t.Fatalf("%+v %v", a, err)
 		}
 	})

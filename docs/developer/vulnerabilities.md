@@ -702,8 +702,8 @@ gap H-494. Nothing in `internal` changed for it; what it found about the product
 
 A scan is two steps, and both run in a replica of the role `scanner`, the unit `vuln-scanner-trivy` ([the role scanner](#the-role-scanner)
 below; ADR-212, ADR-229): the analysis of the layers once per digest (kept in `vuln_image_sbom`, one row per digest with the analyser version
-that made it, Q-VULN-199; the migration of this change removed the analyses stored before, so every image is analysed afresh at its next
-detection, Q-VULN-214), and a detection per database of that stored analysis, against the copy of the database the scanner's pod holds
+that made it, Q-VULN-199, and whether the layers hold Java archives the analysis skipped, which `checkLayer` notes on its walk, Q-VULN-303),
+and a detection per database of that stored analysis, against the copy of the database the scanner's pod holds
 read-only ([the detection in the scanner](#the-detection-in-the-scanner-and-the-loader-r-vuln-048-r-vuln-049) below). The worker runs no
 tool: [internal/vuln/imagescan](../../internal/vuln/imagescan) calls the scanner for both steps, checks the analysis in Go and keeps it as
 answered (`CheckAnalysis`, Q-VULN-198), and reads the report in Go under limits (`ParseReport`). The seam `imagescan.Database` names the
