@@ -1,5 +1,5 @@
 import { Provider } from '@angular/core';
-import { AnsibleApi, AnsibleImportTask, AnsibleTombstone, ImportTaskFilter } from '../ansible-api';
+import { AnsibleApi, AnsibleImportTask, AnsibleSignature, AnsibleTombstone, ImportTaskFilter } from '../ansible-api';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 import { TransferOptions } from '../upload-transfer';
@@ -100,6 +100,15 @@ export class FakeAnsibleApi extends AnsibleApi {
   override async clearTombstone(_ref: string, collection: string, version: string): Promise<void> {
     this.enter(`clear:${collection}:${version}`);
     this.stones = this.stones.filter((s) => !(s.name === collection && s.version === version));
+  }
+
+  /** Every signature `addSignature` was sent, in order: the repository, the collection, the version and the text. */
+  signed: { readonly ref: string; readonly collection: string; readonly version: string; readonly signature: string }[] = [];
+
+  override async addSignature(ref: string, collection: string, version: string, signature: string): Promise<AnsibleSignature> {
+    this.enter(`sign:${ref}:${collection}:${version}`);
+    this.signed.push({ ref, collection, version, signature });
+    return { fingerprint: '0b5d1f3a9c2e4d6f8a1b3c5d7e9f0a2b4c6d8e0f', signature };
   }
 }
 

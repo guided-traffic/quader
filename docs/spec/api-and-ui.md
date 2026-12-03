@@ -31100,6 +31100,7 @@ final when it is created (Q-ANS-8).
 | (c) Several files at once, as **Upload files** | — | A batch | A collection is one archive, and its log is one task; several logs in one dialog read badly |
 
 **Choice:** (a). **Revisit** when the import becomes a job: the dialog then reads the task again while it is not final, as R-UI-213 asks.
+A repository whose signature gate is on adds an optional signature file ([formats/ansible.md](formats/ansible.md) Q-ANS-145, 2026-12-03).
 **Applied in the spec:** R-ANS-061.
 
 ### Q-UI-1322 · A completed upload shows its import log and leads to the version's page on a press

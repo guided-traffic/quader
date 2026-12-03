@@ -508,6 +508,105 @@ async function* nugetUpload(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
 }
 
+/** A detached armored signature as `gpg --armor --detach-sign` writes one: the walks answer its post, so its bytes are never checked. */
+const renderSignature = Buffer.from(
+  '-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQQLXR86nC5Nb4obPF1+nwCitMbYDgUCaU1rAAAKCRB+nwCitMbYDgkA\n=Jt0x\n-----END PGP SIGNATURE-----\n',
+);
+
+/**
+ * Upload collection into a repository whose signature gate is on (R-ANS-061, Q-ANS-145): the dialog with an archive chosen and the gate's
+ * sentence, then a signature chosen, then the completed import with its signature added. The repository's document is the profile's,
+ * its gate switched on in the browser; the publish and the signature's post are answered by the walk.
+ */
+async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
+  const doc = '**/api/v1/projects/*/repositories/collections';
+  await routeWith(page, doc, (b) => ({ ...b, ...('signatureGate' in b ? { signatureGate: true } : { signatures: { fetch: true, onlyVerified: true, anchors: [] } }) }));
+  const act = page.locator('quader-repository-items .files-actions button');
+  if ((await act.count()) === 0) return;
+  await act.click();
+  const dialog = page.locator('quader-ansible-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  await dialog.locator('input[type=file]').first().setInputFiles({ name: 'acme-platform_kubernetes_infrastructure-2.4.0-rc.3.tar.gz', mimeType: 'application/gzip', buffer: Buffer.alloc(2048) });
+  await expect(dialog.locator('[data-testid="ansible-upload-gate-note"]')).toBeVisible();
+  yield '';
+  await dialog.locator('[data-testid="ansible-upload-signature-input"]').setInputFiles({
+    name: 'acme-platform_kubernetes_infrastructure-2.4.0-rc.3.tar.gz.asc',
+    mimeType: 'application/pgp-signature',
+    buffer: renderSignature,
+  });
+  yield 'signature';
+  const at = '2026-11-26T09:41:07Z';
+  const id = '6f1c0000-0000-4000-8000-0000000000a2';
+  const tokens = '**/api/v1/projects/*/repositories/*/upload-tokens';
+  const publish = '**/api/ansible/*/*/v3/artifacts/collections/';
+  const tasks = '**/api/v1/projects/*/repositories/*/ansible/imports/*';
+  const sign = '**/api/v1/projects/*/repositories/*/ansible/collections/*/versions/*/signatures';
+  const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a2';
+  await page.route(tokens, (r) =>
+    r.fulfill({ status: 201, json: { id: '9c1e0000-0000-4000-8000-0000000000a2', token: 'qdr_pat_render', expiresAt: at, publishPath: '/api/ansible/platform/collections/v3/artifacts/collections/' } }),
+  );
+  await page.route(revoke, (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()));
+  await page.route(publish, (r) => r.fulfill({ status: 202, json: { task: `https://quader.example/api/ansible/platform/collections/v3/imports/collections/${id}/` } }));
+  await page.route(tasks, (r) =>
+    r.fulfill({
+      status: 200,
+      json: {
+        id,
+        state: 'completed',
+        namespace: 'acme',
+        name: 'platform_kubernetes_infrastructure',
+        version: '2.4.0-rc.3',
+        createdAt: at,
+        finishedAt: at,
+        error: null,
+        messages: [{ level: 'INFO', message: 'Collection acme.platform_kubernetes_infrastructure 2.4.0-rc.3 stored (sha256 d3499c41a2b7…)', time: at }],
+      },
+    }),
+  );
+  await page.route(sign, (r) => r.fulfill({ status: 201, json: { fingerprint: '0b5d1f3a9c2e4d6f8a1b3c5d7e9f0a2b4c6d8e0f', signature: renderSignature.toString() } }));
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="ansible-upload-signed"]')).toBeVisible();
+  yield 'completed';
+  await page.keyboard.press('Escape');
+  for (const u of [publish, tokens, tasks, sign, revoke, doc]) await page.unroute(u);
+}
+
+/**
+ * A collection's version its repository's gate refuses for want of a signature (R-SIG-074, Q-ANS-145): the banner with **Add signature**
+ * for a reader who may publish there, its dialog with a signature file chosen, and the server's refusal of a signature of other content
+ * with every fact of the answer (R-UI-216). The member `refused` is the profile's answer changed in the browser; the post is the walk's.
+ */
+async function* signatureAddWalk(page: Page): AsyncGenerator<string> {
+  const details = `**/api/v1/packages/*/versions/${ansiblePackage.versions[1]}`;
+  const refused = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
+  await answerWith(page, details, (b) => {
+    const files = (b['files'] as Record<string, unknown>[] | undefined) ?? [];
+    return { ...b, signatures: refused, files: files.map((f) => ({ ...f, signatures: refused })) };
+  });
+  await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
+  yield '';
+  const add = page.locator('main [data-testid="signature-add"]');
+  if ((await add.count()) === 0) return;
+  await add.first().click();
+  const dialog = page.locator('quader-signature-add-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'MANIFEST.json.asc', mimeType: 'application/pgp-signature', buffer: renderSignature });
+  yield 'dialog';
+  const sign = '**/api/v1/projects/*/repositories/*/ansible/collections/*/versions/*/signatures';
+  await page.route(sign, (r) =>
+    r.fulfill({
+      status: 422,
+      headers: { 'Content-Type': 'application/problem+json', 'X-Request-Id': '7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c90' },
+      json: { type: 'about:blank', title: 'Signature invalid', status: 422, code: 'signature_invalid', detail: "The signature does not sign the version's MANIFEST.json." },
+    }),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('quader-error-notice')).toBeVisible();
+  yield 'refused';
+  await page.unroute(sign);
+  await page.keyboard.press('Escape');
+}
+
 async function* collectionUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
   if ((await act.count()) === 0) return;
@@ -3713,6 +3812,14 @@ export const screens: readonly Screen[] = [
     expected: [{ match: /^POST \/api\/ansible\/[^/]+\/collections\/v3\/artifacts\/collections\/ answered 409$/, why: 'the refusal the walk answers' }],
     de: true,
   },
+  // Upload collection into a gated repository (Q-ANS-145): the gate's sentence, a signature chosen, the signature added after the import.
+  {
+    id: 'repository-ansible-upload-gated',
+    path: `${O}/repositories/collections`,
+    kinds: owners,
+    walk: collectionUploadGated,
+    de: true,
+  },
   // NuGet's Upload package (R-NUGET-006, Q-UI-1364): the real push with the upload token, its package and its symbols.
   // One kind of user: the first publisher owns the ID, and another's push of it is refused (R-AUTHZ-018), which is not this screen's.
   { id: 'repository-nuget-upload', path: `${O}/repositories/nuget-internal`, kinds: ['power'], walk: nugetUpload, de: true },
@@ -3904,6 +4011,16 @@ export const screens: readonly Screen[] = [
   // In German as the plain user: the strip of the most tabs with the longest labels of every format's version page, the one strip of
   // in-place tabs they share (Q-UI-1090: 13 px wider than its place at 1,024 px before its tabs stood closer).
   { id: 'package-version-ansible', path: ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1]), kinds: all, de: ['plain'] },
+  // A collection's version refused for want of a signature (R-SIG-074, Q-ANS-145): Add signature for a publisher, none for a reader.
+  {
+    id: 'package-version-ansible-signature-add',
+    path: `${ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1])}?tab=files`,
+    kinds: ['plain', 'power'],
+    walk: signatureAddWalk,
+    notices: [{ match: /./, why: 'the refusal of a signature of other content, which the walk answers in the browser (R-SIG-031, R-UI-216)' }],
+    expected: [{ match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/ansible\/collections\/[^/]+\/versions\/[^/]+\/signatures answered 422$/, why: 'the refusal the walk answers' }],
+    de: true,
+  },
   // The documentation of a module as the documentation site shows it (R-ANS-048 to R-ANS-050): the contents, the options with their
   // anchors, the highlighted examples; an opened anchor below the page's head; a lookup's terms and its options' configuration.
   {

@@ -80,7 +80,7 @@ import { malwareReasonText } from '../../shared/malware/malware-words';
 import { MalwareStatus, MalwareSummary } from '../../api/malware-api';
 import { SignatureGateRefusedReason, SignatureGateReason, SignatureStatus } from '../../api/signatures-api';
 import { contentPath, repositoryOfContent } from '../../api/refs';
-import { FILE_LINK_ACT, FileLinkActInputs, GATE_ACT, GateActInputs, VERSION_IMPORT_LOG } from '../acts';
+import { FILE_LINK_ACT, FileLinkActInputs, GATE_ACT, GateActInputs, SIGNATURE_ADD_ACT, SignatureAddActInputs, VERSION_IMPORT_LOG } from '../acts';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
@@ -924,6 +924,8 @@ export class PackageVersionView {
 
   /** The gate's release the page provides (R-SIG-070, views/acts.ts); none in an application without the main installation's acts. */
   protected readonly gateAct = inject(GATE_ACT, { optional: true });
+  /** Add signature the page provides (H-2180, views/acts.ts): the act decides the format and the reader's right to deploy. */
+  protected readonly signAct = inject(SIGNATURE_ADD_ACT, { optional: true });
   private readonly reloadDetails = (): void => {
     this.details.reload();
   };
@@ -933,7 +935,8 @@ export class PackageVersionView {
   /**
    * The artifacts a repository's gate refuses now, one banner each: the repository that holds the file (its content route names it),
    * the artifact as a reader names it (the version where it has one file there, else the file) and the reason. While a Bastion hides
-   * its repositories the banner names none (R-UI-274), so an artifact refused for one reason in two of them is one banner.
+   * its repositories the banner names none (R-UI-274), so an artifact refused for one reason in two of them is one banner. One refused
+   * for want of its publisher's signature in a local repository offers the page's Add signature there (H-2180).
    */
   protected readonly signatureRefusals = computed(() => {
     const files = this.detail()?.files ?? [];
@@ -970,9 +973,15 @@ export class PackageVersionView {
           state: null,
           changed: this.reloadDetails,
         };
-        return { ...f, act };
+        return { ...f, act, sign: this.signInputs(f.repository, f.reason) };
       });
   });
+  /** The inputs of Add signature for an artifact refused in `repository`, null where the place is not offered or nothing can be signed. */
+  private signInputs(repository: string, reason: SignatureGateReason): SignatureAddActInputs | null {
+    const d = this.detail();
+    if (!d || !this.signAct?.offered() || reason !== 'missing' || !this.localHolders().has(repository)) return null;
+    return { repository, format: this.format(), package: this.pkg()?.name ?? this.name(), version: d.version, changed: this.reloadDetails };
+  }
   /** The platforms of an image index, which pass through the index's own signature (R-SIG-063). */
   protected readonly imagePlatforms = computed(() => (this.image()?.platforms ?? []).map((p) => p.platform));
   /** The version's member `signatures` while it carries a badge (R-SIG-035). */

@@ -2397,11 +2397,14 @@ on the repository's page, by the client's own publish (the owner, 2026-11-25: "d
   shared error notice with every fact of the answer (R-UI-216), and the file stays chosen. The task is final when the publish answers
   (Q-ANS-8), so the dialog reads it once and not again.
 - **Untrusted.** The browser reads nothing of the archive but its name and size; the server decides everything (R-ANS-010, R-ANS-031).
-- **A repository whose signature gate is on** ([signatures.md](../signatures.md) R-SIG-061): the gate acts at download and never refuses an upload
-  (Q-SIG-79), so the version is stored and its page says that it is refused to readers until it is signed (R-SIG-074). The dialog takes no
-  signature: the client's publish carries none (`ansible-galaxy collection publish` has no option for one), and a detached signature is posted to
-  the version with the operation of R-SIG-031 ([Q-ANS-145](#q-ans-145--the-screens-publish-takes-no-signature-a-gated-repositorys-version-is-signed-afterwards),
-  [H-2180](#h-2180--a-signature-cannot-be-given-on-the-screen)).
+- **A repository whose signature gate is on** ([signatures.md](../signatures.md) R-SIG-061, [Q-ANS-145](#q-ans-145--a-gated-repository-takes-a-signature-on-the-screen-at-the-upload-and-at-the-versions-page)): the gate acts at
+  download and never refuses an upload (Q-SIG-79), so the version is stored either way. Only there the dialog shows **Signature (optional)**, one
+  detached armored signature file of `MANIFEST.json`, which it posts with the operation of R-SIG-031 once the import completed, to the repository
+  or a virtual one's deployment target; while none is chosen it says "This repository serves only artifacts with a verified signature: without
+  one, the version is refused to readers until a signature is added." A refused signature leaves the version published and shows the notice.
+  Every other repository's dialog is unchanged. A version refused for want of a signature offers **Add signature** on its page
+  ([signatures.md](../signatures.md) R-SIG-074). The client's publish carries none (`ansible-galaxy collection publish` has no option for one)
+  ([H-2180](#h-2180--a-version-published-through-a-gated-virtual-repository-is-signed-on-the-screen-only-where-its-target-is-known)).
 
 Galaxy's upload and import log, element by element, and what Quader shows of each:
 
@@ -2445,7 +2448,9 @@ Acceptance criteria:
   the virtual repository; a first publish of a name a remote member serves is refused `shadows_remote_package` without manage; a virtual
   repository without a target issues no token.
 - The client of the three steps and the reading of a Galaxy refusal (`ansible-api.spec.ts`, unit, milliseconds).
-- The dialog's unit tests (`ansible-upload-dialog.spec.ts`), the act on the repository's page (`repository-content.spec.ts`) and on a role's
+- The dialog's unit tests (`ansible-upload-dialog.spec.ts`; of a gated repository: the field only with the gate on, its sentence, the
+  signature posted after a completed import to the repository or a virtual one's deployment target, a refused signature beside a published
+  version), the act on the repository's page (`repository-content.spec.ts`) and on a role's
   page (`ansible-role.spec.ts`); the dialog's states without a stack (`ansible-upload.states.spec.ts`, `make ui-states`).
 
 ### R-ANS-062 · The import warns of a missing changelog, README, requires_ansible and licence
@@ -4291,18 +4296,20 @@ queues the reindex of every local and remote repository whose versions an older 
 [Q-ANS-99](#q-ans-99--the-task-describe-queues-the-reindex-of-what-an-older-generator-made)), under that task's bounds. **Applied in the
 spec:** R-ANS-053, R-ANS-062.
 
-### Q-ANS-145 · The screens' publish takes no signature; a gated repository's version is signed afterwards
+### Q-ANS-145 · A gated repository takes a signature on the screen, at the upload and at the version's page
 
-Decided by the development agent — selected from the options below; it stands until the owner objects. Context: the signature gate of a
-repository (R-SIG-061) acts at download and never refuses an upload (Q-SIG-79); `ansible-galaxy collection publish` sends no signature; a
-detached signature of `MANIFEST.json` is posted with the operation of R-SIG-031.
+Decided by the development agent — selected from the options below; it stands until the owner objects. Revised on 2026-12-03: (a) made a
+screen publish into a gated repository a dead end. Context: the signature gate of a repository (R-SIG-061) acts at download and never refuses
+an upload (Q-SIG-79); `ansible-galaxy collection publish` sends no signature; a detached signature of `MANIFEST.json` is posted with the
+operation of R-SIG-031.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The dialog takes the archive only; the version's page says it is refused until signed (chosen) | As the client publishes | The simple path stays one file; nothing of the gate is decided in the browser | A team that signs at publish posts the signature through the API (H-2180) |
-| (b) An optional field for a detached signature, posted after a completed import | — | Signing in one place | A second write after the first, a field in the first view that most never use |
+| (a) The dialog takes the archive only; the version's page says it is refused until signed | As the client publishes | The simple path stays one file | Signing needs a token and the API: on the screen a dead end |
+| (b) An optional signature field in every dialog | — | Signing in one place | A field most never use, in every dialog |
+| (c) The field only where the gate is on, and **Add signature** at a version refused for want of one (chosen) | Simple by default, the signature where it counts | An ungated repository's dialog is unchanged; a version uploaded unsigned is signed later on its page | A second write after the publish |
 
-**Choice:** (a). **Revisit** with a screen for posting a signature to a version (H-2180). **Applied in the spec:** R-ANS-061.
+**Choice:** (c). **Applied in the spec:** R-ANS-061, R-SIG-074.
 
 ### Q-ANS-130 · A collection's deprecation carries a message for Quader's screens only
 
@@ -4392,12 +4399,14 @@ endpoint whose surface holds the `ui` and `api` families but not `packages` (R-E
 with the notice of a missing page; the default endpoint holds every family. Live only on an installation that serves the UI on an endpoint of
 its own without the protocols. What makes it real: an administration host apart from the clients' host.
 
-### H-2180 · A signature cannot be given on the screen
+### H-2180 · A version published through a gated virtual repository is signed on the screen only where its target is known
 
-Stage: the screens' publish (R-ANS-061) and a version's page. A detached signature is posted to a version only through the operation of
-R-SIG-031, which no screen calls, so a collection uploaded on the screen into a repository whose signature gate is on is refused to its readers
-until a CI job or a person with a token posts its signature. Live for every gated Ansible Galaxy repository. What makes it real: a team that
-publishes from the screen into a gated repository.
+Stage: the screens' publish (R-ANS-061) and a version's page (R-SIG-074). Narrowed on 2026-12-03 (Q-ANS-145): a local repository's version is
+signed in the upload dialog or with **Add signature** on its page. The page judges the gates of the repositories that hold a version and none
+of a virtual one (R-SIG-073), and the dialog learns a virtual repository's deployment target only from its configuration, which the reduced
+view of R-REPO-010 leaves out. So a version published through a gated virtual repository whose target's own gate is off, by a deployer who
+may not read the virtual repository's configuration, is refused through it until a signature is posted through the API. Live for such a
+repository and reader. What makes it real: a team that publishes through a gated virtual repository without reading its configuration.
 
 ### H-2181 · A refusal of the archive's identity comes after its bytes were sent
 

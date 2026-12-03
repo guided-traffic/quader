@@ -1,7 +1,8 @@
 /**
  * The codes a publish of an Ansible Galaxy collection is refused with before its archive was read (formats/ansible.md R-ANS-007,
- * R-ANS-008, R-ANS-061): what the dialog Upload collection says in the reader's language; the notice keeps the server's own sentence,
- * which names the collection and the version, among its facts (R-UI-216).
+ * R-ANS-008, R-ANS-061), and those of a signature added to a version (signatures.md R-SIG-031): what the dialogs Upload collection and
+ * Add signature say in the reader's language; the notice keeps the server's own sentence, which names what was refused, among its facts
+ * (R-UI-216).
  */
 export function describeAnsibleProblem(code: string | null): string | null {
   switch (code) {
@@ -15,6 +16,10 @@ export function describeAnsibleProblem(code: string | null): string | null {
       return $localize`:@@problem.ansible_invalid_request:The server could not read the upload as a collection archive.`;
     case 'shadows_remote_package':
       return $localize`:@@problem.shadows_remote_package:A remote repository serves a package of this name to the same clients. Its first version here needs someone who manages the repository.`;
+    case 'signature_invalid':
+      return $localize`:@@problem.signature_invalid:The file is not a signature of this version: Quader takes one ASCII-armored OpenPGP signature of the collection's MANIFEST.json.`;
+    case 'signature_limit_reached':
+      return $localize`:@@problem.signature_limit_reached:This version holds 16 signatures, the most it takes. Remove one before adding another.`;
     default:
       return null;
   }

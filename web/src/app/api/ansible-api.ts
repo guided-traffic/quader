@@ -11,6 +11,7 @@ import { ScreenPublish, TransferOptions, UploadTransfer } from './upload-transfe
 
 export type AnsibleImportTask = Schema<'AnsibleImportTask'>;
 export type AnsibleTombstone = Schema<'AnsibleTombstone'>;
+export type AnsibleSignature = Schema<'AnsibleSignature'>;
 
 /** The optional filters of the import tasks (Q-API-262): one collection, `<namespace>.<name>`, and one version of it. */
 export interface ImportTaskFilter {
@@ -36,6 +37,12 @@ export abstract class AnsibleApi {
   abstract tombstones(ref: string): PageFetcher<AnsibleTombstone>;
   /** `DELETE …/ansible/tombstones/{collection}/{version}`: clears a tombstone, so that the number can be published again. */
   abstract clearTombstone(ref: string, collection: string, version: string): Promise<void>;
+  /**
+   * `POST …/ansible/collections/{collection}/versions/{version}/signatures` (signatures.md R-SIG-031): a detached OpenPGP signature of
+   * the version's `MANIFEST.json`, armored, for a version of a local repository; `deploy` on the collection. The server checks what it
+   * can without a key (422 `signature_invalid`) and the signature job the rest.
+   */
+  abstract addSignature(ref: string, collection: string, version: string, signature: string): Promise<AnsibleSignature>;
 }
 
 @Injectable()
@@ -76,6 +83,11 @@ export class HttpAnsibleApi extends AnsibleApi {
 
   override async clearTombstone(ref: string, collection: string, version: string): Promise<void> {
     await this.client.delete(`${repositoryUrl(ref)}/ansible/tombstones/${seg(collection)}/${seg(version)}`);
+  }
+
+  override async addSignature(ref: string, collection: string, version: string, signature: string): Promise<AnsibleSignature> {
+    const url = `${repositoryUrl(ref)}/ansible/collections/${seg(collection)}/versions/${seg(version)}/signatures`;
+    return (await this.client.post<AnsibleSignature>(url, { signature })).body;
   }
 }
 

@@ -1380,7 +1380,9 @@ Priority: **P1** · Covers: quader-only
   and it is removed with `DELETE …/signatures/{fingerprint}` (`delete`). Each writes an audit event in its transaction:
   `ansible.signature.added` (`name`, `version`, `fingerprint`, `replaced`) and `ansible.signature.removed` (`name`, `version`,
   `fingerprint`), never the signature itself ([Q-SIG-107](#q-sig-107--posting-and-removing-an-ansible-signature-are-audit-events-of-the-format)).
-  `ansible-galaxy` has no command to upload a signature; a CI job uses its token on this operation. Q-ANS-14 is superseded in part.
+  `ansible-galaxy` has no command to upload a signature; a CI job uses its token on this operation, and the screens call it from the upload
+  dialog of a gated repository and from **Add signature** on a refused version's page (R-SIG-074, [formats/ansible.md](formats/ansible.md)
+  Q-ANS-145). Q-ANS-14 is superseded in part.
 - A virtual version document carries the signatures of the member whose document it serves (R-ANS-013, unchanged).
 
 Measured on 2026-11-21 (R-SIG-042): `ansible-galaxy collection install --keyring … --required-valid-signature-count +1` and `collection
@@ -3664,7 +3666,10 @@ in the main view of a repository; a plain user sees why a download is refused wh
 - **At a version, a file and an image** (R-SIG-035): the badge stays as it is; the version's page shows a banner when an artifact of it is
   refused by a gate in a repository the reader may read: "Downloads are refused in `<project>/<repo>`: it serves only artifacts with a
   verified signature, and `<file>` <the reason's sentence>.", with **Release for this repository** for the holder of R-SIG-070's rights,
-  the dialog of the dashboard. The fact **Signature** of the Files tab and of the file's page says "Refused
+  the dialog of the dashboard, and, before it, **Add signature** where the reason is `missing`, a local repository holds the artifact, its
+  format takes a detached signature posted to the version (Ansible Galaxy's, R-SIG-031) and the reader may `deploy` the package there: a
+  dialog of one signature file, whose answer the page reads again, live while the new signature is checked ([formats/ansible.md](formats/ansible.md)
+  Q-ANS-145). The fact **Signature** of the Files tab and of the file's page says "Refused
   here" with the reason, and a refused file offers no **Download**, as a file the malware gate refuses
   ([api-and-ui.md](api-and-ui.md) Q-UI-882's form). An image lists its platforms with their decision; a platform that passes on its index
   says "Signed through its image index". Under a refused index each platform says **Passes** (with its digest to copy), **Refused here**
@@ -3695,7 +3700,8 @@ file's section ([signature-gate.ts](../../web/src/app/views/signatures/signature
 version and a file; **Release for this repository** and **Withdraw release** with their dialog and question
 ([gate-release-dialog.ts](../../web/src/app/shared/signatures/gate-release-dialog.ts), [gate-releases.ts](../../web/src/app/shared/signatures/gate-releases.ts));
 the refused downloads and the releases in the dashboard's view ([signature-refusals.ts](../../web/src/app/features/vulnerabilities/signature-refusals.ts));
-the impact before a removal, a switch-off, a block and project anchors switched off; the line of the client setup; the words of each reason in
+the impact before a removal, a switch-off, a block and project anchors switched off; the line of the client setup; **Add signature** and its
+dialog ([signature-add-act.ts](../../web/src/app/features/packages/signature-add-act.ts), [signature-add-dialog.ts](../../web/src/app/features/packages/signature-add-dialog.ts)); the words of each reason in
 one place ([gate-words.ts](../../web/src/app/views/signatures/gate-words.ts)). Where it deviates or adds: the section learns that the checks
 are off from the preview's `409 signatures_not_enabled` and reads the preview whenever it opens, so a gate that is off shows what switching it
 on would refuse ([Q-SIG-223](#q-sig-223--the-section-reads-the-preview-when-it-opens-and-learns-from-it-that-the-checks-are-off)); an Owner's
@@ -3727,7 +3733,10 @@ Acceptance criteria:
   switched off); the confirmation shows the preview's numbers; the banner for a refused file and none for a pending one; **Release for this
   repository** only for its holders. Built: [repository-signature-gate.spec.ts](../../web/src/app/features/repositories/repository-signature-gate.spec.ts)
   (thirteen cases, about 0.5 s, the dashboard's list of releases among them), and the impact of a removal and the block's released
-  artifacts with their choice in [signature-settings.spec.ts](../../web/src/app/features/settings/signature-settings.spec.ts).
+  artifacts with their choice in [signature-settings.spec.ts](../../web/src/app/features/settings/signature-settings.spec.ts); **Add
+  signature** only for a deployer, only for a missing signature and only for Ansible Galaxy, its dialog sending the file and the page reading
+  the gate again, in [signature-add-act.spec.ts](../../web/src/app/features/packages/signature-add-act.spec.ts) (five cases, about 0.4 s,
+  a signature of a few hundred bytes).
 - Web unit (Vitest, about 0.2 s): a refused index of two platforms (one passing, one refused) and of three (a release, one not checked, one
   never fetched), the count without the sentence when none passes, ten of fourteen with **Show all 14 platforms**, and a passing index
   that lists no decisions ([signature-gate.spec.ts](../../web/src/app/views/signatures/signature-gate.spec.ts), five cases).

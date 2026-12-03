@@ -1,0 +1,65 @@
+import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { SessionStore } from '../../core/session-store';
+import { QuaderDialog } from '../../shared/ui/dialog';
+import { SignatureAddData, SignatureAddDialog, takesDetachedSignature } from './signature-add-dialog';
+
+/**
+ * **Add signature** in the banner of a version a repository's gate refuses for want of its publisher's signature (formats/ansible.md
+ * H-2180, `SIGNATURE_ADD_ACT` of views/acts.ts): drawn only for a format whose signature is a detached one posted to the version
+ * (R-SIG-031) and for a reader the server allows `deploy` of the package in the repository, the right the operation asks; absent, never
+ * disabled, for anyone else. A signature added calls `changed`, and the page reads the gate's new decision, live while it is checked.
+ */
+@Component({
+  selector: 'quader-signature-add-act',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (allowed.value()) {
+      <p class="gate-banner-actions">
+        <button class="btn btn-default" type="button" data-testid="signature-add" (click)="open()">
+          <ng-container i18n="@@sig.add.action">Add signature</ng-container
+          ><span class="visually-hidden" translate="no">&ngsp;{{ repository() }}</span>
+        </button>
+      </p>
+    }
+  `,
+  styles: `
+    :host {
+      display: contents;
+    }
+    /* Under the banner's sentence, beside the banner's other acts (package-version-view.scss). */
+    .gate-banner-actions {
+      margin-block: var(--quader-space-2) 0;
+    }
+  `,
+})
+export class SignatureAddAct {
+  private readonly session = inject(SessionStore);
+  private readonly dialog = inject(QuaderDialog);
+
+  /** `<project>/<key>` of the local repository that holds the refused artifact. */
+  readonly repository = input.required<string>();
+  readonly format = input.required<string>();
+  readonly package = input.required<string>();
+  readonly version = input.required<string>();
+  readonly changed = input<() => void>(() => undefined);
+
+  protected readonly allowed = resource({
+    params: () => ({ repository: this.repository(), format: this.format(), package: this.package() }),
+    loader: async ({ params }): Promise<boolean> => {
+      if (!takesDetachedSignature(params.format)) return false;
+      try {
+        const [allowed] = await this.session.check([{ repository: params.repository, action: 'deploy', package: params.package }]);
+        return allowed === true;
+      } catch {
+        return false;
+      }
+    },
+  });
+
+  protected async open(): Promise<void> {
+    const data: SignatureAddData = { repository: this.repository(), format: this.format(), package: this.package(), version: this.version() };
+    const ref = this.dialog.open<SignatureAddDialog, SignatureAddData, boolean>(SignatureAddDialog, { data, width: '36rem', maxWidth: '95vw' });
+    if (await firstValueFrom(ref.closed)) this.changed()();
+  }
+}

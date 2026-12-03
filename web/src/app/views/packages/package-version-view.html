@@ -278,12 +278,20 @@
             }
             }
           </p>
-          <!-- The release for the holder of the triage right, the page's act (views/acts.ts). -->
-          @if (gateAct; as slot) {
-            @if (slot.offered()) {
-              <ng-container *ngComponentOutlet="slot.component; inputs: f.act" />
+          <!-- The page's acts (views/acts.ts), side by side: Add signature for a deployer where a signature can be posted (H-2180),
+               the release for the holder of the triage right. -->
+          <div class="gate-banner-acts">
+            @if (f.sign; as sign) {
+              @if (signAct; as slot) {
+                <ng-container *ngComponentOutlet="slot.component; inputs: sign" />
+              }
             }
-          }
+            @if (gateAct; as slot) {
+              @if (slot.offered()) {
+                <ng-container *ngComponentOutlet="slot.component; inputs: f.act" />
+              }
+            }
+          </div>
         </div>
       </div>
     }

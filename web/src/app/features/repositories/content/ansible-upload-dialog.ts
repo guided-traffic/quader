@@ -1,8 +1,8 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AnsibleApi, AnsibleImportTask } from '../../../api/ansible-api';
 import { ApiError } from '../../../api/problem';
-import { splitRef } from '../../../api/repositories-api';
+import { RepositoriesApi, isConsumerView, repoRef, splitRef } from '../../../api/repositories-api';
 import { asFailure } from '../../../core/http/failure';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { Busy } from '../../../shared/ui/busy';
@@ -10,6 +10,7 @@ import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { AnsibleImportTaskView } from '../../packages/ansible-import-task';
 import { formatSize } from '../../packages/format-size';
 import { versionCommands } from '../../packages/package-links';
+import { addSignature } from '../../packages/signature-add-dialog';
 
 /** What the dialog is opened with (R-ANS-061). */
 export interface AnsibleUploadData {
@@ -24,12 +25,27 @@ export interface AnsibleUploadData {
 type Phase = 'choose' | 'sending' | 'importing' | 'done' | 'refused';
 
 /**
+ * The signature gate of the repository the collection goes into (signatures.md R-SIG-061): whether it is on, and the local repository a
+ * signature is posted to, the repository itself or a virtual one's deployment target; null where the document does not name it (a
+ * virtual repository read in the reduced view of R-REPO-010).
+ */
+interface UploadGate {
+  readonly on: boolean;
+  readonly signTo: string | null;
+}
+
+/** What became of the signature sent after a completed publish: added, or refused with every fact of the answer. */
+type Signed = { readonly added: true } | { readonly added: false; readonly failure: ApiError };
+
+/**
  * Upload collection (R-ANS-061, Q-UI-1321): one archive, chosen with a button or dropped, the repository it goes into, and the result.
  * Nothing of the archive is read here but its name and its size, for the dialog: the server reads its namespace, name and version from
  * its `MANIFEST.json` and runs every check of the client's publish. While the bytes go the button spins and a bar shows them; then the
  * server reads the archive within the same request, and its answer is the import task, final when it comes (Q-ANS-8), so nothing is
  * read again. A completed task leads to the version's page; a failed one shows why the archive was not taken; a refusal before the
- * archive was read is the error notice with every fact of the answer (R-UI-216), and the file stays chosen.
+ * archive was read is the error notice with every fact of the answer (R-UI-216), and the file stays chosen. Into a repository whose
+ * signature gate is on, and only there, the dialog takes an optional signature file, posted to the version once its import completed
+ * (R-SIG-031); without one it says before the upload that the version is refused to readers until a signature is added (H-2180).
  */
 @Component({
   selector: 'quader-ansible-upload-dialog',
@@ -44,7 +60,7 @@ type Phase = 'choose' | 'sending' | 'importing' | 'done' | 'refused';
             id="ansible-upload-repository"
             class="select-input field-w-name"
             [disabled]="running() || phase() === 'done'"
-            (change)="repository.set($any($event.target).value)"
+            (change)="repository.set($any($event.target).value); signature.set(null)"
           >
             @for (r of data.repositories; track r) {
               <option [value]="r" [selected]="r === repository()" translate="no">{{ r }}</option>
@@ -66,6 +82,16 @@ type Phase = 'choose' | 'sending' | 'importing' | 'done' | 'refused';
             <ng-container i18n="@@ansible.upload.failed">The archive was not published. The import log says why.</ng-container>
           }
         </p>
+        @if (signed(); as sig) {
+          @if (sig.added) {
+            <p class="outcome" data-testid="ansible-upload-signed" i18n="@@ansible.upload.signed">The signature is added. Quader checks it now.</p>
+          } @else {
+            <p class="outcome" data-testid="ansible-upload-unsigned" i18n="@@ansible.upload.unsigned">
+              The signature was not added: the version is refused to readers until one is added on its page.
+            </p>
+            <quader-error-notice class="signature-failure" [error]="sig.failure" />
+          }
+        }
         <section class="log" i18n-aria-label="@@ansible.upload.log" aria-label="Import log">
           <quader-ansible-import-task [task]="t" />
         </section>
@@ -109,6 +135,39 @@ type Phase = 'choose' | 'sending' | 'importing' | 'done' | 'refused';
           <p class="hint" i18n="@@ansible.upload.hint">
             The archive that ansible-galaxy collection build makes. Quader reads the namespace, the name and the version from it.
           </p>
+        }
+        @if (gate()?.on) {
+          <div class="signature" data-testid="ansible-upload-signature">
+            @if (gate()?.signTo) {
+              <span class="field-label" i18n="@@ansible.upload.signature">Signature (optional)</span>
+              <div class="signature-row">
+                @if (signature(); as s) {
+                  <span class="name" translate="no">{{ s.name }}</span>
+                  @if (!running()) {
+                    <button class="btn btn-tertiary" type="button" (click)="signature.set(null)" i18n="@@ansible.upload.signature-remove">Remove</button>
+                  }
+                } @else if (!running()) {
+                  <button class="btn btn-default" type="button" (click)="sigChooser.click()" i18n="@@ansible.upload.signature-choose">Choose signature</button>
+                }
+                <input
+                  #sigChooser
+                  type="file"
+                  accept=".asc,application/pgp-signature"
+                  class="visually-hidden"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  data-testid="ansible-upload-signature-input"
+                  (change)="chooseSignature($any($event.target).files)"
+                />
+              </div>
+            }
+            @if (!signature()) {
+              <p class="gate-note" data-testid="ansible-upload-gate-note" i18n="@@ansible.upload.gate-note">
+                This repository serves only artifacts with a verified signature: without one, the version is refused to readers until a signature
+                is added.
+              </p>
+            }
+          </div>
         }
         @if (failure(); as f) {
           <quader-error-notice [error]="f" />
@@ -193,12 +252,31 @@ type Phase = 'choose' | 'sending' | 'importing' | 'done' | 'refused';
       display: block;
       margin-block-start: var(--quader-space-3);
     }
+    quader-error-notice.signature-failure {
+      margin-block: 0 var(--quader-space-3);
+    }
+    /* The optional signature of a gated repository: its label, the file or the button, and the gate's sentence while none is chosen. */
+    .signature {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+    }
+    .signature-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--quader-space-3);
+    }
+    .gate-note {
+      margin: 0;
+    }
   `,
 })
 export class AnsibleUploadDialog {
   protected readonly data = inject<AnsibleUploadData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<boolean, AnsibleUploadDialog>>(DialogRef);
   private readonly api = inject(AnsibleApi);
+  private readonly repositories = inject(RepositoriesApi);
 
   protected readonly repository = signal(this.data.repositories[0] ?? '');
   protected readonly file = signal<File | null>(null);
@@ -209,8 +287,29 @@ export class AnsibleUploadDialog {
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly over = signal(false);
   protected readonly announcement = signal('');
+  /** The signature file chosen for a gated repository, sent after a completed import. */
+  protected readonly signature = signal<File | null>(null);
+  protected readonly signed = signal<Signed | null>(null);
   protected readonly running = computed(() => this.phase() === 'sending' || this.phase() === 'importing');
   protected readonly progressLabel = $localize`:@@ansible.upload.progress:Upload progress`;
+  /** The chosen repository's gate, read from its document; a failed read is taken for off, and the dialog stays as it is everywhere else. */
+  private readonly gateRead = resource({
+    params: () => this.repository() || undefined,
+    loader: async ({ params }): Promise<UploadGate> => {
+      try {
+        const doc = (await this.repositories.get(params)).value;
+        if (isConsumerView(doc)) return { on: doc.signatureGate, signTo: doc.class === 'local' ? params : null };
+        const target = doc.class === 'virtual' ? (doc.virtual?.deployTarget ?? null) : params;
+        return {
+          on: doc.signatures?.onlyVerified === true,
+          signTo: doc.class === 'virtual' && target ? repoRef(splitRef(params).project, target) : target,
+        };
+      } catch {
+        return { on: false, signTo: null };
+      }
+    },
+  });
+  protected readonly gate = computed(() => (this.gateRead.hasValue() ? this.gateRead.value() : null));
   /** A task was published in this dialog: the opener's list has a version more. */
   private published = false;
   private abort: AbortController | null = null;
@@ -245,9 +344,15 @@ export class AnsibleUploadDialog {
     this.phase.set('choose');
   }
 
+  protected chooseSignature(list: FileList | null): void {
+    const f = list?.[0];
+    if (f) this.signature.set(f);
+  }
+
   /** Back to the choice of a file after a failed import, in the same repository. */
   protected again(): void {
     this.task.set(null);
+    this.signed.set(null);
     this.file.set(null);
     this.phase.set('choose');
   }
@@ -282,6 +387,7 @@ export class AnsibleUploadDialog {
           if (loaded >= total) this.phase.set('importing');
         },
       });
+      if (t.state === 'completed') await this.sign(t);
       this.task.set(t);
       this.phase.set('done');
       this.published ||= t.state === 'completed';
@@ -301,6 +407,19 @@ export class AnsibleUploadDialog {
       this.announcement.set($localize`:@@ansible.upload.announce.refused:The upload was refused.`);
     } finally {
       this.abort = null;
+    }
+  }
+
+  /** Posts the chosen signature to the version a completed import stored, in the local repository that holds it (R-SIG-031). */
+  private async sign(t: AnsibleImportTask): Promise<void> {
+    const sig = this.signature();
+    const to = this.gate()?.signTo;
+    if (!sig || !to || !this.gate()?.on) return;
+    try {
+      await addSignature(this.api, { repository: to, format: 'ansible', package: `${t.namespace}.${t.name}`, version: t.version }, await sig.text());
+      this.signed.set({ added: true });
+    } catch (e) {
+      this.signed.set({ added: false, failure: asFailure(e) });
     }
   }
 }

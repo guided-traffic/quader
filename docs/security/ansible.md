@@ -120,7 +120,7 @@ audit event `package.metadata_changed`; the collection document carries the flag
 
 ## What this does not cover
 
-- [H-2180](../spec/formats/ansible.md#h-2180--a-signature-cannot-be-given-on-the-screen) - a signature cannot be given on the screen; a version uploaded into a gated repository is refused to readers until one is posted through the API.
+- [H-2180](../spec/formats/ansible.md#h-2180--a-version-published-through-a-gated-virtual-repository-is-signed-on-the-screen-only-where-its-target-is-known) - a version published through a gated virtual repository is signed on the screen only where the deployer reads the virtual repository's configuration; otherwise it is refused through it until a signature is posted through the API.
 - [H-2182](../spec/formats/ansible.md#h-2182--the-screens-upload-needs-the-packages-family-on-the-uis-own-endpoint) - the screen's upload needs the packages family on the UI's own endpoint.
 - [H-2181](../spec/formats/ansible.md#h-2181--a-refusal-of-the-archives-identity-comes-after-its-bytes-were-sent) - a refusal of the archive's identity comes after its bytes were sent.
 

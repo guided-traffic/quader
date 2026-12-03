@@ -46,9 +46,9 @@ import { GateActions } from './gate-releases';
     :host(:last-child) .gate-actions {
       margin-block-end: 0;
     }
-    /* Under the banner's sentence (package-version-view.scss). */
+    /* Under the banner's sentence, beside the banner's other acts (package-version-view.scss). */
     .gate-banner-actions {
-      margin-block-start: var(--quader-space-2);
+      margin-block: var(--quader-space-2) 0;
     }
   `,
 })

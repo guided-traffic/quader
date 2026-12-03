@@ -3,7 +3,9 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AnsibleApi } from '../../../api/ansible-api';
 import { ApiError } from '../../../api/problem';
+import { RepositoriesApi } from '../../../api/repositories-api';
 import { provideFakeApis } from '../../../api/testing/fakes';
+import { FakeRepositoriesApi, FakeRepository } from '../../../api/testing/fakes-catalog';
 import { FakeAnsibleApi, importTask } from '../../../api/testing/fakes-ansible';
 import { describeAnsibleProblem } from '../../../core/http/problem-messages-ansible';
 import { DIALOG_DATA, DialogRef } from '../../../shared/ui/dialog';
@@ -11,7 +13,7 @@ import { expectAccessible, settle, text } from '../../../testing/screen';
 import { AnsibleUploadData, AnsibleUploadDialog } from './ansible-upload-dialog';
 
 /** Opens the dialog as the repository's page and a role's page open it, with the in-memory fakes; `close` records its result. */
-async function open(repositories: readonly string[], setup?: (api: FakeAnsibleApi) => void) {
+async function open(repositories: readonly string[], setup?: (api: FakeAnsibleApi) => void, repos?: (fake: FakeRepositoriesApi) => void) {
   TestBed.resetTestingModule();
   const close = vi.fn();
   await TestBed.configureTestingModule({
@@ -25,6 +27,7 @@ async function open(repositories: readonly string[], setup?: (api: FakeAnsibleAp
   }).compileComponents();
   const api = TestBed.inject(AnsibleApi) as FakeAnsibleApi;
   setup?.(api);
+  repos?.(TestBed.inject(RepositoriesApi) as FakeRepositoriesApi);
   const fixture = TestBed.createComponent(AnsibleUploadDialog);
   await settle(fixture);
   const root = fixture.nativeElement as HTMLElement;
@@ -35,11 +38,33 @@ async function open(repositories: readonly string[], setup?: (api: FakeAnsibleAp
     input.dispatchEvent(new Event('change'));
     await settle(fixture);
   };
+  const chooseSignature = async (content = SIGNATURE): Promise<void> => {
+    const input = root.querySelector<HTMLInputElement>('[data-testid="ansible-upload-signature-input"]')!;
+    const file = new File([content], 'acme-tools-1.0.0.tar.gz.asc', { type: 'application/pgp-signature' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle(fixture);
+  };
   const upload = async (): Promise<void> => {
     buttonOf(root, 'Upload').click();
     await settle(fixture);
   };
-  return { fixture, root, api, close, choose, upload };
+  return { fixture, root, api, close, choose, chooseSignature, upload };
+}
+
+const SIGNATURE = '-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQQLXR86nC5Nb4obPF1+nwCitMbYDgUCaU1rAAAKCRB+nwCitMbY\n-----END PGP SIGNATURE-----\n';
+
+/** An Ansible Galaxy repository of the fake, its signature gate on or off; `virtual` names its deployment target. */
+function ansibleRepository(key: string, gate: boolean, virtual?: string): FakeRepository {
+  return {
+    key,
+    project: 'web',
+    class: virtual ? 'virtual' : 'local',
+    format: 'ansible',
+    description: '',
+    signatures: { fetch: true, onlyVerified: gate, anchors: [] },
+    ...(virtual ? { virtual: { members: [virtual], deployTarget: virtual } } : {}),
+  } as FakeRepository;
 }
 
 function buttonOf(root: ParentNode, label: string): HTMLButtonElement {
@@ -129,8 +154,71 @@ describe('Upload collection (R-ANS-061)', () => {
     expect(d.api.publishedTo).toEqual(['web/ansible']);
   });
 
+  it('R-ANS-061 R-SIG-031 the dialog of a repository whose gate is off is unchanged: no signature field and no sentence of the gate', async () => {
+    const d = await open(['web/ansible-local'], undefined, (fake) => fake.repositories.push(ansibleRepository('ansible-local', false)));
+    await d.choose();
+    expect(d.root.querySelector('[data-testid="ansible-upload-signature"]')).toBeNull();
+    await d.upload();
+    expect(d.api.signed).toEqual([]);
+  });
+
+  it('R-ANS-061 R-SIG-031 into a gated repository the dialog says before the upload that an unsigned version is refused, and sends no signature', async () => {
+    const d = await open(['web/ansible-local'], undefined, (fake) => fake.repositories.push(ansibleRepository('ansible-local', true)));
+    await d.choose();
+    expect(text(d.root.querySelector('[data-testid="ansible-upload-gate-note"]')!)).toBe(
+      'This repository serves only artifacts with a verified signature: without one, the version is refused to readers until a signature is added.',
+    );
+    expect(buttonOf(d.root, 'Choose signature')).toBeTruthy();
+    await expectAccessible(d.root);
+    await d.upload();
+    expect(d.api.publishedTo).toEqual(['web/ansible-local']);
+    expect(d.api.signed).toEqual([]);
+    expect(d.root.querySelector('[data-testid="ansible-upload-signed"]')).toBeNull();
+  });
+
+  it('R-ANS-061 R-SIG-031 a signature chosen for a gated repository is posted to the version the import stored, as the file holds it', async () => {
+    const d = await open(['web/ansible-local'], undefined, (fake) => fake.repositories.push(ansibleRepository('ansible-local', true)));
+    await d.choose();
+    await d.chooseSignature();
+    expect(text(d.root)).toContain('acme-tools-1.0.0.tar.gz.asc');
+    expect(d.root.querySelector('[data-testid="ansible-upload-gate-note"]')).toBeNull();
+    await d.upload();
+    expect(d.api.calls).toEqual(['publish', 'sign:web/ansible-local:acme.tools:1.0.0']);
+    expect(d.api.signed).toEqual([{ ref: 'web/ansible-local', collection: 'acme.tools', version: '1.0.0', signature: SIGNATURE }]);
+    expect(text(d.root.querySelector('[data-testid="ansible-upload-signed"]')!)).toBe('The signature is added. Quader checks it now.');
+  });
+
+  it('R-ANS-061 R-SIG-031 through a gated virtual repository the signature goes to its deployment target; a refused one leaves the version published', async () => {
+    const d = await open(['web/ansible'], undefined, (fake) =>
+      fake.repositories.push(ansibleRepository('ansible-local', false), ansibleRepository('ansible', true, 'ansible-local')),
+    );
+    const real = d.api.addSignature.bind(d.api);
+    d.api.addSignature = async (ref, collection, version, signature) => {
+      await real(ref, collection, version, signature);
+      throw new ApiError(422, { code: 'signature_invalid', status: 422, detail: "The signature does not sign the version's MANIFEST.json." }, 'r-2');
+    };
+    await d.choose();
+    await d.chooseSignature();
+    await d.upload();
+    expect(d.api.publishedTo).toEqual(['web/ansible']);
+    expect(d.api.signed.map((x) => x.ref)).toEqual(['web/ansible-local']);
+    expect(text(d.root.querySelector('[data-testid="ansible-upload-outcome"]')!)).toBe('The collection is published: acme.tools 1.0.0');
+    expect(text(d.root.querySelector('[data-testid="ansible-upload-unsigned"]')!)).toBe(
+      'The signature was not added: the version is refused to readers until one is added on its page.',
+    );
+    expect(text(d.root.querySelector('quader-error-notice')!)).toContain(describeAnsibleProblem('signature_invalid')!);
+  });
+
   it('R-ANS-061 every code a publish is refused with before its archive was read has a sentence of its own', () => {
-    for (const code of ['ansible_version_exists', 'ansible_version_tombstoned', 'ansible_sha256_mismatch', 'ansible_invalid_request', 'shadows_remote_package']) {
+    for (const code of [
+      'ansible_version_exists',
+      'ansible_version_tombstoned',
+      'ansible_sha256_mismatch',
+      'ansible_invalid_request',
+      'shadows_remote_package',
+      'signature_invalid',
+      'signature_limit_reached',
+    ]) {
       expect(describeAnsibleProblem(code), code).not.toBeNull();
     }
     expect(describeAnsibleProblem('not_an_ansible_code')).toBeNull();

@@ -48,7 +48,7 @@ Publishing needs deploy; on a virtual repository it goes to the deployment targe
 - A deleted version's number is blocked (`version_tombstoned`) until an administrator clears its tombstone.
 - A first publish of a name a remote member already serves needs manage on the repository.
 
-Without a client, **Upload collection** in the toolbar of a local or virtual repository's page, or on a namespace's page, takes the built archive, runs the same checks and shows the import log.
+Without a client, **Upload collection** in the toolbar of a local or virtual repository's page, or on a namespace's page, takes the built archive, runs the same checks and shows the import log. Into a repository that serves only signed versions it also takes an optional signature file, added once the import completed.
 
 ## Publish a role: put it into a collection
 
@@ -78,7 +78,7 @@ jq -n --rawfile s MANIFEST.json.asc '{signature: $s}' | curl -fsS -X POST -H "Au
   https://quader.example.com/api/v1/projects/web/repositories/ansible-local/ansible/collections/acme.tools/versions/1.0.0/signatures
 ```
 
-It needs deploy. Quader checks that the signature is one OpenPGP signature over this version's `MANIFEST.json` (else `422 signature_invalid`) and serves it to `collection install --keyring` and `collection verify`. Ask for `--required-valid-signature-count +1`: with `1` alone the client installs an unsigned version silently. A version takes up to 16 signatures. On a repository that serves only signed versions, readers are refused a version until its signature is posted.
+It needs deploy. Quader checks that the signature is one OpenPGP signature over this version's `MANIFEST.json` (else `422 signature_invalid`) and serves it to `collection install --keyring` and `collection verify`. Ask for `--required-valid-signature-count +1`: with `1` alone the client installs an unsigned version silently. A version takes up to 16 signatures. On a repository that serves only signed versions, readers are refused a version until its signature is posted. Without the API, **Add signature** on a refused version's page takes `MANIFEST.json.asc`, for whoever may publish there.
 
 ## Read a collection's documentation
 

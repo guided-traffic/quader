@@ -157,8 +157,12 @@ dl.digests {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.banner-warning .gate-banner-actions {
-  margin-block-start: var(--quader-space-2);
+// The acts under the banner's sentence side by side, each a paragraph with its room above (gate-act.ts, signature-add-act.ts); none
+// drawn, no room.
+.gate-banner-acts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--quader-space-2);
 }
 
 // A Debian package's extended description (R-DEB-038, Q-UI-1270): paragraphs of text, and the verbatim lines (lists, tables) as
