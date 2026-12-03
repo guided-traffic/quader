@@ -111,21 +111,32 @@ export function previewReasonLines(p: SignatureGatePreview): readonly string[] {
  * repositories that serve only verified artifacts refused:", and the repositories with their counts.
  */
 export function impactQuestion(i: SignatureImpact): string {
-  const artifacts = n(i.artifacts);
+  // One artifact and one repository are words of their own; the repositories' count also decides the verb after them.
+  const artifacts =
+    i.artifacts === 1 ? $localize`:@@sig.impact.artifacts-one:1 artifact` : $localize`:@@sig.impact.artifacts:${n(i.artifacts)}:count: artifacts`;
   const repositories = n(i.repositories);
+  if (i.repositories === 1) {
+    if (i.bound === 'upper') {
+      return $localize`:@@sig.impact.upper-one:This change makes at most ${artifacts}:artifacts: in 1 repository that serves only verified artifacts refused:`;
+    }
+    return i.complete
+      ? $localize`:@@sig.impact.exact-one:This change makes ${artifacts}:artifacts: in 1 repository that serves only verified artifacts refused:`
+      : $localize`:@@sig.impact.partial-one:This change makes at least ${artifacts}:artifacts: in 1 repository that serves only verified artifacts refused:`;
+  }
   if (i.bound === 'upper') {
-    return $localize`:@@sig.impact.upper:This change makes at most ${artifacts}:artifacts: artifacts in ${repositories}:repositories: repositories that serve only verified artifacts refused:`;
+    return $localize`:@@sig.impact.upper:This change makes at most ${artifacts}:artifacts: in ${repositories}:repositories: repositories that serve only verified artifacts refused:`;
   }
   return i.complete
-    ? $localize`:@@sig.impact.exact:This change makes ${artifacts}:artifacts: artifacts in ${repositories}:repositories: repositories that serve only verified artifacts refused:`
-    : $localize`:@@sig.impact.partial:This change makes at least ${artifacts}:artifacts: artifacts in ${repositories}:repositories: repositories that serve only verified artifacts refused:`;
+    ? $localize`:@@sig.impact.exact:This change makes ${artifacts}:artifacts: in ${repositories}:repositories: repositories that serve only verified artifacts refused:`
+    : $localize`:@@sig.impact.partial:This change makes at least ${artifacts}:artifacts: in ${repositories}:repositories: repositories that serve only verified artifacts refused:`;
 }
 
 /** The repositories of an impact, "web/docker-local (120)", with "and N more" where the answer names 20 of more. */
 export function impactItems(i: SignatureImpact): readonly string[] {
   const out = i.byRepository.map((b) => `${b.repository} (${n(b.artifacts)})`);
   const more = i.repositories - i.byRepository.length;
-  if (more > 0) out.push($localize`:@@sig.impact.more:and ${n(more)}:count: more repositories`);
+  if (more === 1) out.push($localize`:@@sig.impact.more-one:and 1 more repository`);
+  else if (more > 1) out.push($localize`:@@sig.impact.more:and ${n(more)}:count: more repositories`);
   return out;
 }
 

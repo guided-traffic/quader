@@ -363,7 +363,11 @@ export class MemberPicker {
     const note = this.removalNote()(key);
     this.members.update((m) => m.filter((k) => k !== key));
     this.pickedMember.set([]);
-    const text = $localize`:@@virtual.announce.removed:${key}:key: removed, ${this.members().length}:total: members left`;
+    const left = this.members().length;
+    const text =
+      left === 1
+        ? $localize`:@@virtual.announce.removed-one:${key}:key: removed, 1 member left`
+        : $localize`:@@virtual.announce.removed:${key}:key: removed, ${left}:total: members left`;
     this.announcement.set(note ? `${text} ${note}` : text);
     this.removed.emit(key);
   }

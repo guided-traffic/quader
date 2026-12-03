@@ -247,7 +247,7 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     buttonByText(root, 'Delete issuer').click();
     await settle(fixture);
     const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
-    expect(text(ask)).toContain('Its 1 mappings and their principals are deleted with it.');
+    expect(text(ask)).toContain('Its mapping and its principal are deleted with it.');
     type(ask.querySelector('input') as HTMLInputElement, 'gitlab-com');
     await settle(fixture);
     buttonByText(ask, 'Delete issuer').click();
@@ -406,6 +406,24 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     buttonByText(ask, 'Revoke 2 tokens').click();
     await sleep(fixture, 150);
     expect(ci(get).calls).toContain('revoke {"issuer":"gitlab-com","jobId":"98765"}');
+    expect(ci(get).issuances.filter((i) => i.active)).toHaveLength(0);
+  });
+
+  it('R-CI-020 the confirmation of one matching token speaks of one token', async () => {
+    const { root, fixture, get } = await renderScreen(IssuancesPage, { setup: (g) => (ci(g).issuances = [sampleIssuance()]) });
+    await openFilters(fixture, root);
+    typeInto(filterDrawer()!, 'Issuer', 'gitlab-com');
+    typeInto(filterDrawer()!, 'Job ID', '98765');
+    filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await sleep(fixture, 80);
+    buttonByText(root, 'Revoke matching tokens').click();
+    await sleep(fixture, 100);
+    const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
+    expect(text(ask)).toContain('Revoke 1 token?');
+    expect(text(ask)).toContain('The active token that matches the applied filters stops working');
+    expect(text(ask)).not.toContain('tokens');
+    buttonByText(ask, 'Revoke 1 token').click();
+    await sleep(fixture, 150);
     expect(ci(get).issuances.filter((i) => i.active)).toHaveLength(0);
   });
 

@@ -280,7 +280,9 @@ export class SignatureSettingsPage {
           ? {
               ...off,
               lines: [
-                $localize`:@@sig.switch.off-text:${n}:count: project anchors stay stored and stop applying. The signatures only they know read "Signed · signer not trusted".`,
+                n === 1
+                  ? $localize`:@@sig.switch.off-text-one:1 project anchor stays stored and stops applying. The signatures only it knows read "Signed · signer not trusted".`
+                  : $localize`:@@sig.switch.off-text:${n}:count: project anchors stay stored and stop applying. The signatures only they know read "Signed · signer not trusted".`,
               ],
             }
           : null;

@@ -361,7 +361,9 @@ export class ProjectSettings {
       this.notifier.status(
         result.lowered.length === 0
           ? $localize`:@@project.visibility-saved:Visibility saved.`
-          : $localize`:@@project.visibility-saved-lowered:Visibility saved. ${result.lowered.length}:count: repositories were lowered with it.`,
+          : result.lowered.length === 1
+            ? $localize`:@@project.visibility-saved-lowered-one:Visibility saved. 1 repository was lowered with it.`
+            : $localize`:@@project.visibility-saved-lowered:Visibility saved. ${result.lowered.length}:count: repositories were lowered with it.`,
       );
     } catch (e) {
       this.visibilityError.set(asApiError(e));

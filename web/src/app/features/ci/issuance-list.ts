@@ -488,16 +488,29 @@ export class IssuanceList {
         this.notifier.status($localize`:@@ci.issuances.none-to-revoke:No active token matches the filters.`);
         return;
       }
-      const answer = await this.confirmer.ask({
-        title: $localize`:@@ci.issuances.revoke-title:Revoke ${count}:count: tokens?`,
-        lines: [
-          $localize`:@@ci.issuances.revoke-text:The ${count}:count: active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.`,
-        ],
-        confirmLabel: $localize`:@@ci.issuances.revoke-confirm:Revoke ${count}:count: tokens`,
-      });
+      // One token is a sentence of its own in both languages ("Revoke 1 tokens?" was the plural's).
+      const answer = await this.confirmer.ask(
+        count === 1
+          ? {
+              title: $localize`:@@ci.issuances.revoke-title-one:Revoke 1 token?`,
+              lines: [
+                $localize`:@@ci.issuances.revoke-text-one:The active token that matches the applied filters stops working at once on every replica. A running job that uses it fails. This cannot be undone.`,
+              ],
+              confirmLabel: $localize`:@@ci.issuances.revoke-confirm-one:Revoke 1 token`,
+            }
+          : {
+              title: $localize`:@@ci.issuances.revoke-title:Revoke ${count}:count: tokens?`,
+              lines: [
+                $localize`:@@ci.issuances.revoke-text:The ${count}:count: active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.`,
+              ],
+              confirmLabel: $localize`:@@ci.issuances.revoke-confirm:Revoke ${count}:count: tokens`,
+            },
+      );
       if (answer === null) return;
       const revoked = await this.api.revokeIssuances(request);
-      this.notifier.status($localize`:@@ci.issuances.revoked:${revoked}:count: tokens revoked.`);
+      this.notifier.status(
+        revoked === 1 ? $localize`:@@ci.issuances.revoked-one:1 token revoked.` : $localize`:@@ci.issuances.revoked:${revoked}:count: tokens revoked.`,
+      );
       await this.apply();
     } catch (e) {
       this.actionError.set(asApiError(e));

@@ -176,9 +176,11 @@ export class IssuerDetail {
       title: $localize`:@@ci.issuer.delete-title:Delete issuer ${i.name}:name:?`,
       lines: [
         $localize`:@@ci.issuer.delete-text:The tokens issued through this issuer are revoked at once and no job of the instance can exchange a token any more.`,
-        ...(count > 0
-          ? [$localize`:@@ci.issuer.delete-mappings:Its ${count}:count: mappings and their principals are deleted with it.`]
-          : []),
+        ...(count === 1
+          ? [$localize`:@@ci.issuer.delete-mappings-one:Its mapping and its principal are deleted with it.`]
+          : count > 1
+            ? [$localize`:@@ci.issuer.delete-mappings:Its ${count}:count: mappings and their principals are deleted with it.`]
+            : []),
       ],
       confirmLabel: $localize`:@@ci.issuer.delete-confirm:Delete issuer`,
       typeToConfirm: i.name,

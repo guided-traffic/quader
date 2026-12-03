@@ -944,9 +944,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
       const saved = await this.api.patch(this.ref(), { remote: { delivery } }, this.etag);
       this.takeStored(saved.value, saved.etag);
       this.notifier.status(
-        allowed !== null
-          ? $localize`:@@delivery.saved-only-allowed:Saved. ${allowed}:count: stored packages are allowed, and the repository delivers only what is allowed.`
-          : delivery.mode === 'onlyAllowed'
+        allowed === 1
+          ? $localize`:@@delivery.saved-only-allowed-one:Saved. 1 stored package is allowed, and the repository delivers only what is allowed.`
+          : allowed !== null
+            ? $localize`:@@delivery.saved-only-allowed:Saved. ${allowed}:count: stored packages are allowed, and the repository delivers only what is allowed.`
+            : delivery.mode === 'onlyAllowed'
             ? $localize`:@@delivery.saved-only:Saved. The repository delivers only what is allowed.`
             : $localize`:@@delivery.saved-all:Saved. The repository delivers everything except what is blocked.`,
       );

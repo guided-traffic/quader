@@ -267,7 +267,9 @@ export class BlockDialog {
         ...(released.length > 0 ? { withdrawReleases: released.map((r) => ({ repository: r.repository, sha256: r.sha256 })) } : {}),
       });
       this.notifier.status(
-        released.length > 0
+        released.length === 1
+          ? $localize`:@@sig.block.created-withdrawn-one:Signer blocked and 1 release withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
+          : released.length > 0
           ? $localize`:@@sig.block.created-withdrawn:Signer blocked and ${released.length}:count: releases withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
           : $localize`:@@sig.block.created:Signer blocked. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`,
       );

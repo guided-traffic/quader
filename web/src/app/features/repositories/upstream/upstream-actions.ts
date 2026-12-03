@@ -282,7 +282,11 @@ export class UpstreamActions {
     const out = await this.run(s, () =>
       this.requests.discard(this.repository(), { name: s.name, ...(s.version ? { version: s.version } : {}) }, newIdempotencyKey()),
     );
-    if (out !== null) this.notifier.status($localize`:@@upstream.discard.done:Discarded: ${out.versions.length}:versions: versions, ${out.files}:files: files.`);
+    if (out === null) return;
+    const versions =
+      out.versions.length === 1 ? $localize`:@@upstream.discard.versions-one:1 version` : $localize`:@@upstream.discard.versions:${out.versions.length}:count: versions`;
+    const files = out.files === 1 ? $localize`:@@upstream.discard.files-one:1 file` : $localize`:@@upstream.discard.files:${out.files}:count: files`;
+    this.notifier.status($localize`:@@upstream.discard.done:Discarded: ${versions}:versions:, ${files}:files:.`);
   }
 }
 

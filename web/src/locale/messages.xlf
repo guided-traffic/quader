@@ -9962,9 +9962,33 @@
         <source>No active token matches the filters.</source>
       </segment>
     </unit>
+    <unit id="ci.issuances.revoke-title-one">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:495</note>
+      </notes>
+      <segment>
+        <source>Revoke 1 token?</source>
+      </segment>
+    </unit>
+    <unit id="ci.issuances.revoke-text-one">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:497</note>
+      </notes>
+      <segment>
+        <source>The active token that matches the applied filters stops working at once on every replica. A running job that uses it fails. This cannot be undone.</source>
+      </segment>
+    </unit>
+    <unit id="ci.issuances.revoke-confirm-one">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:499</note>
+      </notes>
+      <segment>
+        <source>Revoke 1 token</source>
+      </segment>
+    </unit>
     <unit id="ci.issuances.revoke-title">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:492</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:502</note>
       </notes>
       <segment>
         <source>Revoke <ph id="0" equiv="count" disp="count"/> tokens?</source>
@@ -9972,7 +9996,7 @@
     </unit>
     <unit id="ci.issuances.revoke-text">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:494</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:504</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="count" disp="count"/> active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.</source>
@@ -9980,15 +10004,23 @@
     </unit>
     <unit id="ci.issuances.revoke-confirm">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:496</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:506</note>
       </notes>
       <segment>
         <source>Revoke <ph id="0" equiv="count" disp="count"/> tokens</source>
       </segment>
     </unit>
+    <unit id="ci.issuances.revoked-one">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:512</note>
+      </notes>
+      <segment>
+        <source>1 token revoked.</source>
+      </segment>
+    </unit>
     <unit id="ci.issuances.revoked">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:500</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:512</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="revoked"/> tokens revoked.</source>
@@ -10146,9 +10178,17 @@
         <source>The tokens issued through this issuer are revoked at once and no job of the instance can exchange a token any more.</source>
       </segment>
     </unit>
-    <unit id="ci.issuer.delete-mappings">
+    <unit id="ci.issuer.delete-mappings-one">
       <notes>
         <note category="location">src/app/features/ci/issuer-detail.ts:180</note>
+      </notes>
+      <segment>
+        <source>Its mapping and its principal are deleted with it.</source>
+      </segment>
+    </unit>
+    <unit id="ci.issuer.delete-mappings">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-detail.ts:182</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="count"/> mappings and their principals are deleted with it.</source>
@@ -10156,7 +10196,7 @@
     </unit>
     <unit id="ci.issuer.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:183</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:185</note>
       </notes>
       <segment>
         <source>Delete issuer</source>
@@ -10164,7 +10204,7 @@
     </unit>
     <unit id="ci.issuer.deleted">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:190</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:192</note>
       </notes>
       <segment>
         <source>CI issuer deleted.</source>
@@ -10172,7 +10212,7 @@
     </unit>
     <unit id="ci.create.heading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:205</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:207</note>
       </notes>
       <segment>
         <source>New CI issuer</source>
@@ -20388,7 +20428,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-dialog.ts:58,60</note>
         <note category="location">src/app/features/projects/project-settings.ts:65,67</note>
-        <note category="location">src/app/features/projects/project-settings.ts:431</note>
+        <note category="location">src/app/features/projects/project-settings.ts:433</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -20453,7 +20493,7 @@
     <unit id="project-dialog.display-name-invalid">
       <notes>
         <note category="location">src/app/features/projects/project-dialog.ts:163</note>
-        <note category="location">src/app/features/projects/project-settings.ts:404</note>
+        <note category="location">src/app/features/projects/project-settings.ts:406</note>
       </notes>
       <segment>
         <source>The display name is required, 1 to 128 characters.</source>
@@ -20907,7 +20947,7 @@
     <unit id="project.description-optional">
       <notes>
         <note category="location">src/app/features/projects/project-settings.ts:77,79</note>
-        <note category="location">src/app/features/projects/project-settings.ts:432</note>
+        <note category="location">src/app/features/projects/project-settings.ts:434</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -21117,9 +21157,17 @@
         <source>Visibility saved.</source>
       </segment>
     </unit>
+    <unit id="project.visibility-saved-lowered-one">
+      <notes>
+        <note category="location">src/app/features/projects/project-settings.ts:365</note>
+      </notes>
+      <segment>
+        <source>Visibility saved. 1 repository was lowered with it.</source>
+      </segment>
+    </unit>
     <unit id="project.visibility-saved-lowered">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:364</note>
+        <note category="location">src/app/features/projects/project-settings.ts:366</note>
       </notes>
       <segment>
         <source>Visibility saved. <ph id="0" equiv="count" disp="result.lowered.length"/> repositories were lowered with it.</source>
@@ -21127,7 +21175,7 @@
     </unit>
     <unit id="project.lower-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:378</note>
+        <note category="location">src/app/features/projects/project-settings.ts:380</note>
       </notes>
       <segment>
         <source>Lower project <ph id="0" equiv="key" disp="project.key"/> to <ph id="1" equiv="level" disp="levelName(level)"/>?</source>
@@ -21135,7 +21183,7 @@
     </unit>
     <unit id="project.lower-none">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:381</note>
+        <note category="location">src/app/features/projects/project-settings.ts:383</note>
       </notes>
       <segment>
         <source>No repository is above the new level. Anyone who reads the project only through its visibility loses access.</source>
@@ -21143,7 +21191,7 @@
     </unit>
     <unit id="project.lower-text">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:382</note>
+        <note category="location">src/app/features/projects/project-settings.ts:384</note>
       </notes>
       <segment>
         <source>These repositories are lowered with the project. Anyone who reads them only through their visibility loses access.</source>
@@ -21151,7 +21199,7 @@
     </unit>
     <unit id="project.lower-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:390</note>
+        <note category="location">src/app/features/projects/project-settings.ts:392</note>
       </notes>
       <segment>
         <source>Lower the visibility</source>
@@ -21159,7 +21207,7 @@
     </unit>
     <unit id="project.saved">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:442</note>
+        <note category="location">src/app/features/projects/project-settings.ts:444</note>
       </notes>
       <segment>
         <source>Project saved.</source>
@@ -21167,7 +21215,7 @@
     </unit>
     <unit id="project.delete-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:456</note>
+        <note category="location">src/app/features/projects/project-settings.ts:458</note>
       </notes>
       <segment>
         <source>Delete project <ph id="0" equiv="key" disp="p.key"/>?</source>
@@ -21175,7 +21223,7 @@
     </unit>
     <unit id="project.delete-text">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:458</note>
+        <note category="location">src/app/features/projects/project-settings.ts:460</note>
       </notes>
       <segment>
         <source>The project, its permission policies and its member entries are deleted. The policies stop granting at once on every replica. This cannot be undone.</source>
@@ -21183,7 +21231,7 @@
     </unit>
     <unit id="project.delete-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:460</note>
+        <note category="location">src/app/features/projects/project-settings.ts:462</note>
       </notes>
       <segment>
         <source>Delete project</source>
@@ -21191,7 +21239,7 @@
     </unit>
     <unit id="project.deleted">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:468</note>
+        <note category="location">src/app/features/projects/project-settings.ts:470</note>
       </notes>
       <segment>
         <source>Project deleted.</source>
@@ -22711,9 +22759,17 @@
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items. They are deleted for good.</source>
       </segment>
     </unit>
+    <unit id="files.delete.folder-one">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:546</note>
+      </notes>
+      <segment>
+        <source>The folder holds 1 item. It is deleted for good.</source>
+      </segment>
+    </unit>
     <unit id="files.delete.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:545</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:547</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items. They are deleted for good.</source>
@@ -22721,7 +22777,7 @@
     </unit>
     <unit id="files.delete.file">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:553</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:555</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -22729,7 +22785,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:556</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:558</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -22737,7 +22793,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:558</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:560</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -22745,8 +22801,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:566</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:576</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:568</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:578</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -22754,7 +22810,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:577</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:579</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -26136,17 +26192,25 @@
         <source><ph id="0" equiv="count" disp="keys.length"/> repositories added, <ph id="1" equiv="total" disp="total"/> members in all</source>
       </segment>
     </unit>
-    <unit id="virtual.announce.removed">
+    <unit id="virtual.announce.removed-one">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:366</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:369</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="key" disp="key"/> removed, <ph id="1" equiv="total" disp="this.members().length"/> members left</source>
+        <source><ph id="0" equiv="key" disp="key"/> removed, 1 member left</source>
+      </segment>
+    </unit>
+    <unit id="virtual.announce.removed">
+      <notes>
+        <note category="location">src/app/features/repositories/member-picker.ts:370</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="key" disp="key"/> removed, <ph id="1" equiv="total" disp="left"/> members left</source>
       </segment>
     </unit>
     <unit id="virtual.announce.moved">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:392</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:396</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key!"/> moved to position <ph id="1" equiv="position" disp="position"/> of <ph id="2" equiv="total" disp="total"/></source>
@@ -28221,7 +28285,7 @@
     <unit id="repo.enable.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:588,590</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1112</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1114</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -28246,7 +28310,7 @@
     <unit id="repo.disable.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:592,594</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1107</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1109</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -28425,9 +28489,17 @@
         <source>Quader delivers every download of this repository itself now.</source>
       </segment>
     </unit>
-    <unit id="delivery.saved-only-allowed">
+    <unit id="delivery.saved-only-allowed-one">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:948</note>
+      </notes>
+      <segment>
+        <source>Saved. 1 stored package is allowed, and the repository delivers only what is allowed.</source>
+      </segment>
+    </unit>
+    <unit id="delivery.saved-only-allowed">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:950</note>
       </notes>
       <segment>
         <source>Saved. <ph id="0" equiv="count" disp="allowed"/> stored packages are allowed, and the repository delivers only what is allowed.</source>
@@ -28435,7 +28507,7 @@
     </unit>
     <unit id="delivery.saved-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:950</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:952</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers only what is allowed.</source>
@@ -28443,7 +28515,7 @@
     </unit>
     <unit id="delivery.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:951</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:953</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers everything except what is blocked.</source>
@@ -28451,7 +28523,7 @@
     </unit>
     <unit id="syncs.settings.saved-paused">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:973</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:975</note>
       </notes>
       <segment>
         <source>Saved. No sync of this repository starts a run until they are resumed.</source>
@@ -28459,7 +28531,7 @@
     </unit>
     <unit id="syncs.settings.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:974</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:976</note>
       </notes>
       <segment>
         <source>Saved. The syncs of this repository run at the new interval from their next run.</source>
@@ -28467,7 +28539,7 @@
     </unit>
     <unit id="repo.members.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1007</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1009</note>
       </notes>
       <segment>
         <source>Members saved.</source>
@@ -28475,7 +28547,7 @@
     </unit>
     <unit id="mirror.paused-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1036</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1038</note>
       </notes>
       <segment>
         <source>Mirror paused.</source>
@@ -28483,7 +28555,7 @@
     </unit>
     <unit id="mirror.resumed-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1036</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1038</note>
       </notes>
       <segment>
         <source>Mirror resumed.</source>
@@ -28491,7 +28563,7 @@
     </unit>
     <unit id="repo.disable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1103</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1105</note>
       </notes>
       <segment>
         <source>Disable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -28499,7 +28571,7 @@
     </unit>
     <unit id="repo.disable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1105</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1107</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
@@ -28507,7 +28579,7 @@
     </unit>
     <unit id="repo.enable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1110</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1112</note>
       </notes>
       <segment>
         <source>Enable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -28515,7 +28587,7 @@
     </unit>
     <unit id="repo.enable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1111</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1113</note>
       </notes>
       <segment>
         <source>Clients can download from it and publish to it again.</source>
@@ -28523,7 +28595,7 @@
     </unit>
     <unit id="repo.disable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1147</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1149</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> disabled.</source>
@@ -28531,7 +28603,7 @@
     </unit>
     <unit id="repo.enable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1148</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1150</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> enabled.</source>
@@ -28539,7 +28611,7 @@
     </unit>
     <unit id="repo.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1154</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1156</note>
         <note category="location">src/app/features/repositories/repository-list.ts:517</note>
       </notes>
       <segment>
@@ -28548,7 +28620,7 @@
     </unit>
     <unit id="repo.delete.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1156</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1158</note>
         <note category="location">src/app/features/repositories/repository-list.ts:519</note>
       </notes>
       <segment>
@@ -28557,7 +28629,7 @@
     </unit>
     <unit id="repo.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1158</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1160</note>
         <note category="location">src/app/features/repositories/repository-list.ts:521</note>
       </notes>
       <segment>
@@ -28566,7 +28638,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1192</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1194</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -28574,7 +28646,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1210</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1212</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -28582,7 +28654,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1212</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1214</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -28590,7 +28662,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1214</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1216</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -28598,7 +28670,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1223</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1225</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -28606,7 +28678,7 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1237</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1239</note>
         <note category="location">src/app/features/repositories/repository-list.ts:566</note>
       </notes>
       <segment>
@@ -28615,7 +28687,7 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1242</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1244</note>
         <note category="location">src/app/features/repositories/repository-list.ts:556</note>
       </notes>
       <segment>
@@ -28624,7 +28696,7 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1247</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1249</note>
         <note category="location">src/app/features/repositories/repository-list.ts:468</note>
       </notes>
       <segment>
@@ -28633,7 +28705,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1253</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1255</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -28641,7 +28713,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1256</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1258</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -28649,7 +28721,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1259</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1261</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -28657,7 +28729,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1260</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1262</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>
@@ -32463,17 +32535,49 @@
         <source>Discard</source>
       </segment>
     </unit>
-    <unit id="upstream.discard.done">
+    <unit id="upstream.discard.versions-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:285</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:287</note>
       </notes>
       <segment>
-        <source>Discarded: <ph id="0" equiv="versions" disp="out.versions.length"/> versions, <ph id="1" equiv="files" disp="out.files"/> files.</source>
+        <source>1 version</source>
+      </segment>
+    </unit>
+    <unit id="upstream.discard.versions">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:287</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="out.versions.length"/> versions</source>
+      </segment>
+    </unit>
+    <unit id="upstream.discard.files-one">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:288</note>
+      </notes>
+      <segment>
+        <source>1 file</source>
+      </segment>
+    </unit>
+    <unit id="upstream.discard.files">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:288</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="out.files"/> files</source>
+      </segment>
+    </unit>
+    <unit id="upstream.discard.done">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:289</note>
+      </notes>
+      <segment>
+        <source>Discarded: <ph id="0" equiv="versions" disp="versions"/>, <ph id="1" equiv="files" disp="files"/>.</source>
       </segment>
     </unit>
     <unit id="upstream.switch.delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:300</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:304</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="subject"/> is delivered.</source>
@@ -32481,7 +32585,7 @@
     </unit>
     <unit id="upstream.switch.not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:301</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:305</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="subject"/> is not delivered.</source>
@@ -32489,7 +32593,7 @@
     </unit>
     <unit id="upstream.switch.package-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:307</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:311</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is delivered with every version that has no setting of its own, future ones included.</source>
@@ -32497,7 +32601,7 @@
     </unit>
     <unit id="upstream.switch.package-not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:308</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:312</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is not delivered, apart from the versions that have a setting of their own.</source>
@@ -32505,7 +32609,7 @@
     </unit>
     <unit id="upstream.switch.own-one-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:315</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:319</note>
       </notes>
       <segment>
         <source>One version has a setting of its own: it is allowed. It is kept unless you reset it.</source>
@@ -32513,7 +32617,7 @@
     </unit>
     <unit id="upstream.switch.own-one-blocked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:316</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:320</note>
       </notes>
       <segment>
         <source>One version has a setting of its own: it is blocked. It is kept unless you reset it.</source>
@@ -32521,7 +32625,7 @@
     </unit>
     <unit id="upstream.switch.own-many">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:318</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:322</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="own"/> versions have settings of their own: <ph id="1" equiv="allowed" disp="allow"/> allowed, <ph id="2" equiv="blocked" disp="block"/> blocked. They are kept unless you reset them.</source>
@@ -37124,7 +37228,7 @@
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:28,29</note>
         <note category="location">src/app/features/settings/malware-settings.ts:221</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:337</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:348</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded</source>
@@ -37215,7 +37319,7 @@
     <unit id="malware.rescan.confirm">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:105,108</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:361</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:372</note>
       </notes>
       <segment>
         <source>Scan everything again</source>
@@ -37414,17 +37518,49 @@
         <source>Quader has not counted yet how many artifacts have no verdict or could not be checked. They will wait or be refused until they are scanned or released.</source>
       </segment>
     </unit>
-    <unit id="malware.settings.backlog-question">
+    <unit id="malware.settings.backlog-unchecked-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:287</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:292</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="unchecked" disp="n"/> artifacts have no verdict yet and <ph id="1" equiv="notCheckable" disp="m"/> could not be checked. They will wait or be refused until they are scanned or released.</source>
+        <source>1 artifact has no verdict yet</source>
+      </segment>
+    </unit>
+    <unit id="malware.settings.backlog-unchecked">
+      <notes>
+        <note category="location">src/app/features/settings/malware-settings.ts:293</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> artifacts have no verdict yet</source>
+      </segment>
+    </unit>
+    <unit id="malware.settings.backlog-not-checkable-one">
+      <notes>
+        <note category="location">src/app/features/settings/malware-settings.ts:296</note>
+      </notes>
+      <segment>
+        <source>1 could not be checked</source>
+      </segment>
+    </unit>
+    <unit id="malware.settings.backlog-not-checkable">
+      <notes>
+        <note category="location">src/app/features/settings/malware-settings.ts:297</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="m"/> could not be checked</source>
+      </segment>
+    </unit>
+    <unit id="malware.settings.backlog-question">
+      <notes>
+        <note category="location">src/app/features/settings/malware-settings.ts:298</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="unchecked" disp="first"/> and <ph id="1" equiv="notCheckable" disp="second"/>. They will wait or be refused until they are scanned or released.</source>
       </segment>
     </unit>
     <unit id="malware.settings.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:297</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:308</note>
       </notes>
       <segment>
         <source>Let only checked artifacts be downloaded?</source>
@@ -37432,7 +37568,7 @@
     </unit>
     <unit id="malware.settings.confirm">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:299</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:310</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -37440,7 +37576,7 @@
     </unit>
     <unit id="malware.settings.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:309</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:320</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded now.</source>
@@ -37448,7 +37584,7 @@
     </unit>
     <unit id="malware.settings.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:310</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:321</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked can be downloaded again.</source>
@@ -37456,7 +37592,7 @@
     </unit>
     <unit id="malware.rescan.title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:357</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:368</note>
       </notes>
       <segment>
         <source>Scan every artifact again?</source>
@@ -37464,15 +37600,23 @@
     </unit>
     <unit id="malware.rescan.text">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:359</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:370</note>
       </notes>
       <segment>
         <source>Every verdict is scanned again with the signature database in use, after the work that waits. Each verdict stays in force until its new scan.</source>
       </segment>
     </unit>
+    <unit id="malware.rescan.done-one">
+      <notes>
+        <note category="location">src/app/features/settings/malware-settings.ts:382</note>
+      </notes>
+      <segment>
+        <source>1 verdict is marked to be scanned again.</source>
+      </segment>
+    </unit>
     <unit id="malware.rescan.done">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:369</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:383</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> verdicts are marked to be scanned again.</source>
@@ -37602,7 +37746,7 @@
       <notes>
         <note category="location">src/app/features/settings/signature-settings.html:71,72</note>
         <note category="location">src/app/features/settings/signature-settings.ts:145</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:323</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:325</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project</source>
@@ -37915,9 +38059,17 @@
         <source>Switch off</source>
       </segment>
     </unit>
+    <unit id="sig.switch.off-text-one">
+      <notes>
+        <note category="location">src/app/features/settings/signature-settings.ts:284</note>
+      </notes>
+      <segment>
+        <source>1 project anchor stays stored and stops applying. The signatures only it knows read &quot;Signed · signer not trusted&quot;.</source>
+      </segment>
+    </unit>
     <unit id="sig.switch.off-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:283</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:285</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> project anchors stay stored and stop applying. The signatures only they know read &quot;Signed · signer not trusted&quot;.</source>
@@ -37925,7 +38077,7 @@
     </unit>
     <unit id="sig.switch.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:296</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:298</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project now.</source>
@@ -37933,7 +38085,7 @@
     </unit>
     <unit id="sig.switch.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:297</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:299</note>
       </notes>
       <segment>
         <source>Project trust anchors are switched off.</source>
@@ -37941,7 +38093,7 @@
     </unit>
     <unit id="sig.block.lift-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:344</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:346</note>
       </notes>
       <segment>
         <source>Lift this block?</source>
@@ -37949,7 +38101,7 @@
     </unit>
     <unit id="sig.block.lift-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:345</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:347</note>
       </notes>
       <segment>
         <source>The signer&apos;s signatures are judged by the trust anchors again.</source>
@@ -37957,7 +38109,7 @@
     </unit>
     <unit id="sig.block.lift-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:346</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:348</note>
       </notes>
       <segment>
         <source>Lift block</source>
@@ -37965,7 +38117,7 @@
     </unit>
     <unit id="sig.block.lifted">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:354</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:356</note>
       </notes>
       <segment>
         <source>Block lifted.</source>
@@ -57027,9 +57179,17 @@
         <source>The identity, exact or as a pattern of the whole identity.</source>
       </segment>
     </unit>
-    <unit id="sig.block.created-withdrawn">
+    <unit id="sig.block.created-withdrawn-one">
       <notes>
         <note category="location">src/app/shared/signatures/block-dialog.ts:271</note>
+      </notes>
+      <segment>
+        <source>Signer blocked and 1 release withdrawn. Its signatures read &quot;Signed · signer not trusted&quot; once the trust is recomputed.</source>
+      </segment>
+    </unit>
+    <unit id="sig.block.created-withdrawn">
+      <notes>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:273</note>
       </notes>
       <segment>
         <source>Signer blocked and <ph id="0" equiv="count" disp="released.length"/> releases withdrawn. Its signatures read &quot;Signed · signer not trusted&quot; once the trust is recomputed.</source>
@@ -57037,7 +57197,7 @@
     </unit>
     <unit id="sig.block.created">
       <notes>
-        <note category="location">src/app/shared/signatures/block-dialog.ts:272</note>
+        <note category="location">src/app/shared/signatures/block-dialog.ts:274</note>
       </notes>
       <segment>
         <source>Signer blocked. Its signatures read &quot;Signed · signer not trusted&quot; once the trust is recomputed.</source>
@@ -64175,33 +64335,81 @@
         <source>At least <ph id="0" equiv="refused" disp="refused"/> of the first <ph id="1" equiv="artifacts" disp="of"/> artifacts read in this repository have no verified signature that this setting accepts and will be refused. The preview stopped before the end.</source>
       </segment>
     </unit>
-    <unit id="sig.impact.upper">
+    <unit id="sig.impact.artifacts-one">
       <notes>
-        <note category="location">src/app/views/signatures/gate-words.ts:117</note>
+        <note category="location">src/app/views/signatures/gate-words.ts:116</note>
       </notes>
       <segment>
-        <source>This change makes at most <ph id="0" equiv="artifacts" disp="artifacts"/> artifacts in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
+        <source>1 artifact</source>
       </segment>
     </unit>
-    <unit id="sig.impact.exact">
+    <unit id="sig.impact.artifacts">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:116</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n(i.artifacts)"/> artifacts</source>
+      </segment>
+    </unit>
+    <unit id="sig.impact.upper-one">
       <notes>
         <note category="location">src/app/views/signatures/gate-words.ts:120</note>
       </notes>
       <segment>
-        <source>This change makes <ph id="0" equiv="artifacts" disp="artifacts"/> artifacts in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
+        <source>This change makes at most <ph id="0" equiv="artifacts" disp="artifacts"/> in 1 repository that serves only verified artifacts refused:</source>
+      </segment>
+    </unit>
+    <unit id="sig.impact.exact-one">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:123</note>
+      </notes>
+      <segment>
+        <source>This change makes <ph id="0" equiv="artifacts" disp="artifacts"/> in 1 repository that serves only verified artifacts refused:</source>
+      </segment>
+    </unit>
+    <unit id="sig.impact.partial-one">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:124</note>
+      </notes>
+      <segment>
+        <source>This change makes at least <ph id="0" equiv="artifacts" disp="artifacts"/> in 1 repository that serves only verified artifacts refused:</source>
+      </segment>
+    </unit>
+    <unit id="sig.impact.upper">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:127</note>
+      </notes>
+      <segment>
+        <source>This change makes at most <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
+      </segment>
+    </unit>
+    <unit id="sig.impact.exact">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:130</note>
+      </notes>
+      <segment>
+        <source>This change makes <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
       </segment>
     </unit>
     <unit id="sig.impact.partial">
       <notes>
-        <note category="location">src/app/views/signatures/gate-words.ts:121</note>
+        <note category="location">src/app/views/signatures/gate-words.ts:131</note>
       </notes>
       <segment>
-        <source>This change makes at least <ph id="0" equiv="artifacts" disp="artifacts"/> artifacts in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
+        <source>This change makes at least <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
+      </segment>
+    </unit>
+    <unit id="sig.impact.more-one">
+      <notes>
+        <note category="location">src/app/views/signatures/gate-words.ts:138</note>
+      </notes>
+      <segment>
+        <source>and 1 more repository</source>
       </segment>
     </unit>
     <unit id="sig.impact.more">
       <notes>
-        <note category="location">src/app/views/signatures/gate-words.ts:128</note>
+        <note category="location">src/app/views/signatures/gate-words.ts:139</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n(more)"/> more repositories</source>
