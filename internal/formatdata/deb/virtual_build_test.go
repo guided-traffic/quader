@@ -1,6 +1,7 @@
 package deb
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -21,7 +22,7 @@ func at(s string) *time.Time {
 // R-DEB-025: a member release past its Valid-Until is not merged; an unexpired one hands its Valid-Until on.
 func TestAdmitReleaseHoldsAMemberReleaseToItsValidUntil(t *testing.T) {
 	now := *at("2026-11-09T12:00:00Z")
-	m := VirtualMember{Key: "debian", URL: "https://deb.example/debian/"}
+	m := VirtualMember{Key: "debian", Name: "debian", URL: "https://deb.example/debian/"}
 	rel := rows.Release{ReleaseDate: at("2026-11-09T10:00:00Z")}
 
 	_, _, err := admitRelease(m, rel, *at("2026-11-09T11:00:00Z"), virtualInputs{}, now)
@@ -43,7 +44,7 @@ func TestAdmitReleaseHoldsAMemberReleaseToItsValidUntil(t *testing.T) {
 // the upstream it came from only, and a member without a record (new, or one that left and came back) has no floor.
 func TestAdmitReleaseRefusesARollbackOfTheRecordedDate(t *testing.T) {
 	now := *at("2026-11-09T12:00:00Z")
-	m := VirtualMember{Key: "debian", URL: "https://deb.example/debian/"}
+	m := VirtualMember{Key: "debian", Name: "debian", URL: "https://deb.example/debian/"}
 	older := rows.Release{ReleaseDate: at("2026-11-09T08:00:00Z")}
 	prev := virtualInputs{Members: map[string]memberRecord{"debian": {Identity: m.URL, Date: "2026-11-09T09:00:00Z"}}}
 
@@ -82,6 +83,53 @@ func TestR_DEB_014_TheIndexStateReadsTheDateOfEachRemoteMembersMergedRelease(t *
 	}
 }
 
+// H-727, R-DEB-014, R-DEB-025: a build records each member under its full name, so a remote of the own project and a repository of the
+// project upstream of one key (debian, upstream/debian) keep a record each: the index state reads both release dates, and the next build
+// holds each to its own Date, not to the other's.
+func TestR_DEB_014_TwoMembersOfOneKeyKeepARecordEach(t *testing.T) {
+	now := *at("2026-11-20T12:00:00Z")
+	own := VirtualMember{ID: 1, Key: "debian", Name: "debian", Class: "remote", URL: "https://deb.example/debian/"}
+	central := VirtualMember{ID: 2, Key: "debian", Name: "upstream/debian", Class: "remote", URL: "https://deb.example/debian/"}
+	var curr virtualInputs
+	for _, c := range []struct {
+		m    VirtualMember
+		date string
+		sum  byte
+	}{{own, "2026-11-19T08:00:00Z", 1}, {central, "2026-11-05T08:00:00Z", 2}} {
+		rec, _, err := admitRelease(c.m, rows.Release{ReleaseDate: at(c.date), SHA256: [32]byte{c.sum}}, time.Time{}, virtualInputs{}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		curr.put(c.m, rec)
+	}
+	raw, err := json.Marshal(curr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := mergedDates(raw)
+	if len(got) != 2 || !got["debian"].Equal(*at("2026-11-19T08:00:00Z")) || !got["upstream/debian"].Equal(*at("2026-11-05T08:00:00Z")) {
+		t.Fatalf("mergedDates = %v, want debian and upstream/debian with their own dates", got)
+	}
+
+	var prev virtualInputs
+	if err := json.Unmarshal(raw, &prev); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := admitRelease(central, rows.Release{ReleaseDate: at("2026-11-06T08:00:00Z")}, time.Time{}, prev, now); err != nil {
+		t.Errorf("upstream/debian's newer release is held to debian's Date: %v", err)
+	}
+	var me *memberError
+	_, _, err = admitRelease(own, rows.Release{ReleaseDate: at("2026-11-10T08:00:00Z")}, time.Time{}, prev, now)
+	if !errors.As(err, &me) || me.reason != ReasonMemberRollback || me.member != "debian" {
+		t.Errorf("debian's older release: %v, want a rollback of debian", err)
+	}
+	vr := VirtualRepo{Fingerprint: "v1", Members: []VirtualMember{own, central}}
+	swapped := virtualInputs{Members: map[string]memberRecord{"debian": prev.Members["upstream/debian"], "upstream/debian": prev.Members["debian"]}}
+	if fingerprintOf(vr, "stable", prev.Members, nil, nil) == fingerprintOf(vr, "stable", swapped.Members, nil, nil) {
+		t.Error("the fingerprint does not tell which of the two members merged which release")
+	}
+}
+
 // TestR_DEB_036_ARulesChangeChangesTheSuitesFingerprint: a remote member's delivery rules are an input of the merge, so a new revision of
 // them rebuilds the suite, and a member without rules leaves the fingerprint as it was (R-DEB-036, R-CUR-003).
 func TestR_DEB_036_ARulesChangeChangesTheSuitesFingerprint(t *testing.T) {
@@ -93,7 +141,7 @@ func TestR_DEB_036_ARulesChangeChangesTheSuitesFingerprint(t *testing.T) {
 		return s
 	}
 	vr := func(s *rules.Set) VirtualRepo {
-		return VirtualRepo{Fingerprint: "v1", Members: []VirtualMember{{Key: "debian", Class: "remote", Delivery: s}}}
+		return VirtualRepo{Fingerprint: "v1", Members: []VirtualMember{{Key: "debian", Name: "debian", Class: "remote", Delivery: s}}}
 	}
 	plain := fingerprintOf(vr(nil), "stable", nil, nil, nil)
 	if plain != fingerprintOf(VirtualRepo{Fingerprint: "v1"}, "stable", nil, nil, nil) {
@@ -108,7 +156,7 @@ func TestR_DEB_036_ARulesChangeChangesTheSuitesFingerprint(t *testing.T) {
 // TestR_DEB_025_AHeldFileThatLeavesTheCacheChangesTheSuitesFingerprint: the files a remote member holds after its upstream dropped them are
 // an input of the merge, so one that leaves the cache rebuilds the suite and drops its paragraph (Q-REPO-494).
 func TestR_DEB_025_AHeldFileThatLeavesTheCacheChangesTheSuitesFingerprint(t *testing.T) {
-	vr := VirtualRepo{Fingerprint: "v1", Members: []VirtualMember{{Key: "debian", Class: "remote"}}}
+	vr := VirtualRepo{Fingerprint: "v1", Members: []VirtualMember{{Key: "debian", Name: "debian", Class: "remote"}}}
 	of := func(held ...rows.HeldFile) string {
 		rec := memberRecord{Identity: "https://deb.upstream.test", Release: "r1", Held: held}
 		return fingerprintOf(vr, "stable", map[string]memberRecord{"debian": rec}, nil, nil)

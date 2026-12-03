@@ -20,11 +20,12 @@ import (
 
 // mergeHeld writes, after the members' current paragraphs of one index, the paragraphs of the previous generation's index at path
 // (dists/<suite>/<component>/binary-<arch>/Packages.gz) that a remote member of this build still holds and no member lists now, and adds
-// the files it kept to m.held, by member key. v, the cached-only index of the same merge or nil, takes them too (Q-DEB-148).
+// the files it kept to m.held, by the member's full name. A paragraph names its member by the key of its path members/<key>/, which is
+// one member's (Q-REPO-401). v, the cached-only index of the same merge or nil, takes them too (Q-DEB-148).
 func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.ParagraphSink, seen *index.Seen, v *index.Variant) error {
 	remotes := map[string]VirtualMember{}
 	for _, p := range m.parts {
-		if p.local == nil {
+		if _, taken := remotes[p.m.Key]; p.local == nil && !taken {
 			remotes[p.m.Key] = p.m
 		}
 	}
@@ -70,7 +71,8 @@ func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.Paragra
 		return err
 	}
 	for key, fs := range got {
-		m.held[key] = append(m.held[key], fs...)
+		name := remotes[key].Name
+		m.held[name] = append(m.held[name], fs...)
 	}
 	return nil
 }
@@ -120,7 +122,7 @@ func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w ind
 				if err != nil {
 					return err
 				}
-				m.held[p.m.Key] = append(m.held[p.m.Key], kept...)
+				m.held[p.m.Name] = append(m.held[p.m.Name], kept...)
 			}
 			if len(page) < recordedPage {
 				break
@@ -133,10 +135,10 @@ func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w ind
 // stillHeld puts into the record of each member of this build the files the previous generation held for it that the member still holds,
 // so that the inputs differ from the previous build's when one left the cache. A member whose upstream identity changed holds nothing
 // of the other archive.
-func (x *Indexer) stillHeld(ctx context.Context, vr VirtualRepo, prev virtualInputs, members map[string]memberRecord) error {
+func (x *Indexer) stillHeld(ctx context.Context, vr VirtualRepo, prev virtualInputs, curr *virtualInputs) error {
 	for _, m := range vr.Members {
-		rec, ok := members[m.Key]
-		old, had := prev.Members[m.Key]
+		rec, ok := curr.record(m)
+		old, had := prev.record(m)
 		if !ok || !had || len(old.Held) == 0 || old.Identity != rec.Identity {
 			continue
 		}
@@ -151,7 +153,7 @@ func (x *Indexer) stillHeld(ctx context.Context, vr VirtualRepo, prev virtualInp
 			}
 		}
 		rec.Held = still
-		members[m.Key] = rec
+		curr.put(m, rec)
 	}
 	return nil
 }

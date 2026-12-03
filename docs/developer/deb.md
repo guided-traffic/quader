@@ -326,8 +326,8 @@ primary and next key, or of a remote's `deb.upstreamKeys` (404 `deb_no_upstream_
 
 **The index state.** `GET …/deb/index` ([api/v1/deb_index.go](../../internal/api/v1/deb_index.go)) reads the state, with `waitFor` through
 `buildStore.WaitPublished` (a poll every 250 ms, no transaction, at most `deb.index_wait_max`). For a virtual suite `buildStore.Suites` also
-reads the member `Date`s out of `inputs` (`mergedDates`), and the handler names them as the member list does (`memberReleases`) for a
-configuration reader only (H-727).
+reads the member `Date`s out of `inputs` (`mergedDates`), which the build records by the name the member list writes, and the handler lists
+them in member order (`memberReleases`) for a configuration reader only (H-727).
 
 ## The remote class
 
@@ -487,6 +487,7 @@ tiers of R-REPO-019. A write is redirected by the dispatcher to the deploy targe
 | Choose the `Date`, assemble the `Release` with the earliest `Valid-Until`, sign, publish through the port with the generation record (`inputs` included); the cached-only index is signed alike and published below `dists/<suite>/_cached/` with the generation's files | `index.Assemble`, `publishBuilt` and `signedSuite` (shared with the local build) |
 | Enqueue the parse of every merged remote index whose rows are missing, so the shadowing check has rows in this scope | `enqueueParses` |
 
+The record (`virtualInputs`) and the merge's held files key a member by `VirtualMember.Name`, the name the member list writes (`debian`, `upstream/debian`), through `record` and `put`; only the client path `members/<key>/` keeps the bare key, which Q-REPO-401 makes one member's.
 A member that may not be merged is a `memberError` with its reason; the suite is recorded failed with it and keeps its last generation. Other failures are retried by the job.
 
 **Triggers** (Q-DEB-68): the commit of a local member's build (`triggerVirtuals`, with the delay that keeps `deb.virtual_index_interval` since the last build); an update of a

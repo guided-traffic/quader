@@ -50,8 +50,11 @@ func (e *memberError) Error() string {
 
 // VirtualMember is a member of a virtual repository as the build walks it, in the order of R-REPO-019 step 5.
 type VirtualMember struct {
-	ID    int64
-	Key   string
+	ID  int64
+	Key string
+	// Name is the member as the member list writes it (repository.MemberRef): the key of a repository of the own project, upstream/<key>
+	// of one of the project upstream. The build keeps its records per member under it, so two members of one key are two records (H-727).
+	Name  string
 	Class string
 	// URL is remote.url of a remote member: its upstream identity (Q-DEB-43).
 	URL string
@@ -75,7 +78,8 @@ type VirtualRepo struct {
 }
 
 // VirtualRepos looks a virtual repository up and answers which members serve a package name, on stored configuration only: the patterns,
-// the pin rules, the claims and the priority members (R-REPO-019 steps 2, 3 and 5), never the caller (Q-DEB-19).
+// the pin rules, the claims and the priority members (R-REPO-019 steps 2, 3 and 5), never the caller (Q-DEB-19). Allowed names the
+// members by their full names (VirtualMember.Name).
 type VirtualRepos interface {
 	Virtual(ctx context.Context, id int64) (VirtualRepo, bool, error)
 	Allowed(ctx context.Context, id int64, name string) (map[string]bool, error)
@@ -100,10 +104,25 @@ type memberInput struct {
 	up   discover.Upstream
 }
 
-// virtualInputs is what a build compared and stored with the generation (R-DEB-026).
+// virtualInputs is what a build compared and stored with the generation (R-DEB-026). Members holds a record per member under its full
+// name (VirtualMember.Name); record and put are the only ways in.
 type virtualInputs struct {
 	Fingerprint string                  `json:"fingerprint"`
 	Members     map[string]memberRecord `json:"members"`
+}
+
+// record is the member's record of the build that wrote in.
+func (in virtualInputs) record(m VirtualMember) (memberRecord, bool) {
+	rec, ok := in.Members[m.Name]
+	return rec, ok
+}
+
+// put records the member's input.
+func (in *virtualInputs) put(m VirtualMember, rec memberRecord) {
+	if in.Members == nil {
+		in.Members = map[string]memberRecord{}
+	}
+	in.Members[m.Name] = rec
 }
 
 type memberRecord struct {
@@ -120,7 +139,8 @@ type memberRecord struct {
 	Cache string `json:"cache,omitempty"`
 }
 
-// mergedDates reads the Date of each remote member's release from the inputs a virtual suite's last build recorded, by member key: what
+// mergedDates reads the Date of each remote member's release from the inputs a virtual suite's last build recorded, by the member's full
+// name (VirtualMember.Name): what
 // the index state read shows beside the member, so that a member frozen on an old release is seen (H-727). A local member's record has
 // no Date; inputs that are absent or do not read give none.
 func mergedDates(inputs json.RawMessage) map[string]time.Time {
@@ -129,7 +149,7 @@ func mergedDates(inputs json.RawMessage) map[string]time.Time {
 		return nil
 	}
 	var out map[string]time.Time
-	for key, rec := range in.Members {
+	for name, rec := range in.Members {
 		d, err := time.Parse(time.RFC3339, rec.Date)
 		if rec.Date == "" || err != nil {
 			continue
@@ -137,7 +157,7 @@ func mergedDates(inputs json.RawMessage) map[string]time.Time {
 		if out == nil {
 			out = map[string]time.Time{}
 		}
-		out[key] = d.UTC()
+		out[name] = d.UTC()
 	}
 	return out
 }
@@ -239,9 +259,9 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args IndexJo
 	return first
 }
 
-// memberInputs reads every member's input of a suite, records each one's record in records, and returns the parts and the earliest
+// memberInputs reads every member's input of a suite, puts each one's record into curr, and returns the parts and the earliest
 // Valid-Until of the members' releases.
-func (x *Indexer) memberInputs(ctx context.Context, vr VirtualRepo, in rows.VirtualInputs, suite string, prev virtualInputs, records map[string]memberRecord) ([]memberInput, *time.Time, error) {
+func (x *Indexer) memberInputs(ctx context.Context, vr VirtualRepo, in rows.VirtualInputs, suite string, prev virtualInputs, curr *virtualInputs) ([]memberInput, *time.Time, error) {
 	var parts []memberInput
 	var validUntil *time.Time
 	for _, m := range vr.Members {
@@ -258,7 +278,7 @@ func (x *Indexer) memberInputs(ctx context.Context, vr VirtualRepo, in rows.Virt
 			}
 		}
 		parts = append(parts, *part)
-		records[m.Key] = rec
+		curr.put(m, rec)
 		if until != nil && (validUntil == nil || until.Before(*validUntil)) {
 			validUntil = until
 		}
@@ -276,12 +296,12 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 		return OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
 	}
 	curr := virtualInputs{Members: map[string]memberRecord{}}
-	parts, validUntil, err := x.memberInputs(ctx, vr, in, suite, prev, curr.Members)
+	parts, validUntil, err := x.memberInputs(ctx, vr, in, suite, prev, &curr)
 	if err != nil {
 		return OutcomeFailed, err
 	}
 	archs := slices.DeleteFunc(slices.Clone(vr.Architectures), func(a string) bool { return a == index.All })
-	if err := x.stillHeld(ctx, vr, prev, curr.Members); err != nil {
+	if err := x.stillHeld(ctx, vr, prev, &curr); err != nil {
 		return OutcomeFailed, err
 	}
 	signers := fingerprints(keys)
@@ -327,9 +347,9 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 		}
 	}
 	// The record names the files this generation holds, so that the next check asks about them (stillHeld).
-	for key, rec := range curr.Members {
-		rec.Held = sortedHeld(sm.held[key])
-		curr.Members[key] = rec
+	for name, rec := range curr.Members {
+		rec.Held = sortedHeld(sm.held[name])
+		curr.Members[name] = rec
 	}
 	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, signers)
 	if raw, err = json.Marshal(curr); err != nil {
@@ -365,7 +385,8 @@ type suiteMerge struct {
 	current map[string]string
 	allowed map[string]map[string]bool
 	// err is the first failure of a decision; the merge that asked stops with it.
-	err  error
+	err error
+	// held are the files the merge kept listing of each remote member that its upstream dropped, by the member's full name.
 	held map[string][]rows.HeldFile
 	// cachedOnly says that the merge writes the cached-only index beside each index: a remote member takes part in the suite (Q-DEB-148).
 	cachedOnly bool
@@ -393,7 +414,7 @@ func (m *suiteMerge) keeps(ctx context.Context, mem VirtualMember, name, version
 		}
 		m.allowed[name] = allowed
 	}
-	return allowed[mem.Key]
+	return allowed[mem.Name]
 }
 
 // index merges the index of one component and architecture into main: the members' paragraphs in member order, then what a remote member
@@ -502,7 +523,7 @@ func (x *Indexer) enqueueParses(ctx context.Context, parts []memberInput, paths 
 			if err := x.Store.virtualStore.o.DB.InTx(ctx, func(tx meta.Tx) error {
 				return x.Store.EnqueueParse(ctx, tx, part.m.ID, part.dir, p)
 			}); err != nil {
-				x.log().Warn("the parse of a remote member's index could not be enqueued", "member", part.m.Key, "index", p, "error", err)
+				x.log().Warn("the parse of a remote member's index could not be enqueued", "member", part.m.Name, "index", p, "error", err)
 			}
 		}
 	}
@@ -529,7 +550,7 @@ func (x *Indexer) memberInput(ctx context.Context, vr VirtualRepo, in rows.Virtu
 func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMember, suite string, prev virtualInputs, now time.Time) (*memberInput, memberRecord, *time.Time, error) {
 	none := memberRecord{}
 	if x.Remote == nil {
-		return nil, none, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Key, detail: "this replica builds no remote members"}
+		return nil, none, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Name, detail: "this replica builds no remote members"}
 	}
 	info, ok, err := x.Remote.repo(ctx, m.ID)
 	if err != nil {
@@ -539,11 +560,11 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 		return nil, none, nil, nil
 	}
 	if info.Keys == "" {
-		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Key, detail: "no upstream keys"}
+		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name, detail: "no upstream keys"}
 	}
 	up, err := x.Remote.Background.Upstream(ctx, m.ID, "virtual-"+vr.Key)
 	if err != nil {
-		return nil, none, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Key, detail: err.Error()}
+		return nil, none, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Name, detail: err.Error()}
 	}
 	dir := "dists/" + suite
 	// The engine decides whether its stored copy is fresh and revalidates it when it is not; a copy of the upstream that the keys do not
@@ -551,9 +572,9 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 	ferr := x.Remote.fetchRelease(ctx, up, info, m.ID, dir)
 	if e, isErr := errs.As(ferr); isErr && (e.Code == errs.CodeDebUpstreamSignatureInvalid || e.Code == errs.CodeDebReleaseInvalid) {
 		if strings.Contains(ferr.Error(), "was valid until") {
-			return nil, none, nil, &memberError{reason: ReasonMemberExpired, member: m.Key, detail: e.Code}
+			return nil, none, nil, &memberError{reason: ReasonMemberExpired, member: m.Name, detail: e.Code}
 		}
-		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Key, detail: e.Code}
+		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name, detail: e.Code}
 	}
 	rel, has, err := x.Store.Release(ctx, m.ID, dir)
 	if err != nil {
@@ -563,16 +584,16 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 	case has && rel.VerifiedBy != "":
 		// A member that failed transiently (ferr) contributes its stored copy.
 	case ferr != nil:
-		return nil, none, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Key, detail: ferr.Error()}
+		return nil, none, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Name, detail: ferr.Error()}
 	case has:
-		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Key}
+		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name}
 	default:
 		return nil, none, nil, nil // the upstream has no such suite: the member contributes nothing and is no failure
 	}
 	// The stored copy was verified when the engine stored it (VerifiedBy); the text is read from the same copy to take its Valid-Until.
 	parsed, err := x.Remote.releaseText(ctx, up, dir, now)
 	if err != nil {
-		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Key, detail: "the stored release does not read"}
+		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name, detail: "the stored release does not read"}
 	}
 	rec, until, err := admitRelease(m, rel, parsed.ValidUntil, prev, now)
 	if err != nil {
@@ -598,16 +619,16 @@ func admitRelease(m VirtualMember, rel rows.Release, validUntil time.Time, prev 
 	if !validUntil.IsZero() {
 		u := validUntil
 		if u.Before(now) {
-			return memberRecord{}, nil, &memberError{reason: ReasonMemberExpired, member: m.Key}
+			return memberRecord{}, nil, &memberError{reason: ReasonMemberExpired, member: m.Name}
 		}
 		until = &u
 	}
 	rec := memberRecord{Identity: m.URL, Release: hex.EncodeToString(rel.SHA256[:])}
 	if rel.ReleaseDate != nil {
 		rec.Date = rel.ReleaseDate.UTC().Format(time.RFC3339)
-		if old, ok := prev.Members[m.Key]; ok && old.Identity == m.URL && old.Date != "" {
+		if old, ok := prev.record(m); ok && old.Identity == m.URL && old.Date != "" {
 			if recorded, perr := time.Parse(time.RFC3339, old.Date); perr == nil && rel.ReleaseDate.Before(recorded) {
-				return memberRecord{}, nil, &memberError{reason: ReasonMemberRollback, member: m.Key}
+				return memberRecord{}, nil, &memberError{reason: ReasonMemberRollback, member: m.Name}
 			}
 		}
 	}
@@ -628,7 +649,7 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 		zr, err := gzip.NewReader(rc)
 		if err != nil {
 			_ = rc.Close()
-			return nil, false, fmt.Errorf("deb: the index of member %s is not a gzip stream: %w", part.m.Key, err)
+			return nil, false, fmt.Errorf("deb: the index of member %s is not a gzip stream: %w", part.m.Name, err)
 		}
 		return struct {
 			io.Reader
@@ -641,14 +662,14 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 	}
 	body, err := x.Remote.fetchIndex(ctx, part.up, part.rel, part.dir, ref)
 	if err != nil {
-		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Key, detail: err.Error()}
+		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: err.Error()}
 	}
 	if sha256.Sum256(body) != ref.SHA256 {
-		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Key, detail: "the index is not the file its release names"}
+		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: "the index is not the file its release names"}
 	}
 	r, err := decompress(ref.File, body)
 	if err != nil {
-		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Key, detail: err.Error()}
+		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: err.Error()}
 	}
 	return io.NopCloser(r), true, nil
 }
@@ -662,7 +683,7 @@ func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord
 	fmt.Fprintf(h, "%s\n%s\n%s\n%s\n%v\n", vr.Fingerprint, suite, strings.Join(vr.Components, ","), strings.Join(vr.Architectures, ","), vr.Settings)
 	for _, m := range vr.Members {
 		if fp := m.Delivery.Fingerprint(); fp != "" {
-			fmt.Fprintf(h, "rules %s %s\n", m.Key, fp)
+			fmt.Fprintf(h, "rules %s %s\n", m.Name, fp)
 		}
 	}
 	keys := make([]string, 0, len(members))

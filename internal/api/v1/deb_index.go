@@ -24,7 +24,8 @@ type DebSuiteState struct {
 	State        string
 	Reason       string
 	SignedBy     []string
-	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's key (H-727).
+	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's full name, as
+	// the member list writes it (repository.MemberRef, H-727).
 	MergedDates map[string]time.Time
 }
 
@@ -89,20 +90,14 @@ type memberReleaseJSON struct {
 }
 
 // memberReleases lists the merged release Date of each remote member of a virtual repository in member order, under the name the
-// member list writes (H-727). The build records a member by its key alone, so a key that two members share (one of the project, one of
-// the project upstream) is attributed to neither.
+// member list writes, which is the name the build records it by (H-727).
 func memberReleases(v repository.Repository, dates map[string]time.Time) []memberReleaseJSON {
-	count := map[string]int{}
-	for _, m := range v.Members() {
-		count[m.Name.Key]++
-	}
 	out := []memberReleaseJSON{}
 	for _, m := range v.Members() {
-		d, ok := dates[m.Name.Key]
-		if !ok || count[m.Name.Key] > 1 {
-			continue
+		name := repository.MemberRef(v.Name.Project, m.Name)
+		if d, ok := dates[name]; ok {
+			out = append(out, memberReleaseJSON{Member: name, Date: d.UTC()})
 		}
-		out = append(out, memberReleaseJSON{Member: repository.MemberRef(v.Name.Project, m.Name), Date: d.UTC()})
 	}
 	return out
 }

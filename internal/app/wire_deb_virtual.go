@@ -84,7 +84,7 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 	fp := "v" + strconv.FormatInt(repo.Version, 10) + "|" + claims
 	for _, m := range route.Members {
 		vm := debdata.VirtualMember{
-			ID: m.NumericID(), Key: m.Name.Key, Class: string(m.Class),
+			ID: m.NumericID(), Key: m.Name.Key, Name: repository.MemberRef(repo.Name.Project, m.Name), Class: string(m.Class),
 			Ref: items.RepoRef{ID: m.NumericID(), Name: m.Name, Class: string(m.Class), Format: m.Format},
 		}
 		if rs, ok := m.Remote(); ok {
@@ -92,14 +92,14 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 			// The merge drops the rows a remote member's delivery rules refuse (R-DEB-036, Q-CUR-9).
 			vm.Delivery = m.Delivery()
 		}
-		fp += "|" + m.Name.Key + ":" + strconv.FormatInt(m.Version, 10)
+		fp += "|" + vm.Name + ":" + strconv.FormatInt(m.Version, 10)
 		out.Members = append(out.Members, vm)
 	}
 	out.Fingerprint = fp
 	return out, true, nil
 }
 
-// Allowed implements [debdata.VirtualRepos]: the keys of the members that serve a package name.
+// Allowed implements [debdata.VirtualRepos]: the members that serve a package name, by their full names (debdata.VirtualMember.Name).
 func (r debVirtualRepos) Allowed(ctx context.Context, id int64, name string) (map[string]bool, error) {
 	repo, ok, err := r.repo(ctx, id)
 	if err != nil || !ok {
@@ -114,7 +114,7 @@ func (r debVirtualRepos) Allowed(ctx context.Context, id int64, name string) (ma
 		return out, nil
 	}
 	for _, m := range route.Members {
-		out[m.Name.Key] = true
+		out[repository.MemberRef(repo.Name.Project, m.Name)] = true
 	}
 	return out, nil
 }

@@ -704,8 +704,7 @@ Priority: **P2** · Covers: PKG-DEB-016
   order and named as `virtual.members` names it, the `Date` of the release of the suite that the last successful build merged
   (`deb_suites.inputs`), `[{"member": "debian", "date": "2026-11-19T08:00:00Z"}]`. A member frozen on an old release shows there, since a
   build that cannot ask its upstream merges the stored copy and fails nothing. The member list is configuration (R-REPO-010): the field goes
-  to a caller who may read it and is absent for anyone else and for a local repository. A key that two members share (one of the project,
-  one of `upstream`) is named for neither, because the build records a member by its key.
+  to a caller who may read it and is absent for anyone else and for a local repository.
 - The wait holds no transaction: it reads the suite rows at most every 250 ms. It is a read and no upload waits for it
   (Q-DEB-25).
 - The reindex endpoint is built with this phase; a format without a job-built index answers 405 `not_applicable` until its own
@@ -1277,12 +1276,12 @@ Priority: **P2** · Covers: PKG-DEB-023
   and is no failure (R-DEB-026).
 - **Which member releases may be merged** (Q-DEB-32). A remote member's release document is merged only when all of these hold;
   otherwise the build fails with the reason and keeps the previous generation:
-  - its `verified_by` is a fingerprint of the member's **current** `deb.upstreamKeys` (else `member_unverified: <key>`): a release
+  - its `verified_by` is a fingerprint of the member's **current** `deb.upstreamKeys` (else `member_unverified: <member>`): a release
     stored before the keys existed, or verified by a key the operator removed since, is fetched and verified anew first
     (R-DEB-020);
-  - its `Valid-Until`, when it has one, has not passed (else `member_expired: <key>`);
+  - its `Valid-Until`, when it has one, has not passed (else `member_expired: <member>`);
   - its `Date` is not older than the `Date` the previous generation merged for that member, recorded in `deb_suites.inputs`
-    (else `member_rollback: <key>`). The virtual repository's own rows survive a restore without remote caches, so an older
+    (else `member_rollback: <member>`). The virtual repository's own rows survive a restore without remote caches, so an older
     upstream release that a remote accepts after losing its stored copy never becomes a newer Quader generation. The recorded
     `Date` of a member is dropped, in the transaction of the change, when the member's upstream identity changes (R-REPO-011: a
     new `remote.url` is another archive) and when the member leaves the virtual repository (Q-DEB-43); taking a member out and
@@ -1407,13 +1406,15 @@ Priority: **P2** · Covers: PKG-DEB-023
   Q-REPO-272), with the background share of R-REPO-055 and the throttling of R-REPO-054. A stored copy is used while fresh and
   revalidated when expired, under the rules of R-DEB-025. A member that fails transiently contributes its stored copy; a member
   without one makes the build publish nothing and keep the previous generation (`state: failed`, reason
-  `member_unavailable: <key>`), because a signed index without that member's packages would remove them from every client. A
+  `member_unavailable: <member>`), because a signed index without that member's packages would remove them from every client. A
   member that answers 404 for the suite contributes nothing and is no failure.
 - The build enqueues `deb-remote-parse` for every remote member index it merged whose rows are missing or older, so the shadowing
   check has rows in the virtual repository's scope (R-DEB-023).
 - A build whose inputs did not change (each member's published generation or stored release digest and `Date`, the files a remote
   member holds that the previous generation kept listing (R-DEB-025), the settings, a digest of the claim revisions of the Debian
-  repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`) commits only its check time (Q-DEB-65).
+  repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`) commits only its check time (Q-DEB-65). The
+  record, and a failure's `<member>`, name each member as `virtual.members` writes it (`debian`, `upstream/debian`), so no two
+  members share one.
 - Each index file is merged as a stream (R-DEB-025); no build holds a whole index in memory.
 - **Delay bound** (proposed): from a local member's publication to the virtual repository's, p99 at most
   `deb.virtual_index_interval` + 60 s, with a remote member whose index holds 70,000 paragraphs and `deb.compression: ["xz"]` (the
