@@ -1581,6 +1581,20 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   table falls into blocks at 1,024 px for another reason: sortable headers never wrap, and the Install and Malware-scan columns came
   after the table last stood there. The renders now hold the version tables at 1,440 px; which column leaves or moves at 1,024 px is a
   decision for the owner, presented on its own.
+- **The owner on four previews, 2026-12-03: "#107 freigegeben", "#119 freigegeben", "#106 · #106b freigeben", "#131 freigegeben"** —
+  land: the dialog states are checked in German too and the broken German import dialog is repaired (#107); the connection test says
+  when an address is not the format's API root, the verdict staying green as shown (#119); sorting by grade orders the whole list in a
+  repository's, a project's, a namespace's and the search's package lists (#106, #106b); the search's packages show "Wo" as
+  `project/repository` and stay a table beside the pinned side bar (#131).
+- **The owner on the upstream registries table, 2026-12-03: "Willst du mich verarschen? Die Toogels unterschiedlich eingerückt, je
+  nachdem wie breit das Wort "An" oder "Aus" ist?"** — in the right-aligned column "An" each switch stood left of its word, so it moved
+  with the word's width. Every switch in a column now stands on one line whatever its word, in every table that has one; a render check
+  fails when the switches of one column do not share their left edge. The sizes land after this is shown.
+- **The owner on #112's preview, 2026-12-03: "#112 frei"** — lands: a dependency links only to a package a repository of the version
+  holds (Debian, npm, NuGet, Ansible); a package a remote has not cached yet stays text, recorded as a gap on R-UI-221.
+- **The owner on #117's preview, 2026-12-03: "#117 freigegeben"** — lands with #117b: a repository that serves only signed versions
+  takes an Ansible collection's signature on the screen, in the upload dialog and on the refused version's page, also through a virtual
+  repository (stored in its deployment target).
 - **#129b, decided by the development agent (what the API lets a person do, the screen offers):** found while building #129 — a
   `manage` holder may run a mirror pass through the API but the screen offers it only to editors of the settings; import tasks the API
   lets a reader see are missing from the reduced view. Run goes to `manage`, Pause stays with editors; import tasks are shown.
