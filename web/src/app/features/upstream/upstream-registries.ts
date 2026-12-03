@@ -224,7 +224,7 @@ function replaced(items: readonly UpstreamRepository[], next: readonly UpstreamR
       <!-- The name of the project's page for the same two, one unit of the catalogue for both (R-UI-193, Q-UI-900). -->
       <h2 class="system-heading" id="upstream-system">{{ systemCaption }}</h2>
       <p class="hint system-hint" i18n="@@wellknown.system.hint">Repositories Quader reads for its own work, which decides their state.</p>
-      <quader-data-table [caption]="systemCaption" [columns]="systemColumns">
+      <quader-data-table class="system" [caption]="systemCaption" [columns]="systemColumns">
         @for (r of system(); track r.key) {
           <!-- Its rows are of several formats and no group heads them: the format's icon leads the row, its name the tooltip
                (R-UI-020). -->

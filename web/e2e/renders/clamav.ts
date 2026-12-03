@@ -287,6 +287,7 @@ export async function* clamavRow(page: Page): AsyncGenerator<string> {
   // The controls by their place, not their words: the German pass walks the row too (UI_RENDERS_LOCALE=de).
   const toggle = page.locator('td.clients-cell [role="switch"]');
   await expect(toggle).toBeVisible();
+  await expect.poll(() => switchOverSentence(page)).toBeLessThanOrEqual(0);
   yield '';
   if ((await toggle.getAttribute('aria-checked')) === 'true') {
     await toggle.click();
@@ -296,7 +297,24 @@ export async function* clamavRow(page: Page): AsyncGenerator<string> {
   }
   await switchState(page, 'off');
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(() => switchOverSentence(page)).toBeLessThanOrEqual(0);
   yield 'off';
+}
+
+/**
+ * How far the switch of the row's cell Clients reaches into the first line of the sentence under it, in px: the switch's bottom less the
+ * top of the sentence's first line box (its text, not its element). At most 0 where they do not touch; the owner found them overlapping
+ * in German at 1,440 px (2026-12-03: "Der Toggel liegt hier im Text"). No layout check measures a control against the text under it.
+ */
+async function switchOverSentence(page: Page): Promise<number> {
+  return page.locator('td.clients-cell:has([role="switch"])').evaluate((cell) => {
+    const track = cell.querySelector('[role="switch"]')!.getBoundingClientRect();
+    const sentence = cell.querySelector(':scope > .secondary')!;
+    const range = document.createRange();
+    range.selectNodeContents(sentence);
+    const first = range.getClientRects()[0]!;
+    return track.bottom - first.top;
+  });
 }
 
 /**
