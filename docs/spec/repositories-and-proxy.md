@@ -4664,15 +4664,15 @@ never bounded by them.
   the mirror is saved with a bound, the next dispatch runs it.
 - **`maxBytes`** bounds the repository's logical bytes: the folded counter `repository_usage.logical_bytes` of
   [storage.md](storage.md) R-STOR-003, the number the repository quota of R-STOR-029 reads, which counts what clients filled
-  as well. Before each artifact the pass reads the counter (one primary-key read) and adds the bytes it stored since the
-  counter's last fold; it fetches no artifact whose announced size would cross the bound, and an artifact without an
-  announced size is fetched and counted afterwards. The bound can therefore be passed by at most `concurrency` artifacts in
-  flight and one fold interval (H-505).
+  as well. Before each artifact the pass reads the counter and the repository's deltas the fold has not taken yet, in one
+  statement, so every stored artifact counts once whenever the fold runs (Q-REPO-159); it fetches no artifact whose announced
+  size would cross the bound, and an artifact without an announced size is fetched and counted afterwards. The bound can
+  therefore be passed by at most `concurrency` artifacts in flight (H-505).
 - **When a bound is reached**, the pass adds no further artifact: it stops, keeps its pending names, ends with the outcome
   `bound_reached`, writes the audit event `mirror.bound_reached` once per transition and shows the bound in the status. Later
-  passes check the counter first and end at once with the same outcome, without an upstream request, while the bound holds.
+  passes check the repository's bytes first and end at once with the same outcome, without an upstream request, while the bound holds.
   Raising `maxBytes`, or content deleted below it, lets the next pass continue with the pending names; the bound is cleared when a
-  pass ends `complete` or `partial` (Q-REPO-159, [H-527](../security/mirror.md#h-527--the-bounds-base-is-a-lagging-counter-and-a-per-process-tally)). Client requests to the
+  pass ends `complete` or `partial` (Q-REPO-159). Client requests to the
   repository are unaffected: they fetch and store as in mode `pullThrough`.
 - **Quotas and capacity** ([storage.md](storage.md) R-STOR-029, P1). When quotas are built, a repository quota
   (`storage.quota`) bounds a mirror like `maxBytes` (the lower one wins; the bound is `quota`), and the pass adds no artifact
@@ -7061,7 +7061,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The folded `repository_usage.logical_bytes`, the quota's number (chosen) | One primary-key read per artifact; what clients filled counts too | The same number as R-STOR-029; no counter of its own; correct across passes, restores and deletes | Lags by one fold interval |
+| (a) The repository's logical bytes of `repository_usage`, the quota's number (chosen) | Read with the unfolded deltas before each artifact (Q-REPO-159); what clients filled counts too | The same number as R-STOR-029; no counter of its own; correct across passes, restores and deletes | A read of the unfolded deltas per artifact |
 | (b) A counter of the bytes the mirror stored | Counted by the pass | Exact for the mirror's own share | Diverges from the repository's real size after deletes, restores and client fills |
 | (c) Physical bytes after deduplication | The object store's view | What the bucket costs | Not per repository; a blob shared with another repository would count twice or never |
 
@@ -7069,7 +7069,7 @@ Status: **Decided by the development agent** — selected from the options below
 fills are not bounded by it.
 
 **Rationale:** an operator who sets 100 GiB means the repository's size; refusing clients would turn a background bound into
-an outage. The development agent would revisit it if the fold lag lets mirrors overshoot measurably (H-505).
+an outage. The development agent would revisit it if the artifacts in flight let mirrors overshoot measurably (H-505).
 
 **Applied in the spec:** R-REPO-052.
 
@@ -7567,23 +7567,23 @@ R-REPO-051 adds both to every full pass; a repository may hold more packages tha
 
 **Applied in the spec:** R-REPO-051 (methods). Code: `discovery.go` (`heldStep`, `exactIncludes`). Test: `TestR_REPO_051_AFullPassAddsTheExactIncludeNamesAndTheHeldPackages`.
 
-### Q-REPO-159 · The byte bound counts the folded counter and the pass's own stores since the counter's last fold, and a bound holds until a pass completes
+### Q-REPO-159 · The byte bound reads the folded counter and the unfolded deltas in one statement, and a bound holds until a pass completes
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-REPO-052 reads `repository_usage.logical_bytes` and adds what the pass stored since its last fold. The fold loop of R-STOR-003 is not built in this release (nothing writes `repository_usage` yet), and a bound that is cleared at the start of every pass would write `mirror.bound_reached` again whenever the counter sits just below the bound.
+R-REPO-052 needs the repository's logical bytes before each artifact, with every stored artifact counted once. The counter of R-STOR-003 lags the stores by one fold interval, and a bound that is cleared at the start of every pass would write `mirror.bound_reached` again whenever the counter sits just below the bound. Revised on 2026-12-03: option (a) was chosen first, and the integration run of 2026-12-02 showed its cut double counting. The fold took the pass's first artifact between its commit and the tally's entry, whose time lay after the fold's `updated_at`; the pass counted 200 bytes for one artifact of 100 and stopped one artifact short of a bound of 250. A cut by time cannot be exact: the fold's time and the store's commit are not ordered by any clock the pass reads.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The pass keeps a list of (time, bytes) of its stores, adds those after `repository_usage.updated_at` (compared with the database's clock at the read), and clears `bound_reached` only when a pass ends `complete` or `partial`; a pass that finds the bound set and the counter at or above `maxBytes` ends at once (chosen) | One primary-key read per artifact; no double count after a fold; one event per transition; works before the fold exists | The tally is per process, so a restart forgets the stores of one fold interval (H-527) | The clock offset is measured, not guaranteed |
-| (b) Count the unfolded deltas of `storage_usage_deltas` | Exact | No tally | The statement grows with the cluster's write rate, which R-STOR-003 refuses |
+| (a) The pass keeps a list of (time, bytes) of its stores and adds those after `repository_usage.updated_at` | One primary-key read per artifact | No scan of the deltas | Not exact: a fold between a store's commit and its entry counts the artifact twice, and a restart forgets the stores of one fold interval |
+| (b) Read the counter and the repository's unfolded deltas of `storage_usage_deltas` in one statement, and clear `bound_reached` only when a pass ends `complete` or `partial`; a pass that finds the bound set and the bytes at or above `maxBytes` ends at once (chosen) | Exact: one snapshot holds every stored artifact either as a delta or in the counter, as R-STOR-003's exact readers do; no tally, no clock; one event per transition | Counts client fills and the attempt before a restart at once | A scan of the unfolded deltas per artifact, which grows with the cluster's write rate |
 | (c) Clear the bound at the start of every pass | No stale bound | Simple | An event per pass while the repository sits at the bound |
 
-**Choice:** (a). An artifact without an announced size is fetched and counted afterwards; an announced size that would cross the bound is left and ends the pass.
+**Choice:** (b). An artifact without an announced size is fetched and counted afterwards; an announced size that would cross the bound is left and ends the pass.
 
-**Rationale:** R-REPO-052 asks for exactly this read. The development agent would revisit it when the fold exists and a pass can read the unfolded deltas of its own repository cheaply.
+**Rationale:** the bound must hold exactly, and only one snapshot over both places a stored artifact can be in gives that. R-STOR-003 keeps the unfolded deltas out of upload admission, where the cost would grow with every upload; a pass reads them once per artifact it fetches, and the fold keeps them to about one fold interval of the cluster's writes. The development agent would revisit it if that read shows in a pass's time, with an index on the deltas' repository.
 
-**Applied in the spec:** R-REPO-052. Code: `bounds.go`. Tests: `TestR_REPO_052_TheByteBoundStopsThePassAndHoldsUntilItIsRaised`, `TestR_REPO_052_TheBoundAddsWhatThePassStoredSinceTheLastFold`, `TestR_REPO_052_TheByteBoundEndsThePassOnceAndHoldsUntilItIsRaised`. Gap: [H-527](../security/mirror.md#h-527--the-bounds-base-is-a-lagging-counter-and-a-per-process-tally).
+**Applied in the spec:** R-REPO-052. Code: `bounds.go`, the query `MirrorUsage`. Tests: `TestR_REPO_052_TheByteBoundStopsThePassAndHoldsUntilItIsRaised`, `TestR_REPO_052_TheBoundCountsWhatThePassStoredOnce`, `TestR_REPO_052_TheByteBoundEndsThePassOnceAndHoldsUntilItIsRaised`, `TestR_REPO_052_TheBoundCountsEveryStoredArtifactOnceWhileTheFoldRuns`.
 
 ### Q-REPO-160 · A rate-limit wait is at least a second, only the answer that begins it counts as a wait, and a long wait is written when it begins
 
@@ -10708,12 +10708,12 @@ of R-REPO-058 had met the same lag and takes its reference after the fold
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `bound.usedBytes` stays the folded counter; the spec says it follows by up to one fold interval, and the test compares the replicas once the fold has taken every delta of the repository (chosen) | The status shows the number the bound and the repository quota decide on | One source read the same way by every replica; the test holds what R-REPO-056 means: the same state gives the same answer | The figure lags a pass by up to five seconds |
-| (b) The status adds the repository's unfolded deltas to the counter | An exact figure at every read | No lag | `storage_usage_deltas` has no index on the repository and no request reads it (R-STOR-003); the status would show a number the bound does not decide on (H-527) |
+| (b) The status adds the repository's unfolded deltas to the counter | An exact figure at every read | No lag; the number the bound decides on (Q-REPO-159) | `storage_usage_deltas` has no index on the repository and no request reads it (R-STOR-003) |
 | (c) Drop `usedBytes` from the comparison | | | The test no longer holds the whole document, and it does not check that the field is the counter |
 
 **Choice:** (a). **Rationale:** the requirement is that the answer does not depend on the replica that gives it, and it does not: a
-value that moves in the database moves for every replica at the same instant. What the status shows beside `maxBytes` should be the
-base the bound is checked against, lag included ([H-527](../security/mirror.md#h-527--the-bounds-base-is-a-lagging-counter-and-a-per-process-tally)).
+value that moves in the database moves for every replica at the same instant. The status shows the counter the quota reads; the
+bound, which a background pass checks, adds the unfolded deltas and is ahead of it by at most one fold interval (Q-REPO-159).
 
 **Applied in the spec:** R-REPO-056 (the bullet on `bound.usedBytes` and the first acceptance criterion). Code:
 [status_test.go](../../test/integration/mirror/status_test.go).
@@ -11128,13 +11128,12 @@ no credential is sent there, but an operator who reads `extraHosts` as the compl
 this one host. Live since the npm discovery is built (phase 6b, [mirror.go](../../internal/formats/npm/mirror.go)). What makes it
 real: an outbound allow list kept from `extraHosts` alone.
 
-### H-505 · The byte bound of a mirror can be passed by the artifacts in flight and the fold lag
+### H-505 · The byte bound of a mirror can be passed by the artifacts in flight
 
-Component: `remote.mirror.maxBytes` (R-REPO-052). Subject: the object store's capacity. The bound reads the folded usage counter,
-which lags by up to one fold interval (`storage.usage.fold_interval`, 5 s by default), and the pass checks it before each artifact,
-so up to `concurrency` artifacts in flight and those committed within the lag can pass it, each up to `limits.maxArtifactBytes`.
-Live since R-REPO-052 is built (phase 6b; the mechanism behind the lag is
-[H-527](../security/mirror.md#h-527--the-bounds-base-is-a-lagging-counter-and-a-per-process-tally)). What makes it real: a bound set close to the store's capacity with large artifacts.
+Component: `remote.mirror.maxBytes` (R-REPO-052). Subject: the object store's capacity. The pass reads the repository's bytes exactly
+before each artifact (Q-REPO-159), but the artifacts in flight are not counted until they are stored, so up to `concurrency` of them
+can pass it, each up to `limits.maxArtifactBytes`; an artifact without an announced size is counted only after it is stored. Live
+since R-REPO-052 is built. What makes it real: a bound set close to the store's capacity with large artifacts.
 
 ### H-506 · Until quotas are built, only maxBytes bounds a mirror of an upstream that is not well known
 

@@ -278,9 +278,6 @@ func (p *pass) count(st *pkgState, res FillResult) {
 	p.m.bytes(res.Bytes)
 	st.items++
 	st.bytes += res.Bytes
-	if p.bound != nil {
-		p.bound.add(res.Bytes)
-	}
 }
 
 // keep leaves the package pending without a failure and adds what the attempt stored to the counters.

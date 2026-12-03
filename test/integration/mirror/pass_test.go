@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	dto "github.com/prometheus/client_model/go"
 
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -311,11 +312,12 @@ func TestR_REPO_053_AFailingUpstreamBacksOffAndARecoveryResetsTheCount(t *testin
 }
 
 // R-REPO-052: with a bound of 1,000 bytes and a counter of 900 the pass stores one artifact of 100 bytes and ends bound_reached
-// keeping its pending names; mirror.bound_reached is written once; a later pass that finds the counter at the bound ends at once
+// keeping its pending names; mirror.bound_reached is written once; a later pass that finds the bytes at the bound ends at once
 // without an upstream request; after maxBytes is raised the next pass stores the rest.
 func TestR_REPO_052_TheByteBoundEndsThePassOnceAndHoldsUntilItIsRaised(t *testing.T) {
 	w := newWorld(5)
 	e := newEnv(t, w, "mirror", nil, settings{"maxBytes": 1048576})
+	e.persistFiles()
 	e.st.Exec(`INSERT INTO repository_usage (repo_id, logical_bytes) VALUES ($1, 900)`, e.repoN)
 	rep := e.start("rep-a", "all")
 	e.setDocument(rep, remoteDoc("mirror", nil, settings{"maxBytes": 1000}))
@@ -334,8 +336,7 @@ func TestR_REPO_052_TheByteBoundEndsThePassOnceAndHoldsUntilItIsRaised(t *testin
 	if n := e.waitAudit("mirror.bound_reached", 1); n != 1 {
 		t.Fatalf("%d mirror.bound_reached events", n)
 	}
-	// The fold has counted what the pass stored: the bound holds.
-	e.st.Exec(`UPDATE repository_usage SET logical_bytes = 1000, updated_at = now() WHERE repo_id = $1`, e.repoN)
+	// The stored artifact counts, folded or not: the bound holds.
 	calls := w.namesCalls.Load()
 	plans := w.planCalls.Load()
 	e.makeDue()
@@ -362,6 +363,56 @@ func TestR_REPO_052_TheByteBoundEndsThePassOnceAndHoldsUntilItIsRaised(t *testin
 	if got := e.text(`SELECT COALESCE(bound_reached, '') FROM mirror_state WHERE repo_id = $1`); got != "" {
 		t.Fatalf("the bound was not cleared: %q", got)
 	}
+}
+
+// R-REPO-052 with R-STOR-003: the bound's base counts every stored artifact once while folds run. Each stored file item is either
+// an unfolded delta or in the folded counter, and the store reads both in one snapshot, so a fold between a store and the next
+// read neither hides the artifact nor counts it twice. A pass that added its own stores after the counter's last fold by the
+// clock counted an artifact twice when the fold took it between its commit and the tally (CI, integration shard a, 2026-12-02:
+// one artifact stored, 200 bytes counted).
+func TestR_REPO_052_TheBoundCountsEveryStoredArtifactOnceWhileTheFoldRuns(t *testing.T) {
+	e := newEnv(t, newWorld(1), "mirror", nil, settings{"maxBytes": 250})
+	e.persistFiles()
+	folder, err := blob.NewUsageFolder(blob.UsageFolderOptions{DB: e.db, Interval: time.Hour, WatchdogTimeout: 30 * time.Second, CallTimeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	folds, done := 0, make(chan error, 1)
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := folder.Fold(ctx); err != nil && ctx.Err() == nil {
+				done <- err
+				return
+			}
+			folds++
+		}
+		done <- nil
+	}()
+	const items, size = 40, 10
+	for i := range items {
+		if err := e.w.persist(t.Context(), fmt.Sprintf("pkg-%03d/-/1.0.0.tgz", i), size); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			used, err := e.store.UsedBytes(t.Context(), e.repoN)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := int64((i + 1) * size); used != want {
+				cancel()
+				t.Fatalf("after %d stored artifacts the bound reads %d bytes, want %d", i+1, used, want)
+			}
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("fold: %v", err)
+	}
+	if folds == 0 {
+		t.Fatal("no fold ran beside the reads")
+	}
+	t.Logf("%d stores, %d reads, %d folds beside them", items, 3*items, folds)
 }
 
 // R-REPO-052 with R-STOR-003: nothing writes the counter but the fold. The fake host stores real file items, the triggers append

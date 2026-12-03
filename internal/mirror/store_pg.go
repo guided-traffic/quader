@@ -356,14 +356,13 @@ func (s *PGStore) RecordFailure(ctx context.Context, f Fence, now time.Time, cod
 	return out, err
 }
 
-// Usage reads the folded counter.
-func (s *PGStore) Usage(ctx context.Context, repoID int64) (u Usage, err error) {
-	err = s.read(ctx, func(qs *q.Queries) error {
-		r, e := qs.MirrorUsage(ctx, repoID)
-		u = Usage{LogicalBytes: r.LogicalBytes, FoldedAt: fromUs(r.FoldedUs), ReadAt: fromUs(r.ReadUs)}
+// UsedBytes reads the repository's logical bytes: the folded counter plus the unfolded deltas, in one statement.
+func (s *PGStore) UsedBytes(ctx context.Context, repoID int64) (n int64, err error) {
+	err = s.read(ctx, func(qs *q.Queries) (e error) {
+		n, e = qs.MirrorUsage(ctx, repoID)
 		return e
 	})
-	return u, err
+	return n, err
 }
 
 // Gauges reads the values of the gauges that come from PostgreSQL.

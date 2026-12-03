@@ -153,7 +153,7 @@ PostgreSQL through `mirror.Store`.
 | [fill.go](../../internal/mirror/fill.go) | the fill step: the feeder, the package workers, the plan and the artifacts of a package, what an error of a request means |
 | [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError`; the event of a rate limit; the long wait |
 | [throttle.go](../../internal/mirror/throttle.go) | the window: slow start, additive increase, one halving per wait, the ceiling, the wait itself |
-| [bounds.go](../../internal/mirror/bounds.go) | the byte bound: the counter, the pass's own stores since its fold, the announced size |
+| [bounds.go](../../internal/mirror/bounds.go) | the byte bound: the counter and the unfolded deltas in one read, the announced size |
 | [end.go](../../internal/mirror/end.go) | the ends of an attempt: complete, partial, bound reached, offline, stopped, deferred, fence lost, failed; the summary; `sanitize` |
 | [policy.go](../../internal/mirror/policy.go) | the pure rules: `Clock`, `Jitter`, the back-offs, `DecideKind`, `FinalKind`, `SelectItems`, `Fingerprint` |
 | [store.go](../../internal/mirror/store.go), [store_pg.go](../../internal/mirror/store_pg.go) | the port `Store` and its PostgreSQL implementation `PGStore` over [mirror.sql](../../internal/meta/postgres/queries/mirror.sql); `ClearAfterRestore` |
@@ -174,7 +174,7 @@ PostgreSQL through `mirror.Store`.
    Q-CUR-43) or the upstream's wait ahead (`rate_limited`, Q-REPO-187) does
    nothing (its result says `skipped`); otherwise one statement makes it the owner of the pass (the fence, [the security page](../security/mirror.md)).
    The kind of a new pass is `DecideKind`; the method may raise it to full (`FinalKind`, Q-REPO-156).
-3. **The checks**: offline mode or the global switch end the attempt `offline`; a bound that was set and still holds (the counter at
+3. **The checks**: offline mode or the global switch end the attempt `offline`; a bound that was set and still holds (the repository's bytes at
    `maxBytes`) ends it `bound_reached` without any request.
 4. **Discovery**: while fewer than 10,000 rows are pending (every row counts, Q-REPO-190), one page, after a read of the snapshot (a pause
    or offline mode takes effect before the next page); a request that a client pre-empted is sent again after five seconds
@@ -253,8 +253,7 @@ database.
 ### Not built, and open
 
 - Quota and capacity bounds ([H-506](../spec/repositories-and-proxy.md)): `maxBytes` is the only bound.
-- The byte bound reads the counter that the usage fold writes ([blob-store.md](blob-store.md#usage-fold-r-stor-003)), so it holds across
-  passes; it lags by one fold interval plus the artifacts in flight ([H-527](../security/mirror.md)).
+- The byte bound can be passed by the artifacts in flight ([H-505](../spec/repositories-and-proxy.md#h-505--the-byte-bound-of-a-mirror-can-be-passed-by-the-artifacts-in-flight)).
 - **The restore of R-REPO-058** is the restore's fix-up `mirror-state` ([backup/fixup/mirror_state.go](../../internal/backup/fixup/mirror_state.go));
   `PGStore.ClearAfterRestore` is called only by tests.
 
@@ -309,8 +308,7 @@ package the replication service leaves out although the registry serves it).
 - The successes of the requests in flight when a wait began grew the halved window
   ([Q-REPO-168](../spec/repositories-and-proxy.md#q-repo-168--a-wait-keeps-the-window-it-halved)).
 
-**What it does not cover.** The byte bound across passes needs the fold of `repository_usage` ([H-527](../security/mirror.md)); the suite proves the
-bound within a pass. The R-REPO-050 and the first R-REPO-052 criterion (the 422 codes of the mode) are the unit tests of `internal/repository`. The
+**What it does not cover.** The R-REPO-050 and the first R-REPO-052 criterion (the 422 codes of the mode) are the unit tests of `internal/repository`. The
 real-time 60 s of the long wait are not waited for (Q-REPO-172). Where the kind cluster is needed (three client-serving replicas, the drain) is the e2e
 set.
 
@@ -419,7 +417,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
   are failures of the item (not a wait); the host does not check the repository's `mode` or `pausedAt`: that is the engine's.
 - **`Upstream.Artifact`** is `Fill` plus a read-back, for a plan that has to read an artifact before it can name what is below it (an image index's manifests; the APT builders'
   indexes): the same gate, the same background request and populate event, found=false on an upstream 404, the stored bytes when they are at most `max`. What it stored is
-  reported to the package's tally with `mirror.ReportStored` (read from the plan's context), so the pass counts it as an item and in `maxBytes`; an artifact that was stored costs
+  reported to the package's tally with `mirror.ReportStored` (read from the plan's context), so the pass counts it as an item (`maxBytes` reads it from the repository's bytes); an artifact that was stored costs
   nothing and is not reported. The Upstream also implements `discover.Bounded` (the version bounds) and `discover.Delivering` (what the delivery rules deliver: by the rules for a pass and a sync's row, every version for a download ahead; R-CUR-026, Q-CUR-226), which a plan whose versions cost a request each reads with `discover.BoundsOf` and `discover.DeliveredBy`
   (ADR-182, [oci.md](oci.md#the-mirror-r-oci-026)).
 - **`Admits`** applies the mirror's scope (`remote.mirror.include`, empty: every name) and the delivery rules (a name of which the rules deliver no

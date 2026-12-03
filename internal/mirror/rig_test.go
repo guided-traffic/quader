@@ -83,7 +83,8 @@ type memStore struct {
 	states  map[int64]*State
 	pending map[int64]map[string]*memPending
 	held    map[int64][]string
-	usage   func(repoID int64) Usage
+	// logical is each repository's logical bytes as UsedBytes reads them: what the host stored and what a test sets.
+	logical map[int64]int64
 	// beforeWrite runs before every fenced write; a test uses it to take the pass over in the middle of a run.
 	beforeWrite func(op string)
 	writes      []string
@@ -97,7 +98,7 @@ type memPending struct {
 }
 
 func newMemStore(c *fakeClock) *memStore {
-	return &memStore{clock: c, states: map[int64]*State{}, pending: map[int64]map[string]*memPending{}, held: map[int64][]string{}, lastPass: map[int64]json.RawMessage{}}
+	return &memStore{clock: c, states: map[int64]*State{}, pending: map[int64]map[string]*memPending{}, held: map[int64][]string{}, lastPass: map[int64]json.RawMessage{}, logical: map[int64]int64{}}
 }
 
 func (s *memStore) fence(f Fence, op string) (*State, error) {
@@ -440,15 +441,24 @@ func (s *memStore) RecordFailure(_ context.Context, f Fence, now time.Time, _, _
 	return Failure{Failures: st.ConsecutiveFailures, NextPassAt: st.NextPassAt}, nil
 }
 
-func (s *memStore) Usage(_ context.Context, id int64) (Usage, error) {
+func (s *memStore) UsedBytes(_ context.Context, id int64) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.usage == nil {
-		return Usage{ReadAt: s.clock.Now()}, nil
-	}
-	u := s.usage(id)
-	u.ReadAt = s.clock.Now()
-	return u, nil
+	return s.logical[id], nil
+}
+
+// setLogical sets a repository's logical bytes, as content deleted or filled outside the pass would.
+func (s *memStore) setLogical(id, n int64) {
+	s.mu.Lock()
+	s.logical[id] = n
+	s.mu.Unlock()
+}
+
+// addLogical adds the bytes of a stored artifact, as the triggers of R-STOR-003 do.
+func (s *memStore) addLogical(id, n int64) {
+	s.mu.Lock()
+	s.logical[id] += n
+	s.mu.Unlock()
 }
 
 // memRepos is a repository reader the test changes.
@@ -673,6 +683,8 @@ type fakeHost struct {
 	admit    func(string) bool
 	// fill returns the result of the n-th fill of a path (from 1); nil stores the item with its size.
 	fill func(item discover.Item, call int) (FillResult, error)
+	// store counts the bytes of every stored artifact in the repository's logical bytes; nil counts nothing.
+	store *memStore
 
 	mu       sync.Mutex
 	fills    []string
@@ -726,19 +738,22 @@ func (h *fakeHost) Fill(_ context.Context, _ repository.Repository, _ Pass, item
 	if fn != nil {
 		res, err := fn(item, call)
 		if err == nil && !res.Present {
-			h.record(item.Path)
+			h.record(item.Path, res.Bytes)
 		}
 		return res, err
 	}
-	h.record(item.Path)
+	h.record(item.Path, item.Size)
 	return FillResult{Bytes: item.Size}, nil
 }
 
-func (h *fakeHost) record(path string) {
+func (h *fakeHost) record(path string, bytes int64) {
 	h.mu.Lock()
 	h.fills = append(h.fills, path)
 	h.have[path] = true
 	h.mu.Unlock()
+	if h.store != nil {
+		h.store.addLogical(rigRepoID, bytes)
+	}
 }
 
 func (h *fakeHost) stored() []string {
@@ -878,7 +893,7 @@ func newRig(t *testing.T, include []string, mirrorSettings string) *rig {
 		t: t, clock: clock, store: newMemStore(clock), repos: &memRepos{repos: map[qname.Repo]repository.Repository{}}, queue: &memQueue{},
 		lister: &fakeLister{methods: []discover.Method{discover.MethodFeed}}, rec: &recorder{},
 	}
-	g.host = &fakeHost{lister: g.lister}
+	g.host = &fakeHost{lister: g.lister, store: g.store}
 	g.reg = prometheus.NewRegistry()
 	m, err := NewMetrics(g.reg)
 	if err != nil {

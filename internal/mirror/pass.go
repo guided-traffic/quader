@@ -218,7 +218,7 @@ func (p *pass) prepare(ctx context.Context) error {
 	}
 	p.th = newThrottle(p.e.o.Clock, p.e.o.Jitter, p.ceiling, p.m.window)
 	if p.settings.Mirror.MaxBytes != nil {
-		p.bound = newByteBound(p.e.o.Store, p.e.o.Clock, p.id, *p.settings.Mirror.MaxBytes)
+		p.bound = newByteBound(p.e.o.Store, p.id, *p.settings.Mirror.MaxBytes)
 	}
 	p.admitVersion = p.repo.Version
 	return nil

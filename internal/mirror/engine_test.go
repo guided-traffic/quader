@@ -507,8 +507,8 @@ func TestR_REPO_052_TheByteBoundStopsThePassAndHoldsUntilItIsRaised(t *testing.T
 	mustEqual(t, "usedBytes", d["usedBytes"].(float64), 200)
 	mustEqual(t, "limitBytes", d["limitBytes"].(float64), 250)
 
-	// The counter has folded what the pass stored: the bound holds, and the next pass asks the upstream for nothing.
-	g.store.usage = func(int64) Usage { return Usage{LogicalBytes: 300, FoldedAt: g.clock.Now()} }
+	// A client filled 100 bytes more: the bound holds, and the next pass asks the upstream for nothing.
+	g.store.setLogical(rigRepoID, 300)
 	g.clock.advance(2 * time.Hour)
 	calls, plans := g.lister.namesCalls, len(g.lister.planOrder)
 	res, err = g.run()
@@ -533,33 +533,35 @@ func TestR_REPO_052_TheByteBoundStopsThePassAndHoldsUntilItIsRaised(t *testing.T
 	mustEqual(t, "the bound is cleared", g.store.state(rigRepoID).BoundReached, "")
 }
 
-// R-REPO-052: the bound counts the folded counter plus what the pass stored since its last fold, and an artifact without an
-// announced size is fetched and counted afterwards.
-func TestR_REPO_052_TheBoundAddsWhatThePassStoredSinceTheLastFold(t *testing.T) {
+// R-REPO-052: the bound's base is the repository's logical bytes as the store reads them, with what the pass stored counted
+// once, and an artifact without an announced size is fetched and counted afterwards.
+func TestR_REPO_052_TheBoundCountsWhatThePassStoredOnce(t *testing.T) {
 	g := newRig(t, nil, `{"concurrency":1,"maxBytes":1048576}`)
 	g.update(nil, `{"concurrency":1,"maxBytes":1000}`)
 	g.names("a", "b", "c")
 	g.lister.plans = map[string]discover.Plan{
 		"a": {Name: "a", Items: []discover.Item{{Version: "1", Path: "a/1", Size: 0}}},
-		"b": {Name: "b", Items: []discover.Item{{Version: "1", Path: "b/1", Size: 100}}},
+		"b": {Name: "b", Items: []discover.Item{{Version: "1", Path: "b/1", Size: 0}}},
 		"c": {Name: "c", Items: []discover.Item{{Version: "1", Path: "c/1", Size: 100}}},
 	}
-	// The folded counter holds 700 bytes from before; the fold was a minute ago. a has no announced size and stores 250: the
-	// pass counts it afterwards, so b (700 + 250 + 100 > 1000) is left by the bound.
-	g.store.usage = func(int64) Usage { return Usage{LogicalBytes: 700, FoldedAt: g.clock.Now().Add(-time.Minute)} }
-	g.host.fill = func(item discover.Item, _ int) (FillResult, error) { return FillResult{Bytes: 250}, nil }
+	// The repository holds 600 bytes from before. a and b have no announced size and store 150 each: the pass counts each once
+	// (900), so c (900 + 100) is fetched and the bound is reached at 1000. A pass that added its own stores to the store's figure
+	// would see 1200 after b and leave c.
+	g.store.setLogical(rigRepoID, 600)
+	g.host.fill = func(item discover.Item, _ int) (FillResult, error) {
+		if item.Size > 0 {
+			return FillResult{Bytes: item.Size}, nil
+		}
+		return FillResult{Bytes: 150}, nil
+	}
 	res, err := g.run()
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "bound_reached")
-	mustContain(t, "stored", g.host.stored(), "a/1")
-	// A fold after the stored bytes counts them in the counter, and the pass stops counting them twice.
-	g.store.usage = func(int64) Usage { return Usage{LogicalBytes: 950, FoldedAt: g.clock.Now().Add(time.Minute)} }
-	b := newByteBound(g.store, g.clock, rigRepoID, 1000)
-	b.add(250)
-	if used, _ := b.used(t.Context()); used != 950 {
-		t.Fatalf("used = %d, want the folded 950 without the 250 the fold has seen", used)
+	mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "complete")
+	mustContain(t, "stored", g.host.stored(), "a/1", "b/1", "c/1")
+	if used, _ := newByteBound(g.store, rigRepoID, 1000).used(t.Context()); used != 1000 {
+		t.Fatalf("used = %d, want 1000", used)
 	}
 }
 

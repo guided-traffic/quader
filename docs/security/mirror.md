@@ -84,27 +84,10 @@ for its own tests (`TestR_REPO_058_ARestoreClearsThePassAndKeepsOrForgetsTheCurs
 The gaps of the mirror mode that the spec records:
 
 - [H-503](../spec/repositories-and-proxy.md#h-503--a-mirror-stores-a-malicious-version-before-anyone-asked-for-it): a mirror stores a malicious version before anyone asked for it.
-- [H-505](../spec/repositories-and-proxy.md#h-505--the-byte-bound-of-a-mirror-can-be-passed-by-the-artifacts-in-flight-and-the-fold-lag): the byte bound of a mirror can be passed by the artifacts in flight and the fold lag; the lagging base of that bound is [H-527](#h-527--the-bounds-base-is-a-lagging-counter-and-a-per-process-tally).
+- [H-505](../spec/repositories-and-proxy.md#h-505--the-byte-bound-of-a-mirror-can-be-passed-by-the-artifacts-in-flight): the byte bound of a mirror can be passed by the artifacts in flight.
 - [H-506](../spec/repositories-and-proxy.md#h-506--until-quotas-are-built-only-maxbytes-bounds-a-mirror-of-an-upstream-that-is-not-well-known): until quotas are built, only `maxBytes` bounds a mirror of an upstream that is not well known.
 - [H-507](../spec/repositories-and-proxy.md#h-507--a-hostile-upstream-can-make-a-mirror-send-as-many-requests-as-its-feed-lists-names): a hostile upstream can make a mirror send as many requests as its feed lists names.
 - [H-504](../spec/repositories-and-proxy.md#h-504--npms-replication-host-is-contacted-although-it-is-not-an-extrahosts-entry): npm's replication host is contacted although it is not an `extraHosts` entry.
-
-### H-527 · The bound's base is a lagging counter and a per-process tally
-
-Component: the byte bound of a mirror (R-REPO-052). Subject: a remote repository with `maxBytes`. Live, bounded by one fold interval.
-
-The pass reads `repository_usage.logical_bytes` and adds the bytes it stored itself after the counter's last fold (`updated_at` of the
-row). The fold loop of [storage.md](../spec/storage.md) R-STOR-003 writes that counter on every `worker` and `all` replica, so the
-bound holds across attempts and passes, and it counts what clients filled as well. What remains is a lag: the counter trails the
-stores by one `storage.usage.fold_interval` (5 s by default) plus one iteration, and the pass's own tally, which covers that
-time, lives in the memory of one attempt, so a pass that starts, or a process that restarts, inside that interval does not see the
-stores of the attempt before it. The bound can therefore be passed by the artifacts in flight (`concurrency`) and by the stores of
-one fold interval, which is the overshoot [R-REPO-052](../spec/repositories-and-proxy.md) and
-[H-505](../spec/repositories-and-proxy.md#h-505--the-byte-bound-of-a-mirror-can-be-passed-by-the-artifacts-in-flight-and-the-fold-lag) accept;
-H-505 is the bound's overshoot as the spec states it, this gap the mechanism behind it. A fold that keeps failing (the database refuses its transaction) freezes the
-counter and with it the bound's base; the failure is logged at warn level every interval and the loop's liveness entry
-`blob.usage_fold` shows it stuck only if the iteration itself hangs. What makes it real: a mirror with a `maxBytes` whose passes
-follow each other within one fold interval, or a fold that fails for a long time.
 
 ### H-528 · A process that lost its lease keeps fetching until its heartbeat notices
 

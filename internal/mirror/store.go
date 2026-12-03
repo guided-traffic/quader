@@ -143,16 +143,6 @@ type End struct {
 	ClearBound bool
 }
 
-// Usage is the folded counter of a repository's logical bytes with the time of its last fold and the store's clock when it
-// was read (R-REPO-052).
-type Usage struct {
-	LogicalBytes int64
-	// FoldedAt is the time of the counter's last fold; zero when the repository has no counter row.
-	FoldedAt time.Time
-	// ReadAt is the store's clock at the read.
-	ReadAt time.Time
-}
-
 // GaugeRow is a repository's values for the gauges read from PostgreSQL (R-REPO-057).
 type GaugeRow struct {
 	Key     string
@@ -221,6 +211,7 @@ type Store interface {
 	// factor in [0.8, 1.2] that scales it.
 	RecordFailure(ctx context.Context, f Fence, now time.Time, code, message string, jitter float64) (Failure, error)
 
-	// Usage reads the folded counter of the repository.
-	Usage(ctx context.Context, repoID int64) (Usage, error)
+	// UsedBytes reads the repository's logical bytes exactly: the folded counter plus the deltas the fold has not taken yet,
+	// in one snapshot (R-REPO-052).
+	UsedBytes(ctx context.Context, repoID int64) (int64, error)
 }

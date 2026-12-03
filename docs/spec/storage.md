@@ -447,7 +447,8 @@ never counts.
   at most one fold interval plus one iteration. Neither adds the unfolded deltas: their number
   grows with the cluster's write rate, so summing them in every admission would make each
   upload's cost grow with the upload rate of all replicas. A reader that needs exact values
-  (tests, the acceptance criterion below) adds the unfolded deltas in the same statement as the
+  (tests, the acceptance criterion below, the byte bound of a mirror, which reads once per artifact it
+  fetches: [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052) adds the unfolded deltas in the same statement as the
   folded rows, so one snapshot covers both and a concurrent fold can neither hide a delta nor
   count it twice.
 - **Recount.** `storage_usage_recount()` recomputes `repository_usage` and `storage_usage_totals`

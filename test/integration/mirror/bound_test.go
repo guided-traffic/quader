@@ -15,7 +15,7 @@ import (
 
 // The byte bound and the release at shutdown against the counting npm stub (E6b.4; R-REPO-052, R-REPO-053). The npm registry
 // announces no tarball size (Q-NPM-74), so the bound is checked after each fetch: the case the fake host of the engine's own suite
-// does not have. What the bound does across passes needs the fold of repository_usage (H-527) and is not tested here.
+// does not have. What the bound does across passes is in pass_test.go.
 
 const (
 	maxBytes10MiB = 10485760

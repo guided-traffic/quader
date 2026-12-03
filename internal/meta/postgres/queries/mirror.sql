@@ -373,13 +373,12 @@ UPDATE mirror_state
    AND pass_job_id = sqlc.arg(job_id)::text::uuid AND pass_holder = sqlc.arg(holder)::text::uuid;
 
 -- name: MirrorUsage :one
--- The folded counter of the repository (R-STOR-003) with the time of its last fold, and the database's clock, so that the
--- pass can tell which of its own stores the fold has not seen (R-REPO-052). A repository without a counter row has 0.
-SELECT COALESCE(u.logical_bytes, 0)::bigint AS logical_bytes,
-       COALESCE(extract(epoch FROM u.updated_at) * 1000000, 0)::bigint AS folded_us,
-       (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS read_us
-  FROM (SELECT 1) one
-  LEFT JOIN repository_usage u ON u.repo_id = sqlc.arg(repo_id)::bigint;
+-- The repository's logical bytes for the byte bound (R-REPO-052): the folded counter (R-STOR-003) plus the deltas the fold has not
+-- taken yet, in one statement, so that one snapshot covers both and a concurrent fold neither hides a stored artifact nor counts it
+-- twice. A repository without a counter row has 0.
+SELECT (COALESCE((SELECT u.logical_bytes FROM repository_usage u WHERE u.repo_id = sqlc.arg(repo_id)::bigint), 0)
+      + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = sqlc.arg(repo_id)::bigint), 0))::bigint
+       AS logical_bytes;
 
 -- name: MirrorGauges :many
 -- The gauges that every process exports (R-REPO-057): the pending names of the pass in progress (the names a pass still takes,
