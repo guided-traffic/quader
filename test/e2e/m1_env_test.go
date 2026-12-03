@@ -410,7 +410,34 @@ func unsafeMethod(m string) bool {
 
 // send performs a request; body is nil, []byte, string, io.Reader or a value that is sent as JSON. h holds
 // header name and value pairs. A path starting with https:// is used as it is.
+// send sends a request. A write of a repository's configuration that the server answers 409 shadowing_unconfirmed is sent once
+// more with the answer's confirmation (R-REPO-048, Q-REPO-502): a test that sets up a virtual repository over a local repository
+// holding names beside a remote one means that shadowing, as a person confirms the dialog. Nothing in the suite tests the refusal
+// itself; the integration area virtual does.
 func (a *api) send(method, path string, body any, h ...string) (reply, error) {
+	r, err := a.sendPaced(method, path, body, h...)
+	if err != nil || r.Status != http.StatusConflict || !strings.Contains(path, "/repositories") {
+		return r, err
+	}
+	if _, stream := body.(io.Reader); stream {
+		return r, err
+	}
+	var p struct {
+		Code         string `json:"code"`
+		Confirmation string `json:"confirmation"`
+	}
+	if json.Unmarshal(r.Body, &p) != nil || p.Code != "shadowing_unconfirmed" || p.Confirmation == "" {
+		return r, err
+	}
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	a.t.Logf("%s %s: confirming the shadowing the change makes", method, path)
+	return a.sendPaced(method, path+sep+"confirmShadowing="+url.QueryEscape(p.Confirmation), body, h...)
+}
+
+func (a *api) sendPaced(method, path string, body any, h ...string) (reply, error) {
 	if !a.paced {
 		return a.sendOnce(method, path, body, h...)
 	}

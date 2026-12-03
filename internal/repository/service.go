@@ -231,6 +231,8 @@ type Caller struct {
 
 	// shadow are the guard's answers that the next run of the write decides with (Service.WithShadowing).
 	shadow map[ShadowKey]ShadowAnswer
+	// shadowLast is set on the last run of the write: it asks nothing more, and an open question is unchecked.
+	shadowLast bool
 
 	// product is set by this package for a write of the product itself in the project upstream: the reconcile and the
 	// operations of R-REPO-073 (upstream_ops.go). The refusals of R-REPO-069 hold for every other write.

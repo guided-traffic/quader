@@ -191,6 +191,28 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-048 a virtual repository created over a local repository that holds names asks each remote member once and names what it shadows", func(t *testing.T) {
+		// A rolled-back create gives the repository a new id on its next run: the answers must still be found.
+		probes := remote.Count("probe:")
+		body := []byte(`{"key":"all4","class":"virtual","format":"` + vt.Format + `","virtual":{"members":["team-local","upstream"]}}`)
+		_, err := a.svc.Create(context.Background(), caller, "it", body)
+		shadowed, _ := unconfirmed(t, err)
+		if !slices.Equal(shadowed, []string{"left-pad", "lodash"}) {
+			t.Fatalf("shadowed %v", shadowed)
+		}
+		if got := remote.Count("probe:") - probes; got != 2 {
+			t.Fatalf("%d probes for one create, want 2 (each open name once): %v", got, remote.Calls())
+		}
+		c := caller
+		c.ConfirmShadowing = errToken(t, err)
+		if _, err := a.svc.Create(context.Background(), c, "it", body); err != nil {
+			t.Fatalf("the confirmed create: %v", err)
+		}
+		if evs := rec.take(); len(evs) != 2 || evs[0]["change"] != "it/all4" {
+			t.Fatalf("events %v", evs)
+		}
+	})
+
 	t.Run("R-REPO-048 a change that shadows nothing needs no confirmation", func(t *testing.T) {
 		a.create("plain-local", "local", `"local":{"autoClaim":false}`)
 		a.publish("plain-local", "internal-y", "1.0.0")
@@ -224,8 +246,8 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		if len(evs) != 2 {
 			t.Fatalf("events %v", evs)
 		}
-		if exp, _ := evs[0]["exposure"].([]any); len(exp) != 2 || evs[0]["change"] != "it/upstream" {
-			t.Fatalf("switched on: the event names %v by %v, want both virtual repositories", exp, evs[0]["change"])
+		if exp, _ := evs[0]["exposure"].([]any); len(exp) != 3 || evs[0]["change"] != "it/upstream" {
+			t.Fatalf("switched on: the event names %v by %v, want all, all2 and all4", exp, evs[0]["change"])
 		}
 	})
 

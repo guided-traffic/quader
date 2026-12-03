@@ -25,8 +25,9 @@ import (
 // front of what served them; whether a remote member serves a name is asked outside every transaction (ShadowGuard), and the write
 // then runs again with the answers. It goes through only with the caller's confirmation, and each confirmed name is audited.
 
-// maxShadowRounds bounds the runs of a write whose surroundings change while the guard answers: each run that finds a pair the
-// answers lack asks again.
+// maxShadowRounds bounds the runs of a write: a run that finds a question the answers lack (a name another write added while the
+// guard asked) asks again, and the last run asks nothing and counts what is open as unchecked. A question is asked once per change;
+// no concurrent write refuses it.
 const maxShadowRounds = 3
 
 // ShadowCandidate is a name a local member of a virtual repository holds and that a configuration change lets it serve in front
@@ -43,10 +44,13 @@ type ShadowCandidate struct {
 	ClaimedBy []qname.Repo
 }
 
-// ShadowKey names one question of the guard: whether the remote member serves the name in the virtual repository.
+// ShadowKey names one question of the guard: whether the remote member serves the name in the virtual repository. The virtual
+// repository is named by its key, not its id: a create that rolled back to ask runs again under a new id (a sequence is not rolled
+// back), and its answers must still be found.
 type ShadowKey struct {
-	Virtual, Remote int64
-	Name            string
+	Virtual qname.Repo
+	Remote  int64
+	Name    string
 }
 
 // ShadowAnswer is the guard's answer to one question.
@@ -87,7 +91,10 @@ func (*shadowAsk) Error() string {
 // the remote members returns shadowAsk, the guard is asked here, outside every transaction, and the write runs again with the
 // answers on its caller. The management API runs a create this way inside the transaction of its Idempotency-Key.
 func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller) error) error {
-	for range maxShadowRounds {
+	for round := 1; ; round++ {
+		// The last round asks nothing: what is still open counts as unchecked, so a change that keeps meeting new names (other
+		// writes beside it) is answered with them instead of being refused.
+		c.shadowLast = round == maxShadowRounds
 		err := write(c)
 		var ask *shadowAsk
 		if !errors.As(err, &ask) {
@@ -106,8 +113,6 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 		}
 		c.shadow = merged
 	}
-	return errs.E(errs.Conflict, errs.CodeConflict,
-		"The virtual repositories around this change changed while the shadowing check asked their remote members; send the change again.")
 }
 
 // askGuard asks the bound guard; without one every question is unchecked.
@@ -118,7 +123,7 @@ func (s *Service) askGuard(ctx context.Context, cands []ShadowCandidate) (map[Sh
 	out := map[ShadowKey]ShadowAnswer{}
 	for _, c := range cands {
 		for _, r := range c.Remotes {
-			out[ShadowKey{Virtual: c.Virtual.rid, Remote: r.rid, Name: c.Name}] = ShadowUnchecked
+			out[ShadowKey{Virtual: c.Virtual.Name, Remote: r.rid, Name: c.Name}] = ShadowUnchecked
 		}
 	}
 	return out, nil
@@ -212,13 +217,13 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	var ask []ShadowCandidate
 	for _, cd := range cands {
 		for _, r := range cd.Remotes {
-			if _, ok := c.shadow[ShadowKey{Virtual: cd.Virtual.rid, Remote: r.rid, Name: cd.Name}]; !ok {
+			if _, ok := c.shadow[ShadowKey{Virtual: cd.Virtual.Name, Remote: r.rid, Name: cd.Name}]; !ok {
 				ask = append(ask, cd)
 				break
 			}
 		}
 	}
-	if len(ask) > 0 {
+	if len(ask) > 0 && !c.shadowLast {
 		return &shadowAsk{cands: ask}
 	}
 	findings := shadowFindings(cands, c.shadow)
@@ -377,7 +382,12 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 	}
 	for _, cd := range cands {
 		for _, r := range cd.Remotes {
-			switch answers[ShadowKey{Virtual: cd.Virtual.rid, Remote: r.rid, Name: cd.Name}] {
+			// A question the answers lack (a name published while the guard asked) is unchecked: it is confirmed like a served one.
+			answer, ok := answers[ShadowKey{Virtual: cd.Virtual.Name, Remote: r.rid, Name: cd.Name}]
+			if !ok {
+				answer = ShadowUnchecked
+			}
+			switch answer {
 			case ShadowServed:
 				f := get(cd)
 				f.served = append(f.served, shadowPair{cd.Virtual.Name, r.Name})

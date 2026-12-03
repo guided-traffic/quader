@@ -1788,7 +1788,9 @@ sequenceDiagram
   restores routing it had and asks nothing.
 - Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with two bounds per change: the
   stored state of at most 10,000 (remote member, name) pairs, then at most 50 probes, 8 at once. A name beyond a bound, an
-  undetermined probe and a replica without the remote engine (role `api`) are **unchecked**.
+  undetermined probe and a replica without the remote engine (role `api`) are **unchecked**. Each question is asked once per change;
+  the write runs again with the answers, at most three times, and a name another write adds meanwhile is unchecked in the last
+  run, never a refusal of the change.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted) and `confirmation`, the SHA-256 of the two lists. Sent again with
   `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the

@@ -44,7 +44,7 @@ func TestR_REPO_048_ConfigurationChangeReadsStoredStateFirstAndBoundsItsProbes(t
 	if count[repository.ShadowServed] != virtual.ConfigShadowProbes+1 || count[repository.ShadowUnchecked] != extra || len(answers) != len(cands) {
 		t.Fatalf("answers %v", count)
 	}
-	if a := answers[repository.ShadowKey{Virtual: 5, Remote: idRemote, Name: "stored"}]; a != repository.ShadowServed {
+	if a := answers[repository.ShadowKey{Virtual: v.Name, Remote: idRemote, Name: "stored"}]; a != repository.ShadowServed {
 		t.Fatalf("the stored name answered %v", a)
 	}
 	if rem.MaxInflight > 8 {

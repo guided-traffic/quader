@@ -88,7 +88,7 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 	at := map[string]*shadowQuestion{}
 	for _, cd := range cands {
 		for _, rem := range cd.Remotes {
-			key := repository.ShadowKey{Virtual: repoID(cd.Virtual), Remote: repoID(rem), Name: cd.Name}
+			key := repository.ShadowKey{Virtual: cd.Virtual.Name, Remote: repoID(rem), Name: cd.Name}
 			path, asks := "", false
 			if r.o.Documents != nil {
 				path, asks = r.o.Documents(rem.Format, cd.Name)
