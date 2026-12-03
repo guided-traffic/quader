@@ -203,6 +203,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	debdata.RegisterContentsJob(r, a.debContents.handler("the reading of a Debian data archive", runLate))
 	ocidata.RegisterDescribeJob(r, a.ociDescribe.handler("OCI describe", runLate))
 	nugetdata.RegisterContentsJob(r, a.nugetContents.handler("the reading of a NuGet package's file list", runLate))
+	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
 	sigfetch.RegisterKind(r, a.signatureFetchHandler())

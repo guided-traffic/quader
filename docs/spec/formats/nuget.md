@@ -2790,8 +2790,18 @@ web site; no client command does. The general rule is [api-and-ui.md](../api-and
 - **A remote's cached version** keeps the deprecation its upstream's registration states: each fill of a registration index or page writes
   the member of every cached version the document inlines, and clears it where the document names the version without one; a document
   older than the stored one changes nothing ([Q-NUGET-141](#q-nuget-141--a-remote-reads-a-cached-versions-deprecation-from-the-registration-it-fills)).
-  A version that only a restore cached, which reads no registration, shows none until a registration read passes through the remote
-  ([H-2161](#h-2161--a-version-cached-by-a-restore-alone-shows-its-upstreams-deprecation-only-after-a-registration-read)).
+  A restore reads the flat container only, so the fill of a `.nupkg` queues the job `nuget-remote-describe` (queue `index`, coalesced per
+  repository and ID, key `nuget-describe:<repository id>:<lower id>`, 5 attempts, 5 minutes): it reads the registration through the remote
+  as a background request, the stored copy while it is fresh, and of the pages the index does not inline only those whose bounds hold a
+  cached version, and writes the deprecation of every cached version the registration names, as npm's describe job does (R-NPM-050,
+  [Q-NUGET-170](#q-nuget-170--a-fill-of-a-package-queues-a-job-that-reads-its-registration-through-the-remote)).
+
+| Event at a remote | What reads the registration | What is written |
+|---|---|---|
+| A client reads a registration index or page | the client's request fills it | the deprecation of every cached version the document inlines |
+| A restore caches a `.nupkg` | the job `nuget-remote-describe`, queued in the fill's transaction | the deprecation of every cached version of the ID |
+| A version is fetched again after an eviction | the same job | the same |
+
 - **Unlisted is not deprecated** ([Q-NUGET-142](#q-nuget-142--unlisted-and-deprecated-are-two-states-with-two-marks)): the screens mark each
   with its own word, and a version may be both.
 - **What the clients do** (read from their source, not run): `dotnet list package --deprecated` reads the registration of every source,
@@ -2803,7 +2813,11 @@ web site; no client command does. The general rule is [api-and-ui.md](../api-and
 Acceptance criteria:
 
 - Unit (`nuget`, milliseconds): `TestR_NUGET_036_ADeprecationHoldsWhatTheCatalogEntryCarries`,
-  `TestR_NUGET_036_TheRegistrationAndTheSearchServeAStoredVersionsDeprecation`, `TestR_NUGET_036_ARemoteKeepsTheDeprecationItsUpstreamStates`.
+  `TestR_NUGET_036_TheRegistrationAndTheSearchServeAStoredVersionsDeprecation`, `TestR_NUGET_036_ARemoteKeepsTheDeprecationItsUpstreamStates`,
+  `TestR_NUGET_036_AFillOfAPackageQueuesTheDescriptionOfItsID` (one job per repository and ID),
+  `TestR_NUGET_036_TheDescriptionWritesWhatTheRegistrationStatesOfTheCachedVersions` (a stub registration with an inlined page and two
+  paged ones, the page without a cached version not read); `TestR_NUGET_036_TheDescribeJobHandsTheFormatTheUpstreamOfItsRepository`
+  (data port, microseconds).
 - Integration (`nuget`, `TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed`, about one second).
 - End-to-end (the leg `nuget`, written, about 5 s, constant): `dotnet list package --deprecated` names a deprecated local version with its
   reason and alternative (`TestNuGetDeprecated_R_NUGET_036_DotnetListsTheDeprecatedPackage`).
@@ -5931,7 +5945,7 @@ which a restore never reads (it uses the flat container).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The fill of a registration index or page writes the member of the cached versions it inlines, in the fill's transaction (chosen) | The document's facts at the time it is stored | No request of its own; a later change of the upstream reaches the rows with the next fill; an older document changes nothing | A version that only a restore cached waits for a registration read (H-2161) |
+| (a) The fill of a registration index or page writes the member of the cached versions it inlines, in the fill's transaction (chosen) | The document's facts at the time it is stored | No request of its own; a later change of the upstream reaches the rows with the next fill; an older document changes nothing | A version that only a restore cached waits for a registration read ([Q-NUGET-170](#q-nuget-170--a-fill-of-a-package-queues-a-job-that-reads-its-registration-through-the-remote) closes it) |
 | (b) A job per cached version that fetches its registration | Every cached version | — | One upstream request per version, for a fact most versions do not have |
 | (c) Read the stored registration when a screen asks | Always current | — | A list reads a blob per package |
 
@@ -6103,14 +6117,25 @@ exists upstream. R-NUGET-034 promises that `totalHits` counts exposed packages o
 
 An unrestricted caller's count stays the upstream's less the page's removals, also with `take=0`.
 
+### Q-NUGET-170 · A fill of a package queues a job that reads its registration through the remote
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #88, H-2161 closed): no wrong answers,
+and every format follows one pattern.
+
+Context: R-NUGET-036, Q-NUGET-141. `dotnet restore` reads the flat container only, so a version that only restores cached showed "not
+deprecated" on Quader's screens while the upstream marks it deprecated, until Visual Studio, `dotnet list package` or a mirror pass read
+its registration through the remote.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fill of a `.nupkg` queues a job per repository and ID that reads the registration through the remote and writes the deprecation of every cached version (chosen) | npm's pattern (R-NPM-050): the fill queues, a job describes | The fill stays as fast as before; the stored copy answers while it is fresh, so most runs ask the upstream nothing; of a paged registration only the pages that hold a cached version are read | One registration read per ID after a fill, coalesced |
+| (b) The fill reads the registration itself | In the request that cached the package | No job | An upstream request inside a client's restore, before its answer |
+| (c) Keep Q-NUGET-141 alone | A registration read writes it | No request of its own | The screen says "not deprecated" while the upstream says deprecated |
+
+**Choice:** (a), no new setting. The job reads with the background share of the remote (R-REPO-055) and writes through the data port in a
+transaction of its own; a repository that is gone ends it, an upstream that fails makes it try again.
+
 ## What this does not cover
-
-### H-2161 · A version cached by a restore alone shows its upstream's deprecation only after a registration read
-
-Stage: R-NUGET-036. A remote writes a cached version's deprecation from the registration documents it fills; `dotnet restore` reads the
-flat container only, so a version that only restores fetched carries no deprecation on Quader's screens until Visual Studio, `dotnet list
-package`, `dotnet add package` or a mirror pass reads its registration through the remote. Live for every remote that only restores use;
-the clients themselves see the upstream's deprecation in the registration the remote serves.
 
 ### H-1680 · A remote shows no README and no license of a package it has not cached
 

@@ -220,6 +220,9 @@ type App struct {
 	debContents late[jobs.Handler]
 	// nugetContents is the handler of the job nuget-contents, which reads a stored package's file list (wire_remote_describe.go).
 	nugetContents late[jobs.Handler]
+	// nugetDescribe is the handler of the job nuget-remote-describe, which writes a cached version's deprecation from the registration
+	// (wire_remote_describe.go).
+	nugetDescribe late[jobs.Handler]
 	// ociDescribe is the handler of the job oci-describe (wire_remote_describe.go).
 	ociDescribe late[jobs.Handler]
 	// remoteDescribe is the task describe (wire_remote_describe.go).

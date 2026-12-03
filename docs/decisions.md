@@ -12605,10 +12605,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-131 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+132 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 131 questions</summary>
+<summary>Q-NUGET: 132 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12743,6 +12743,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-161](spec/formats/nuget.md#q-nuget-161--an-install-command-writes-the-id-in-its-declared-casing) | An install command writes the ID in its declared casing | Decided by the development agent on 2026-11-26 | (a), for every format: only NuGet's names differ from their normalized form in case. | — |
 | [Q-NUGET-162](spec/formats/nuget.md#q-nuget-162--a-package-is-uploaded-on-the-screen-by-the-protocol-push-with-the-token-every-format-takes-for-it) | A package is uploaded on the screen by the protocol push, with the token every format takes for it | Decided by the development agent on 2026-11-26 | (a), [ADR-293](#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens). | [ADR-293](#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens) |
 | [Q-NUGET-163](spec/formats/nuget.md#q-nuget-163--a-row-level-callers-count-of-a-forwarded-search-is-what-the-pages-seen-support) | A row-level caller's count of a forwarded search is what the pages seen support | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
+| [Q-NUGET-170](spec/formats/nuget.md#q-nuget-170--a-fill-of-a-package-queues-a-job-that-reads-its-registration-through-the-remote) | A fill of a package queues a job that reads its registration through the remote | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
 
 </details>
 

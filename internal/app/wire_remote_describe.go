@@ -18,15 +18,18 @@ import (
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/remotedescribe"
 )
 
-// The jobs that describe what a remote repository cached (npm R-NPM-050, Debian R-DEB-037) and what an OCI repository stored (R-OCI-040):
+// The jobs that describe what a remote repository cached (npm R-NPM-050, Debian R-DEB-037, the deprecation of a NuGet version
+// R-NUGET-036) and what an OCI repository stored (R-OCI-040):
 // their kinds are registered with the format jobs (registerFormatJobs), with handlers that find the data port's handler built here on a
 // replica that claims jobs.
 
-// startRemoteDescribe builds the handlers of npm-remote-describe, deb-remote-describe, deb-contents and oci-describe over the data
+// startRemoteDescribe builds the handlers of npm-remote-describe, nuget-remote-describe, deb-remote-describe, deb-contents and
+// oci-describe over the data
 // ports, and the task describe, which it queues when a remote holds a cached version or file without its row (R-NPM-050,
 // R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), or an OCI repository a
 // stored manifest without its blobs or with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
@@ -54,6 +57,9 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 		return fmt.Errorf("formats: the NuGet data port is not the PostgreSQL store")
 	}
 	a.nugetContents.set(nugetdata.ContentsHandler(nuget))
+	a.nugetDescribe.set(nugetdata.DescribeHandler(nugetBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, id string) error {
+		return nugetformat.DescribeCached(ctx, up, nuget, repoID, id)
+	}))
 	a.npmDescribe.set(npmdata.DescribeHandler(npm))
 	a.debDescribe.set(debdata.DescribeHandler(deb))
 	a.debContents.set(debdata.ContentsHandler(deb))
@@ -107,6 +113,17 @@ func (a *App) registerRemoteDescribeTask(r *jobs.Registry) {
 		spec.Schedule, spec.Disabled = t.Schedule, !t.Enabled
 	}
 	r.RegisterTask(remotedescribe.TaskName, spec)
+}
+
+// nugetBackground gives the job nuget-remote-describe the upstream of a remote repository for one run (Host.BackgroundUpstream,
+// Q-REPO-272), from the mirror host's builder.
+type nugetBackground struct{ a *App }
+
+var _ nugetdata.Background = nugetBackground{}
+
+// Upstream implements [nugetdata.Background].
+func (b nugetBackground) Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error) {
+	return debBackground(b).Upstream(ctx, repoID, jobID)
 }
 
 // runLate runs a handler that was built after the registry was frozen.

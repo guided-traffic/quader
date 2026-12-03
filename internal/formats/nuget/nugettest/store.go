@@ -89,6 +89,15 @@ type Store struct {
 	// Cached logs the versions a remote repository recorded when it cached their packages
 	// (origin cache), which write no event and so are not in Published.
 	Cached []rows.VersionInput
+	// Describes logs the jobs nuget-remote-describe the fills queued, one per repository and ID while it waits: the job
+	// coalesces as the database store's does (R-NUGET-036). TakeDescribes empties it.
+	Describes []DescribeJob
+}
+
+// DescribeJob is one job nuget-remote-describe the twin was asked to queue.
+type DescribeJob struct {
+	RepoID  int64
+	LowerID string
 }
 
 // New creates an empty store.
@@ -360,6 +369,32 @@ func (s *Store) SetRemoteDeprecations(_ context.Context, _ formats.Tx, repoID in
 		}
 	}
 	return nil
+}
+
+// QueueDescribe records the job of an ID, unless one waits for it already.
+func (s *Store) QueueDescribe(_ context.Context, tx formats.Tx, repoID int64, lowerID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	j := DescribeJob{RepoID: repoID, LowerID: lowerID}
+	if slices.Contains(s.Describes, j) {
+		return nil
+	}
+	s.Describes = append(s.Describes, j)
+	undo(tx, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.Describes = s.Describes[:len(s.Describes)-1]
+	})
+	return nil
+}
+
+// TakeDescribes returns the waiting jobs and empties the list, as a worker that claims them.
+func (s *Store) TakeDescribes() []DescribeJob {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.Describes
+	s.Describes = nil
+	return out
 }
 
 // setMetadata replaces the stored metadata of a version, in the version and in the view; the caller holds the lock.

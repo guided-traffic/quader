@@ -66,10 +66,14 @@ type Store interface {
 	// change deprecate or undeprecate. It reports whether anything changed: a version that holds that deprecation already changes
 	// nothing and records nothing. The caller raises the package revision in the same transaction.
 	SetDeprecation(ctx context.Context, tx formats.Tx, in rows.DeprecationInput) (changed bool, err error)
-	// SetRemoteDeprecations writes, in the transaction of a remote's fill of a registration document, the deprecation the document
-	// states of each version of the ID it names, nil for none (R-NUGET-036); a version the remote does not hold is skipped. It records
-	// nothing: the remote shows its upstream's state.
+	// SetRemoteDeprecations writes the deprecation a registration document of a remote's upstream states of each version of the ID it
+	// names, nil for none (R-NUGET-036), in the transaction of the document's fill, or in one of its own for a nil tx (the job
+	// nuget-remote-describe); a version the remote does not hold is skipped. It records nothing: the remote shows its upstream's state.
 	SetRemoteDeprecations(ctx context.Context, tx formats.Tx, repoID int64, lowerID string, deps map[string]*rows.Deprecation) error
+	// QueueDescribe queues, in the transaction of a remote's fill of a package, the job nuget-remote-describe of the ID: it reads the
+	// registration through the remote and writes the deprecation of every version the remote holds (R-NUGET-036). The job coalesces
+	// per repository and ID.
+	QueueDescribe(ctx context.Context, tx formats.Tx, repoID int64, lowerID string) error
 	// ServeState reads, outside a transaction and in one statement, what a GET of a file
 	// of a version decides on: stored or not, listed or not, tombstoned or not
 	// (R-NUGET-007).

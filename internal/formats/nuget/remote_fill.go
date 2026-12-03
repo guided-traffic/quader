@@ -178,7 +178,9 @@ func readCached(ctx context.Context, sp formats.Spooled) (*incoming, error) {
 // version with the .nupkg as its lead item, and the NuGet row with origin cache, in the
 // transaction that stored the item. No claim, no tombstone and no event: no request published
 // anything, and a remote has neither owners nor deletes of its own. A version that is recorded
-// already (the item was evicted and fetched again) keeps its row and takes the item back.
+// already (the item was evicted and fetched again) keeps its row and takes the item back. Either
+// way the fill queues the job that reads the ID's registration through the remote and writes the
+// deprecation of the versions the remote holds (R-NUGET-036): a restore reads no registration.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent, in *incoming) error {
 	st, err := storeOf(c.Data)
 	if err != nil {
@@ -186,6 +188,9 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, in.lowerID, in.declaredID)
 	if err != nil {
+		return err
+	}
+	if err := st.QueueDescribe(ctx, tx, c.Repo.ID, in.lowerID); err != nil {
 		return err
 	}
 	props := map[string]string{"nuget.id": in.lowerID, "nuget.version": in.lowerVersion}

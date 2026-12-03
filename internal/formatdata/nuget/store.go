@@ -348,10 +348,14 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, in rows.Deprecat
 	return true, s.record(ctx, tx, audit.EventPackageMetadataChanged, in.Audit, in.LowerID, in.LowerVersion, details, nil)
 }
 
-// SetRemoteDeprecations writes the deprecations a remote's registration document states of its cached versions (R-NUGET-036).
+// SetRemoteDeprecations writes the deprecations a remote's registration document states of its cached versions (R-NUGET-036), in tx
+// or, for a nil tx, in a transaction of its own (the job nuget-remote-describe).
 func (s *Store) SetRemoteDeprecations(ctx context.Context, tx meta.Tx, repoID int64, lowerID string, deps map[string]*rows.Deprecation) error {
 	if len(deps) == 0 {
 		return nil
+	}
+	if tx == nil {
+		return s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.SetRemoteDeprecations(ctx, tx, repoID, lowerID, deps) })
 	}
 	qs, err := queries(tx)
 	if err != nil {
