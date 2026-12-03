@@ -711,8 +711,12 @@ Priority: **MVP** · Covers: REPO-007, REPO-057, REPO-058, API-060, API-061
   repositories, offline remote repositories and remote repositories whose circuit is open
   (R-REPO-029).
 - `view=summary` (default) returns per repository: key, project, class, format, description, client address,
-  `visibility`, `disabled`, `lastActivityAt`, project, and for remote repositories the availability (`online`,
+  `visibility`, `disabled`, `lastActivityAt`, project, `logicalBytes` (the gross size of its files,
+  [storage.md](storage.md) R-STOR-049), and for remote repositories the availability (`online`,
   `offline`, `assumed-offline`). Holders of `repositories:read-config` also get the upstream URL.
+- `logicalBytes` is the repository's folded counter `repository_usage.logical_bytes` (R-STOR-003), read by primary key for the
+  repositories of the page in one statement: never a sum over items. Every caller who lists a repository reads it, as every member
+  reads the figure of its project (R-STOR-049).
 - `view=full` returns complete documents (the catalog's "all configurations").
 - Class and format values are spelled as in configuration documents (lower case).
 - The list is sorted by project key, then key, in byte order: both key columns are `COLLATE "C"`, whatever the collation
@@ -733,6 +737,8 @@ Acceptance criteria:
 - An anonymous caller, with the artifacts of `web/npm-all` the only `public` ones, sees exactly `web/npm-all`.
 - `GET /api/v1/projects/web/repositories` lists the repositories of `web` only; with `npm-remote` in `web` and in
   `mobile`, the instance-wide list returns both, each with its project.
+- Two repositories that hold the same 1,000-byte file each list `logicalBytes` 1,000 while the store keeps one copy; deleting it in
+  one lowers that one's figure alone (`TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize`).
 - `view=full` without `repositories:read-config` returns 403.
 
 ### R-REPO-013 · Delete a repository

@@ -8236,6 +8236,7 @@ paths:
                     visibility: {artifacts: private, wiki: private}
                     lastActivityAt: "2026-10-28T09:14:03.117Z"
                     project: web
+                    logicalBytes: 734003200
                 nextCursor: null
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -8412,6 +8413,7 @@ paths:
                     visibility: {artifacts: private, wiki: private}
                     lastActivityAt: "2026-10-28T09:14:03.117Z"
                     project: web
+                    logicalBytes: 734003200
                 nextCursor: null
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -24907,7 +24909,7 @@ components:
             $ref: "#/components/schemas/ObjectStoreConnectionFacts"
     SystemOverview:
       type: object
-      required: [computedAt, cacheSeconds, counts, storage, jobs]
+      required: [computedAt, cacheSeconds, counts, artifacts, storage, jobs]
       properties:
         computedAt:
           type: string
@@ -24954,6 +24956,21 @@ components:
               type: integer
             bastions:
               type: integer
+        artifacts:
+          type: object
+          description: |
+            What the repositories hold, gross (operations-and-observability.md R-OPS-004): `count` is the live versions of every format
+            with package names (an OCI tag with everything that belongs to it is one) and the files of a format without them (generic);
+            `bytes` is the sum of the repositories' `logicalBytes` (storage.md R-STOR-049), every file in full, also where the blob
+            store keeps one copy for several. `storage.bytes` is the deduplicated figure.
+          required: [count, bytes]
+          properties:
+            count:
+              type: integer
+              format: int64
+            bytes:
+              type: integer
+              format: int64
         storage:
           type: object
           description: |
@@ -30654,7 +30671,7 @@ components:
         - $ref: "#/components/schemas/RepositoryConsumerView"
     RepositorySummary:
       type: object
-      required: [key, class, format, description, addresses, disabled, lastActivityAt, project, visibility, bastions]
+      required: [key, class, format, description, addresses, disabled, lastActivityAt, project, visibility, bastions, logicalBytes]
       properties:
         key:
           type: string
@@ -30686,6 +30703,13 @@ components:
         project:
           type: string
           description: The key of the project the repository belongs to; the name is `<project>/<key>` (Q-AUTHZ-206).
+        logicalBytes:
+          type: integer
+          format: int64
+          description: |
+            The gross size of the repository's files (storage.md R-STOR-049): every untrashed file in full, also where the blob store
+            keeps one copy for several; the folded counter, which trails a write by up to one fold interval. A virtual repository holds
+            only the files it generates.
     RepositoryList:
       type: object
       required: [items, nextCursor]

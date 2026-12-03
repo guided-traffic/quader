@@ -86,13 +86,14 @@ describe('Repository list head and filter drawer (R-UI-020)', () => {
     expect(extras.queryParams).toEqual({ class: null, format: null, state: null, project: null });
   });
 
-  it('R-UI-020 the repository table has no sort control because the API takes no sort parameter, and explains the visibility and the class', async () => {
+  it('R-UI-020 the repository table has no sort control because the API takes no sort parameter, and explains the visibility, the class and the size', async () => {
     const { root } = await open();
     expect(root.querySelectorAll('th button.th-sort')).toHaveLength(0);
-    // No list has an address column (Q-UI-330): the visibility and the class are the columns to explain.
+    // No list has an address column (Q-UI-330): the visibility, the class and the size are the columns to explain.
     expect([...root.querySelectorAll('th button.help-sign')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'About the column Visibility',
       'About the column Class',
+      'About the column Size',
     ]);
   });
 

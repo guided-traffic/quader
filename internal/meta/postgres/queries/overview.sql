@@ -1,4 +1,4 @@
--- The counts of GET /api/v1/system/overview (R-OPS-004, Q-OPS-175). The handler runs the five statements on one
+-- The counts of GET /api/v1/system/overview (R-OPS-004, Q-OPS-175). The handler runs the six statements on one
 -- connection of the request pool and keeps the result for its cache time, so a dashboard that refreshes does not count
 -- again on every request. A count is linear in the rows it counts; where a predicate matches a partial index, the
 -- statement says which. The cost per count is in docs/developer/http-api.md (System overview). Plain Go types only:
@@ -45,3 +45,14 @@ SELECT (SELECT count(*) FROM job WHERE state = 'queued')::int AS queued,
        (SELECT count(*) FROM job WHERE state IN ('running', 'cancelling'))::int AS running,
        (SELECT count(*) FROM job
          WHERE state = 'failed' AND finished_at > now() - interval '24 hours')::int AS failed_last_24h;
+
+-- name: OverviewUsage :many
+-- The folded usage counters per format (R-STOR-003): the untrashed files and their gross bytes, each file in full however often the
+-- blob store keeps its content. One row of repository_usage per repository, by its primary key; no item is read. A repository whose
+-- deletion runs counts until its row is gone, as in a project's figure (R-STOR-049), so the projects' figures add up to this. The
+-- handler counts the files of a format without package names as its artifacts (R-OPS-004).
+SELECT r.format, sum(u.files)::bigint AS files, sum(u.logical_bytes)::bigint AS logical_bytes
+  FROM repository_usage u
+  JOIN repositories r ON r.id = u.repo_id
+ GROUP BY r.format
+ ORDER BY r.format;

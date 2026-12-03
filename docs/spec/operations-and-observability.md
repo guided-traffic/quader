@@ -854,12 +854,27 @@ replica registry (R-OPS-003) holds the per-replica view of every replica.
 dashboard counts besides the registry: repositories per class as the screens show it (`lifecycle` active; a repository of a
 system-only format as `system` by the catalog's fact, [api-and-ui.md](api-and-ui.md) Q-UI-1217), packages,
 package versions that are not in the trash, users, groups and service accounts (disabled ones
-included), active tokens of every type (neither revoked nor expired), projects, the endpoints of the configuration, Bastions; the stored
+included), active tokens of every type (neither revoked nor expired), projects, the endpoints of the configuration, Bastions; the
+artifacts (`artifacts`: their count and their gross size, below); the stored
 content from the maintained totals `storage_usage_totals` of [storage.md](storage.md) R-STOR-003 (objects and bytes, one per
 distinct content, not what the object store bills) with the objects queued for deletion; and the
 job queue (queued, running, failed in the last 24 hours). The replica that answers counts with
 static queries and reuses the result for `cacheSeconds` (30), so a dashboard that refreshes does
 not count again on every request.
+
+**Artifacts** (the owner, 2026-12-03: "wieviel Artefakte speichern wir gerade, wie groß ist das alles? … Immer Brutto, also ohne die
+Deduplizierung im Backend hinzuzunehmen"). `artifacts.bytes` is gross: the sum of every repository's `repository_usage.logical_bytes`
+(R-STOR-003), each untrashed file in full however often the store keeps its content, a repository being deleted counted until its row
+is gone, so the projects' figures of R-STOR-049 add up to it; `storage.bytes` is the same content once. `artifacts.count` counts the
+logical units a person asks for ([Q-OPS-427](#q-ops-427--the-unit-of-a-download-is-the-works-for-background-work-and-the-formats-for-a-clients)):
+
+| Format | One artifact |
+|---|---|
+| A format with package names (npm, NuGet, OCI, Debian, Ansible, the ClamAV definitions) | A live version: an npm or NuGet version, an OCI tag with its index, manifests, config and layers (an attachment tag of R-SIG-024 is none), a Debian package's version, an Ansible collection's or role's version, a ClamAV database's version |
+| A format without package names (generic) | A file |
+
+The catalog's fact `PackageNames` decides, never a format's name. The versions are the overview's count of `package_versions`; the
+files come from the counters per repository, one row each, so no statement reads an item.
 
 **Acceptance criteria:** the response contains no field whose value is a password, key, token or
 presigned URL. `grep -iE 'secret|password|qdr_'` over the response finds only key names, never
@@ -867,7 +882,8 @@ values and no Sentinel address. With Valkey stopped, the call answers `200` and
 `valkey.degradedReplicas` equals `replicas.live`. With three `packages` replicas on one node,
 `replicas.roles.packages.nodes` is `1`; outside Kubernetes, where no replica names its node, it is `0`. A replica that signed
 off (R-OPS-003) is in no count; a lost one is in none either, and a `draining` one counts as live, not as ready. `replicas.roles` has a key per role with a live replica, `web` and `all`
-included.
+included. A 1,000-byte file in an npm repository and in a generic one, and two live versions in the npm repository, raise
+`artifacts.count` by three and `artifacts.bytes` by 2,000, `storage.bytes` by 1,000 (`TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize`).
 
 ### R-OPS-005 · External base URL and forwarded hosts
 Priority: **MVP** · Covers: OPS-051, OPS-052, ADMAPI-071

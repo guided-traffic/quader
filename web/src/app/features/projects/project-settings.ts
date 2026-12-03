@@ -148,7 +148,7 @@ import { Loading } from '../../shared/ui/loading';
             <dd>
               <ng-container i18n="@@project.counts-text">{{ p.members }} members, {{ p.repositories }} repositories, {{ p.policies }} policies, {{ p.serviceAccounts }} service accounts</ng-container>
             </dd>
-            <dt i18n="@@project.storage">Storage</dt>
+            <dt i18n="@@project.size">Size</dt>
             <dd [attr.title]="exactBytes(p)">{{ size(p.logicalBytes) }}</dd>
             <dt i18n="@@project.updated">Last changed</dt>
             <dd>{{ p.updatedAt | time }}</dd>
@@ -292,10 +292,10 @@ export class ProjectSettings {
     return p !== null && p.repositories === 0 && p.serviceAccounts === 0;
   });
 
-  /** The tooltip of the size: the exact bytes the project is charged (Q-STOR-155) and what the figure counts. */
+  /** The tooltip of the size: the exact bytes, gross (Q-STOR-155, R-STOR-049), and what the figure counts. */
   protected exactBytes(p: Project): string {
     const bytes = formatNumber(p.logicalBytes, this.locale, '1.0-0');
-    return $localize`:@@project.storage-title:${bytes}:bytes: bytes. The full size of every file in the project's repositories, also where another project holds the same content.`;
+    return $localize`:@@project.size-title:${bytes}:bytes: bytes, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`;
   }
 
   constructor() {

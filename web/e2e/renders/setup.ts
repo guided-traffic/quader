@@ -32,6 +32,7 @@ import { seedFacts } from './facts';
 import { seedUsedBy } from './used-by';
 import { seedRoles } from './roles';
 import { seedFileLinks } from './file-links';
+import { seedSizes } from './sizes';
 
 /**
  * The global setup of `make ui-renders`: waits for the edge (the dev server of the UI development profile), seeds the data
@@ -72,6 +73,8 @@ export default async function setup(): Promise<void> {
     await plainUserToken(browser);
     // After the technical tokens and the sign-ins, whose principals the usage names (R-LIM-001).
     seedUsage();
+    // After the content, whose own few kilobytes the counters hold: the gross sizes from KiB to TiB (R-STOR-049, R-OPS-004).
+    seedSizes();
     // After the content, whose blobs the verdicts name, and the auditor's sign-in, who released two of them (R-MAL-024, R-MAL-025).
     await seedMalwareContent(admin);
     seedMalwareVerdicts();

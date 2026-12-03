@@ -12,7 +12,7 @@ Give a team a project of its own: its members and their roles, its repositories,
 | **Display name**, **Description** | 1 to 128 characters; at most 1,024 |
 | Repositories | Every repository belongs to exactly one project; its key is unique within the project only |
 | **Visibility** | **Private**, **Internal** or **Public**, set by an administrator ([Visibility levels](permissions.md#visibility-levels)) |
-| **Storage** | The logical size of its files, each counted in full even where the store keeps the content once; shown, never enforced |
+| **Size** | The gross size of its repositories' files, each counted in full even where the store keeps the content once; shown, never enforced |
 
 The project is part of every address of a repository:
 
@@ -121,8 +121,8 @@ the project's policies go with it.
 ## The Projects list
 
 **Projects** under **Your work** lists your projects first, with your role, then the others your level admits. Holders of
-`projects:read` see every project and **Show Owners and storage**, which adds **Owners** and **Storage**. The admin area has no list
-of projects.
+`projects:read` see every project with its **Size**, and **Show Owners**, which adds **Owners**. The admin area has no list of
+projects.
 
 The project's side bar holds **Repositories**, **Packages**, **Vulnerabilities**, **Access** (**Members**, **Permission policies**,
 **Service accounts**, **Usage**, **CI identity**) and **Settings**, each as your role allows; a Reader sees neither **Members** nor

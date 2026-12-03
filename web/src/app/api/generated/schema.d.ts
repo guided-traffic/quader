@@ -9813,6 +9813,18 @@ export interface components {
                 bastions: number;
             };
             /**
+             * @description What the repositories hold, gross (operations-and-observability.md R-OPS-004): `count` is the live versions of every format
+             *     with package names (an OCI tag with everything that belongs to it is one) and the files of a format without them (generic);
+             *     `bytes` is the sum of the repositories' `logicalBytes` (storage.md R-STOR-049), every file in full, also where the blob
+             *     store keeps one copy for several. `storage.bytes` is the deduplicated figure.
+             */
+            artifacts: {
+                /** Format: int64 */
+                count: number;
+                /** Format: int64 */
+                bytes: number;
+            };
+            /**
              * @description The content of the object store as the metadata records it: one object per distinct content (deduplicated), not
              *     what the store bills (object versions, incomplete uploads and the store's own overhead are not counted).
              */
@@ -13886,6 +13898,13 @@ export interface components {
             lastActivityAt: string | null;
             /** @description The key of the project the repository belongs to; the name is `<project>/<key>` (Q-AUTHZ-206). */
             project: string;
+            /**
+             * Format: int64
+             * @description The gross size of the repository's files (storage.md R-STOR-049): every untrashed file in full, also where the blob store
+             *     keeps one copy for several; the folded counter, which trails a write by up to one fold interval. A virtual repository holds
+             *     only the files it generates.
+             */
+            logicalBytes: number;
         };
         RepositoryList: {
             items: (components["schemas"]["RepositorySummary"] | components["schemas"]["Repository"])[];
@@ -28170,7 +28189,8 @@ export interface operations {
                      *             "wiki": "private"
                      *           },
                      *           "lastActivityAt": "2026-10-28T09:14:03.117Z",
-                     *           "project": "web"
+                     *           "project": "web",
+                     *           "logicalBytes": 734003200
                      *         }
                      *       ],
                      *       "nextCursor": null
@@ -28323,7 +28343,8 @@ export interface operations {
                      *             "wiki": "private"
                      *           },
                      *           "lastActivityAt": "2026-10-28T09:14:03.117Z",
-                     *           "project": "web"
+                     *           "project": "web",
+                     *           "logicalBytes": 734003200
                      *         }
                      *       ],
                      *       "nextCursor": null

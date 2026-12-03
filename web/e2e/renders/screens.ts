@@ -411,21 +411,24 @@ const projectFilter = async (drawer: Locator): Promise<void> => {
 };
 
 /**
- * The start page as it opens, then with **Show Owners and storage** ticked (Q-UI-1041), which the browser keeps for the viewer; seen
- * by the administrator and the auditor, who are members of no project.
+ * The start page as it opens, with the column Size (R-UI-041), then with **Show Owners** ticked (Q-UI-1041), which the browser keeps for
+ * the viewer; seen by the administrator and the auditor, who are members of no project.
  */
 async function* projectDetails(page: Page): AsyncGenerator<string> {
-  const box = page.getByRole('checkbox', { name: 'Show Owners and storage' });
+  // By place, not by words: the German pass walks it too. The head's last check box is the Owners', after Your projects.
+  const box = page.locator('main quader-list-head quader-checkbox input[type="checkbox"]').last();
+  const heads = page.locator('main thead th');
   if (await box.isChecked()) await box.uncheck();
-  await expect(page.locator('main thead th', { hasText: 'Owners' })).toHaveCount(0);
-  // The administrator and the auditor are members of no project: **Your role** is the dash in every row (Q-UI-561), the state whose
-  // empty cells the layout check `empty-cell` names (2026-11-23).
-  const roleColumn = (await page.locator('main thead th').allTextContents()).findIndex((t) => t.includes('Your role')) + 1;
-  // Attached, not visible: where the rows stack (1,024 and 390 px) a field without a value leaves its line out.
-  await expect(page.locator(`main tbody tr > :nth-child(${roleColumn}) quader-no-value`).first()).toBeAttached();
+  // Project, Description, Visibility, Your role, Repositories, Members and Size: the size needs no click (R-UI-041).
+  await expect(heads).toHaveCount(7);
+  await expect(heads.last()).toHaveClass(/\bnum\b/);
+  // The administrator and the auditor are members of no project: **Your role**, the fourth column, is the dash in every row (Q-UI-561),
+  // the state whose empty cells the layout check `empty-cell` names (2026-11-23). Attached, not visible: where the rows stack (1,024 and
+  // 390 px) a field without a value leaves its line out.
+  await expect(page.locator('main tbody tr > :nth-child(4) quader-no-value').first()).toBeAttached();
   yield '';
   await box.check();
-  await expect(page.locator('main thead th', { hasText: 'Owners' })).toHaveCount(1);
+  await expect(heads).toHaveCount(8);
   yield 'details';
   await box.uncheck();
 }
@@ -3439,8 +3442,8 @@ export const screens: readonly Screen[] = [
   // The start and the project's content (Q-UI-129): the plain user's main path.
   { id: 'home', path: '/ui/', kinds: all },
   { id: 'projects', path: '/ui/projects', kinds: all, widths: [1100] },
-  // The administrator's columns Owners and Storage on demand (Q-UI-1041), for the holder of projects:read.
-  { id: 'projects-details', path: '/ui/projects', kinds: auditors, walk: projectDetails, widths: [1100, 1280] },
+  // The column Size for the holder of projects:read, and Owners on demand (R-UI-041, Q-UI-1041); in German too (the owner, 2026-12-03).
+  { id: 'projects-details', path: '/ui/projects', kinds: auditors, walk: projectDetails, widths: [1100, 1280], de: ['admin'] },
   // The repositories of every project under Your work (R-UI-020, Q-UI-1040, Q-UI-1042): as each kind of user sees them, with the
   // drawer's filters open; the row menu; the rows of upstream with the badge System (R-UI-193); a filter that matches nothing.
   { id: 'all-repositories', path: '/ui/repositories', kinds: all, walk: filtersOpen(projectFilter), widths: [1100, 1280] },
@@ -3466,6 +3469,9 @@ export const screens: readonly Screen[] = [
   // The documentation searched across collections (R-ANS-058): the tab's entries, answered in the browser (namespaces.ts).
   { id: 'search-results-documentation', path: '/ui/search?q=firewall&kind=documentation', kinds: all, walk: documentationHits, de: true },
   { id: 'repositories', path: `${P}/repositories`, kinds: all, walk: filtersOpen(repositoryChips), widths: [1100] },
+  // The column Size of a project's list in both languages, sizes from KiB to TiB (R-UI-020; the owner, 2026-12-03); the walk of the
+  // list above names its controls in English.
+  { id: 'repositories-sizes', path: `${P}/repositories`, kinds: ['admin'], only: narrowAndWide, de: true },
   // A list's error states (G5-20): the shared notice with Retry on its line (R-UI-175), with a request ID and Copy, and a refusal.
   { id: 'repositories-unavailable', path: `${P}/repositories`, kinds: ['plain'], walk: listUnavailable, expected: unavailable, notices: unavailableNotice },
   // The failures of a repository's page as the shared error notice shows them (R-UI-216): the owner's two 502s as one notice, a

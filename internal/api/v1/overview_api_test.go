@@ -25,7 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// overviewDB answers the five statements of queries/overview.sql by their name
+// overviewDB answers the six statements of queries/overview.sql by their name
 // with fixed rows; the SQL itself is the integration test's
 // (test/integration/postgres/overview_test.go).
 type overviewDB struct {
@@ -135,6 +135,12 @@ func newOverviewStore() *overviewStore {
 		"OverviewContent":      {{int64(140), int64(1830), int32(9), int32(2)}},
 		"OverviewStorage":      {{int64(2210), int64(7_340_032_000), int64(17)}},
 		"OverviewJobs":         {{int32(3), int32(1), int32(4)}},
+		// The gross counters per format: a format with package names counts its versions (in OverviewContent), generic its files.
+		"OverviewUsage": {
+			{"generic", int64(40), int64(52_428_800)},
+			{"npm", int64(1900), int64(3_221_225_472)},
+			{"oci", int64(5100), int64(1_099_511_627_776)},
+		},
 	}}}
 }
 
@@ -174,6 +180,11 @@ func TestR_OPS_004_SystemOverview(t *testing.T) {
 		}
 		if c.Packages != 140 || c.PackageVersions != 1830 || c.ActiveTokens != 9 || c.Projects != 2 || c.Endpoints != 2 {
 			t.Errorf("counts = %+v", c)
+		}
+		// The artifacts are gross (R-OPS-004): the live versions and generic's files, every format's bytes in full, more than the
+		// deduplicated store holds.
+		if got.Artifacts.Count != 1830+40 || got.Artifacts.Bytes != 52_428_800+3_221_225_472+1_099_511_627_776 {
+			t.Errorf("artifacts = %+v", got.Artifacts)
 		}
 		if got.Storage.Blobs != 2210 || got.Storage.Bytes != 7_340_032_000 || got.Storage.PendingDeletion != 17 {
 			t.Errorf("storage = %+v", got.Storage)

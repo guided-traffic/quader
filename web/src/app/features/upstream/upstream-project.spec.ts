@@ -54,7 +54,7 @@ describe('The project upstream in the main area (R-UI-190)', () => {
       setup: (get) => {
         projects(get);
         // The viewer asked for the columns before (Q-UI-1041).
-        new BrowserStorage().set('local', 'quader.open.alice', JSON.stringify(['projects.details']));
+        new BrowserStorage().set('local', 'quader.open.alice', JSON.stringify(['projects.owners']));
       },
     });
     new BrowserStorage().clear('local');

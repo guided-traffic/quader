@@ -18525,6 +18525,11 @@ type RepositorySummary struct {
 	// Lifecycle Only a holder of `repositories:read-config` sees a repository being deleted.
 	Lifecycle *RepositorySummaryLifecycle `json:"lifecycle,omitempty"`
 
+	// LogicalBytes The gross size of the repository's files (storage.md R-STOR-049): every untrashed file in full, also where the blob store
+	// keeps one copy for several; the folded counter, which trails a write by up to one fold interval. A virtual repository holds
+	// only the files it generates.
+	LogicalBytes int64 `json:"logicalBytes"`
+
 	// Project The key of the project the repository belongs to; the name is `<project>/<key>` (Q-AUTHZ-206).
 	Project string `json:"project"`
 
@@ -20794,6 +20799,15 @@ type SystemInfoBaseUrlSource string
 
 // SystemOverview defines model for SystemOverview.
 type SystemOverview struct {
+	// Artifacts What the repositories hold, gross (operations-and-observability.md R-OPS-004): `count` is the live versions of every format
+	// with package names (an OCI tag with everything that belongs to it is one) and the files of a format without them (generic);
+	// `bytes` is the sum of the repositories' `logicalBytes` (storage.md R-STOR-049), every file in full, also where the blob
+	// store keeps one copy for several. `storage.bytes` is the deduplicated figure.
+	Artifacts struct {
+		Bytes int64 `json:"bytes"`
+		Count int64 `json:"count"`
+	} `json:"artifacts"`
+
 	// CacheSeconds How long the answering replica reuses the counts.
 	CacheSeconds int `json:"cacheSeconds"`
 

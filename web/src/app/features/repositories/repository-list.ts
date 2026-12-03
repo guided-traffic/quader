@@ -1,10 +1,11 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import {
   Component,
+  LOCALE_ID,
   computed,
   effect,
   inject,
@@ -56,6 +57,7 @@ import { setupCommands } from '../../core/project-links';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { classFilterQuery, classFilterValues, classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from './repository-class';
 import { Busy } from '../../shared/ui/busy';
+import { formatSize } from '../packages/format-size';
 
 /**
  * Whether the list's filters admit a repository, by the rules the server applies to the list (R-REPO-012): `q` a case-insensitive
@@ -80,8 +82,8 @@ export function listAdmits(
 
 /**
  * The repository list (R-UI-020), its columns from the job of its kind of user (Q-UI-330). Inside a project, the plain user's:
- * the repository (the format's icon with the format's name as its tooltip, key and description), visibility, class, and the row's
- * **Set up client** beside its menu: the
+ * the repository (the format's icon with the format's name as its tooltip, key and description), visibility, class, the gross size
+ * (`logicalBytes`, R-STOR-049; the owner, 2026-12-03), and the row's **Set up client** beside its menu: the
  * address is no column (Q-UI-426), it stands where its client is set up. At `/repositories` under Your work, the repositories the
  * caller can see in every project (Q-UI-1040, Q-UI-1042): the same columns with the project (mark and name) after the repository,
  * the last activity for a holder of `repositories:write-config`, the project as a filter, and no **New repository**: a repository
@@ -408,6 +410,12 @@ export class RepositoryList {
       help: $localize`:@@repo.help.class:Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.`,
     },
     {
+      id: 'size',
+      label: $localize`:@@repo.col.size:Size`,
+      numeric: true,
+      help: $localize`:@@repo.help.size:The gross size of the files the repository holds: every file in full, also where the store keeps one copy for several. A virtual repository holds only what it generates.`,
+    },
+    {
       id: 'activity',
       label: $localize`:@@repo.col.activity:Last activity`,
       help: $localize`:@@repo.help.activity:The last time a client read from or wrote to the repository. A dash means nothing has been recorded yet.`,
@@ -420,6 +428,12 @@ export class RepositoryList {
 
   protected readonly classIcon = classIcon;
   protected readonly classTip = classTip;
+  protected readonly size = formatSize;
+  private readonly locale = inject(LOCALE_ID);
+  /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
+  protected exactBytes(bytes: number): string {
+    return `${formatNumber(bytes, this.locale, '1.0-0')} B`;
+  }
   protected readonly levelText = levelName;
   /** What a row's class cell shows: its class, or System for a repository of a system-only format (Q-UI-1203). */
   protected kind(row: RepositorySummary): string {

@@ -3241,7 +3241,13 @@ figure of the installation.
   `logicalBytes` in the list (`GET /api/v1/projects`), the read and the answers of create and replace. It follows the read
   rules of the project itself (R-AUTHZ-026): a member reads the figure of its project, a holder of `projects:read` the figure
   of every project, and a project the caller may not read answers `404` with no figure. The project's settings page shows it
-  and the admin area's project list has it as a column.
+  as **Size**, and the project list as the column **Size** for a holder of `projects:read` (R-UI-041).
+- **Gross, everywhere** (the owner, 2026-12-03: "Immer Brutto, also ohne die Deduplizierung im Backend hinzuzunehmen"). The same
+  counter is each repository's `logicalBytes` in the repository list ([repositories-and-proxy.md](repositories-and-proxy.md)
+  R-REPO-012, the column **Size** of R-UI-020), and its sum over the installation is the dashboard's `artifacts.bytes`
+  ([operations-and-observability.md](operations-and-observability.md) R-OPS-004). An upload and a remote repository's cached fill
+  raise it, as every new file item does, and a deletion or a move to the trash lowers it. A virtual repository's figure is the
+  files it generates (merged indexes), never its members'.
 - **Moves.** The counters belong to the repository by ID, so a repository that moves to another project (R-REPO-060) takes its
   share along: the next read of the two projects shows the figure moved, with no recount.
 - **Charged is reported.** Charging means this figure; no upload is refused for a project (Q-STOR-158). The system capacity

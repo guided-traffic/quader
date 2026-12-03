@@ -1,4 +1,6 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { Component, LOCALE_ID, computed, inject, resource, signal } from '@angular/core';
+import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { collectAll } from '../../api/pagination';
@@ -20,17 +22,18 @@ import { formatSize } from '../packages/format-size';
 import { ProjectDialog } from './project-dialog';
 import { projectRoleLabel } from './project-roles';
 
-/** The remembered choice of the start page's administrator columns, kept as an opened Details section is (Q-UI-967, Q-UI-1041). */
-const DETAILS_ID = 'projects.details';
+/** The remembered choice of the start page's column Owners, kept as an opened Details section is (Q-UI-967, Q-UI-1041). */
+const OWNERS_ID = 'projects.owners';
 
 /**
  * The start page (Q-UI-129, R-UI-166): the list of the projects the caller may see (`GET /api/v1/projects`), under its one heading
  * **Projects**: the place to find a project and explore what it holds. The repositories opened last are the side bar's **Recently
  * opened** (R-UI-167), and the top bar's field is the one search (Q-UI-414). An anonymous visitor sees the public projects, without
  * a role. A caller with exactly one project never sees it: the start route sends them into that project. Creating a project needs
- * `projects:write` (R-UI-041). A holder of `projects:read` gets the administrator's facts of a project on demand (the owner's T-25,
- * Q-UI-1041): **Show Owners and storage** in the head adds the columns Owners and Storage (the logical size the project is charged,
- * R-STOR-049), and the choice is kept for the viewer as an opened Details section is (Q-UI-967); a plain user's list stays as it is.
+ * `projects:write` (R-UI-041). A holder of `projects:read` sees the column Size, the gross size of the artifacts of each project's
+ * repositories (`logicalBytes`, R-STOR-049; the owner, 2026-12-03), read again while the list is seen (R-UI-213), and gets the Owners on
+ * demand (the owner's T-25, Q-UI-1041): **Show Owners** in the head adds the column, and the choice is kept for the viewer as an opened
+ * Details section is (Q-UI-967); a plain user's list stays as it is.
  */
 @Component({
   selector: 'quader-projects-home',
@@ -49,10 +52,10 @@ const DETAILS_ID = 'projects.details';
           <ng-container i18n="@@projects-home.mine">Your projects</ng-container>
         </quader-checkbox>
       }
-      <!-- The administrator's columns, on demand (Q-UI-1041). -->
+      <!-- The administrator's column Owners, on demand (Q-UI-1041); the size is always shown to the administrator. -->
       @if (mayShowDetails()) {
         <quader-checkbox headEnd [checked]="details()" (checkedChange)="setDetails($event)">
-          <ng-container i18n="@@projects-home.details">Show Owners and storage</ng-container>
+          <ng-container i18n="@@projects-home.owners">Show Owners</ng-container>
         </quader-checkbox>
       }
     </quader-list-head>
@@ -121,9 +124,9 @@ const DETAILS_ID = 'projects.details';
               {{ p.members }}
             }
           </td>
-          @if (details()) {
+          @if (mayShowDetails()) {
             <!-- A figure at the column's end (Q-UI-574), the exact bytes its title. -->
-            <td class="num" [attr.title]="p.logicalBytes + ' B'">{{ size(p.logicalBytes) }}</td>
+            <td class="num" [attr.title]="exactBytes(p.logicalBytes)">{{ size(p.logicalBytes) }}</td>
           }
         </tr>
       }
@@ -152,14 +155,27 @@ export class ProjectsHome {
   protected readonly canCreate = computed(() => this.session.has('projects:write'));
 
   private readonly memory = inject(DisclosureMemory);
-  /** The administrator's facts are for the holder of `projects:read`, who sees every project (R-UI-041, Q-UI-1041). */
+  /**
+   * The administrator's facts are for the holder of `projects:read`, who sees every project and every repository in it (R-UI-041,
+   * Q-UI-1041): the size of a project sums repositories a plain user may not read.
+   */
   protected readonly mayShowDetails = computed(() => this.session.has('projects:read'));
-  /** The columns Owners and Storage are shown: asked for, and allowed. */
-  protected readonly details = computed(() => this.mayShowDetails() && this.memory.isOpen(DETAILS_ID));
+  /** The column Owners is shown: asked for, and allowed. */
+  protected readonly details = computed(() => this.mayShowDetails() && this.memory.isOpen(OWNERS_ID));
   protected setDetails(on: boolean): void {
-    this.memory.set(DETAILS_ID, on);
+    this.memory.set(OWNERS_ID, on);
   }
   protected readonly size = formatSize;
+  private readonly locale = inject(LOCALE_ID);
+  /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
+  protected exactBytes(bytes: number): string {
+    return `${formatNumber(bytes, this.locale, '1.0-0')} B`;
+  }
+
+  constructor() {
+    // The sizes change with every upload and every cached fill: the list reads the projects again while the size is seen (R-UI-213).
+    live({ reload: () => this.context.refresh(), every: () => (this.mayShowDetails() ? LIVE_IDLE_MS : null) });
+  }
   /** "web-leads, alice": the Owners by name, as the API orders them; the `user:` and `group:` of a reference is not shown. */
   protected ownerSummary(p: Project): string {
     return p.owners.map((o) => o.replace(/^(user|group):/, '')).join(', ');
@@ -218,7 +234,8 @@ export class ProjectsHome {
    */
   protected readonly columns = computed<readonly TableColumn[]>(() =>
     this.allColumns.filter(
-      (c) => !(c.id === 'role' && this.anonymous()) && !((c.id === 'owners' || c.id === 'storage') && !this.details()),
+      (c) =>
+        !(c.id === 'role' && this.anonymous()) && !(c.id === 'owners' && !this.details()) && !(c.id === 'size' && !this.mayShowDetails()),
     ),
   );
   private readonly allColumns: readonly TableColumn[] = [
@@ -236,10 +253,10 @@ export class ProjectsHome {
     { id: 'repositories', label: $localize`:@@projects.col.repositories:Repositories`, numeric: true },
     { id: 'members', label: $localize`:@@projects.col.members:Members`, numeric: true },
     {
-      id: 'storage',
-      label: $localize`:@@projects.col.storage:Storage`,
+      id: 'size',
+      label: $localize`:@@projects.col.size:Size`,
       numeric: true,
-      help: $localize`:@@projects.help.storage:The logical size the project is charged: the full size of every file in its repositories, also where another project holds the same content.`,
+      help: $localize`:@@projects.help.size:The gross size of the artifacts in the project's repositories: every file in full, also where the store keeps one copy for several.`,
     },
   ];
 

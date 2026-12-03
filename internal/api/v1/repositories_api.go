@@ -231,6 +231,8 @@ type summaryRep struct {
 	Visibility repository.Visibility `json:"visibility"`
 	// Bastions are the Bastions that distribute the repository (bastion.md R-BAS-134), shown beside its level in every view.
 	Bastions []repository.BastionRef `json:"bastions"`
+	// LogicalBytes is the gross size of the repository's files (storage.md R-STOR-049), from its folded counter.
+	LogicalBytes int64 `json:"logicalBytes"`
 }
 
 func toSummary(base string, st repository.Stored, showLifecycle bool) summaryRep {
@@ -671,8 +673,20 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 		WritePage(w, r, MapPage(page, func(st repository.Stored) any { return toRep(s.listedBastions(st), true, false) }))
 		return
 	}
+	// The gross size of the page's repositories, one read by primary key (R-REPO-012, R-STOR-049): never a sum over items.
+	listed := make([]repository.Repository, 0, len(page.Items))
+	for _, st := range page.Items {
+		listed = append(listed, st.Repository)
+	}
+	sizes, err := svc.LogicalBytes(ctx, listed)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	WritePage(w, r, MapPage(page, func(st repository.Stored) any {
-		return toSummary(base, s.listedBastions(st), own.sees(st.Repository.Name.Project))
+		out := toSummary(base, s.listedBastions(st), own.sees(st.Repository.Name.Project))
+		out.LogicalBytes = sizes[st.Repository.ID]
+		return out
 	}))
 }
 

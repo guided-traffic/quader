@@ -563,7 +563,7 @@ share one database and one Valkey.
 `GET /api/v1/system/overview` ([overview_api.go](../../internal/api/v1/overview_api.go)) is what the admin dashboard
 shows besides the replica registry. The answering replica counts on one connection of the request pool
 (`API.Store.Read`, which rides out a failover and ends as `503 database_unavailable`; a replica without the store
-answers 503 too) with the five static statements of [overview.sql](../../internal/meta/postgres/queries/overview.sql).
+answers 503 too) with the six static statements of [overview.sql](../../internal/meta/postgres/queries/overview.sql).
 `endpoints` is the number of configured endpoints (`EndpointServices.Endpoints`, filled with `cfg.Server.ResolveEndpoints()`
 in [wire_exposure.go](../../internal/app/wire_exposure.go)), not a count of the database.
 
@@ -572,6 +572,7 @@ in [wire_exposure.go](../../internal/app/wire_exposure.go)), not a count of the 
 | `counts.repositories` | `OverviewRepositories` | `lifecycle = 'active'`, grouped by `class` and `format`; the handler counts a format the catalog marks system only as `system` (`shownClass`, Q-UI-1217); `byClass` always holds `local`, `remote`, `virtual` and `system`, 0 for a class without a repository | a scan of `repositories`, one row per repository |
 | `counts.users`, `groups`, `serviceAccounts`, `bastions` | `OverviewPrincipals` | the principals of the kinds `user`, `group`, `service_account` and `bastion`, disabled ones included | the unique index on `principal (kind, name)` matches the predicate |
 | `counts.packages`, `packageVersions`, `activeTokens`, `projects` | `OverviewContent` | every package; versions with `trashed_at IS NULL`; tokens with `revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`, of every type; every project | linear in packages and in live versions (the predicate is that of `package_versions_live`); the token predicate lies within the partial index `api_token_expiry_active` (`WHERE revoked_at IS NULL`); `project` is small |
+| `artifacts.count`, `bytes` | `OverviewUsage`, with `packageVersions` | the gross counters per format: `logical_bytes` of every repository, a repository being deleted included (R-STOR-049); the count is the live versions plus the `files` of a format the catalog gives no package names (`artifactsOf`) | one row of `repository_usage` per repository, joined to `repositories` by primary key; no item is read |
 | `storage.blobs`, `bytes` | `OverviewStorage` | the single row of `storage_usage_totals` that the usage fold maintains (live blobs, R-STOR-003), never a sum over `blobs`; it trails the deltas by the fold's interval | one row by primary key |
 | `storage.pendingDeletion` | `OverviewStorage` | the rows of `blob_gc_queue`, the candidates of the garbage collection | linear in the queue, which the collection empties |
 | `jobs.queued`, `running`, `failedLast24h` | `OverviewJobs` | `queued`; `running` and `cancelling`; `failed` with `finished_at` within 24 hours of PostgreSQL's clock | one scalar subquery per partial index whose predicate it repeats: `job_fetch`, `job_lease`, `job_finished` |

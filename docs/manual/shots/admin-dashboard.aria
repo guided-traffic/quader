@@ -71,6 +71,15 @@
   - link "Storage":
     - /url: /ui/admin/settings/storage
 - heading "Content and access" [level=<n>]
+- region "Artifacts":
+  - heading "Artifacts" [level=<n>]
+  - text: "<n>"
+  - term: Size (gross)
+  - definition: <n> <unit>
+  - term: Stored (deduplicated)
+  - definition:
+    - link "<n> <unit>":
+      - /url: /ui/admin/settings/storage
 - region "Repositories":
   - heading "Repositories" [level=<n>]
   - text: "<n>"

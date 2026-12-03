@@ -5250,7 +5250,9 @@ Priority: **MVP** · Covers: UI-030, REPO-007
   description ([Q-UI-302](#q-ui-302--the-repository-list-names-a-repository-by-key-and-description-in-its-first-column-and-puts-the-rows-actions-in-a-menu)), every other property is a column, and below 48 rem of the list's width the rows stack (Q-UI-306).
   - The project's own list (`/projects/{project}/repositories`, Q-UI-129), the plain user's (find a repository and set up its
     client): **Repository** (the format's icon, the key and the description, R-UI-102), **Visibility** (the level's icon and word, with
-    the column's help), **Class** (icon and name), and at the row's end **Set up client**, the quiet form of a row's action ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
+    the column's help), **Class** (icon and name), **Size** (the owner, 2026-12-03: "Ebenfalls bei Repos fehlt die Artefakt-Size": the
+    gross size of the repository's files, `logicalBytes` of R-REPO-012, in binary units, right-aligned and as wide as its values, the
+    exact bytes as its title, with the column's help), and at the row's end **Set up client**, the quiet form of a row's action ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
     which opens the repository's page Set up client (R-UI-120), beside the row's menu. The client address is no column: it stands on the repository's page and in the client setup ([Q-UI-426](#q-ui-426--a-projects-repository-list-has-no-client-address-its-row-offers-set-up-client)).
     The repository takes every pixel the others leave.
   - The list of every project (`/repositories`, the entry **Repositories** under **Your work**, [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held),
@@ -5319,7 +5321,7 @@ Acceptance criteria:
   `?class=system` lists it, its class cell **System**; `?class=system&format=npm` asks nothing and lists nothing (Q-UI-1202).
 - `/repositories` as `sam` lists the repositories `sam` may read, of every project, each naming its project; as `ada` every
   repository; neither list has a link whose path starts with `/admin` (Q-UI-1040).
-- The headers of a project's list are Repository, Visibility, Class and the hidden Actions; every row's name cell holds
+- The headers of a project's list are Repository, Visibility, Class, Size and the hidden Actions; every row's name cell holds
   `<quader-format-mark>`, an image named by the format's display name, and the level's cell its icon and word; the icon of npm, Ansible
   Galaxy and the ClamAV definitions says in its tooltip that the original icon cannot be used yet, OCI's and Debian's say the name alone
   (`format-icon.spec.ts`, `repository-list.spec.ts`, `app.projects.spec.ts`, `search-results.spec.ts`, `guides.spec.ts`,
@@ -6115,7 +6117,9 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
   without a replica says so); PostgreSQL, Valkey and the card Storage (the summary of Settings › Storage, R-UI-266) with their readiness check over
   the live replicas (connected with the slowest `durationMs`, or how many replicas fail), their facts
   of R-OPS-004, and the stored content of the overview; the counts of the overview with links to
-  their screens and "New repository" for `repositories:write-config`; and the job queue with the
+  their screens and "New repository" for `repositories:write-config`, the first of them the card **Artifacts** (the owner,
+  2026-12-03): their number in its head, **Size (gross)** (`artifacts.bytes`) and **Stored (deduplicated)** (`storage.bytes`, linked to
+  Settings › Storage), each in binary units with the exact bytes as its title; and the job queue with the
   active key and the state of the backup ([R-UI-165](#r-ui-165--the-dashboard-shows-the-state-of-the-backup)). It refreshes every
   15 seconds with a pause control (WCAG 2.2.2), like the status screen, and a failing overview leaves the rest readable with a retry.
 - **The page** ([R-UI-164](#r-ui-164--system-status-jobs-and-backups-are-the-tabs-of-one-page)): `/admin/system` is the tab
@@ -6576,19 +6580,20 @@ the model gives the screens:
 - Start page: the project (its mark, its display name and its key under it, R-UI-102), description, the visibility, the caller's
   role (for a member), the number of repositories and of members; the head's search by key or name and **Your projects** (R-UI-100).
   It is the one list of projects: the admin area has none (the owner's T-25,
-  [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). For a holder of
-  `projects:read` the head also holds the check box **Show Owners and storage**, which adds the columns **Owners** (by name, the
-  dash for none) and **Storage** (the logical size the project is charged, `logicalBytes`,
-  [R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project), the exact bytes as its title); the choice is kept for the viewer
-  as an opened Details section is (Q-UI-967), and a plain user's list stays as it is
+  [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). A holder of
+  `projects:read` sees the column **Size** at the row's end, always (the owner, 2026-12-03: "Die größe aller Artefakte zusammen für ein
+  projekt fehlt"): the gross size of the project's repositories (`logicalBytes`, [R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project)),
+  in binary units with the exact bytes as its title, read again every minute while the list is seen (R-UI-213). The head holds the
+  check box **Show Owners**, which adds the column **Owners** (by name, the dash for none); the choice is kept for the viewer as an
+  opened Details section is (Q-UI-967). A plain user's list stays as it is: a project's size sums repositories the user may not read
   ([Q-UI-1041](#q-ui-1041--the-owners-and-the-storage-are-columns-on-demand-of-the-start-page-for-the-holder-of-projectsread)).
 - Create dialog (administrators, `projects:write`), opened by **New project** on the start page: key
   (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$`, immutable), display name, description, the visibility level (R-UI-054), and the first Owner;
   repositories are created in the project afterwards. The display name and the description are edited in place on the project's
   settings, by administrators and the project's Owners (Q-UI-215). Delete is offered there to administrators only, and only for
   projects without repositories, service accounts and CI mappings.
-- The project's settings show the logical size the project is charged (`logicalBytes`, in binary units, with the exact byte count as its
-  tooltip), for every member and every holder of `projects:read`. The physical size of the object store is a figure of the admin
+- The project's settings show its **Size**, the gross size it is charged (`logicalBytes`, in binary units, with the exact byte count as
+  its tooltip), for every member and every holder of `projects:read`. The physical size of the object store is a figure of the admin
   dashboard only.
 - Members screen (`/projects/{project}/members`, Q-UI-214, R-UI-142): the users and groups of the project with their roles, in the
   head and the table of every list, the number of members after the heading, read for every member; an Owner and an
@@ -6625,8 +6630,8 @@ Acceptance criteria:
   screens; she creates a policy `npm-read` and a service account `partner` in `team-a`, and the account is shown as
   `sa:team-a/partner`.
 - The remove action of alice's own membership is disabled while she is the only Owner.
-- An administrator finds **New project** on the start page and no entry **Projects** in the admin area; ticking **Show Owners and
-  storage** adds the columns Owners and Storage, which `sam` is not offered (Q-UI-1041).
+- An administrator finds **New project** on the start page and no entry **Projects** in the admin area, and the column **Size** without
+  a click; ticking **Show Owners** adds the column Owners; `sam` is offered neither (Q-UI-1041).
 
 ### R-UI-042 · Errors, conflicts and feedback
 Priority: **MVP** · Covers: quader-only
@@ -29039,7 +29044,9 @@ R-UI-102, R-UI-145, R-UI-168, R-UI-169, R-UI-173, R-UI-190, R-UI-193. Code: [app
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the
 facts are shown on the main list to a holder of `projects:read` as columns on demand, and a plain user's list stays as it is, is the
-owner's (Q-UI-1040); how they are asked for is this decision.
+owner's (Q-UI-1040); how they are asked for is this decision. **Superseded in part by the owner's rule of 2026-12-03 in
+[R-UI-041](#r-ui-041--projects)**: the size is missing where it waits for a click, so the column **Size** stands without one, and the
+check box is **Show Owners**.
 
 Context: the admin area's list of projects showed the Owners, the members, the repositories and the logical size the project is
 charged ([R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project)). The start page shows the members and the repositories

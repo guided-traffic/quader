@@ -178,10 +178,10 @@ describe('The project is the context of the content (R-UI-041)', () => {
     expect([...root.querySelectorAll('nav.breadcrumbs a')].map((a) => a.getAttribute('href'))).toEqual(['/projects', '/projects/web']);
   });
 
-  it('R-UI-020 inside a project the repository list has the columns repository, visibility and class, no client address and no project', async () => {
+  it('R-UI-020 inside a project the repository list has the columns repository, visibility, class and size, no client address and no project', async () => {
     const { root } = await render('/projects/web/repositories', undefined, TWO);
     const heads = [...root.querySelectorAll('main thead th')].map((th) => th.textContent?.replace(/info$/, '').trim());
-    expect(heads).toEqual(['Repository', 'Visibility', 'Class', 'Actions']);
+    expect(heads).toEqual(['Repository', 'Visibility', 'Class', 'Size', 'Actions']);
     const row = root.querySelector('main tbody tr')!;
     expect(row.querySelector('td.level quader-visibility-icon')).toBeTruthy();
     expect(row.querySelector('td.class-cell .class-name')).toBeTruthy();

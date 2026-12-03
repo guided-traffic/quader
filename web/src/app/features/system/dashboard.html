@@ -316,6 +316,27 @@
 }
 @if (valueOf(overview); as o) {
   <div class="cards">
+    <!-- What the repositories hold (R-OPS-004, R-UI-038): the artifacts and their gross size, every file in full, and beside it what the
+         object store keeps of it once, linked to the storage page. -->
+    <section class="card" aria-labelledby="dash-artifacts">
+      <div class="card-head">
+        <h3 id="dash-artifacts" i18n="@@dashboard.artifacts">Artifacts</h3>
+        <span class="count">{{ o.artifacts.count | number }}</span>
+      </div>
+      <dl class="kv">
+        <div>
+          <dt i18n="@@dashboard.artifacts.gross">Size (gross)</dt>
+          <dd [attr.title]="(o.artifacts.bytes | number) + ' B'">{{ size(o.artifacts.bytes) }}</dd>
+        </div>
+        <div>
+          <dt i18n="@@dashboard.artifacts.stored">Stored (deduplicated)</dt>
+          <dd [attr.title]="(o.storage.bytes | number) + ' B'">
+            <a routerLink="/admin/settings/storage">{{ size(o.storage.bytes) }}</a>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
     <section class="card" aria-labelledby="dash-repos">
       <div class="card-head">
         <h3 id="dash-repos" i18n="@@dashboard.repositories">Repositories</h3>

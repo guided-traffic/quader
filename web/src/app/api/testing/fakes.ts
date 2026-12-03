@@ -524,6 +524,7 @@ export function sampleOverview(over: Partial<SystemOverview> = {}): SystemOvervi
       endpoints: 2,
       bastions: 1,
     },
+    artifacts: { count: 1926, bytes: 14_602_888_806 },
     storage: { blobs: 5120, bytes: 9_126_805_504, pendingDeletion: 12 },
     jobs: { queued: 1, running: 2, failedLast24h: 0 },
     ...over,

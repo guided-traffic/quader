@@ -77,6 +77,23 @@ describe('Repository list', () => {
     for (const cell of empty) expect(cell.parentElement!.hasAttribute('data-empty')).toBe(true);
   });
 
+  it('R-UI-020 R-STOR-049 every row carries its gross size at the column\'s end, as wide as its values, the exact bytes its title', async () => {
+    const { root } = await renderScreen(RepositoryList, {
+      setup: (get) => (get(RepositoriesApi) as FakeRepositoriesApi).sizes.set('web/releases', 2 * 1024 ** 4),
+    });
+    const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
+    const column = heads.findIndex((h) => text(h).replace(/info$/, '').trim() === 'Size');
+    expect(column).toBeGreaterThan(-1);
+    expect(heads[column]!.classList.contains('num')).toBe(true);
+    expect(heads[column]!.style.minInlineSize).toBe('');
+    const cell = (key: string): Element =>
+      [...[...root.querySelectorAll('tbody tr')].find((tr) => text(tr).includes(key))!.querySelectorAll('th, td')][column]!;
+    expect(text(cell('generic-local'))).toBe('700.0 MiB');
+    expect(cell('generic-local').getAttribute('title')).toBe('734,003,200 B');
+    expect(text(cell('releases'))).toBe('2.0 TiB');
+    expect(cell('releases').classList.contains('num')).toBe(true);
+  });
+
   it('R-UI-145 a class is one element, the icon and the name, centred on the line of the cell by the shared table', async () => {
     const { root } = await renderScreen(RepositoryList);
     const row = root.querySelector('tbody tr')!;

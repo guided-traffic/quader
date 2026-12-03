@@ -159,10 +159,30 @@ func overviewCounts(ctx context.Context, qs *q.Queries, out *gen.SystemOverview)
 		return err
 	}
 	out.Storage.Blobs, out.Storage.Bytes, out.Storage.PendingDeletion = st.Blobs, st.Bytes, st.PendingDeletion
+	usage, err := qs.OverviewUsage(ctx)
+	if err != nil {
+		return err
+	}
+	out.Artifacts.Count, out.Artifacts.Bytes = artifactsOf(c.PackageVersions, usage)
 	jobs, err := qs.OverviewJobs(ctx)
 	if err != nil {
 		return err
 	}
 	out.Jobs.Queued, out.Jobs.Running, out.Jobs.FailedLast24h = int(jobs.Queued), int(jobs.Running), int(jobs.FailedLast24h)
 	return nil
+}
+
+// artifactsOf is the installation's artifacts (R-OPS-004): the live versions of every format with package names (an npm or NuGet
+// version, an OCI tag with its manifests and layers, a Debian package's version) and the files of a format without them (generic), whose
+// file is its unit; and the gross bytes, every file of every repository in full, whatever the blob store deduplicates. The catalog's
+// fact decides, never a format's name; a format the catalog does not know counts its files.
+func artifactsOf(versions int64, usage []q.OverviewUsageRow) (count, bytes int64) {
+	count = versions
+	for _, u := range usage {
+		bytes += u.LogicalBytes
+		if e, ok := catalog.Default().Lookup(u.Format); !ok || !e.PackageNames {
+			count += u.Files
+		}
+	}
+	return count, bytes
 }

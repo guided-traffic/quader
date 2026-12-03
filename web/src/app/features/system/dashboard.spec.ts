@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { BackupsApi } from '../../api/backups-api';
 import { ApiError } from '../../api/problem';
 import { FakeBackupsApi, sampleSummary } from '../../api/testing/fakes-backups';
-import { FakeSystemApi, provideFakeApis, sampleInfo, sampleReplica, sampleRuntime } from '../../api/testing/fakes';
+import { FakeSystemApi, provideFakeApis, sampleInfo, sampleOverview as sampleSystemOverview, sampleReplica, sampleRuntime } from '../../api/testing/fakes';
 import { FakeStorageApi, sampleOverview } from '../../api/testing/fakes-storage';
 import { StorageApi, StorageOverview } from '../../api/storage-api';
 import { Replica, SystemApi } from '../../api/system-api';
@@ -100,6 +100,29 @@ describe('Admin dashboard (R-UI-038)', () => {
       expect(row.classList).toContain('meter-row');
       expect(row.querySelector('dd .bar')?.getAttribute('aria-hidden') ?? 'true').toBe('true');
     }
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-038 R-OPS-004 the card Artifacts counts them and shows their gross size beside the deduplicated one, linked to the storage', async () => {
+    const { root } = await render((s) => {
+      installation(s);
+      s.overviewResult = sampleSystemOverview({
+        artifacts: { count: 1_204_311, bytes: 3 * 1024 ** 4 },
+        storage: { blobs: 812_000, bytes: 1.5 * 1024 ** 4, pendingDeletion: 0 },
+      });
+    });
+    const card = root.querySelector<HTMLElement>('section.card[aria-labelledby="dash-artifacts"]')!;
+    // The first card of Content and access (the owner, 2026-12-03: "wieviel Artefakte speichern wir gerade, wie groß ist das alles?").
+    expect(card.parentElement!.firstElementChild).toBe(card);
+    expect(text(card.querySelector('.card-head h3')!)).toBe('Artifacts');
+    expect(text(card.querySelector('.card-head .count')!)).toBe('1,204,311');
+    const rows = [...card.querySelectorAll(':scope > dl.kv > div')].map((r) => [text(r.querySelector('dt')!), text(r.querySelector('dd')!)]);
+    expect(rows).toEqual([
+      ['Size (gross)', '3.0 TiB'],
+      ['Stored (deduplicated)', '1.5 TiB'],
+    ]);
+    expect(card.querySelector('dl.kv > div:first-child dd')!.getAttribute('title')).toBe('3,298,534,883,328 B');
+    expect(card.querySelector('a')?.getAttribute('href')).toBe('/admin/settings/storage');
     expect(await seriousViolations(root)).toEqual([]);
   });
 

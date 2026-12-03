@@ -431,6 +431,38 @@ func (q *Queries) MarkRepositoryDeleting(ctx context.Context, arg MarkRepository
 	return items, nil
 }
 
+const repositoryLogicalBytes = `-- name: RepositoryLogicalBytes :many
+SELECT repo_id, logical_bytes FROM repository_usage WHERE repo_id = ANY($1::bigint[])
+`
+
+type RepositoryLogicalBytesRow struct {
+	RepoID       int64
+	LogicalBytes int64
+}
+
+// The gross size of the listed repositories (R-REPO-012, R-STOR-049): repository_usage.logical_bytes, the folded sum of their
+// untrashed files, each in full however often the blob store keeps its content (R-STOR-003). Read by the primary key for the
+// repositories of one page of the list; no item is read. A repository without a row holds no file yet.
+func (q *Queries) RepositoryLogicalBytes(ctx context.Context, ids []int64) ([]RepositoryLogicalBytesRow, error) {
+	rows, err := q.db.Query(ctx, repositoryLogicalBytes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepositoryLogicalBytesRow{}
+	for rows.Next() {
+		var i RepositoryLogicalBytesRow
+		if err := rows.Scan(&i.RepoID, &i.LogicalBytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const repositoryProjectKeys = `-- name: RepositoryProjectKeys :many
 SELECT id::text AS id, key FROM project
 `

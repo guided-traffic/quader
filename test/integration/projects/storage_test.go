@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/test/integration/stack"
 )
 
 // seedBlob inserts a live blob of the size, keyed by the digest of its label; the triggers of migration 00003 count
@@ -150,6 +151,110 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 		f.create("empty")
 		if got := f.logical(f.admin.Name, "empty"); got != 0 {
 			t.Errorf("an empty project is charged %d", got)
+		}
+	})
+}
+
+// overviewArtifacts reads the artifacts of GET /api/v1/system/overview from the replica, which counts once per cache period: each
+// reading of a test asks a replica that has not counted yet.
+func (f *fixture) overviewArtifacts(r *stack.Replica) (count, bytes, stored int64) {
+	f.t.Helper()
+	res := r.Do(f.admin.Name, "GET", "/api/v1/system/overview", nil)
+	wantStatus(f.t, res, 200, "")
+	doc := res.JSON(f.t)
+	a, _ := doc["artifacts"].(map[string]any)
+	s, _ := doc["storage"].(map[string]any)
+	c, okC := a["count"].(float64)
+	b, okB := a["bytes"].(float64)
+	if !okC || !okB {
+		f.t.Fatalf("the overview carries no artifacts: %s", res.Body)
+	}
+	st, _ := s["bytes"].(float64)
+	return int64(c), int64(b), int64(st)
+}
+
+// listedSizes reads logicalBytes of every repository of the list at the path as the person, by <project>/<key>.
+func (f *fixture) listedSizes(person stack.Person, path string, hdr ...string) map[string]int64 {
+	f.t.Helper()
+	r := f.cl.Do(person.Name, "GET", path, nil, hdr...)
+	wantStatus(f.t, r, 200, "")
+	out := map[string]int64{}
+	for _, it := range r.JSON(f.t)["items"].([]any) {
+		m := it.(map[string]any)
+		v, ok := m["logicalBytes"].(float64)
+		if !ok {
+			f.t.Fatalf("%s/%s carries no logicalBytes: %s", m["project"], m["key"], r.Body)
+		}
+		out[fmt.Sprint(m["project"], "/", m["key"])] = int64(v)
+	}
+	return out
+}
+
+// TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize: a repository of the list carries its gross size and the overview the
+// installation's artifacts and their gross size, from the folded counters of the real triggers (R-STOR-003): a file that two
+// repositories hold counts in both while the store keeps one copy, a deletion lowers the figures, a generic file is an artifact and an
+// npm version is one whatever files it has.
+func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
+	f := newFixture(t)
+	f.create("web")
+	f.create("data")
+	for _, repo := range []struct{ project, key, format string }{{"web", "libs", "npm"}, {"web", "tools", "npm"}, {"data", "files", "generic"}} {
+		wantStatus(t, f.do(f.admin, "POST", base+"/"+repo.project+"/repositories",
+			map[string]any{"key": repo.key, "class": "local", "format": repo.format}), 201, "")
+	}
+	beforeCount, beforeBytes, beforeStored := f.overviewArtifacts(f.a)
+
+	big, small := f.seedBlob("gross-big", 1000), f.seedBlob("gross-small", 250)
+	f.seedFile("web", "libs", "left-pad/-/left-pad-1.0.0.tgz", big, 1000)
+	f.seedFile("web", "libs", "left-pad/-/left-pad-1.1.0.tgz", small, 250)
+	f.seedFile("web", "tools", "left-pad/-/left-pad-1.0.0.tgz", big, 1000) // the same blob in a second repository
+	f.seedFile("data", "files", "setup.bin", big, 1000)                    // and in a third, of another project
+	f.seedFile("data", "files", "notes.txt", small, 250)
+	// left-pad holds two live versions in libs and one in the trash: two artifacts, whatever their files.
+	f.e.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, 'left-pad', 'left-pad')`, f.repoID("web", "libs"))
+	f.e.Exec(`INSERT INTO package_versions (package_id, version, display_version, trashed_at)
+	          SELECT p.id, v.version, v.version, v.trashed FROM packages p,
+	                 (VALUES ('1.0.0', NULL::timestamptz), ('1.1.0', NULL), ('0.9.0', now())) v(version, trashed)
+	           WHERE p.repo_id = $1`, f.repoID("web", "libs"))
+	f.fold()
+
+	t.Run("R-REPO-012 each repository carries its gross size: the blob both hold counts in each", func(t *testing.T) {
+		got := f.listedSizes(f.admin, "/api/v1/repositories")
+		if got["web/libs"] != 1250 || got["web/tools"] != 1000 || got["data/files"] != 1250 {
+			t.Errorf("the list of every project shows %v", got)
+		}
+		if in := f.listedSizes(f.admin, base+"/web/repositories"); in["web/libs"] != 1250 || in["web/tools"] != 1000 {
+			t.Errorf("the project's list shows %v", in)
+		}
+	})
+	t.Run("R-REPO-012 a reader of the project reads the sizes of the repositories it sees", func(t *testing.T) {
+		added := f.member("web", "user:bob", "reader")
+		wantStatus(t, added, 201, "")
+		got := f.listedSizes(f.bob, base+"/web/repositories", authz.HeaderMinEpoch, fmt.Sprint(added.Epoch()))
+		if got["web/libs"] != 1250 || got["web/tools"] != 1000 {
+			t.Errorf("bob reads %v", got)
+		}
+	})
+	t.Run("R-OPS-004 the overview counts the versions and the generic files, gross, beside the deduplicated store", func(t *testing.T) {
+		count, bytes, stored := f.overviewArtifacts(f.b)
+		if count-beforeCount != 2+2 {
+			t.Errorf("the artifacts grew by %d, want the two live versions of left-pad and the two generic files", count-beforeCount)
+		}
+		if bytes-beforeBytes != 1250+1000+1250 || stored-beforeStored != 1250 {
+			t.Errorf("the gross size grew by %d and the stored by %d, want 3500 and 1250", bytes-beforeBytes, stored-beforeStored)
+		}
+	})
+	t.Run("R-REPO-012 R-OPS-004 a deletion lowers the figures, and the other holders of the content keep theirs", func(t *testing.T) {
+		f.e.Exec(`DELETE FROM items WHERE repo_id = $1 AND path = 'setup.bin'`, f.repoID("data", "files"))
+		f.fold()
+		got := f.listedSizes(f.admin, "/api/v1/repositories")
+		if got["data/files"] != 250 || got["web/libs"] != 1250 || got["web/tools"] != 1000 {
+			t.Errorf("after the deletion the list shows %v", got)
+		}
+		count, bytes, stored := f.overviewArtifacts(f.e.NewReplica("web-c", stack.Options{}))
+		if count-beforeCount != 2+1 || bytes-beforeBytes != 1250+1000+250 || stored-beforeStored != 1250 {
+			t.Errorf("after the deletion the overview grew by %d artifacts, %d bytes gross and %d stored", count-beforeCount,
+				bytes-beforeBytes, stored-beforeStored)
 		}
 	})
 }

@@ -117,3 +117,9 @@ SELECT r.key
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[]);
+
+-- name: RepositoryLogicalBytes :many
+-- The gross size of the listed repositories (R-REPO-012, R-STOR-049): repository_usage.logical_bytes, the folded sum of their
+-- untrashed files, each in full however often the blob store keeps its content (R-STOR-003). Read by the primary key for the
+-- repositories of one page of the list; no item is read. A repository without a row holds no file yet.
+SELECT repo_id, logical_bytes FROM repository_usage WHERE repo_id = ANY(sqlc.arg(ids)::bigint[]);

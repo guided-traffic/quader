@@ -1091,6 +1091,32 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 	return res, nil
 }
 
+// LogicalBytes is the gross size of each of the repositories, by ID (R-REPO-012, storage.md R-STOR-049): the folded counter
+// repository_usage.logical_bytes, every untrashed file in full however often the blob store keeps its content. One statement by
+// primary key for the repositories of one page of the list; a repository without a counter row holds no file and is absent (0).
+func (s *Service) LogicalBytes(ctx context.Context, repos []Repository) (map[string]int64, error) {
+	ids := make([]int64, 0, len(repos))
+	for _, r := range repos {
+		ids = append(ids, r.rid)
+	}
+	out := make(map[string]int64, len(repos))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		rows, err := qs.RepositoryLogicalBytes(ctx, ids)
+		for _, r := range rows {
+			out[strconv.FormatInt(r.RepoID, 10)] = r.LogicalBytes
+		}
+		return err
+	})
+	return out, err
+}
+
 // queryMatches is the filter q of the list (R-REPO-012, Q-API-279): a case-insensitive substring of <project>/<key>, which
 // holds the key, or of the description. needle is folded (textfold.Fold, Q-HA-511); "" matches every repository.
 func queryMatches(needle, project, key, description string) bool {

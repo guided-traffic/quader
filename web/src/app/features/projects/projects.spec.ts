@@ -24,10 +24,10 @@ function asProjectAdministrator() {
   };
 }
 
-/** Ticks **Show Owners and storage** in the head of the start page (Q-UI-1041). */
+/** Ticks **Show Owners** in the head of the start page (Q-UI-1041). */
 async function showDetails(r: { root: HTMLElement; fixture: ComponentFixture<unknown> }): Promise<void> {
   const box = [...r.root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((i) =>
-    text(i.closest('label') ?? i.parentElement!).includes('Show Owners and storage'),
+    text(i.closest('label') ?? i.parentElement!).includes('Show Owners'),
   )!;
   box.click();
   await settle(r.fixture);
@@ -40,7 +40,7 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
   beforeEach(() => new BrowserStorage().clear('local'));
   afterEach(() => new BrowserStorage().clear('local'));
 
-  it('R-UI-041 R-UI-146 a holder of projects:read adds Owners and Storage on demand; the role stays, and axe passes', async () => {
+  it('R-UI-041 R-UI-146 a holder of projects:read sees the size and adds the Owners on demand; the role stays, and axe passes', async () => {
     const r = await renderScreen(ProjectsHome, {
       setup: (get) => {
         (get(ProjectsApi) as FakeProjectsApi).projects = [
@@ -49,10 +49,10 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
         ];
       },
     });
-    expect(headsOf(r.root)).not.toContain('Owners');
-    expect(headsOf(r.root)).not.toContain('Storage');
+    // The size needs no click (the owner, 2026-12-03: "Die größe aller Artefakte zusammen für ein projekt fehlt").
+    expect(headsOf(r.root)).toEqual(['Project', 'Description', 'Visibility', 'Your role', 'Repositories', 'Members', 'Size']);
     await showDetails(r);
-    expect(headsOf(r.root)).toEqual(['Project', 'Description', 'Visibility', 'Your role', 'Owners', 'Repositories', 'Members', 'Storage']);
+    expect(headsOf(r.root)).toEqual(['Project', 'Description', 'Visibility', 'Your role', 'Owners', 'Repositories', 'Members', 'Size']);
     const row = [...r.root.querySelectorAll('tbody tr')].find((x) => text(x).includes('Web platform'))!;
     // The Owners are named, not referenced (UI-A-27).
     expect(text(row)).toContain('web-leads');
@@ -68,14 +68,14 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     });
     await showDetails(r);
     const heads = [...r.root.querySelectorAll('thead th')].map((h) => [text(h).replace(/info$/, '').trim(), h.classList.contains('num')]);
-    expect(heads.filter(([, num]) => num).map(([label]) => label)).toEqual(['Repositories', 'Members', 'Storage']);
+    expect(heads.filter(([, num]) => num).map(([label]) => label)).toEqual(['Repositories', 'Members', 'Size']);
     const row = r.root.querySelector('tbody tr')!;
     expect(row.querySelectorAll('td.num')).toHaveLength(3);
     // No Owners and, for this caller, no role: each the dash.
     expect(row.querySelectorAll('td quader-no-value')).toHaveLength(2);
   });
 
-  it('R-UI-041 R-STOR-049 shows the logical size each project is charged, the exact bytes its title', async () => {
+  it('R-UI-041 R-STOR-049 shows the gross size of each project without a click, the exact bytes its title', async () => {
     const r = await renderScreen(ProjectsHome, {
       setup: (get) => {
         (get(ProjectsApi) as FakeProjectsApi).projects = [
@@ -84,8 +84,7 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
         ];
       },
     });
-    await showDetails(r);
-    const column = headsOf(r.root).indexOf('Storage');
+    const column = headsOf(r.root).indexOf('Size');
     expect(column).toBeGreaterThan(-1);
     const cells = (row: Element): Element[] => [...row.querySelectorAll('th, td')];
     const rows = [...r.root.querySelectorAll('tbody tr')];
@@ -93,19 +92,19 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     const web = rows.find((x) => text(x).includes('Web platform'))!;
     expect(text(cells(data)[column]!)).toBe('0 B');
     expect(text(cells(web)[column]!)).toBe('3.0 GiB');
-    expect(cells(web)[column]!.getAttribute('title')).toBe(`${3 * 1024 ** 3} B`);
+    expect(cells(web)[column]!.getAttribute('title')).toBe('3,221,225,472 B');
   });
 
-  it('R-UI-041 the choice is kept for the viewer, and a plain user is offered no such columns', async () => {
+  it('R-UI-041 the choice of the Owners is kept for the viewer, and a plain user is offered neither the Owners nor the size', async () => {
     const first = await renderScreen(ProjectsHome);
     await showDetails(first);
     const again = await renderScreen(ProjectsHome);
     expect(headsOf(again.root)).toContain('Owners');
 
     const plain = await renderScreen(ProjectsHome, { capabilities: [] });
-    expect(text(plain.root)).not.toContain('Show Owners and storage');
+    expect(text(plain.root)).not.toContain('Show Owners');
     expect(headsOf(plain.root)).not.toContain('Owners');
-    expect(headsOf(plain.root)).not.toContain('Storage');
+    expect(headsOf(plain.root)).not.toContain('Size');
   });
 
   it('R-UI-041 an Owner without projects:write reads the list and is offered no New project', async () => {
@@ -156,7 +155,7 @@ describe('Project settings (R-UI-041)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-STOR-049 shows the logical size of the project with the exact bytes and what they count', async () => {
+  it('R-STOR-049 shows the gross size of the project with the exact bytes and what they count', async () => {
     const { root } = await renderScreen(ProjectSettings, {
       inputs: { project: 'web' },
       setup: (g) => {
@@ -164,12 +163,12 @@ describe('Project settings (R-UI-041)', () => {
       },
     });
     const terms = [...root.querySelectorAll('dt')];
-    const storage = terms.find((t) => text(t) === 'Storage');
-    expect(storage).toBeTruthy();
-    const value = storage!.nextElementSibling!;
+    const size = terms.find((t) => text(t) === 'Size');
+    expect(size).toBeTruthy();
+    const value = size!.nextElementSibling!;
     expect(text(value)).toBe('1.5 GiB');
-    expect(value.getAttribute('title')).toContain('1,610,612,736 bytes');
-    expect(value.getAttribute('title')).toContain('also where another project holds the same content');
+    expect(value.getAttribute('title')).toContain('1,610,612,736 bytes, gross');
+    expect(value.getAttribute('title')).toContain('also where the store keeps one copy for several');
   });
 
   it('R-UI-041 the settings are edited in place: the key is read-only and Save changes waits for a change', async () => {

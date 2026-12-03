@@ -68,7 +68,9 @@ README. Ask an Owner of the project for what you miss.
 
 ## The content of a repository
 
-Open a repository from the project's **Repositories**, from **Your work › Repositories**, or through the search.
+Open a repository from the project's **Repositories**, from **Your work › Repositories**, or through the search. Their column **Size**
+is what the repository holds, gross: every file in full, also where Quader stores the same content once for several repositories; it
+follows an upload or a deletion within seconds.
 
 | Part | What it does |
 |---|---|
