@@ -31,6 +31,8 @@ type memConns struct {
 	store    *blob.Store
 	clockMu  sync.Mutex
 	clockNow time.Time
+	// transition, when set before the circuits move, receives the guards' transitions (blob.WithGuardTransitions).
+	transition func(conn string, open bool, err error)
 }
 
 // newMemConns builds the connections with a circuit that opens after threshold failures; collection runs with grace_period 0,
@@ -51,8 +53,13 @@ func newMemConns(t *testing.T, p *pgEnv, threshold int, mutate ...func(*config.S
 	for _, f := range mutate {
 		f(&cfg)
 	}
-	m.ga = blob.NewGuard(m.a, breaker, blob.WithGuardConnection("primary"), blob.WithGuardClock(m.clock))
-	m.gb = blob.NewGuard(m.b, breaker, blob.WithGuardConnection("secondary"), blob.WithGuardClock(m.clock))
+	moved := blob.WithGuardTransitions(func(conn string, open bool, err error) {
+		if m.transition != nil {
+			m.transition(conn, open, err)
+		}
+	})
+	m.ga = blob.NewGuard(m.a, breaker, blob.WithGuardConnection("primary"), blob.WithGuardClock(m.clock), moved)
+	m.gb = blob.NewGuard(m.b, breaker, blob.WithGuardConnection("secondary"), blob.WithGuardClock(m.clock), moved)
 	var err error
 	if m.conns, err = blob.NewConnections(blob.NewConnection(cfg.Connections[0], m.ga), blob.NewConnection(cfg.Connections[1], m.gb)); err != nil {
 		t.Fatal(err)

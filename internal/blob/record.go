@@ -2,8 +2,11 @@ package blob
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -162,6 +165,9 @@ type ForgetReport struct {
 	Copies       int64 `json:"copies"`       // copy rows deleted
 	Queued       int64 `json:"queued"`       // queue rows deleted
 	BlobsMissing int64 `json:"blobsMissing"` // blobs that had no present copy elsewhere and became missing (or corrupt)
+	// Released is the copies collection released on the connection whose delete was never sent (Q-STOR-543), by key: deleted content
+	// whose objects are left in the connection's bucket for the operator to delete. Their records go with the connection.
+	Released []ReleasedCopy `json:"released"`
 }
 
 // ForgetFunc is called in the last transaction of forget-connection: the audit event system.storage.connection_forgotten.
@@ -174,7 +180,8 @@ const forgetPage = 500
 // replica whose heartbeat is younger than staleAfter has it in its configuration; otherwise it deletes the connection's copy
 // and queue rows, lets the content state of every blob it held follow from the copies that remain (a blob without a present
 // copy elsewhere becomes missing, R-STOR-052), sets retired_at, so that the id is never used again, and calls event with the
-// counts in the last transaction. It never deletes an object.
+// counts in the last transaction. It never deletes an object: the report lists the released copies whose delete was never sent
+// (Q-STOR-543), whose objects are then the operator's to delete.
 func ForgetConnection(ctx context.Context, db DB, conn string, staleAfter time.Duration, event ForgetFunc) (ForgetReport, error) {
 	var rep ForgetReport
 	err := db.InTx(ctx, func(tx meta.Tx) error {
@@ -245,6 +252,17 @@ func ForgetConnection(ctx context.Context, db DB, conn string, staleAfter time.D
 		if rep.Queued, err = qs.DeleteConnectionQueue(ctx, conn); err != nil {
 			return err
 		}
+		released, err := qs.ForgetReleasedCopies(ctx, conn)
+		if err != nil {
+			return err
+		}
+		rep.Released = make([]ReleasedCopy, 0, len(released))
+		for _, r := range released {
+			rep.Released = append(rep.Released, ReleasedCopy{
+				Key: r.ObjectKey, SHA256: hex.EncodeToString(r.Sha256), ReleasedAt: time.Unix(0, int64(r.ReleasedUnix*1e9)).UTC(),
+			})
+		}
+		slices.SortFunc(rep.Released, func(a, b ReleasedCopy) int { return strings.Compare(a.Key, b.Key) })
 		if err := qs.RetireStorageConnection(ctx, conn); err != nil {
 			return err
 		}

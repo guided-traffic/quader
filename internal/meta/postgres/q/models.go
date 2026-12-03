@@ -501,6 +501,14 @@ type BlobGcQueue struct {
 	EnqueuedAt time.Time
 }
 
+type BlobReleasedCopy struct {
+	ConnectionID string
+	ObjectKey    string
+	Sha256       []byte
+	StoredSize   int64
+	ReleasedAt   pgtype.Timestamptz
+}
+
 type BreakGlassFingerprintKey struct {
 	Singleton bool
 	SealedKey string

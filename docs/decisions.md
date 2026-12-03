@@ -2192,9 +2192,10 @@ for new objects only and no guarantee rests on a conditional write (R-STOR-035).
 size check compares the copy's stored size, so stage 2 changes values, not interfaces (R-STOR-062).
 
 **Consequences.** One provider's outage costs neither uploads nor downloads of content another connection holds; with the default a new
-blob lies on one connection until it is copied (H-1251). Deleted content can outlive its deletion on a connection that was down (H-1254).
-The evidence of R-STOR-027 is corrected by renaming the tests that claimed it for other parts. An installation with one connection is
-configured as before, with an `id` that defaults to `default`.
+blob lies on one connection until it is copied (H-1251). Deleted content could outlive its deletion on a connection that was down
+(H-1254, closed by Q-STOR-543: the release is recorded and its delete sent when the connection answers again). The evidence of
+R-STOR-027 is corrected by renaming the tests that claimed it for other parts. An installation with one connection is configured as
+before, with an `id` that defaults to `default`.
 
 **Alternatives considered.** Uploads written to every connection before the answer (an outage stops uploads); a passive copy switched by
 hand (R-HA-026's model, an outage needs a person); sharding blobs over buckets for capacity (STOR-026, stays deferred); a queue without a
@@ -13543,10 +13544,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-254 questions on [spec/storage.md](spec/storage.md).
+255 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 254 questions</summary>
+<summary>Q-STOR: 255 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13804,6 +13805,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-540](spec/storage.md#q-stor-540--a-link-is-looked-up-per-request) | A link is looked up per request | Decided by the development agent | — | — |
 | [Q-STOR-541](spec/storage.md#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is) | A leaked link is handed in where a leaked token is | Decided by the development agent | — | — |
 | [Q-STOR-542](spec/storage.md#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address) | A link that opened its file recently passes a throttled address | Decided by the development agent | — | — |
+| [Q-STOR-543](spec/storage.md#q-stor-543--a-released-copy-is-recorded-and-its-delete-sent-when-its-connection-answers-again) | A released copy is recorded and its delete sent when its connection answers again | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Record the release as (connection, key); every collection run sends the delete of each record on the connections that answer, once per record, claimed as the sweep claims an orphan; a circuit's close enqueues a run; a refusal is a warning with the key, the claim taken back, the record kept; `forget-connection` lists the records | [ADR-239](#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy) |
 
 </details>
 

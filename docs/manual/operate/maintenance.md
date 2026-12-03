@@ -67,7 +67,7 @@ lives on every connection that is not draining; the task `storage-reconcile` mak
 | Add one | Add an element with a new `id` and its credentials, and roll out; list the nearest store first, the order of uploads and reads | **Filling**, then **Active** |
 | Take one out | Set `drain: true` and roll out; one element must stay without it. When it is **Drained**, remove the element in a later rollout | **Draining**, **Drained** |
 | Move to another bucket | Add the new location, wait until it is **Active**, then drain the old one, in two rollouts | — |
-| Recover one removed undrained | Put the element back. If the store is gone for good, `quader admin storage forget-connection <id>` marks what only it held `missing` | **Detached** |
+| Recover one removed undrained | Put the element back. If the store is gone for good, `quader admin storage forget-connection <id>` marks what only it held `missing` and lists the objects of deleted content still there (`released <key> …`): delete those at the provider | **Detached** |
 
 An id is never used again. `quader admin storage verify` asks every connection for the object of every copy.
 

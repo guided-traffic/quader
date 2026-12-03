@@ -14,6 +14,8 @@ func init() {
 	tables.Register("storage_connections", tables.Transient, tables.Options{})
 	tables.Register("blob_copies", tables.Transient, tables.Options{})
 	tables.Register("blob_copy_queue", tables.Transient, tables.Options{})
+	// The released copies (00187, Q-STOR-543) are objects of the source's connections, as the copies are.
+	tables.Register("blob_released_copies", tables.Transient, tables.Options{})
 	// The history of the stored content (00151, R-STOR-108 to R-STOR-110): kept in backups like the audit log, since it is most
 	// wanted after a disaster (Q-STOR-515); the task storage-history resolves the findings a restore's copies no longer hold.
 	tables.Register("storage_findings", tables.Data, tables.Options{})

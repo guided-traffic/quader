@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
@@ -151,7 +152,8 @@ func writeCheckReport(w io.Writer, reports []connectionCheck) error {
 // storageForgetCmd is quader admin storage forget-connection <id> (R-STOR-051): it gives up a connection that is gone for
 // good. It is refused (exit 2) while the command's own configuration or a live replica has the connection; otherwise it
 // deletes the connection's copy and queue rows, lets the content state of every blob it held follow from the copies that remain,
-// retires the id and writes system.storage.connection_forgotten. It deletes no object.
+// retires the id and writes system.storage.connection_forgotten. It deletes no object, and lists the objects of deleted content whose
+// delete collection never sent (one line "released <key> <sha256> <time>" each), which the operator deletes at the provider.
 func storageForgetCmd(args []string, s streams) error {
 	c, asJSON := newBackupFlags("admin storage forget-connection", s)
 	pos, flags, names, err := parseBackup(c, args, 1)
@@ -188,7 +190,9 @@ func storageForgetCmd(args []string, s streams) error {
 		return backupExit(err)
 	}
 	rep, err := blob.ForgetConnection(ctx, db, id, cfg.System.HeartbeatStaleAfter, func(ctx context.Context, tx meta.Tx, conn string, rep blob.ForgetReport) error {
-		details, err := json.Marshal(map[string]any{"connection": conn, "copies": rep.Copies, "queued": rep.Queued, "blobsMissing": rep.BlobsMissing})
+		details, err := json.Marshal(map[string]any{
+			"connection": conn, "copies": rep.Copies, "queued": rep.Queued, "blobsMissing": rep.BlobsMissing, "releasedLeft": len(rep.Released),
+		})
 		if err != nil {
 			return err
 		}
@@ -205,7 +209,21 @@ func storageForgetCmd(args []string, s streams) error {
 	if *asJSON {
 		return env.printJSON(rep)
 	}
-	_, err = fmt.Fprintf(s.stdout, "connection %s forgotten: %d copies and %d queued gaps removed, %d blobs without a present copy elsewhere; no object was deleted\n",
-		id, rep.Copies, rep.Queued, rep.BlobsMissing)
-	return err
+	if _, err := fmt.Fprintf(s.stdout, "connection %s forgotten: %d copies and %d queued gaps removed, %d blobs without a present copy elsewhere; no object was deleted\n",
+		id, rep.Copies, rep.Queued, rep.BlobsMissing); err != nil {
+		return err
+	}
+	if len(rep.Released) == 0 {
+		return nil
+	}
+	// deleted content whose delete was never sent (Q-STOR-543): the operator deletes these objects at the provider
+	if _, err := fmt.Fprintf(s.stdout, "%d objects of deleted content are left in the connection's bucket; delete them there:\n", len(rep.Released)); err != nil {
+		return err
+	}
+	for _, r := range rep.Released {
+		if _, err := fmt.Fprintf(s.stdout, "released %s %s %s\n", r.Key, r.SHA256, r.ReleasedAt.Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability/health"
 	"github.com/guided-traffic/quader/internal/uploads"
@@ -63,6 +64,23 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 		return blobArea{}, err
 	}
 	bm.SetHistory(hist)
+	// A circuit's close enqueues a collection run when its connection holds released copies, whose deletes that run sends (storage.md
+	// R-STOR-057, Q-STOR-543); any replica's close will do, a worker runs the job.
+	released := blob.NewReleasedSignal(db, func(ctx context.Context) error {
+		qu := a.Queue()
+		if qu == nil {
+			return nil // the replica is still starting; the scheduled run deletes them
+		}
+		_, err := qu.EnqueueNow(ctx, jobs.EnqueueSpec{Kind: string(blob.GCIncremental)})
+		return err
+	}, log)
+	if err := a.startComponent(ctx, released); err != nil {
+		return blobArea{}, err
+	}
+	transitions := func(conn string, open bool, err error) {
+		hist.Circuit(conn, open, err)
+		released.Circuit(conn, open, err)
+	}
 	clients := map[string]*s3.Client{}
 	var list []*blob.Connection
 	for i, el := range resolved {
@@ -71,7 +89,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 			return blobArea{}, err // the error names the connection and its key: storage.connections[i] (id): ca_file
 		}
 		guard := blob.NewGuard(client, cfg.ObjectStore.CircuitBreaker, blob.WithGuardMetrics(bm), blob.WithGuardConnection(el.ID),
-			blob.WithGuardLogger(log, el.CredentialsSource), blob.WithGuardTransitions(hist.Circuit))
+			blob.WithGuardLogger(log, el.CredentialsSource), blob.WithGuardTransitions(transitions))
 		clients[el.ID] = client
 		list = append(list, blob.NewConnection(el, guard))
 	}

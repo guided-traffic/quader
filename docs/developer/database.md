@@ -727,6 +727,14 @@ twice is recorded once, and deletes the rows past `keep_until` every ten minutes
 a sealed cookie ([flowcookie.go](../../internal/auth/oidc/flowcookie.go)); its four statements left
 [login.sql](../../internal/meta/postgres/queries/login.sql). Expand phase only.
 
+**00187_blob_released_copies** ([storage.md](../spec/storage.md) R-STOR-057, Q-STOR-543): the copies collection released without a
+delete. `blob_released_copies` (`connection_id` with a key to `storage_connections`, `object_key`, primary key of both; `sha256`,
+`stored_size`, `released_at`; no key to `blobs`, R-STOR-024 rule 3) is written by `DeleteCollectedCopies`, which also ends the record of
+a name whose delete succeeded; `ReleasedCopyPage`, `EndReleasedCopy`, `UnclaimReleasedCopies` and `HasReleasedCopies` in
+[sweep.sql](../../internal/meta/postgres/queries/sweep.sql), `ForgetReleasedCopies` in
+[blob_copies.sql](../../internal/meta/postgres/queries/blob_copies.sql). Transient in backups, as the copies
+([tables.go](../../internal/blob/tables.go)). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image

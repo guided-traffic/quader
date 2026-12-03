@@ -19,13 +19,54 @@ SELECT c.sha256, c.connection_id, c.object_key
 
 -- name: DeleteCollectedCopies :many
 -- The copy rows of step (4): each copy whose object was deleted, and each copy that was released because its delete was never sent
--- (Q-STOR-237). Only copies of blobs in state deleting. The rows this statement deleted come back, so that a release is counted once
+-- (Q-STOR-237). Only copies of blobs in state deleting. A released copy is recorded by its name on the connection, and a delete that
+-- succeeded ends the record of that name (Q-STOR-543). The rows this statement deleted come back, so that a release is counted once
 -- when two runs finish one blob.
-DELETE FROM blob_copies c
- USING (SELECT unnest(sqlc.arg(digests)::bytea[]) AS sha256, unnest(sqlc.arg(connections)::text[]) AS connection_id) AS d,
-       blobs b
- WHERE c.sha256 = d.sha256 AND c.connection_id = d.connection_id AND b.sha256 = c.sha256 AND b.state = 'deleting'
-RETURNING c.sha256, c.connection_id;
+WITH d AS (
+    SELECT unnest(sqlc.arg(digests)::bytea[]) AS sha256, unnest(sqlc.arg(connections)::text[]) AS connection_id,
+           unnest(sqlc.arg(released)::boolean[]) AS released
+), deleted AS (
+    DELETE FROM blob_copies c USING d, blobs b
+     WHERE c.sha256 = d.sha256 AND c.connection_id = d.connection_id AND b.sha256 = c.sha256 AND b.state = 'deleting'
+    RETURNING c.sha256, c.connection_id, c.object_key, c.stored_size
+), gone AS (
+    SELECT x.sha256, x.connection_id, x.object_key, x.stored_size, d.released
+      FROM deleted x JOIN d ON d.sha256 = x.sha256 AND d.connection_id = x.connection_id
+), recorded AS (
+    INSERT INTO blob_released_copies (connection_id, object_key, sha256, stored_size)
+    SELECT connection_id, object_key, sha256, stored_size FROM gone WHERE released
+    ON CONFLICT (connection_id, object_key) DO UPDATE
+       SET sha256 = EXCLUDED.sha256, stored_size = EXCLUDED.stored_size, released_at = now()
+), ended AS (
+    DELETE FROM blob_released_copies r USING gone g
+     WHERE NOT g.released AND r.connection_id = g.connection_id AND r.object_key = g.object_key
+)
+SELECT gone.sha256, gone.connection_id, gone.released::boolean AS released FROM gone;
+
+-- name: ReleasedCopyPage :many
+-- A page of a connection's released copies by name, after a name (Q-STOR-543): a run reads each record once.
+SELECT object_key, sha256, stored_size FROM blob_released_copies
+ WHERE connection_id = sqlc.arg(connection_id)::text AND object_key > sqlc.arg(after)::text
+ ORDER BY object_key
+ LIMIT sqlc.arg(batch)::int;
+
+-- name: EndReleasedCopy :exec
+-- The end of a record without a delete: the content is live again, its object is the blob's (Q-STOR-543).
+DELETE FROM blob_released_copies WHERE connection_id = sqlc.arg(connection_id)::text AND object_key = sqlc.arg(object_key)::text;
+
+-- name: UnclaimReleasedCopies :exec
+-- Takes back the claims of released copies whose delete was never sent or that the store refused (Q-STOR-543): no request of them can
+-- arrive late, so the blob rows go at once and an upload of the content does not wait for them. The records stay.
+WITH copies AS (
+    DELETE FROM blob_copies
+     WHERE sha256 = ANY(sqlc.arg(digests)::bytea[]) AND connection_id = sqlc.arg(connection_id)::text AND state = 'deleting'
+)
+DELETE FROM blobs
+ WHERE sha256 = ANY(sqlc.arg(digests)::bytea[]) AND state = 'deleting' AND object_deleted_at IS NULL;
+
+-- name: HasReleasedCopies :one
+-- Whether a connection has a released copy to delete (Q-STOR-543): the close of its circuit enqueues a run of collection only then.
+SELECT EXISTS (SELECT 1 FROM blob_released_copies WHERE connection_id = sqlc.arg(connection_id)::text)::boolean;
 
 -- name: SweepLookup :many
 -- The rows of the objects of one page of an orphan sweep's listing (R-STOR-026): the copy by its name on the connection

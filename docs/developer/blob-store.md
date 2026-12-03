@@ -285,7 +285,8 @@ payload checksums of a part.
 `blob.NewCollector(cfg, conns, db, opts...)` takes the storage section and the replica's ordered set of connections; one collector per
 worker deletes every copy on its own connection (R-STOR-057) and runs the orphan sweep ([below](#orphan-sweep-r-stor-026)).
 `Run(ctx, RunOptions{Mode, DryRun, Cursor, Checkpoint})` returns a `GCResult` (`dryRun, trashPurged, candidates, kept, held, deleted,
-bytesReclaimed, errors, paused, copiesReleased`, and the counters of the session step: `uploadSessionsAborted, uploadSessionsCleaned`). A run:
+bytesReclaimed, errors, paused, copiesReleased, releasedDeleted, releasedRefused`, and the counters of the session step:
+`uploadSessionsAborted, uploadSessionsCleaned`). A run:
 
 0. with `WithUploadSessions(cfg.Uploads)` set, runs the session step ([gc_uploads.go](../../internal/blob/gc_uploads.go)): it aborts the
    sessions that are idle for `session_ttl` or (open ones) older than `session_max_age`, removes the multipart upload and the objects of the
@@ -303,7 +304,21 @@ bytesReclaimed, errors, paused, copiesReleased`, and the counters of the session
 2. finishes `deleting` rows left by earlier runs: step (6) once `delete_settle` has passed since the delete, steps
    (4) to (6) for a row nobody finished within `handover_delay`. Such a row is taken over with a compare-and-set
    (`UPDATE … SET state_changed_at = now() … RETURNING`), so of two runs that read it one takes it and the other
-   finds it fresh; the winner deletes under the same hand-over deadline as for its own claims;
+   finds it fresh; the winner deletes under the same hand-over deadline as for its own claims.
+
+   Then it sends the deletes of the copies earlier runs released (`releasedCopies`, [gc_released.go](../../internal/blob/gc_released.go),
+   [Q-STOR-543](../spec/storage.md#q-stor-543--a-released-copy-is-recorded-and-its-delete-sent-when-its-connection-answers-again)):
+   per connection whose circuit is closed, the records of `blob_released_copies` in name order, each once per run. A record is claimed as
+   the sweep claims an orphan (`SweepClaimOrphan`); one whose blob is live again ends without a delete (`EndReleasedCopy`), one whose blob
+   row is `deleting` waits. The outcome of the delete:
+
+   | Outcome | Claim | Record | Counted |
+   |---|---|---|---|
+   | deleted, or the key is gone | finished like collection's (step 5) | ends in `DeleteCollectedCopies` | `releasedDeleted` |
+   | refused by the store (any non-transient answer: Object Lock, a policy) | taken back at once (`UnclaimReleasedCopies`) | stays; a warning names connection, key and answer | `releasedRefused` |
+   | never sent (the circuit opened again) | taken back; the connection's rest waits for its next close | stays | — |
+   | unknown (timeout, 5xx) | kept and handed over, as collection's | ends when the later delete succeeds | warning |
+
 3. reads candidates in keyset batches of `batch_size` (incremental: `blob_gc_queue` entries older than `grace_period`;
    full: live blobs older than the grace period, anti-joined against every table with a foreign key to `blobs`, read
    from `pg_constraint` once per batch, resuming after `Cursor`; a table added by a migration during one batch is
@@ -315,8 +330,9 @@ bytesReclaimed, errors, paused, copiesReleased`, and the counters of the session
    chunks of 1,000 where the connection's `batch_delete` is true, else `delete_concurrency` parallel `DeleteObject` (`deleteOn`), only
    while less than `handover_delay − delete_settle` has passed on the collector's own clock since the reading before the earliest claim,
    with that instant as the calls' deadline. A copy on a connection the replica does not configure, or whose circuit is open (or whose
-   guard refused the request before it left) while another connection is writable, is released: its row goes without a request, the
-   object is an orphan of its connection, counted in `copiesReleased` and `quader_gc_copies_released_total{connection}` (Q-STOR-237,
+   guard refused the request before it left) while another connection is writable, is released: its row goes without a request and the
+   same statement records it in `blob_released_copies` (step 2 of a later run sends its delete), counted in `copiesReleased` and
+   `quader_gc_copies_released_total{connection}` (Q-STOR-237,
    [Q-STOR-260](../spec/storage.md#q-stor-260--collection-releases-a-copy-on-an-open-circuit-only-while-another-connection-is-writable));
    while no connection is writable the run stops as one store's open circuit did. A delete whose outcome is unknown keeps its row (counted
    in `errors`); the blob stays claimed and is handed over. `recordDeleted` then deletes the rows of the copies done
@@ -556,7 +572,12 @@ drain flags into `replica.object_store` (`objectStoreView`, R-OPS-003).
 `RunConformance` on every connection, or the one named, with the others as peers, reads the marker without writing one, needs no database,
 prints one line per check (`ok`, `absent` for a missing capability, `FAILED`) and exits `5` when a check that is not optional failed.
 `quader admin storage forget-connection <id>` is `blob.ForgetConnection` with the audit event `system.storage.connection_forgotten`: exit
-`2` while its own configuration or a live replica (the registry's object-store view) has the id.
+`2` while its own configuration or a live replica (the registry's object-store view) has the id. It lists the connection's released copies
+(`ForgetReport.Released`, a line `released <key> <sha256> <time>` each) and deletes their records: those objects are the operator's.
+
+A circuit's close enqueues a run of `gc` when the connection has released copies: `blob.ReleasedSignal`, composed with the history's hook
+into the guards' `WithGuardTransitions` in [wire_blob.go](../../internal/app/wire_blob.go), looks at most once a second per replica. A
+run that is in progress then folds the enqueue (the kind is exclusive); the next scheduled run sends what it missed.
 
 ### Running it against another S3
 
@@ -819,7 +840,9 @@ period (H-2437).
 | integration | [reconcile_test.go](../../test/integration/blob/reconcile_test.go) | PostgreSQL of the stack with in-memory stores: the catch-up after an open circuit without spent attempts, the fill of a connection added to twenty blobs, the drain with a blob only the first holds, an unverified survivor, the deletion pause, the event, the retirement, and the insert bound (about 3.7 s, four databases, at most twenty objects of 1 KiB) |
 | integration | [connections_s3_test.go](../../test/integration/blob/connections_s3_test.go) | two real buckets of the stack's SeaweedFS: the routing, a server-side and a streamed copy between them, the metadata a cross-bucket copy keeps, a read that falls over and the reconciliation's repair (about 1.1 s, one database, three objects of 1 KiB) |
 | unit | [internal/blob/scrub](../../internal/blob/scrub/scrub_test.go), [internal/api/v1](../../internal/api/v1/storage_damaged_api_test.go), [internal/app](../../internal/app/wire_storage_scrub_test.go) | the scrub with two or three in-memory stores, a fake ledger and a fake clock: a replaced copy marked and repaired, a deleted one with nothing to repair from, a store answering 503 that changes nothing, the throttle (4 KiB at 1 KiB/s take four seconds of the clock), the run's duration, a drain and an open circuit, a run named for one connection, the multipart repair, a read-back that does not match, a damaged source, a draining connection; a copy marked missing read again (whole again, still gone); the recheck; the list and the recheck over HTTP against the document; the audit event of a detection (R-STOR-027) |
-| integration | [test/integration/blob](../../test/integration/blob/) | SeaweedFS conformance; the 100-upload race through four replicas; the race with deletes and collection; the collector killed or cancelled at random points; the drain; hand-over; `AS001`; the usage fold (counters after uploads, an overwrite and a delete against a recount; two loops and four callers on 50,000 and 40,000 deltas with the deadlock counter of the database; a deleted repository with unfolded deltas; a backlog of 25,000 under an interval of one hour); a table added by a newer release; pause, hold, dry run; checkpoint resume; the job handler; verification of a corrupted object; the records of the connections against PostgreSQL with in-memory stores ([connections_test.go](../../test/integration/blob/connections_test.go): fixed properties, detached, forget, the bind of the migration's row, the copy and queue rows of a commit and their drop, R-STOR-051, R-STOR-052); the scrub against PostgreSQL with in-memory stores ([scrub_test.go](../../test/integration/blob/scrub_test.go): the repair and its record, a missing blob listed and healed by an upload, the order of the due copies, the overdue gauge, a copy marked missing a day ago read again, the recheck and a stale identity, R-STOR-027); collection per copy with two in-memory stores behind guards ([gc_copies_test.go](../../test/integration/blob/gc_copies_test.go): both copies collected, the release on an open circuit with an upload of the same content meanwhile and the sweep afterwards, a delete of unknown outcome finished by the next run while the reconciliation and the scrub pass over the copy it claimed, every circuit open, the session step per connection; R-STOR-057, R-STOR-054); the orphan sweep ([sweep_test.go](../../test/integration/blob/sweep_test.go): dry run and removal after `min_age`, a foreign name, the adoption and none on a draining connection, a corrupt copy confirmed by a second look, the resume at `7f`, an open circuit, a foreign marker, the deletion pause, the staging step; R-STOR-026) |
+| integration | [test/integration/blob](../../test/integration/blob/) | SeaweedFS conformance; the 100-upload race through four replicas; the race with deletes and collection; the collector killed or cancelled at random points; the drain; hand-over; `AS001`; the usage fold (counters after uploads, an overwrite and a delete against a recount; two loops and four callers on 50,000 and 40,000 deltas with the deadlock counter of the database; a deleted repository with unfolded deltas; a backlog of 25,000 under an interval of one hour); a table added by a newer release; pause, hold, dry run; checkpoint resume; the job handler; verification of a corrupted object; the records of the connections against PostgreSQL with in-memory stores ([connections_test.go](../../test/integration/blob/connections_test.go): fixed properties, detached, forget, the bind of the migration's row, the copy and queue rows of a commit and their drop, R-STOR-051, R-STOR-052); the scrub against PostgreSQL with in-memory stores ([scrub_test.go](../../test/integration/blob/scrub_test.go): the repair and its record, a missing blob listed and healed by an upload, the order of the due copies, the overdue gauge, a copy marked missing a day ago read again, the recheck and a stale identity, R-STOR-027); collection per copy with two in-memory stores behind guards ([gc_copies_test.go](../../test/integration/blob/gc_copies_test.go): both copies collected, the release on an open circuit with an upload of the same content meanwhile and the sweep afterwards, a delete of unknown outcome finished by the next run while the reconciliation and the scrub pass over the copy it claimed, every circuit open, the session step per connection; R-STOR-057, R-STOR-054); the released copies
+([gc_released_test.go](../../test/integration/blob/gc_released_test.go): the close's run deletes one without the sweep, a refusal keeps
+the record and is tried once per run, content live again keeps its object, `forget-connection` lists the leftover; R-STOR-057, R-STOR-051); the orphan sweep ([sweep_test.go](../../test/integration/blob/sweep_test.go): dry run and removal after `min_age`, a foreign name, the adoption and none on a draining connection, a corrupt copy confirmed by a second look, the resume at `7f`, an open circuit, a foreign marker, the deletion pause, the staging step; R-STOR-026) |
 | unit | [internal/blob](../../internal/blob/sweep_test.go), [internal/api/v1](../../internal/api/v1/services_test.go) | the orphan sweep's parameters and their `422`, the refusal of a `minAge` at the bound, the shape of its result and of `copiesReleased` (R-STOR-026, R-STOR-057) |
 | unit | [internal/uploads](../../internal/uploads/connections_test.go) | sessions on their connection with two in-memory stores behind guards and the commit protocol over rows in memory: the first connection recorded, parts and tails there only, the content object there and a queue row for the second; a `503` with `Retry-After` while the connection fails and the same session finishing after it; the move of a session that has written nothing; a start while the first is not writable (R-STOR-054) |
 | integration | [test/integration/uploads](../../test/integration/uploads/uploads_test.go) | the sweep's staging step against the stack's bucket, with a clock ahead of the maximum ages (`TestR_STOR_026_TheSweepRemovesWhatNoSessionStandsForInTheBucket`) |

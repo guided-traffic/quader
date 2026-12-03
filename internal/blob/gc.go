@@ -50,6 +50,11 @@ type GCResult struct {
 	// circuit was open while another connection was writable: their rows went, and the objects are their connection's orphans
 	// (R-STOR-057, Q-STOR-237, Q-STOR-260).
 	CopiesReleased int `json:"copiesReleased,omitempty"`
+	// ReleasedDeleted is the released copies of earlier runs whose delete this run sent once their connection answered and the store
+	// confirmed: their records ended (Q-STOR-543). ReleasedRefused is those whose delete the store refused (an Object Lock, a bucket
+	// policy): each is named in a warning with its key and keeps its record for the next run.
+	ReleasedDeleted int `json:"releasedDeleted,omitempty"`
+	ReleasedRefused int `json:"releasedRefused,omitempty"`
 	// HoldSkipped is a run that found a valid global hold of a running backup before it claimed its candidates and ended
 	// without them (R-BAK-007 "Skipping a run").
 	HoldSkipped bool `json:"holdSkipped,omitempty"`
@@ -233,6 +238,11 @@ func (c *Collector) Run(ctx context.Context, o RunOptions) (res GCResult, err er
 	}
 	if !o.DryRun {
 		if err = r.finishRows(ctx); err != nil || r.res.Paused {
+			return r.res, err
+		}
+		// the deletes of the copies earlier runs released, on the connections that answer (Q-STOR-543); after finishRows, which drops
+		// the blob rows whose delete settled, so that a copy released by a recent run can be claimed
+		if err = r.releasedCopies(ctx); err != nil || r.res.Paused {
 			return r.res, err
 		}
 	}
@@ -641,25 +651,22 @@ func (c *Collector) recordDeleted(ctx context.Context, gone []copyGone, attempte
 	return recorded, released, total, nil
 }
 
-// deleteGoneCopies deletes the copy rows of gone in one statement and counts the released ones it deleted per connection.
+// deleteGoneCopies deletes the copy rows of gone in one statement, which records each released copy by its name on its connection and
+// ends the record of a name whose delete succeeded (Q-STOR-543), and counts the released ones it deleted per connection.
 func deleteGoneCopies(ctx context.Context, qs *q.Queries, gone []copyGone, released map[string]int) error {
 	if len(gone) == 0 {
 		return nil
 	}
-	digests, conns := make([][]byte, len(gone)), make([]string, len(gone))
-	wasReleased := map[string]bool{}
+	digests, conns, flags := make([][]byte, len(gone)), make([]string, len(gone)), make([]bool, len(gone))
 	for i, g := range gone {
-		digests[i], conns[i] = g.d.Bytes(), g.conn
-		if g.released {
-			wasReleased[string(g.d[:])+"/"+g.conn] = true
-		}
+		digests[i], conns[i], flags[i] = g.d.Bytes(), g.conn, g.released
 	}
-	rows, err := qs.DeleteCollectedCopies(ctx, q.DeleteCollectedCopiesParams{Digests: digests, Connections: conns})
+	rows, err := qs.DeleteCollectedCopies(ctx, q.DeleteCollectedCopiesParams{Digests: digests, Connections: conns, Released: flags})
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if wasReleased[string(row.Sha256)+"/"+row.ConnectionID] {
+		if row.Released {
 			released[row.ConnectionID]++
 		}
 	}
@@ -852,7 +859,7 @@ func (c *Collector) deleteOn(ctx context.Context, conn *Connection, group []clai
 				}
 			default:
 				out.unknown++
-				c.log.Warn("delete failed", "connection", conn.ID(), "sha256", cp.d.Hex(), "error", derr)
+				c.log.Warn("delete failed", "connection", conn.ID(), "key", cp.key, "sha256", cp.d.Hex(), "error", derr)
 			}
 		}(cp, g)
 	}

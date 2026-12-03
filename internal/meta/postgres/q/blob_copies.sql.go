@@ -123,6 +123,39 @@ func (q *Queries) DeleteConnectionQueue(ctx context.Context, id string) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const forgetReleasedCopies = `-- name: ForgetReleasedCopies :many
+DELETE FROM blob_released_copies WHERE connection_id = $1::text
+RETURNING object_key, sha256, extract(epoch FROM released_at)::float8 AS released_unix
+`
+
+type ForgetReleasedCopiesRow struct {
+	ObjectKey    string
+	Sha256       []byte
+	ReleasedUnix float64
+}
+
+// The released copies of a connection that forget-connection gives up (R-STOR-051, Q-STOR-543): their objects are the operator's to
+// delete, so they are listed, and their records go with the connection.
+func (q *Queries) ForgetReleasedCopies(ctx context.Context, id string) ([]ForgetReleasedCopiesRow, error) {
+	rows, err := q.db.Query(ctx, forgetReleasedCopies, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ForgetReleasedCopiesRow{}
+	for rows.Next() {
+		var i ForgetReleasedCopiesRow
+		if err := rows.Scan(&i.ObjectKey, &i.Sha256, &i.ReleasedUnix); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertStorageConnection = `-- name: InsertStorageConnection :execrows
 INSERT INTO storage_connections (id, bucket, prefix, encrypted, keyed_names)
 VALUES ($1::text, $2::text, $3::text, $4::boolean, $5::boolean)

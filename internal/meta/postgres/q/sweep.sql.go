@@ -63,28 +63,46 @@ func (q *Queries) CollectCopies(ctx context.Context, digests [][]byte) ([]Collec
 }
 
 const deleteCollectedCopies = `-- name: DeleteCollectedCopies :many
-DELETE FROM blob_copies c
- USING (SELECT unnest($1::bytea[]) AS sha256, unnest($2::text[]) AS connection_id) AS d,
-       blobs b
- WHERE c.sha256 = d.sha256 AND c.connection_id = d.connection_id AND b.sha256 = c.sha256 AND b.state = 'deleting'
-RETURNING c.sha256, c.connection_id
+WITH d AS (
+    SELECT unnest($1::bytea[]) AS sha256, unnest($2::text[]) AS connection_id,
+           unnest($3::boolean[]) AS released
+), deleted AS (
+    DELETE FROM blob_copies c USING d, blobs b
+     WHERE c.sha256 = d.sha256 AND c.connection_id = d.connection_id AND b.sha256 = c.sha256 AND b.state = 'deleting'
+    RETURNING c.sha256, c.connection_id, c.object_key, c.stored_size
+), gone AS (
+    SELECT x.sha256, x.connection_id, x.object_key, x.stored_size, d.released
+      FROM deleted x JOIN d ON d.sha256 = x.sha256 AND d.connection_id = x.connection_id
+), recorded AS (
+    INSERT INTO blob_released_copies (connection_id, object_key, sha256, stored_size)
+    SELECT connection_id, object_key, sha256, stored_size FROM gone WHERE released
+    ON CONFLICT (connection_id, object_key) DO UPDATE
+       SET sha256 = EXCLUDED.sha256, stored_size = EXCLUDED.stored_size, released_at = now()
+), ended AS (
+    DELETE FROM blob_released_copies r USING gone g
+     WHERE NOT g.released AND r.connection_id = g.connection_id AND r.object_key = g.object_key
+)
+SELECT gone.sha256, gone.connection_id, gone.released::boolean AS released FROM gone
 `
 
 type DeleteCollectedCopiesParams struct {
 	Digests     [][]byte
 	Connections []string
+	Released    []bool
 }
 
 type DeleteCollectedCopiesRow struct {
 	Sha256       []byte
 	ConnectionID string
+	Released     bool
 }
 
 // The copy rows of step (4): each copy whose object was deleted, and each copy that was released because its delete was never sent
-// (Q-STOR-237). Only copies of blobs in state deleting. The rows this statement deleted come back, so that a release is counted once
+// (Q-STOR-237). Only copies of blobs in state deleting. A released copy is recorded by its name on the connection, and a delete that
+// succeeded ends the record of that name (Q-STOR-543). The rows this statement deleted come back, so that a release is counted once
 // when two runs finish one blob.
 func (q *Queries) DeleteCollectedCopies(ctx context.Context, arg DeleteCollectedCopiesParams) ([]DeleteCollectedCopiesRow, error) {
-	rows, err := q.db.Query(ctx, deleteCollectedCopies, arg.Digests, arg.Connections)
+	rows, err := q.db.Query(ctx, deleteCollectedCopies, arg.Digests, arg.Connections, arg.Released)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +110,74 @@ func (q *Queries) DeleteCollectedCopies(ctx context.Context, arg DeleteCollected
 	items := []DeleteCollectedCopiesRow{}
 	for rows.Next() {
 		var i DeleteCollectedCopiesRow
-		if err := rows.Scan(&i.Sha256, &i.ConnectionID); err != nil {
+		if err := rows.Scan(&i.Sha256, &i.ConnectionID, &i.Released); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const endReleasedCopy = `-- name: EndReleasedCopy :exec
+DELETE FROM blob_released_copies WHERE connection_id = $1::text AND object_key = $2::text
+`
+
+type EndReleasedCopyParams struct {
+	ConnectionID string
+	ObjectKey    string
+}
+
+// The end of a record without a delete: the content is live again, its object is the blob's (Q-STOR-543).
+func (q *Queries) EndReleasedCopy(ctx context.Context, arg EndReleasedCopyParams) error {
+	_, err := q.db.Exec(ctx, endReleasedCopy, arg.ConnectionID, arg.ObjectKey)
+	return err
+}
+
+const hasReleasedCopies = `-- name: HasReleasedCopies :one
+SELECT EXISTS (SELECT 1 FROM blob_released_copies WHERE connection_id = $1::text)::boolean
+`
+
+// Whether a connection has a released copy to delete (Q-STOR-543): the close of its circuit enqueues a run of collection only then.
+func (q *Queries) HasReleasedCopies(ctx context.Context, connectionID string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasReleasedCopies, connectionID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const releasedCopyPage = `-- name: ReleasedCopyPage :many
+SELECT object_key, sha256, stored_size FROM blob_released_copies
+ WHERE connection_id = $1::text AND object_key > $2::text
+ ORDER BY object_key
+ LIMIT $3::int
+`
+
+type ReleasedCopyPageParams struct {
+	ConnectionID string
+	After        string
+	Batch        int32
+}
+
+type ReleasedCopyPageRow struct {
+	ObjectKey  string
+	Sha256     []byte
+	StoredSize int64
+}
+
+// A page of a connection's released copies by name, after a name (Q-STOR-543): a run reads each record once.
+func (q *Queries) ReleasedCopyPage(ctx context.Context, arg ReleasedCopyPageParams) ([]ReleasedCopyPageRow, error) {
+	rows, err := q.db.Query(ctx, releasedCopyPage, arg.ConnectionID, arg.After, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReleasedCopyPageRow{}
+	for rows.Next() {
+		var i ReleasedCopyPageRow
+		if err := rows.Scan(&i.ObjectKey, &i.Sha256, &i.StoredSize); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -269,4 +354,25 @@ func (q *Queries) SweepResumePoint(ctx context.Context, arg SweepResumePointPara
 	var checkpoint json.RawMessage
 	err := row.Scan(&checkpoint)
 	return checkpoint, err
+}
+
+const unclaimReleasedCopies = `-- name: UnclaimReleasedCopies :exec
+WITH copies AS (
+    DELETE FROM blob_copies
+     WHERE sha256 = ANY($1::bytea[]) AND connection_id = $2::text AND state = 'deleting'
+)
+DELETE FROM blobs
+ WHERE sha256 = ANY($1::bytea[]) AND state = 'deleting' AND object_deleted_at IS NULL
+`
+
+type UnclaimReleasedCopiesParams struct {
+	Digests      [][]byte
+	ConnectionID string
+}
+
+// Takes back the claims of released copies whose delete was never sent or that the store refused (Q-STOR-543): no request of them can
+// arrive late, so the blob rows go at once and an upload of the content does not wait for them. The records stay.
+func (q *Queries) UnclaimReleasedCopies(ctx context.Context, arg UnclaimReleasedCopiesParams) error {
+	_, err := q.db.Exec(ctx, unclaimReleasedCopies, arg.Digests, arg.ConnectionID)
+	return err
 }

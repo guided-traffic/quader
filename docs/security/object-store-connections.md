@@ -73,7 +73,7 @@ or takeover costs the others. Encryption of the stored content is stage 2 and de
 
 | Event at one connection | Effect on the others and on clients |
 |---|---|
-| Outage (17.5 hours at the owner's provider in July 2026, per its status page, read by a research of 2026-11-22) | Uploads and reads go to the other connections; blobs only it holds answer `503`; its queue grows and is copied afterwards (R-STOR-036, R-STOR-056) |
+| Outage (17.5 hours at the owner's provider in July 2026, per its status page, read by a research of 2026-11-22) | Uploads and reads go to the other connections; blobs only it holds answer `503`; its queue grows and is copied afterwards (R-STOR-036, R-STOR-056). A copy collection deletes meanwhile is recorded by its key and its delete sent once the connection answers again, by the run its circuit's close enqueues; a store that refuses the delete keeps the record, named in a warning per run; `forget-connection` lists the records of a connection given up for good (H-1254 closed on 2026-12-03, [Q-STOR-543](../spec/storage.md#q-stor-543--a-released-copy-is-recorded-and-its-delete-sent-when-its-connection-answers-again)) |
 | Slow answers within the timeouts | Reads wait up to `response_header_timeout` on it before they fall over (R-STOR-055); no other connection is affected |
 | Its credential stolen | The thief reads every blob there (no encryption in stage 1); writes and deletes there are found by reads and repaired from the others; at a provider whose credentials are project-wide, the thief may also reach other buckets of that project (H-1253) |
 | Its bucket emptied by its provider or a lifecycle rule | Every copy there is found missing by reads and the scrub and rewritten from the others; the drain's check before a deletion keeps the last copy (R-STOR-056) |
@@ -118,20 +118,6 @@ connection's credential the other buckets of that project, the backup target inc
 or a connection and the backup target, lie in one project of such a provider without bucket policies; the chart cannot see it. Mitigation
 outside Quader: one credentials group per bucket with a bucket policy that admits only it, and the backup target in another project or
 account.
-
-### H-1254 · Deleted content outlives its deletion on a connection that was unreachable
-
-Component: collection's release of a copy whose delete was never sent (R-STOR-057), and a `detached` connection (R-STOR-051). Subject:
-deleted artifacts, including content deleted because it must not be kept (a leaked secret uploaded by mistake). A released copy stays in
-its bucket until that connection's orphan sweep removes it: after `storage.orphans.min_age` (24 hours) at the next weekly run, so up to
-about eight days after the deletion; a detached connection's objects stay until the connection is configured again or emptied by its
-operator, because `forget-connection` deletes no object and the sweep walks only the connections a worker configures. Live whenever a
-connection's circuit is open during a collection run while another connection is writable, or a connection is removed while it holds
-copies; dormant with one connection, whose outage stops collection instead of releasing
-([Q-STOR-260](../spec/storage.md#q-stor-260--collection-releases-a-copy-on-an-open-circuit-only-while-another-connection-is-writable)).
-`quader_gc_copies_released_total{connection}` counts the releases. What makes it matter is content whose removal is a legal or security
-duty; the operator then runs the sweep by hand (`POST /api/v1/system/tasks/orphan-sweep/run` with `minAge` and `connection`) once the
-connection answers, or removes the objects at the provider.
 
 ### H-1255 · A store that applies a delete after acknowledging it is not proven harmless to a later write
 

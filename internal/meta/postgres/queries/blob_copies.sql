@@ -109,6 +109,12 @@ SELECT EXISTS (
 -- A page of the copies of a connection by object name, for forget-connection (R-STOR-051).
 SELECT sha256 FROM blob_copies WHERE connection_id = sqlc.arg(id)::text ORDER BY object_key LIMIT sqlc.arg(page_size)::int;
 
+-- name: ForgetReleasedCopies :many
+-- The released copies of a connection that forget-connection gives up (R-STOR-051, Q-STOR-543): their objects are the operator's to
+-- delete, so they are listed, and their records go with the connection.
+DELETE FROM blob_released_copies WHERE connection_id = sqlc.arg(id)::text
+RETURNING object_key, sha256, extract(epoch FROM released_at)::float8 AS released_unix;
+
 -- name: DeleteBlobCopy :execrows
 DELETE FROM blob_copies WHERE sha256 = sqlc.arg(sha256)::bytea AND connection_id = sqlc.arg(connection_id)::text;
 

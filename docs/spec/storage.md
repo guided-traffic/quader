@@ -2802,7 +2802,7 @@ requirement fixes the two collection tasks, their parameters and results.
   | Method | Path | Body | Result |
   |---|---|---|---|
   | `POST` | `/api/v1/system/tasks/gc/run`, `/api/v1/system/tasks/gc-full/run` | `{"dryRun": false}` | `202 {"job": {…}}`; `409 {"job": {…}}` with the active job while any collection run is queued or running |
-  | `GET` | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full` | `state`, `cursor`, `limit` | runs; each job's `result` carries `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed`, `errors` |
+  | `GET` | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full` | `state`, `cursor`, `limit` | runs; each job's `result` carries `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed`, `errors`, and when not zero `copiesReleased`, `releasedDeleted`, `releasedRefused` (R-STOR-057) |
   | `GET` | `/api/v1/system/jobs/{id}` | — | one run |
   | `POST` | `/api/v1/system/jobs/{id}/cancel` | — | `202`; the run stops after the current batch |
   | `GET` | `/api/v1/system/tasks` | — | `schedule`, `enabled` and `nextRunAt` of both tasks |
@@ -3847,7 +3847,8 @@ Priority: **P1** · Covers: STOR-012
   forgotten with `quader admin storage forget-connection <id>`: refused while a live replica has it in its configuration; it deletes the
   connection's copy and queue rows, recomputes the content state of every blob it held (one without a present copy elsewhere becomes
   `missing`, R-STOR-052), sets `retired_at`, writes the audit event `system.storage.connection_forgotten` with the counts, and never
-  deletes an object.
+  deletes an object. It lists the copies collection released there whose delete was never sent (R-STOR-057), one line with key, digest
+  and time each, and deletes their records: deleted content left in the bucket for the operator to delete.
 - **Identifiers are not reused.** A configuration that names a `retired` id is refused at start ("storage.connections[1] (archive): id: the connection id archive was retired on
   2026-12-03; choose another id"), so a row of history, and stage 2's keys of that connection, never meet another bucket. An id is retired
   when its row has `retired_at` or when `storage_keys` holds a destroyed key of it (R-STOR-102), because a restore of a backup empties
@@ -3866,6 +3867,8 @@ Acceptance criteria:
   `Retry-After`, `GET /api/v1/system/storage-connections` lists the connection `detached`, and the element put back serves the blob again.
 - `quader admin storage forget-connection archive` while a replica configures `archive` exits `2`; after the element is removed it exits
   `0`, the blob that only `archive` held is `missing`, and a configuration naming `archive` again is refused at start.
+- `forget-connection` of a connection with a released copy lists it by key and digest and leaves no record of it
+  (`TestR_STOR_057_AReleasedCopyIsDeletedWhenItsConnectionAnswersAgain`).
 
 ### R-STOR-052 · The copies of a blob
 Priority: **P1** · Covers: quader-only
@@ -4211,7 +4214,9 @@ uploader for long.
 
 *Built* (package B): [gc.go](../../internal/blob/gc.go) (`deleteObjects`, `removeCopies`, `deleteOn`, `recordDeleted`), the statements
 `ClaimBlobCopies`, `CollectCopies`, `DeleteCollectedCopies` ([sweep.sql](../../internal/meta/postgres/queries/sweep.sql)) and
-`RecordBlobsDeleted` ([blob.sql](../../internal/meta/postgres/queries/blob.sql)).
+`RecordBlobsDeleted` ([blob.sql](../../internal/meta/postgres/queries/blob.sql)); the released copies since 2026-12-03:
+[gc_released.go](../../internal/blob/gc_released.go) (`releasedCopies`, `ReleasedSignal`), the table `blob_released_copies` (migration
+`00187_blob_released_copies`).
 
 - **Step (4) per copy.** The claim (step 3) sets the blob's copy rows `deleting` in its transaction (a copy a drain claimed keeps its
   claim time). After it, the run reads the blob's copy rows and deletes each object on its connection, the connections at once, with
@@ -4221,18 +4226,31 @@ uploader for long.
   copies of the blobs in state `deleting` only, and finishing a drain's delete of a blob it claimed afterwards is harmless.
 - **A copy whose delete was never sent is released** ([Q-STOR-237](#q-stor-237--collection-releases-a-copy-whose-delete-was-never-sent-to-the-orphan-sweep-of-its-connection)):
   when the copy's connection is not in this replica's configuration, or its circuit is open (the guard refused the request before it
-  left) while another connection of the replica is writable, the row is deleted without a request; the object becomes an orphan of that
-  connection, which its orphan sweep removes (R-STOR-026), and `quader_gc_copies_released_total{connection}` and the result's
-  `copiesReleased` count it. A delete whose outcome is unknown (a timeout, a transient error after the request left) keeps its row and the
-  blob `deleting`, and a later run repeats it under the hand-over rules, as for one store. An upload of the same content therefore waits
+  left) while another connection of the replica is writable, the row is deleted without a request and the copy is recorded as
+  (connection, key) in the same statement; `quader_gc_copies_released_total{connection}` and the result's `copiesReleased` count it. A
+  delete whose outcome is unknown (a timeout, a transient error after the request left) keeps its row and the blob `deleting`, and a later
+  run repeats it under the hand-over rules, as for one store. An upload of the same content therefore waits
   for a `deleting` row (R-STOR-005) no longer than for one store, whatever the state of the other connections.
 - **One connection's open circuit stops nothing else**: the run goes on with the other connections and blobs. While no connection of
   the replica is writable (every circuit open, as with the one connection of a plain installation when it is down), the run releases
   nothing and stops its object-store phase as one store's open circuit always did; its claims are handed over
   ([Q-STOR-260](#q-stor-260--collection-releases-a-copy-on-an-open-circuit-only-while-another-connection-is-writable)).
 - The session step works per session on its connection (R-STOR-054).
-- The orphan that a release leaves is deleted content that stays in the bucket of the connection that was down until its sweep runs
-  ([H-1254](../security/object-store-connections.md#h-1254--deleted-content-outlives-its-deletion-on-a-connection-that-was-unreachable)).
+- **A released copy's delete is sent when its connection answers again**
+  ([Q-STOR-543](#q-stor-543--a-released-copy-is-recorded-and-its-delete-sent-when-its-connection-answers-again)): a deletion holds,
+  also of content that must not be kept. Each run, after it finished the rows of earlier runs, claims the delete of every record of each
+  connection whose circuit is closed on the replica, once per record, as the orphan sweep claims an orphan, so that an upload of the content
+  waits for it as for collection's own. A circuit's close enqueues a run when its connection has records.
+
+  | The record's content, or the store's answer | What follows |
+  |---|---|
+  | Live again (uploaded meanwhile) | The record ends without a delete: its object is the blob's |
+  | In a blob row in state `deleting` | It waits for the next run; collection owns that row |
+  | The delete succeeded, or the key is gone | The record ends; `releasedDeleted` counts it |
+  | The store refused it (an Object Lock, a bucket policy: any answer that is not transient) | A warning names the connection, the key and the answer; the claim is taken back, so no upload waits; the record stays for the next run; `releasedRefused` counts it |
+  | Its outcome is unknown | The claim is handed over as collection's own; the record ends when that delete succeeds |
+
+  `forget-connection` lists the records of the connection it gives up and deletes them: those objects are then the operator's (R-STOR-051).
 
 Acceptance criteria (integration, PostgreSQL with two in-memory stores; `TestR_STOR_057_CollectionWithSeveralConnections`):
 
@@ -4242,6 +4260,10 @@ Acceptance criteria (integration, PostgreSQL with two in-memory stores; `TestR_S
   released object after `min_age` (fake clock), and adopts the released object of the content uploaded again.
 - A fault that times out the second store's delete keeps the blob `deleting`; the next run deletes it.
 - With every circuit open the run stops and releases nothing.
+- `TestR_STOR_057_AReleasedCopyIsDeletedWhenItsConnectionAnswersAgain`: a copy released under an open circuit is recorded by its key; the
+  circuit's close enqueues a run, which deletes the object and ends the record without the orphan sweep; a delete the store refuses is
+  named with its key, keeps the record, leaves no blob row and is sent once per run; a record whose content was uploaded again ends
+  without a delete; `forget-connection` lists a leftover record.
 
 ### R-STOR-058 · The operator check of every copy
 Priority: **P1** · Covers: quader-only
@@ -11965,6 +11987,28 @@ is looked up per request (Q-STOR-540), so before this every link from a throttle
 replica (gives up the revoke at its commit); the tokens' marker in Valkey for `recent_token_window` (10 minutes by default). Chosen: **the
 marker**, written when a link opens its file and read only when the address is throttled; the link is still looked up, so a revoke ends it
 at its commit. A guesser gains nothing: a marker is set only by a link that opened a file. **Applied in the spec:** R-STOR-113.
+
+### Q-STOR-543 · A released copy is recorded and its delete sent when its connection answers again
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a deletion holds; a leaked secret uploaded by mistake
+must go when it is deleted), closing
+[H-1254](../security/object-store-connections.md#what-one-stores-failure-or-takeover-costs-the-others).
+
+Context: Q-STOR-237 releases a copy whose delete was never sent, so that an upload does not wait for another provider's outage; the object
+stayed until the weekly orphan sweep, up to about eight days, and on a connection given up for good until its operator found it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Record the release as (connection, key); every collection run sends the delete of each record on the connections that answer, once per record, claimed as the sweep claims an orphan; a circuit's close enqueues a run; a refusal is a warning with the key, the claim taken back, the record kept; `forget-connection` lists the records (chosen) | The delete follows the outage | Deleted content goes when its store answers, not a week later; no setting; an upload never waits for a refused delete | A table; a refused delete is tried and warned once per run until the store accepts it |
+| (b) Run the orphan sweep of the connection at the circuit's close | No table | Finds every orphan | A full listing of the bucket per close, and still `min_age` (24 hours) before a delete |
+| (c) Keep the copy row until the delete is sent (Q-STOR-237 (b)) | No release | Exact | An uploader of that content gets `503` for the length of the outage |
+
+**Choice:** (a). Each run reads a connection's records once in name order, so a refused delete costs one request and one warning per run
+(the schedule of `gc`, every 30 minutes by default) and never loops. A record whose content is live again ends without a delete, since its
+object is the blob's; one whose blob row is `deleting` waits for collection. A circuit's close while a run is in progress folds into that
+run (the kind is exclusive); the next scheduled run sends what it missed. **Applied in the spec:** R-STOR-057, R-STOR-051; code:
+[gc_released.go](../../internal/blob/gc_released.go), `DeleteCollectedCopies` and the statements after it in
+[sweep.sql](../../internal/meta/postgres/queries/sweep.sql), the migration `00187_blob_released_copies`.
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
