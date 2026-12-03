@@ -3,11 +3,20 @@ package proxy
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
+
+// countQueued counts the client fetches of s that queued for a slot from now on (onWait). A fetch that takes a free slot does not
+// queue: the count tells "at once" from "after a wait" by the slots' own state, where a wall-clock bound measured the host's load.
+func countQueued(s *slots) *atomic.Int32 {
+	var n atomic.Int32
+	s.onWait = func(int64) { n.Add(1) }
+	return &n
+}
 
 // emptySlots fails the test when a counter of the slots is left over.
 func emptySlots(t *testing.T, s *slots) {
@@ -31,13 +40,13 @@ func TestR_REPO_040_TheRepositorysShareIsReturnedWhenTheExchangeEnds(t *testing.
 		t.Fatal("a second fetch got a slot above the repository's share")
 	}
 	first.exchanged()
-	start := time.Now()
+	queued := countQueued(s)
 	second, _, err := s.acquire(ctx, 1, 1, time.Second)
 	if err != nil {
 		t.Fatalf("no slot after the exchange ended: %v", err)
 	}
-	if d := time.Since(start); d > 50*time.Millisecond {
-		t.Fatalf("the second fetch waited %v after the exchange ended", d)
+	if queued.Load() != 0 {
+		t.Fatal("the second fetch queued for a slot after the exchange ended")
 	}
 	if got := s.held(); got != 2 {
 		t.Fatalf("held = %d, want 2 until the first fetch ends", got)

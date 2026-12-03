@@ -2324,7 +2324,7 @@ shared machine also holds the time the scheduler gave the core to another proces
 **Rationale:** A decision on a compiled index takes no lock and does no I/O (R-AUTHZ-015), so its CPU time is its latency on a free core. The wall-clock tail stays in the log for whoever
 needs it. The development agent would revisit the choice if `Decide` gains a wait (a lock, a fetch): then wall time is the honest measure.
 
-**Applied in the spec:** R-EP-013 ("Performance"); [docs/developer/authorization.md](../developer/authorization.md). Code: `threadCPU` in `internal/authz/cputime_unix_test.go` and `cputime_other_test.go`.
+**Applied in the spec:** R-EP-013 ("Performance"); [docs/developer/authorization.md](../developer/authorization.md). Code: `cputime.Thread` in [test/cputime](../../test/cputime), which the linear-growth tests share ([Q-ARCH-702](architecture.md#q-arch-702--a-test-waits-for-the-state-it-stands-for-and-does-not-depend-on-the-hosts-speed)).
 
 ### Q-EP-62 · A check lists the stored versions and tags only of packages the caller may read
 

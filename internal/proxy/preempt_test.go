@@ -99,13 +99,13 @@ func TestPreemption(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		start := time.Now()
-		second, wait, err := s.acquire(ctx, 1, 2, time.Second)
+		queued := countQueued(s)
+		second, _, err := s.acquire(ctx, 1, 2, time.Second)
 		if err != nil {
 			t.Fatalf("the second client fetch found no slot: %v", err)
 		}
-		if wait > 50*time.Millisecond || time.Since(start) > 50*time.Millisecond {
-			t.Fatalf("the second client fetch waited %v", wait)
+		if queued.Load() != 0 {
+			t.Fatal("the second client fetch queued for a slot instead of taking the pre-empted one")
 		}
 		if !preempted(bctx) {
 			t.Fatalf("the background fetch was not pre-empted: %v", context.Cause(bctx))

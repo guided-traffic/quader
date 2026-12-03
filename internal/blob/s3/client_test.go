@@ -201,15 +201,21 @@ func TestRetriesAndBreaker(t *testing.T) {
 		e.fake.mu.Lock()
 		n := len(e.fake.requests)
 		e.fake.mu.Unlock()
+		// The request count is what "without a request" means. The guard of 10 s only tells an answer at once from a wait for the
+		// circuit's open duration of a minute; a bound of 50 ms measured the host's load, not the circuit.
 		start := time.Now()
 		if _, _, err := g.Get(context.Background(), "k", nil); !errors.Is(err, blob.ErrCircuitOpen) {
 			t.Fatalf("got %v", err)
 		}
+		took := time.Since(start)
 		e.fake.mu.Lock()
 		after := len(e.fake.requests)
 		e.fake.mu.Unlock()
-		if after != n || time.Since(start) > 50*time.Millisecond {
-			t.Fatalf("requests %d -> %d in %v", n, after, time.Since(start))
+		if after != n {
+			t.Fatalf("requests %d -> %d with the circuit open", n, after)
+		}
+		if took > 10*time.Second {
+			t.Fatalf("the refused download took %v, as if it waited for the circuit to close", took)
 		}
 	})
 }

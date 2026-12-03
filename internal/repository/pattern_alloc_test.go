@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/cputime"
 )
 
 // The reference matcher below is the allocating implementation the decision
@@ -204,7 +206,9 @@ func FuzzPatternMatch(f *testing.F) {
 // the input never holds, against inputs that hold the literals everywhere. A backtracking matcher takes time exponential in the stars,
 // one that scans the input again per segment time quadratic in it. Only the growth is asserted, never a time: the same match on an
 // input four times as long takes less than ten times as long (four expected, sixteen for a quadratic matcher). Each figure is the
-// fastest of seven runs, so a pause of the machine does not count. Under 0.1 s, 1.5 s under the race detector, inputs of 2 KiB at most.
+// CPU time of the test's thread, the least of seven runs: the wall clock on a host at a load of 40 to 60 is mostly the wait for a
+// processor, and a ratio of two wall clocks measured the host (Q-ARCH-702). Under 0.1 s, 1.5 s under the race detector, inputs of 2 KiB
+// at most.
 func TestR_AUTHZ_015_PatternMatchGrowsLinearlyWithTheInput(t *testing.T) {
 	stars := strings.Repeat("*a", 509) + "*b"
 	cases := []struct {
@@ -224,17 +228,18 @@ func TestR_AUTHZ_015_PatternMatchGrowsLinearlyWithTheInput(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// fastest times k matches of in, seven times, and keeps the fastest
+		cpu, done := cputime.Thread()
+		// fastest times k matches of in, seven times, and keeps the least CPU time
 		fastest := func(in string, k int) time.Duration {
 			best := time.Duration(1 << 62)
 			for range 7 {
-				start := time.Now()
+				start := cpu()
 				for range k {
 					if p.Match(in) {
 						t.Fatalf("%v: the pattern matched an input without its last literal", c.subject)
 					}
 				}
-				best = min(best, time.Since(start))
+				best = min(best, cpu()-start)
 			}
 			return best
 		}
@@ -242,9 +247,10 @@ func TestR_AUTHZ_015_PatternMatchGrowsLinearlyWithTheInput(t *testing.T) {
 		// as many matches per run as make the short input's run last 200 µs, so a figure is far above the clock's resolution
 		k := int(200*time.Microsecond/max(fastest(short, 1), time.Microsecond)) + 1
 		ts, tl := fastest(short, k), fastest(long, k)
-		t.Logf("%v, %d characters: %s; %d characters: %s", c.subject, len(short), ts, len(long), tl)
+		done()
+		t.Logf("%v, %d characters: %s; %d characters: %s (%s)", c.subject, len(short), ts, len(long), tl, cputime.Clock)
 		if tl > 10*ts {
-			t.Errorf("%v: four times the input takes %.1f times as long, want linear growth", c.subject, float64(tl)/float64(ts))
+			t.Errorf("%v: four times the input takes %.1f times as long (%s), want linear growth", c.subject, float64(tl)/float64(ts), cputime.Clock)
 		}
 	}
 }

@@ -9,6 +9,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
+
+	"github.com/guided-traffic/quader/internal/config"
 )
 
 type negativeFixture struct {
@@ -23,15 +25,16 @@ type negativeFixture struct {
 // runs at once, Test and Release 45227959384).
 func newNegativeFixture(t *testing.T) *negativeFixture {
 	t.Helper()
-	return newNegativeFixtureWith(t, storeCommandTimeout)
+	return newNegativeFixtureWith(t, func(*config.Valkey) {})
 }
 
-// newNegativeFixtureWith is newNegativeFixture with the command timeout a test's bound is measured against.
-func newNegativeFixtureWith(t *testing.T, commandTimeout time.Duration) *negativeFixture {
+// newNegativeFixtureWith is newNegativeFixture with the settings a test's bound is measured against changed by set.
+func newNegativeFixtureWith(t *testing.T, set func(*config.Valkey)) *negativeFixture {
 	t.Helper()
 	srv := newMemServer(t)
 	cfg := standaloneCfg(srv.addr())
-	cfg.CommandTimeout = commandTimeout
+	cfg.CommandTimeout = storeCommandTimeout
+	set(&cfg)
 	v, reg := newTestValkey(t, cfg)
 	eventually(t, "availability", 5*time.Second, v.Available)
 	return &negativeFixture{srv: srv, v: v, reg: reg, store: NewNegativeStore(v)}
@@ -217,14 +220,18 @@ func TestNegativeStoreUnavailable(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-028 R-ARCH-031 with the breaker open both calls return ErrUnavailable at once and count the fallback", func(t *testing.T) {
-		fx := newNegativeFixtureWith(t, time.Second)
+		// The breaker stays open for an hour: with the fixture's second, the health probe's ping, the half-open probe once the second
+		// has passed, closes the breaker before the calls of a test that the host kept off the processor that long.
+		fx := newNegativeFixtureWith(t, func(c *config.Valkey) {
+			c.CommandTimeout, c.CircuitBreaker.OpenDuration = time.Minute, time.Hour
+		})
 		for range 10 {
 			fx.v.br.allow()
 			fx.v.br.done(outcomeFailure)
 		}
 		// "At once" means without a round trip: no command for the key reaches the server while the breaker is open, and the
-		// calls return well inside one command timeout (1 s). A wall-clock bound of a few milliseconds measured the runner (72 ms
-		// under -race and coverage in Test and Release run 42250707219), not a round trip.
+		// calls return well inside one command timeout (a minute). A wall-clock bound of a few milliseconds measured the runner
+		// (72 ms under -race and coverage in Test and Release run 42250707219), and half of a timeout of 1 s the load of the host.
 		key := negKeyName(7, testNegFlight)
 		before := fx.srv.keyCommands(key)
 		start := time.Now()
@@ -234,8 +241,8 @@ func TestNegativeStoreUnavailable(t *testing.T) {
 		if err := fx.store.Record(t.Context(), 7, testNegFlight, NegativeEntry{Status: 404, SentAt: time.Now()}, time.Minute); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("Record = %v", err)
 		}
-		if took := time.Since(start); took >= 500*time.Millisecond {
-			t.Fatalf("the calls took %s, half the command timeout: they waited for the server", took)
+		if took := time.Since(start); took >= 10*time.Second {
+			t.Fatalf("the calls took %s, more than a sixth of the command timeout of a minute: they waited for the server", took)
 		}
 		if n := fx.srv.keyCommands(key) - before; n != 0 {
 			t.Fatalf("%d commands for %s reached the server with the breaker open", n, key)

@@ -171,12 +171,15 @@ func TestLingerHoldEnds(t *testing.T) {
 			// Open when it is closed, reset by the peer at the first look of the hold.
 			return sendQueue{bytes: 24, closed: looks.Add(1) > 1}, true
 		})
+		// "At once" is against the stall bound, here a minute: the guard of 10 s tells the end at the first look from a wait for the
+		// stall whatever the host's load, where 90 ms against a bound of 100 ms measured the load.
+		s.stall = time.Minute
 		begin := time.Now()
-		if err := s.ShutdownBy(t.Context(), begin.Add(10*time.Second)); err != nil {
+		if err := s.ShutdownBy(t.Context(), begin.Add(2*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
-		if took := time.Since(begin); took > 90*time.Millisecond {
-			t.Errorf("Shutdown took %s, want no wait (the stall bound is 100 ms)", took)
+		if took := time.Since(begin); took > 10*time.Second {
+			t.Errorf("Shutdown took %s, want no wait (the stall bound is a minute)", took)
 		}
 		wantEnds(t, log, map[string]int64{"closed_by_peer": 1})
 	})

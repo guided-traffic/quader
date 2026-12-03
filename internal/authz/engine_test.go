@@ -275,7 +275,10 @@ func TestR_AUTHZ_032_MinEpoch(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-032 an epoch the database never reached answers 412 at once", func(t *testing.T) {
-		e, _, _ := setup(t)
+		// "At once" is against the wait rule's budget, here a minute: the guard of 10 s tells the answer from a wait for that
+		// budget whatever the host's load, where a bound of 150 ms against a budget of 500 ms measured the load.
+		f := newFixture().repo("npm-internal", "local", "npm", "")
+		e, _, _ := startedEngine(t, f, func(o *Options) { o.RetryBudget = time.Minute })
 		sub := bobSub
 		sub.MinEpoch = 1001
 		start := time.Now()
@@ -283,8 +286,8 @@ func TestR_AUTHZ_032_MinEpoch(t *testing.T) {
 		if d.Outcome != DenyEpochUnknown || d.Status() != 412 {
 			t.Fatalf("%v", d)
 		}
-		if time.Since(start) > 150*time.Millisecond {
-			t.Errorf("took %s", time.Since(start))
+		if took := time.Since(start); took > 10*time.Second {
+			t.Errorf("took %s: the request waited for the budget of a minute", took)
 		}
 		if ee, _ := errs.As(d.Err()); ee == nil || ee.Code != errs.CodeAuthzEpochUnknown || ee.Status() != 412 {
 			t.Fatalf("err = %v", d.Err())

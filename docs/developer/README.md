@@ -259,6 +259,7 @@ quader/
 │   ├── ocistub/              # the counting OCI test upstream (TLS only): registry, token realm and blob CDN on three hosts, generated image set, switches, counters, control API, cmd/ocistub, Containerfile
 │   ├── osvstub/              # the test advisory source of the vulnerability tests (TLS only): OSV records, cmd/osvstub, Containerfile
 │   ├── oidcstub/             # the GitLab-shaped OIDC issuer double (TLS only): rotating keys, minted ID tokens, faults, counters, control API, cmd/oidcstub, Containerfile
+│   ├── cputime/              # the CPU time of the test's thread, for the unit tests that hold work to a time or a growth (Q-ARCH-702)
 │   └── e2e/                  # build tag `e2e`: M0 scenarios (e03 to e16, e99), the M1 access-core scenarios (e1_01 login,
 │                             # e1_08 rate limits, e1_11 scatter, e1_13 transfer, e1_14 exposure), m1_env_test.go; k6 load script
 │                             # clients/: the npm client matrix image (R-NPM-045), npm_clients_test.go

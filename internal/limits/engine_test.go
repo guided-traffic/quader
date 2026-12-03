@@ -445,9 +445,12 @@ func TestR_LIM_024_ParallelTransfers(t *testing.T) {
 				t.Fatal("the fifth download does not wait")
 			}
 		}
-		start := time.Now()
-		if err := r.e.Admit(ctx, begin("198.51.100.10")); codeOf(err) != CodeTooManyParallelTransfers || time.Since(start) > 500*time.Millisecond {
-			t.Fatalf("the sixth download with the share held: %v after %s, want too_many_parallel_transfers at once", err, time.Since(start))
+		// The engine's clock stands, so a download that waits for limits.parallel.wait is never refused: a refusal is one that did
+		// not wait. The context's 10 s only end such a wait, where a bound of 500 ms measured the host's load.
+		sixth, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if err := r.e.Admit(sixth, begin("198.51.100.10")); codeOf(err) != CodeTooManyParallelTransfers {
+			t.Fatalf("the sixth download with the share held: %v, want too_many_parallel_transfers at once", err)
 		}
 		if err := r.e.Admit(ctx, begin("198.51.100.11")); err != nil {
 			t.Fatalf("another caller's download beside the held share: %v", err)

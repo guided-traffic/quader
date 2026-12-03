@@ -130,7 +130,8 @@ func TestR_STOR_011_ASessionCostsNoObjectBeforeItsFirstPart(t *testing.T) {
 	}
 }
 
-// a store whose UploadPart waits for its context, to observe the deadline of a part
+// a store whose UploadPart waits for its context, to observe the deadline of a part: deadline is how far the context's deadline lay
+// ahead when the part was handed to the store; a context without one is refused at once with deadline -1, so the test does not hang
 type waitingParts struct {
 	*blobtest.Store
 	calls    atomic.Int32
@@ -139,9 +140,12 @@ type waitingParts struct {
 
 func (w *waitingParts) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
 	w.calls.Add(1)
-	if dl, ok := ctx.Deadline(); ok {
-		w.deadline.Store(int64(time.Until(dl)))
+	dl, ok := ctx.Deadline()
+	if !ok {
+		w.deadline.Store(-1)
+		return blob.Part{}, errors.New("the part upload's context has no deadline")
 	}
+	w.deadline.Store(int64(time.Until(dl)))
 	<-ctx.Done()
 	return blob.Part{}, ctx.Err()
 }
@@ -153,13 +157,17 @@ func TestR_STOR_011_APartUploadCannotOutliveItsClaim(t *testing.T) {
 	f.wrap = func(m *blobtest.Store) ObjectStore { w = &waitingParts{Store: m}; return w }
 	s := f.replica()
 	sess, _ := s.Start(context.Background(), 3, f.sc)
-	start := time.Now()
 	_, err := f.append(s, sess.ID, 0, random(3*testPart))
 	if err == nil {
 		t.Fatal("a part upload that never ends succeeded")
 	}
-	if took := time.Since(start); took >= 400*time.Millisecond {
-		t.Fatalf("the part upload ran %s, past the lease of 400ms", took)
+	// The part ends by its context's deadline, three quarters of the lease after the claim was renewed: the deadline is the subject,
+	// read where the store gets the part. The append's wall clock, held to the lease before, added what the host took from the test.
+	switch left := time.Duration(w.deadline.Load()); {
+	case left < 0:
+		t.Fatal("the part upload's context has no deadline")
+	case left > 300*time.Millisecond:
+		t.Fatalf("the part upload's context ends %s after the part was sent, want at most 300ms, before the lease of 400ms", left)
 	}
 	if w.calls.Load() != 1 {
 		t.Fatalf("%d part uploads", w.calls.Load())

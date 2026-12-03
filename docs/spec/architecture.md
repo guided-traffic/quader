@@ -12440,9 +12440,11 @@ does a fixed number of rounds instead of running for a time.
 
 **Extended on 2026-12-03, the same choice:** a test that holds work to linear growth compares the CPU time of its own thread
 (`CLOCK_THREAD_CPUTIME_ID`), not the wall clock, which on a host at a load of 40 to 60 is mostly the wait for a processor; a test that
-needs a socket's buffers full waits until the server's write is parked in the poller, not a fixed time; and a fault injected again and
+needs a socket's buffers full waits until the server's write is parked in the poller, not a fixed time; a fault injected again and
 again (a kill of every backend) follows the reads' progress, not a clock, so how many faults a read meets does not depend on how fast
-the host runs it.
+the host runs it; an answer "at once" is told from a wait by the state a wait leaves (a fetch that queued) or by a guard of 10 s against
+the bound it stands opposed to set to a minute; and a deadline the product sets is read where it is handed on (a part upload's
+context), not timed from outside.
 
 **Applied in the spec:** none (test wiring).
 

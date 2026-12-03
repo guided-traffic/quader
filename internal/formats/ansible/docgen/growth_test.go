@@ -3,6 +3,8 @@ package docgen
 import (
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/cputime"
 )
 
 // growthFactor is how much more input big gets than small. Linear work takes about eight times as long on eight times the input and
@@ -21,7 +23,7 @@ func growth(t *testing.T, what string, small, big func()) {
 		runs  = 5
 		floor = 20 * time.Millisecond
 	)
-	cpu, done := threadCPU()
+	cpu, done := cputime.Thread()
 	defer done()
 	timed := func(run func()) time.Duration {
 		start := cpu()

@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/test/cputime"
 )
 
 // ruleDef describes one exposure rule of a fixture.
@@ -519,7 +520,7 @@ func TestR_EP_013_CeilingPerformance(t *testing.T) {
 				t.Errorf("one Decide with %d rules allocates %.0f times, want at most %d", MaxExposureRules, n, maxAllocsPerCeilingDecision)
 			}
 			const n = 2000
-			cpu, release := threadCPU()
+			cpu, release := cputime.Thread()
 			defer release()
 			wall, onCPU := make([]time.Duration, 0, n), make([]time.Duration, 0, n)
 			for range n {
@@ -535,7 +536,7 @@ func TestR_EP_013_CeilingPerformance(t *testing.T) {
 			slices.Sort(wall)
 			p50, p99 := onCPU[n/2], onCPU[n*99/100]
 			t.Logf("one Decide with %d rules, %s: p50 %s, p99 %s; wall clock: p50 %s, p99 %s, max %s",
-				MaxExposureRules, cpuClock, p50, p99, wall[n/2], wall[n*99/100], wall[n-1])
+				MaxExposureRules, cputime.Clock, p50, p99, wall[n/2], wall[n*99/100], wall[n-1])
 			if raceDetector {
 				return
 			}
@@ -545,7 +546,7 @@ func TestR_EP_013_CeilingPerformance(t *testing.T) {
 			switch {
 			case p99 <= time.Millisecond:
 			case os.Getenv("QUADER_PERF_GATE") == "1":
-				t.Errorf("p99 %s (%s) is above the 1 ms target of R-AUTHZ-015", p99, cpuClock)
+				t.Errorf("p99 %s (%s) is above the 1 ms target of R-AUTHZ-015", p99, cputime.Clock)
 			default:
 				t.Logf("p99 %s is above 1 ms; enforced with QUADER_PERF_GATE=1 (Q-ARCH-250)", p99)
 			}

@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/test/cputime"
 )
 
 // The roles of project members in the decision path (R-AUTHZ-015, R-AUTHZ-026, Q-AUTHZ-207, Q-AUTHZ-208,
@@ -322,7 +323,7 @@ func TestR_AUTHZ_015_ARoleDecisionDoesNotGrowWithTheProjects(t *testing.T) {
 			continue
 		}
 		const n = 2000
-		cpu, release := threadCPU()
+		cpu, release := cputime.Thread()
 		onCPU := make([]time.Duration, 0, n)
 		for range n {
 			c0 := cpu()
@@ -332,12 +333,12 @@ func TestR_AUTHZ_015_ARoleDecisionDoesNotGrowWithTheProjects(t *testing.T) {
 		release()
 		slices.Sort(onCPU)
 		p50, p99 := onCPU[n/2], onCPU[n*99/100]
-		t.Logf("one Decide through a role, %d projects, 200 groups, %s: p50 %s, p99 %s", projects, cpuClock, p50, p99)
+		t.Logf("one Decide through a role, %d projects, 200 groups, %s: p50 %s, p99 %s", projects, cputime.Clock, p50, p99)
 		if p50 > time.Millisecond {
 			t.Errorf("median %s is above the 1 ms target of R-AUTHZ-015", p50)
 		}
 		if p99 > time.Millisecond && os.Getenv("QUADER_PERF_GATE") == "1" {
-			t.Errorf("p99 %s (%s) is above the 1 ms target of R-AUTHZ-015", p99, cpuClock)
+			t.Errorf("p99 %s (%s) is above the 1 ms target of R-AUTHZ-015", p99, cputime.Clock)
 		}
 	}
 	if allocs[10] != allocs[100] {
