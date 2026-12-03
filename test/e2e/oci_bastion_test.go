@@ -224,7 +224,8 @@ func noArtifactBytes(t testing.TB, what string, reqs []mainReq, fills map[string
 // and Podman's first read with a new registry token is the tag, whose request's marking gives the package answer on the image (Q-BAS-544),
 // and that answer serves every artifact of the image from the Bastion's cache (R-BAS-085, Q-BAS-271). What a client still sends is logged:
 // the token step, the tag's HEAD of a client that never GETs the tag (a HEAD miss keeps no entry, R-BAS-021), its first HEAD without a
-// credential while the main installation admits anonymous reads (H-1420), the referrers list (Volatile, R-BAS-053) and a version check
+// credential once per repository and answer period while the main installation admits anonymous reads (Q-BAS-560), the referrers list
+// (Volatile, R-BAS-053) and a version check
 // sent with the token. A client whose first read with a new credential is an artifact pays that read's request: firstReadsOnly judges the
 // kubelet's pull.
 func noArtifactRequest(t testing.TB, what string, reqs []mainReq) {
@@ -244,9 +245,9 @@ func noArtifactRequest(t testing.TB, what string, reqs []mainReq) {
 // (Q-BAS-544, Q-BAS-545). Every registry token is a credential of its own at the Bastion (R-BAS-052), and the main installation's log names
 // the token it was issued for, not the registry token, so the token step's 200s count the new credentials. A credential without a shape
 // answer pays one request for its first read, the conditional request of a cached path, whose marking serves its later reads. Each of the
-// kubelet's resolvers tries without a credential first, is refused and fetches a token, so the anonymous caller counts once per token too:
-// its read is forwarded and refused, and a refusal teaches it no shape. A credential's request about an artifact is therefore a conditional
-// request answered 304, the anonymous caller's a refusal, at most one of each per registry token.
+// kubelet's resolvers tries without a credential first, is refused and fetches a token: the anonymous caller's first refusal is forwarded,
+// and the check that follows it lets the Bastion refuse the later ones itself (Q-BAS-560). A credential's request about an artifact is
+// therefore a conditional request answered 304, the anonymous caller's a refusal, at most one of each per registry token.
 func firstReadsOnly(t testing.TB, what string, reqs []mainReq) {
 	t.Helper()
 	var tokens int

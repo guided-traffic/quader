@@ -53,10 +53,16 @@ type pkgSite struct {
 	// noExpiry makes the double report no expiry for a registry token: a defect at the main installation that the
 	// Bastion's own reading of the claims bounds (R-BAS-084).
 	noExpiry bool
+	// anon is what the anonymous caller reads; nil while no level admits it, so every request without a credential is the
+	// challenge and its check none with 401, as the main installation answers them (authorization.md R-AUTHZ-016). anonRefused
+	// are paths it is asked to sign in for although it reads the repository: a wiki route under a wiki level below the
+	// artifacts' (R-AUTHZ-034).
+	anon        *pkgReader
+	anonRefused map[string]bool
 }
 
 func newPkgSite() *pkgSite {
-	return &pkgSite{readers: map[string]*pkgReader{}, items: map[string]*pkgItem{}, markAs: map[string]string{}}
+	return &pkgSite{readers: map[string]*pkgReader{}, items: map[string]*pkgItem{}, markAs: map[string]string{}, anonRefused: map[string]bool{}}
 }
 
 func (s *pkgSite) add(tok string, r *pkgReader) { s.mu.Lock(); s.readers[tok] = r; s.mu.Unlock() }
@@ -81,6 +87,9 @@ func (s *pkgSite) tag(name, tag string) string {
 func (s *pkgSite) subject(tok string) (iface.Subject, *pkgReader, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if tok == "" && s.anon != nil {
+		return iface.Subject{Kind: iface.SubjectAnonymous}, s.anon, true
+	}
 	r, ok := s.readers[tok]
 	if !ok {
 		return iface.Subject{Kind: iface.SubjectInvalid}, nil, false
@@ -105,13 +114,19 @@ func (s *pkgSite) checkFn(req iface.CheckRequest) (iface.CheckAnswer, error) {
 		tok = *req.Credential
 	}
 	sub, r, ok := s.subject(tok)
+	if !ok && tok == "" {
+		sub, r, ok = iface.Subject{Kind: iface.SubjectAnonymous}, &pkgReader{read: iface.ReadNone}, true
+	}
 	if !ok {
 		return iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}, nil
 	}
 	out := iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}
 	for _, repo := range req.Repositories {
 		rr := iface.RepositoryRead{Read: r.read}
-		if r.read == iface.ReadNone {
+		switch {
+		case r.read == iface.ReadNone && tok == "":
+			rr.Status = http.StatusUnauthorized
+		case r.read == iface.ReadNone:
 			rr.Status = http.StatusNotFound
 		}
 		out.Repositories[repo] = rr
@@ -121,7 +136,18 @@ func (s *pkgSite) checkFn(req iface.CheckRequest) (iface.CheckAnswer, error) {
 
 func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 	path := f.Request.URL.Path
-	sub, r, ok := s.subject(tokenOf(f.Request.Header))
+	tok := tokenOf(f.Request.Header)
+	sub, r, ok := s.subject(tok)
+	s.mu.Lock()
+	signIn := tok == "" && (!ok || r.read == iface.ReadNone || s.anonRefused[path])
+	s.mu.Unlock()
+	if signIn {
+		// The coarse check refused the anonymous caller: the challenge, marked invalid like every 401, with the route's repository
+		// and no shape (R-BAS-013, H-442); its realm is the Bastion's, as the main installation renders it for the host it answers
+		// for (R-BAS-017).
+		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", pkgRepo, iface.Subject{Kind: iface.SubjectInvalid}),
+			http.Header{"Www-Authenticate": {registryChallengeOfTheBastion}}, ""), nil
+	}
 	if !ok {
 		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", "", sub), http.Header{"Www-Authenticate": {`Bearer realm="x"`}}, ""), nil
 	}

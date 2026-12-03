@@ -50,11 +50,13 @@ func errBusy() *errs.Error {
 }
 
 // errShapeNone is the refusal of a read-shape answer none: the status the main installation said the caller
-// would receive (R-BAS-011, R-BAS-022).
+// would receive (R-BAS-011, R-BAS-022). A 401 is the challenge, above all the anonymous caller's on a repository anonymous
+// access does not cover (Q-BAS-560).
 func (e *engine) errShapeNone(q *rq, status int) *errs.Error {
 	switch status {
 	case http.StatusUnauthorized:
-		return e.errCredentialsRequired(q)
+		return errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "A credential that may read this repository is needed.",
+			errs.WithChallenge(e.challenge(q, false)))
 	case http.StatusForbidden:
 		return errs.E(errs.Forbidden, errs.CodeForbidden, "The credential is valid but the operation is not permitted.")
 	}

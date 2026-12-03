@@ -51,7 +51,9 @@ whose disagreement with the main installation could serve bytes.
   per-address miss budget (R-BAS-035), and anonymous misses can hold only a share of the concurrency budget towards the main
   installation (R-BAS-025). Spread over many addresses, they still take that share (H-388). An anonymous token request is answered by
   the Bastion itself, and a document filtered for the anonymous caller is kept for the metadata period, so neither reaches the main
-  installation per request (R-BAS-094).
+  installation per request (R-BAS-094). A repository the anonymous caller may not read costs one forward and one check per answer period,
+  for every anonymous caller together; the Bastion answers the challenge in between
+  ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
 - **With guessed or stolen tokens.** A malformed token is refused without a request (R-AUTH-022's checksum). More than 20 failed
   authentications from one address put it into a timeout in which unverified credentials are refused without a request, while
   known credentials from that address keep working (R-BAS-036). Behind the Bastion, the main installation still applies its own
@@ -792,7 +794,8 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-441](../spec/bastion.md#h-441--absent-rests-on-the-notes-of-the-cores-lookups-not-on-the-routes): the class `absent` rests on the
   notes of the core's lookups;
 - [H-442](../spec/bastion.md#h-442--a-401-states-the-subject-as-invalid-whether-the-credential-was-rejected-or-none-was-sent): a `401`
-  states the subject as `invalid` whatever the reason;
+  states the subject as `invalid` whatever the reason (the read flow no longer rests on it: it tells the anonymous caller's `401` by the
+  request it sent, [Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on));
 - [H-445](../spec/bastion.md#h-445--a-bastion-clock-ahead-of-the-main-installations-shortens-the-feed-lookback): a Bastion
   clock ahead of the main installation's shortens the feed lookback;
 - [H-446](../spec/bastion.md#h-446--the-connection-to-the-main-installation-is-not-under-the-egress-address-policy): the
@@ -834,8 +837,9 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-464](../spec/bastion.md#h-464--a-client-that-sends-accept-encoding-gzip-was-asked-about-at-the-main-installation-on-every-artifact-read-cause-not-found): a client that sends
   `Accept-Encoding: gzip` was asked about at the main installation on every artifact read, cause not found;
 - [H-1242](../spec/bastion.md#h-1242--every-pull-with-a-registry-token-costs-the-main-installation-its-token-request-and-one-check):
-  every pull with a registry token costs the main installation its token request and one check (live for every image pulled with a registry
-  token; a load and not a confidentiality matter);
+  every pull with a registry token costs the main installation its token request and the first read of the new token, two requests for a
+  warm Docker pull since the anonymous `HEAD` is answered at the Bastion (live for every image pulled with a registry token; a load and not
+  a confidentiality matter);
 - [H-1243](../spec/bastion.md#h-1243--a-plain-index-path-of-a-debian-remote-without-by-hash-can-disagree-with-the-inrelease-a-bastion-serves):
   a plain index path of a Debian remote without by-hash can disagree with the `InRelease` a Bastion serves (live for such remotes);
 - [H-1244](../spec/bastion.md#h-1244--cold-fills-of-large-blobs-hold-budget-slots-and-spool-for-the-length-of-their-transfer):

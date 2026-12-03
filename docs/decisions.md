@@ -11210,10 +11210,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-464 questions on [spec/bastion.md](spec/bastion.md).
+465 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 464 questions</summary>
+<summary>Q-BAS: 465 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11681,6 +11681,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-553](spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once) | A rule created or deleted at a Bastion's place, and a joined group, stale the answers at once | Decided by the development agent under the owner's rule | (a) A feed kind `rule` naming the rules whose callers resolve again; an added member a `principal` entry | — |
 | [Q-BAS-554](spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject) | The check renews nothing for a blocked or limited subject | Decided by the development agent under the owner's rule | (a) The check asks stage 7's counters for the subject's block and request figures, counts nothing, and answers `throttled` | — |
 | [Q-BAS-555](spec/bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes) | A caller in several groups is charged at a Bastion the figures the main installation computes | Decided by the development agent under the owner's rule | (a) The answer names the rules that give the caller's figures, per figure the one with the most generous value (the lowest ID where several tie); the Bastion combines their figures from the handshake's table | — |
+| [Q-BAS-560](spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on) | The anonymous caller's 401 is learned by one check, and the Bastion answers the challenge from then on | Decided by the development agent under the Bastion principles and the owner's D11 | (a) The `401` of a request sent without a credential is followed by one check of the anonymous subject, whose `none` is kept | — |
 
 </details>
 

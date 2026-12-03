@@ -1300,6 +1300,9 @@ without sessions:
   request; before the first successful handshake the setting is not known and an anonymous request answers `503 unavailable`
   ([Q-BAS-99](#q-bas-99--a-replica-that-has-not-handshaken-answers-an-anonymous-request-503)); with `true` the anonymous caller's answers are kept under the key `anonymous`, shared by every anonymous caller, since
   the main installation's decision does not depend on the client address ([authorization.md](authorization.md) R-AUTHZ-029).
+  *Amended on 2026-12-03 ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)):*
+  a `401` to a request the Bastion sent without a credential is followed by one check of the anonymous subject; its `none` answers every
+  anonymous request of the repository with `401 credentials_required` and the challenge, without a request, for `bastion.answers.period`.
 - **Client address.** R-ARCH-006 with the Bastion's `server.trusted_proxies` and `server.forwarded_header`. For the limits and
   blocks of R-BAS-035 to R-BAS-037 an IPv6 address counts as its `/64`.
 
@@ -1453,7 +1456,8 @@ for the bound (owner, Q-BAS-7):
   costs, so no timing tells a cached path from a missing one. Its marking supplies the shape. A refusal carries none; one check of
   R-BAS-011 in the background, collapsed per credential and repository, then learns it, after the forward of an uncached path alike, and
   a `none` shape refuses the caller's later reads without a request. A caller whose credential the main installation called `invalid`
-  gets the `401` of R-BAS-029.
+  gets the `401` of R-BAS-029; a `401` to a request sent without a credential is the anonymous caller's refusal, and the check follows it
+  alike ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
 - **Serve from the cache without a request** when the entry is fresh and the caller is allowed:
   - fresh: `now < validatedAt + bastion.cache.artifact_revalidate_after` and no `content` or `grants` entry for its repository was received
     after `validatedAt − 15 s` ([Q-BAS-31](#q-bas-31--cached-artifacts-are-revalidated-after-a-period)); the `content` entry also ends
@@ -4846,7 +4850,8 @@ to [H-1383](#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-
 [Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background),
 and H-1382, closed the same day by [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)),
 H-1390, H-1395 (closed on 2026-12-03 by [formats/oci.md](formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it) Q-OCI-279),
-[H-1420](#h-1420--while-the-main-installation-admits-anonymous-reads-a-clients-first-head-of-a-tag-without-a-credential-is-forwarded-on-every-pull)
+H-1420 (closed on 2026-12-03 by
+[Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on))
 and the new text of H-1242 (H-1295 closed); the record is
 [ADR-254](../decisions.md#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant).
 
@@ -4856,6 +4861,9 @@ installation per warm pull, before and after package 4: Docker 29.9.3 **16 → 4
 credential, which the Bastion forwards while anonymous reads are on, H-1420, and the `HEAD` of the tag, which has no entry because Docker
 never `GET`s it); Podman 5.8.9 **13 → 2** and **14 → 2** (the token and the tag's forward, then the token and one check); crictl with
 containerd 2.3.4 **19 → 6** and **18 → 5** (two probes, two tokens and a check per token). No conditional request remains in a warm pull.
+Since then the probe is gone (interface version 8, R-BAS-095) and the anonymous `HEAD` is answered at the Bastion
+([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)): a warm
+Docker pull costs the token and the first read of the new token, 2 (unit-tested, not measured again with the clients).
 
 *The planner's derivation of 2026-11-22, kept for comparison:* derived from reading the read flow and from the measurement of 2026-11-22 on
 smaller images. The image has a single platform, a config and ten layers, its content is not `public`, and the Bastion answers the anonymous
@@ -13191,7 +13199,8 @@ Context: R-BAS-085 asked the warm assertion of `TestOCI_R_BAS_051_ThroughABastio
 token step. The first run on a kind cluster (2026-11-23) showed that the real clients send requests the package answers are not about.
 Docker 29.9.3, which resolves through its containerd image store, sends its first `HEAD` of the tag without a credential, which the Bastion
 forwards while the main installation admits anonymous reads (the set `oci` has a public repository) and whose `401` it keeps nothing of
-([H-1420](#h-1420--while-the-main-installation-admits-anonymous-reads-a-clients-first-head-of-a-tag-without-a-credential-is-forwarded-on-every-pull));
+(H-1420, closed on 2026-12-03 by
+[Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on));
 Docker and the kubelet `HEAD` the tag and never `GET` it, so the tag has no entry until another client fetches it (a `HEAD` miss keeps
 answers only, R-BAS-021) and its `HEAD` is forwarded once per pull; Docker asks the referrers list of an index with attestations
 (`Volatile`, never kept, R-BAS-053); Podman sends its version check with the token. A warm Docker pull of the set's image cost three such
@@ -17614,6 +17623,43 @@ of the hour where the main installation computes 5.
 **Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-020, R-BAS-096, the wire of version 21, [usage-and-limits.md](usage-and-limits.md)
 Q-LIM-302, [security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place).
 
+### Q-BAS-560 · The anonymous caller's 401 is learned by one check, and the Bastion answers the challenge from then on
+
+Status: **Decided by the development agent under the Bastion principles and the owner's D11** (internal processes must not fail: a rollout
+behind one NAT must not reach the miss limit through Quader's own overhead). It closes H-1420 and narrows H-442 and H-1242.
+
+Context: every `401` is marked `invalid` (H-442), so the Bastion kept nothing of the main installation's challenge to an anonymous caller
+and, while the main installation admits anonymous reads, forwarded Docker's first `HEAD` of a tag without a credential on every pull
+(H-1420). The plan also named keeping the token probe's `204 read-with-body` like a `403` or `404`; that probe is gone since interface
+version 8 (R-BAS-095), and the token request it preceded is forwarded once and kept nowhere, since each answer is a new token.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The `401` of a request sent without a credential is followed by one check of the anonymous subject, whose `none` is kept (chosen) | `learnShape` admits that `401`; the check answers `none` with `401` for a repository the anonymous caller may not read | The answer is the repository's, as the decision point computes it; an anonymous `401` of one route refuses nothing else | The first anonymous refusal of a repository costs one check more, once per repository and period for every anonymous caller together |
+| (b) The `401` itself kept as the anonymous shape `none` on the repository | `recordAnswers` | No check | A `401` is one route's answer: a NuGet README or Ansible documentation route of a repository whose wiki is private and whose artifacts are public (R-AUTHZ-034) would refuse every anonymous read of the artifacts for the period |
+| (c) The main installation marks the anonymous refusal with a shape | | No check | A refusal's marking carries no shape (R-BAS-013); the wire changes |
+
+**Choice:** (a). What a request without a credential costs the main installation, on a repository the anonymous caller may not read:
+
+| Request | Until 2026-12-03 | Now |
+|---|---|---|
+| The first | one forward | one forward, then one check in the background |
+| Every later one within `bastion.answers.period`, any path, `HEAD` or `GET`, the Bastion's anonymous registry token alike | one forward each | none: the Bastion's `401 credentials_required` with the challenge of the path family |
+| A warm Docker pull of a private image with a registry token | 3: the token, the anonymous `HEAD`, the first read of the new token | 2 |
+
+The kept `none` ends at once on a `grants` entry, which a lowered level and every narrowing send (rule 3 of R-BAS-020), and at the end of
+`bastion.answers.period` (5 minutes by default): a raised level sends no `grants` entry and reaches the Bastion within the period, as every
+widening does. With `anonymousReads` off the Bastion answers the challenge before any answer is read (R-BAS-019). The anonymous caller
+learns nothing the main installation's `401` did not tell it. No setting, and no change of the interface.
+
+Tests (unit, `internal/bastion/engine`, milliseconds each, payloads of bytes):
+`TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken` (3 requests before, 2 now),
+`TestR_BAS_022_TheAnonymousChallengeIsTheBastionsAfterTheFirst` and
+`TestR_BAS_022_AnAnonymousRefusalOfOnePathRefusesNoOtherOfARepositoryItReads`, which fails against option (b). **Applied in the spec:**
+R-BAS-019, R-BAS-022, H-442, H-1242; H-1420 closed; code: `learnShape` and `anonymousRefusal` in
+[background.go](../../internal/bastion/engine/background.go), `errShapeNone` in [respond.go](../../internal/bastion/engine/respond.go),
+whose `401` now says "A credential that may read this repository is needed." instead of "anonymous access is off".
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -17858,7 +17904,10 @@ the credential either way. A Bastion that counted `invalid` subjects as failed a
 callers; the failed-authentication timeout of R-BAS-036 counts credentials the main installation rejected, which the Bastion
 knows from the request it sent (a credential present) and not from this header. What makes it real: a change of the Bastion that
 reads the header for that count. Narrowed on 2026-11-22: a `401` whose challenge says `insufficient_scope`, the refusal of a registry
-token whose grant lacks the route's action, carries the subject the authentication stage accepted (R-BAS-052).
+token whose grant lacks the route's action, carries the subject the authentication stage accepted (R-BAS-052). Narrowed on 2026-12-03
+([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)): the read
+flow tells the anonymous caller's `401` by the request it sent, which carried no credential, and learns the anonymous shape by a check, so
+nothing of it rests on this header any more.
 
 ### H-445 · A Bastion clock ahead of the main installation's shortens the feed lookback
 
@@ -18137,23 +18186,27 @@ Stage: R-BAS-052, R-BAS-022 and R-BAS-085, a cached image read with a registry t
 and the miss limit of the caller's address (R-BAS-035), not a confidentiality property.
 
 Live for every image pulled through a Bastion with a registry token, which is almost every pull. A client takes a new registry token for
-each pull, and a new token is a stranger to the Bastion. *As built on 2026-11-23* (R-BAS-084, R-BAS-085,
-[Q-BAS-167](#q-bas-167--a-registry-token-is-checked-by-the-main-installation-and-its-read-shape-is-at-most-partial) option (b)): the token
-is `full` on the images of its grant, so its first read of the pull costs one request, a check or the forward whose marking gives the
-package answer, and the rest of the pull is served from the cache; until then it cost one conditional request per manifest and blob. Each
-request is a miss of the address. Measured with an image of ten layers
-([developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion)): a warm pull costs Docker 29.9.3 4 requests (the probe
-and the token, its anonymous `HEAD` of the tag while the main installation admits anonymous reads,
-[H-1420](#h-1420--while-the-main-installation-admits-anonymous-reads-a-clients-first-head-of-a-tag-without-a-credential-is-forwarded-on-every-pull),
-and the forwarded `HEAD` of the tag, which has no entry because Docker never `GET`s it), Podman 5.8.9 2 (the token and a check, or the tag's
-forward), containerd 2.3.4 through crictl 5 to 6 (two probes, two tokens, a check per token), instead of 13 to 19 before. The miss limit of
-one address (4,000 a minute with a credential since R-BAS-092, 300 before) is then reached at about 1,000 Docker pulls, 2,000 Podman pulls or 650 to 800 containerd pulls a minute (at 300: 75, 150 and 50 to 60, instead of 16 to
-23). What makes it real: many nodes behind one address pulling at once (a rollout through a NAT), which reaches the miss limit
-(`429 TOOMANYREQUESTS`, which clients retry), or a main installation for which these requests matter. What would close more, outside the
-design of R-BAS-080 to R-BAS-088: keeping a `204 read-with-body` probe answer of `POST /v2/_token` as the `403` and `404` probe answers
-are kept (one request less per Docker pull, two per containerd pull), closing H-1420 (one less per Docker pull while anonymous reads are on),
-and answers carried in the token service's answer ([Q-BAS-245](#q-bas-245--when-the-bastion-asks) option (d)); meanwhile
-`bastion.blocking.exempt_cidrs` or a higher miss limit for such an address.
+each pull. The token request is forwarded once with its form: the main installation issues the token, new each time, so nothing of it can
+be kept, and a revoked Quader token is refused there at once. The new token is a stranger to the Bastion, so its first read costs one
+request, the conditional request or the forward whose marking gives the package answer (R-BAS-084, R-BAS-085,
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background));
+the rest of the pull is served from the cache. Each request is a miss of the address.
+
+| Warm pull, image of ten layers | Measured on 2026-11-23 ([developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion)) | Since 2026-12-03, derived |
+|---|---|---|
+| Docker 29.9.3 | 4: the probe, the token, the anonymous `HEAD` of the tag, the first read | 2: the token and the first read; the probe went with interface version 8 (R-BAS-095), the anonymous `HEAD` is answered at the Bastion ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)) |
+| Podman 5.8.9 | 2: the token and the first read | 2 |
+| containerd 2.3.4 through crictl | 5 to 6: two probes, two tokens, a check per token | 3 to 4 |
+
+The Docker figure is held by `TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken`; the clients were not measured
+again. At the miss limit of one address (4,000 a minute with a credential, R-BAS-092) that is about 2,000 Docker or Podman pulls and 1,000
+to 1,300 containerd pulls a minute; Docker's anonymous `HEAD` no longer spends the anonymous miss limit (1,000 a minute), which bound a
+Docker rollout first. The request limit counts hits as well (R-BAS-035: 200 a second with a credential, 50 without), so for an image of
+ten layers it binds before the misses: about 850 Docker pulls a minute by its fourteen requests with a credential. What makes it real:
+many nodes behind one address pulling at once (a rollout through a NAT), which reaches a limit (`429 TOOMANYREQUESTS`, which clients
+retry), or a main installation for which these requests matter. What would close more, outside the design of R-BAS-080 to R-BAS-088:
+answers carried in the token service's answer ([Q-BAS-245](#q-bas-245--when-the-bastion-asks) option (d)); meanwhile
+`bastion.blocking.exempt_cidrs` or higher limits for such an address.
 
 ### H-1243 · A plain index path of a Debian remote without by-hash can disagree with the InRelease a Bastion serves
 
@@ -18330,24 +18383,6 @@ and its deferred routes). They were read on 2026-11-22 for a decision after a wr
 handler that renders a document from another package's data, or decides after its status line, without a local twin that a case reaches.
 What would close it: check 21 over the `Remote` and `Merge` fixtures, as check 13 serves them, once the kit's hosts of those classes can
 serve a document whole.
-
-### H-1420 · While the main installation admits anonymous reads, a client's first HEAD of a tag without a credential is forwarded on every pull
-
-Stage: R-BAS-019, R-BAS-021 and R-BAS-051, the anonymous caller below `/v2/`; it rests on
-[H-442](#h-442--a-401-states-the-subject-as-invalid-whether-the-credential-was-rejected-or-none-was-sent). Subject: the request load on the
-main installation and the miss limit of the client's address, not a confidentiality property.
-
-**Found by the measurement of 2026-11-23** ([developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion)), live wherever
-the main installation admits anonymous reads (any repository whose artifacts are `public`, so the handshake says `anonymousReads`) and a
-client that resolves like containerd pulls a private image through a Bastion: Docker 29.9.3 with its containerd image store sends the
-`HEAD` of the tag without a credential first and asks the token service after the challenge. The Bastion admits the anonymous caller,
-has no answer for it on the repository and no entry for the tag (Docker never `GET`s it), and forwards the `HEAD`; the main installation's
-`401` marks the subject `invalid`, as every `401` does, so the Bastion keeps no answer for the anonymous caller and forwards the next pull's
-`HEAD` again: one request and one miss of the address per pull, beside the token step. Without anonymous reads the Bastion answers the
-challenge itself. What makes it real: many pulls behind one address against an installation with any public repository. What would close
-it: a `401` to a request without a credential marked with the anonymous subject and the shape `none` on the repository, which the Bastion
-keeps for `answers.period` and answers the challenge from (H-442's own closing); or a check for the anonymous caller instead of the
-forward, which keeps the same answer.
 
 ### H-1480 · The Bastions screen shows what the main installation can sign, not what a Bastion can read
 

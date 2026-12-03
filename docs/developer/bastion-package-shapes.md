@@ -141,7 +141,8 @@ probe, and whether the third forward of the measured warm pull of 2026-11-22 was
 *Ran on 2026-11-23* on a kind cluster of its own, an image of ten layers: Docker 29.9.3 16 → 4, Podman 5.8.9 13 → 2, crictl with containerd
 2.3.4 19 → 6. Docker takes its token by `POST` with the probe on every pull; the third forward was Docker's `HEAD` of the tag without a
 credential, which the Bastion passes on while anonymous reads are on
-([H-1420](../spec/bastion.md#h-1420--while-the-main-installation-admits-anonymous-reads-a-clients-first-head-of-a-tag-without-a-credential-is-forwarded-on-every-pull)).
+(H-1420, closed on 2026-12-03 by
+[Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
 
 ## Not verified
 
