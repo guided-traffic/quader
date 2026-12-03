@@ -296,9 +296,9 @@ func (f *Format) digestSteps(ctx context.Context, rq *formats.Request, name, dig
 }
 
 // serveCached serves what the cache of a remote member holds at the path of the digest, without a request to the upstream. The caller's
-// read of the item is decided on both spellings of the name (Q-OCI-129). An item that is not cached is a miss.
+// read of the item is decided on the canonical spelling of the name (Q-OCI-279). An item that is not cached is a miss.
 func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.ResponseWriter, client, digest string, l lookup) error {
-	allowed, err := bothAllow(ctx, mrq, client, []string{digest}, l.pathOf)
+	allowed, err := readable(ctx, mrq, client, []string{digest}, l.pathOf)
 	if err != nil {
 		return err
 	}
@@ -376,7 +376,7 @@ func (f *Format) localMemberTags(ctx context.Context, st Store, mrq *formats.Req
 // what its upstream answers for the metadata period), without the upstream's further pages: a list the upstream cut is continued only
 // when a client addresses the remote itself (H-701). A member that cannot be asked or has no such image holds nothing.
 func (f *Format) remoteMemberTags(ctx context.Context, mrq *formats.Request, client string) (memberTags, error) {
-	gate, err := bothAllow(ctx, mrq, client, []string{""}, func(n, _ string) string { return TaglistPath(n) })
+	gate, err := readable(ctx, mrq, client, []string{""}, func(n, _ string) string { return TaglistPath(n) })
 	if err != nil {
 		return memberTags{}, err
 	}

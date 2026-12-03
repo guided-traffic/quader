@@ -84,6 +84,9 @@ type Repository struct {
 	adm *Admission
 	// remote is the parsed remote section of a remote repository (Remote).
 	remote *RemoteSettings
+	// spell is the format's Spellings bound to the upstream of a remote repository, nil for one whose names have one spelling
+	// (Spellings).
+	spell func(name string) (canonical, other string)
 
 	// PriorityMember is the priorityMember setting (R-REPO-022).
 	PriorityMember bool
@@ -167,6 +170,16 @@ func (r Repository) Admits(path string, folder bool) bool {
 		return r.adm.AdmitsFolder(path)
 	}
 	return r.adm.Admits(path)
+}
+
+// Spellings returns the canonical spelling of a package name in the repository and its other spelling, "" when it has one: on an
+// OCI remote of Docker Hub without a namespace prefix `nginx` and `library/nginx` are one image, `library/nginx` (formats/oci.md
+// Q-OCI-279). Every other repository returns the name and "".
+func (r Repository) Spellings(name string) (canonical, other string) {
+	if r.spell == nil || name == "" {
+		return name, ""
+	}
+	return r.spell(name)
 }
 
 // Restricts reports whether the repository has include or exclude patterns, that is,

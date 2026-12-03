@@ -24,7 +24,7 @@ func (e *Enforcer) decidePinned(r *http.Request, g *httpserver.RegistryGrant, rt
 	read := r.Method == http.MethodGet || r.Method == http.MethodHead
 	plain := rt.Kind == RouteRepository && !t.CacheView && !t.Bound && !t.Repo.IsZero() && t.Image != ""
 	reaches := (p.Manifest != "" && t.Route == p.Manifest && t.Reference == g.Digest) || (p.Blob != "" && t.Route == p.Blob)
-	if read && plain && reaches && g.Allows(t.Repo, t.Image, "pull") {
+	if read && plain && reaches && g.Allows(t.Repo, e.image(r, t), "pull") {
 		return nil
 	}
 	return e.insufficient(r, "")

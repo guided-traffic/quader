@@ -75,7 +75,7 @@ SELECT r.id::text AS id, r.endpoint, r.name, r.description, r.repo_id, (pp.key |
 -- name: EndpointsRepositoryByName :many
 -- The repository a rule names by its project key and key, resolved in the transaction
 -- of the write: an active repository only, so a key that is being deleted is unknown.
-SELECT r.id, p.key AS project_key, r.key, r.format, r.class
+SELECT r.id, p.key AS project_key, r.key, r.format, r.class, r.config
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text AND r.lifecycle = 'active';

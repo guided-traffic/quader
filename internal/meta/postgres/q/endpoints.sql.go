@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 )
 
 const endpointsCountServingReplicas = `-- name: EndpointsCountServingReplicas :one
@@ -494,7 +495,7 @@ func (q *Queries) EndpointsLockRuleCount(ctx context.Context, endpoint string) (
 }
 
 const endpointsRepositoryByName = `-- name: EndpointsRepositoryByName :many
-SELECT r.id, p.key AS project_key, r.key, r.format, r.class
+SELECT r.id, p.key AS project_key, r.key, r.format, r.class, r.config
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = $1::text AND r.key = $2::text AND r.lifecycle = 'active'
@@ -511,6 +512,7 @@ type EndpointsRepositoryByNameRow struct {
 	Key        string
 	Format     string
 	Class      string
+	Config     json.RawMessage
 }
 
 // The repository a rule names by its project key and key, resolved in the transaction
@@ -530,6 +532,7 @@ func (q *Queries) EndpointsRepositoryByName(ctx context.Context, arg EndpointsRe
 			&i.Key,
 			&i.Format,
 			&i.Class,
+			&i.Config,
 		); err != nil {
 			return nil, err
 		}

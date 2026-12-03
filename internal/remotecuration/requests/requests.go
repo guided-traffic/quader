@@ -155,7 +155,7 @@ type Target struct {
 func (t Target) id() int64 { return t.Repo.NumericID() }
 
 func (t Target) rulesTarget() store.Target {
-	return store.Target{ID: t.Repo.NumericID(), Name: t.Repo.Name, Format: t.Repo.Format, Mode: t.Repo.Delivery().Mode()}
+	return store.Target{ID: t.Repo.NumericID(), Name: t.Repo.Name, Format: t.Repo.Format, Mode: t.Repo.Delivery().Mode(), Spelling: t.Repo.Spellings}
 }
 
 func (t Target) examineOnRequest() bool {
@@ -232,6 +232,8 @@ func (s *Service) Check(ctx context.Context, t Target, c Caller, in AskInput) (S
 	if err != nil {
 		return Subject{}, err
 	}
+	// An ask names the package by its canonical spelling, as its rule will (Q-OCI-279).
+	name, _ = t.Repo.Spellings(name)
 	if t.Repo.Delivery().Decide(name, version).Delivered {
 		return Subject{}, errs.E(errs.Conflict, errs.CodeAlreadyDelivered,
 			strings.TrimSpace(name+" "+version)+" is delivered by "+t.Repo.Name.String()+"; there is nothing to ask for.")

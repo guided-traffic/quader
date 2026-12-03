@@ -296,7 +296,7 @@ func (e *Engine) scopeAdmits(sc *scope.Scope, a Action, r *repoInfo, repoLevel b
 		if err != nil {
 			continue
 		}
-		if (resourceSet{packages: pkgs, paths: paths}).matches(repoLevel, pkg, path) {
+		if (resourceSet{packages: pkgs, paths: paths}).matchesIn(r, repoLevel, pkg, path) {
 			return true
 		}
 	}
@@ -319,7 +319,7 @@ func (st *evalState) grantedBy(a Action, r *repoInfo, repoLevel bool, pkg, path 
 	}
 	for _, p := range st.pset {
 		for _, g := range st.idx.grantsFor(r.ID, p) {
-			if g.actions.Has(a) && g.res.matches(repoLevel, pkg, path) {
+			if g.actions.Has(a) && g.res.matchesIn(r, repoLevel, pkg, path) {
 				out = append(out, g.policy)
 			}
 		}

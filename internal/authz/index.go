@@ -112,6 +112,43 @@ type repoInfo struct {
 	// bastions are the principal IDs of the Bastion registrations the repository is distributed through (R-AUTHZ-043), sorted;
 	// nil for a repository distributed through none.
 	bastions []string
+	// spell is the format's spellings of a name bound to the upstream of a remote repository (catalog.Entry.Spellings), nil for one
+	// whose names have one spelling (otherSpelling).
+	spell func(name string) (canonical, other string)
+}
+
+// spellingOf binds the format's spellings of a name (catalog.Entry.Spellings) to the upstream of a remote repository; nil for a repository
+// of another class and a format whose names have one spelling.
+func spellingOf(reg *catalog.Registry, format string, class repository.Class, upstreamURL string) func(string) (string, string) {
+	e, known := catalog.Or(reg).Lookup(format)
+	if !known || e.Spellings == nil || class != repository.Remote {
+		return nil
+	}
+	spell := e.Spellings
+	return func(name string) (string, string) { return spell(upstreamURL, name) }
+}
+
+// otherSpelling returns the other spelling of a coordinate's package in the repository and the path in it, "" and "" when the package
+// has one: on an OCI remote of Docker Hub without a namespace prefix `nginx` and `library/nginx` are one image (formats/oci.md
+// Q-OCI-279), and a pattern of a grant, a token scope or an exposure rule written for either spelling matches it. A path inside the
+// package carries the package's name as its first segments; any other path has no other spelling.
+func (r *repoInfo) otherSpelling(pkg, path string) (altPkg, altPath string) {
+	if r == nil || r.spell == nil || pkg == "" {
+		return "", ""
+	}
+	canonical, other := r.spell(pkg)
+	switch {
+	case other == "":
+		return "", ""
+	case pkg == canonical:
+		altPkg = other
+	default:
+		altPkg = canonical
+	}
+	if rest, ok := strings.CutPrefix(path, pkg+"/"); ok {
+		altPath = altPkg + "/" + rest
+	}
+	return altPkg, altPath
 }
 
 // projectInfo is a project as the index knows it: its members by principal ID, users and
@@ -235,6 +272,8 @@ func parseRepoConfig(raw []byte) (c struct {
 	Disabled bool `json:"disabled"`
 	Remote   struct {
 		CacheFillAction string `json:"cacheFillAction"`
+		// URL is the upstream, which a format with two spellings of a name reads (repoInfo.spell).
+		URL string `json:"url"`
 	} `json:"remote"`
 	Local struct {
 		PackageOwnership string `json:"packageOwnership"`
@@ -418,6 +457,7 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 			cacheFill: cfg.Remote.CacheFillAction, ownership: cfg.Local.PackageOwnership, disabled: cfg.Disabled,
 			certificateReaders: r.ClientsEnabled && project == wellknown.ProjectKey && clients[r.Key],
 		}
+		info.spell = spellingOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
 		if artifacts == LevelPublic {
 			b.x.publicContent = true
 		}

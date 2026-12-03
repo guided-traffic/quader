@@ -40,6 +40,7 @@ formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
 formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemsRestorer ItemsRestorer
+formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field ScreenPublisher ScreenPublisher
@@ -316,6 +317,7 @@ formats.NameQuery: field Remote RepoRef
 formats.NameQuery: field Via RepoRef
 formats.NameQuery: field ViaSettings json.RawMessage
 formats.NameServer: method ServesName(context.Context, Host, NameQuery) (bool, bool, error)
+formats.NameSpeller: method NameSpellings(string, string) (string, string)
 formats.NewVersion: field Attributes json.RawMessage
 formats.NewVersion: field CreatedBy string
 formats.NewVersion: field DisplayVersion string
@@ -910,6 +912,7 @@ catalog.Entry: field ImageEcosystem string
 catalog.Entry: field InPackage func(string) (string, bool)
 catalog.Entry: field Mirror bool
 catalog.Entry: field Names Names
+catalog.Entry: field Spellings func(string, string) (string, string)
 catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method HasSettings() bool

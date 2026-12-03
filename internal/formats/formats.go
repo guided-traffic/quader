@@ -296,6 +296,15 @@ type SourceSpeller interface {
 	SourceSpellings(upstreamURL string, p Path) []Path
 }
 
+// NameSpeller is the optional hook of a format whose package names have two spellings in a remote repository of some upstream (OCI on
+// Docker Hub without a namespace prefix: `nginx` and `library/nginx` are one image, Q-OCI-279). NameSpellings returns the canonical spelling
+// of a name and its other one, "" when it has none. Register derives the catalog's Spellings from it, which the repository model, the
+// decision point and the registry's token service read: the package is decided and stored under its canonical spelling, and a pattern or a
+// claim written for either spelling applies to it. [CapabilitiesOf] finds it.
+type NameSpeller interface {
+	NameSpellings(upstreamURL, name string) (canonical, other string)
+}
+
 // RemovalLocker is the optional hook of a format whose writers take a lock of their own first (a package row): LockRemoval runs in the
 // transaction of a removal, before the item store deletes the rows of the files at paths, with the writer of the transaction, so that the
 // removal waits in the order a commit does (OCI: a manifest push takes the package row and then holds the rows of the layers it names).
@@ -327,6 +336,9 @@ type Capabilities struct {
 	ServeFacts ServeFactsKeyer
 	// SourceSpeller names the other spellings of an item that a link's source is decided on (Q-OCI-129); nil for a format whose items have one.
 	SourceSpeller SourceSpeller
+	// NameSpeller names the canonical and the other spelling of a package name in a remote repository (Q-OCI-279); nil for a format
+	// whose names have one.
+	NameSpeller NameSpeller
 	// ViewSizer reports the size of a version that is not the sum of its files (ADR-177); nil for a format whose versions are.
 	ViewSizer ViewSizer
 	// ViewEmbedder reads a file a version's package embeds for the screens (formats/nuget.md R-NUGET-038: an icon, a licence file); nil
@@ -369,6 +381,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if s, ok := f.(SourceSpeller); ok {
 		c.SourceSpeller = s
+	}
+	if s, ok := f.(NameSpeller); ok {
+		c.NameSpeller = s
 	}
 	if k, ok := f.(ServeFactsKeyer); ok {
 		c.ServeFacts = k
@@ -480,6 +495,9 @@ func CatalogEntry(f Format) catalog.Entry {
 	}
 	if i := caps.ImageScanned; i != nil {
 		e.ImageEcosystem = i.ImageEcosystem()
+	}
+	if sp := caps.NameSpeller; sp != nil {
+		e.Spellings = sp.NameSpellings
 	}
 	e.Mirror = caps.Remote.Mirror != nil
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })

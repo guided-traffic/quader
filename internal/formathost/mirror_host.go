@@ -282,9 +282,11 @@ func mirrorScope(repo repository.Repository) (func(string) bool, error) {
 		}
 		ps = append(ps, p)
 	}
+	// A name with two spellings (an official image of Docker Hub, formats/oci.md Q-OCI-279) is in scope when a pattern matches either.
 	return func(name string) bool {
+		canonical, other := repo.Spellings(name)
 		for _, p := range ps {
-			if p.Match(name) {
+			if p.Match(canonical) || other != "" && p.Match(other) {
 				return true
 			}
 		}

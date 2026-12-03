@@ -53,7 +53,7 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 	}
 	enforcer, err := registry.NewEnforcer(registry.EnforcerOptions{
 		Matcher: disp, WriteError: f.WriteError, ValidName: ociformat.ValidName,
-		Log: a.log.With("component", "registry"), MountRoute: ociUploadStart, MountSource: ociformat.MountSource,
+		Log: a.log.With("component", "registry"), MountRoute: ociUploadStart, MountSource: ociformat.MountSource, Repos: repos,
 		// The two routes a scan token reaches (R-OCI-037, Q-OCI-227).
 		Pinned: registry.PinnedRoutes{Manifest: ociManifestByDigest, Blob: ociBlobGet},
 	})

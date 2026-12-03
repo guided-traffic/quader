@@ -2489,7 +2489,7 @@ answer, Q-BAS-245 (d)); path-pattern grants that take the gain away from real in
 **Spec:** [bastion.md](spec/bastion.md) R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260, Q-BAS-261, Q-BAS-167, and the edits of R-BAS-011, R-BAS-012,
 R-BAS-013, R-BAS-020, R-BAS-022, R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, Q-BAS-18,
 Q-BAS-198, Q-BAS-200, Q-BAS-202; the gaps H-1242, H-1380 to H-1384 and H-1390; from the build Q-BAS-265, Q-BAS-270, Q-BAS-271, the gaps
-H-1395 and H-1420, H-1295 closed; [developer/bastion-package-shapes.md](developer/bastion-package-shapes.md).
+H-1395 (closed on 2026-12-03 by [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)) and H-1420, H-1295 closed; [developer/bastion-package-shapes.md](developer/bastion-package-shapes.md).
 
 ### ADR-255 · The storage keys of a retired connection can be destroyed, so that what stays at a provider becomes unreadable
 
@@ -3571,6 +3571,43 @@ whose clients need no listing could not take it).
 
 **Spec:** [spec/formats/generic.md](spec/formats/generic.md) R-GENERIC-018, Q-GENERIC-15 to Q-GENERIC-17;
 [spec/authorization.md](spec/authorization.md) R-AUTHZ-035; [security/visibility.md](security/visibility.md).
+
+### ADR-327 · A package name may have two spellings in a remote, and every rule matches both
+
+**Status:** Decided by the development agent on 2026-12-03 under the owner's rule of 2026-12-02 (no wrong answers), decision queue #85
+and #96. It adds to the frozen format contract and keeps `ContractVersion`: the optional interface `formats.NameSpeller`, the field
+`formats.Capabilities.NameSpeller` and `catalog.Entry.Spellings`.
+
+**Context.** On a Docker Hub remote without a namespace prefix `nginx` and `library/nginx` are one image, stored as `library/nginx`.
+Every read was decided on both spellings and allowed only when both held, so a grant or a token scope of one spelling was refused, a
+delivery rule or a mirror scope of the short spelling never met the stored name, and every answer named two packages, which cost a
+Bastion its package answers for every official image (H-752, H-1395).
+
+**Decision.**
+
+- A format names the canonical spelling of a name in a remote of an upstream and its other spelling (`NameSpeller.NameSpellings`);
+  `formats.Register` derives `catalog.Entry.Spellings` from it, since the repository model and the decision point may not import the
+  format contract. OCI implements it; no other format has two spellings.
+- The format decides a read once, on the canonical name. The decision point matches each pattern of a grant, a token scope, a CI
+  grant and an exposure rule on both spellings of the coordinate's package and of its path: an include of either admits, an exclude of
+  either refuses. The repository model refuses a name a global claim of either spelling covers, compiles package and version rules
+  under the canonical spelling and matches a section on both; the rules' store and the asks write the canonical spelling; the mirror's
+  scope matches both. The registry's token service names the canonical spelling in a grant entry and the enforcement point compares a
+  request on it; the challenge keeps the name the client typed, so it says nothing about the repository.
+
+**Consequences.** One package per answer, so a Bastion's package answer covers an official image whichever spelling is typed, for a
+registry token too. A rule row written in the short spelling before is read under the canonical one; nothing is rewritten. Through a
+virtual repository the two spellings are still two names at the virtual repository ([H-2544](security/bastion.md#h-2544--through-a-virtual-repository-an-official-image-of-docker-hub-typed-short-names-two-packages)).
+
+**Alternatives considered.** Adding the other spelling to every include while still deciding twice (two packages stay); rewriting every
+rule's pattern into the canonical spelling when it is written (a pattern such as `busy*` has none); canonicalizing the image in the
+dispatcher's match (the challenge would then tell a caller without a grant that a repository is a Docker Hub remote).
+
+**Revisit condition:** a second format whose names have two spellings, or a virtual repository's response that must name one package for
+an official image.
+
+**Spec:** [formats/oci.md](spec/formats/oci.md) Q-OCI-279, R-OCI-025; [architecture.md](spec/architecture.md) R-ARCH-008;
+[bastion.md](spec/bastion.md) R-BAS-081; [remote-curation.md](spec/remote-curation.md) R-CUR-006.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -12792,10 +12829,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-130 questions on [spec/formats/oci.md](spec/formats/oci.md).
+131 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 130 questions</summary>
+<summary>Q-OCI: 131 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12929,6 +12966,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-276](spec/formats/oci.md#q-oci-276--a-charts-version-page-opens-on-its-readme-an-images-keeps-its-page) | A chart's version page opens on its README; an image's keeps its page | Decided by the development agent on 2026-11-25 | (a) The version page of a chart opens on its tab README where it has one, the page of an image as before, the lists unchanged | — |
 | [Q-OCI-277](spec/formats/oci.md#q-oci-277--a-bastions-set-up-of-a-public-image-repository-has-no-login) | A Bastion's set-up of a public image repository has no login | Decided by the development agent on 2026-11-27 (plan W-40, D13) | (a) The configure templates render nothing for `.Bastion` without `.RequiresAuth`, and the API drops an empty snippet | — |
 | [Q-OCI-278](spec/formats/oci.md#q-oci-278--the-blobs-of-a-withheld-image-are-withheld-with-it) | The blobs of a withheld image are withheld with it | Decided by the owner on 2026-12-02 | (a) For a name that carries a mark, a blob is served only while a manifest of the name that is not withheld names it; each replica keeps the names with a mark in memory, refreshed through the change log | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
+| [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it) | An official image of Docker Hub is one package, and a rule of either spelling applies to it | Decided by the development agent under the owner's rule of 2026-12-02 | (a) One package, `library/<n>`: the format decides a read once, on it; every rule is matched on both spellings (an include of either admits, an exclude of either refuses); a delivery rule and an ask are written under the canonical spelling; a registry token's grant names it | [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant), [ADR-327](#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both) |
 
 </details>
 

@@ -216,6 +216,15 @@ func buildExposure(rows []q.EndpointsExposureBuildRow, byID map[int64]*repoInfo,
 // exposureItem is what one check of a rule looks at.
 type exposureItem struct {
 	pkg, path, version, tag string
+	// altPkg and altPath are the other spelling of the package and of the path in it, "" for a package with one (repoInfo.otherSpelling,
+	// formats/oci.md Q-OCI-279): a rule written for either spelling decides the item.
+	altPkg, altPath string
+}
+
+// spelled is the item with the other spelling of its package in the repository r.
+func (it exposureItem) spelled(r *repoInfo) exposureItem {
+	it.altPkg, it.altPath = r.otherSpelling(it.pkg, it.path)
+	return it
 }
 
 // stage numbers how far an item got through a rule; a higher stage is a better
@@ -263,13 +272,13 @@ func (r *compiledRule) evaluate(it exposureItem, v catalog.Versioning) int {
 	if it.pkg == "" && r.packages.names != nil {
 		return stagePackage
 	}
-	if !r.packages.match(it.pkg, it.pkg != "") {
+	if it.altPkg != "" && !r.packages.matchEither(it.pkg, it.altPkg) || it.altPkg == "" && !r.packages.match(it.pkg, it.pkg != "") {
 		return stagePackage
 	}
 	// A package without a path fails a path set with any pattern (Q-AUTHZ-250): the view
 	// and check-exposure ask about a package on its document's path (Q-AUTHZ-251), so an
 	// item that still has none is one nothing shows to lie outside the excluded paths.
-	if !r.paths.matchPath(it.path) {
+	if it.altPath != "" && !r.paths.matchEither(it.path, it.altPath) || it.altPath == "" && !r.paths.matchPath(it.path) {
 		return stagePath
 	}
 	if it.version != "" {
@@ -426,7 +435,7 @@ func (e *ExposureCeiling) Admits(x *Index, endpoint string, c Coordinate, a Acti
 	if ee == nil {
 		return CeilingHidesRead
 	}
-	if admitsItem(ee.byRepo[r.ID], exposureItem{pkg: c.Package, path: c.Path, version: c.Version}, f.Versioning) {
+	if admitsItem(ee.byRepo[r.ID], exposureItem{pkg: c.Package, path: c.Path, version: c.Version}.spelled(r), f.Versioning) {
 		return CeilingAdmits
 	}
 	return CeilingHidesRead
@@ -460,6 +469,13 @@ type ExposureView struct {
 	// package, its versions and its tags on it, as the ceiling decides the protocol's document
 	// and a listing row (Q-AUTHZ-251). Nil: no path, which a rule with path patterns refuses.
 	doc func(name string) string
+	// repo is the addressed repository, whose spellings of a name the view decides on; nil for none.
+	repo *repoInfo
+}
+
+// item is the item of a package of the view, on its document's path and with its other spelling.
+func (v *ExposureView) item(name string) exposureItem {
+	return exposureItem{pkg: name, path: v.docPath(name)}.spelled(v.repo)
 }
 
 // docPath is the path the view decides a package on.
@@ -494,7 +510,7 @@ func (e *ExposureCeiling) View(x *Index, endpoint string, repoKey qname.Repo) *E
 	}
 	reg, format := e.reg, r.Format
 	return &ExposureView{
-		rules: rules, v: f.Versioning,
+		rules: rules, v: f.Versioning, repo: r,
 		doc: func(name string) string { return documentPathIn(reg, format, name) },
 	}
 }
@@ -502,20 +518,24 @@ func (e *ExposureCeiling) View(x *Index, endpoint string, repoKey qname.Repo) *E
 // Package reports whether a rule admits the package: a document of it may be served,
 // with its versions filtered. The package is decided on its document's path.
 func (v *ExposureView) Package(name string) bool {
-	return admitsItem(v.rules, exposureItem{pkg: name, path: v.docPath(name)}, v.v)
+	return admitsItem(v.rules, v.item(name), v.v)
 }
 
 // Version reports whether a version of the package is exposed: on the package's document path, where the version's
 // entry is listed, and by the rules' versions dimension. Path patterns name packages, never a version (Q-AUTHZ-255).
 func (v *ExposureView) Version(name, version string) bool {
-	return admitsItem(v.rules, exposureItem{pkg: name, path: v.docPath(name), version: version}, v.v)
+	it := v.item(name)
+	it.version = version
+	return admitsItem(v.rules, it, v.v)
 }
 
 // Tag reports whether a tag stays in a filtered document: a rule that admits the
 // package admits the tag name, and the version the tag points to is exposed
 // (R-EP-012). A format that re-points a tag (npm's latest) does not ask.
 func (v *ExposureView) Tag(name, tag, version string) bool {
-	return admitsItem(v.rules, exposureItem{pkg: name, path: v.docPath(name), tag: tag}, v.v) && v.Version(name, version)
+	it := v.item(name)
+	it.tag = tag
+	return admitsItem(v.rules, it, v.v) && v.Version(name, version)
 }
 
 // exposedRules counts the enabled rules of an endpoint in the index, for the

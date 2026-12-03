@@ -364,7 +364,9 @@ it bounds every counter at zero from below and every bulk's bounds at one.
   without build metadata, so `1.0.0-Beta` and `1.0.0-beta` are one, Q-CUR-3), Debian the version as the index row has it, OCI the tag as given. A
   name the rule refuses answers `422 invalid_name` (registered with the rules' package, `internal/errs/codes.go`), a version the format
   cannot read `422 invalid_version`, a pattern the matcher refuses `422 invalid_pattern`, a range as R-CUR-026 says; the decision folds what it is
-  asked with the same functions, so `NuGet 1.0` and a rule on `1.0.0` meet.
+  asked with the same functions, so `NuGet 1.0` and a rule on `1.0.0` meet. A name with two spellings in the repository (an official image
+  of a Docker Hub remote, `busybox` and `library/busybox`) is stored and decided under its canonical one, and a section or the mirror's
+  scope matches either ([formats/oci.md](formats/oci.md) Q-OCI-279).
 - **Limits:** at most `proxy.delivery.max_rules` (50,000 by default,
   [Q-CUR-207](#q-cur-207--max_rules-50000-a-packages-version-rules-a-sorted-slice-the-store-compiles-only-what-can-decide-the-subject))
   rules per repository, of which at most 100 sections (the bound of a pattern list, R-REPO-005); beyond it `422 too_many_rules`.

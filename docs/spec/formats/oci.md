@@ -998,7 +998,11 @@ Priority: **P1** · Covers: PKG-DOCKER-034, PKG-DOCKER-035
 - **`library/`.** For a remote whose upstream host is `registry-1.docker.io`, a one-component name `<n>` is the name
   `library/<n>`: in the upstream request, in the cached path and in the package row, so `…/docker-hub/nginx` and
   `…/docker-hub/library/nginx` resolve to one cached copy (Q-OCI-14). No other upstream gets the mapping, and neither does a Docker Hub URL with a
-  namespace prefix (`https://registry-1.docker.io/bitnami`: `nginx` is `bitnami/nginx`). A read is allowed on both spellings, `nginx` and `library/nginx`: the grants, the include and exclude patterns, the exposure rules and the claims ([Q-OCI-129](#q-oci-129--the-library-mapping-is-for-docker-hub-itself-and-a-read-is-decided-on-both-spellings-of-the-name)).
+  namespace prefix (`https://registry-1.docker.io/bitnami`: `nginx` is `bitnami/nginx`) ([Q-OCI-129](#q-oci-129--the-library-mapping-is-for-docker-hub-itself-and-a-read-is-decided-on-both-spellings-of-the-name)).
+- **One package.** `library/<n>` is the image's name everywhere: every decision of a read, the package rows, a delivery rule, a
+  registry token's grant and the package a Bastion's answer names. A rule written for either spelling applies to it: a pattern or an
+  exclude of a grant, a token scope or an exposure rule, a claim, a delivery rule and the mirror's scope
+  ([Q-OCI-279](#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)).
 - **Rate limits.** An upstream `429` reaches clients as R-REPO-029 says (the stored copy while it lasts, else 503 with
   `Retry-After`, code `TOOMANYREQUESTS`, R-OCI-008) and reaches a mirror as a rate-limit answer of R-REPO-054. The quota header
   `RateLimit-Remaining` is read by its integer before the first `;`, so Docker Hub's `0;w=21600` counts as 0 (a correction of the
@@ -3846,7 +3850,9 @@ Context: R-OCI-024 says that, offline or with the circuit open, the stored tags 
 
 ### Q-OCI-129 · The `library/` mapping is for Docker Hub itself, and a read is decided on both spellings of the name
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by
+[Q-OCI-279](#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)**: the mapping stands; a read is
+decided once, on `library/<n>`, and a rule of either spelling applies to it. The text below is what was decided first.
 
 Context: the mapping turned `nginx` into `library/nginx` for any URL whose host is `registry-1.docker.io`, so a Docker Hub URL with a namespace prefix
 (`https://registry-1.docker.io/bitnami`) asked for `bitnami/library/nginx`. The cache, the package rows, the screens and the audit trail know the image
@@ -4632,6 +4638,54 @@ version 18, ADR-150, R-ARCH-008, R-ARCH-025). The host asks the format's check o
 `GetLiveItem` of [files.sql](../../../internal/meta/postgres/queries/files.sql), `linkable` and `heldAt` of
 [ingest.go](../../../internal/formathost/ingest.go). Security: [oci-content.md](../../security/oci-content.md#after-a-restore).
 
+### Q-OCI-279 · An official image of Docker Hub is one package, and a rule of either spelling applies to it
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (no wrong answers), closing H-752 and
+[bastion.md](../bastion.md) H-1395 (decision queue #85 and #96).
+
+Its entry in the decision log: [ADR-327](../../decisions.md#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both).
+
+Context: on a Docker Hub remote without a namespace prefix `nginx` and `library/nginx` are one image, cached, stored and shown as
+`library/nginx` (R-OCI-025). Q-OCI-129 decided every read on both spellings and allowed it only when both held. Three answers were wrong:
+a grant or a token scope of one spelling was refused for an image it names; a delivery rule or a mirror scope written as `busybox` never met
+the stored `library/busybox`, so a block let the image through and an allow-list stored nothing it then served; and every read named two
+packages, so a Bastion kept no package answer and asked the main installation once per artifact of every official image.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One package, `library/<n>`: the format decides a read once, on it; every rule is matched on both spellings (an include of either admits, an exclude of either refuses); a delivery rule and an ask are written under the canonical spelling; a registry token's grant names it (chosen) | One name everywhere a person or a Bastion reads one | No rule is silently missed, in either direction; one package per answer; the token service and the handlers agree | The repository model and the decision point learn the format's spellings of a name (a catalog hook) |
+| (b) Keep deciding on both spellings and add the other spelling to every include | Grants of one spelling work | No new hook in the decision point | Still two packages per answer (H-1395 stays); an include of `library/*` still refuses `nginx` |
+| (c) Canonicalize at writing time: store every rule's pattern with `library/` | Rules meet the stored name | Nothing to match twice | A pattern such as `busy*` has no canonical form; a rule written before keeps the old spelling |
+
+**Choice:** (a). The format's optional `NameSpeller` (`NameSpellings(upstreamURL, name)`) derives the catalog's `Spellings`
+([architecture.md](../architecture.md) R-ARCH-008). It is read by:
+
+| Reader | What it does with the spellings |
+|---|---|
+| OCI's remote handlers | `Authorize` and `PathsAllowed` on `library/<n>` and its paths only (`gateRemote`, `readable`) |
+| The decision point (`authz`) | A pattern of a grant, a token scope, a CI grant and an exposure rule matches when it matches either spelling; an exclude of either refuses (`resourceSet.matchesIn`, `globSet.matchEither`) |
+| The repository model | A global claim of either spelling refuses the image (`remoteRefused`); a package or version rule compiles under the canonical spelling and a section matches either (`rules.Canon.Spelling`) |
+| The rules' store and the asks | A rule and an ask are written under the canonical spelling |
+| The mirror | Its scope (`remote.mirror.include`) covers a name when a pattern matches either spelling |
+| The registry's token service and enforcement point | A grant entry names the canonical spelling; a request is compared on it, the challenge keeps the name the client typed |
+
+A rule row written as `busybox` before this change is read under `library/busybox` when the rule set compiles; no row is rewritten
+(pre-alpha, no migration). Through a virtual repository a pull of `nginx` is decided as `nginx` on the virtual repository and as
+`library/nginx` on its Docker Hub member, so such a response still names two packages ([H-2544](../../security/bastion.md#h-2544--through-a-virtual-repository-an-official-image-of-docker-hub-typed-short-names-two-packages)).
+
+**Applied in the spec:** [R-OCI-025](#r-oci-025--remote-repository-docker-hub); [bastion.md](../bastion.md) R-BAS-081;
+[remote-curation.md](../remote-curation.md) R-CUR-006. Code: `NameSpellings`, `gateRemote`, `readable` in
+[remote_handlers.go](../../../internal/formats/oci/remote_handlers.go); `otherSpelling` and `spellingOf` in
+[index.go](../../../internal/authz/index.go), `matchesIn` in [pattern.go](../../../internal/authz/pattern.go); `Spellings` in
+[repository.go](../../../internal/repository/repository.go); `Canon.Spelling` in [rules.go](../../../internal/remotecuration/rules/rules.go);
+`mirrorScope` in [mirror_host.go](../../../internal/formathost/mirror_host.go); `Grantor.Grant` and `Enforcer.image` in
+[grantor.go](../../../internal/api/registry/grantor.go) and [enforce.go](../../../internal/api/registry/enforce.go). Tests:
+`TestR_OCI_025_AnOfficialImageIsOnePackageWhicheverSpellingIsTyped`, `TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage`,
+`TestR_AUTHZ_005_APatternOfEitherSpellingOfAnOfficialImageMatchesIt`, `TestR_REPO_023_AClaimOfEitherSpellingRefusesAnOfficialImage`,
+`TestR_CUR_017_TheMirrorsScopeCoversBothSpellingsOfAnOfficialImage`, `TestR_OCI_006_AGrantNamesAnOfficialImageByItsCanonicalSpelling`,
+`TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage`, and through the stack
+`TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage` (`test/integration/ociremote`).
+
 ## What this does not cover
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
@@ -4795,12 +4849,6 @@ enforcement point checks it) and is not narrowed further by its other entries (H
 [H-645](#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused).
 
 **Applied in the spec:** R-OCI-017.
-
-### H-752 · An include pattern of a Docker Hub mirror admits the spelling it names, and a read is decided on both
-
-A read of a Docker Hub name is decided on `busybox` and on `library/busybox` (Q-OCI-129), so a mirror whose `includePatterns` is `["library/busybox"]` runs its pass and stores the image,
-and then answers 404 `MANIFEST_UNKNOWN` to every pull of it: `busybox` is not admitted. The closing run found it; its mirror names both spellings. Live for every mirror of Docker Hub that lists one
-spelling. The remedy is to list both, or a pattern that matches both (`*busybox`); a rule that an include admits the other spelling of a name it admits is not decided.
 
 ### Q-OCI-102 · The pull check on a mount's source is made by the enforcement point and answers as an unreadable source
 

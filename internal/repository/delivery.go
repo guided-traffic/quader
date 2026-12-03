@@ -79,7 +79,9 @@ func compileDelivery(r *Repository, list []storedRule, cat *catalog.Registry) er
 	for i, s := range list {
 		rs[i] = s.rule()
 	}
-	set, err := rules.Compile(mode, r.deliveryRevision, rs, CompileSection, DeliveryCanon(cat, r.Format))
+	canon := DeliveryCanon(cat, r.Format)
+	canon.Spelling = r.spell
+	set, err := rules.Compile(mode, r.deliveryRevision, rs, CompileSection, canon)
 	if err != nil {
 		r.Disabled = true
 		return err
@@ -94,6 +96,9 @@ func compileDelivery(r *Repository, list []storedRule, cat *catalog.Registry) er
 func WithRules(r Repository, mode rc.Mode, list []rules.Rule, canon rules.Canon) (Repository, error) {
 	if r.Class != Remote {
 		return r, nil
+	}
+	if canon.Spelling == nil {
+		canon.Spelling = r.spell
 	}
 	set, err := rules.Compile(mode, r.deliveryRevision+1, list, CompileSection, canon)
 	if err != nil {

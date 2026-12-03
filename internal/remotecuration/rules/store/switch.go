@@ -22,11 +22,14 @@ import (
 // errNoCompile is a rule set that does not compile: the store cannot have written it.
 var errNoCompile = errors.New("rules: the stored rule set does not compile")
 
-// canon is the format's folding of names and versions (R-CUR-006 "Canonical forms") and its order of versions (R-CUR-026).
-func (s *Store) canon(format string) rules.Canon {
+// canon is the format's folding of names and versions (R-CUR-006 "Canonical forms"), its order of versions (R-CUR-026) and the target's
+// spellings of a name (Q-OCI-279).
+func (s *Store) canon(t Target) rules.Canon {
+	format := t.Format
 	c := rules.Canon{
-		Name:    func(n string) (string, bool) { return s.o.Catalog.NormalizeName(format, n) },
-		Version: func(v string) (string, bool) { return s.o.Catalog.CanonicalVersion(format, v) },
+		Name:     func(n string) (string, bool) { return s.o.Catalog.NormalizeName(format, n) },
+		Version:  func(v string) (string, bool) { return s.o.Catalog.CanonicalVersion(format, v) },
+		Spelling: t.Spelling,
 	}
 	if o, ok := s.o.Catalog.VersionOrderOf(format); ok {
 		c.Order = o
@@ -68,7 +71,7 @@ func (s *Store) compileSubject(ctx context.Context, qs *q.Queries, t Target, nam
 	for _, row := range own {
 		rs = append(rs, ruleOfRow(row))
 	}
-	set, err := rules.Compile(modeOf(t.Mode), 0, rs, s.o.Compile, s.canon(t.Format))
+	set, err := rules.Compile(modeOf(t.Mode), 0, rs, s.o.Compile, s.canon(t))
 	if err != nil {
 		return nil, nil, errNoCompile
 	}
@@ -88,7 +91,7 @@ func (s *Store) compileRepository(ctx context.Context, qs *q.Queries, t Target) 
 			Range: rangeOfColumns(row.FromVersion.String, row.ToVersion.String, row.ToInclusive),
 		}
 	}
-	set, err := rules.Compile(modeOf(t.Mode), 0, rs, s.o.Compile, s.canon(t.Format))
+	set, err := rules.Compile(modeOf(t.Mode), 0, rs, s.o.Compile, s.canon(t))
 	if err != nil {
 		return nil, errNoCompile
 	}

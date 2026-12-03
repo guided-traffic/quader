@@ -2,7 +2,7 @@
 
 Status: specified on 2026-11-22; **all four packages built**: P1 (the wire), P2 (the decision point and the contract) and P3 (the main
 installation's side) on 2026-11-22, P4 (the Bastion's side) on 2026-11-23 ([bastion.md](../spec/bastion.md#read-shapes-per-package) R-BAS-080 to R-BAS-088,
-Q-BAS-240 to Q-BAS-255, Q-BAS-260, Q-BAS-261, Q-BAS-265 and Q-BAS-270, the gaps H-1380 to H-1384, H-1390, H-1395 and H-1242; H-1295 closed;
+Q-BAS-240 to Q-BAS-255, Q-BAS-260, Q-BAS-261, Q-BAS-265 and Q-BAS-270, the gaps H-1380 to H-1384, H-1390 and H-1242; H-1295 and H-1395 closed;
 [ADR-254](../decisions.md#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant); security
 perspective [security/bastion.md](../security/bastion.md#read-shapes-per-package)). This page is the build plan: the four packages, what each
 owns, their order, the tests and what they cost, the measurement to run once, and what was not verified.
@@ -83,7 +83,7 @@ The order:
 | The two headers on every `200` or `304` of a `Download`, `Metadata` or `Computed` route whose decisions named one package, `Package-Read` limited to a registry token's grant at the main installation | [mark.go](../../internal/api/bastionmark/mark.go) (`marking`, `packageRead`, `classOf`) | a marking whose `Quader-Bastion-Repository` is the request's names the entry's package; `Package-Read: full` never comes for a registry token on an image outside its grant, but the Bastion still compares with the grant it reads (Q-BAS-246) |
 | A document marked `shared` for a caller `partial` on the repository and `full` on the package | `classOf` | the Bastion of today stores it as the shared entry; P4's package answer is what lets that caller hit it without a conditional request |
 | The check's `packages` (removed on 2026-12-03 with `checkPackages`, [Q-BAS-545](../spec/bastion.md#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)) | [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go) | nothing since Q-BAS-544 |
-| No package on a response that drew on two packages or on a package-less decision: an official image of a Docker Hub remote without a namespace prefix carries none ([H-1395](../spec/bastion.md#h-1395--an-official-image-of-a-docker-hub-remote-without-a-namespace-prefix-names-two-packages-and-carries-none)) | [absence.go](../../internal/bastionmain/absence.go) | P4's assertions of a warm pull use an image with a namespace, or a remote with a namespace prefix |
+| No package on a response that drew on two packages or on a package-less decision; an official image of a Docker Hub remote without a namespace prefix is one package, `library/<n>`, whichever spelling is typed (H-1395 closed by [Q-OCI-279](../spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)) | [absence.go](../../internal/bastionmain/absence.go) | P4's assertions of a warm pull use an image with a namespace, or a remote with a namespace prefix |
 
 ### P4 as built
 

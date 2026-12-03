@@ -115,6 +115,10 @@ func toRepository(r q.Repository, project string, cat *catalog.Registry) (Reposi
 			return out, err
 		}
 		out.remote = rs
+		if info.Spellings != nil {
+			url := rs.URL
+			out.spell = func(name string) (string, string) { return info.Spellings(url, name) }
+		}
 	}
 	// The mode alone until the snapshot adds the repository's rule rows (withRules).
 	out.deliveryRevision = r.DeliveryRulesRevision

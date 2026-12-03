@@ -3,12 +3,15 @@ package registry
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -170,4 +173,36 @@ func (a pathAsker) PathsAllowed(_ context.Context, _ authz.Coordinate, _ authz.A
 		out[i] = pkg != "" && strings.HasPrefix(p, a.include)
 	}
 	return out, nil
+}
+
+// R-OCI-006, Q-OCI-279: a token asked for either spelling of an official image of a Docker Hub remote without a namespace prefix holds
+// one entry under the image's canonical name, the name the handlers decide and a Bastion compares a package answer with (bastion.md
+// R-BAS-084); an image of another remote keeps the name it was asked for.
+func TestR_OCI_006_AGrantNamesAnOfficialImageByItsCanonicalSpelling(t *testing.T) {
+	cat := catalog.NewRegistry()
+	cat.Register(formats.CatalogEntry(oci.New()))
+	build := func(key, url string) (qname.Repo, repository.Repository) {
+		name := qname.Repo{Project: "web", Key: key}
+		r, err := repository.Build(1, 1, name, repository.Remote, "oci", []byte(`{"remote":{"url":"`+url+`"}}`), cat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Lifecycle = repository.Active
+		return name, r
+	}
+	hub, hubRepo := build("docker-hub", "https://registry-1.docker.io")
+	ghcr, ghcrRepo := build("ghcr", "https://ghcr.io")
+	g := Grantor{Repos: &fakeRepos{repos: map[qname.Repo]repository.Repository{hub: hubRepo, ghcr: ghcrRepo}}, Format: "oci", Documents: NewDocuments(oci.New())}
+	ask := &fakeAsker{allow: map[string]bool{
+		"web/docker-hub busybox read": true, "web/docker-hub library/busybox read": true, "web/ghcr busybox read": true,
+	}}
+	got, err := g.Grant(context.Background(), ask, []registrytoken.Scope{
+		{Repo: hub, Name: "busybox", Actions: registrytoken.Pull},
+		{Repo: hub, Name: "library/busybox", Actions: registrytoken.Pull},
+		{Repo: ghcr, Name: "busybox", Actions: registrytoken.Pull},
+	})
+	want := []registrytoken.Entry{{Repo: hub, Name: "library/busybox", Actions: registrytoken.Pull}, {Repo: ghcr, Name: "busybox", Actions: registrytoken.Pull}}
+	if err != nil || !slices.Equal(got.Entries, want) {
+		t.Fatalf("grant %+v, %v; want %+v", got.Entries, err, want)
+	}
 }

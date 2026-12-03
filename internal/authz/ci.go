@@ -193,7 +193,7 @@ func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repo
 			if c.project != "" && gr.project != c.project {
 				continue // a project tier is granted by its project's policies only (Q-CI-26)
 			}
-			if gr.actions.Has(a) && gr.res.matches(repoLevel, pkg, path) {
+			if gr.actions.Has(a) && gr.res.matchesIn(r, repoLevel, pkg, path) {
 				out = append(out, gr.policy)
 				if claimer != nil {
 					claimer(id)
@@ -243,7 +243,7 @@ func (e *Engine) inlineAllows(in qname.Context, g claims.InlineGrant, a Action, 
 	if err != nil {
 		return false
 	}
-	return resourceSet{packages: pkgs, paths: paths}.matches(repoLevel, pkg, path)
+	return resourceSet{packages: pkgs, paths: paths}.matchesIn(r, repoLevel, pkg, path)
 }
 
 // ciReadShape is readShape's grant part for a CI subject: whether any grant gives read on the repository, and

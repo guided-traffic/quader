@@ -869,9 +869,6 @@ marked [derived] are calculated from the defaults, not measured.
 
 - [H-1390](../spec/bastion.md#h-1390--kit-check-21-runs-over-the-local-class-only): kit check 21 runs over the local class only (live for
   every remote and virtual repository a Bastion serves);
-- [H-1395](../spec/bastion.md#h-1395--an-official-image-of-a-docker-hub-remote-without-a-namespace-prefix-names-two-packages-and-carries-none):
-  an official image of a Docker Hub remote without a namespace prefix names two packages and carries none, so its pull keeps a conditional
-  request per artifact (live, a load and not a confidentiality matter);
 - [H-2270](../spec/bastion.md#h-2270--a-replica-learns-another-replicas-writes-to-a-shared-bucket-only-at-its-own-listings): a replica
   learns another replica's writes to a shared bucket only at its own listings, so the bucket's bound is an estimate (live with the bucket
   backend and several replicas; storage, not a pod);
@@ -1712,3 +1709,14 @@ cut off before it arrives keeps its `full` answers obtained before the disable a
 served, at most `bastion.answers.grace_period` (15 minutes by default) past the answer's period. An answer obtained after the disable is
 `none` and serves nothing. What makes it real: a repository disabled because of what it holds while a Bastion is cut off; the operator who
 must end it at once stops the Bastion's replicas.
+
+### H-2544 · Through a virtual repository an official image of Docker Hub typed short names two packages
+
+Component: the package of a response (R-BAS-081) through a virtual OCI repository whose member is a Docker Hub remote without a namespace
+prefix. Subject: the requests a pull costs the main installation, not what a caller may read. A pull of `nginx` is decided as `nginx` on
+the virtual repository, whose names have one spelling, and as `library/nginx` on the member
+([Q-OCI-279](../spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)),
+so the response names two packages and carries none: a registry token or a package-narrowed reader pays a conditional request per
+artifact there. Live for such a pull through a Bastion; a pull of `library/nginx` through the same repository, and every pull through the
+remote itself, names one. What makes it matter is a Bastion that serves official images through a virtual repository to callers whose shape
+there is `partial`.

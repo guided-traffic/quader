@@ -211,6 +211,35 @@ func (r resourceSet) matches(repoLevel bool, pkg, path string) bool {
 	return r.packages.match(pkg, pkg != "") && r.paths.matchPath(path)
 }
 
+// matchesIn is matches for a coordinate of the repository r: a package with two spellings there (formats/oci.md Q-OCI-279) is inside the
+// set when a pattern written for either spelling admits it and no exclude names either (matchEither), in each dimension.
+func (s resourceSet) matchesIn(r *repoInfo, repoLevel bool, pkg, path string) bool {
+	if repoLevel {
+		return true
+	}
+	altPkg, altPath := r.otherSpelling(pkg, path)
+	if altPkg == "" {
+		return s.matches(false, pkg, path)
+	}
+	if !s.packages.matchEither(pkg, altPkg) {
+		return false
+	}
+	if altPath == "" {
+		return s.paths.matchPath(path)
+	}
+	return s.paths.matchEither(path, altPath)
+}
+
+// matchEither is match for a value that has a second spelling, both present: an empty include list leaves the dimension unrestricted,
+// a non-empty one requires that one spelling matches an include, and an exclude that matches either spelling refuses.
+func (g globSet) matchEither(v, alt string) bool {
+	v, alt = fold(g.names, v), fold(g.names, alt)
+	if g.excluded(v) || g.excluded(alt) {
+		return false
+	}
+	return len(g.include) == 0 || g.included(v) || g.included(alt)
+}
+
 // matchPath is the path dimension of a coordinate that is not repository-level.
 // Such a coordinate without a path names a package and nothing at a path; once
 // the dimension holds any pattern, include or exclude, nothing shows that what

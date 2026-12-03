@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The enforcement point of a registry token's grant below /v2/ (R-OCI-005 "Use", Q-OCI-56). The grant is a ceiling that the
@@ -80,6 +81,10 @@ type EnforcerOptions struct {
 	// Log records a stripped mount at debug level; nil discards it.
 	Log         *slog.Logger
 	MountSource func(from string, bound qname.Repo) (repo qname.Repo, image string, cache, ok bool)
+	// Repos looks the addressed repository up to name the image by its canonical spelling (repository.Repository.Spellings), which a
+	// grant's entries hold (Q-OCI-279): a request for `nginx` of a Docker Hub remote is compared on `library/nginx`. The challenge keeps
+	// the name the client addressed. Nil compares the name as addressed.
+	Repos repository.Reader
 	// Pinned names the two routes a scan token reaches (R-OCI-037, Q-OCI-227, scan_pin.go): the manifest by its digest and the
 	// blob. A token whose grant carries a digest pin is admitted on GET and HEAD of these two and refused everywhere else; with
 	// the names empty it is refused everywhere.
@@ -420,7 +425,7 @@ func (e *Enforcer) Also(r *http.Request, t route.Target, a registrytoken.Actions
 		return e.insufficient(r, "")
 	}
 	for _, bit := range []registrytoken.Actions{registrytoken.Pull, registrytoken.Push, registrytoken.Delete} {
-		if a&bit != 0 && !g.Allows(t.Repo, t.Image, bit.String()) {
+		if a&bit != 0 && !g.Allows(t.Repo, e.image(r, t), bit.String()) {
 			return e.insufficient(r, e.scopeOf(t, a))
 		}
 	}
@@ -452,12 +457,27 @@ func (e *Enforcer) decide(r *http.Request, g *httpserver.RegistryGrant, t route.
 		if !ok || t.Repo.IsZero() || t.Image == "" {
 			return e.insufficient(r, "")
 		}
-		if g.Allows(t.Repo, t.Image, act.String()) {
+		if g.Allows(t.Repo, e.image(r, t), act.String()) {
 			return nil
 		}
 		return e.insufficient(r, e.scopeOf(t, act)+e.mountScope(r, t))
 	}
 	return e.insufficient(r, "")
+}
+
+// image is the name a grant's entry holds for the target's image: its canonical spelling in the repository (Q-OCI-279), the name as
+// addressed for a repository of one spelling, one the lookup does not find, and without Repos. The grant names only repositories the
+// caller may see, so the comparison tells nothing about another.
+func (e *Enforcer) image(r *http.Request, t route.Target) string {
+	if e.o.Repos == nil || t.Repo.IsZero() || t.Image == "" {
+		return t.Image
+	}
+	repo, err := e.o.Repos.ByName(r.Context(), t.Repo)
+	if err != nil {
+		return t.Image
+	}
+	name, _ := repo.Spellings(t.Image)
+	return name
 }
 
 // scopeName is the name the client addressed: the image alone on a bound host, the full name with the cache suffix for a

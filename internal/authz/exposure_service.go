@@ -921,11 +921,14 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 		// An inert endpoint name is mode rules: what it would expose if configured.
 		res.Mode = s.Mode(endpoint)
 		res.Fingerprint = fingerprint(res.Mode, stored)
+		// A package with two spellings in the repository is judged on both, as the ceiling decides it (Q-OCI-279).
+		cfg, _ := parseRepoConfig(repo.Config)
+		spelled := &repoInfo{spell: spellingOf(s.o.Ceiling.reg, repo.Format, repository.Class(repo.Class), cfg.Remote.URL)}
 		judge := func(it exposureItem) (bool, string, string) {
 			if res.Mode == ExposureModeAll {
 				return true, "", ExposureExposed
 			}
-			return explainItem(rules, it, f.Versioning)
+			return explainItem(rules, it.spelled(spelled), f.Versioning)
 		}
 		if res.Mode == ExposureModeAll {
 			res.Warnings = append(res.Warnings, WarnEndpointNotInRulesMode)
@@ -934,7 +937,7 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 		// (Q-AUTHZ-251); a path the request names is judged on that path.
 		doc := documentPathIn(s.o.Ceiling.reg, repo.Format, in.Package)
 		res.Exposed, res.Rule, res.Reason = judge(exposureItem{pkg: in.Package, path: doc})
-		held = checkHeld{repo: repo, f: f, names: names, rules: rules, judge: judge, doc: doc}
+		held = checkHeld{repo: repo, f: f, names: names, rules: rules, judge: judge, doc: doc, spelled: spelled}
 		res.Paths = make([]ExposureCheckItem, 0, len(in.Paths))
 		for _, p := range in.Paths {
 			ok, rule, reason := judge(exposureItem{pkg: in.Package, path: p})
@@ -1002,7 +1005,7 @@ func tagVisible(held checkHeld, mode, pkg, tag, target string) bool {
 		return true
 	}
 	pointed, _, _ := held.version(pkg, target)
-	return pointed && admitsItem(held.rules, exposureItem{pkg: pkg, path: held.doc, tag: tag}, held.f.Versioning)
+	return pointed && admitsItem(held.rules, exposureItem{pkg: pkg, path: held.doc, tag: tag}.spelled(held.spelled), held.f.Versioning)
 }
 
 // checkHeld is what the transaction of a check hands to the part that lists the
@@ -1016,6 +1019,8 @@ type checkHeld struct {
 	judge func(exposureItem) (bool, string, string)
 	// doc is the path of the package's document, "" for a check without a package.
 	doc string
+	// spelled holds the repository's spellings of a name (repoInfo.otherSpelling).
+	spelled *repoInfo
 }
 
 // version judges a version as ExposureView.Version decides it: on the package document's path and by the rules'

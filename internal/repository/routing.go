@@ -318,14 +318,10 @@ func remoteRefused(cat *catalog.Registry, idx *claimIndex, remote Repository, na
 		return true
 	}
 	name = n
-	global := false
-	for _, h := range idx.lookup(remote.Format, name) {
-		if h.scope == ScopeGlobal {
-			global = true
-			break
-		}
-	}
-	if !global {
+	// A name with two spellings in the remote (an official image of Docker Hub, formats/oci.md Q-OCI-279) is one package: a claim on
+	// either refuses it, and a pin rule names it in the spelling the client used at the virtual repository.
+	canonical, other := remote.Spellings(name)
+	if !globallyClaimed(idx, remote.Format, canonical) && (other == "" || !globallyClaimed(idx, remote.Format, other)) {
 		return false
 	}
 	if via != nil && via.virt != nil {
@@ -334,6 +330,16 @@ func remoteRefused(cat *catalog.Registry, idx *claimIndex, remote Repository, na
 		}
 	}
 	return true
+}
+
+// globallyClaimed reports whether a global claim covers the folded name.
+func globallyClaimed(idx *claimIndex, format, name string) bool {
+	for _, h := range idx.lookup(format, name) {
+		if h.scope == ScopeGlobal {
+			return true
+		}
+	}
+	return false
 }
 
 // CoveredByOwnClaim reports whether a claim of the local repository itself, of

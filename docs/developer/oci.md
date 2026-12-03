@@ -450,8 +450,9 @@ read handlers of the local class hand a request addressed to a remote repository
 - **A stood `401`.** `StoodMissing` (the optional `formats.StoodChallengeReader` of the `Authenticator`) reads a Bearer challenge with
   `error="insufficient_scope"` as a missing image: the engine answers it as a 404 with a negative entry and keeps the remembered challenge (Q-OCI-127).
 - **Docker Hub.** The default extra host is `auth.docker.io` (a credential host). The blob host Docker Hub answered with on 2026-11-08
-  (`production.cloudfront.docker.com`) is not listed: `extraHosts` do not gate redirects (Q-OCI-125). `libraryName` maps only a URL without a namespace prefix, and
-  `gateRemote` allows every read on both spellings (`Authorize` on the typed one, `PathsAllowed` on the other, `bothAllow` for the entries of a list) and `SourceSpellings` gives a mount's source the other one (Q-OCI-129).
+  (`production.cloudfront.docker.com`) is not listed: `extraHosts` do not gate redirects (Q-OCI-125). `libraryName` maps only a URL without a namespace prefix. `gateRemote` and
+  `readable` decide a read once, on `library/<n>`; `NameSpellings` gives the catalog the two spellings, which the decision point, the repository model and the
+  registry match a rule on (Q-OCI-279); `SourceSpellings` gives a mount's source the other path to look up (Q-OCI-129).
 
 Tests: [remote_test.go](../../internal/formats/oci/remote_test.go) (the adapter and the handlers over the kit's in-memory engine) and
 [test/integration/ociremote](../../test/integration/ociremote) (the whole application against the stub registry, below).

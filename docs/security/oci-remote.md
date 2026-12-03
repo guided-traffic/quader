@@ -41,11 +41,17 @@ after it passed the parser, in the transaction that stores it; the rows go with 
 ## Names
 
 On a repository whose upstream is Docker Hub itself (no namespace prefix) a one-component name is below `library/` (Q-OCI-14, R-OCI-025):
-a read is allowed on **both** spellings, `nginx` and `library/nginx` (Q-OCI-129): `Authorize` on the one the client typed and a non-auditing decision-point check
-on the other, for every route and for each tag and referrer a list shows. The cache, the screens and the populate check use `library/<n>`, so an exclusion written
-for either spelling, in a token scope, a policy, an exposure rule, a pattern or a claim, holds whichever the client types, for an image that is cached and for one
-that is not. A grant scoped by package or path must name both (`nginx` and `library/nginx`); an include-all grant covers both. The token service keeps deciding on the
-typed name as a ceiling; the handler decides both. A cross-repository mount whose source is a Docker Hub remote's cache is decided the same way for the source
+`nginx` and `library/nginx` are one image, `library/nginx`, and every read is decided once on it (Q-OCI-279). A rule written for either spelling applies:
+
+| Rule | Of `nginx` or `library/nginx` |
+|---|---|
+| An include of a grant, a token scope, a CI grant or an exposure rule | admits the image |
+| An exclude of any of them | refuses the image, whichever spelling the client types, cached or not |
+| A global claim | refuses the image at the remote |
+| A delivery rule (package, version or section) or the mirror's scope | decides the image |
+
+A registry token's grant names `library/nginx`; the enforcement point compares a request for `nginx` on it, and its challenge names the spelling the
+client typed, so it tells a caller without a grant nothing about the repository's upstream. A cross-repository mount whose source is a Docker Hub remote's cache is decided the same way for the source
 (`SourceSpeller`). Below a namespace prefix nothing is mapped. The catalog of the registry root decides each name with the decision point only, not with the patterns
 and the claims of a remote (R3-2): a name of a remote whose row predates a pattern or a claim is listed and unreadable.
 

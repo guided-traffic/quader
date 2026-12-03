@@ -355,6 +355,13 @@ type Entry struct {
 	// inline grants and exposure rules refuse such a pattern where it covers a repository of the format. Nil: the format
 	// has no packages, and every pattern names folders.
 	InPackage func(pattern string) (pkg string, inside bool)
+	// Spellings returns the canonical spelling of a package name in a remote repository whose upstream is upstreamURL and the other
+	// spelling of the same package, "" when the name has one: OCI on Docker Hub without a namespace prefix, where `nginx` and
+	// `library/nginx` are one image whose name is `library/nginx` (formats/oci.md Q-OCI-279). formats.Register derives it from the
+	// format's SourceSpeller. The repository model folds a delivery rule into the canonical spelling and matches the mirror's scope and
+	// a claim on both; the decision point matches a pattern of a grant, a token scope or an exposure rule on both. Nil: every name
+	// has one spelling.
+	Spellings func(upstreamURL, name string) (canonical, other string)
 	Exposure  Exposure
 	// Ecosystem is the OSV ecosystem name of the format's vulnerability adapter (R-VULN-009), "" for a format without
 	// one. formats.Register derives it; the repository model reads it to refuse the member `vulnerabilities` where it

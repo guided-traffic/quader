@@ -79,6 +79,10 @@ type Target struct {
 	// Mode is the repository's delivery mode as the caller's snapshot holds it; "" is allExceptBlocked. A write decides with it which
 	// examination rows it comes to deliver (R-CUR-016).
 	Mode rc.Mode
+	// Spelling is the repository's spellings of a name (repository.Repository.Spellings), nil for one whose names have one: a package or
+	// version rule is written under the canonical spelling, so that `nginx` and `library/nginx` of a Docker Hub remote are one rule
+	// (formats/oci.md Q-OCI-279).
+	Spelling func(name string) (canonical, other string)
 }
 
 // Caller is who writes, as the audit event names it.
@@ -169,6 +173,9 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 			add("/name", errs.CodeInvalidName, "the name is no package name of the format")
 		} else {
 			r.Name = n
+			if t.Spelling != nil {
+				r.Name, _ = t.Spelling(n)
+			}
 		}
 		if in.Kind == rc.KindPackage {
 			if in.Version != "" {

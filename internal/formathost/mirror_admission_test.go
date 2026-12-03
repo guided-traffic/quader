@@ -67,3 +67,44 @@ func TestR_CUR_017_TheMirrorAdmitsWhatItsScopeAndTheRulesAdmit(t *testing.T) {
 		}
 	}
 }
+
+// asWritten is a name rule that folds nothing.
+type asWritten struct{}
+
+func (asWritten) Normalize(name string) (string, bool) { return name, name != "" }
+
+// R-CUR-017, Q-OCI-279 (H-752): a mirror's scope that names one spelling of an official image of Docker Hub covers the image in both, so
+// a pass never stores an image whose pulls the scope would refuse, nor leaves out one it names. Milliseconds, no data.
+func TestR_CUR_017_TheMirrorsScopeCoversBothSpellingsOfAnOfficialImage(t *testing.T) {
+	cat := catalog.NewRegistry()
+	cat.Register(catalog.Entry{
+		Facts: catalog.Facts{ID: "names", Classes: []catalog.Class{catalog.Remote}, Layout: "names", PatternSubject: catalog.SubjectName, PackageNames: true},
+		Names: asWritten{},
+		Spellings: func(_, name string) (string, string) {
+			if rest, ok := strings.CutPrefix(name, "library/"); ok {
+				return name, rest
+			}
+			return "library/" + name, name
+		},
+	})
+	for include, want := range map[string]map[string]bool{
+		"busybox":         {"busybox": true, "library/busybox": true, "alpine": false, "library/alpine": false},
+		"library/busybox": {"busybox": true, "library/busybox": true, "alpine": false},
+		"busy*":           {"busybox": true, "library/busybox": true, "library/alpine": false},
+	} {
+		doc := `{"remote":{"url":"https://registry-1.docker.io","mode":"mirror","mirror":{"include":["` + include + `"]}}}`
+		repo, err := repository.Build(7, 1, qr("hub"), repository.Remote, "names", []byte(doc), cat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scope, err := mirrorScope(repo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, w := range want {
+			if got := scope(name); got != w {
+				t.Errorf("scope %q, name %s: %v, want %v", include, name, got, w)
+			}
+		}
+	}
+}

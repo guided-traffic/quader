@@ -47,15 +47,8 @@ func remoteName(rq *formats.Request, name string) string {
 	return name
 }
 
-// otherSpelling is the second spelling of a name on a Docker Hub remote without a namespace prefix: `library/nginx` for `nginx` and `nginx`
-// for `library/nginx`. "" for every other name and upstream.
-func otherSpelling(rq *formats.Request, client string) string {
-	if st, ok := rq.Repo.Remote(); ok {
-		return otherSpellingOf(st.URL, client)
-	}
-	return ""
-}
-
+// otherSpellingOf is the second spelling of a name on a Docker Hub remote without a namespace prefix: `library/nginx` for `nginx` and
+// `nginx` for `library/nginx`. "" for every other name and upstream.
 func otherSpellingOf(upstreamURL, client string) string {
 	if upstreamURL == "" {
 		return ""
@@ -69,8 +62,22 @@ func otherSpellingOf(upstreamURL, client string) string {
 	return ""
 }
 
+// NameSpellings is the canonical spelling of an image name of a remote repository whose upstream is upstreamURL and its other one
+// (Q-OCI-279): on Docker Hub without a namespace prefix `nginx` and `library/nginx` are one image whose name is `library/nginx`; every
+// other name and upstream has one spelling.
+func (f *Format) NameSpellings(upstreamURL, name string) (canonical, other string) {
+	alt := otherSpellingOf(upstreamURL, name)
+	if alt == "" {
+		return name, ""
+	}
+	if strings.HasPrefix(name, "library/") {
+		return name, alt
+	}
+	return alt, name
+}
+
 // SourceSpellings is the other spelling of the item a cross-repository mount takes its blob from (Q-OCI-129): on a Docker Hub remote without
-// a namespace prefix `library/nginx/_blobs/<d>` is also `nginx/_blobs/<d>` and the reverse, and the source is decided on both.
+// a namespace prefix `library/nginx/_blobs/<d>` is also `nginx/_blobs/<d>` and the reverse, and the source is looked up under both.
 func (f *Format) SourceSpellings(upstreamURL string, p formats.Path) []formats.Path {
 	name, kind, tail, ok := splitLayout(p.Path)
 	if !ok {
@@ -86,32 +93,14 @@ func (f *Format) SourceSpellings(upstreamURL string, p formats.Path) []formats.P
 	return []formats.Path{{Path: other + "/" + kind + "/" + tail}}
 }
 
-// gateRemote decides a read of a remote repository. The decision point is asked on the name the client typed (Authorize, which audits) and
-// on the other spelling (PathsAllowed, which does not): the read must be allowed on both (Q-OCI-129). The cached copy, the package rows, the
-// screens and the populate check of a fill use `library/<n>`, so an exclusion written for either spelling, in a policy, a token scope, an
-// exposure rule, a pattern or a claim, holds whichever the client types; a grant on a Docker Hub remote has to name both spellings (an
-// include-all grant does). target names the client's spelling; pathOf places a name in the layout; deny is the refusal for a name the rules hide.
-// delivered is the refusal of the repository's delivery rules (R-CUR-004, R-OCI-038), asked after the decision point on the client's spelling
-// and before the other spelling's listing decision, which joins the rules and would answer a refused image as a missing one.
-func gateRemote(ctx context.Context, rq *formats.Request, client string, target formats.Target, pathOf func(name string) string, deny, delivered func() error) error {
+// gateRemote decides a read of a remote repository: the decision point on the target, which names the image by its canonical spelling
+// (Q-OCI-279: on a Docker Hub remote without a namespace prefix `nginx` is decided as `library/nginx`, and a rule written for either
+// spelling applies to it), then the refusal of the repository's delivery rules (R-CUR-004, R-OCI-038).
+func gateRemote(ctx context.Context, rq *formats.Request, target formats.Target, delivered func() error) error {
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	if err := delivered(); err != nil {
-		return err
-	}
-	other := otherSpelling(rq, client)
-	if other == "" {
-		return nil
-	}
-	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, []string{pathOf(other)})
-	if err != nil {
-		return err
-	}
-	if !allowed[0] {
-		return deny()
-	}
-	return nil
+	return delivered()
 }
 
 // metadataTTL is the period a pass-through answer is kept: the repository's metadata period (R-OCI-024).
@@ -152,9 +141,8 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 			return errDigestInvalid("A digest is sha256: followed by 64 lower-case hexadecimal digits.")
 		}
 		path := ManifestPath(name, ref)
-		pathOf := func(n string) string { return ManifestPath(n, ref) }
 		delivered := func() error { return manifestUndelivered(ctx, rq, name, ref, rules.KindArtifact) }
-		if err := gateRemote(ctx, rq, client, formats.Target{Package: client, Path: pathOf(client), Actions: read}, pathOf, errManifestUnknown, delivered); err != nil {
+		if err := gateRemote(ctx, rq, formats.Target{Package: name, Path: path, Actions: read}, delivered); err != nil {
 			return err
 		}
 		if sum, ok := manifest.ParseDigest(ref); ok {
@@ -173,7 +161,6 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 		return errManifestUnknown()
 	}
 	path := TagPath(name, ref)
-	pathOf := func(n string) string { return TagPath(n, ref) }
 	delivered := func() error { return formats.Undelivered(rq, name, ref, rules.KindDocument) }
 	if referrersTag(ref) {
 		// The referrers tag of a subject is delivered when its subject is (R-OCI-038, Q-CUR-160): with only some tags allowed, Docker's
@@ -181,7 +168,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 		subject := "sha256:" + strings.TrimPrefix(ref, "sha256-")
 		delivered = func() error { return manifestUndelivered(ctx, rq, name, subject, rules.KindDocument) }
 	}
-	if err := gateRemote(ctx, rq, client, formats.Target{Package: client, Version: ref, Path: pathOf(client), Actions: read}, pathOf, errManifestUnknown, delivered); err != nil {
+	if err := gateRemote(ctx, rq, formats.Target{Package: name, Version: ref, Path: path, Actions: read}, delivered); err != nil {
 		return err
 	}
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: path}, "")
@@ -308,11 +295,10 @@ func (f *Format) remoteBlobGet(ctx context.Context, rq *formats.Request, w http.
 		return errDigestInvalid("A digest is sha256: followed by 64 lower-case hexadecimal digits.")
 	}
 	path := BlobPath(name, digest)
-	pathOf := func(n string) string { return BlobPath(n, digest) }
-	target := formats.Target{Package: client, Path: pathOf(client), Actions: []formats.Action{formats.ActionRead}}
+	target := formats.Target{Package: name, Path: path, Actions: []formats.Action{formats.ActionRead}}
 	// A blob names no tag: it is delivered while some version of the image is (R-OCI-038, H-1724).
 	delivered := func() error { return formats.Undelivered(rq, name, "", rules.KindArtifact) }
-	if err := gateRemote(ctx, rq, client, target, pathOf, errBlobUnknown, delivered); err != nil {
+	if err := gateRemote(ctx, rq, target, delivered); err != nil {
 		return err
 	}
 	vw := validatorWriter{ResponseWriter: w, digest: digest, contentType: blobContentType}
@@ -372,15 +358,12 @@ func withHeldTags(ctx context.Context, rq *formats.Request, name string, tags []
 func (f *Format) remoteTagsList(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	clientName := rq.Params.Get("name")
 	name := remoteName(rq, clientName)
-	// The gate is the tags list document of the name the client typed, the path the layout places in the image (Q-OCI-140); each tag is
-	// decided by its own path below.
-	deny := func() error {
-		return errs.E(errs.NotFound, errs.CodeOCINameUnknown, "The upstream has no image of this name.")
-	}
-	target := formats.Target{Package: clientName, Path: TaglistPath(clientName), Actions: []formats.Action{formats.ActionRead}}
+	// The gate is the tags list document of the image, the path the layout places in it (Q-OCI-140); each tag is decided by its own path
+	// below.
+	target := formats.Target{Package: name, Path: TaglistPath(name), Actions: []formats.Action{formats.ActionRead}}
 	// An image without a delivered tag answers the rules' refusal at its tags list (R-CUR-003, R-OCI-038).
 	delivered := func() error { return formats.Undelivered(rq, name, "", rules.KindDocument) }
-	if err := gateRemote(ctx, rq, clientName, target, TaglistPath, deny, delivered); err != nil {
+	if err := gateRemote(ctx, rq, target, delivered); err != nil {
 		return err
 	}
 	query := rq.URL.Query()
@@ -434,7 +417,7 @@ func (f *Format) remoteTagsList(ctx context.Context, rq *formats.Request, w http
 // upstream's pages after the last tag taken (R-OCI-024).
 type tagSource struct {
 	rq *formats.Request
-	// name is the name the upstream and the cache know, client the one the caller typed, on which each tag is decided.
+	// name is the name the upstream and the cache know, the one each tag is decided on (Q-OCI-279); client the one the caller typed.
 	name, client string
 	// chunk are the tags not yet decided, in byte order.
 	chunk []string
@@ -571,7 +554,7 @@ func unreachable(err error) bool {
 // readableMask decides one listing-form check for the tags of a name of a remote repository, and leaves out the tags its delivery rules
 // refuse (R-OCI-038).
 func readableMask(ctx context.Context, rq *formats.Request, name string, tags []string) ([]bool, error) {
-	out, err := bothAllow(ctx, rq, name, tags, TagPath)
+	out, err := readable(ctx, rq, name, tags, TagPath)
 	if err != nil {
 		return nil, err
 	}
@@ -579,31 +562,15 @@ func readableMask(ctx context.Context, rq *formats.Request, name string, tags []
 	return out, nil
 }
 
-// bothAllow decides the read of one entry per element on the spelling the client typed and on the other one; an entry is held when both hold.
-func bothAllow(ctx context.Context, rq *formats.Request, name string, elems []string, pathOf func(name, elem string) string) ([]bool, error) {
+// readable decides the read of one entry per element with one listing-form check, on the paths of the image's canonical spelling
+// (Q-OCI-279), whichever spelling the client typed.
+func readable(ctx context.Context, rq *formats.Request, client string, elems []string, pathOf func(name, elem string) string) ([]bool, error) {
+	name := remoteName(rq, client)
 	paths := make([]string, len(elems))
 	for i, e := range elems {
 		paths[i] = pathOf(name, e)
 	}
-	out, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
-	if err != nil {
-		return nil, err
-	}
-	other := otherSpelling(rq, name)
-	if other == "" {
-		return out, nil
-	}
-	for i, e := range elems {
-		paths[i] = pathOf(other, e)
-	}
-	second, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i] = out[i] && second[i]
-	}
-	return out, nil
+	return rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
 }
 
 // remoteReferrers is the referrers API of a remote repository (R-OCI-024): the upstream's own answer, passed through and kept for the
@@ -616,14 +583,11 @@ func (f *Format) remoteReferrers(ctx context.Context, rq *formats.Request, w htt
 		return errs.E(errs.Invalid, errs.CodeOCIDigestInvalid, "The digest is not a sha256 digest.")
 	}
 	// The gate is the subject's manifest path, the item the request asks about (Q-OCI-140); each referrer is decided by its own path.
-	deny := func() error {
-		return errs.E(errs.NotFound, errs.CodeOCINameUnknown, "The upstream has no image of this name.")
-	}
-	pathOf := func(n string) string { return ManifestPath(n, dgst) }
-	target := formats.Target{Package: client, Path: pathOf(client), Actions: []formats.Action{formats.ActionRead}}
+	name := remoteName(rq, client)
+	target := formats.Target{Package: name, Path: ManifestPath(name, dgst), Actions: []formats.Action{formats.ActionRead}}
 	// The referrers of a manifest the rules refuse answer their refusal (R-OCI-038).
-	delivered := func() error { return manifestUndelivered(ctx, rq, remoteName(rq, client), dgst, rules.KindDocument) }
-	if err := gateRemote(ctx, rq, client, target, pathOf, deny, delivered); err != nil {
+	delivered := func() error { return manifestUndelivered(ctx, rq, name, dgst, rules.KindDocument) }
+	if err := gateRemote(ctx, rq, target, delivered); err != nil {
 		return err
 	}
 	artifactType := rq.URL.Query().Get("artifactType")
@@ -646,7 +610,7 @@ func (f *Format) remoteReferrers(ctx context.Context, rq *formats.Request, w htt
 
 // remoteReferrerList is the descriptors of the upstream's referrers answer for the digest that the caller may read, filtered by artifactType, at
 // most a page of the local class. The gate of the request is the caller's (the remote's own, or that of the virtual repository this is a member
-// of); each descriptor is decided here, on its own path and on both spellings of the name.
+// of); each descriptor is decided here, on its own path in the canonical spelling of the name.
 func (f *Format) remoteReferrerList(ctx context.Context, rq *formats.Request, client, dgst, artifactType string) ([]json.RawMessage, error) {
 	name := remoteName(rq, client)
 	params := url.Values{}
@@ -703,7 +667,7 @@ func (f *Format) readableReferrers(ctx context.Context, rq *formats.Request, nam
 	if len(digests) == 0 {
 		return out, nil
 	}
-	allowed, err := bothAllow(ctx, rq, name, digests, ManifestPath)
+	allowed, err := readable(ctx, rq, name, digests, ManifestPath)
 	if err != nil {
 		return nil, err
 	}

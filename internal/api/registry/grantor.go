@@ -84,7 +84,7 @@ type Grantor struct {
 // (anonymous access switched off since the stage let the request in) gets the empty grant.
 func (g *Grantor) Grant(ctx context.Context, ask Asker, scopes []registrytoken.Scope) (registrytoken.Grant, error) {
 	var out registrytoken.Grant
-	served := map[qname.Repo]bool{}
+	served := map[qname.Repo]*repository.Repository{}
 	for _, s := range scopes {
 		if s.Catalog {
 			out.Catalog = true
@@ -110,30 +110,36 @@ func (g *Grantor) Grant(ctx context.Context, ask Asker, scopes []registrytoken.S
 		if allowed == 0 {
 			continue
 		}
-		ok, known := served[s.Repo]
+		repo, known := served[s.Repo]
 		if !known {
 			var err error
-			if ok, err = g.serves(ctx, s.Repo); err != nil {
+			if repo, err = g.serves(ctx, s.Repo); err != nil {
 				return registrytoken.Grant{}, err
 			}
-			served[s.Repo] = ok
+			served[s.Repo] = repo
 		}
-		if ok {
-			out.Add(registrytoken.Entry{Repo: s.Repo, Name: s.Name, Actions: allowed})
+		if repo != nil {
+			// The entry names the image by its canonical spelling, as the handlers decide it and the enforcement point compares it
+			// (Q-OCI-279): a token asked for `nginx` of a Docker Hub remote holds `library/nginx`.
+			name, _ := repo.Spellings(s.Name)
+			out.Add(registrytoken.Entry{Repo: s.Repo, Name: name, Actions: allowed})
 		}
 	}
 	return out, nil
 }
 
-// serves reports whether the repository exists, is of the format and is served: the cases in which the dispatcher would
-// not answer 404 for it.
-func (g *Grantor) serves(ctx context.Context, name qname.Repo) (bool, error) {
+// serves returns the repository when it exists, is of the format and is served: the cases in which the dispatcher would not answer 404
+// for it; nil otherwise.
+func (g *Grantor) serves(ctx context.Context, name qname.Repo) (*repository.Repository, error) {
 	repo, err := g.Repos.ByName(ctx, name)
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
-			return false, nil
+			return nil, nil
 		}
-		return false, err
+		return nil, err
 	}
-	return repo.Format == g.Format && repo.Lifecycle != repository.Deleting && !repo.Disabled, nil
+	if repo.Format != g.Format || repo.Lifecycle == repository.Deleting || repo.Disabled {
+		return nil, nil
+	}
+	return &repo, nil
 }

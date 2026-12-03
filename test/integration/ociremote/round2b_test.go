@@ -24,14 +24,13 @@ func (e *renv) scoped(name, repo string, include, exclude []string) string {
 	}}})
 }
 
-// On a Docker Hub remote a read is decided on both spellings of the name, `nginx` and `library/nginx` (Q-OCI-129): the cache, the populate
-// check and the screens use the second, the client types either. An exclusion written for one spelling holds whichever is typed, in both
-// directions, for an image that is not cached yet and for one that is; a grant has to name both, and one that names one refuses
-// consistently, cold or warm.
+// On a Docker Hub remote `nginx` and `library/nginx` are one image, decided as `library/nginx` (Q-OCI-279): a pattern of a token scope
+// written for either spelling matches it, so a grant of one spelling reads the image whichever is typed and an exclusion of one refuses
+// it whichever is typed, for an image that is not cached yet and for one that is.
 //
-// Mechanism of R-OCI-025, not a proof of its criteria: it checks a decision on both spellings, the quota answer or the mapping;
-// the criteria are the single library/nginx tag item and the quota_header count of a mirror pass.
-func TestADecisionOnADockerHubRemoteIsMadeOnBothSpellings(t *testing.T) {
+// Mechanism of R-OCI-025, not a proof of its criteria: it checks the decision of both spellings through the real stack; the criteria are
+// the single library/nginx tag item and the quota_header count of a mirror pass.
+func TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage(t *testing.T) {
 	e := newEnv(t, options{})
 	// The people are made before the replica starts: its policy snapshot holds them from the first request.
 	tokens := map[string]string{
@@ -49,26 +48,27 @@ func TestADecisionOnADockerHubRemoteIsMadeOnBothSpellings(t *testing.T) {
 			for _, name := range []string{"nginx", "library/nginx"} {
 				for _, path := range []string{"/manifests/1", "/tags/list"} {
 					a := e.doAs(rep, tok, "pull", http.MethodGet, rHub, name+path)
-					if want := who == "grant both"; (a.Status == 200) != want {
+					if want := !strings.HasPrefix(who, "exclude"); (a.Status == 200) != want {
 						t.Errorf("%s: %s, %s%s: %d %s, want ok %v", phase, who, name, path, a.Status, a.Body, want)
 					}
 				}
 			}
 		}
 	}
-	refused := []string{"exclude library/nginx", "exclude nginx", "grant nginx", "grant library/*"}
+	refused := []string{"exclude library/nginx", "exclude nginx"}
 	check("cold", refused...)
 	if got := e.hub.Counts().ManifestGets("library/nginx", "1"); got != 0 {
 		t.Errorf("%d upstream requests for a caller who may not read the image", got)
 	}
-	check("cold", "grant both")
+	granted := []string{"grant nginx", "grant library/*", "grant both"}
+	check("cold", granted...)
 	// Someone who may read both fills the cache; the same answers hold for the cached copy.
 	if a := e.doAs(rep, e.reader, "pull", http.MethodGet, rHub, "library/nginx/manifests/1"); a.Status != 200 {
 		t.Fatalf("the reader: %d %s", a.Status, a.Body)
 	}
-	check("warm", append(refused, "grant both")...)
+	check("warm", append(refused, granted...)...)
 	if got := e.hub.Counts().ManifestGets("library/nginx", "1"); got != 1 {
-		t.Errorf("%d upstream requests, want the reader's one", got)
+		t.Errorf("%d upstream requests, want one", got)
 	}
 }
 

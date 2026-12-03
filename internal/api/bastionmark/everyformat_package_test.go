@@ -46,6 +46,7 @@ import (
 var (
 	local = qname.Repo{Project: "web", Key: "docker-local"}
 	hub   = qname.Repo{Project: "web", Key: "docker-hub"}
+	dhub  = qname.Repo{Project: "web", Key: "docker-io"}
 	npmL  = qname.Repo{Project: "web", Key: "npm-local"}
 )
 
@@ -74,6 +75,11 @@ func (repos) ByName(_ context.Context, name qname.Repo) (repository.Repository, 
 		return repository.Repository{ID: "6", Name: hub, Class: repository.Remote, Format: "oci", Lifecycle: repository.Active}, nil
 	case npmL:
 		return repository.Repository{ID: "7", Name: npmL, Class: repository.Local, Format: "npm", Lifecycle: repository.Active}, nil
+	case dhub:
+		// A remote of Docker Hub without a namespace prefix, as the snapshot builds it: its official images have two spellings.
+		r, err := repository.Build(8, 1, dhub, repository.Remote, "oci", []byte(`{"remote":{"url":"https://registry-1.docker.io"}}`), nil)
+		r.ID, r.Lifecycle = "8", repository.Active
+		return r, err
 	}
 	return repository.Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no")
 }
@@ -181,7 +187,7 @@ func newEndpoint(t *testing.T) *endpoint {
 	if oci == nil {
 		t.Fatal("no format declares the registry root")
 	}
-	enf, err := registry.NewEnforcer(registry.EnforcerOptions{Matcher: d, WriteError: oci.WriteError})
+	enf, err := registry.NewEnforcer(registry.EnforcerOptions{Matcher: d, WriteError: oci.WriteError, Repos: repos{}})
 	must(err)
 	router := httpserver.NewClientRouter()
 	stub := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
@@ -275,30 +281,35 @@ func (e *endpoint) get(t *testing.T, path, credential string, bound bool) (*http
 
 // TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage: a blob read with a registry token granted pull on the image
 // is marked with the image as its package, full for the token, and that name is the image the enforcement point's match names, on
-// an unbound host, on a host bound to the repository and in the cache view of a remote repository; a token granted another image
-// of the repository is refused by the enforcement point and the refusal names no package. npm's registry root and an endpoint npm
+// an unbound host, on a host bound to the repository and in the cache view of a remote repository; an official image of a Docker Hub
+// remote typed in either spelling is marked with its canonical name, which the token's grant holds (Q-OCI-279, H-1395), so a Bastion
+// keeps one package answer for it; a token granted another image of the repository is refused by the enforcement point and the
+// refusal names no package. npm's registry root and an endpoint npm
 // defines and Quader does not serve carry no package.
 func TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage(t *testing.T) {
 	e := newEndpoint(t)
 	blob := "/blobs/sha256:" + strings.Repeat("ab", 32)
 	for _, c := range []struct {
-		name, path, image string
-		grant             qname.Repo
-		bound             bool
+		name, path, image, pkg string
+		grant                  qname.Repo
+		bound                  bool
 	}{
-		{"an unbound host", "/v2/web/docker-local/app" + blob, "app", local, false},
-		{"a nested image name", "/v2/web/docker-local/team/app" + blob, "team/app", local, false},
-		{"a host bound to the repository", "/v2" + "/app" + blob, "app", local, true},
-		{"the cache view of a remote repository", "/v2/web/docker-hub~cache/library/alpine" + blob, "library/alpine", hub, false},
+		{"an unbound host", "/v2/web/docker-local/app" + blob, "app", "app", local, false},
+		{"a nested image name", "/v2/web/docker-local/team/app" + blob, "team/app", "team/app", local, false},
+		{"a host bound to the repository", "/v2" + "/app" + blob, "app", "app", local, true},
+		{"the cache view of a remote repository", "/v2/web/docker-hub~cache/library/alpine" + blob, "library/alpine", "library/alpine", hub, false},
+		{"an official image of Docker Hub typed short", "/v2/web/docker-io/alpine" + blob, "alpine", "library/alpine", dhub, false},
+		{"an official image of Docker Hub typed in full", "/v2/web/docker-io/library/alpine" + blob, "library/alpine", "library/alpine", dhub, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			granted := e.mint(registrytoken.Grant{Entries: []registrytoken.Entry{{Repo: c.grant, Name: c.image, Actions: registrytoken.Pull}}})
+			// The token service writes the image's canonical name into the grant (registry.Grantor).
+			granted := e.mint(registrytoken.Grant{Entries: []registrytoken.Entry{{Repo: c.grant, Name: c.pkg, Actions: registrytoken.Pull}}})
 			rec, image := e.get(t, c.path, granted, c.bound)
 			mk, ok, err := iface.ParseMarking(rec.Header())
 			if rec.Code != http.StatusOK || !ok || err != nil {
 				t.Fatalf("%d %v %v %v %s", rec.Code, ok, err, rec.Header(), rec.Body)
 			}
-			if image != c.image || mk.Package != image || mk.PackageRead != iface.ReadFull || mk.Read != iface.ReadPartial || mk.Class != iface.ClassArtifact {
+			if image != c.image || mk.Package != c.pkg || mk.PackageRead != iface.ReadFull || mk.Read != iface.ReadPartial || mk.Class != iface.ClassArtifact {
 				t.Fatalf("the enforcement point's image %q, the marking %+v", image, mk)
 			}
 			if mk.Repository != c.grant.String() {

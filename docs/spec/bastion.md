@@ -4845,7 +4845,7 @@ point and the format contract (package 2: R-BAS-080, R-BAS-086) and the main ins
 to [H-1383](#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21) (H-1384, closed on 2026-12-03 by
 [Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background),
 and H-1382, closed the same day by [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)),
-H-1390, [H-1395](#h-1395--an-official-image-of-a-docker-hub-remote-without-a-namespace-prefix-names-two-packages-and-carries-none),
+H-1390, H-1395 (closed on 2026-12-03 by [formats/oci.md](formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it) Q-OCI-279),
 [H-1420](#h-1420--while-the-main-installation-admits-anonymous-reads-a-clients-first-head-of-a-tag-without-a-credential-is-forwarded-on-every-pull)
 and the new text of H-1242 (H-1295 closed); the record is
 [ADR-254](../decisions.md#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant).
@@ -4986,7 +4986,9 @@ Priority: **P1** · Covers: quader-only
   npm's audit and signature handlers do), so that it carries no package; a reader of only the response's package receives the same status,
   body and validators as a reader of the whole repository.
 - `/files/` decides through `files.Access`, not through the host, and names no package: only the repository shape applies there. For OCI the
-  image name the handlers authorize is the enforcement point's `route.Target.Image`, and a test holds the two equal.
+  image name the handlers authorize is the canonical spelling of the enforcement point's `route.Target.Image`, which a registry token's grant
+  names and the enforcement point compares; it is the image as typed except for an official image of a Docker Hub remote without a
+  namespace prefix, `library/<n>` for `<n>` ([formats/oci.md](formats/oci.md) Q-OCI-279). A test holds the two equal.
 
 Acceptance criteria:
 
@@ -5003,17 +5005,18 @@ record for good ([absence.go](../../internal/bastionmain/absence.go)). The produ
 refusal names its package too), `Host.WikiReadable`, each path of `Host.PathsAllowed` (`notePaths`, which classifies only on a recognized
 Bastion request, `bastionmain.NotesPackages`) and the read scope's `MayRead` (likewise only on such a request) ([host.go](../../internal/formathost/host.go),
 [virtual.go](../../internal/formathost/virtual.go)). Two production decisions that check 21 does not reach are noted as well and can only clear
-the package: the serve-time signature gate's write question on the served path (`mayWrite`; the kit's host has no signature gate), and the
-path of OCI's second spelling of a Docker Hub official image on a remote without a namespace prefix (a remote handler,
-[H-1390](#h-1390--kit-check-21-runs-over-the-local-class-only)), which takes the gain away from those images
-([H-1395](#h-1395--an-official-image-of-a-docker-hub-remote-without-a-namespace-prefix-names-two-packages-and-carries-none)). The tests:
+the package: the serve-time signature gate's write question on the served path (`mayWrite`; the kit's host has no signature gate). OCI's
+remote handlers decide an official image of a Docker Hub remote without a namespace prefix once, on `library/<n>` (H-1395 closed on
+2026-12-03 by [formats/oci.md](formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)
+Q-OCI-279); through a virtual repository a pull of `<n>` still names `<n>` at the virtual repository and `library/<n>` at the member ([H-2544](../security/bastion.md#h-2544--through-a-virtual-repository-an-official-image-of-docker-hub-typed-short-names-two-packages)). The tests:
 `TestR_BAS_081_TheResponsesPackageIsTheOnePackageEveryDecisionNamed` (`internal/bastionmain`),
 `TestR_BAS_081_TheHostNotesThePackageOfEveryDecision` (`internal/formathost`, the six cases of the criterion and their opposites), and
 `TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage` (`internal/api/bastionmark`): through `registry.Register`, the real
 authentication stage with a real signer, the dispatcher and the OCI format's own handlers over the production host, a blob read with a token
 granted the image is marked with the image the enforcement point's match names, `full`, on an unbound host, for a nested name, on a host bound
-to the repository and in the cache view of a remote repository; a token granted another image is refused `401 insufficient_scope` without a
-package; npm's root and its `-/v1/search` carry none. `/files/` is not run: `internal/files` and `internal/api/rawfiles` never note, so a
+to the repository and in the cache view of a remote repository; an official image of a Docker Hub remote, typed `alpine` or `library/alpine`
+with a token whose grant names `library/alpine`, is marked `library/alpine`, `full`; a token granted another image is refused
+`401 insufficient_scope` without a package; npm's root and its `-/v1/search` carry none. `/files/` is not run: `internal/files` and `internal/api/rawfiles` never note, so a
 `/files/` response carries no package by construction, and the marking's side of it is the case "no decision names none" of
 `TestR_BAS_082_TheMarkingPerPackage`.
 
@@ -18327,21 +18330,6 @@ and its deferred routes). They were read on 2026-11-22 for a decision after a wr
 handler that renders a document from another package's data, or decides after its status line, without a local twin that a case reaches.
 What would close it: check 21 over the `Remote` and `Merge` fixtures, as check 13 serves them, once the kit's hosts of those classes can
 serve a document whole.
-
-### H-1395 · An official image of a Docker Hub remote without a namespace prefix names two packages and carries none
-
-Stage: R-BAS-081 and R-BAS-082, the package of a response through an OCI remote whose upstream is Docker Hub without a namespace prefix.
-Subject: the requests a pull of such an image costs the main installation, not what a caller may read.
-
-**Read in the code, not run** ([remote_handlers.go](../../internal/formats/oci/remote_handlers.go), `gateRemote` and `otherSpellingOf`). On
-such a remote `nginx` and `library/nginx` are one upstream image, and a read of either is decided twice: `Host.Authorize` on the name the
-client sent and `Host.PathsAllowed` on the path of the other spelling, which the format's `Classify` places in the other package. Two
-packages are named, so the response carries none (R-BAS-081's rule), and a registry token or a narrowed reader pulling an official image
-through such a remote pays a conditional request per artifact, as before R-BAS-080 to R-BAS-088. The rule is right to clear it: the main
-installation refuses a reader who may read one spelling and not the other, so a Bastion must not serve that reader on a package answer of
-one name. Live since R-BAS-084 and R-BAS-085 were built (2026-11-23) for every official Docker Hub image pulled with a registry token
-through such a remote. Images with a namespace (`bitnami/redis`) and remotes with a namespace prefix are not affected. What would close it:
-the format naming one canonical package for both spellings in the targets it authorizes, which changes the grants that match today.
 
 ### H-1420 · While the main installation admits anonymous reads, a client's first HEAD of a tag without a credential is forwarded on every pull
 

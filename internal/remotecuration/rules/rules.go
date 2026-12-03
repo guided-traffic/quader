@@ -50,15 +50,38 @@ type Canon struct {
 	Name    func(string) (string, bool)
 	Version func(string) (string, bool)
 	Order   rc.VersionOrder
+	// Spelling returns the canonical spelling of a folded name and its other one, "" when it has one: the repository's
+	// (repository.Repository.Spellings), nil for a repository whose names have one spelling. A package or version rule and a question
+	// meet in the canonical spelling, and a section matches a name in either (formats/oci.md Q-OCI-279: on a Docker Hub remote `nginx`
+	// is `library/nginx`).
+	Spelling func(string) (canonical, other string)
 }
 
 func (c Canon) name(s string) string {
 	if c.Name != nil {
 		if n, ok := c.Name(s); ok {
-			return n
+			s = n
 		}
 	}
-	return s
+	return c.canonical(s)
+}
+
+// canonical is the canonical spelling of a folded name.
+func (c Canon) canonical(s string) string {
+	if c.Spelling == nil || s == "" {
+		return s
+	}
+	n, _ := c.Spelling(s)
+	return n
+}
+
+// other is the other spelling of a folded name, "" for none.
+func (c Canon) other(s string) string {
+	if c.Spelling == nil || s == "" {
+		return ""
+	}
+	_, o := c.Spelling(s)
+	return o
 }
 
 func (c Canon) version(s string) string {
@@ -82,6 +105,11 @@ type section struct {
 	pattern string
 	effect  rc.Effect
 	match   Matcher
+}
+
+// matches reports whether the section's pattern matches the name or its other spelling (other, "" for none).
+func (sec *section) matches(name, other string) bool {
+	return sec.match(name) || other != "" && sec.match(other)
 }
 
 // versionRule is one version rule of a package as the set holds it.
@@ -152,7 +180,7 @@ func Compile(mode rc.Mode, revision int64, list []Rule, compile Compiler, canon 
 			s.sections = append(s.sections, section{pattern: r.Pattern, effect: r.Effect, match: m})
 			continue
 		case rc.KindPackage:
-			p := s.pkg(r.Name)
+			p := s.pkg(canon.canonical(r.Name))
 			p.effect = r.Effect
 			if r.Range.Set() {
 				rng, err := canon.compileRange(r)
@@ -162,7 +190,7 @@ func Compile(mode rc.Mode, revision int64, list []Rule, compile Compiler, canon 
 				p.rng = rng
 			}
 		case rc.KindVersion:
-			p := s.pkg(r.Name)
+			p := s.pkg(canon.canonical(r.Name))
 			p.versions = append(p.versions, versionRule{version: r.Version, effect: r.Effect})
 			if r.Effect == rc.Allow {
 				p.allows = true
@@ -402,9 +430,10 @@ func (s *Set) Package(name string) rc.Decision {
 // none matches.
 func (s *Set) sectionDecision(name string) (rc.Decision, bool) {
 	var allow *section
+	other := s.canon.other(name)
 	for i := range s.sections {
 		sec := &s.sections[i]
-		if !sec.match(name) {
+		if !sec.matches(name, other) {
 			continue
 		}
 		if sec.effect == rc.Block {
@@ -462,8 +491,9 @@ func (s *Set) Blocks(term string) bool {
 	if p := s.pkgs[t]; p != nil && p.effect == rc.Block {
 		return true
 	}
+	other := s.canon.other(t)
 	for _, sec := range s.sections {
-		if sec.effect == rc.Block && sec.match(t) {
+		if sec.effect == rc.Block && sec.matches(t, other) {
 			return true
 		}
 	}
@@ -482,8 +512,9 @@ func (s *Set) KeepsAway(term string) bool {
 		return true
 	}
 	covered := false
+	other := s.canon.other(t)
 	for _, sec := range s.sections {
-		if sec.match(t) {
+		if sec.matches(t, other) {
 			covered = true
 		}
 	}

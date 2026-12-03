@@ -16,6 +16,7 @@ import (
 	"crypto/sha1" //nolint:gosec // SHA-1 is one of the digests a repository stores
 	"crypto/sha256"
 	"crypto/sha512"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -33,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -46,6 +48,9 @@ type HostOptions struct {
 	Class formats.Class
 	// RepoKey is the repository key within the project "it"; "main" when empty.
 	RepoKey string
+	// RemoteURL is the upstream of a remote repository, its remote.url; the repository is then built as the snapshot builds it, with the
+	// format's spellings of a name bound to it (repository.Repository.Spellings). Empty: a remote without a remote section.
+	RemoteURL string
 	// BaseURL is the response base URL; [DefaultBaseURL] when empty.
 	BaseURL string
 	// Data is the in-memory twin of the format's data port. NewHost refuses it, as
@@ -256,6 +261,9 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 		props:   map[int64]map[string]string{},
 		renders: map[formats.RenditionKey][]byte{},
 	}
+	if o.RemoteURL != "" && o.Class == formats.Remote {
+		h.repo = remoteRepository(f, o)
+	}
 	if len(o.Members) > 0 {
 		r := repository.Assemble(*h.repo, o.Members, nil, 0)
 		h.repo = &r
@@ -266,6 +274,22 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 	}
 	h.withDelivery(o)
 	return h
+}
+
+// remoteRepository builds the remote repository of the options with its upstream, over a catalog that holds the format alone.
+func remoteRepository(f formats.Format, o HostOptions) *repository.Repository {
+	cat := catalog.NewRegistry()
+	cat.Register(formats.CatalogEntry(f))
+	cfg, err := json.Marshal(map[string]any{"remote": map[string]string{"url": o.RemoteURL}})
+	if err != nil {
+		panic("formattest: " + err.Error())
+	}
+	r, err := repository.Build(1, 1, qname.Repo{Project: "it", Key: o.RepoKey}, repository.Remote, string(f.Descriptor().ID), cfg, cat)
+	if err != nil {
+		panic("formattest: the remote repository does not build: " + err.Error())
+	}
+	r.ID, r.Lifecycle = "1", repository.Active
+	return &r
 }
 
 // Format returns the format the Host serves.

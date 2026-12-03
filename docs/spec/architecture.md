@@ -2026,6 +2026,7 @@ type Capabilities struct {
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, ADR-293)
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
+	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
 	SignatureCoverage SignatureCoverage // nil for a format whose signatures cover the artifact itself (signatures.md R-SIG-030)
 	AttestationReferrer AttestationReferrer // nil for a format whose attestations the API alone serves (signatures.md R-SIG-054)
 	Deprecations  DeprecationFinder    // nil for a format whose versions are never deprecated (api-and-ui.md R-API-085, ADR-286)
@@ -2038,6 +2039,14 @@ type Capabilities struct {
 // for either spelling holds for a link as it does for a read (Q-OCI-129).
 type SourceSpeller interface {
 	SourceSpellings(upstreamURL string, p Path) []Path
+}
+
+// NameSpeller is the optional interface of a Format whose package names have two spellings in a remote repository of some upstream (OCI on
+// Docker Hub without a namespace prefix: `nginx` and `library/nginx` are one image, `library/nginx`). NameSpellings returns the canonical
+// spelling of a name and its other one, "" when it has none. Register derives the catalog's Spellings from it (formats/oci.md Q-OCI-279,
+// ADR-327).
+type NameSpeller interface {
+	NameSpellings(upstreamURL, name string) (canonical, other string)
 }
 
 // ViewSizer is the optional interface of a Format whose version has a size that is not the sum of the version's files (an OCI tag:
