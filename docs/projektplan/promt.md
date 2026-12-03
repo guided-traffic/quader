@@ -1365,6 +1365,26 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   **Finding, open:** `TestR_REPO_052_TheByteBoundHoldsAcrossPassesWhileTheFoldCountsWhatWasStored` (integration `mirror`, shard a of run
   46982341560) stored 1 of the expected 2 artifacts before `bound_reached` (5 × 100 bytes, bound 250); #21 does not touch the mirror and
   the shard was green one run before; re-run started.
+- **Landed 2026-12-03, 00:xx to 02:xx:** #42 (`d9d0f41da`, Q-MAL-141, H-2401: a verdict of an older `clamd` gains cycle/6 of scan
+  pressure, below one download's demand, migration 00180), 0.192.1. **The owner's installation broke at 0.192.0 and 0.192.1:** #35b had
+  edited the applied migration `00094_clamav.sql` in place (accepted at landing by the development agent as "pre-alpha"), and the migrate
+  job refused the database with a checksum mismatch; the pods stayed on 0.191.6. Hotfix `8fc6fc393`: 00094 restored byte for byte to
+  0.191.6, the change as `00181_clamav_cld.sql` (a `.cud` row becomes history), a committed checksum list that fails any edited, renamed or
+  removed migration (`TestR_ARCH_026_AMigrationOnMainIsNeverEdited`), the documented "may be edited" rule (Q-ARCH-340) withdrawn; 0.192.2,
+  and the owner's installation upgraded at once. #28 (`0a4256bfe`, Q-REPO-495, H-1941: a new value of a declared account's Secret is one
+  audit event across replicas, a keyed fingerprint, migration 00182; the return to an earlier value is H-2542). With this entry: #16
+  (Q-BAS-544, H-1384: a new caller's first read of a cached file costs one request, as an uncached one), #16b (Q-BAS-545, H-1382: a
+  negative entry the same; the check's `packages` member removed, interface 17), #19 (H-74: the default S3 chain names its provider once),
+  #51 (H-79: the charts pull the release's images by digest, written by the release job from the pushed index), #53 (H-589: no writing
+  token in a download; the cloudnative-pg chart verified against its publisher's pinned key), System status tracks its warning lists by
+  position (NG0956 seen once in CI), the malware settings shot re-taken, and the mirror fix: **the finding of `TestR_REPO_052` was a
+  product defect** — a fold between a fill's commit and the pass's note counted a stored artifact twice (CI log: 1 stored, 200 used); the
+  bound now reads the folded counter and the unfolded deltas in one statement, Q-REPO-159 revised, H-527 closed, H-505 narrowed to the
+  artifacts in flight. Gates on the stacked tip: `make test`, `make web-test`, coverage; per package before: integration `bastion`,
+  `bastioniface`, `mirror`, chart-lint, chart-test, actionlint. **The first release after this push is watched closely: #51 changes the
+  release job.**
+  **Measurement owed:** the mirror pass now reads a repository's unfolded usage deltas per artifact, the table has no index on the
+  repository; cost at a high cluster write rate not measured.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
