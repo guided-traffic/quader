@@ -46,6 +46,8 @@ func TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMay
 	st.FoldText()
 	st.Exec(`ANALYZE packages, package_versions, package_dependencies`)
 	one := st.Text(`SELECT '{' || id || '}' FROM repositories WHERE key = 'npm-a'`)
+	// A caller whose grant on npm-a narrows it to the names "pkg-1…", compiled as the decision point compiles it (Q-API-489).
+	narrowed := `{"` + strings.Trim(one, "{}") + `":{"a":[[[{"ni":"(?s)^(?:pkg-1[^/]*)$"}]]]}}`
 
 	explain := func(t *testing.T, statement, values string) string {
 		t.Helper()
@@ -69,8 +71,10 @@ func TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMay
 		return strings.Join(plan, "\n")
 	}
 	for _, c := range []struct{ name, values string }{
-		// repos, names, self, withheld, whole, rows, max_rows
-		{"PackageViewDependents", `'` + one + `', '{lib}', 'lib', '{}', '` + one + `', '{}', 51`},
+		// repos, names, self, withheld, whole, rows, readable, max_rows: a reader of the whole repository
+		{"PackageViewDependents", `'` + one + `', '{lib}', 'lib', '{}', '` + one + `', '{}', '{}', 51`},
+		// the same for a reader whose read of it the statement decides with the compiled filter
+		{"PackageViewDependents", `'` + one + `', '{lib}', 'lib', '{}', '{}', '{}', '` + narrowed + `', 51`},
 		// repos, names, self, max_rows
 		{"PackageViewDependentVersions", `'` + one + `', '{lib}', 'lib', 100001`},
 	} {
