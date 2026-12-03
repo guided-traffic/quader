@@ -210,7 +210,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   of 100 ms of the subject's figure, never below 64 KiB a second per transfer, [pace.go](../../internal/bastion/budget/pace.go)), `Served`,
   `Refused` (the block of Q-BAS-472) and `End`; Audit decides in `decide`. The usage buffer is [internal/bastion/usage](../../internal/bastion/usage/usage.go)
   (Q-LIM-308). The engine's glue is [budget.go](../../internal/bastion/engine/budget.go) (`stepBudget` after `stepCredentials`, `learnSubject`
-  in `recordAnswers` and `applyCheck`, `chargeUpstream` in `forward` and `checkShape`, `admitTransfer` in `serveSource`, `serveFill` and
+  in `recordAnswers`, `chargeUpstream` in `forward`, `admitTransfer` in `serveSource`, `serveFill` and
   `passThrough`, the bytes and the pace in `countingWriter`, `endCharge` in `rq.end`, `refuseBudget` through the format's shape). The
   counters are `shared.State.Budget`, the throughput's counter type in a Valkey key family of its own, `budget` (`cluster.CountersBudget`,
   up to 50 hours); the local counters now keep the expiry they were made with, as Valkey's `EXPIRE NX` does. The settings gained

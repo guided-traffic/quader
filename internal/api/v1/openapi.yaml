@@ -15291,7 +15291,7 @@ paths:
         last contact at most once a minute, with the edge figure (`Quader-Bastion-Edge-Limit`) and whether its catalogue is kept
         (`Quader-Bastion-Catalogue-Kept`) when the replica reports them; a malformed value of either answers `400
         malformed_request`. Not part of the management API's v1 promise but of the interface version (R-ARCH-025, R-BAS-009).
-      x-quader-bastion-interface: 16
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -15340,12 +15340,10 @@ paths:
         The Bastion interface (R-BAS-011, R-BAS-012). Validates the caller's credential as a direct request would (R-AUTH-023
         including the failed-credential throttle for `clientAddress`, `token.rejected` with that address) and answers the
         subject and, for at most `bastions.check.max_repositories` repository keys, the read shape `full`, `partial` or `none`
-        with the status the caller would receive, and for each requested (repository, package) pair the caller's package shape
-        `full` or `partial` (R-BAS-083). It writes no `authz.denied` events. A repository name without a project
-        (`npm-all` instead of `web/npm-all`) answers `400 malformed_request`, like a body that does not read; a pair that
-        breaks a rule of R-BAS-083 answers `422` with a field error at `/packages/<i>`; another interface version answers
-        `400 bastion_interface_mismatch`.
-      x-quader-bastion-interface: 16
+        with the status the caller would receive; it asks and answers no package (R-BAS-083). It writes no `authz.denied`
+        events. A repository name without a project (`npm-all` instead of `web/npm-all`) answers `400 malformed_request`, like
+        a body that does not read; another interface version answers `400 bastion_interface_mismatch`.
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -15395,7 +15393,7 @@ paths:
         `cursor` of an earlier answer or a synthetic `t:<RFC 3339>`; the answer holds every entry newer than the cursor and the
         entries within `bastions.feed.lookback` behind it, which the Bastion skips by ID. `reset: true` tells the Bastion to
         drop every answer.
-      x-quader-bastion-interface: 16
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -15451,7 +15449,7 @@ paths:
         events stores neither, so a batch sent again is never counted twice. The body is at most `bastions.downloads.max_batch` ×
         10 KiB for the events, 640 bytes for each of 100,000 usage rows and 256 KiB for the rest (Q-BAS-442), about 71 MiB with
         the defaults.
-      x-quader-bastion-interface: 16
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -15497,7 +15495,7 @@ paths:
         `reset: true` tells the Bastion to read the list again from 0. While the registration's switch `gui` is off the answer is
         `404 not_found`. The list is what the builder kept at its last run (R-BAS-104, R-BAS-105); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 16
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -15551,7 +15549,7 @@ paths:
         `400 malformed_request`; while the
         registration's switch `gui` is off, for a documentation path while `docs` is off, and for a path the builder's last run did
         not keep (R-BAS-104), the answer is `404 not_found`.
-      x-quader-bastion-interface: 16
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -15607,7 +15605,7 @@ paths:
         twice or more paths than the bound answer `400 malformed_request`; while the registration's switch `gui` is off the
         answer is `404 not_found`; a document the catalogue does not hold, and a documentation path while `docs` is off, is a
         frame with `missing: true`; the catalogue holds what the builder kept at its last run (R-BAS-104).
-      x-quader-bastion-interface: 16
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -15666,7 +15664,7 @@ paths:
         repository with its format, class and whether its wiki is public. While the registration's switch `gui` is off the
         answer is `404 not_found`. The set is the one of the builder's last run (R-BAS-104); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 16
+      x-quader-bastion-interface: 17
       x-quader-permission:
         bastion: true
       parameters:
@@ -34124,7 +34122,7 @@ components:
     BastionCheckRequest:
       type: object
       additionalProperties: false
-      required: [credential, clientAddress, repositories, packages]
+      required: [credential, clientAddress, repositories]
       properties:
         credential:
           type: [string, "null"]
@@ -34138,32 +34136,10 @@ components:
           items:
             type: string
             maxLength: 97
-        packages:
-          type: array
-          description: >-
-            The (repository, package) pairs to answer for (R-BAS-083): at most `bastions.check.max_repositories`, each
-            repository named in `repositories`, no pair twice; empty when the Bastion asks about none.
-          items:
-            $ref: "#/components/schemas/BastionCheckPackage"
-    BastionCheckPackage:
-      type: object
-      additionalProperties: false
-      required: [repository, package]
-      properties:
-        repository:
-          type: string
-          maxLength: 97
-          example: web/docker
-        package:
-          type: string
-          maxLength: 512
-          minLength: 1
-          description: The package name, decoded, as the format's coordinates carry it; 1 to 512 bytes of UTF-8 without a control character.
-          example: library/nginx
     BastionCheckAnswer:
       type: object
       additionalProperties: false
-      required: [subject, repositories, packages]
+      required: [subject, repositories]
       properties:
         subject:
           $ref: "#/components/schemas/BastionSubject"
@@ -34171,26 +34147,6 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/BastionRepositoryRead"
-        packages:
-          type: array
-          description: One element per requested pair, in request order; empty for a subject that is not usable (R-BAS-083).
-          items:
-            $ref: "#/components/schemas/BastionPackageRead"
-    BastionPackageRead:
-      type: object
-      additionalProperties: false
-      required: [repository, package, read]
-      properties:
-        repository:
-          type: string
-          example: web/docker
-        package:
-          type: string
-          example: library/nginx
-        read:
-          type: string
-          enum: [full, partial]
-          description: The caller's package shape (R-BAS-080); a pair whose repository reads `none` reads `partial`.
     BastionSubject:
       type: object
       additionalProperties: false

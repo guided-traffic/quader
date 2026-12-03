@@ -11011,10 +11011,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-455 questions on [spec/bastion.md](spec/bastion.md).
+456 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 455 questions</summary>
+<summary>Q-BAS: 456 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11473,6 +11473,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-542](spec/bastion.md#q-bas-542--a-link-is-a-credential-of-its-own-kind-on-the-wire) | A link is a credential of its own kind on the wire | Decided by the development agent | — | — |
 | [Q-BAS-543](spec/bastion.md#q-bas-543--a-bastion-reports-a-links-download-whatever-is-recorded) | A Bastion reports a link's download whatever is recorded | Decided by the development agent | — | — |
 | [Q-BAS-544](spec/bastion.md#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background) | A caller without a shape answer gets the conditional request at once, and its shape is learned in the background | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The conditional request at once; a refusal's shape learned by a check in the background | — |
+| [Q-BAS-545](spec/bastion.md#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package) | A negative entry costs a caller without a shape answer the forward, and the check asks no package | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The forward, as for an unknown path; the shape from the marking or the check in the background | — |
 
 </details>
 

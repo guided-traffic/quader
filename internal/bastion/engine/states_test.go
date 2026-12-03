@@ -119,19 +119,21 @@ func TestR_BAS_028_AMismatchOrARefusedTokenOnARequestMakesTheReplicaUnreachable(
 			s := newSiteHarness(t, options{})
 			who, path := s.full, tgz
 			if row.viaCheck {
-				// A negative entry exists and the reader has no shape answer yet: the check asks the main installation
-				// (R-BAS-024). A cached entry is no longer the way: its first read is the conditional request (Q-BAS-544).
-				path = "/api/npm/web/npm-all/no-such-package"
-				if w := s.get(path, "Authorization", bearer(s.full)); w.Code != http.StatusNotFound {
-					t.Fatalf("prime: %d %s", w.Code, w.Body)
-				}
-				who = s.part
+				// The Bastion sends a check only in the background, after an answer that taught no shape (Q-BAS-544,
+				// Q-BAS-545): a reader the main installation refuses without one gets its refusal, and the check behind it
+				// meets the cause.
+				path, who = "/api/npm/web/npm-all/no-such-package", newToken(t, "pat")
+				s.site.addReader(who, &reader{id: "refused", read: iface.ReadNone})
 				s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) { return iface.CheckAnswer{}, row.cause }
-			}
-			s.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) { return nil, row.cause }
-			w := s.get(path, "Authorization", bearer(who))
-			if w.Code != 503 || problemCode(w) != "unavailable" {
-				t.Fatalf("%d %s", w.Code, w.Body)
+				if w := s.get(path, "Authorization", bearer(who)); w.Code != http.StatusNotFound {
+					t.Fatalf("the refusal before the check: %d %s", w.Code, w.Body)
+				}
+				s.e.wg.Wait()
+			} else {
+				s.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) { return nil, row.cause }
+				if w := s.get(path, "Authorization", bearer(who)); w.Code != 503 || problemCode(w) != "unavailable" {
+					t.Fatalf("%d %s", w.Code, w.Body)
+				}
 			}
 			if s.link.Reachable() {
 				t.Fatal("the link was not told: Link.Guard makes the replica unreachable at once")

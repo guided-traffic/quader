@@ -16,59 +16,70 @@ import (
 // absentPath is a name no reader finds: a full reader's 404 is marked absent and kept as a negative entry (R-BAS-024).
 const absentPath = "/api/npm/web/npm-all/no-such-package"
 
-// warmNegative keeps the negative entry of absentPath. A caller without a shape answer that reads it is asked the check
-// before the entry is replayed: since Q-BAS-544 the one read that asks the check in the foreground.
-func warmNegative(t *testing.T, s *siteHarness) {
+// refusedFirst gives the harness a reader the main installation refuses without a shape (its coarse check refused, Q-BAS-71)
+// and answers the check with sub and repos: the reader's first read is the forward, and the check behind its refusal runs in the
+// background (Q-BAS-544, Q-BAS-545). It returns the reader's token once that check ended.
+func refusedFirst(t *testing.T, s *siteHarness, sub iface.Subject, repos map[string]iface.RepositoryRead) string {
 	t.Helper()
-	if w := s.get(absentPath, "Authorization", bearer(s.full)); w.Code != http.StatusNotFound {
-		t.Fatalf("warm: %d", w.Code)
+	tok := newToken(t, "pat")
+	s.site.addReader(tok, &reader{id: "refused", read: iface.ReadNone})
+	s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) {
+		return iface.CheckAnswer{Subject: sub, Repositories: repos}, nil
 	}
+	before := s.main.count()
+	if w := s.get(absentPath, "Authorization", bearer(tok)); w.Code != http.StatusNotFound {
+		t.Fatalf("the first read: %d %s", w.Code, w.Body)
+	}
+	s.e.wg.Wait()
+	if got := s.main.count(mainclient.KindForward, mainclient.KindCheck); got-before != 2 {
+		t.Fatalf("the first read cost %d requests, want the forward and the check behind it", got-before)
+	}
+	return tok
 }
 
-func TestR_BAS_011_TheCheckAnswersTheSubjectsTheBastionDoesNotServe(t *testing.T) {
+// TestR_BAS_011_ABackgroundCheckKeepsAnInvalidCredentialAndNothingOfASubjectItDoesNotServe: the check behind a refusal that
+// calls the credential invalid is kept, counted as a failed authentication, and refuses the caller's next read with 401 without a
+// request; a throttled subject is kept as nothing, so the next read is the forward again.
+func TestR_BAS_011_ABackgroundCheckKeepsAnInvalidCredentialAndNothingOfASubjectItDoesNotServe(t *testing.T) {
 	seven := 7
 	for name, c := range map[string]struct {
 		subject iface.Subject
 		status  int
 		code    string
-		retry   string
+		sends   int
 	}{
-		"invalid":           {iface.Subject{Kind: iface.SubjectInvalid}, 401, "invalid_token", ""},
-		"anonymous refused": {iface.Subject{Kind: iface.SubjectAnonymousRefused}, 401, "credentials_required", ""},
-		"throttled":         {iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &seven}, 429, "rate_limited", "7"},
+		"invalid":   {iface.Subject{Kind: iface.SubjectInvalid}, 401, "invalid_token", 0},
+		"throttled": {iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &seven}, 404, "not_found", 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newSiteHarness(t, options{})
-			warmNegative(t, s)
-			other := newToken(t, "pat")
-			s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) { return iface.CheckAnswer{Subject: c.subject}, nil }
-			w := s.get(absentPath, "Authorization", bearer(other))
-			if w.Code != c.status || problemCode(w) != c.code || (c.retry != "" && w.Header().Get("Retry-After") != c.retry) {
+			tok := refusedFirst(t, s, c.subject, nil)
+			if c.subject.Kind == iface.SubjectInvalid && s.guard.failedCount() != 1 {
+				t.Fatal("the failed authentication is not counted")
+			}
+			before := s.main.count(mainclient.KindForward)
+			w := s.get(absentPath, "Authorization", bearer(tok))
+			if w.Code != c.status || problemCode(w) != c.code {
 				t.Fatalf("%d %s %v", w.Code, w.Body, w.Header())
 			}
-			if c.subject.Kind == iface.SubjectInvalid {
-				if s.guard.failedCount() != 1 {
-					t.Fatal("the failed authentication is not counted")
-				}
-				before := s.main.count()
-				s.get(absentPath, "Authorization", bearer(other))
-				if s.main.count() != before {
-					t.Fatal("a kept invalid answer was asked again")
-				}
+			if got := s.main.count(mainclient.KindForward) - before; got != c.sends {
+				t.Fatalf("the next read sent %d forwards, want %d", got, c.sends)
 			}
 		})
 	}
 }
 
+// TestR_BAS_011_AnUnknownRepositoryInTheCheckIsNone: a check answer that leaves the repository out is kept as none with 404, so
+// the caller's next read is refused without a request.
 func TestR_BAS_011_AnUnknownRepositoryInTheCheckIsNone(t *testing.T) {
 	s := newSiteHarness(t, options{})
-	warmNegative(t, s)
-	other := newToken(t, "pat")
-	s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) {
-		return iface.CheckAnswer{Subject: tokenSubject("x", nil), Repositories: map[string]iface.RepositoryRead{}}, nil
-	}
-	if w := s.get(absentPath, "Authorization", bearer(other)); w.Code != 404 || problemCode(w) != "not_found" || w.Header().Get("Cache-Control") != "no-store" {
+	tok := refusedFirst(t, s, tokenSubject("x", nil), map[string]iface.RepositoryRead{})
+	before := s.main.count()
+	if w := s.get(absentPath, "Authorization", bearer(tok)); w.Code != 404 || problemCode(w) != "not_found" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("%d", w.Code)
+	}
+	if s.main.count() != before {
+		t.Fatal("a none answer of the check was not kept")
 	}
 }
 
@@ -151,7 +162,7 @@ func TestR_BAS_018_ARequestWithTheFullKeyWaitsForTheFlightOfThePlainKey(t *testi
 		t.Fatal("the request did not wait for the flight")
 	case <-time.After(100 * time.Millisecond):
 	}
-	s.e.fetches.finish(doc, c, nil, nil)
+	s.e.fetches.finish(doc, c)
 	if !<-done {
 		t.Fatal("the request did not decide again")
 	}

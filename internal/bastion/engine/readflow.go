@@ -1,12 +1,10 @@
 package engine
 
 import (
-	"context"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
 	"github.com/guided-traffic/quader/internal/bastion/cache"
-	"github.com/guided-traffic/quader/internal/bastion/guard"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
@@ -125,7 +123,7 @@ func (e *engine) firstRead(q *rq, ent *cache.Entry) (done, again bool) {
 		}
 		return true, false
 	}
-	q.endFirst = func() { e.checks.finish(key, c, nil, nil) }
+	q.endFirst = func() { e.checks.finish(key, c) }
 	defer q.endFirst()
 	return e.conditional(q, ent, e.privGet(q.cred.key, q.cacheKey)), false
 }
@@ -146,24 +144,16 @@ func (e *engine) waitFirst(q *rq, c *call) bool {
 	return false
 }
 
-// fromNegative replays a negative entry to a caller whose full read of the repository is confirmed
-// (R-BAS-024, Q-BAS-42); a caller without a shape answer gets one first.
+// fromNegative replays a negative entry to a caller whose full read of the repository is confirmed (R-BAS-024, Q-BAS-42). A
+// caller without a shape answer is not asked the check first: its request is forwarded as the request for an unknown path is,
+// one round trip whether the path has a negative entry or not, and the marking of the answer, or the check learnShape sends in
+// the background after a refusal, supplies its shape for the next read (Q-BAS-545).
 func (e *engine) fromNegative(q *rq, shape *answerVal) bool {
-	n := e.negGet(q.ctx(), q.cacheKey)
-	if n == nil || n.Repository != q.repo {
+	if !isFull(shape) {
 		return false
 	}
-	if shape == nil {
-		var done bool
-		if shape, done = e.checkShape(q); done {
-			return true
-		}
-		if shape.Read == iface.ReadNone {
-			e.refuseNone(q, shape)
-			return true
-		}
-	}
-	if !isFull(shape) {
+	n := e.negGet(q.ctx(), q.cacheKey)
+	if n == nil || n.Repository != q.repo {
 		return false
 	}
 	q.finish(metrics.ClassAbsent, metrics.ResultHit)
@@ -240,72 +230,10 @@ func (e *engine) servePrivate(q *rq, d *privDoc, result string) bool {
 	return true
 }
 
-// checkResult is what the check leader hands to its waiters.
+// checkResult is what a check answered and when it was sent.
 type checkResult struct {
 	answer iface.CheckAnswer
 	sentAt time.Time
-}
-
-// storedCheck rebuilds the result of a check from the answers a check that ended meanwhile stored, so the caller
-// that reached the collapse after that check left it uses them and sends none of its own (R-BAS-022). It reports false
-// when the store holds no usable shape answer and, for a token, no usable credential answer of a valid token.
-func (e *engine) storedCheck(ctx context.Context, q *rq) (checkResult, bool) {
-	shape := e.answers.shape(ctx, q.cred.key, q.repo)
-	if shape == nil {
-		return checkResult{}, false
-	}
-	sub := iface.Subject{Kind: iface.SubjectAnonymous}
-	if !q.cred.anonymous {
-		cred := e.answers.credential(ctx, q.cred.key)
-		if cred == nil || cred.Subject.Kind != iface.SubjectToken {
-			return checkResult{}, false
-		}
-		sub = cred.Subject
-	}
-	rr := iface.RepositoryRead{Read: shape.Read, Status: shape.Status}
-	return checkResult{
-		answer: iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{q.repo: rr}},
-		sentAt: shape.ObtainedAt,
-	}, true
-}
-
-// checkShape asks the check of R-BAS-011 for the caller's credential and the addressed repository before a negative entry is
-// replayed to a caller without a shape answer (R-BAS-024): one request per credential and repository, collapsed. It asks no
-// package: a cached entry's first read is the conditional request, whose marking supplies the package answer (Q-BAS-544). It
-// returns the shape answer the check gave; done is true when it answered the request itself.
-func (e *engine) checkShape(q *rq) (shape *answerVal, done bool) {
-	if !e.d.Link.Reachable() {
-		e.unreachable(q)
-		return nil, true
-	}
-	if v := e.d.Guard.Miss(q.ctx(), q.addr, guard.Credentialed(!q.cred.anonymous)); !v.Allowed {
-		e.refuseVerdict(q, v)
-		return nil, true
-	}
-	if !e.chargeUpstream(q) {
-		return nil, true
-	}
-	key := "check|" + q.cred.key + "|" + q.repo
-	res, err := e.checks.do(q.ctx(), key, func(ctx context.Context) (any, error) {
-		// This caller read its answers before the check of an earlier leader stored its own, and led only
-		// after that check left the collapse: what the earlier check stored answers it.
-		if r, ok := e.storedCheck(ctx, q); ok {
-			return r, nil
-		}
-		req := iface.CheckRequest{ClientAddress: q.clientText, Repositories: []string{q.repo}}
-		if !q.cred.anonymous {
-			t := q.cred.token
-			req.Credential = &t
-		}
-		sent := e.now()
-		ans, err := e.d.Main.Check(ctx, e.budgetClass(q), req)
-		return checkResult{answer: ans, sentAt: sent}, err
-	})
-	if err != nil {
-		e.mainError(q, err)
-		return nil, true
-	}
-	return e.applyCheck(q, res.(checkResult))
 }
 
 func (e *engine) budgetClass(q *rq) mainclient.Class {
@@ -313,36 +241,6 @@ func (e *engine) budgetClass(q *rq) mainclient.Class {
 		return mainclient.Anonymous
 	}
 	return mainclient.Authenticated
-}
-
-// applyCheck keeps the credential and shape answers of a check and turns the subjects the Bastion does not serve into their
-// answers (R-BAS-011, R-BAS-029).
-func (e *engine) applyCheck(q *rq, r checkResult) (shape *answerVal, done bool) {
-	sub := r.answer.Subject
-	shape = e.recordCheck(q.ctx(), q.cred, q.repo, q.addr, r)
-	switch sub.Kind {
-	case iface.SubjectInvalid:
-		e.refuse(q, e.errInvalidToken(q), metrics.RefusedInvalid)
-		return nil, true
-	case iface.SubjectAnonymousRefused:
-		e.refuse(q, e.errCredentialsRequired(q), metrics.RefusedInvalid)
-		return nil, true
-	case iface.SubjectThrottled:
-		after := time.Second
-		if sub.RetryAfterSeconds != nil {
-			after = time.Duration(*sub.RetryAfterSeconds) * time.Second
-		}
-		e.refuseVerdict(q, guard.Verdict{Code: iface.CodeRateLimited, RetryAfter: after, Reason: metrics.RefusedRateLimited})
-		return nil, true
-	}
-	if shape == nil {
-		// A subject kind this Bastion does not know: the interface versions would differ.
-		e.fail(q, mainclient.ErrUnreachable)
-		return nil, true
-	}
-	q.subject = sub
-	e.learnSubject(q, sub)
-	return shape, false
 }
 
 // keepInvalid keeps the main installation's statement that a credential is invalid, like an allowance, and
@@ -394,7 +292,7 @@ func (e *engine) miss(q *rq) (again bool) {
 	if e.leftEntry(q) {
 		// The flight this request would have waited for ended between its look at the cache and its join: the
 		// leader's entry is there now, so decide again instead of fetching a second time (R-BAS-018, R-BAS-025).
-		e.fetches.finish(key, c, nil, nil)
+		e.fetches.finish(key, c)
 		return true
 	}
 	held, release := e.remoteLock(q)
@@ -404,7 +302,7 @@ func (e *engine) miss(q *rq) (again bool) {
 		if release != nil {
 			release()
 		}
-		e.fetches.finish(key, c, nil, nil)
+		e.fetches.finish(key, c)
 	})
 	defer q.flight.done()
 	if !held {

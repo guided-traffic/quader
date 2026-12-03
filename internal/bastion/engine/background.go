@@ -50,12 +50,12 @@ func (e *engine) checkInBackground(q *rq) {
 	// that check stored its result and reaches this point after the check left the collapse. Only the current answer decides
 	// whether a check is due.
 	if !e.shapeDue(q) {
-		e.checks.finish(key, c, nil, nil)
+		e.checks.finish(key, c)
 		return
 	}
 	cred, repo, addr, client, class := q.cred, q.repo, q.addr, q.clientText, e.budgetClass(q)
 	if !e.background(func() {
-		defer e.checks.finish(key, c, nil, nil)
+		defer e.checks.finish(key, c)
 		// The check waits for a slot as a request does, with the configuration applied when it starts; of an anonymous answer
 		// it takes from the anonymous ceiling as well (R-BAS-094), in the budget of its class.
 		ctx, cancel := context.WithTimeout(context.Background(), e.cfg.Main.ResponseHeaderTimeout+e.d.Link.Configuration().Current().Slots.QueueTimeout)
@@ -73,7 +73,7 @@ func (e *engine) checkInBackground(q *rq) {
 		// The check asks no package: package answers come with the markings and renew by use (Q-BAS-248).
 		e.recordCheck(ctx, cred, repo, addr, checkResult{answer: ans, sentAt: sent})
 	}) {
-		e.checks.finish(key, c, nil, nil)
+		e.checks.finish(key, c)
 	}
 }
 

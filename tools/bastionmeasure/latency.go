@@ -57,7 +57,7 @@ func latency(args []string) error {
 		}
 		body := jsonBody(iface.CheckRequest{
 			Credential: c, ClientAddress: fmt.Sprintf("198.51.100.%d", i%250+1),
-			Repositories: []string{*project + "/npm-local"}, Packages: iface.CheckPackages{},
+			Repositories: []string{*project + "/npm-local"},
 		})
 		start := time.Now()
 		a, err := mc.do("POST", iface.PathCheck, body, "Content-Type", iface.MediaType, "Accept", iface.MediaType,

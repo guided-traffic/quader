@@ -1,17 +1,11 @@
 package engine
 
-import (
-	"context"
-	"errors"
-	"sync"
-)
+import "sync"
 
 // call is one in-flight operation that concurrent callers of the same key share.
 type call struct {
 	done chan struct{}
 	once sync.Once
-	val  any
-	err  error
 	// started is closed when the leader's response became a fill that the waiters follow from its spool instead of
 	// waiting for its end (R-BAS-054, Q-BAS-172); run is the fill, set before started is closed.
 	started   chan struct{}
@@ -58,26 +52,15 @@ func (g *group) running(key string) *call {
 
 // finish ends the leader's call and wakes the waiters. A call ends once: a second finish changes nothing, and
 // never removes a later call of the same key.
-func (g *group) finish(key string, c *call, val any, err error) {
+func (g *group) finish(key string, c *call) {
 	c.once.Do(func() {
 		g.mu.Lock()
 		if g.calls[key] == c {
 			delete(g.calls, key)
 		}
 		g.mu.Unlock()
-		c.val, c.err = val, err
 		close(c.done)
 	})
-}
-
-// wait blocks until the leader finished or ctx ended.
-func (c *call) wait(ctx context.Context) error {
-	select {
-	case <-c.done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
 
 // handle is what a request that leads a fetch holds: the end of the flight, which wakes the waiters and frees the
@@ -117,34 +100,4 @@ func (h *handle) take() func() {
 	h.taken = true
 	h.mu.Unlock()
 	return h.end
-}
-
-// do runs fn once per key at a time and hands its result to every concurrent caller. A waiter whose leader
-// was cancelled by the leader's own client runs the operation itself.
-func (g *group) do(ctx context.Context, key string, fn func(context.Context) (any, error)) (any, error) {
-	for {
-		c, leader := g.join(key)
-		if leader {
-			return g.lead(ctx, key, c, fn)
-		}
-		if err := c.wait(ctx); err != nil {
-			return nil, err
-		}
-		if errors.Is(c.err, context.Canceled) && ctx.Err() == nil {
-			continue
-		}
-		return c.val, c.err
-	}
-}
-
-func (g *group) lead(ctx context.Context, key string, c *call, fn func(context.Context) (any, error)) (any, error) {
-	defer func() {
-		if r := recover(); r != nil {
-			g.finish(key, c, nil, errors.New("engine: the shared operation panicked"))
-			panic(r)
-		}
-	}()
-	v, err := fn(ctx)
-	g.finish(key, c, v, err)
-	return v, err
 }

@@ -1,4 +1,4 @@
-interface version 16
+interface version 17
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -156,8 +156,6 @@ func (CataloguePath) Documentation() bool
 func (CataloguePath) String() string
 func (CataloguePublic) MarshalJSON() ([]byte, error)
 func (CataloguePublic) ProjectKeys() []string
-func (CheckPackages) MarshalJSON() ([]byte, error)
-func (CheckRequest) PackagesProblem(maxPairs int) *PackageProblem
 func (Class) Valid() bool
 func (Configuration) Validate() error
 func (Cursor) String() string
@@ -190,7 +188,6 @@ func (HandshakeFormats) Lookup(id string) HandshakeFormat
 func (HandshakeFormats) RegistryRoot() (HandshakeFormat, bool)
 func (HandshakeFormats) Validate() error
 func (Marking) Set(h http.Header)
-func (PackageReads) MarshalJSON() ([]byte, error)
 func (Read) Valid() bool
 func (RegistryGrant) Pulls(repository, pkg string) bool
 func (ReplicaStatus) MarshalJSON() ([]byte, error)
@@ -316,17 +313,11 @@ type Ceiling: field Burst *int64 `json:"burst"`
 type Ceiling: field RequestsPerHour *int64 `json:"requestsPerHour"`
 type Ceiling: field RequestsPerSecond *int64 `json:"requestsPerSecond"`
 type CheckAnswer struct
-type CheckAnswer: field Packages PackageReads `json:"packages"`
 type CheckAnswer: field Repositories map[string]RepositoryRead `json:"repositories"`
 type CheckAnswer: field Subject Subject `json:"subject"`
-type CheckPackage struct
-type CheckPackage: field Package string `json:"package"`
-type CheckPackage: field Repository string `json:"repository"`
-type CheckPackages []CheckPackage
 type CheckRequest struct
 type CheckRequest: field ClientAddress string `json:"clientAddress"`
 type CheckRequest: field Credential *string `json:"credential"`
-type CheckRequest: field Packages CheckPackages `json:"packages"`
 type CheckRequest: field Repositories []string `json:"repositories"`
 type Class string
 type Configuration struct
@@ -482,15 +473,6 @@ type Marking: field Subject Subject
 type Operation struct
 type Operation: field Disabled *DisableMode `json:"disabled"`
 type Operation: field Running int64 `json:"running"`
-type PackageProblem struct
-type PackageProblem: field Code string
-type PackageProblem: field Detail string
-type PackageProblem: field Index int
-type PackageRead struct
-type PackageRead: field Package string `json:"package"`
-type PackageRead: field Read Read `json:"read"`
-type PackageRead: field Repository string `json:"repository"`
-type PackageReads []PackageRead
 type PlaceTable struct
 type PlaceTable: field AddressRules []AddressRule `json:"addressRules"`
 type PlaceTable: field KindRules KindRules `json:"kindRules"`

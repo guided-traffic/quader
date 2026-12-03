@@ -248,7 +248,7 @@ func TestR_BAS_024_AMissingNameIsAbsorbedAtTheBastionForFullReaders(t *testing.T
 			checks++
 		}
 	}
-	if forwards > names || checks > 1 {
+	if forwards > names || checks != 0 {
 		t.Fatalf("%d forwards and %d checks for %d names", forwards, checks, names)
 	}
 	if counterValue(t, s.harness, "requests", metrics.ClassAbsent, metrics.ResultHit) < 900 {
@@ -308,7 +308,10 @@ func TestR_BAS_024_ANegativeEntryLastsTheNegativePeriodAndIsBounded(t *testing.T
 	}
 }
 
-func TestR_BAS_024_ACallerWithoutAnAnswerGetsOneCheckBeforeANegativeEntryIsReplayed(t *testing.T) {
+// TestR_BAS_024_ACallerWithoutAnAnswerIsForwardedBeforeANegativeEntryIsReplayed: a full reader the Bastion holds no shape answer
+// for is forwarded once, as for an unknown path, and no check precedes the forward; the marking of the absent answer teaches its
+// shape, so its next reads are replays (Q-BAS-545). A partial reader is forwarded every time.
+func TestR_BAS_024_ACallerWithoutAnAnswerIsForwardedBeforeANegativeEntryIsReplayed(t *testing.T) {
 	s := newSiteHarness(t, options{})
 	s.get("/api/npm/web/npm-all/missing", "Authorization", bearer(s.full))
 	second := newToken(t, "pat")
@@ -319,11 +322,12 @@ func TestR_BAS_024_ACallerWithoutAnAnswerGetsOneCheckBeforeANegativeEntryIsRepla
 			t.Fatal(w.Code)
 		}
 	}
+	s.e.wg.Wait()
 	reqs := s.main.requests()[before:]
-	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindCheck {
+	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindForward {
 		t.Fatalf("%+v", reqs)
 	}
-	// a partial reader's check says partial: its request goes to the main installation
+	// a partial reader is never replayed the negative entry: its request goes to the main installation
 	if w := s.get("/api/npm/web/npm-all/missing", "Authorization", bearer(s.part)); w.Code != 404 {
 		t.Fatal(w.Code)
 	}

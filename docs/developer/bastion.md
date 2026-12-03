@@ -258,7 +258,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [engine/credential.go](../../internal/bastion/engine/credential.go) | `Authorization` (Bearer, Basic), the token syntax, the credential key, the challenge |
 | [engine/respond.go](../../internal/bastion/engine/respond.go) | the Bastion's own problem details, the mapping of the client's errors, the header filters |
 | [engine/answerstore.go](../../internal/bastion/engine/answerstore.go) | answers in memory and in the shared store (a copy in memory that fails a rule is dropped and the shared record is read, Q-BAS-153), negative entries, private copies, the `AnswerSink` the link calls |
-| [engine/readflow.go](../../internal/bastion/engine/readflow.go) | the decision between hit, conditional request and miss, the first read of a caller without a shape answer (`firstRead`), the check before a negative entry, the collapsing of misses |
+| [engine/readflow.go](../../internal/bastion/engine/readflow.go) | the decision between hit, conditional request and miss, the first read of a caller without a shape answer (`firstRead`), the replay of a negative entry to a full reader, the collapsing of misses |
 | [engine/linkflow.go](../../internal/bastion/engine/linkflow.go) | the link route `/files/-/<link>/<name>` (R-BAS-139): the link as the credential, the cache key with its SHA-256, the read flow without a check, `recordLink`, the one refusal and the route's headers |
 | [engine/forward.go](../../internal/bastion/engine/forward.go) | the forwarded request, the handling of a marked response by its class, documents and refusals |
 | [engine/fill.go](../../internal/bastion/engine/fill.go) | `fillRun`, the artifact fill that reads its source (the main installation's body, or a handover's direct read) into `cache.Fill` without the client, `newFillRun` and `runFill`, which both sources share, and `follow`, which serves the client from the spool with the withheld tail |
@@ -638,8 +638,9 @@ otherwise sends the conditional request: for a caller without a shape answer thr
 deciding again once the leader's marking is recorded (step 4, Q-BAS-544), and also for a caller whose shape is known and `partial` and who holds no
 answer on the entry's package (step 5). Neither asks the check, so a cached and an uncached path cost one round trip each. After a forward or a
 conditional request whose answer taught no shape (a refusal of the coarse check carries none), accepted the credential and is no `429` or `5xx`,
-`learnShape` asks the check in the background, collapsed with the refresh per credential and repository. Only `fromNegative` asks the check in the
-request (`checkShape`, the repository alone).
+`learnShape` asks the check in the background, collapsed with the refresh per credential and repository. No request waits for a check:
+`fromNegative` replays a negative entry only to a caller whose `full` shape is known, and a caller without one is forwarded as for an unknown path
+([Q-BAS-545](../spec/bastion.md#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)).
 `packageAnswer` ([packages.go](../../internal/bastion/engine/packages.go)) asks a package answer only for an entry of the request's repository with a
 package, and only while the shape is not `full`. Every request to the main
 installation first asks `guard.Miss`, and `mainclient` takes the budget slot. [forward.go](../../internal/bastion/engine/forward.go) `process`
@@ -684,7 +685,7 @@ times, identity, repository and read; the package is only in its hashed key. Pri
 from the page's tokens, principals and repositories selects the answers in one pass (a `grants` entry every shape, package and URL answer; a `content`
 entry the URL answers of its repositories, not their package answers), and they are deleted from memory and, in the background and best effort, from the shared store.
 
-**Collapsing**: `group` is a single-flight per replica (checks are shared with their result, misses with a wait and a second decision); with the
+**Collapsing**: `group` is a single-flight per replica (a first read per credential and cache key and a miss per cache key, whose waiters decide again once the leader ended; a background check per credential and repository, which nobody waits for); with the
 bucket backend and Valkey `shared.FlightLock` makes the other replicas wait (`waitRemote`, at most 30 s); a lock that cannot be asked
 returns `held` with an error and the replica fetches itself. A waiter of the replica's own flight waits at most `collapseWait` (30 s) and then answers `503 busy` (`waitLeader`). A miss decides on what it read from the cache before it joins, so `miss` closes two windows: a request whose cache key already carries the Vary waits for a flight still led under the plain key (a fetch that began before the replica knew the names and has not stored its entry yet), and a request that becomes the leader of a flight finds the entry the just-ended flight left (`leftEntry`) and decides again instead of fetching a second time (R-BAS-018, R-BAS-025).
 A key whose last fetch left nothing shareable is marked for a minute and not collapsed (Q-BAS-86): a mark that depends on the caller's rights (a refusal, a private document) is the caller's own
@@ -694,8 +695,8 @@ A key whose last fetch left nothing shareable is marked for a minute and not col
 items); a shape answer used in the last fifth of its period is refreshed, and one an answer did not teach is learned (`learnShape`), by one check
 collapsed per credential and repository in a task `Drain` waits for (`checkInBackground`). No check asks a package: package answers come with the
 markings and renew by use, through the conditional request (Q-BAS-544). A request reads its answers before it reaches a collapse, so a check that
-ended in between has already stored its result: `checkInBackground` and the leader of `checkShape` read the answers again before they send a check
-(`shapeDue`, `storedCheck`), and a late caller costs no second one. Nothing else
+ended in between has already stored its result: `checkInBackground` reads the answer again before it sends a check (`shapeDue`), and a late
+caller costs no second one. Nothing else
 runs in the engine: the link, the token reload, the download buffer and the cache sweep are the server's.
 
 **Logs and trace** (R-BAS-042): `rq.end` sets the fields of the request log (`bastion_class`, `bastion_result`, `token_hint`, `main_request_id`, the

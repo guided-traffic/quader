@@ -45,22 +45,15 @@ type fakeShapes struct {
 	// subject is the subject the shapes were last asked for.
 	subject authz.Subject
 	err     error
-	// pkgs are the package shapes by repository and package (partial for any other), pkgAsked what the decision point was asked.
-	pkgs     map[string]map[string]iface.Read
-	pkgAsked []string
-	pkgErr   error
 }
 
-func (f *fakeShapes) PackageShapes(_ context.Context, _ *authz.Index, _ authz.Subject, key qname.Repo, pkgs []string) (map[string]iface.Read, error) {
+// PackageShapes answers partial for every package: the check asks none (Q-BAS-545).
+func (f *fakeShapes) PackageShapes(_ context.Context, _ *authz.Index, _ authz.Subject, _ qname.Repo, pkgs []string) (map[string]iface.Read, error) {
 	out := map[string]iface.Read{}
 	for _, p := range pkgs {
-		f.pkgAsked = append(f.pkgAsked, key.String()+"|"+p)
 		out[p] = iface.ReadPartial
-		if r, ok := f.pkgs[key.String()][p]; ok {
-			out[p] = r
-		}
 	}
-	return out, f.pkgErr
+	return out, nil
 }
 
 func (f *fakeShapes) Shapes(_ context.Context, _ *authz.Index, sub authz.Subject, keys []qname.Repo) (map[qname.Repo]bastionmain.Shape, error) {
@@ -370,45 +363,21 @@ func TestR_BAS_011_ACheckBodyIsValidated(t *testing.T) {
 	})
 }
 
-// TestR_BAS_083_ThePackagesOfACheckAreValidated: a pair whose repository is not named, more pairs than
-// bastions.check.max_repositories, a name of 513 bytes and a pair twice answer 422 with a field error at /packages/<i>
-// (Q-BAS-255); a valid request answers one element per pair, and an unusable subject answers the member packages as [].
-func TestR_BAS_083_ThePackagesOfACheckAreValidated(t *testing.T) {
-	var verdict error
+// TestR_BAS_083_TheCheckAsksAndAnswersNoPackage: since interface version 17 the check has no member packages (Q-BAS-545): a body
+// that carries one is refused as a malformed body is, before the credential is looked at, and the answer names repositories only.
+func TestR_BAS_083_TheCheckAsksAndAnswersNoPackage(t *testing.T) {
+	asked := 0
 	cs := newCheckSetup(t, func(r *http.Request) (httpserver.Principal, error) {
-		if verdict != nil {
-			return httpserver.Principal{}, verdict
-		}
+		asked++
 		return checkedCaller(nil)(r)
 	})
-	body := func(pkgs string) string {
-		return `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all","it/npm-local"],"packages":[` + pkgs + `]}`
+	const plain = `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repositories":["it/npm-local"]`
+	if w := cs.post(iface.PathCheck, plain+`,"packages":[]}`); w.Code != http.StatusBadRequest || asked != 0 {
+		t.Errorf("a check with packages: %d %s, the credential asked %d times", w.Code, w.Body, asked)
 	}
-	for name, c := range map[string]struct{ pkgs, pointer, code string }{
-		"a repository that is not named": {`{"repository":"it/npm-all","package":"a"},{"repository":"it/npm-partner","package":"a"}`, "/packages/1", "unknown_repository"},
-		"more than the bound of 3":       {`{"repository":"it/npm-all","package":"a"},{"repository":"it/npm-all","package":"b"},{"repository":"it/npm-all","package":"c"},{"repository":"it/npm-all","package":"d"}`, "/packages/3", "count"},
-		"a name of 513 bytes":            {`{"repository":"it/npm-all","package":"` + strings.Repeat("x", iface.MaxPackageBytes+1) + `"}`, "/packages/0", "invalid_package"},
-		"a pair twice":                   {`{"repository":"it/npm-local","package":"@acme/sdk"},{"repository":"it/npm-local","package":"@acme/sdk"}`, "/packages/1", "duplicate"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			w := cs.post(iface.PathCheck, body(c.pkgs))
-			var p struct {
-				Errors []errs.FieldError `json:"errors"`
-			}
-			if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil || w.Code != http.StatusUnprocessableEntity || len(p.Errors) != 1 ||
-				p.Errors[0].Pointer != c.pointer || p.Errors[0].Code != c.code {
-				t.Errorf("%d %s, want 422 at %s with %s", w.Code, w.Body, c.pointer, c.code)
-			}
-		})
-	}
-	w := cs.post(iface.PathCheck, body(`{"repository":"it/npm-local","package":"@acme/sdk"},{"repository":"it/npm-all","package":"g++"}`))
-	raw := w.Body.String()
-	if ans := decodeCheck(t, w); len(ans.Packages) != 2 || !strings.Contains(raw, `"packages":[{"repository":"it/npm-local","package":"@acme/sdk","read":"partial"},{"repository":"it/npm-all","package":"g++","read":"full"}]`) {
-		t.Errorf("a valid request answers %s", raw)
-	}
-	verdict = errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.")
-	if w := cs.post(iface.PathCheck, body(`{"repository":"it/npm-local","package":"@acme/sdk"}`)); !strings.Contains(w.Body.String(), `"packages":[]`) {
-		t.Errorf("an invalid subject answers %d %s", w.Code, w.Body)
+	w := cs.post(iface.PathCheck, plain+`}`)
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "packages") {
+		t.Errorf("a check without packages: %d %s", w.Code, w.Body)
 	}
 }
 

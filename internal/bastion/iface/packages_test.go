@@ -123,66 +123,21 @@ func TestR_BAS_082_ParseMarkingRefusesAMalformedPackage(t *testing.T) {
 	}
 }
 
-// TestR_BAS_083_TheCheckCarriesPackages: both members are always present, [] when empty, and travel through the strict
-// decoder in request order.
-func TestR_BAS_083_TheCheckCarriesPackages(t *testing.T) {
+// TestR_BAS_083_TheCheckCarriesNoPackages: since interface version 17 the check asks and answers per repository only (Q-BAS-545):
+// neither body is written with a member packages, and the strict decoder refuses one that carries it, on either side.
+func TestR_BAS_083_TheCheckCarriesNoPackages(t *testing.T) {
 	req, _ := iface.Marshal(iface.CheckRequest{ClientAddress: "203.0.113.7", Repositories: []string{"web/docker"}})
-	ans, _ := iface.Marshal(iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectInvalid}})
-	if !strings.Contains(string(req), `"packages":[]`) || !strings.Contains(string(ans), `"packages":[]`) {
-		t.Fatalf("an empty member is not written as []: %s %s", req, ans)
+	ans, _ := iface.Marshal(iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectAnonymous}, Repositories: map[string]iface.RepositoryRead{"web/docker": {Read: iface.ReadPartial}}})
+	if strings.Contains(string(req), "packages") || strings.Contains(string(ans), "packages") {
+		t.Fatalf("a check body carries packages: %s %s", req, ans)
 	}
-	want := iface.CheckAnswer{
-		Subject:      iface.Subject{Kind: iface.SubjectAnonymous},
-		Repositories: map[string]iface.RepositoryRead{"web/docker": {Read: iface.ReadPartial}},
-		Packages:     iface.PackageReads{{Repository: "web/docker", Package: "library/nginx", Read: iface.ReadFull}, {Repository: "web/docker", Package: "a&b", Read: iface.ReadPartial}},
+	var r iface.CheckRequest
+	if err := iface.DecodeStrict(strings.NewReader(`{"credential":null,"clientAddress":"203.0.113.7","repositories":["web/docker"],"packages":[]}`), &r); err == nil {
+		t.Fatal("a check request with packages was decoded")
 	}
-	b, err := iface.Marshal(want)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(b), `"packages":[{"repository":"web/docker","package":"library/nginx","read":"full"},{"repository":"web/docker","package":"a&b","read":"partial"}]`) {
-		t.Errorf("the answer is written %s", b)
-	}
-	var back iface.CheckAnswer
-	if err := iface.DecodeStrict(strings.NewReader(string(b)), &back); err != nil || len(back.Packages) != 2 || back.Packages[0] != want.Packages[0] || back.Packages[1] != want.Packages[1] {
-		t.Fatalf("decode: %+v %v", back, err)
-	}
-	r := iface.CheckRequest{ClientAddress: "203.0.113.7", Repositories: []string{"web/docker"}, Packages: iface.CheckPackages{{Repository: "web/docker", Package: "library/nginx"}}}
-	b, _ = iface.Marshal(r)
-	var rback iface.CheckRequest
-	if err := iface.DecodeStrict(strings.NewReader(string(b)), &rback); err != nil || len(rback.Packages) != 1 || rback.Packages[0] != r.Packages[0] {
-		t.Fatalf("decode: %s -> %+v %v", b, rback, err)
-	}
-}
-
-// TestR_BAS_083_ACheckRequestsPackagesAreValidated: the rules of R-BAS-083 name the first element that breaks one.
-func TestR_BAS_083_ACheckRequestsPackagesAreValidated(t *testing.T) {
-	pair := func(repo, pkg string) iface.CheckPackage { return iface.CheckPackage{Repository: repo, Package: pkg} }
-	repos := []string{"web/docker", "web/npm-local"}
-	ok := iface.CheckRequest{Repositories: repos, Packages: iface.CheckPackages{pair("web/docker", "app"), pair("web/npm-local", "app"), pair("web/docker", "other")}}
-	if p := ok.PackagesProblem(3); p != nil {
-		t.Fatalf("a valid request: %+v", p)
-	}
-	if p := (iface.CheckRequest{Repositories: repos}).PackagesProblem(3); p != nil {
-		t.Fatalf("no packages: %+v", p)
-	}
-	for name, c := range map[string]struct {
-		pkgs  iface.CheckPackages
-		index int
-		code  string
-	}{
-		"more than the bound":          {iface.CheckPackages{pair("web/docker", "a"), pair("web/docker", "b"), pair("web/docker", "c"), pair("web/docker", "d")}, 3, "count"},
-		"an empty name":                {iface.CheckPackages{pair("web/docker", "a"), pair("web/docker", "")}, 1, "invalid_package"},
-		"a name of 513 bytes":          {iface.CheckPackages{pair("web/docker", strings.Repeat("x", iface.MaxPackageBytes+1))}, 0, "invalid_package"},
-		"a control character":          {iface.CheckPackages{pair("web/docker", "a\x00")}, 0, "invalid_package"},
-		"a repository not named":       {iface.CheckPackages{pair("web/docker", "a"), pair("web/other", "a")}, 1, "unknown_repository"},
-		"a repository in another case": {iface.CheckPackages{pair("WEB/docker", "a")}, 0, "unknown_repository"},
-		"a pair twice":                 {iface.CheckPackages{pair("web/docker", "a"), pair("web/npm-local", "a"), pair("web/docker", "a")}, 2, "duplicate"},
-	} {
-		p := (iface.CheckRequest{Repositories: repos, Packages: c.pkgs}).PackagesProblem(3)
-		if p == nil || p.Index != c.index || p.Code != c.code || p.Detail == "" {
-			t.Errorf("%s: %+v, want index %d code %s", name, p, c.index, c.code)
-		}
+	var a iface.CheckAnswer
+	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"anonymous"},"repositories":{},"packages":[]}`), &a); err == nil {
+		t.Fatal("a check answer with packages was decoded")
 	}
 }
 

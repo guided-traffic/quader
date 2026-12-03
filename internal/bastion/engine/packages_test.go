@@ -43,7 +43,7 @@ type pkgItem struct {
 
 // pkgSite is a double of the main installation for one registry repository: it marks every 200 and 304 with the item's
 // package and the caller's shape on it (R-BAS-082), shares a document with a caller full on its package (Q-BAS-244), refuses
-// a package a caller may not read with 404 and no package, and answers the check per pair (R-BAS-083).
+// a package a caller may not read with 404 and no package, and answers the check per repository.
 type pkgSite struct {
 	mu      sync.Mutex
 	readers map[string]*pkgReader // by token string
@@ -115,9 +115,6 @@ func (s *pkgSite) checkFn(req iface.CheckRequest) (iface.CheckAnswer, error) {
 			rr.Status = http.StatusNotFound
 		}
 		out.Repositories[repo] = rr
-	}
-	for _, p := range req.Packages {
-		out.Packages = append(out.Packages, iface.PackageRead{Repository: p.Repository, Package: p.Package, Read: r.packageRead(p.Package)})
 	}
 	return out, nil
 }

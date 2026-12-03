@@ -17,8 +17,8 @@ released blob, is specified in [The handover per blob](#the-handover-per-blob) (
 gaps H-1340 to H-1345 on [security/bastion-handover.md](../security/bastion-handover.md)), built for plain and for encrypted copies; it
 lifts Q-BAS-10 for that and for nothing else. The development agent's decision of 2026-11-22 on Q-BAS-167, option (b), a read shape
 per package for a registry token and for every reader narrowed by package, is specified in
-[Read shapes per package](#read-shapes-per-package) (R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260 and Q-BAS-261, H-1380
-to H-1383 and H-1390, H-1384 closed by Q-BAS-544) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
+[Read shapes per package](#read-shapes-per-package) (R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260 and Q-BAS-261, H-1380,
+H-1381, H-1383 and H-1390, H-1384 closed by Q-BAS-544, H-1382 by Q-BAS-545) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
 R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, the deferred table, Q-BAS-198, Q-BAS-200 and
 H-1242, and takes the interface's version 5, so that the handover takes 6. The owner's decisions of 2026-11-26 on a Bastion's limits, its
 configuration from the main installation, the throughput between the two and a Bastion that names nothing of the main installation (W-34)
@@ -657,8 +657,9 @@ The Bastion interface has a version of its own, separate from the release number
   with its own (R-BAS-135, [Q-BAS-524](#q-bas-524--a-pair-of-deployments-shares-one-catalogue-built-on-a-stable-base-url-and-each-bastion-serves-it-on-its-own),
   built on 2026-11-27 by W-41's E); 14, the status's `sharedState`, how a replica counts its limits (R-BAS-137, built on 2026-11-28 by
   Bastion Valkey P4); 15, the configuration's `deployments`, the registration's live deployments (R-BAS-138, built on 2026-11-28 by
-  Bastion Valkey P5; 14 was released with P4 before it). The version is `iface.InterfaceVersion`; the comment beside it names the same
-  list.
+  Bastion Valkey P5; 14 was released with P4 before it); 16, a link to one stored file through a Bastion (R-BAS-139, built on 2026-12-01);
+  17, the check's member `packages` removed (R-BAS-083, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)). The version is `iface.InterfaceVersion`; the comment beside it names
+  the same list.
 
 Acceptance criteria:
 
@@ -738,8 +739,9 @@ Acceptance criteria:
 ### R-BAS-011 · Credential and read check
 Priority: **MVP** · Covers: RMT-040
 
-`POST /api/v1/bastion/check`, with the Bastion token. The Bastion asks about a caller it has no usable answer for, when the
-content is cached and no fetch is needed (R-BAS-022, R-BAS-023).
+`POST /api/v1/bastion/check`, with the Bastion token. The Bastion asks it in the background only, never before a caller's answer: after a
+forward or a conditional request whose answer taught no shape, and to renew a shape answer in the last fifth of its period (R-BAS-020,
+R-BAS-022, R-BAS-024, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)).
 
 ```json
 {"credential": "qdr_pat_3kQ9…", "clientAddress": "203.0.113.7", "repositories": ["web/npm-all", "web/npm-partner"]}
@@ -785,12 +787,8 @@ content is cached and no fetch is needed (R-BAS-022, R-BAS-023).
   `repositories` object. A `none` always names a status, and `401` for an anonymous caller. A registry token is presented below `/v2/`
   and its shape capped at `partial` (R-BAS-052); the check's paths count as served on every replica, whatever families its role serves
   ([Q-BAS-190](#q-bas-190--the-checks-paths-count-as-served-on-every-replica)).
-- **Packages** (R-BAS-083). The request gains `packages`, a list of `{"repository", "package"}` pairs whose
-  repository is named in `repositories`, and the answer gains `packages`, one `{"repository", "package", "read"}` per requested pair in
-  request order, `read` being the caller's package shape of R-BAS-080 (`full` or `partial`; a pair whose repository reads `none` reads
-  `partial`), and an empty array for a subject that is not usable. Both members are always present. *Changed on 2026-12-03 by
-  [Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background):*
-  no Bastion sends a pair; a cached entry's first read is the conditional request, whose marking supplies the package answer.
+- **No package** (R-BAS-083). The check asks and answers per repository only; a body with a member `packages` is malformed. A package
+  answer comes from the marking of a forward or a conditional request (R-BAS-084).
 
 ```yaml
 bastions:                              # the main installation's section (the Bastion's own is bastion)
@@ -1535,6 +1533,9 @@ Names the main installation does not have are answered at the Bastion, because a
   ([Q-BAS-42](#q-bas-42--negative-entries-are-served-only-to-full-readers)); every other caller goes to the main installation,
   so the speed of an answer never tells a `partial` caller whether a hidden name exists. A caller with a `none` answer receives
   its refusal anyway.
+- *Changed on 2026-12-03 by [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package):* a caller without a shape answer is forwarded, as for an unknown path, with no check before
+  it; the marking of the answer, or the check in the background after a refusal (R-BAS-022), supplies its shape for the next read. Every
+  caller's first read of a path costs one request, whether the path has a negative entry, an entry or nothing.
 - A publish of the name at the main installation appears at the Bastion after `negative_period` at the latest (H-384).
 
 ```yaml
@@ -1547,10 +1548,13 @@ bastion:
 Acceptance criteria:
 
 - `npm-all` and its members `public` in both parts, so the anonymous subject is a `full` reader of `npm-all`: 10,000 anonymous requests from 100 addresses for 100 random
-  missing names within a minute cause at most one request per name and replica (plus one check per replica) to the main
-  installation, and one per name with Valkey.
+  missing names within a minute cause at most one request per name and replica, and no check, to the main installation, and one per name
+  with Valkey.
 - `$PART` asking for a missing name twice sends two requests to the main installation, and asking for a name that is cached but
   hidden from it twice sends two as well (`TestR_BAS_024_ANarrowedReaderCannotTellACachedHiddenNameFromAMissingOne`).
+- A new credential of a full, a partial and a none reader costs the same requests in the same order for a path with a negative entry as for
+  an unknown one, on its first read and its second: the forward first, never a check before it (the negative-entry case of
+  `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`, `TestR_BAS_024_ACallerWithoutAnAnswerIsForwardedBeforeANegativeEntryIsReplayed`).
 
 ### R-BAS-025 · Concurrency budget towards the main installation and collapsed misses
 Priority: **MVP** · Covers: quader-only
@@ -4806,7 +4810,8 @@ point and the format contract (package 2: R-BAS-080, R-BAS-086) and the main ins
 [Q-BAS-271](#q-bas-271--the-end-to-end-warm-assertion-counts-what-a-warm-pull-asks-about-artifacts); the gaps are
 [H-1380](#h-1380--changes-the-feed-does-not-carry-reach-registry-token-and-package-narrowed-readers-within-the-revalidation-periods-no-longer-at-their-next-read)
 to [H-1383](#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21) (H-1384, closed on 2026-12-03 by
-[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background)),
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background),
+and H-1382, closed the same day by [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)),
 H-1390, [H-1395](#h-1395--an-official-image-of-a-docker-hub-remote-without-a-namespace-prefix-names-two-packages-and-carries-none),
 [H-1420](#h-1420--while-the-main-installation-admits-anonymous-reads-a-clients-first-head-of-a-tag-without-a-credential-is-forwarded-on-every-pull)
 and the new text of H-1242 (H-1295 closed); the record is
@@ -5034,56 +5039,19 @@ point's own answer for them is `TestR_BAS_080_PackageShapes`.
 ### R-BAS-083 · The check per package
 Priority: **P1** · Covers: quader-only
 
-`POST /api/v1/bastion/check` (R-BAS-011) gains one member in the request and one in the answer, both always present:
-
-```json
-{"credential": "qdr_rgt_…", "clientAddress": "203.0.113.7", "repositories": ["web/docker"],
- "packages": [{"repository": "web/docker", "package": "library/nginx"}]}
-```
-
-```json
-{"subject": {"kind": "token", "tokenId": "0192…", "principalId": "0191…", "expiresAt": "2026-11-22T10:05:00Z"},
- "repositories": {"web/docker": {"read": "partial"}},
- "packages": [{"repository": "web/docker", "package": "library/nginx", "read": "full"}]}
-```
-
-*(example request and answer)*
-
-- **Request rules.** The package is a decoded JSON string with the bounds of the header (R-BAS-082); its repository is named in
-  `repositories`; no pair appears twice; at most `bastions.check.max_repositories` elements (16, the existing value, no new setting). A
-  violation answers `422` with a field error at `/packages/<i>` for the first element that breaks a rule, as the check's other field errors
-  do ([Q-BAS-255](#q-bas-255--a-checks-package-that-breaks-a-rule-answers-422-as-the-checks-other-field-errors)).
-- **Answer rules.** One element per requested pair, in request order; an empty array for a subject that is not usable; a pair whose
-  repository reads `none` reads `partial`. A credential with a registry grant is limited to its grant (R-BAS-080).
-- **The types.** The OpenAPI schemas `BastionCheckRequest` and `BastionCheckAnswer` gain the members; `x-quader-bastion-interface` is the
-  new version on all four operations (R-BAS-087); `iface.CheckRequest.Packages` and `iface.CheckAnswer.Packages`.
+*Removed on 2026-12-03 by [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package) (interface version 17):* `POST /api/v1/bastion/check` asks and answers no package. Its members
+`packages` in the request and in the answer are gone, with their rules ([Q-BAS-255](#q-bas-255--a-checks-package-that-breaks-a-rule-answers-422-as-the-checks-other-field-errors)
+superseded); a body that carries one is malformed. No Bastion had asked about a package since
+[Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background):
+a package answer comes from the marking of a forward or a conditional request (R-BAS-082, R-BAS-084). From 2026-11-22 to then the request
+carried `{"repository", "package"}` pairs and the answer each pair's package shape of R-BAS-080.
 
 Acceptance criteria:
 
-- Unit (`internal/api/v1`), through the real authentication stage: a registry token granted `web/docker-local/app` asked about the packages
-  `[app, other]` answers `full`, `partial`; a package whose repository is not named, more than 16 elements, or a name of 513 bytes answers
-  `422` at `/packages/<i>`; an `invalid` subject answers `packages: []`; a repository that reads `none` gives its packages `partial`.
-
-*As built on 2026-11-22, the wire (package P1):* `iface.CheckRequest.Packages` (`iface.CheckPackages` of `iface.CheckPackage`) and
-`iface.CheckAnswer.Packages` (`iface.PackageReads` of `iface.PackageRead`); both are written `[]` when empty, whoever builds the body, so
-the member is always present. The request rules are `iface.CheckRequest.PackagesProblem`, shared by the main installation's check and the
-fake main installation of the Bastion's tests (`maintest`); its codes are `count`, `invalid_package`, `unknown_repository` and
-`duplicate`. The OpenAPI schemas `BastionCheckPackage` and `BastionPackageRead`. The main installation validates the pairs and answers
-`packages: []` to every check, so nothing changes for a caller until the main installation answers per pair (P3) and the Bastion asks
-(P4) (`TestR_BAS_083_ACheckRequestsPackagesAreValidated`, `TestR_BAS_083_TheCheckCarriesPackages`,
-`TestR_BAS_083_ThePackagesOfACheckAreValidated`). The criterion's answers per pair are P3's.
-
-*As built on 2026-11-22, the answers per pair (package P3):* `checkPackages` in [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)
-answers one element per pair in request order from the shapes the check computed for its repositories, before the registry cap: `full` for a
-repository read in full, `partial` for one read none of or not known, and for a repository read in part the decision point's package shapes
-(`ShapeResolver.PackageShapes`), asked once per such repository on the check's index; every pair of a registry token is then limited by
-`bastionmain.CapRegistryPackage` with the grant the authentication stage carried (`httpserver.RegistryGrant.PullsImage`). A refusal of the
-decision point to decide is the check's error, as for the shapes. `TestR_BAS_083_ARegistryTokenIsFullOnlyOnTheImagesOfItsGrant` (the real
-authentication stage, a registry token of a real signer granted `web/docker-local/app`, the token behind it `full` on the repository: `[app,
-other]` answers `full`, `partial`, the repository `partial`; the Quader token itself `full` on both) and
-`TestR_BAS_083_TheCheckAnswersEachPairInRequestOrder` (a repository read none of is `partial` although the decision point would say `full` on
-the package; only the repository read in part is asked). The integration area `bastioniface` asserts the pairs of `$PART`
-(`TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes`).
+- `TestR_BAS_083_TheCheckCarriesNoPackages` (`internal/bastion/iface`): neither body is written with `packages`, and the strict decoder
+  refuses a request or an answer that carries it; `TestR_BAS_083_TheCheckAsksAndAnswersNoPackage` (`internal/api/v1`): a check with
+  `packages` answers `400` before the credential is looked at, one without answers no `packages`; the integration area `bastioniface`
+  asserts the `400` at the real main installation (`TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes`).
 
 ### R-BAS-084 · Package answers at the Bastion
 Priority: **P1** · Covers: quader-only
@@ -5092,7 +5060,7 @@ Priority: **P1** · Covers: quader-only
 |---|---|
 | Kind | `answers.Package`, a fourth kind beside credential, shape and URL (R-BAS-020) |
 | Key | `<credential key>\|<projectKey>/<repoKey>\|<package>`; in memory `package\|…`; in Valkey `quader-bastion:<prefix>:ans:v1:package:<sha256 of the key>`, signed, with a TTL of the period plus the grace period, as every answer |
-| Recorded from | the marking of any forward, conditional request or handover answer whose `Quader-Bastion-Repository` equals the request's repository (the check's `packages`, its second source until 2026-12-03, is asked no more, [Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background)). Only while the caller's shape on the repository is not `full`, since a `full` answer on the repository covers every package. For a registry token `full` is recorded only when the token's unverified grant names (repository, package) with pull, otherwise `partial` ([Q-BAS-246](#q-bas-246--the-bastions-own-guard-for-registry-tokens)); this is checked when the answer is recorded, so no part of the grant is kept |
+| Recorded from | the marking of any forward, conditional request or handover answer whose `Quader-Bastion-Repository` equals the request's repository (the check's `packages`, its second source until 2026-12-03, is gone, R-BAS-083). Only while the caller's shape on the repository is not `full`, since a `full` answer on the repository covers every package. For a registry token `full` is recorded only when the token's unverified grant names (repository, package) with pull, otherwise `partial` ([Q-BAS-246](#q-bas-246--the-bastions-own-guard-for-registry-tokens)); this is checked when the answer is recorded, so no part of the grant is kept |
 | Validity | the four rules of R-BAS-020, unchanged. Rule 2 ends a registry token's package answer with the token, at most 300 s after its issue, never extended, also not in the grace period. Rule 3: `token`, `principal` and `grants` entries match package answers; `content` entries do not, and make the cache entry stale instead (R-BAS-022, [Q-BAS-249](#q-bas-249--the-feed-is-unchanged)) |
 | Renewal | by use ([Q-BAS-248](#q-bas-248--package-answers-renew-by-use)): no background refresh; once the answer has expired, the next read sends one conditional request, and its marking renews the answer, also when the shape answer ended with it (since Q-BAS-544; from 2026-11-23 to then that request was the check, [Q-BAS-270](#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check)) |
 | Bound per caller | no count of its own ([Q-BAS-247](#q-bas-247--bounds-on-package-answers)): each package answer needs a marked response, and each is a miss of the caller's address (300 a minute); a registry token can be `full` on at most its grant's 16 entries |
@@ -5148,7 +5116,8 @@ Priority: **P1** · Covers: quader-only
 6. Otherwise: the conditional request (unchanged).
 
 - **Followers of a running fill** (R-BAS-054, Q-BAS-200): a usable `full` answer also means a package answer `full` on the fill's package,
-  which the leader's marking supplies. Negative entries and private documents are unchanged.
+  which the leader's marking supplies. Private documents are unchanged; a negative entry costs a caller without a shape answer the
+  forward, as step 4 costs the conditional request (R-BAS-024, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)).
 - **What a `full` answer on image I of repository R covers:** the tag documents of I (`Metadata`, `shared`), its manifests by digest with an
   index's child manifests (`Download`), its blobs, its tags list, and its cosign tags `sha256-<hex>.sig` and `.att`: every entry whose last
   marking named I.
@@ -5293,7 +5262,8 @@ against what the verifier decodes (`TestR_BAS_087_TheGrantIsReadAsTheTokenServic
 `TestR_BAS_087_TheExpiryIsReadAsTheTokenServiceWritesIt`); `maintest` speaks version 5, marks packages through `Main.Mark` and holds the
 check's pairs to the main installation's rules; the Bastion's client reads a package from a marking and sends a check's pairs
 (`TestR_BAS_087_TheClientAndTheFakeSpeakTheVersionWithPackages` in `internal/bastion/mainclient`). Nothing reads the grant or the expiry
-yet: the Bastion's recording of package answers and its use of the expiry are P4's. Nothing on `main` used version 5 before.
+yet: the Bastion's recording of package answers and its use of the expiry are P4's. Nothing on `main` used version 5 before. *Since
+interface version 17 (Q-BAS-545)* the check carries no pairs, and the client's test holds the marking alone.
 
 ### R-BAS-088 · Tests and what they cost
 Priority: **P1** · Covers: quader-only
@@ -13056,7 +13026,8 @@ and a repository name without a project, neither with a field error.
 | (c) `400 malformed_request` without a field error | Like a body that does not read | No new form | The pointer to the element is lost |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-083; code: `checkRequest` in
-[bastion_check_api.go](../../internal/api/v1/bastion_check_api.go), `iface.CheckRequest.PackagesProblem`.
+[bastion_check_api.go](../../internal/api/v1/bastion_check_api.go), `iface.CheckRequest.PackagesProblem`. *Superseded on 2026-12-03 by
+[Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package):* the check has no member `packages` any more.
 
 ### Q-BAS-260 · The fill of a package is decided without a path
 
@@ -17240,7 +17211,7 @@ for an uncached one, and could tell by timing whether a path it may not read was
 | A cached entry | the check, then a hit or the conditional request | the conditional request, collapsed per credential and cache key; its marking supplies the shape and the package answer |
 | A running fill it would follow (R-BAS-054) | the check, then the spool or the conditional request | an artifact: the conditional request naming the fill's validator; a document: the fill's end, then as a cached entry |
 | An uncached path | the forward | the forward |
-| A negative entry (R-BAS-024) | the check, then the replay or the forward | unchanged |
+| A negative entry (R-BAS-024) | the check, then the replay or the forward | unchanged; since [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package) the forward |
 | After an answer that taught no shape | nothing | one check in the background |
 
 The main installation computes no shape for a request its coarse check refused (Q-BAS-71), so a refusal's marking carries none. After a
@@ -17250,7 +17221,7 @@ reads of the repository without a request, whether its first path was cached or 
 limited subject gains no shape answer from it. A waiter of a collapsed first read decides again once the leader's marking is recorded, not
 after the leader's serve ([Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter));
 one the marking does not serve sends its own request, as a waiter of a refused fetch does. No Bastion asks the check for a package any
-more; the member `packages` of R-BAS-083 stays on the wire. A package answer that ended with its shape answer is renewed by the
+more; the member `packages` of R-BAS-083 stayed on the wire until Q-BAS-545 removed it. A package answer that ended with its shape answer is renewed by the
 conditional request again (Q-BAS-270 superseded), which narrows H-1381 to full readers.
 
 Verified against the main installation (the case `a first read of a cached path costs what an uncached one costs` of
@@ -17261,6 +17232,48 @@ refused without a request. The unit test is `TestR_BAS_022_AFirstReadCostsOneReq
 R-BAS-011, R-BAS-018, R-BAS-022, R-BAS-023, R-BAS-084, R-BAS-085, Q-BAS-245, Q-BAS-248, Q-BAS-270, H-1381; code: `fromEntry` and
 `firstRead` in [readflow.go](../../internal/bastion/engine/readflow.go), `followFill` in [fill.go](../../internal/bastion/engine/fill.go),
 `learnShape` and `checkInBackground` in [background.go](../../internal/bastion/engine/background.go).
+
+### Q-BAS-545 · A negative entry costs a caller without a shape answer the forward, and the check asks no package
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
+purpose or a rule he already gave is decided, not presented): the Bastion faces the internet, and no timing may tell a caller what it
+holds ([Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer)). It closes H-1382.
+
+Context: Q-BAS-544 left the negative entry as it was. A caller without a shape answer that read a path with a negative entry was asked the
+check first, and an unknown path cost it the forward:
+
+| A new credential reads | A negative entry, until 2026-12-03 | A negative entry, now | An unknown path |
+|---|---|---|---|
+| as a full reader | the check, then the replay | the forward | the forward |
+| as a partial reader | the check, then the forward | the forward | the forward |
+| as a reader narrowed to none | the check, then the refusal | the forward, then the check in the background | the forward, then the check in the background |
+
+*(measured with the negative-entry case of `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`, the requests in the order
+the engine's double received them)*. A partial reader paid two round trips where an unknown path cost one; a full and a none reader paid a
+check where an unknown path cost a forward, a different request with a different time at the main installation.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The forward, as for an unknown path; the shape from the marking or the check in the background (chosen) | `fromNegative` replays only to a caller whose `full` shape is known | Every case costs what an unknown path costs, the first read and the next; one rule with Q-BAS-544; the foreground check is gone from the engine | A new full reader's first read of a missing name reaches the main installation instead of the check; an anonymous flood is unchanged, since the anonymous caller's first answer teaches its shape |
+| (b) Keep the check and add one before every forward of a caller without a shape answer | Both cost two requests | The shape is known before the answer | Every first miss costs a second request |
+| (c) Keep the check | No change | None | The timing signal stays |
+
+**Choice:** (a). With it no Bastion uses the check's member `packages` (unused since Q-BAS-544), so it goes, as the pre-alpha rule says:
+the member in the request and in the answer, its rules (Q-BAS-255) and the main installation's answer per pair (`checkPackages`); the
+interface rises to 17. **A version skew during a rollout** fails as every interface change does (R-BAS-009, R-BAS-028): the main
+installation answers every request of a Bastion whose `Quader-Bastion-Interface` differs, the check, the forwards and the handshake alike,
+`400 bastion_interface_mismatch` before it reads a body, so neither side's strict decoder ever meets the other's check body. Main
+installation first: its version-17 replicas refuse the version-16 Bastion, which turns unreachable, raises
+`QuaderBastionInterfaceMismatch` and serves warm content to callers with live answers for `period + grace`; the Bastion's rollout ends it.
+Bastion first: the version-17 Bastion meets the version-16 main installation's refusal, the same way round. What a Bastion holds survives
+either way: no answer, entry or negative entry records the member. H-1382 is closed with the member: what the holder of the Bastion
+token still learns per package comes from a forward with a credential it holds, whose marking names the package shape only of content
+that credential receives (R-BAS-082), no more than the credential's own request tells (H-386).
+
+**Applied in the spec:** R-BAS-009, R-BAS-011, R-BAS-024, R-BAS-083, R-BAS-084, R-BAS-085, Q-BAS-255, Q-BAS-544; H-1382 closed; code:
+`fromNegative` in [readflow.go](../../internal/bastion/engine/readflow.go) (`checkShape`, `storedCheck` and `applyCheck` removed),
+`iface.CheckRequest` and `iface.CheckAnswer` in [wire.go](../../internal/bastion/iface/wire.go), `BastionCheck` in
+[bastion_check_api.go](../../internal/api/v1/bastion_check_api.go).
 
 ## What this does not cover
 
@@ -17977,16 +17990,6 @@ double). **Without end for a full reader**, whose shape answer the background re
 (`refreshShape` in [background.go](../../internal/bastion/engine/background.go);
 [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go)), read in the code and not run. What makes it real: a blocked or limited
 subject with a usable answer at a Bastion. What would close it: the check consulting the subject's block and request figures.
-
-### H-1382 · Whoever holds the Bastion token learns a held credential's shape per package
-
-Stage: the check of R-BAS-083. Subject: the read rights of a credential the holder of the Bastion token already holds; it widens
-[H-386](#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events).
-
-Dormant until a Bastion token leaks (R-BAS-083 is built). The holder can ask the check for any credential it holds about any
-(repository, package) pair and learns `full` or `partial` for each. That tells it no more than requesting content with that credential
-would, and it cannot make the main installation mark or decide anything differently. What makes it real: a taken-over Bastion pod or a
-leaked Secret; revoking the token ends it.
 
 ### H-1383 · Per-package sharing rests on the core's notes and kit check 21
 

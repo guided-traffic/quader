@@ -63,4 +63,7 @@ package iface
 // Version 16 (R-BAS-139, storage.md R-STOR-113): a link to one stored file through a Bastion. The path family /files/-/<link>/<name>
 // ([LinkPrefix]), whose link is the request's credential; the subject kind [SubjectLink] of the marking ("link=<link ID>"), which a
 // token entry of the feed names; and the download event's [DownloadEvent.LinkID].
-const InterfaceVersion = 16
+//
+// Version 17 (R-BAS-083, Q-BAS-545): the check's member packages, in the request and in the answer, is gone; no Bastion asked
+// about a package since Q-BAS-544, whose conditional request's marking carries the package answer.
+const InterfaceVersion = 17
