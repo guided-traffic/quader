@@ -1511,6 +1511,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   connection at the cap takes the place of the longest idle one (an internal process must not wait for an idle neighbour); #62b — a
   Bastion charges a caller in several groups the figures the main installation computes (Bastion interface 21); the project size counts
   only the repositories the caller may read (a private repository's size reached anonymous callers of a public project).
+- **The owner on the #36 preview, 2026-12-03 (screenshot of the dialog with eight names and "und 78 weitere Namen"):** **"#36, mach die
+  Liste scrollbar. Wie soll ein Leser sonst wissen welche Pakete er gerade absegnet"** — the dialog lists every name it asks to confirm
+  in a bounded box that scrolls (the one-scrollbar rule's exception for a small boxed list); the answer carries every name, not 100.
+- **#41 preview approved by the owner, 2026-12-03: "#41 freigegeben"** — lands with #40: an image whose layers hold Java archives says
+  so under its grade and in the grade's details wherever they open; the grade unchanged.
+- **The owner on two previews, 2026-12-03: "Upstream-Registrys mit Statusspalte und Spalte „Virtuell“ freigegeben" and
+  "Artefaktgrößen freigegeben"** — both land. Follow-up decided by the development agent (every place showing the same thing): the
+  Upstream registries table gets the same Size column. Open, asked and not yet answered: an action "Cache leeren" for a switched-off
+  registry.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
