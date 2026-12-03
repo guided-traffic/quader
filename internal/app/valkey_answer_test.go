@@ -143,12 +143,16 @@ func checkOf(s health.Snapshot, name string) health.CheckResult {
 	return health.CheckResult{}
 }
 
+// answerGuard bounds a wait of these tests for step 10 to end on its own. It is a guard, not a budget (Q-ARCH-702): generous for a
+// loaded host, and still below the minute the first test's wait would last if the answer did not end it.
+const answerGuard = 30 * time.Second
+
 func TestFirstReadinessWaitsForValkey(t *testing.T) {
 	t.Run("R-HA-008 R-HA-056 silence that ends in an answer inside the bound: not ready while it waits, ready at the answer", func(t *testing.T) {
 		r := newStartRig(t)
 		r.step10(t.Context(), time.Minute)
 		waitFor := func(cond func() bool) {
-			deadline := time.Now().Add(5 * time.Second)
+			deadline := time.Now().Add(answerGuard)
 			for !cond() && time.Now().Before(deadline) {
 				time.Sleep(5 * time.Millisecond)
 			}
@@ -161,9 +165,10 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 		if c := checkOf(s, "valkey"); c.Status != health.Degraded || c.Reason != string(cluster.ReasonTimeout) {
 			t.Fatalf("while waiting the valkey check is %+v, want degraded with the client's reason", c)
 		}
+		stalls := measureStalls()
 		r.vk.answer(nil)
-		if took := r.wait(t, 5*time.Second); took > 2*time.Second {
-			t.Fatalf("the answer ended the wait after %s, not at once", took)
+		if took, stalled := r.wait(t, answerGuard), stalls(); took > 2*time.Second+stalled {
+			t.Fatalf("the answer ended the wait after %s with %s of stalls, not at once", took, stalled)
 		}
 		s = r.snapshot(t)
 		if s.State != health.StateReady || len(s.Degraded) != 0 {
@@ -178,7 +183,7 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 		r := newStartRig(t)
 		r.step10(t.Context(), time.Minute)
 		r.vk.answer(errors.New("valkey configuration error: WRONGPASS invalid username-password pair or user is disabled."))
-		r.wait(t, 5*time.Second)
+		r.wait(t, answerGuard)
 		s := r.snapshot(t)
 		c := checkOf(s, "valkey")
 		if s.State != health.StateStarting || !slices.Equal(s.Failing, []string{"valkey"}) || c.Reason != string(cluster.ReasonAuthFailed) || !c.ConfigError {
@@ -193,7 +198,7 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 		r := newStartRig(t)
 		const bound = 50 * time.Millisecond
 		r.step10(t.Context(), bound)
-		if took := r.wait(t, 5*time.Second); took < bound/2 {
+		if took := r.wait(t, answerGuard); took < bound/2 {
 			t.Fatalf("step 10 ended after %s, before the bound", took)
 		}
 		s := r.snapshot(t)
@@ -239,7 +244,7 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 			if !errors.Is(err, context.Canceled) {
 				t.Fatalf("err = %v", err)
 			}
-		case <-time.After(5 * time.Second):
+		case <-time.After(answerGuard):
 			t.Fatal("the wait did not end with its context")
 		}
 		if r.started.Load() || r.awaiting.Load() {

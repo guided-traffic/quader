@@ -20,7 +20,7 @@ func TestRead(t *testing.T) {
 	cfg, _, admin := migrated(t, st)
 	cfg.Retry.MaxElapsed = 3 * time.Second
 	db := open(t, cfg, "it-read", meta.RoleWeb)
-	ctx := ctxT(t, 90*time.Second)
+	ctx := ctxT(t, 5*time.Minute)
 
 	t.Run("R-ARCH-019 Read repeats a read that a failover ended (SQLSTATE 57P01) on a new connection", func(t *testing.T) {
 		attempts := 0
@@ -67,7 +67,13 @@ func TestRead(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-019 reads that run while every backend is terminated all succeed", func(t *testing.T) {
+		// The backends are terminated after every killEvery-th read that succeeded, while the next one runs or waits for a connection, not
+		// on a clock: a kill every 120 ms terminated every attempt of a read that took longer than that, which a host at a load of 40 to 60
+		// made of a third of the reads, and those failed at retry.max_elapsed (Q-ARCH-702). Each read meets at most one round of kills,
+		// whatever the host's speed, and 150 reads meet 37.
+		const killEvery = 4
 		stop := make(chan struct{})
+		kill := make(chan struct{}, 1)
 		var wg sync.WaitGroup
 		var kills atomic.Int64
 		wg.Add(1)
@@ -77,7 +83,7 @@ func TestRead(t *testing.T) {
 				select {
 				case <-stop:
 					return
-				case <-time.After(120 * time.Millisecond):
+				case <-kill:
 				}
 				var n int
 				if err := admin.QueryRow(context.Background(),
@@ -89,7 +95,7 @@ func TestRead(t *testing.T) {
 		}()
 		var failures []error
 		var attempts atomic.Int64
-		rctx := ctxT(t, 40*time.Second)
+		rctx := ctxT(t, 2*time.Minute) // a guard: the reads end on their own
 		for i := 0; i < 150; i++ {
 			err := db.Read(rctx, func(c q.DBTX) error {
 				attempts.Add(1)
@@ -101,10 +107,13 @@ func TestRead(t *testing.T) {
 			})
 			if err != nil {
 				failures = append(failures, err)
+			} else if (i+1)%killEvery == 0 {
+				kill <- struct{}{}
 			}
 		}
 		close(stop)
 		wg.Wait()
+		t.Logf("150 reads, %d attempts, %d terminated backends", attempts.Load(), kills.Load())
 		if kills.Load() == 0 {
 			t.Fatal("no backend was terminated: the test measured nothing")
 		}

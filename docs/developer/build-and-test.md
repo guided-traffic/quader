@@ -170,7 +170,7 @@ prints (milliseconds and about a second).
 ### Tests that hold on a loaded host
 
 On 2026-11-23 four builders' gates beside each other took the development machine to a load of 30 to 130, and the tests below failed by
-it, each green alone. What each waited for, and what it waits for now
+it, each green alone; the rows from `TestR_ANS_039` on are from 2026-12-03, at a load of 40 to 60. What each waited for, and what it waits for now
 ([Q-ARCH-702](../spec/architecture.md#q-arch-702--a-test-waits-for-the-state-it-stands-for-and-does-not-depend-on-the-hosts-speed)):
 
 | Test (area) | What a starved host broke | Now |
@@ -197,6 +197,10 @@ it, each green alone. What each waited for, and what it waits for now
 | `TestConcurrentWritersOnOnePath`, R-STOR-003 (`files`) | six writers for four seconds: the number of rounds was the host's | 80 rounds per writer (4.0 s to 3.7 s on the development machine) |
 | `TestR_REPO_054_SlowDownWithoutAHintBacksOffExponentially` (`mirror`) | the sleep compared with the wait's floor; the engine sleeps what is left of the wait, 1.9986 s of 2 s | the wait's end against its floor, measured from the refused request, and the sleep against its ceiling |
 | `TestR_VULN_015_*` (`vulnblock`) | statements counted from a window of the database's log (140 s for the two tests) | by request ID, as `querybudget` (28 s) |
+| `TestR_ANS_039_ProseOfTheLargestSizeConvertsInLinearTime`, `TestR_ANS_053_AChangelogOfManyCategoriesConvertsInLinearTime` (`internal/formats/ansible/docgen`, unit) | the ratio of two wall clocks (eight times the input, at most 24 times as long): at a load of 40 to 60 a run of 0.14 s took 8 s | the CPU time of the test's thread (`threadCPU`, as `internal/authz`); a quadratic converter still shows 63 to 73 times as long |
+| `TestShutdownOpsListener` (`internal/app`, unit) | 300 ms of sleep for the server to fill the socket buffers; on a starved host it had not, the shutdown closed the connection between two responses and logged nothing | the test waits until a goroutine of the server is parked in a write (`awaitStalledWrite`), and adds the measured stalls to its bound |
+| `TestGracefulShutdown`, `TestFirstReadinessWaitsForValkey` (`internal/app`, unit) | bounds of 2 to 8 s on a shutdown or an answer; guards of 3 to 5 s | the measured stalls are added to each bound (`measureStalls`); the guards are 30 s |
+| `TestRead`, R-ARCH-019 (`postgres`) | every backend killed every 120 ms: a read whose attempt took longer was killed at every attempt until `retry.max_elapsed` (59 of 150 failed) | the backends are killed after every fourth read that succeeded, so a read meets at most one round of kills; 150 reads meet 37 |
 | Every component test that chooses a person (`choosePrincipal` of [testing/screen.ts](../../web/src/app/testing/screen.ts): `policy-editor.spec.ts`, `project-screens.spec.ts`, `ci-editor-screens.spec.ts` and nine more) and the field's own spec (web, unit) | a fixed 320 ms for the search's pause of 250 ms and the answer; at a load of 53 to 120 the answer came later and the test found no match | the field's list is `aria-busy` from the pause until the lookup answers, and the test waits until no list is busy (`waitUntil`, `principalSearchAnswered`); the specs passed under `taskpolicy -c background` |
 
 How a repair was shown to hold: the one test run with `GOMAXPROCS=1` under `taskpolicy -c background` (the lowest CPU class of macOS)

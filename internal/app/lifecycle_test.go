@@ -127,14 +127,15 @@ func TestGracefulShutdown(t *testing.T) {
 		r, c := openStream(t, h.app.ClientAddr().String(), "/test/stream")
 		defer c.Close()
 		_, _ = io.ReadFull(r, make([]byte, 1))
+		stalls := measureStalls()
 		start := time.Now()
 		if err := h.app.Shutdown(context.Background()); err != nil {
 			t.Fatalf("Shutdown = %v", err)
 		}
-		if took := time.Since(start); took > 8*time.Second {
-			t.Fatalf("Shutdown took %v", took)
+		if took, stalled := time.Since(start), stalls(); took > 8*time.Second+stalled {
+			t.Fatalf("Shutdown took %v with %v of stalls", took, stalled)
 		}
-		_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
+		_ = c.SetReadDeadline(time.Now().Add(30 * time.Second)) // a guard: the cut has happened
 		if _, err := io.Copy(io.Discard, r); err == nil || !strings.Contains(err.Error(), "unexpected EOF") && !strings.Contains(err.Error(), "reset") {
 			t.Fatalf("the cut transfer ended cleanly: %v", err)
 		}
@@ -154,12 +155,14 @@ func TestGracefulShutdown(t *testing.T) {
 
 	t.Run("R-ARCH-024 a worker shuts down without a drain delay", func(t *testing.T) {
 		h := start(t, "worker", map[string]string{"QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY": "10s"})
+		stalls := measureStalls()
 		begin := time.Now()
 		if err := h.app.Shutdown(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if time.Since(begin) > 3*time.Second {
-			t.Fatalf("worker waited %v", time.Since(begin))
+		// The drain delay is 10 s; a worker skips it.
+		if took, stalled := time.Since(begin), stalls(); took > 3*time.Second+stalled {
+			t.Fatalf("worker waited %v with %v of stalls", took, stalled)
 		}
 	})
 

@@ -12430,6 +12430,12 @@ mirror's back-off: the end of the wait against its floor, the sleep against its 
 connections waits under the product's default `database.retry.max_elapsed` of 30 s, not the harness's 3 s; and a loop of writers
 does a fixed number of rounds instead of running for a time.
 
+**Extended on 2026-12-03, the same choice:** a test that holds work to linear growth compares the CPU time of its own thread
+(`CLOCK_THREAD_CPUTIME_ID`), not the wall clock, which on a host at a load of 40 to 60 is mostly the wait for a processor; a test that
+needs a socket's buffers full waits until the server's write is parked in the poller, not a fixed time; and a fault injected again and
+again (a kill of every backend) follows the reads' progress, not a clock, so how many faults a read meets does not depend on how fast
+the host runs it.
+
 **Applied in the spec:** none (test wiring).
 
 ### Q-ARCH-703 · A landing names the areas whose tests name a member the change made to an answer
