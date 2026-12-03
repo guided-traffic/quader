@@ -90,8 +90,9 @@ func (r ansibleArchives) ReadArchive(ctx context.Context, ref rows.ArchiveRef) (
 	}, nil
 }
 
-// startAnsibleReindex builds the handler of the job ansible-reindex on a replica that claims jobs (R-ANS-012). The kind is registered
-// earlier, with a handler that finds this one when a run starts. What an older generator made is queued for the reindex by the task
+// startAnsibleReindex builds the handlers of the jobs ansible-reindex (R-ANS-012), ansible-docs-fill (R-ANS-042) and
+// ansible-remote-describe (R-ANS-060) on a replica that claims jobs. The kinds are registered earlier, with handlers that find these when a
+// run starts. What an older generator made is queued for the reindex by the task
 // describe (its Ansible Galaxy entry, wire_remote_describe.go, Q-ANS-99).
 func (a *App) startAnsibleReindex(in infra, ports map[formats.ID]any) error {
 	st, ok := ports[ansibleformat.ID].(*ansibledata.Store)
@@ -100,6 +101,9 @@ func (a *App) startAnsibleReindex(in infra, ports map[formats.ID]any) error {
 	}
 	a.ansibleReindex.set(ansibledata.ReindexHandler(st, ansibleArchives{blobs: ansibleBlobs(in.blobs)}))
 	a.ansibleDocsFill.set(ansibledata.DocsFillHandler(st, ansibleBackground{a}, a.ansibleDocsMetrics().Fill))
+	a.ansibleDescribe.set(ansibledata.DescribeHandler(ansibleBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, name string) error {
+		return ansibleformat.DescribeCached(ctx, up, st, repoID, name)
+	}))
 	return nil
 }
 
@@ -112,7 +116,7 @@ func (a *App) ansibleDocsMetrics() *ansibleformat.DocsMetrics {
 	return ansibleformat.DocsMetricsOf(a.tele.metrics)
 }
 
-// ansibleBackground gives the job ansible-docs-fill the upstream of a remote repository for one run (Host.BackgroundUpstream, Q-REPO-272),
+// ansibleBackground gives the jobs ansible-docs-fill and ansible-remote-describe the upstream of a remote repository for one run (Host.BackgroundUpstream, Q-REPO-272),
 // from the mirror host's builder.
 type ansibleBackground struct{ a *App }
 

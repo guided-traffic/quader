@@ -86,7 +86,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 // (FillCommitter, Q-ANS-76). The package screens list a remote repository's cache by these rows (R-UI-020), so a collection installed
 // through a remote has a package, a version and the files of the cached archive, and the row of its manifest (putManifest) gives the page
 // what a local collection's page has. A version that has a row already gets the item linked again, and a role archive has no inspection
-// and is stored as it came.
+// and is stored as it came. Either way the fill of a collection archive queues the job that records the upstream's deprecation of the
+// collection (QueueDescribe).
 func (a remoteAdapter) CommitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	in := c.Inspection
 	if in == nil || in.Package == "" || in.Version == "" {
@@ -133,7 +134,16 @@ func (a remoteAdapter) CommitFill(ctx context.Context, tx formats.Tx, c formats.
 	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
 		return err
 	}
-	return a.putManifest(ctx, tx, c, at)
+	if err := a.putManifest(ctx, tx, c, at); err != nil {
+		return err
+	}
+	// The upstream's deprecation of the collection (R-ANS-060): a client that installs with --no-cache never reads the collection
+	// document, whose fill records it, so the job reads it through the remote.
+	st, err := storeOf(c.Data)
+	if err != nil {
+		return err
+	}
+	return st.QueueDescribe(ctx, tx, c.Repo.ID, in.Package)
 }
 
 // putManifest records the manifest the inspection read, as a local publish records it (Q-ANS-76): the screens read the description, the

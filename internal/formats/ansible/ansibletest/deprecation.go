@@ -2,6 +2,7 @@ package ansibletest
 
 import (
 	"context"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
@@ -61,6 +62,38 @@ func (s *Store) SetUpstreamDeprecated(_ context.Context, _ formats.Tx, repoID in
 		s.deprecations[k] = rows.CollectionDeprecation{}
 	}
 	return nil
+}
+
+// DescribeJob is one job ansible-remote-describe the twin was asked to queue.
+type DescribeJob struct {
+	RepoID int64
+	Name   string
+}
+
+// QueueDescribe records the job of a collection, unless one waits for it already: the job coalesces as the database store's does
+// (R-ANS-060). A rolled back transaction takes it back.
+func (s *Store) QueueDescribe(_ context.Context, tx formats.Tx, repoID int64, name string) error {
+	defer s.lock()()
+	j := DescribeJob{RepoID: repoID, Name: name}
+	if slices.Contains(s.Describes, j) {
+		return nil
+	}
+	s.Describes = append(s.Describes, j)
+	if tx != nil {
+		tx.OnRollback(func() {
+			defer s.lock()()
+			s.Describes = slices.DeleteFunc(s.Describes, func(d DescribeJob) bool { return d == j })
+		})
+	}
+	return nil
+}
+
+// TakeDescribes returns the waiting jobs and empties the list, as a worker that claims them.
+func (s *Store) TakeDescribes() []DescribeJob {
+	defer s.lock()()
+	out := s.Describes
+	s.Describes = nil
+	return out
 }
 
 // ViewDeprecated finds nothing: the twin has no generic version ids (see ViewSummaries).

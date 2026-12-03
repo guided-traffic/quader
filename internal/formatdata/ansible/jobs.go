@@ -17,6 +17,9 @@ const (
 	// DocsFillJobKind fetches the docs-blob document of one version of a remote repository (R-ANS-042; queue index, coalesce, key
 	// "ansible-docs:<repository id>:<name>:<version>", see [DocsFillKey]).
 	DocsFillJobKind = "ansible-docs-fill"
+	// DescribeJobKind records the upstream's deprecation of one collection a remote cached (R-ANS-060; queue index, coalesce, key
+	// "ansible-describe:<repository id>:<name>", see [DescribeKey]).
+	DescribeJobKind = "ansible-remote-describe"
 	// SweepTaskName is the periodic task that deletes the import tasks older than ansible.import_task_keep (queue maintenance, daily,
 	// exclusive). The version a task describes stays.
 	SweepTaskName = "ansible-import-task-sweep"
@@ -30,6 +33,8 @@ const (
 	reindexTimeout   = 30 * time.Minute
 	docsFillTimeout  = 5 * time.Minute
 	docsFillAttempts = 5
+	describeTimeout  = 5 * time.Minute
+	describeAttempts = 5
 	sweepTimeout     = 5 * time.Minute
 )
 
@@ -39,6 +44,9 @@ type Handlers struct {
 	Reindex jobs.Handler
 	// DocsFill is the handler of ansible-docs-fill, built over the mirror host's upstream; nil answers the permanent not_implemented.
 	DocsFill jobs.Handler
+	// Describe is the handler of ansible-remote-describe ([DescribeHandler]), built over the mirror host's upstream; nil answers the
+	// permanent not_implemented.
+	Describe jobs.Handler
 	// ImportTaskKeep is ansible.import_task_keep, the age at which the sweep deletes an import task.
 	ImportTaskKeep time.Duration
 }
@@ -56,6 +64,12 @@ func RegisterJobs(r *jobs.Registry, h Handlers) {
 	if docs == nil {
 		docs = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the documentation fetch")) }
 	}
+	describe := h.Describe
+	if describe == nil {
+		describe = func(context.Context, *jobs.Run) error {
+			return jobs.Permanent(errNotBuilt("the deprecation's description"))
+		}
+	}
 	keep := h.ImportTaskKeep
 	if keep <= 0 {
 		keep = DefaultImportTaskKeep
@@ -65,6 +79,9 @@ func RegisterJobs(r *jobs.Registry, h Handlers) {
 	})
 	r.RegisterKind(DocsFillJobKind, jobs.KindSpec{
 		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: docsFillAttempts, Timeout: docsFillTimeout, Handler: docs,
+	})
+	r.RegisterKind(DescribeJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout, Handler: describe,
 	})
 	r.RegisterKind(SweepTaskName, jobs.KindSpec{
 		Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 3, Timeout: sweepTimeout, Handler: SweepHandler(keep),

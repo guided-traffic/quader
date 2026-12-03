@@ -736,8 +736,9 @@ Priority: **P1** · Covers: PKG-ANSIBLE-009
 - **Inspect on fill.** `FillInspector` reads the fetched archive's `MANIFEST.json` (R-ANS-010, bounded) and refuses an archive whose
   declared identity or version differs from the path (502 `upstream_unavailable`, `identity_mismatch`); nothing of it reaches a client
   before that, and nothing is stored. The `requires_ansible` of the manifest is not compared with the document's ([Q-ANS-37](#q-ans-37--a-fetched-archive-is-held-to-the-identity-of-its-path-requires_ansible-is-not-compared)).
-- **Cache.** The archive is an item of the remote repository, counted in its usage; the cache of a remote never writes a row of
-  `ansible_collection_versions` (the commit hook does nothing for a fetched file beyond the generic package row).
+- **Cache.** The archive is an item of the remote repository, counted in its usage; its commit writes the generic package rows and the row
+  of its manifest ([Q-ANS-76](#q-ans-76--a-remote-repositorys-cache-is-listed-by-the-generic-rows-and-described-by-a-row-of-the-manifest-that-the-commit-of-a-fill-writes))
+  and queues `ansible-remote-describe` of the collection (R-ANS-060).
 
 Acceptance criteria:
 
@@ -2104,8 +2105,18 @@ source). The general rule is [api-and-ui.md](../api-and-ui.md) R-API-085.
   holds the collection is deprecated ([Q-ANS-131](#q-ans-131--a-remote-takes-its-upstreams-flag-from-the-collection-document-it-fills-a-virtual-its-first-members)).
   Quader serves no search of collections (`ansible-galaxy` has no collection search); the screens' list filters by it (R-API-085).
 - **A remote's collection** shows its upstream's flag: the fill of the collection document records it, and a document that says it is not
-  deprecated clears it; the document a remote serves carries the upstream's flag
-  ([H-2162](#h-2162--a-remote-knows-its-upstreams-deprecation-only-from-a-collection-document-it-fetched)).
+  deprecated clears it; the document a remote serves carries the upstream's flag. `ansible-galaxy collection install --no-cache` skips
+  that document, so the fill of a collection archive queues the job `ansible-remote-describe` (queue `index`, coalesced per repository and
+  collection, key `ansible-describe:<repository id>:<namespace>.<name>`, 5 attempts, 5 minutes): it reads the collection document through
+  the remote as a background request, the stored copy while it is fresh, and records its flag
+  ([Q-ANS-152](#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote)).
+
+| Event at a remote | What reads the collection document | What is recorded |
+|---|---|---|
+| A client or a mirror pass reads the collection document | the request's fill | the flag, in the fill's transaction |
+| A client caches an archive (with or without `--no-cache`) | the job `ansible-remote-describe`, queued in the fill's transaction | the flag, in the job's transaction |
+| An archive is fetched again after an eviction | the same job | the same |
+
 - **What the client does**: no release of `ansible-core` (2.15 to the development branch, `lib/ansible/galaxy/` and `cli/galaxy.py`,
   source) reads the member: `ansible-galaxy collection install`, `download` and `list` install and list a deprecated collection as any
   other, without a warning. Galaxy's own pages say "This collection has been deprecated." and its search leaves deprecated collections out;
@@ -2114,8 +2125,11 @@ source). The general rule is [api-and-ui.md](../api-and-ui.md) R-API-085.
 Acceptance criteria:
 
 - Unit (`ansible`, milliseconds): `TestR_ANS_060_ACollectionIsDeprecatedAsAWhole`,
-  `TestR_ANS_060_TheCollectionDocumentCarriesTheFlagAndAVirtualTakesItsFirstMembers`, and the upstream's flag in
-  `TestR_ANS_017_ACollectionDocumentMustBeThePathsCollection`.
+  `TestR_ANS_060_TheCollectionDocumentCarriesTheFlagAndAVirtualTakesItsFirstMembers`, the upstream's flag in
+  `TestR_ANS_017_ACollectionDocumentMustBeThePathsCollection`, `TestR_ANS_060_AFillOfACollectionArchiveQueuesTheDescriptionOfItsCollection`
+  (one job per repository and collection), `TestR_ANS_060_TheDescriptionRecordsTheFlagTheCollectionDocumentStates` (set, cleared, kept
+  without a document, nothing asked for a collection not held); `TestR_ANS_060_TheDescribeJobHandsTheFormatTheUpstreamOfItsRepository`
+  (data port, microseconds).
 - Integration (`ansiblelocal`, `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed`, about one second).
 
 ## Roles through a remote
@@ -4292,7 +4306,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The fill of a collection document records the flag in the same table, without a principal; a virtual repository's merged document takes the flag of the first member that holds the collection, the member whose versions come first (R-ANS-022) (chosen) | The upstream's word, kept as the document is | The screens read one table for both classes; a restore without the remote caches drops the remote's rows with them | Known only once the document was fetched (H-2162) |
+| (a) The fill of a collection document records the flag in the same table, without a principal; a virtual repository's merged document takes the flag of the first member that holds the collection, the member whose versions come first (R-ANS-022) (chosen) | The upstream's word, kept as the document is | The screens read one table for both classes; a restore without the remote caches drops the remote's rows with them | Known only once the document was fetched ([Q-ANS-152](#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote) closes it) |
 | (b) Any member that marks it deprecated | — | — | A local collection someone keeps current reads deprecated because a remote's upstream gave up its own |
 
 **Choice:** (a). **Applied in the spec:** R-ANS-060, R-ANS-022.
@@ -4333,6 +4347,24 @@ and that fill queues `ansible-docs-fill` (R-ANS-042), as a mirror pass does (R-A
 | (b) The fill of a version list also queues the job for its newest version | Decision queue #89 as asked | — | The newest version of the list is one the remote may not hold: the search does not read it, and the job ends at once for a version without a version document, leaving a fetch row `queued`; a newest version the remote holds has its job already |
 
 **Choice:** (a), nothing is queued at a version list's fill.
+
+### Q-ANS-152 · A fill of a collection archive queues a job that reads the collection document through the remote
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** on 2026-12-03 (H-2162 closed): no wrong answers, and
+every format follows one pattern. Context: R-ANS-060, Q-ANS-131. `ansible-galaxy collection install --no-cache` skips the collection
+document, so a collection cached that way showed "not deprecated" on Quader's screens while Galaxy marks it deprecated, until a client with
+its cache on or a mirror pass read the document through the remote.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fill of a collection archive queues a job per repository and collection that reads the collection document through the remote and records its flag (chosen) | The pattern of npm (R-NPM-050) and NuGet (Q-NUGET-170): the fill queues, a job describes | The fill stays as fast as before; the stored copy answers while it is fresh, so a client that read the document leaves the job nothing to ask | One document read per collection after a fill, coalesced |
+| (b) The fill reads the collection document itself | In the request that cached the archive | No job | An upstream request inside a client's install, before its answer |
+| (c) Keep Q-ANS-131 alone | The document's fill records it | No request of its own | The screen says "not deprecated" while Galaxy says deprecated |
+
+**Choice:** (a), no new setting. The job reads with the background share of the remote (R-REPO-055) and writes through the data port in a
+transaction of its own; a repository that is gone ends it, an upstream that fails makes it try again, a collection the repository no
+longer holds and a document the upstream does not have record nothing. A role is not described: Galaxy's role documents carry no
+deprecation (H-2164). **Applied in the spec:** R-ANS-060, R-ANS-018.
 
 ## What this does not cover
 
@@ -4402,13 +4434,6 @@ common word on a large mirror; the top bar's suggestions of collections do not r
 Galaxy's keyword search answers no `download_count`, so a hit of the tab Upstream's search shows none; a namespace's listing and an opened
 collection do ([Q-ANS-129](#q-ans-129--the-upstreams-tags-downloads-and-signed-state-are-optional-members-of-every-formats-catalogue)).
 Live for every Galaxy upstream.
-
-### H-2162 · A remote knows its upstream's deprecation only from a collection document it fetched
-
-Stage: R-ANS-060. A remote records the upstream's flag when it fills the collection document, which a mirror pass reads first
-(`MirrorPlan` of [mirror.go](../../../internal/formats/ansible/mirror.go)). `ansible-galaxy collection install` asks for that document
-only with its cache on (the default; `--no-cache` skips it), so a collection installed with `--no-cache` through a remote no mirror
-fills shows no deprecation on the remote's screens until the document is fetched. Live for such remotes; a client bound.
 
 ### H-2163 · Galaxy's PATCH of a collection document is not served
 

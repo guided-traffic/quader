@@ -10019,10 +10019,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-114 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+115 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 114 questions</summary>
+<summary>Q-ANS: 115 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10140,6 +10140,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-145](spec/formats/ansible.md#q-ans-145--the-screens-publish-takes-no-signature-a-gated-repositorys-version-is-signed-afterwards) | The screens' publish takes no signature; a gated repository's version is signed afterwards | — | (a) The dialog takes the archive only; the version's page says it is refused until signed | — |
 | [Q-ANS-150](spec/formats/ansible.md#q-ans-150--a-documentation-string-built-in-python-warns-a-plugin-without-one-does-not) | A documentation string built in Python warns; a plugin without one does not | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) A statement at the start of a line that assigns one of the three names with `=` and no literal the scanner reads warns `docs_not_read`, with the name and the line; no assignment, no warning | — |
 | [Q-ANS-151](spec/formats/ansible.md#q-ans-151--a-remote-collections-documentation-is-fetched-with-the-version-a-client-installs-not-with-its-version-list) | A remote collection's documentation is fetched with the version a client installs, not with its version list | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (decision queue #89, H-2156 closed) | (a), nothing is queued at a version list's fill. | — |
+| [Q-ANS-152](spec/formats/ansible.md#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote) | A fill of a collection archive queues a job that reads the collection document through the remote | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (H-2162 closed) | (a), no new setting. | — |
 
 </details>
 

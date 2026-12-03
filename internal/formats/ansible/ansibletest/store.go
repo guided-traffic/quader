@@ -40,6 +40,9 @@ type Store struct {
 	Changelogs map[string]*rows.DocChangelog
 	// deprecations are the deprecated collections (R-ANS-060), keyed by repository and name.
 	deprecations map[key]rows.CollectionDeprecation
+	// Describes are the jobs ansible-remote-describe the fills queued, one per repository and collection while it waits (R-ANS-060).
+	// TakeDescribes empties it.
+	Describes []DescribeJob
 }
 
 type key struct {

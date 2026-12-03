@@ -210,6 +210,9 @@ type App struct {
 	debIndexer late[*debdata.Indexer]
 	// ansibleReindex is the handler of the job ansible-reindex (wire_ansible.go).
 	ansibleReindex late[jobs.Handler]
+	// ansibleDescribe is the handler of the job ansible-remote-describe, which records the upstream's deprecation of a collection a remote
+	// cached (wire_ansible.go).
+	ansibleDescribe late[jobs.Handler]
 	// ansibleDocsFill is the handler of the job ansible-docs-fill (wire_ansible.go).
 	ansibleDocsFill late[jobs.Handler]
 	// npmDescribe is the handler of the job npm-remote-describe (wire_remote_describe.go).

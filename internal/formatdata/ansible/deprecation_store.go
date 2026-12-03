@@ -59,17 +59,16 @@ func (s deprecationStore) SetCollectionDeprecation(ctx context.Context, tx meta.
 	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, a, name, "", raw, nil))
 }
 
-// SetUpstreamDeprecated records the flag of a remote's collection document.
+// SetUpstreamDeprecated records the flag of a remote's collection document, in tx or, for a nil tx, in a transaction of its own (the job
+// ansible-remote-describe).
 func (s deprecationStore) SetUpstreamDeprecated(ctx context.Context, tx meta.Tx, repoID int64, name string, deprecated bool) error {
-	qs, err := txQueries(tx)
-	if err != nil {
-		return err
-	}
-	if !deprecated {
-		_, err = qs.AnsibleClearCollectionDeprecation(ctx, q.AnsibleClearCollectionDeprecationParams{RepoID: repoID, Name: name})
-		return err
-	}
-	return qs.AnsibleSetUpstreamDeprecated(ctx, q.AnsibleSetUpstreamDeprecatedParams{RepoID: repoID, Name: name})
+	return s.read(ctx, tx, func(qs *q.Queries) error {
+		if !deprecated {
+			_, err := qs.AnsibleClearCollectionDeprecation(ctx, q.AnsibleClearCollectionDeprecationParams{RepoID: repoID, Name: name})
+			return err
+		}
+		return qs.AnsibleSetUpstreamDeprecated(ctx, q.AnsibleSetUpstreamDeprecatedParams{RepoID: repoID, Name: name})
+	})
 }
 
 // ViewDeprecated lists the generic versions of the repositories whose collection is deprecated.

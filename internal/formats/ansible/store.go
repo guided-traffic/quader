@@ -40,9 +40,14 @@ type DeprecationStore interface {
 	// collection in that state already changes nothing and records nothing. The caller raises the package revision in the same
 	// transaction.
 	SetCollectionDeprecation(ctx context.Context, tx formats.Tx, repoID int64, name string, d *rows.CollectionDeprecation, a rows.Audit) (changed bool, err error)
-	// SetUpstreamDeprecated records, in the transaction of a remote's fill of a collection document, the document's flag: a row for a
-	// deprecated collection, none for one that is not. It records no event: the remote shows its upstream's state.
+	// SetUpstreamDeprecated records the flag of a remote's collection document, in the transaction of the document's fill or in one of its
+	// own for a nil tx (the job ansible-remote-describe): a row for a deprecated collection, none for one that is not. It records no event:
+	// the remote shows its upstream's state.
 	SetUpstreamDeprecated(ctx context.Context, tx formats.Tx, repoID int64, name string, deprecated bool) error
+	// QueueDescribe queues, in the transaction of a remote's fill of a collection archive, the job ansible-remote-describe of the
+	// collection: it reads the collection document through the remote and records its flag (R-ANS-060). The job coalesces per repository
+	// and collection.
+	QueueDescribe(ctx context.Context, tx formats.Tx, repoID int64, name string) error
 }
 
 // LocalStore is the part of the data port the local class writes and reads (R-ANS-008 to R-ANS-012).
