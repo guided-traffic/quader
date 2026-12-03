@@ -1385,6 +1385,33 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   release job.**
   **Measurement owed:** the mirror pass now reads a repository's unfolded usage deltas per artifact, the table has no index on the
   repository; cost at a high cluster write rate not measured.
+  The first release with #51 (0.194.0) was watched: the owner's installation pulls `guidedtraffic/quader@sha256:e7f569…`, the same digest
+  Docker Hub names for the tag 0.194.0.
+- **Landed 2026-12-03, 02:xx to 06:xx (each decided by the development agent under the owner's rule of 2026-12-02):** #72 (Q-ARCH-1079,
+  H-2137: Debian and NuGet contents reads in a queue `contents`; the chart's role validation knew 7 of the 11 queues and refused a worker
+  pool for `signatures`, `signing` or `downloads` — fixed with a test that keeps chart and configuration equal), #78 (Q-BAK-84, H-1440: a
+  pool object that `verify` or the scrub found damaged is copied again from a sound connection copy; a target that refuses the overwrite
+  gives a warning, never a failed run; migration 00183), the load-sensitive tests part 1 (the Ansible linear-time tests measure thread CPU
+  time, the ops-listener shutdown waits for the stalled write, TestRead kills by progress), #69/#70 (Q-ARCH-1080, H-609, H-563: a manifest
+  parse and an avatar decode reserve their work memory at the guard first; measured: a parse at the value limit allocates at most 27.3 MiB,
+  so the charge is 25 × body capped at 32 MiB), #64 (Q-REPO-496, H-582: a repository's fetch share capped at a quarter of the replica's
+  limit), #87 (Q-BAS-546, H-444: a spooled Bastion download event carries an ID and is recorded once; interface 18; migration 00184),
+  #58/#59 (Q-BAS-549 to 551, H-2374, H-2368, H-2288: a cold HEAD's GET and a HEAD's conditional GET are paid from the caller's uncached
+  bytes; leases count across the hour's turn; paced transfers hold at most half the slots), #91 (Q-DEB-146, H-738: a Debian signature
+  failure a job meets is counted; the security event, which had **never been written** because it carried no actor, is now written once an
+  hour for the cluster; migration 00185). Released 0.194.1 to 0.194.5; the owner's installation follows by digest.
+  **Two reds of main found and fixed the same night:** `conventions` (#28's table `upstream_account_credential` was on neither the
+  purged nor the kept list — kept, Q-REPO-495 amended; the #28 builder had not run that area) and `e2e (oci)` (the Bastion case still
+  expected the check-first flow #16 replaced; it now allows one conditional request per new token and shows that a refused caller gets no
+  cached byte; run twice on a kind cluster of the builder's own). Every brief that adds a table now names the area `conventions`.
+  **Built, waiting for the owner's look:** #23b (preview https://claude.ai/artifact/1NSoHf9gLFh9cbNSZBgJA6: the rotation hold goes, the
+  status "superseded", the Status section opens by itself while break-glass cannot sign in), #90 (preview
+  https://claude.ai/artifact/CVFkSj1astvjHZufqVfiiK: each replica checks its credential files after start and the repository's settings
+  show a banner; it will take Q-REPO-497 at landing). **Building:** #55 (the sign-in flow state in a sealed browser-bound cookie), #67 (the
+  anonymous version report cached), the load-sensitive tests part 2, #121/#128.
+  **Finding, open:** with four builders each running integration stacks and `make test`, the machine stood at load 55 to 100 on 20 cores
+  for hours; an integration stack's PostgreSQL went into recovery once and several integration tests timed out, each green alone. Landings
+  were held to a green `make test` on the rebased tip; the integration areas are re-checked by CI.
 - **07:15 on 2026-12-01, the beta is closed in the plan.** The stack was pushed at 06:31 (`62e0f8342` at its head). `Test and
   Release` 46583554103: every job green (41 green, 9 not started by this change), the four integration shards with the areas
   `audit` and `backup` green again, `chart` with the new alert's test; Semantic Release cut a release, `Release Docker & Helm`
