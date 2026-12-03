@@ -1,4 +1,4 @@
-interface version 20
+interface version 21
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -104,6 +104,7 @@ const MaxPackageBytes = 512
 const MaxRegistryTokenBytes = 4096
 const MaxRuleIDBytes = 64
 const MaxStatusBlocks = 100
+const MaxSubjectRules = 11
 const MaxUsageRows = 10_000
 const MediaType = "application/json"
 const ModeAudit LimitsMode = "audit"
@@ -207,6 +208,7 @@ func ForHead(h http.Header) bool
 func HandoverFrom(hdr http.Header) (h Handover, ok bool, err error)
 func HandoverOfferFrom(h http.Header) (offer HandoverOffer, ok bool, err error)
 func Marshal(v any) ([]byte, error)
+func MostGenerous(table map[string]Figures, rules []string) (Figures, bool)
 func NewHandoverKey(b []byte) (HandoverKey, error)
 func ParseCatalogueKept(v string) (bool, error)
 func ParseCataloguePath(s string) (CataloguePath, error)
@@ -226,6 +228,7 @@ func StripMarking(h http.Header)
 func TimeFormats() []string
 func ValidPackage(name string) bool
 func ValidRuleID(s string) bool
+func ValidRules(rules []string) bool
 func WriteCatalogueFrame(w io.Writer, f CatalogueFrame, gz []byte) error
 type AddressRule struct
 type AddressRule: field Prefix string `json:"prefix"`
@@ -521,7 +524,7 @@ type Subject: field TokenID string `json:"tokenId,omitempty"`
 type SubjectKind string
 type SubjectLimits struct
 type SubjectLimits: field Key string `json:"key"`
-type SubjectLimits: field Rule string `json:"rule"`
+type SubjectLimits: field Rules []string `json:"rules"`
 type Switches struct
 type Switches: field Docs bool `json:"docs"`
 type Switches: field GUI bool `json:"gui"`
@@ -564,7 +567,7 @@ type UsageRow: field Limited map[string]int64 `json:"limited"`
 type UsageRow: field Refused int64 `json:"refused"`
 type UsageRow: field Repository string `json:"repository"`
 type UsageRow: field Requests int64 `json:"requests"`
-type UsageRow: field Rule string `json:"rule"`
+type UsageRow: field Rules []string `json:"rules"`
 type UsageRow: field Subject string `json:"subject"`
 type UsageRow: field UncachedBytes int64 `json:"uncachedBytes"`
 type UsageRow: field UpstreamRequests int64 `json:"upstreamRequests"`

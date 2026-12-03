@@ -1651,7 +1651,8 @@ places keep deciding what the main installation serves, a forward of a Bastion i
 - **Resolution** at a Bastion place: step 3 of R-LIM-013 at the Bastion place alone; an administrator is decided there too, not at the
   instance (step 1 applies to the main installation's places). The place always holds the five kind rules a preset wrote (R-LIM-046), so
   resolution ends there and never falls through to the instance. The main installation resolves a signed-in caller's rule, the Bastion the
-  address and kind rules ([Q-LIM-302](#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules)).
+  address and kind rules ([Q-LIM-302](#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules));
+  a caller in several groups is named the group rules that give its figures, which the Bastion combines as step 3.2 does ([Q-BAS-555](bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)).
 - **The budget key** is `<subject>@bastion:<bastion ID>`; the request log's `limits_place` of a forward stays the main installation's
   place, and a Bastion's report names `bastion:<bastion ID>` (R-LIM-045).
 - **API**: `GET` and `POST /api/v1/bastions/{name}/limits/assignments`, `GET`, `PUT` and `DELETE …/assignments/{id}`, with the bodies of
@@ -3927,7 +3928,8 @@ Context: R-LIM-013 resolves by the single caller, then the caller's groups, then
 | (b) The handshake carries every rule with its "who", the groups' members included | The Bastion resolves everything | No member in the check | Membership lists of the main installation in a DMZ |
 | (c) The Bastion asks per request | | Always current | A request to the main installation per hit, against Q-BAS-326 |
 
-**Choice:** (a). **Applied in the spec:** R-LIM-043, [bastion.md](bastion.md) R-BAS-096, the wire of interface version 8.
+**Choice:** (a). **Applied in the spec:** R-LIM-043, [bastion.md](bastion.md) R-BAS-096, the wire of interface version 8. *Amended by
+[Q-BAS-555](bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes):* a caller in several groups is named each group rule that gives one of its most generous figures, not the first alone.
 
 ### Q-LIM-303 · The defaults of a Bastion come from measurements
 

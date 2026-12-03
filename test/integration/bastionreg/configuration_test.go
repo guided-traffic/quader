@@ -166,6 +166,60 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 		}
 	})
 
+	t.Run("R-BAS-096 a second group's rule and a group rule's changed figures name every group rule of the place", func(t *testing.T) {
+		// Q-BAS-555: a caller in both groups is named only the rules that give its figures, so a new group rule names the other, and a
+		// changed rule or profile of a group rule names both.
+		ctx, place := context.Background(), limits.BastionPlace(bid, "partners")
+		resolveAgain := func() []any {
+			r.flush()
+			ev := e.events(audit.EventBastionConfigurationChanged)
+			again, _ := ev[len(ev)-1].Details["resolveAgain"].([]any)
+			return again
+		}
+		prof := limits.Profile{Key: "groups-555", Name: "Groups 555", Figures: limits.BuiltinProfiles()[limits.ProfileRestricted]}
+		if err := st.CreateProfile(ctx, actor, prof); err != nil {
+			t.Fatal(err)
+		}
+		first := limits.Rule{Place: place, WhoKind: limits.WhoGroup, WhoRef: "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e44", Profile: limits.ProfileRestricted}
+		second := limits.Rule{Place: place, WhoKind: limits.WhoGroup, WhoRef: "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e45", Profile: prof.Key}
+		for _, rule := range []*limits.Rule{&first, &second} {
+			if err := st.CreateRule(ctx, actor, rule); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if again := resolveAgain(); !slices.Contains(again, any(first.ID)) || slices.Contains(again, any(second.ID)) {
+			t.Fatalf("the second group's rule names %v, want the first group's rule among them", again)
+		}
+		both := []any{first.ID, second.ID}
+		if err := st.UpdateRule(ctx, actor, first, 1); err != nil {
+			t.Fatal(err)
+		}
+		if again := resolveAgain(); !slices.Equal(again, both) {
+			t.Fatalf("an updated group rule names %v, want %v", again, both)
+		}
+		snap, err := st.Snapshot(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range snap.Profiles {
+			if p.Key == prof.Key {
+				prof = p
+			}
+		}
+		prof.Figures[limits.RequestsPerHour]++
+		if err := st.UpdateProfile(ctx, actor, prof.Key, prof.Version, prof); err != nil {
+			t.Fatal(err)
+		}
+		if again := resolveAgain(); !slices.Equal(again, both) {
+			t.Fatalf("a changed profile of a group rule names %v, want %v", again, both)
+		}
+		for rule, version := range map[*limits.Rule]int64{&first: 2, &second: 1} {
+			if err := st.DeleteRule(ctx, actor, *rule, version); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+
 	t.Run("R-LIM-043 a profile's change raises the revision of the registrations that name it and of no other", func(t *testing.T) {
 		want(t, r.call("POST", bastions, c.admin, map[string]any{"name": "standby"}), http.StatusCreated, "")
 		want(t, r.call("PATCH", bastions+"/standby", c.admin, map[string]any{"limits": map[string]any{"preset": "internal"}}, "If-Match", "*"), http.StatusOK, "")

@@ -150,11 +150,13 @@ included, is counted against the caller's budget at that place, in the Bastion's
 
 - **Two budgets.** A forward of a Bastion is charged at the main installation as before and at the Bastion as well; neither replaces the
   other, so a taken-over Bastion that ignores its own budgets still meets the main installation's for everything it forwards.
-- **The Bastion decides a budget with the main installation's words.** The subject key and the applying rule of a signed-in caller come
-  with the check answer and the marking (Q-LIM-302). A rule created or deleted at the place and a member added to a group reach the
+- **The Bastion decides a budget with the main installation's words.** The subject key and the applying rules of a signed-in caller come
+  with the check answer and the marking (Q-LIM-302); a caller in several groups is named the group rules that give its figures, and the
+  Bastion charges their most generous figures, the same the main installation computes ([Q-BAS-555](../spec/bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)). A rule created or deleted at the place and a member added to a group reach the
   Bastion's charge at once: the feed drops the answers that name the rules the change displaces, or the member's, and the next request
   asks again ([Q-BAS-553](../spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once));
-  a rule's new figures come with the handshake.
+  a rule's new figures come with the handshake, and a group rule's also drop the answers that name a group rule of the place, whose
+  callers may take a figure from another of their groups now (Q-BAS-555).
 - **A block at the main installation ends a Bastion's hits.** Hits are charged nowhere at the main installation (R-LIM-001), but the answers
   that let a Bastion serve them are renewed only for a signed-in subject that is neither blocked nor at a request figure: the check
   answers such a subject `throttled` and the conditional request is refused `429`, so its hits end within `bastion.answers.period`

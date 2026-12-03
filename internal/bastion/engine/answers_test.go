@@ -289,14 +289,15 @@ func TestR_BAS_026_AFeedEntryDeletesTheAnswersItMatchesAndAResetDeletesAll(t *te
 
 // TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers: a rule entry of the feed (Q-BAS-553) makes every
 // answer whose subject the main installation named with one of its rules unusable, its credential, shape and package answers
-// alike, so the caller's next request asks again and learns its rule; an answer naming another rule, and one naming none, stay.
+// alike, so the caller's next request asks again and learns its rules; an answer that names the rule beside another (a caller in
+// several groups, Q-BAS-555) goes too; an answer naming another rule, and one naming none, stay.
 func TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers(t *testing.T) {
 	s := newSiteHarness(t, options{})
 	ctx := context.Background()
-	named := func(id, rule string) iface.Subject {
+	named := func(id string, rules ...string) iface.Subject {
 		sub := tokenSubject(id, nil)
-		if rule != "" {
-			sub.Limits = &iface.SubjectLimits{Key: "user:p-" + id, Rule: rule}
+		if len(rules) > 0 {
+			sub.Limits = &iface.SubjectLimits{Key: "user:p-" + id, Rules: rules}
 		}
 		return sub
 	}
@@ -307,8 +308,9 @@ func TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers(t *
 		s.e.answers.put(ctx, answers.Package, packageKey(key, "web/npm-all", "left-pad"), &answerVal{Answer: answerBase(answers.Package, o, sub, "web/npm-all"), Read: iface.ReadFull})
 	}
 	put("group", named("t1", "rule-group"))
+	put("groups", named("t4", "rule-another-group", "rule-group"))
 	put("kind", named("t2", "rule-user"))
-	put("none", named("t3", ""))
+	put("none", named("t3"))
 
 	s.clock.advance(time.Second)
 	s.main.mu.Lock()
@@ -328,6 +330,9 @@ func TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers(t *
 	}
 	if got := usable("group"); got != [3]bool{} {
 		t.Errorf("the answers naming the rule (credential, shape, package) are usable: %v", got)
+	}
+	if got := usable("groups"); got != [3]bool{} {
+		t.Errorf("the answers naming the rule beside another (credential, shape, package) are usable: %v", got)
 	}
 	for _, key := range []string{"kind", "none"} {
 		if got := usable(key); got != [3]bool{true, true, true} {

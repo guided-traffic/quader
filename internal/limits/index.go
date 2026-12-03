@@ -2,6 +2,7 @@ package limits
 
 import (
 	"net/netip"
+	"slices"
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -212,6 +213,10 @@ type Resolution struct {
 	Place      Place
 	Rule       *Rule
 	GroupRules []*Rule
+	// Chosen are the rules whose figures Figures are, by ID: the rule that applied, or of several group rules each that gives at
+	// least one figure its most generous value (the one with the lowest ID where several give it). A Bastion is named these
+	// (R-BAS-096, Q-BAS-555) and combines them as applyGroups does, so it charges the figures computed here.
+	Chosen []*Rule
 	// Figures are the effective figures: the profile, the overrides, the most generous of several group rules, the clamp.
 	Figures Figures
 	// Clamped marks the figures the clamp of R-LIM-016 lowered.
@@ -347,7 +352,7 @@ func (x *Index) resolveAt(pr *placeRules, s Subject, res *Resolution, trace bool
 }
 
 func (x *Index) apply(res *Resolution, p Place, r *Rule, s Subject) {
-	res.Place, res.Rule = p, r
+	res.Place, res.Rule, res.Chosen = p, r, []*Rule{r}
 	base := x.figuresOf(r)
 	for i := range res.Sources {
 		if r.Overrides.Set[i] {
@@ -371,9 +376,11 @@ func (x *Index) apply(res *Resolution, p Place, r *Rule, s Subject) {
 func (x *Index) applyGroups(res *Resolution, p Place, rules []*Rule, s Subject) {
 	res.Place, res.Rule, res.GroupRules = p, rules[0], rules
 	var out Figures
+	each := make([]Figures, len(rules))
 	for n, r := range rules {
 		var one Resolution
 		x.apply(&one, p, r, s)
+		each[n] = one.Figures
 		if n == 0 {
 			out = one.Figures
 			res.Clamped = one.Clamped
@@ -389,6 +396,28 @@ func (x *Index) applyGroups(res *Resolution, p Place, rules []*Rule, s Subject) 
 		}
 	}
 	res.Figures = out
+	res.Chosen = chosen(rules, each, out)
+}
+
+// chosen are the rules among rules (by ID) that give out at least one figure, the first of them where several give it the same:
+// out is their most generous combination, so the combination of the chosen ones is out again.
+func chosen(rules []*Rule, each []Figures, out Figures) []*Rule {
+	pick := make([]bool, len(rules))
+	for i := range out {
+		for n := range rules {
+			if each[n][i] == out[i] || each[n][i] <= 0 && out[i] <= 0 {
+				pick[n] = true
+				break
+			}
+		}
+	}
+	var res []*Rule
+	for n, r := range rules {
+		if pick[n] {
+			res = append(res, r)
+		}
+	}
+	return res
 }
 
 // RuleRef is a rule of a place as [Outranked] reads it: its ID and the kind of its "who".
@@ -397,13 +426,12 @@ type RuleRef struct {
 	Who WhoKind
 }
 
-// Outranked names the rules of a Bastion's place whose callers a rule created there may take over (step 3 of R-LIM-013, Q-BAS-553):
-// a single caller's rule ranks above every group and kind rule, a group's above every kind rule and above the group rules after
-// it, since a caller in several groups is named the rule with the lowest ID (resolveAt); a kind or address rule takes no signed-in
-// caller from another rule, because the main installation names the kind rule only when no other rule applies, and an anonymous
-// caller's rule is the Bastion's own choice. A caller's kept answers name its rule, so the answers that name these go and the
-// caller's next request learns its rule. The coarse part: a single caller's rule names every group and kind rule of the place,
-// because the rule a caller holds is not known here.
+// Outranked names the rules of a Bastion's place whose callers a rule created there may take over or join (step 3 of R-LIM-013,
+// Q-BAS-553, Q-BAS-555): a single caller's rule ranks above every group and kind rule; a group's above every kind rule, and it joins
+// every other group rule, since a caller in several groups is charged the most generous of their figures (applyGroups); a kind or
+// address rule takes no signed-in caller from another rule, because the main installation names the kind rule only when no other
+// rule applies, and an anonymous caller's rule is the Bastion's own choice. A caller's kept answers name its rules, so the answers that
+// name these go and the caller's next request learns its rules. The coarse part: the rules a caller holds are not known here.
 func Outranked(created RuleRef, place []RuleRef) []string {
 	var out []string
 	for _, r := range place {
@@ -412,12 +440,35 @@ func Outranked(created RuleRef, place []RuleRef) []string {
 		}
 		take := false
 		switch created.Who {
-		case WhoUser, WhoTechnicalToken, WhoCIProject:
+		case WhoUser, WhoTechnicalToken, WhoCIProject, WhoGroup:
 			take = r.Who == WhoGroup || r.Who == WhoEvery
-		case WhoGroup:
-			take = r.Who == WhoEvery || (r.Who == WhoGroup && r.ID > created.ID)
 		}
 		if take {
+			out = append(out, r.ID)
+		}
+	}
+	return out
+}
+
+// Refigured names the rules of a Bastion's place whose callers resolve again when the figures of the rules changed change (an
+// update of a rule or of a profile its rules name, Q-BAS-555): every group rule of the place once one of them is a group rule, nothing
+// otherwise. A caller in several groups is named only the group rules that give its figures (Resolution.Chosen), so a changed rule
+// may come to give a figure to callers whose answers do not name it; a single caller's or a kind rule is the only rule its callers
+// hold, and the handshake brings its new figures.
+func Refigured(changed []string, place []RuleRef) []string {
+	group := false
+	for _, r := range place {
+		if r.Who == WhoGroup && slices.Contains(changed, r.ID) {
+			group = true
+			break
+		}
+	}
+	if !group {
+		return nil
+	}
+	var out []string
+	for _, r := range place {
+		if r.Who == WhoGroup {
 			out = append(out, r.ID)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -121,14 +122,14 @@ func TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold(t *testing.T) {
 	}
 }
 
-// TestR_BAS_096_TheSubjectsLimitsTravelInTheCheckAndTheMarking: the subject's key and rule are a member of a token subject in the
+// TestR_BAS_096_TheSubjectsLimitsTravelInTheCheckAndTheMarking: the subject's key and rules are a member of a token subject in the
 // check answer and the header Quader-Bastion-Limits of the marking, the key percent-encoded; a marking that names them for any
-// other subject, twice or malformed is refused.
+// other subject, twice or malformed, a rule twice or more than eleven rules is refused (Q-BAS-555).
 func TestR_BAS_096_TheSubjectsLimitsTravelInTheCheckAndTheMarking(t *testing.T) {
-	l := &iface.SubjectLimits{Key: "ci:https://gitlab.example.com:web/app", Rule: "0193a0c6-signed"}
+	l := &iface.SubjectLimits{Key: "ci:https://gitlab.example.com:web/app", Rules: []string{"0193a0c6-signed", "0193a0c6-group"}}
 	sub := iface.Subject{Kind: iface.SubjectToken, TokenID: "t1", PrincipalID: "p1", Limits: l}
 	b, _ := iface.Marshal(iface.CheckAnswer{Subject: sub})
-	if !strings.Contains(string(b), `"limits":{"key":"ci:https://gitlab.example.com:web/app","rule":"0193a0c6-signed"}`) {
+	if !strings.Contains(string(b), `"limits":{"key":"ci:https://gitlab.example.com:web/app","rules":["0193a0c6-signed","0193a0c6-group"]}`) {
 		t.Errorf("the check answer %s lacks the subject's limits", b)
 	}
 	anon, _ := iface.Marshal(iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectAnonymous}})
@@ -137,11 +138,11 @@ func TestR_BAS_096_TheSubjectsLimitsTravelInTheCheckAndTheMarking(t *testing.T) 
 	}
 	h := http.Header{}
 	iface.Marking{Class: iface.ClassArtifact, Subject: sub, Interface: iface.InterfaceVersion}.Set(h)
-	if got := h.Get(iface.HeaderLimits); got != "key=ci%3Ahttps%3A//gitlab.example.com%3Aweb/app; rule=0193a0c6-signed" {
+	if got := h.Get(iface.HeaderLimits); got != "key=ci%3Ahttps%3A//gitlab.example.com%3Aweb/app; rules=0193a0c6-signed,0193a0c6-group" {
 		t.Fatalf("%s = %q", iface.HeaderLimits, got)
 	}
 	m, _, err := iface.ParseMarking(h)
-	if err != nil || m.Subject.Limits == nil || *m.Subject.Limits != *l {
+	if err != nil || m.Subject.Limits == nil || !reflect.DeepEqual(*m.Subject.Limits, *l) {
 		t.Fatalf("ParseMarking: %+v %v", m.Subject, err)
 	}
 	anonHeader := http.Header{}
@@ -151,11 +152,14 @@ func TestR_BAS_096_TheSubjectsLimitsTravelInTheCheckAndTheMarking(t *testing.T) 
 	}
 	for name, edit := range map[string]func(http.Header){
 		"an anonymous subject": func(h http.Header) { h.Set(iface.HeaderSubject, "anonymous") },
-		"twice":                func(h http.Header) { h.Add(iface.HeaderLimits, "key=a; rule=b") },
+		"twice":                func(h http.Header) { h.Add(iface.HeaderLimits, "key=a; rules=b") },
 		"no rule":              func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1") },
-		"a rule with a space":  func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1; rule=a b") },
-		"a key not encoded":    func(h http.Header) { h.Set(iface.HeaderLimits, "key=a b; rule=r") },
-		"an unknown member":    func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1; rule=r; place=x") },
+		"an empty rule":        func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1; rules=a,") },
+		"a rule twice":         func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1; rules=a,a") },
+		"twelve rules":         func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1; rules=a,b,c,d,e,f,g,h,i,j,k,l") },
+		"a rule with a space":  func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1; rules=a b") },
+		"a key not encoded":    func(h http.Header) { h.Set(iface.HeaderLimits, "key=a b; rules=r") },
+		"an unknown member":    func(h http.Header) { h.Set(iface.HeaderLimits, "key=user:1; rules=r; place=x") },
 	} {
 		bad := h.Clone()
 		edit(bad)
@@ -384,6 +388,32 @@ func TestR_BAS_101_TheBatchReadIsFramed(t *testing.T) {
 	} {
 		if batch.Validate(2) == nil {
 			t.Errorf("a batch with %s is accepted", name)
+		}
+	}
+}
+
+// TestR_BAS_096_SeveralRulesCombineToTheirMostGenerousFigures: the figures of the rules a caller is named combine figure by figure to
+// the larger, unlimited above every number, as the main installation combines a caller's group rules; a rule the table does not hold,
+// or none, combines to nothing (Q-BAS-555). Microseconds.
+func TestR_BAS_096_SeveralRulesCombineToTheirMostGenerousFigures(t *testing.T) {
+	n := func(v int64) *int64 { return &v }
+	table := map[string]iface.Figures{
+		"a": {RequestsPerSecond: n(10), RequestsPerHour: n(5), BytesPerDay: n(100)},
+		"b": {RequestsPerHour: n(2), UpstreamRequestsPerHour: n(10), BytesPerDay: n(200)},
+	}
+	got, ok := iface.MostGenerous(table, []string{"a", "b"})
+	if !ok || got.RequestsPerSecond != nil || *got.RequestsPerHour != 5 || got.UpstreamRequestsPerHour != nil || *got.BytesPerDay != 200 {
+		t.Fatalf("%v: %+v", ok, got)
+	}
+	if *table["a"].BytesPerDay != 100 || *table["b"].RequestsPerHour != 2 {
+		t.Fatal("the table's figures changed")
+	}
+	if one, ok := iface.MostGenerous(table, []string{"b"}); !ok || *one.RequestsPerHour != 2 {
+		t.Fatalf("one rule: %v %+v", ok, one)
+	}
+	for _, rules := range [][]string{{"a", "c"}, nil} {
+		if _, ok := iface.MostGenerous(table, rules); ok {
+			t.Errorf("%v combine", rules)
 		}
 	}
 }

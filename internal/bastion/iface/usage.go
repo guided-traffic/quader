@@ -45,13 +45,15 @@ type UsageRow struct {
 	// Credential is the presented token's ID, empty for an anonymous caller.
 	Credential string `json:"credential"`
 	// Repository is the qualified name "<projectKey>/<repoKey>".
-	Repository       string `json:"repository"`
-	Rule             string `json:"rule"`
-	Requests         int64  `json:"requests"`
-	Refused          int64  `json:"refused"`
-	CachedBytes      int64  `json:"cachedBytes"`
-	UncachedBytes    int64  `json:"uncachedBytes"`
-	UpstreamRequests int64  `json:"upstreamRequests"`
+	Repository string `json:"repository"`
+	// Rules are the rules of the place the subject was charged against ([SubjectLimits.Rules]; an anonymous caller's address or kind
+	// rule), whose most generous figures the utilisation is read against.
+	Rules            []string `json:"rules"`
+	Requests         int64    `json:"requests"`
+	Refused          int64    `json:"refused"`
+	CachedBytes      int64    `json:"cachedBytes"`
+	UncachedBytes    int64    `json:"uncachedBytes"`
+	UpstreamRequests int64    `json:"upstreamRequests"`
 	// Limited counts refusals per figure ([FigureNames]); WouldLimit what Audit would have refused.
 	Limited    map[string]int64 `json:"limited"`
 	WouldLimit map[string]int64 `json:"wouldLimit"`

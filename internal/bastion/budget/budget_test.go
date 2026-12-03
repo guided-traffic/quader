@@ -375,24 +375,24 @@ func TestR_BAS_096_TheSubjectsOfARequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lim := &iface.SubjectLimits{Key: "technical_token:0193-tt", Rule: settings.BuiltinRuleSignedIn}
+	lim := &iface.SubjectLimits{Key: "technical_token:0193-tt", Rules: []string{settings.BuiltinRuleSignedIn}}
 	one := SubjectOf(a.Place, iface.Subject{Kind: iface.SubjectToken, TokenID: "secret-1", Limits: lim}, false, netip.Addr{}, "")
 	two := SubjectOf(a.Place, iface.Subject{Kind: iface.SubjectToken, TokenID: "secret-2", Limits: lim}, false, netip.Addr{}, "")
 	if one.Key != two.Key || one.Key != "technical_token:0193-tt" || one.Credential == two.Credential {
 		t.Fatalf("two secrets of one token: %+v and %+v", one, two)
 	}
 	none := SubjectOf(a.Place, iface.Subject{Kind: iface.SubjectToken, TokenID: "t1", PrincipalID: "p1"}, false, netip.Addr{}, "")
-	if none.Key != "user:p1" || none.Rule != a.Place.Kinds.User {
+	if none.Key != "user:p1" || !slices.Equal(none.Rules, []string{a.Place.Kinds.User}) {
 		t.Fatalf("a token without limits: %+v", none)
 	}
 	x, y := netip.MustParseAddr("2001:db8:1:2::1"), netip.MustParseAddr("2001:db8:1:2:ffff::9")
 	sx := SubjectOf(a.Place, iface.Subject{}, true, x, guard.AddressKey(x))
 	sy := SubjectOf(a.Place, iface.Subject{}, true, y, guard.AddressKey(y))
-	if sx.Key != sy.Key || sx.Key != "anonymous:2001:db8:1:2::/64" || sx.Rule != settings.BuiltinRuleAnonymous {
+	if sx.Key != sy.Key || sx.Key != "anonymous:2001:db8:1:2::/64" || !slices.Equal(sx.Rules, []string{settings.BuiltinRuleAnonymous}) {
 		t.Fatalf("one /64: %+v and %+v", sx, sy)
 	}
 	p := netip.MustParseAddr("198.51.100.20")
-	if s := SubjectOf(a.Place, iface.Subject{}, true, p, guard.AddressKey(p)); s.Rule != "partners" {
+	if s := SubjectOf(a.Place, iface.Subject{}, true, p, guard.AddressKey(p)); !slices.Equal(s.Rules, []string{"partners"}) {
 		t.Fatalf("an address inside an address rule: %+v", s)
 	}
 }

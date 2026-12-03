@@ -216,7 +216,7 @@ func answerBase(kind answers.Kind, o time.Time, sub iface.Subject, repo string) 
 	id, pid, exp := identity(sub)
 	a := answers.Answer{Kind: kind, ObtainedAt: o, TokenID: id, PrincipalID: pid, TokenExpiresAt: exp, Repository: repo}
 	if sub.Kind == iface.SubjectToken && sub.Limits != nil {
-		a.Rule = sub.Limits.Rule // a rule entry of the feed names it (Q-BAS-553)
+		a.Rules = sub.Limits.Rules // a rule entry of the feed names one of them (Q-BAS-553, Q-BAS-555)
 	}
 	return a
 }
@@ -280,8 +280,10 @@ func (m entryMatcher) matches(a answers.Answer) bool {
 	if _, ok := m.principals[a.PrincipalID]; ok && a.PrincipalID != "" {
 		return true
 	}
-	if _, ok := m.rules[a.Rule]; ok && a.Rule != "" {
-		return true
+	for _, id := range a.Rules {
+		if _, ok := m.rules[id]; ok {
+			return true
+		}
 	}
 	if m.grants && (a.Kind == answers.Shape || a.Kind == answers.URL || a.Kind == answers.Package) {
 		return true

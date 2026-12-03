@@ -100,18 +100,18 @@ func TestR_BAS_093_ThePresetsAreReadWithLimitsRead(t *testing.T) {
 	}
 }
 
-// TestR_BAS_096_TheCheckNamesTheSubjectsLimits: the check's answer names a token subject's key and rule at the Bastion's place when
+// TestR_BAS_096_TheCheckNamesTheSubjectsLimits: the check's answer names a token subject's key and rules at the Bastion's place when
 // the main installation resolves them, for the recognized registration, and leaves the member out otherwise. Milliseconds.
 func TestR_BAS_096_TheCheckNamesTheSubjectsLimits(t *testing.T) {
 	var asked string
 	cs := newCheckSetupWith(t, checkedCaller(nil), func(b *BastionServices) {
 		b.SubjectLimits = func(_ context.Context, _ httpserver.Principal, bastionID string) *iface.SubjectLimits {
 			asked = bastionID
-			return &iface.SubjectLimits{Key: "technical_token:0192f1c4-0000-7000-8000-0000000000e3", Rule: "0193a0c6-0000-7000-8000-000000000001"}
+			return &iface.SubjectLimits{Key: "technical_token:0192f1c4-0000-7000-8000-0000000000e3", Rules: []string{"0193a0c6-0000-7000-8000-000000000001"}}
 		}
 	})
 	ans := decodeCheck(t, cs.post(iface.PathCheck, `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`))
-	if l := ans.Subject.Limits; l == nil || l.Rule != "0193a0c6-0000-7000-8000-000000000001" || asked != "0192f1c4-0000-7000-8000-0000000000b1" {
+	if l := ans.Subject.Limits; l == nil || len(l.Rules) != 1 || l.Rules[0] != "0193a0c6-0000-7000-8000-000000000001" || asked != "0192f1c4-0000-7000-8000-0000000000b1" {
 		t.Fatalf("subject %+v, asked for %q", ans.Subject, asked)
 	}
 	plain := newCheckSetup(t, checkedCaller(nil))

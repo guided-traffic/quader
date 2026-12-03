@@ -1,5 +1,5 @@
 // Package usage is a Bastion replica's buffer of the usage it counted at its place (R-LIM-045, Q-LIM-308): per subject key,
-// credential, repository and rule in buckets of five minutes, the requests, refused requests, cached and uncached bytes,
+// credential, repository and rules in buckets of five minutes, the requests, refused requests, cached and uncached bytes,
 // upstream requests and the limit events per figure. The engine adds what each request costs; the download reporter drains the
 // buffer with every flush into the batch's usage member and hands back what it could not send.
 //
@@ -10,6 +10,7 @@
 package usage
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,8 +33,10 @@ const maxFoldedSubjects = 100_000
 type Delta struct {
 	At time.Time
 	// Subject is the subject key (user:<id>, technical_token:<id>, ci:<issuer>:<project>, anonymous:<prefix>), Credential the
-	// presented token's ID (empty for an anonymous caller), Repository the qualified name, Rule the rule the subject is charged by.
-	Subject, Credential, Repository, Rule string
+	// presented token's ID (empty for an anonymous caller), Repository the qualified name.
+	Subject, Credential, Repository string
+	// Rules are the rules the subject is charged by (iface.SubjectLimits.Rules, Q-BAS-555).
+	Rules []string
 
 	Requests, Refused, Cached, Uncached, Upstream int64
 	// Limited and WouldLimit name a figure (iface.FigureNames) that refused the request, or in Audit would have.
@@ -41,8 +44,13 @@ type Delta struct {
 }
 
 type rowKey struct {
-	bucket                                int64
-	subject, credential, repository, rule string
+	bucket                                 int64
+	subject, credential, repository, rules string
+}
+
+// keyOf is the row of a delta: its bucket, subject, credential, repository and rules.
+func keyOf(at time.Time, subject, credential, repository string, rules []string) rowKey {
+	return rowKey{bucket: bucketOf(at), subject: subject, credential: credential, repository: repository, rules: strings.Join(rules, ",")}
 }
 
 type overKey struct {
@@ -91,7 +99,7 @@ func (b *Buffer) Add(d Delta) {
 	if d.Subject == "" || d.Repository == "" {
 		return
 	}
-	k := rowKey{bucket: bucketOf(d.At), subject: d.Subject, credential: d.Credential, repository: d.Repository, rule: d.Rule}
+	k := keyOf(d.At, d.Subject, d.Credential, d.Repository, d.Rules)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	r := b.rows[k]
@@ -102,7 +110,7 @@ func (b *Buffer) Add(d Delta) {
 		}
 		r = &iface.UsageRow{
 			BucketStart: time.Unix(k.bucket, 0).UTC(), Subject: d.Subject, Credential: d.Credential, Repository: d.Repository,
-			Rule: d.Rule, Limited: map[string]int64{}, WouldLimit: map[string]int64{},
+			Rules: slices.Clone(d.Rules), Limited: map[string]int64{}, WouldLimit: map[string]int64{},
 		}
 		b.rows[k] = r
 	}
@@ -165,7 +173,7 @@ func (b *Buffer) Drain() iface.UsageReport {
 func (b *Buffer) Restore(rep iface.UsageReport) {
 	for _, r := range rep.Rows {
 		b.Add(Delta{
-			At: r.BucketStart, Subject: r.Subject, Credential: r.Credential, Repository: r.Repository, Rule: r.Rule,
+			At: r.BucketStart, Subject: r.Subject, Credential: r.Credential, Repository: r.Repository, Rules: r.Rules,
 			Requests: r.Requests, Refused: r.Refused, Cached: r.CachedBytes, Uncached: r.UncachedBytes, Upstream: r.UpstreamRequests,
 		})
 		b.addEvents(r)
@@ -194,7 +202,7 @@ func (b *Buffer) Restore(rep iface.UsageReport) {
 func (b *Buffer) addEvents(r iface.UsageRow) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	k := rowKey{bucket: bucketOf(r.BucketStart), subject: r.Subject, credential: r.Credential, repository: r.Repository, rule: r.Rule}
+	k := keyOf(r.BucketStart, r.Subject, r.Credential, r.Repository, r.Rules)
 	cur := b.rows[k]
 	if cur == nil {
 		return

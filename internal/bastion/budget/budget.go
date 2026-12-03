@@ -21,6 +21,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -149,30 +150,33 @@ type Refusal struct {
 
 // Subject is who a request is charged to at the Bastion's place.
 type Subject struct {
-	// Key is the subject key, Credential the presented token's ID, Rule the rule of the place.
-	Key, Credential, Rule string
+	// Key is the subject key, Credential the presented token's ID.
+	Key, Credential string
+	// Rules are the rules of the place it is charged against, the most generous of their figures (iface.MostGenerous, Q-BAS-555):
+	// the rules the main installation named, else the one kind or address rule.
+	Rules []string
 	// Address is the anonymous caller's address prefix, empty for a signed-in caller.
 	Address string
 }
 
-// SubjectOf resolves the subject of a request (R-BAS-096, Q-BAS-328, Q-LIM-302): a signed-in caller by the key and rule the main
-// installation named, a signed-in caller it named none for by the kind rule of users under its principal (Q-BAS-470), an
-// anonymous caller by its address prefix and the address or kind rule of the place. addrKey is the guard's key of the address
-// (an IPv4 address, or the /64 of an IPv6 one).
+// SubjectOf resolves the subject of a request (R-BAS-096, Q-BAS-328, Q-LIM-302): a signed-in caller by the key and rules the main
+// installation named (Q-BAS-555), a signed-in caller it named none for, or a rule the table does not hold, by the kind rule of users
+// under its principal (Q-BAS-470), an anonymous caller by its address prefix and the address or kind rule of the place. addrKey is the
+// guard's key of the address (an IPv4 address, or the /64 of an IPv6 one).
 func SubjectOf(place settings.Place, sub iface.Subject, anonymous bool, addr netip.Addr, addrKey string) Subject {
 	if anonymous || sub.Kind != iface.SubjectToken {
-		return Subject{Key: "anonymous:" + addrKey, Rule: place.Anonymous(addr), Address: addrKey}
+		return Subject{Key: "anonymous:" + addrKey, Rules: []string{place.Anonymous(addr)}, Address: addrKey}
 	}
 	if l := sub.Limits; l != nil && l.Valid() {
-		if _, ok := place.Rules[l.Rule]; ok {
-			return Subject{Key: l.Key, Credential: sub.TokenID, Rule: l.Rule}
+		if _, ok := iface.MostGenerous(place.Rules, l.Rules); ok {
+			return Subject{Key: l.Key, Credential: sub.TokenID, Rules: l.Rules}
 		}
 	}
 	who := sub.PrincipalID
 	if who == "" {
 		who = sub.TokenID
 	}
-	return Subject{Key: "user:" + who, Credential: sub.TokenID, Rule: place.Kinds.User}
+	return Subject{Key: "user:" + who, Credential: sub.TokenID, Rules: []string{place.Kinds.User}}
 }
 
 // Charge is one request's subject at the place, with the configuration the request read. It is not safe for concurrent use
@@ -197,8 +201,9 @@ type Charge struct {
 // none) with the configuration a.
 func (b *Budgets) Charge(a *settings.Applied, s Subject, repo string) *Charge {
 	sum := sha256.Sum256([]byte(s.Key))
+	fig, _ := iface.MostGenerous(a.Place.Rules, s.Rules)
 	return &Charge{
-		b: b, s: s, repo: repo, fig: a.Place.Rules[s.Rule], enforce: a.Enforce, hash: hex.EncodeToString(sum[:16]),
+		b: b, s: s, repo: repo, fig: fig, enforce: a.Enforce, hash: hex.EncodeToString(sum[:16]),
 	}
 }
 
@@ -212,7 +217,7 @@ func (c *Charge) usage(d usage.Delta) {
 	if c.b.o.Usage == nil {
 		return
 	}
-	d.At, d.Subject, d.Credential, d.Repository, d.Rule = c.b.o.Now(), c.s.Key, c.s.Credential, c.repo, c.s.Rule
+	d.At, d.Subject, d.Credential, d.Repository, d.Rules = c.b.o.Now(), c.s.Key, c.s.Credential, c.repo, c.s.Rules
 	c.b.o.Usage.Add(d)
 }
 
@@ -341,9 +346,10 @@ func (c *Charge) blocked(ctx context.Context) (bool, time.Duration) {
 	return false, 0
 }
 
-// rateLimiter is the limiter of a rule's request rate: one per rule, since a limiter's figures are its name's (Q-BAS-449).
-func rateLimiter(rule string) string {
-	sum := sha256.Sum256([]byte(rule))
+// rateLimiter is the limiter of a request rate: one per set of rules a subject is charged against, since a limiter's figures are its
+// name's (Q-BAS-449) and those of several rules are their most generous (Q-BAS-555).
+func rateLimiter(rules []string) string {
+	sum := sha256.Sum256([]byte(strings.Join(rules, ",")))
 	return "bastion.budget_rate_" + hex.EncodeToString(sum[:6])
 }
 
@@ -361,7 +367,7 @@ func (c *Charge) Request(ctx context.Context) *Refusal {
 	}
 	if rps := value(c.fig.RequestsPerSecond); rps > 0 {
 		burst := max(value(c.fig.RequestsBurst), rps)
-		ok, wait, err := c.b.o.Limiter.Allow(ctx, rateLimiter(c.s.Rule), c.s.Key, shared.Rate{PerSecond: float64(rps), Burst: int(burst)})
+		ok, wait, err := c.b.o.Limiter.Allow(ctx, rateLimiter(c.s.Rules), c.s.Key, shared.Rate{PerSecond: float64(rps), Burst: int(burst)})
 		if err == nil && !ok {
 			if r := c.decide(&Refusal{Code: CodeRateLimited, Figure: FigureRequestsPerSecond, Limit: burst, Window: time.Duration(max(1, (burst+rps-1)/rps)) * time.Second, RetryAfter: wait}); r != nil {
 				return r
@@ -387,7 +393,7 @@ func (c *Charge) Request(ctx context.Context) *Refusal {
 func (c *Charge) Count(ctx context.Context, upstream int) {
 	c.usage(usage.Delta{Requests: 1, Upstream: int64(upstream)})
 	if rps := value(c.fig.RequestsPerSecond); rps > 0 {
-		_, _, _ = c.b.o.Limiter.Allow(ctx, rateLimiter(c.s.Rule), c.s.Key, shared.Rate{PerSecond: float64(rps), Burst: int(max(value(c.fig.RequestsBurst), rps))})
+		_, _, _ = c.b.o.Limiter.Allow(ctx, rateLimiter(c.s.Rules), c.s.Key, shared.Rate{PerSecond: float64(rps), Burst: int(max(value(c.fig.RequestsBurst), rps))})
 	}
 	if value(c.fig.RequestsPerHour) > 0 {
 		c.estimate(ctx, "req", hour, 1)

@@ -63,9 +63,9 @@ type Answer struct {
 	TokenExpiresAt *time.Time
 	// Repository is the qualified repository name "<projectKey>/<repoKey>" of a Shape, URL or Package answer.
 	Repository string
-	// Rule is the rule of the Bastion's place the main installation named for the subject ([iface.SubjectLimits]), which a
-	// rule entry of the feed names (Q-BAS-553); empty when it named none.
-	Rule string
+	// Rules are the rules of the Bastion's place the main installation named for the subject ([iface.SubjectLimits]); a rule
+	// entry of the feed that names one of them makes the answer stale (Q-BAS-553, Q-BAS-555). Empty when it named none.
+	Rules []string
 }
 
 // Reason says why an answer is not usable.
@@ -267,8 +267,8 @@ func (l *FeedLog) matches(a Answer) bool {
 			return true
 		}
 	}
-	if a.Rule != "" {
-		t, ok := l.rules[a.Rule]
+	for _, id := range a.Rules {
+		t, ok := l.rules[id]
 		if hit(t, ok) {
 			return true
 		}

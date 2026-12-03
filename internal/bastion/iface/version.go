@@ -77,4 +77,8 @@ package iface
 // rule of a Bastion's place stale when the rule was deleted or a rule that ranks above it was created. Before its release 20 also took
 // a change of meaning without a change of form (R-BAS-011, Q-BAS-554): the check answers [SubjectThrottled] for a token whose subject
 // is blocked or at a request figure of the download limits, which the Bastion keeps nothing of, as before.
-const InterfaceVersion = 20
+//
+// Version 21 (R-BAS-096, Q-BAS-555): a caller's limits name the rules whose figures the main installation chose
+// ([SubjectLimits.Rules], "rules=" in [HeaderLimits], at most [MaxSubjectRules]), whose most generous figures the Bastion charges
+// ([MostGenerous]); a usage row names them too ([UsageRow.Rules]).
+const InterfaceVersion = 21

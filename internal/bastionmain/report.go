@@ -95,9 +95,9 @@ type UsageOptions struct {
 	// Repository resolves a qualified repository name to its ID, false for a name that no longer exists (the row is then recorded
 	// without a repository, R-LIM-045).
 	Repository func(ctx context.Context, name qname.Repo) (int64, bool)
-	// RuleFigures are the effective figures of a rule of the registration's place, for the utilisation of the overview; false for a
+	// RuleFigures are the most generous effective figures of rules of the registration's place, for the utilisation of the overview; false for a
 	// rule the registration's configuration does not hold.
-	RuleFigures func(bastionID, rule string) (limits.Figures, bool)
+	RuleFigures func(bastionID string, rules []string) (limits.Figures, bool)
 	// Writer writes the replica's state.
 	Writer meta.Runner
 }
@@ -160,7 +160,7 @@ func (in *Intake) acceptUsage(ctx context.Context, rec Recognition, u iface.Usag
 		}
 		repo, okRepo := repoOf(row.Repository)
 		t, okAt := at(row.BucketStart)
-		if !ok || !okRepo || !okAt || len(row.Credential) > maxUsageCredentialBytes || (row.Rule != "" && !iface.ValidRuleID(row.Rule)) {
+		if !ok || !okRepo || !okAt || len(row.Credential) > maxUsageCredentialBytes || !iface.ValidRules(row.Rules) {
 			dropped++
 			continue
 		}
@@ -168,8 +168,8 @@ func (in *Intake) acceptUsage(ctx context.Context, rec Recognition, u iface.Usag
 			At: t, Subject: s, Place: place, RepoID: repo, Requests: row.Requests, Refused: row.Refused, Cached: row.CachedBytes,
 			Uncached: row.UncachedBytes, Upstream: row.UpstreamRequests,
 		}
-		if o.RuleFigures != nil && row.Rule != "" {
-			d.Limits, _ = o.RuleFigures(rec.BastionID, row.Rule)
+		if o.RuleFigures != nil && len(row.Rules) > 0 {
+			d.Limits, _ = o.RuleFigures(rec.BastionID, row.Rules)
 		}
 		d.Events = append(eventsOf(row.Limited, limits.ModeEnforce), eventsOf(row.WouldLimit, limits.ModeAudit)...)
 		o.Sink.Add(d)

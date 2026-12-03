@@ -660,8 +660,10 @@ The Bastion interface has a version of its own, separate from the release number
   Bastion Valkey P5; 14 was released with P4 before it); 16, a link to one stored file through a Bastion (R-BAS-139, built on 2026-12-01);
   17, the check's member `packages` removed (R-BAS-083, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package));
   18, the download event's `id`, given when it is spooled (R-BAS-039, [Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once));
-  19, at most 10,000 usage rows a batch (R-BAS-016, [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows)). The version is `iface.InterfaceVersion`; the comment beside it names
-  the same list.
+  19, at most 10,000 usage rows a batch (R-BAS-016, [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows));
+  20, the feed kind `rule` (R-BAS-015, [Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once));
+  21, a caller's limits and a usage row name the rules whose figures the main installation chose, `rules` (R-BAS-096,
+  [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -1112,8 +1114,8 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   flush (R-BAS-096, [Q-BAS-474](#q-bas-474--a-replica-reports-its-usage-as-deltas-with-every-flush-and-its-state-says-of-each-figure-whose-it-is)).
   *Since interface version 19 ([Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows)):* a batch carries at
   most 10,000 usage rows; a flush sends its usage in as many batches as it needs, the state with the first, and hands back only the parts
-  the main installation did not take. The body bound is `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB, about 16 MiB with the
-  defaults; a larger body is refused `413` before it is decoded (`TestR_BAS_016_ABodyAboveTheBoundIsRefused413`,
+  the main installation did not take. The body bound is `max_batch` × 10 KiB + 10,000 × 1,024 bytes + 256 KiB, about 20 MiB with the
+  defaults (1,024 bytes a row since [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes), which lets a row name up to eleven rules); a larger body is refused `413` before it is decoded (`TestR_BAS_016_ABodyAboveTheBoundIsRefused413`,
   `TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows`).
 
 ```yaml
@@ -1330,7 +1332,7 @@ package answer is `<credential key>|<projectKey>/<repoKey>|<package>`, and its V
      unreachable (R-BAS-027);
   2. `now <` the token's expiry, never extended;
   3. no feed entry that matches the answer was received after `o − 15 s`: a `token` entry naming its token, a `principal` entry
-     naming its principal, a `rule` entry naming the rule its subject was named with (R-BAS-096,
+     naming its principal, a `rule` entry naming one of the rules its subject was named with (R-BAS-096,
      [Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)), a `grants` entry for a read-shape, package or URL answer, a `content` entry naming its repository for a URL
      answer (a `content` entry leaves a package answer usable and makes the cache entry stale instead, R-BAS-022); 15 s covers the main installation's revocation bound (at most 10 s, R-AUTH-023) and the clock skew between Bastion
      replicas;
@@ -5814,17 +5816,20 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
   `too_many_parallel_transfers`, `caller_blocked`), the policy names of R-LIM-020 in the RateLimit fields, a `Retry-After` capped by the format
   (R-BAS-091), in the format's error shape (R-BAS-095), and no member that names a place of the main installation (R-BAS-099).
 - **Who resolves which rule** ([Q-LIM-302](usage-and-limits.md#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules)):
-  the main installation resolves a signed-in caller's rule at the Bastion place, because it knows the groups, and names the rule's ID in the
+  the main installation resolves a signed-in caller's rule at the Bastion place, because it knows the groups, and names its ID in the
   check answer and the marking; the handshake carries the place's table, each rule's ID with its effective figures, the address rules and the
-  kind rules; the Bastion resolves the address rules (the longest prefix wins) and the kind rules itself.
+  kind rules; the Bastion resolves the address rules (the longest prefix wins) and the kind rules itself. A caller in several groups is named
+  each group rule that gives one of its most generous figures, and the Bastion charges the most generous of their figures, figure by figure,
+  as R-LIM-013 does ([Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)).
 - **A changed rule holds at once** ([Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)):
   a rule's new figures come with the handshake its `bastion.configuration.changed` asks for; which rule a caller holds changes with the feed.
 
 | Change at the main installation | Feed entry | Answers that go |
 |---|---|---|
-| a rule of the place updated | `settings` | none: the caller keeps its rule, the handshake brings the figures |
+| a single caller's or a kind rule updated, or a profile only such rules name | `settings` | none: the caller keeps its rule, the handshake brings the figures |
+| a group rule updated, or a profile a group rule names | `settings`, `rule` naming every group rule of the place | those naming one: a rule that gave a caller in several groups no figure may now give one ([Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)) |
 | a rule of the place deleted | `settings`, `rule` naming it | those naming it |
-| a rule of the place created | `settings`, `rule` naming what it outranks: for a group's rule the kind rules and the group rules with a higher ID (a caller in several groups is named the lowest), for a single caller's rule every group and kind rule | those naming one of them |
+| a rule of the place created | `settings`, `rule` naming what it outranks or joins: for a group's rule the kind rules and every other group rule, for a single caller's rule every group and kind rule | those naming one of them |
 | a member added to a group, a group added to a user (`group.members.changed`, `user.groups.synced`) | `principal` naming the member | the member's |
 
   The caller's next request is a conditional request or a check whose answer names its rule now.
@@ -5866,6 +5871,11 @@ rounded once and capped by the format, and no place (R-BAS-099); `quader_bastion
 `quader_bastion_budget_events_total{figure,mode}` and `quader_bastion_limits_mode` count it. Each request asks the shared state about three
 more times (block, rate, hour; a download three more and its lease) where the figures are set.
 
+*Built on 2026-12-03 ([Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)):* `limits.Resolution.Chosen` names the rules whose figures a resolution gives, `SubjectLimits` of
+[configuration.go](../../internal/bastionmain/configuration.go) sends them, and `budget.SubjectOf` and `Charge` combine them with
+`iface.MostGenerous`; the request rate's limiter is named after the set; a usage row names the set and its utilisation is read against
+the same combination (`RegistrationSnapshot.RuleFigures`).
+
 **The defaults of the flood protection and of the slots** (R-BAS-093's table, the Internet preset of R-LIM-046, the built-in configuration
 of Q-BAS-327; [Q-BAS-448](#q-bas-448--the-defaults-of-the-anonymous-ceiling-and-of-the-slots)):
 
@@ -5904,7 +5914,12 @@ Acceptance criteria:
   `TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServedADocument` and
   `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; since Q-BAS-549
   `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` and
-  `TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes` (0.01 s each, documents of 1 KiB); integration `bastionshared`
+  `TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes` (0.01 s each, documents of 1 KiB); since Q-BAS-555
+  `TestR_BAS_096_ACallerInSeveralGroupsIsChargedTheFiguresTheMainInstallationComputes` (unit, `internal/bastionmain`, milliseconds,
+  counters only: the main installation's resolution, the handshake's table and the marking's header feed the Bastion's budgets, which admit
+  as many requests and upstream requests of the hour as the main installation computes, and combine all eleven figures alike),
+  `TestR_LIM_043_ACallerInSeveralGroupsIsNamedTheRulesThatGiveItsFigures`, `TestR_LIM_043_AChangedGroupRuleNamesEveryGroupRuleOfThePlace`
+  and `TestR_BAS_096_SeveralRulesCombineToTheirMostGenerousFigures` (unit, microseconds); integration `bastionshared`
   `TestR_BAS_096_WithValkeyTheReplicasShareTheBudgets` (0.2 s, counters; since Q-BAS-550 also a lease across the hour's turn); integration `bastion`
   `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation` (about 4 s with its world, one
   npm document): an anonymous caller over two requests an hour refused in npm's shape while another address is served, its usage at the
@@ -6281,7 +6296,9 @@ measurement sets, and the ceiling's figures are examples for the same reason)*
 - *Since interface version 15:* `deployments`, an integer from 1 to 1,000, the registration's live deployments (R-BAS-138); `display`
   (R-BAS-128) and `disabled` (R-BAS-133) came with versions 10 and 13.
 
-**The subject's limits** (R-BAS-096). The check answer's `subject` gains `limits: {"key": "<limits_subject>", "rule": "<rule ID>"}` for a
+**The subject's limits** (R-BAS-096). *Since version 21* the member is `rules`, a list of the rules whose figures the main installation
+chose (at most eleven, `rules=<ID>,<ID>` in the header), and the Bastion charges their most generous figures ([Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)).
+The check answer's `subject` gains `limits: {"key": "<limits_subject>", "rule": "<rule ID>"}` for a
 usable subject (`token`; for `anonymous` the member is absent, since the Bastion decides an anonymous caller's key and rule itself), and the
 marking gains the header `Quader-Bastion-Limits: key=<limits_subject>; rule=<rule ID>` on every answer that carries
 `Quader-Bastion-Subject: token=…`. The key is percent-encoded as `Quader-Bastion-Package` is (R-BAS-013); the rule is the rule of the
@@ -6345,8 +6362,8 @@ the Bastion's place, and a marking that names limits for a subject other than a 
   anonymous caller's address past its `refusedPerHour` at the Bastion's place (R-LIM-025, Q-BAS-472). A block's `address` is a canonical
   prefix: an IPv4 address as its `/32`, an IPv6 caller as its `/64`.
   *After E8:* the main installation stores the usage rows at the place `bastion:<id>` and the status in `bastion_status`, whether or not
-  downloads are recorded, and bounds a batch's body at `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB, about 16 MiB with the
-  defaults since Q-BAS-552 ([Q-BAS-442](#q-bas-442--a-batchs-body-is-sized-for-its-events-and-usage-rows-and-its-usage-is-stored-after-every-refusal-was-decided)).
+  downloads are recorded, and bounds a batch's body at `max_batch` × 10 KiB + 10,000 × 1,024 bytes + 256 KiB, about 20 MiB with the
+  defaults since Q-BAS-552 and Q-BAS-555 ([Q-BAS-442](#q-bas-442--a-batchs-body-is-sized-for-its-events-and-usage-rows-and-its-usage-is-stored-after-every-refusal-was-decided)).
 
 **The format table** (R-BAS-057) gains, per format:
 
@@ -17559,6 +17576,35 @@ holds nothing either. Code: `checkHeld` in [bastion_check_api.go](../../internal
 `R-BAS-011 the Bastion check renews nothing for the blocked token` of `TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse`
 (integration, area `limits`, two checks of bytes). **Applied in the spec:** R-BAS-011, R-BAS-085's table, Q-BAS-248, Q-BAS-270 (their
 references), [security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place); H-1381 closed.
+
+### Q-BAS-555 · A caller in several groups is charged at a Bastion the figures the main installation computes
+
+Status: **Decided by the development agent under the owner's rule** (no wrong answers: a Bastion and the main installation give a caller
+the same figures). It amends Q-LIM-302's one rule ID, Q-BAS-553's ranking of a created group rule and Q-BAS-552's bound per usage row.
+
+Context: R-LIM-013 gives a caller in several groups the most generous of their rules' figures, figure by figure. The main installation
+named a Bastion only the group rule with the lowest ID, and the Bastion charged that rule's figures alone: measured with
+`TestR_BAS_096_ACallerInSeveralGroupsIsChargedTheFiguresTheMainInstallationComputes` before the change, the Bastion admitted 2 requests
+of the hour where the main installation computes 5.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The answer names the rules that give the caller's figures, per figure the one with the most generous value (the lowest ID where several tie); the Bastion combines their figures from the handshake's table (chosen) | `rules` in the check answer, the marking and a usage row | At most eleven IDs, one per figure, whatever the number of groups; the figures stay the table's; the groups stay at the main installation | The interface changes (version 21); a group rule's changed figures name every group rule of the place, since a rule that gave none may come to give one |
+| (b) The answer names every group rule that applies | | A changed figure needs no feed entry | As many IDs as the caller's groups carry rules: no bound but the place's rules, in a header |
+| (c) The answer carries the effective figures | | The Bastion combines nothing | Every changed figure must drop the answers it shaped; eleven numbers in every answer and usage row |
+
+**Choice:** (a).
+
+| Step | Where | What |
+|---|---|---|
+| The rules chosen | `chosen` of [index.go](../../internal/limits/index.go), `Resolution.Chosen` | per figure the first group rule by ID with the most generous value |
+| The answer | `SubjectLimits` of [configuration.go](../../internal/bastionmain/configuration.go), `iface.SubjectLimits` | `rules`, 1 to 11 distinct IDs |
+| The charge | `SubjectOf` and `Charge` of [budget.go](../../internal/bastion/budget/budget.go), `iface.MostGenerous` | the largest of each figure, unlimited above every number; a rule the table does not hold charges by the users' kind rule (Q-BAS-470) |
+| The entries | `Outranked` and `Refigured` of [index.go](../../internal/limits/index.go), `UpdateRule`, `UpdateProfile` and `CreateRule` of [store.go](../../internal/limits/store/store.go) | a created group rule names every other group rule and the kind rules; a changed group rule, or a profile one names, every group rule of the place |
+| The usage | `UsageRow.Rules`, `RuleFigures` of [snapshot.go](../../internal/bastionmain/snapshot.go) | the utilisation reads the same combination; a row is bounded at 1,024 bytes (390 for eleven rules), a batch at about 20 MiB |
+
+**Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-020, R-BAS-096, the wire of version 21, [usage-and-limits.md](usage-and-limits.md)
+Q-LIM-302, [security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place).
 
 ## What this does not cover
 

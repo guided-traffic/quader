@@ -11068,10 +11068,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-463 questions on [spec/bastion.md](spec/bastion.md).
+464 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 463 questions</summary>
+<summary>Q-BAS: 464 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11538,6 +11538,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-552](spec/bastion.md#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows) | A Bastion sends its usage in batches of at most 10,000 rows | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A batch carries at most 10,000 usage rows; a flush sends its usage in as many batches as it needs; the body bound becomes `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB and a larger body is refused `413` | — |
 | [Q-BAS-553](spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once) | A rule created or deleted at a Bastion's place, and a joined group, stale the answers at once | Decided by the development agent under the owner's rule | (a) A feed kind `rule` naming the rules whose callers resolve again; an added member a `principal` entry | — |
 | [Q-BAS-554](spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject) | The check renews nothing for a blocked or limited subject | Decided by the development agent under the owner's rule | (a) The check asks stage 7's counters for the subject's block and request figures, counts nothing, and answers `throttled` | — |
+| [Q-BAS-555](spec/bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes) | A caller in several groups is charged at a Bastion the figures the main installation computes | Decided by the development agent under the owner's rule | (a) The answer names the rules that give the caller's figures, per figure the one with the most generous value (the lowest ID where several tie); the Bastion combines their figures from the handshake's table | — |
 
 </details>
 

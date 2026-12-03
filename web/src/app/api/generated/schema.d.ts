@@ -16265,11 +16265,11 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
             retryAfterSeconds?: number;
-            /** @description Set with `token` only, once the main installation resolves a rule at the Bastion's place (R-BAS-096): the subject key of the download limits and the rule's ID. */
+            /** @description Set with `token` only, once the main installation resolves a rule at the Bastion's place (R-BAS-096): the subject key of the download limits and the IDs of the rules whose figures it resolved, by ID; a caller in several groups is named each group rule that gives one of its most generous figures, and the Bastion charges the most generous of their figures (Q-BAS-555). */
             limits?: {
                 /** @example user:0191a0c4-1c2a-7c3e-8a51-6f7d2b9c4e41 */
                 key: string;
-                rule: string;
+                rules: string[];
             };
         };
         BastionRepositoryRead: {
@@ -16313,7 +16313,8 @@ export interface components {
                     subject: string;
                     credential: string;
                     repository: string;
-                    rule: string;
+                    /** @description The rules the subject was charged against (Q-BAS-555). */
+                    rules: string[];
                     /** Format: int64 */
                     requests: number;
                     /** Format: int64 */

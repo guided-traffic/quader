@@ -137,9 +137,10 @@ func TestR_LIM_046_TheBastionProfilesHoldOneCommandOfEveryClient(t *testing.T) {
 }
 
 // TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom: whatever rule is created at a Bastion's place, every
-// signed-in caller whose resolved rule it changes held one of the rules [Outranked] names, so the feed's rule entry stales that
-// caller's answers (bastion.md Q-BAS-553); a kind rule's holders are named when a group or a single caller's rule takes them, a group
-// rule's when a group rule with a lower ID or a single caller's rule does. Milliseconds, no data.
+// signed-in caller whose rules (Resolution.Chosen) or figures it changes held one of the rules [Outranked] names, so the feed's rule
+// entry stales that caller's answers (bastion.md Q-BAS-553); a kind rule's holders are named when a group or a single caller's rule
+// takes them, a group rule's when a single caller's rule or any other group rule does, since a caller in several groups is charged
+// their most generous figures (Q-BAS-555). Milliseconds, no data.
 func TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom(t *testing.T) {
 	partners := BastionPlace("b-partners", "partners")
 	base := bastionSnapshot()
@@ -153,9 +154,12 @@ func TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom(t
 		{Kind: KindTechnicalToken, Ref: "tt-other", Groups: []string{"g-ops"}},
 		{Kind: KindCI, Ref: "gitlab:web"},
 	}
+	// The created group rules give more requests of the hour than g-ops's, so a caller in both groups takes that figure from them.
+	var more Overrides
+	more.Set[RequestsPerHour], more.Values[RequestsPerHour] = true, 1_000_000
 	for _, created := range []Rule{
-		{ID: "r-1-devs", Place: partners, WhoKind: WhoGroup, WhoRef: "g-devs", Profile: ProfileRestricted},
-		{ID: "r-9-devs", Place: partners, WhoKind: WhoGroup, WhoRef: "g-devs", Profile: ProfileRestricted},
+		{ID: "r-1-devs", Place: partners, WhoKind: WhoGroup, WhoRef: "g-devs", Profile: ProfileRestricted, Overrides: more},
+		{ID: "r-9-devs", Place: partners, WhoKind: WhoGroup, WhoRef: "g-devs", Profile: ProfileRestricted, Overrides: more},
 		{ID: "r-alice", Place: partners, WhoKind: WhoUser, WhoRef: "u-alice", Profile: ProfileRestricted},
 		{ID: "r-bob", Place: partners, WhoKind: WhoUser, WhoRef: "u-bob", Profile: ProfileRestricted},
 		{ID: "r-ci", Place: partners, WhoKind: WhoCIProject, WhoRef: "gitlab:web", Profile: ProfileRestricted},
@@ -174,12 +178,13 @@ func TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom(t
 		}
 		named := Outranked(RuleRef{ID: created.ID, Who: created.WhoKind}, place)
 		for _, s := range callers {
-			was, is := before.ResolveBastion(s, "b-partners").Rule, x.ResolveBastion(s, "b-partners").Rule
-			if was == nil || is == nil || was.ID == is.ID {
+			was, is := before.ResolveBastion(s, "b-partners"), x.ResolveBastion(s, "b-partners")
+			wasIDs, isIDs := chosenIDs(was), chosenIDs(is)
+			if len(wasIDs) == 0 || slices.Equal(wasIDs, isIDs) && was.Figures == is.Figures {
 				continue
 			}
-			if !slices.Contains(named, was.ID) {
-				t.Errorf("%s: %s moved from %s to %s, but the rules named are %v", created.ID, s.Ref, was.ID, is.ID, named)
+			if !slices.ContainsFunc(wasIDs, func(id string) bool { return slices.Contains(named, id) }) {
+				t.Errorf("%s: %s moved from %v to %v, but the rules named are %v", created.ID, s.Ref, wasIDs, isIDs, named)
 			}
 		}
 		if slices.Contains(named, created.ID) {
@@ -188,5 +193,79 @@ func TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom(t
 	}
 	if got := Outranked(RuleRef{ID: "r-24", Who: WhoAddress}, []RuleRef{{ID: "kind-user", Who: WhoEvery}}); len(got) != 0 {
 		t.Errorf("an address rule takes no signed-in caller, yet names %v", got)
+	}
+}
+
+// chosenIDs are the IDs of the rules a resolution chose.
+func chosenIDs(r Resolution) []string {
+	var out []string
+	for _, c := range r.Chosen {
+		out = append(out, c.ID)
+	}
+	return out
+}
+
+// TestR_LIM_043_ACallerInSeveralGroupsIsNamedTheRulesThatGiveItsFigures: at a Bastion's place a caller in several groups is named
+// each group rule that gives one of its most generous figures, by ID, the lowest where several give the same, and not one that gives
+// none; the most generous of the chosen rules' figures are its figures (bastion.md Q-BAS-555). Milliseconds, no data.
+func TestR_LIM_043_ACallerInSeveralGroupsIsNamedTheRulesThatGiveItsFigures(t *testing.T) {
+	partners := BastionPlace("b-partners", "partners")
+	s := bastionSnapshot()
+	var hours, upstream, both, small Overrides
+	small.Set[RequestsPerHour], small.Values[RequestsPerHour] = true, 1
+	hours.Set[RequestsPerHour], hours.Values[RequestsPerHour] = true, 1_000_000
+	upstream.Set[UpstreamRequestsPerHour], upstream.Values[UpstreamRequestsPerHour] = true, 1_000_000
+	both = hours
+	s.Rules = append(s.Rules,
+		Rule{ID: "r-9-small", Place: partners, WhoKind: WhoGroup, WhoRef: "g-small", Profile: ProfileRestricted, Overrides: small},
+		Rule{ID: "r-2-hours", Place: partners, WhoKind: WhoGroup, WhoRef: "g-hours", Profile: ProfileRestricted, Overrides: hours},
+		Rule{ID: "r-3-upstream", Place: partners, WhoKind: WhoGroup, WhoRef: "g-upstream", Profile: ProfileRestricted, Overrides: upstream},
+		Rule{ID: "r-4-hours-too", Place: partners, WhoKind: WhoGroup, WhoRef: "g-hours-too", Profile: ProfileRestricted, Overrides: both},
+	)
+	x := NewIndex(s)
+	caller := Subject{Kind: KindUser, Ref: "u-1", Groups: []string{"g-hours-too", "g-upstream", "g-small", "g-hours"}}
+	res := x.ResolveBastion(caller, "b-partners")
+	if got := chosenIDs(res); !slices.Equal(got, []string{"r-2-hours", "r-3-upstream"}) {
+		t.Fatalf("chosen %v, want r-2-hours and r-3-upstream", got)
+	}
+	var combined Figures
+	for i, c := range res.Chosen {
+		if i == 0 {
+			combined = x.figuresOf(c)
+			continue
+		}
+		combined = MostGenerous(combined, x.figuresOf(c))
+	}
+	if combined != res.Figures || res.Figures[RequestsPerHour] != 1_000_000 || res.Figures[UpstreamRequestsPerHour] != 1_000_000 {
+		t.Fatalf("the chosen rules give %v, the caller's figures are %v", combined, res.Figures)
+	}
+	one := x.ResolveBastion(Subject{Kind: KindUser, Ref: "u-2", Groups: []string{"g-small"}}, "b-partners")
+	if got := chosenIDs(one); !slices.Equal(got, []string{"r-9-small"}) {
+		t.Fatalf("a caller in one group: %v", got)
+	}
+}
+
+// TestR_LIM_043_AChangedGroupRuleNamesEveryGroupRuleOfThePlace: a change of the figures of a group rule of a Bastion's place (an
+// update of the rule or of a profile it names) names every group rule of the place, since a caller in several groups is named only
+// the rules that gave its figures before; a change of a single caller's, a kind or an address rule names none (Q-BAS-555).
+// Milliseconds, no data.
+func TestR_LIM_043_AChangedGroupRuleNamesEveryGroupRuleOfThePlace(t *testing.T) {
+	place := []RuleRef{
+		{ID: "kind-user", Who: WhoEvery},
+		{ID: "r-ops", Who: WhoGroup},
+		{ID: "r-devs", Who: WhoGroup},
+		{ID: "r-alice", Who: WhoUser},
+		{ID: "r-24", Who: WhoAddress},
+	}
+	if got := Refigured([]string{"r-devs"}, place); !slices.Equal(got, []string{"r-ops", "r-devs"}) {
+		t.Errorf("a group rule changed: %v", got)
+	}
+	if got := Refigured([]string{"kind-user", "r-ops"}, place); !slices.Equal(got, []string{"r-ops", "r-devs"}) {
+		t.Errorf("a profile of a kind and a group rule changed: %v", got)
+	}
+	for _, changed := range [][]string{{"kind-user"}, {"r-alice"}, {"r-24"}, nil} {
+		if got := Refigured(changed, place); len(got) != 0 {
+			t.Errorf("%v changed: %v", changed, got)
+		}
 	}
 }

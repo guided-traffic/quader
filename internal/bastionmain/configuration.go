@@ -307,8 +307,8 @@ func placeRulesOf(raw json.RawMessage) ([]PlaceRule, error) {
 }
 
 // SubjectLimits names what a Bastion charges a signed-in caller against (R-BAS-096, Q-BAS-328, Q-LIM-302): the subject's key of the
-// download limits and the rule the index resolves for it at the place of the registration bastionID, a single caller's or a group's
-// rule, else the kind rule. nil when the subject is no signed-in subject of R-LIM-001 or the index holds no rule of the place yet (a
+// download limits and the rules whose figures the index resolves for it at the place of the registration bastionID, a single
+// caller's rule, the group rules that give a caller in several groups its most generous figures (Q-BAS-555), else the kind rule. nil when the subject is no signed-in subject of R-LIM-001 or the index holds no rule of the place yet (a
 // registration created within the index's propagation bound): the member is optional on the wire, and the Bastion then charges the
 // caller by its kind rule.
 func SubjectLimits(x *limits.Index, s limits.Subject, bastionID string) *iface.SubjectLimits {
@@ -321,7 +321,10 @@ func SubjectLimits(x *limits.Index, s limits.Subject, bastionID string) *iface.S
 	if res.Rule == nil {
 		return nil
 	}
-	out := iface.SubjectLimits{Key: s.String(), Rule: res.Rule.ID}
+	out := iface.SubjectLimits{Key: s.String()}
+	for _, r := range res.Chosen {
+		out.Rules = append(out.Rules, r.ID)
+	}
 	if !out.Valid() {
 		return nil
 	}

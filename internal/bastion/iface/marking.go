@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -271,16 +272,64 @@ type Subject struct {
 func validLinkID(id string) bool { return ValidRuleID(id) }
 
 // SubjectLimits names what a Bastion charges a signed-in caller against (R-BAS-096, Q-BAS-328): the subject key of the
-// download limits (limits_subject of R-LIM-030: user:<id>, technical_token:<id>, ci:<issuer>:<project>) and the ID of the
-// rule of the Bastion's place the main installation resolved for the caller, which names an entry of the handshake's
-// [PlaceTable].
+// download limits (limits_subject of R-LIM-030: user:<id>, technical_token:<id>, ci:<issuer>:<project>) and the IDs of the
+// rules of the Bastion's place whose figures the main installation resolved for the caller, each naming an entry of the
+// handshake's [PlaceTable]. A caller in several groups is named the group rules that give its figures, and the Bastion charges
+// the most generous of their figures, figure by figure, as the main installation does ([MostGenerous], Q-BAS-555).
 type SubjectLimits struct {
-	Key  string `json:"key"`
-	Rule string `json:"rule"`
+	Key   string   `json:"key"`
+	Rules []string `json:"rules"`
 }
 
-// Valid reports whether the key is within the bounds of [ValidPackage] and the rule an ID of [ValidRuleID].
-func (l SubjectLimits) Valid() bool { return ValidPackage(l.Key) && ValidRuleID(l.Rule) }
+// MaxSubjectRules bounds the rules of a [SubjectLimits]: each rule named gives at least one of the eleven figures, so no caller is
+// named more (Q-BAS-555).
+const MaxSubjectRules = 11
+
+// Valid reports whether the key is within the bounds of [ValidPackage] and the rules 1 to [MaxSubjectRules] distinct IDs of
+// [ValidRuleID].
+func (l SubjectLimits) Valid() bool {
+	return ValidPackage(l.Key) && len(l.Rules) > 0 && ValidRules(l.Rules)
+}
+
+// ValidRules reports whether rules are at most [MaxSubjectRules] distinct IDs of [ValidRuleID].
+func ValidRules(rules []string) bool {
+	if len(rules) > MaxSubjectRules {
+		return false
+	}
+	for i, id := range rules {
+		if !ValidRuleID(id) || slices.Contains(rules[:i], id) {
+			return false
+		}
+	}
+	return true
+}
+
+// MostGenerous combines the figures of the rules a caller is named (Q-BAS-555): per figure the largest, unlimited (nil) above
+// every number, as the main installation combines a caller's group rules (usage-and-limits.md R-LIM-013, limits.MostGenerous).
+// false when no rule is named or the table does not hold one of them.
+func MostGenerous(table map[string]Figures, rules []string) (Figures, bool) {
+	var out Figures
+	for n, id := range rules {
+		f, ok := table[id]
+		if !ok {
+			return Figures{}, false
+		}
+		if n == 0 {
+			out = f
+			continue
+		}
+		o, g := out.fields(), f.fields()
+		for i := range o {
+			switch {
+			case *o[i] == nil || *g[i] == nil:
+				*o[i] = nil
+			case **g[i] > **o[i]:
+				*o[i] = *g[i]
+			}
+		}
+	}
+	return out, len(rules) > 0
+}
 
 // MaxRuleIDBytes bounds a rule ID of a [PlaceTable].
 const MaxRuleIDBytes = 64
@@ -302,14 +351,16 @@ func ValidRuleID(s string) bool {
 	return true
 }
 
-// Header formats the value of [HeaderLimits]: "key=<key>; rule=<rule>", the key percent-encoded as [HeaderPackage] is.
-func (l SubjectLimits) Header() string { return "key=" + encodePackage(l.Key) + "; rule=" + l.Rule }
+// Header formats the value of [HeaderLimits]: "key=<key>; rules=<rule>,<rule>", the key percent-encoded as [HeaderPackage] is.
+func (l SubjectLimits) Header() string {
+	return "key=" + encodePackage(l.Key) + "; rules=" + strings.Join(l.Rules, ",")
+}
 
 // ParseSubjectLimits reads a value written by [SubjectLimits.Header]: both members once, in either order, the key
-// decoding strictly to a name of [ValidPackage], the rule a [ValidRuleID].
+// decoding strictly to a name of [ValidPackage], the rules what [SubjectLimits.Valid] admits.
 func ParseSubjectLimits(v string) (SubjectLimits, error) {
 	var l SubjectLimits
-	var haveKey, haveRule bool
+	var haveKey, haveRules bool
 	for _, part := range strings.Split(v, ";") {
 		k, val, ok := strings.Cut(strings.TrimSpace(part), "=")
 		switch {
@@ -319,13 +370,13 @@ func ParseSubjectLimits(v string) (SubjectLimits, error) {
 				return SubjectLimits{}, fmt.Errorf("%w: %s %q", ErrMarking, HeaderLimits, v)
 			}
 			l.Key, haveKey = key, true
-		case ok && k == "rule" && !haveRule:
-			l.Rule, haveRule = val, true
+		case ok && k == "rules" && !haveRules:
+			l.Rules, haveRules = strings.Split(val, ","), true
 		default:
 			return SubjectLimits{}, fmt.Errorf("%w: %s %q", ErrMarking, HeaderLimits, v)
 		}
 	}
-	if !haveKey || !haveRule || !l.Valid() {
+	if !haveKey || !haveRules || !l.Valid() {
 		return SubjectLimits{}, fmt.Errorf("%w: %s %q", ErrMarking, HeaderLimits, v)
 	}
 	return l, nil

@@ -266,7 +266,16 @@ func (s *Store) UpdateProfile(ctx context.Context, actor audit.Actor, key string
 			return err
 		}
 		for _, b := range bastions {
-			if err := s.bastionChanged(ctx, tx, actor, limits.BastionPlace(b.ID, b.Name), map[string]any{"profile": key}); err != nil {
+			// A caller in several of the place's groups may come to take a figure from a rule its answers do not name (Q-BAS-555).
+			place, named, err := placeRefs(ctx, qs, b.ID, key)
+			if err != nil {
+				return err
+			}
+			what := map[string]any{"profile": key}
+			if again := limits.Refigured(named, place); len(again) > 0 {
+				what["resolveAgain"] = again
+			}
+			if err := s.bastionChanged(ctx, tx, actor, limits.BastionPlace(b.ID, b.Name), what); err != nil {
 				return err
 			}
 		}
@@ -357,13 +366,9 @@ func (s *Store) CreateRule(ctx context.Context, actor audit.Actor, r *limits.Rul
 		}
 		// The callers the new rule may take over learn it with their next answer: the feed stales the answers that name the rules
 		// it outranks (Q-BAS-553).
-		rows, err := qs.BastionPlaceRules(ctx, r.Place.BastionID)
+		place, _, err := placeRefs(ctx, qs, r.Place.BastionID, "")
 		if err != nil {
 			return err
-		}
-		place := make([]limits.RuleRef, len(rows))
-		for i, row := range rows {
-			place[i] = limits.RuleRef{ID: row.ID, Who: limits.WhoKind(row.WhoKind)}
 		}
 		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{
 			"rule": r.ID, "resolveAgain": limits.Outranked(limits.RuleRef{ID: r.ID, Who: r.WhoKind}, place),
@@ -411,8 +416,34 @@ func (s *Store) UpdateRule(ctx context.Context, actor audit.Actor, r limits.Rule
 		if err := s.changed(ctx, tx, "assignment", audit.Event{Type: audit.EventLimitsAssignmentUpdated, Actor: actor, Details: ruleDetails(r)}); err != nil {
 			return err
 		}
-		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{"rule": r.ID})
+		what := map[string]any{"rule": r.ID}
+		if r.Place.Kind == limits.PlaceBastion && r.WhoKind == limits.WhoGroup {
+			// A caller in several of the place's groups may come to take a figure from it while its answers name others (Q-BAS-555).
+			place, _, err := placeRefs(ctx, qs, r.Place.BastionID, "")
+			if err != nil {
+				return err
+			}
+			what["resolveAgain"] = limits.Refigured([]string{r.ID}, place)
+		}
+		return s.bastionChanged(ctx, tx, actor, r.Place, what)
 	})
+}
+
+// placeRefs are the rules of a Bastion's place as limits.Outranked and limits.Refigured read them, and the IDs of those that name
+// the profile (none for an empty profile).
+func placeRefs(ctx context.Context, qs *q.Queries, bastionID, profile string) (place []limits.RuleRef, named []string, err error) {
+	rows, err := qs.BastionPlaceRules(ctx, bastionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	place = make([]limits.RuleRef, len(rows))
+	for i, row := range rows {
+		place[i] = limits.RuleRef{ID: row.ID, Who: limits.WhoKind(row.WhoKind)}
+		if profile != "" && row.Profile == profile {
+			named = append(named, row.ID)
+		}
+	}
+	return place, named, nil
 }
 
 // DeleteRule deletes a rule that is not built in when its version matches.

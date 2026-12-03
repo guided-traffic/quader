@@ -18,15 +18,16 @@ import (
 // each by the audit table, and the other members are short.
 const downloadEventBytes = 10 << 10
 
-// usageRowBytes bounds the body per usage row (Q-BAS-442): a row of an anonymous subject with a repository of a usual name and no
-// limit event is about 300 bytes, one with a repository name of 255 characters and a few limit events about 600.
-const usageRowBytes = 640
+// usageRowBytes bounds the body per usage row (Q-BAS-442, Q-BAS-555): a row of an anonymous subject with a repository of a usual name
+// and no limit event is about 300 bytes, one with a repository name of 255 characters and a few limit events about 600, and each rule
+// beyond the first a row names (a caller in several groups, at most iface.MaxSubjectRules) adds 39 bytes, 390 for eleven.
+const usageRowBytes = 1024
 
 // downloadsRestBytes holds the rest of a batch: the replica's state with its 100 blocks, the overflow rows and the members.
 const downloadsRestBytes = 256 << 10
 
 // downloadsBodyLimit bounds the body of a batch (R-BAS-016, Q-BAS-442, Q-BAS-552): maxBatch events, iface.MaxUsageRows usage rows
-// and the rest; with the default max_batch of 1,000 about 16 MiB. A larger body is refused 413 before it is decoded.
+// and the rest; with the default max_batch of 1,000 about 20 MiB. A larger body is refused 413 before it is decoded.
 func downloadsBodyLimit(maxBatch int) int64 {
 	return int64(maxBatch)*downloadEventBytes + int64(iface.MaxUsageRows)*usageRowBytes + downloadsRestBytes
 }

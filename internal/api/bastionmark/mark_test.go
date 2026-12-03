@@ -499,15 +499,15 @@ func rigLimits(_ context.Context, p httpserver.Principal, _ string) *iface.Subje
 	if p.ID != "p-2" {
 		return nil
 	}
-	return &iface.SubjectLimits{Key: "user:p-2", Rule: "0193a0c6-0000-7000-8000-000000000001"}
+	return &iface.SubjectLimits{Key: "user:p-2", Rules: []string{"0193a0c6-0000-7000-8000-000000000001", "0193a0c6-0000-7000-8000-000000000002"}}
 }
 
 // TestR_BAS_096_TheMarkingNamesTheSubjectsLimits: a forward of a token subject whose limits the main installation resolves carries
-// Quader-Bastion-Limits with its key and rule beside Quader-Bastion-Subject; one whose limits it does not resolve, and an anonymous
+// Quader-Bastion-Limits with its key and rules beside Quader-Bastion-Subject; one whose limits it does not resolve, and an anonymous
 // caller, carry none.
 func TestR_BAS_096_TheMarkingNamesTheSubjectsLimits(t *testing.T) {
 	for cred, want := range map[string]string{
-		"token-no-expiry": "key=user%3Ap-2; rule=0193a0c6-0000-7000-8000-000000000001",
+		"token-no-expiry": "key=user%3Ap-2; rules=0193a0c6-0000-7000-8000-000000000001,0193a0c6-0000-7000-8000-000000000002",
 		"token":           "",
 		"anon":            "",
 	} {
@@ -516,7 +516,7 @@ func TestR_BAS_096_TheMarkingNamesTheSubjectsLimits(t *testing.T) {
 			t.Errorf("%s: %s %q, want %q", cred, iface.HeaderLimits, got, want)
 		}
 		if want != "" {
-			if mk := markingOf(t, rec); mk.Subject.Limits == nil || mk.Subject.Limits.Rule != "0193a0c6-0000-7000-8000-000000000001" {
+			if mk := markingOf(t, rec); mk.Subject.Limits == nil || len(mk.Subject.Limits.Rules) != 2 || mk.Subject.Limits.Rules[1] != "0193a0c6-0000-7000-8000-000000000002" {
 				t.Errorf("%s: the marking reads %+v", cred, mk.Subject)
 			}
 		}

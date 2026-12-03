@@ -189,14 +189,15 @@ func (s *RegistrationSnapshot) Configuration(bastionID string) (c iface.Configur
 	return row.Configuration, ok, row.ConfigurationErr
 }
 
-// RuleFigures are the effective figures of a rule of the registration bastionID's place, for the utilisation of a reported usage row
-// (R-LIM-045); false for a rule the snapshot does not hold.
-func (s *RegistrationSnapshot) RuleFigures(bastionID, rule string) (limits.Figures, bool) {
+// RuleFigures are the effective figures of rules of the registration bastionID's place, the most generous of them as the Bastion
+// charged them (iface.MostGenerous, Q-BAS-555), for the utilisation of a reported usage row (R-LIM-045); false for a rule the snapshot
+// does not hold.
+func (s *RegistrationSnapshot) RuleFigures(bastionID string, rules []string) (limits.Figures, bool) {
 	c, ok, err := s.Configuration(bastionID)
 	if !ok || err != nil {
 		return limits.Figures{}, false
 	}
-	f, ok := c.Limits.Place.Rules[rule]
+	f, ok := iface.MostGenerous(c.Limits.Place.Rules, rules)
 	if !ok {
 		return limits.Figures{}, false
 	}

@@ -145,10 +145,10 @@ func TestR_BAS_096_TheSubjectsLimitsNameItsKeyAndItsRuleAtThePlace(t *testing.T)
 	}
 	s.Rules = append(s.Rules, limits.Rule{ID: "0193a0c4-0000-7000-8000-00000000aaaa", Place: place, WhoKind: limits.WhoUser, WhoRef: "u-1", Profile: limits.ProfileStandard})
 	x := limits.NewIndex(s)
-	if got := SubjectLimits(x, limits.Subject{Kind: limits.KindUser, Ref: "u-1"}, place.BastionID); got == nil || got.Key != "user:u-1" || got.Rule != "0193a0c4-0000-7000-8000-00000000aaaa" {
+	if got := SubjectLimits(x, limits.Subject{Kind: limits.KindUser, Ref: "u-1"}, place.BastionID); got == nil || got.Key != "user:u-1" || !slices.Equal(got.Rules, []string{"0193a0c4-0000-7000-8000-00000000aaaa"}) {
 		t.Fatalf("a user with a rule of its own: %+v", got)
 	}
-	if got := SubjectLimits(x, limits.Subject{Kind: limits.KindUser, Ref: "u-2"}, place.BastionID); got == nil || got.Rule != "0193a0c4-0000-7000-8000-0000000000us" {
+	if got := SubjectLimits(x, limits.Subject{Kind: limits.KindUser, Ref: "u-2"}, place.BastionID); got == nil || !slices.Equal(got.Rules, []string{"0193a0c4-0000-7000-8000-0000000000us"}) {
 		t.Fatalf("a user by the kind rule: %+v", got)
 	}
 	if got := SubjectLimits(x, limits.Subject{Kind: limits.KindAnonymous, Ref: "198.51.100.7"}, place.BastionID); got != nil {
@@ -174,12 +174,12 @@ func TestR_LIM_045_ABatchsUsageGoesToTheBuffer(t *testing.T) {
 	in := NewIntake(IntakeOptions{
 		MaxBatch: 10, MaxAge: time.Hour, Record: true, Now: func() time.Time { return now },
 		Events: func(context.Context, string, int) (bool, time.Duration) { return !refuse, time.Second },
-		Usage:  UsageOptions{Sink: &sink, RuleFigures: func(string, string) (limits.Figures, bool) { return limits.Figures{limits.RequestsPerHour: 9}, true }},
+		Usage:  UsageOptions{Sink: &sink, RuleFigures: func(string, []string) (limits.Figures, bool) { return limits.Figures{limits.RequestsPerHour: 9}, true }},
 	})
 	rec := Recognition{Bastion: "partners", BastionID: "b-1", Replica: "r-1", FromEgress: true} // from its networks: the rows count as named
 	bucket := now.Truncate(5 * time.Minute)
 	req := iface.DownloadsRequest{Usage: iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{
-		{BucketStart: bucket, Subject: "user:u-1", Credential: "tok-1", Repository: "web/npm", Rule: "r-1", Requests: 5, Limited: map[string]int64{"cachedBytesPerHour": 1}},
+		{BucketStart: bucket, Subject: "user:u-1", Credential: "tok-1", Repository: "web/npm", Rules: []string{"r-1"}, Requests: 5, Limited: map[string]int64{"cachedBytesPerHour": 1}},
 		{BucketStart: bucket, Subject: "technical_token:tt-1", Credential: "secret-1", Repository: "web/npm", Requests: 2, WouldLimit: map[string]int64{"requestsPerHour": 3}},
 		{BucketStart: bucket, Subject: "anonymous:198.51.100.7", Repository: "web/npm", Requests: 1},
 		{BucketStart: bucket, Subject: "system", Repository: "web/npm", Requests: 1},

@@ -141,10 +141,11 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
     `catalogueKept`; `/api/v1/bastions/{name}/limits/assignments` over the handlers of the other places ([limits_api.go](../../internal/api/v1/limits_api.go)
     `placeAt`); the usage API's `place` (`installation` or `bastion:<name>`, Q-LIM-313).
   - *The wire's content:* the check answer's `subject.limits` and the marking's `Quader-Bastion-Limits` from
-    `App.bastionSubjectLimits` ([wire_bastion.go](../../internal/app/wire_bastion.go)), which reads no database; the intake stores the
+    `App.bastionSubjectLimits` ([wire_bastion.go](../../internal/app/wire_bastion.go)), which reads no database and names the rules of
+    `Resolution.Chosen` (Q-BAS-555: a caller in several groups, each group rule that gives one of its figures); the intake stores the
     usage through the replica's usage buffer and the state in `bastion_status` ([report.go](../../internal/bastionmain/report.go)), after
-    every refusal of the batch was decided, and its body bound is `max_batch` × 10 KiB + 10,000 × 640 bytes + 256 KiB, about 16 MiB,
-    the reporter sending a larger report in several batches (Q-BAS-442, Q-BAS-552); `bastion.configuration.changed` in `feedActions` maps to `settings`,
+    every refusal of the batch was decided, and its body bound is `max_batch` × 10 KiB + 10,000 × 1,024 bytes + 256 KiB, about 20 MiB,
+    the reporter sending a larger report in several batches (Q-BAS-442, Q-BAS-552, Q-BAS-555); `bastion.configuration.changed` in `feedActions` maps to `settings`,
     and to a `rule` entry when a rule of the place was created or deleted (`resolveAgain`, Q-BAS-553).
   - *The web client* follows the API's members (`switches.handover`, the place kind `bastion`) without a new screen: E12 builds those.
   - *Joined with E9a and W-35's P6:* a new registration's configuration is the Bastion's built-in one (`settings.Builtin`, Q-BAS-448:

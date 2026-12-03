@@ -175,6 +175,15 @@ func FigureNames() []string {
 	}
 }
 
+// fields are the addresses of the eleven members, in the order of [FigureNames].
+func (f *Figures) fields() []**int64 {
+	return []**int64{
+		&f.RequestsPerSecond, &f.RequestsBurst, &f.RequestsPerHour, &f.CachedBytesPerSecond, &f.CachedBytesPerHour,
+		&f.UncachedBytesPerSecond, &f.UncachedBytesPerHour, &f.UpstreamRequestsPerHour, &f.ParallelTransfers, &f.BytesPerDay,
+		&f.RefusedPerHour,
+	}
+}
+
 func (f Figures) all() []*int64 {
 	return []*int64{
 		f.RequestsPerSecond, f.RequestsBurst, f.RequestsPerHour, f.CachedBytesPerSecond, f.CachedBytesPerHour,

@@ -11328,14 +11328,16 @@ type BastionDownloadsRequest struct {
 			UpstreamRequests int64     `json:"upstreamRequests"`
 		} `json:"overflow"`
 		Rows []struct {
-			BucketStart      time.Time        `json:"bucketStart"`
-			CachedBytes      int64            `json:"cachedBytes"`
-			Credential       string           `json:"credential"`
-			Limited          map[string]int64 `json:"limited"`
-			Refused          int64            `json:"refused"`
-			Repository       string           `json:"repository"`
-			Requests         int64            `json:"requests"`
-			Rule             string           `json:"rule"`
+			BucketStart time.Time        `json:"bucketStart"`
+			CachedBytes int64            `json:"cachedBytes"`
+			Credential  string           `json:"credential"`
+			Limited     map[string]int64 `json:"limited"`
+			Refused     int64            `json:"refused"`
+			Repository  string           `json:"repository"`
+			Requests    int64            `json:"requests"`
+
+			// Rules The rules the subject was charged against (Q-BAS-555).
+			Rules            []string         `json:"rules"`
 			Subject          string           `json:"subject"`
 			UncachedBytes    int64            `json:"uncachedBytes"`
 			UpstreamRequests int64            `json:"upstreamRequests"`
@@ -11707,10 +11709,10 @@ type BastionSubject struct {
 	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
 	Kind      BastionSubjectKind `json:"kind"`
 
-	// Limits Set with `token` only, once the main installation resolves a rule at the Bastion's place (R-BAS-096): the subject key of the download limits and the rule's ID.
+	// Limits Set with `token` only, once the main installation resolves a rule at the Bastion's place (R-BAS-096): the subject key of the download limits and the IDs of the rules whose figures it resolved, by ID; a caller in several groups is named each group rule that gives one of its most generous figures, and the Bastion charges the most generous of their figures (Q-BAS-555).
 	Limits *struct {
-		Key  string `json:"key"`
-		Rule string `json:"rule"`
+		Key   string   `json:"key"`
+		Rules []string `json:"rules"`
 	} `json:"limits,omitempty"`
 	PrincipalId       *openapi_types.UUID `json:"principalId,omitempty"`
 	RetryAfterSeconds *int                `json:"retryAfterSeconds,omitempty"`
