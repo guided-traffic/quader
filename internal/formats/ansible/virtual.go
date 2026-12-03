@@ -206,7 +206,7 @@ func postedSignatures(in []rows.PostedSignature) []json.RawMessage {
 // holds it, a remote member the caller may not fill supplies the versions it has cached only (R-AUTHZ-008), and the versions the
 // members hold with different archive digests are counted. A remote member whose list, one of its pages or its collection document
 // cannot be read is left out (ADR-325), with the versions it holds still listed (Q-REPO-500); the merge is then partial, which the
-// handlers answer with 503 (Q-ANS-44).
+// handlers serve uncached and marked partial (Q-ANS-44).
 func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	kind, ns, name, _, ok := documentOf(p)
 	switch {

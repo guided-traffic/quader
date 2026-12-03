@@ -47,11 +47,11 @@ func errNoSuchVersion() error {
 	return errs.E(errs.NotFound, errs.CodeNotFound, "No member of this repository holds the version.")
 }
 
-// partialError is the answer to a merge that left out a member that could not be asked: partial results are never cached and never
-// served as complete (R-ANS-023, R-REPO-020).
+// partialError is the answer to a partial merge that lists no version: a member could not be asked and none of the others, nor
+// what the left-out member holds, lists the collection, so "no such collection" would be wrong (R-ANS-023, R-REPO-020).
 func partialError() error {
 	return errs.E(errs.Unavailable, errs.CodeUnavailable,
-		"A remote member of this repository could not be asked, so the list of versions would be incomplete. Try again.",
+		"A remote member of this repository could not be asked, and no other member lists a version of the collection. Try again.",
 		errs.WithRetryAfter(time.Second), errs.WithHeader("Cache-Status", "detail=partial"))
 }
 
@@ -93,25 +93,27 @@ func authorizeRead(ctx context.Context, rq *formats.Request, pkg, ver, path stri
 
 // mergedList reads the merged version list of a collection through the engine's merged-metadata cache, which checks the revision of
 // every local member on each hit, so a publish to a member is visible at once on every replica (R-ARCH-015). A caller who may read the
-// collection reads every version of it (R-AUTHZ-005, Q-AUTHZ-255).
+// collection reads every version of it (R-AUTHZ-005, Q-AUTHZ-255). A partial merge, one that left out a member it could not ask, is
+// served as it is, uncached and marked partial in Cache-Status (Q-ANS-44): the other members' versions and what the left-out member
+// holds (Q-REPO-500).
 func (f *Format) mergedList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ns, name string) (listDoc, error) {
 	p := formats.Path{Path: VersionsDocumentPath(ns, name)}
 	m, err := rq.Host.Resolver().Metadata(ctx, rq, p, f.Classify(p), variantFirstPage)
 	if err != nil {
 		return listDoc{}, err
 	}
-	if m.Partial {
-		return listDoc{}, partialError()
-	}
-	if m.CacheStatus != "" {
-		w.Header().Set("Cache-Status", m.CacheStatus)
-	}
 	l, err := decodeList(m.Bytes)
 	if err != nil {
 		return l, err
 	}
-	if len(l.Entries) == 0 {
+	switch {
+	case len(l.Entries) == 0 && m.Partial:
+		return l, partialError()
+	case len(l.Entries) == 0:
 		return l, errNoSuchCollection()
+	}
+	if m.CacheStatus != "" {
+		w.Header().Set("Cache-Status", m.CacheStatus)
 	}
 	return l, nil
 }
@@ -165,8 +167,8 @@ func (f *Format) virtualCollection(ctx context.Context, rq *formats.Request, w h
 	}
 	var t timesDoc
 	if err == nil {
-		if m.Partial {
-			return partialError()
+		if m.Partial && m.CacheStatus != "" {
+			w.Header().Set("Cache-Status", m.CacheStatus) // the times of the members that answered (Q-ANS-44)
 		}
 		if err := json.Unmarshal(m.Bytes, &t); err != nil {
 			return internalDoc("A merged collection document of the Ansible format does not decode.", err)

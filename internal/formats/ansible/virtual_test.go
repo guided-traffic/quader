@@ -165,7 +165,11 @@ func (r *fakeResolver) Metadata(ctx context.Context, rq *formats.Request, p form
 		// As the engine: no member contributed, not even what it holds, and the first failure answers (R-REPO-019 step 7, Q-REPO-500).
 		return nil, b.LeftOut[0].Cause
 	}
-	return &formats.Merged{Bytes: b.Doc, Partial: r.partial || len(b.LeftOut) > 0}, nil
+	m := &formats.Merged{Bytes: b.Doc, Partial: r.partial || len(b.LeftOut) > 0}
+	if m.Partial {
+		m.CacheStatus = "quader; detail=partial" // as the engine marks a partial merge
+	}
+	return m, nil
 }
 
 func (r *fakeResolver) Artifact(_ context.Context, _ *formats.Request, p formats.Path, _ formats.PathInfo, w http.ResponseWriter) error {
@@ -490,7 +494,8 @@ func TestR_ANS_022_ARemoteMemberWithMoreThanAPageIsReadWholeThroughTheMemberAndT
 		t.Errorf("pages asked through the member: %s", got)
 	}
 
-	// A page missing upstream ends the merge with an error, never with a short list.
+	// A page missing upstream leaves the only member out, never with a short list of its own; it holds nothing, so the member's failure
+	// answers (R-REPO-019 step 7, Q-REPO-500).
 	delete(w.rem.docs, rkey("rem", "collections/acme/tools/versions.json", "offset=200"))
 	if r := w.get(versionsPath); r.Code != http.StatusServiceUnavailable {
 		t.Errorf("a missing page: %d, want 503 (a gateway failure on a Galaxy route, Q-BAS-451)", r.Code)
@@ -537,30 +542,43 @@ func TestR_ANS_023_AMemberTheCallerMayNotReadTakesNoPartAndAMergeNobodyHoldsIsNo
 	}
 }
 
-func TestR_ANS_023_AMergeThatCouldNotAskAMemberIsRefusedAsPartialAndNeverServed(t *testing.T) {
+// TestR_ANS_023_AMergeThatCouldNotAskAMemberServesThePartialList (Q-ANS-44, the owner's option (b)): the versions of the members that
+// answered are served, marked partial, where the answer was 503 before; the collection document too. A partial merge that lists no
+// version answers 503, never "no such collection". Unit, milliseconds, bytes.
+func TestR_ANS_023_AMergeThatCouldNotAskAMemberServesThePartialList(t *testing.T) {
 	loc := local("loc", 1, 0)
 	w := newWorld(t, loc, remote("rem", 2, 1))
 	w.doc("collections/acme/tools/versions.json", "loc", localList(t, listEntry{Version: "1.0.0"}))
+	w.doc("collections/acme/tools/collection.json", "loc", []byte(`{"created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}`))
 	w.res.partial = true
 	r := w.get(versionsPath)
-	if r.Code != http.StatusServiceUnavailable || r.Header().Get("Cache-Status") != "detail=partial" {
+	if r.Code != http.StatusOK || !strings.Contains(r.Header().Get("Cache-Status"), "detail=partial") {
 		t.Fatalf("status %d, Cache-Status %q: %s", r.Code, r.Header().Get("Cache-Status"), r.Body.String())
 	}
-	var body struct {
-		Errors []struct{ Code string } `json:"errors"`
+	if v := decodeVersions(t, r); strings.Join(versionsOf(v), ",") != "1.0.0" {
+		t.Errorf("list %v, want the local member's version", versionsOf(v))
 	}
-	if err := json.Unmarshal(r.Body.Bytes(), &body); err != nil || len(body.Errors) != 1 || body.Errors[0].Code != "upstream_unavailable" {
-		t.Errorf("body %s", r.Body.String())
+	if r := w.get("v3/collections/acme/tools/"); r.Code != http.StatusOK || !strings.Contains(r.Header().Get("Cache-Status"), "detail=partial") ||
+		!strings.Contains(r.Body.String(), `"1.0.0"`) {
+		t.Errorf("collection: %d %q %s", r.Code, r.Header().Get("Cache-Status"), r.Body.String())
 	}
+
+	// A partial merge that lists nothing: the member that could not be asked might hold the collection.
+	w.doc("collections/acme/tools/versions.json", "loc", localList(t))
+	if r := w.get(versionsPath); r.Code != http.StatusServiceUnavailable || r.Header().Get("Cache-Status") != "detail=partial" {
+		t.Errorf("an empty partial list: %d %q", r.Code, r.Header().Get("Cache-Status"))
+	}
+
+	w.doc("collections/acme/tools/versions.json", "loc", localList(t, listEntry{Version: "1.0.0"}))
 	w.res.partial = false
-	if r := w.get(versionsPath); r.Code != http.StatusOK {
-		t.Errorf("after the member is back: %d", r.Code)
+	if r := w.get(versionsPath); r.Code != http.StatusOK || r.Header().Get("Cache-Status") != "" {
+		t.Errorf("after the member is back: %d %q", r.Code, r.Header().Get("Cache-Status"))
 	}
 }
 
 // TestR_REPO_020_ARemoteMemberLeftOutOfTheMergeKeepsListingWhatItHolds (Q-REPO-500, D11: a remote keeps what it cached): a remote
 // member whose second page cannot be read is left out of the merged list, but the versions it holds stay in it, and the member is not
-// asked again for a digest; the handlers answer the partial merge with 503 as before (Q-ANS-44). Unit, milliseconds, bytes.
+// asked again for a digest; the handlers serve the partial merge (Q-ANS-44). Unit, milliseconds, bytes.
 func TestR_REPO_020_ARemoteMemberLeftOutOfTheMergeKeepsListingWhatItHolds(t *testing.T) {
 	loc, rem := local("loc", 1, 0), remote("rem", 2, 1)
 	w := newWorld(t, loc, rem)

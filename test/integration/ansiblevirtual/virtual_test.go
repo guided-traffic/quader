@@ -196,7 +196,10 @@ func TestR_ANS_024_AFirstPublishOfANameARemoteMemberServesIsRefusedWithoutManage
 	}
 }
 
-func TestR_ANS_023_AMergeThatCannotAskTheRemoteMemberIsRefusedAsPartialAndCompleteWhenTheStubIsBack(t *testing.T) {
+// TestR_ANS_023_AMergeThatCannotAskTheRemoteMemberServesThePartialListAndIsCompleteWhenTheStubIsBack (Q-ANS-44, the owner's option
+// (b)): with the stub down, the local member's versions are served, marked partial and not cached; a collection no member answers for
+// is the engine's failure. Integration over the stack.
+func TestR_ANS_023_AMergeThatCannotAskTheRemoteMemberServesThePartialListAndIsCompleteWhenTheStubIsBack(t *testing.T) {
 	e := newEnv(t, options{})
 	if a, _ := e.publish(rLocal, e.writer, spec("acme", "tools", "9.0.0")); a.Status != http.StatusAccepted {
 		t.Fatalf("publish: %d %s", a.Status, a.Body)
@@ -204,9 +207,9 @@ func TestR_ANS_023_AMergeThatCannotAskTheRemoteMemberIsRefusedAsPartialAndComple
 	if err := e.stub.SetMode(ansiblestub.Mode{Down: ansiblestub.DownUnavailable}); err != nil {
 		t.Fatal(err)
 	}
-	// The local member answers and the remote one cannot be asked (nothing of acme.tools is cached): the list would be partial.
-	_, a := e.versions(rVirtual, "acme", "tools", e.reader)
-	if a.Status != http.StatusServiceUnavailable || errorCode(a) != "upstream_unavailable" {
+	// The local member answers and the remote one cannot be asked (nothing of acme.tools is cached): the list is partial.
+	list, a := e.versions(rVirtual, "acme", "tools", e.reader)
+	if a.Status != http.StatusOK || list.Meta.Count != 1 {
 		t.Fatalf("with the stub down: %d %s", a.Status, a.Body)
 	}
 	if cs := a.Header.Get("Cache-Status"); !strings.Contains(cs, "detail=partial") {
@@ -219,7 +222,7 @@ func TestR_ANS_023_AMergeThatCannotAskTheRemoteMemberIsRefusedAsPartialAndComple
 	if err := e.stub.SetMode(ansiblestub.Mode{}); err != nil {
 		t.Fatal(err)
 	}
-	list, a := e.versions(rVirtual, "acme", "tools", e.reader)
+	list, a = e.versions(rVirtual, "acme", "tools", e.reader)
 	if a.Status != http.StatusOK || list.Meta.Count != len(e.stubVersions("acme", "tools"))+1 {
 		t.Errorf("after the stub is back: %d %s", a.Status, a.Body)
 	}

@@ -922,8 +922,8 @@ Priority: **P1** · Covers: PKG-ANSIBLE-011
   skipped, not an error; a version list never reveals which member a version came from, and no document names a member.
 - The **member paths** (`/api/ansible/<project>/<member>/…`) of the members stay reachable by their own grants; a cached-view request
   (a read that may not fill, R-AUTHZ-008) is served from stored documents and items only.
-- A remote member that cannot be asked (offline, circuit open) makes the merge **fail**: partial results are never cached and are
-  answered with 503 `upstream_unavailable` and `Cache-Status: detail=partial` when other members answered (R-REPO-020, [Q-ANS-44](#q-ans-44--a-merge-that-could-not-ask-a-member-fails-instead-of-serving-a-partial-list));
+- A remote member that cannot be asked (offline, circuit open) leaves the merge **partial**: the versions of the members that answered
+  are served, never cached, with `Cache-Status: quader; detail=partial` (R-REPO-020, [Q-ANS-44](#q-ans-44--a-merge-that-could-not-ask-a-member-serves-the-partial-list));
   a member whose list, a page of it or whose collection document cannot be read is such a member, and the merge keeps listing the
   versions it holds ([Q-REPO-500](../repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge)).
 - The archive route walks the plan of R-REPO-019 step 6 and serves the first hit with the headers of R-ANS-005.
@@ -934,8 +934,9 @@ Priority: **P1** · Covers: PKG-ANSIBLE-011
 Acceptance criteria:
 
 - A caller who can read only the local member sees the local versions through the virtual repository and no error for the remote one.
-- With the stub down and the remote's version list not cached, the merged list of a collection the local member holds too is 503 `partial`
-  (a collection only the remote could hold is the engine's 502 `upstream_unavailable`), and after the stub is back it is complete.
+- With the stub down and the remote's version list not cached, the merged list of a collection the local member holds too is 200 with the
+  local versions and `Cache-Status: quader; detail=partial` (a collection only the remote could hold is the engine's 503
+  `upstream_unavailable`), and after the stub is back it is complete.
 
 ### R-ANS-024 · Publishing through a virtual repository
 Priority: **P1** · Covers: PKG-ANSIBLE-003
@@ -3214,20 +3215,25 @@ source and not to a package: a run-level note then earns the report field of (b)
 
 **Applied in the spec:** R-ANS-027.
 
-### Q-ANS-44 · A merge that could not ask a member fails instead of serving a partial list
+### Q-ANS-44 · A merge that could not ask a member serves the partial list
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner (2026-12-03)** — option (b), in his words: "Q-ANS-44: Option B". It replaces the development agent's
+option (a).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The merge fails: 503 `upstream_unavailable`, `Cache-Status: detail=partial`, `Retry-After`, nothing cached (chosen) | R-ANS-023 | A client never resolves against a list that lacks the versions of a member that was down: `ansible-galaxy` picks the newest version of the list, so an incomplete list silently installs an older one | A remote that is down takes the virtual list of every collection it holds down with it, even when a local member holds the collection |
-| (b) Serve the partial list uncached, as the NuGet class does (R-NUGET-017) | The list of the members that answered | The local versions stay available | A dependency resolves to an older version without any sign; the sign (`Cache-Status`) is not read by the client |
+| (a) The merge fails: 503 `upstream_unavailable`, `Cache-Status: detail=partial`, `Retry-After`, nothing cached | The answer until 2026-12-03 | A client never resolves against a list that lacks the versions of a member that was down | A remote that is down takes the virtual list of every collection it holds down with it, even when a local member holds the collection |
+| (b) Serve the partial list uncached, as the NuGet class does (R-NUGET-017) (chosen) | The versions of the members that answered and the versions a left-out member holds (Q-REPO-500), `Cache-Status: quader; detail=partial`, nothing cached | The local and the held versions stay installable while an upstream is down | `ansible-galaxy` does not read `Cache-Status`, so a version only the upstream lists is missing without a sign |
 
-**Choice:** (a). **Rationale:** the Galaxy client has no way to tell a short list from a complete one, and what it installs from one is a
-decision about the software of the installation. Revisit when a member can be marked optional (the engine's partial result per member,
-H-348): a local-first repository would then serve the members that answered.
+**Choice:** (b). **Rationale:** a plain remote repository already serves its stored list while its upstream is down, stale; what the
+partial list lacks is only what nobody can download while the upstream is down. Under D11 (a remote keeps serving what it cached) the
+virtual repository serves what its members can deliver. Only when no member contributes anything, not even what a left-out member holds,
+the first failure answers (R-REPO-019 step 7); a partial list without a single version answers 503 `upstream_unavailable`, never "no
+such collection".
 
-**Applied in the spec:** R-ANS-023.
+**Applied in the spec:** R-ANS-023. Code: `mergedList` of [handlers_virtual.go](../../../internal/formats/ansible/handlers_virtual.go).
+Tests: `TestR_ANS_023_AMergeThatCouldNotAskAMemberServesThePartialList`, the integration test
+`TestR_ANS_023_AMergeThatCannotAskTheRemoteMemberServesThePartialListAndIsCompleteWhenTheStubIsBack`.
 
 ### Q-ANS-45 · The digest conflict is looked for in the versions a local and a remote member share
 

@@ -11286,7 +11286,7 @@ served a document the format cannot read, or it exceeded the merge's bound. A lo
 request fail the merge. NuGet gives a left-out member's share of the budget back, so the members after it read as if it had not been
 asked. A merge whose every member was left out answers the first failure (R-REPO-019 step 7). The response is partial, uncached, and the
 engine logs the member and its cause; NuGet counts it in `quader_nuget_virtual_member_skipped_total{reason="unavailable"}`. Ansible
-answers a partial list with 503 as before (Q-ANS-44). No setting is added.
+serves the partial list like NuGet since the owner's Q-ANS-44 (b) of 2026-12-03. No setting is added.
 
 *Amended on 2026-12-03 (D11: a remote keeps listing what it cached when its upstream fails or deletes it, Q-REPO-494):* a member left
 out still lists the versions it holds, read from the remote's own rows, and `LeftOutMember.Held` says so. The engine answers the first
