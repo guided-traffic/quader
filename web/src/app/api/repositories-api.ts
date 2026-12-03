@@ -7,6 +7,8 @@ import { withFormatWords } from '../core/format-names';
 import { seg } from './query';
 
 export type Repository = Schema<'Repository'>;
+/** The answering replica's state of a remote's credential read from a file (R-REPO-033, Q-REPO-497). */
+export type RepositoryCredentialCheck = Schema<'RepositoryCredentialCheck'>;
 export type RepositoryConsumerView = Schema<'RepositoryConsumerView'>;
 export type RepositorySummary = Schema<'RepositorySummary'>;
 export type RepositoryVisibility = Schema<'RepositoryVisibility'>;

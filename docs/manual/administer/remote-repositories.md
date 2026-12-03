@@ -46,7 +46,9 @@ remembered misses; stored files stay.
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
 `{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)).
 It goes only to `partner.example` and the hosts below it: an upstream or a further host receiving the credential outside it is refused
-when saved, and a redirect there fails with `502 upstream_secret_unavailable`.
+when saved, and a redirect there fails with `502 upstream_secret_unavailable`. Each replica reads the file every 10 s after it starts.
+A file it cannot use is a warning above the repository's settings with the replica and the reason, a log line and
+`quader_remote_secret_unresolved{repo} = 1`, before a client meets the 502.
 
 ## Test connection
 

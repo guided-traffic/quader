@@ -2861,9 +2861,11 @@ is JSON (`QUADER_REPOSITORIES_UPSTREAM_ACCOUNTS`).
   account (the migration removed it) and sends none.
 - **A file that cannot be used** ([Q-REPO-485](#q-repo-485--a-missing-empty-or-wrong-file-fails-that-registrys-fetches-and-stops-nothing-else)) (missing, empty, larger than 8 KiB, a line break or NUL inside, a username with
   a colon, unreadable) fails that repository's fetches with 502 `upstream_secret_unavailable` before anything is sent, as an unresolved
-  reference does; every other repository and every role go on. No readiness check, no metric and no alert: one registry's account never
-  takes a replica out of service. The replica logs it once per build of the repository's client, with the repository and the file's
-  path, never its content; the admin page shows the state of the files on the replica that answered (R-REPO-073).
+  reference does; every other repository and every role go on. No readiness check and no alert: one registry's account never
+  takes a replica out of service. The replica finds it after start in the background, as R-REPO-033 finds a reference: one log line with
+  the repository and the file's path, never its content, the gauge `quader_remote_secret_unresolved` and `credentialCheck`
+  ([Q-REPO-497](#q-repo-497--a-credential-read-from-a-file-is-checked-in-the-background-after-start-and-never-holds-readiness)); the
+  admin page shows the state of the files on the replica that answered (R-REPO-073).
 - **A rotation is in the audit trail** ([Q-REPO-495](#q-repo-495--a-rotation-of-a-declared-accounts-secret-is-one-audit-event-written-by-the-first-replica-that-reads-it)).
   Each value a replica reads from a file is fingerprinted (HMAC-SHA-256 under a random key the key ring seals) and inserted into
   `upstream_account_credential`. The first replica of the cluster that inserts a value records
@@ -3714,9 +3716,19 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   rotate by re-sealing (the `secrets-reencrypt` task) while old keys still decrypt.
 - A secret that cannot be unsealed or resolved makes fetches of that repository fail with 502
   `upstream_secret_unavailable`, before any request is sent, and is logged when the repository's
-  client is built; other repositories are unaffected. A replica does not check every repository at
-  start-up ([H-280](../security/data-and-secret-flow.md#h-280--a-secret-that-cannot-be-resolved-is-found-at-its-first-use)); the upstream
-  test reports it at any time.
+  client is built; other repositories are unaffected; the upstream test reports it at any time.
+- **A credential read from a file is checked after start, not before ready**
+  ([Q-REPO-497](#q-repo-497--a-credential-read-from-a-file-is-checked-in-the-background-after-start-and-never-holds-readiness)).
+  Each replica resolves the `secretRef` of every enabled remote repository and the files of every declared account in the
+  background, every 10 s, as often as a client re-reads them. A failure is logged once with the repository and the reason, sets
+  `quader_remote_secret_unresolved{repo}` to 1 and is the read-only `credentialCheck` of the repository's read on that replica;
+  a usable file clears all three at the next pass. Readiness never depends on it.
+
+  | Credential | Checked | Fetch when it fails |
+  |---|---|---|
+  | `{"secretRef": …}` | yes | 502 `upstream_secret_unavailable` |
+  | declared account (R-REPO-077) | yes | 502 `upstream_secret_unavailable` |
+  | sealed value | no: the key ring's canary at start (R-ARCH-021) | 502 `upstream_secret_unavailable` |
 - The walk of the task `secrets-reencrypt` over this column reseals each value under the active key with the same row key, and counts a value that does not open as failed without touching it (`repository.ResealSecrets`).
 - URLs in logs and audit events are written without user info and with query values redacted.
 
@@ -10801,7 +10813,7 @@ Context: the chart's source of the Secret is optional, so a pod starts before th
 | (b) A readiness check | The pod is not ready | Found at the rollout | One registry's account takes every replica of a role out of service |
 | (c) The registry is used without an account | | Pulls go on | The installation falls back to the limit the account was declared to avoid, silently |
 
-**Choice:** (a). A wrong token is a refusal of the upstream (`upstream_auth_failed`), which **Test connection** shows.
+**Choice:** (a). A wrong token is a refusal of the upstream (`upstream_auth_failed`), which **Test connection** shows. The background check of [Q-REPO-497](#q-repo-497--a-credential-read-from-a-file-is-checked-in-the-background-after-start-and-never-holds-readiness) adds a gauge and the repository's state, and still stops nothing.
 
 **Applied in the spec:** R-REPO-077. Code: [clients.go](../../internal/proxy/upstream/clients.go).
 
@@ -11057,6 +11069,32 @@ choice of an administrator and of the project's Owner.
 **Choice:** (a). The cap applies where the share is computed (`repoLimit` of [slots.go](../../internal/proxy/slots.go)), so client
 fetches, shadowing-check probes, pass-through requests and a mirror's background fetches all meet it, and pre-emption counts against
 the capped share. The settings screens do not offer `maxConcurrentFetches`, so no screen changes. **Applied in the spec:** R-REPO-040.
+
+### Q-REPO-497 · A credential read from a file is checked in the background after start and never holds readiness
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** — errors show all information, so an operator
+learns of a file that cannot be used from Quader before a client's 502.
+
+Context: a reference file or a declared account's file that missed a replica was found by the first request or upstream test that
+reached the repository on that replica (the gap H-280 of [data-and-secret-flow.md](../security/data-and-secret-flow.md), closed by
+this decision).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each replica resolves them in the background after start; a failure logs once, sets a gauge per repository and is the repository's state; readiness untouched (chosen) | Found within 10 s of start or of a change, on the replica that has it | No setting; one registry's file never takes a replica out; an alert on the gauge reaches the operator | Per replica: the read shows the answering replica's state |
+| (b) A readiness check | The replica is not ready | Found at the rollout | One repository's file takes every replica out (Q-REPO-485) |
+| (c) Keep finding it at first use | Nothing to build | — | The first sign is a client's 502 |
+
+**Choice:** (a). The check reads each file at the cadence a client re-reads it (`RefreshInterval`, 10 s), so it adds no faster
+polling; a sealed value is not part of it, since the key ring's canary at start already refuses a ring that lacks a key the database
+references. Declared accounts keep Q-REPO-485's "stops nothing" and gain the gauge and the state. The state is the replica's: the
+read of a repository shows `credentialCheck` (state, reason, since, replica) of the replica that answered, and only for the
+configuration version it read; the repository's settings page shows a failure as a banner and reads it again while it is seen.
+
+**Applied in the spec:** R-REPO-033, R-REPO-077; [operations-and-observability.md](operations-and-observability.md) R-OPS-008's
+table. Code: [secret_check.go](../../internal/proxy/upstream/secret_check.go) (`SecretCheck`),
+[repositories_credential.go](../../internal/api/v1/repositories_credential.go), `wireProxy` in
+[wire_proxy.go](../../internal/app/wire_proxy.go).
 
 ### Q-REPO-498 · The circuit counts distinct paths, and pass-through queries have a circuit and a slot share of their own
 

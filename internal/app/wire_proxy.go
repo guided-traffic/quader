@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
@@ -13,17 +14,23 @@ import (
 const AreaProxy Area = "proxy"
 
 // proxyArea holds the upstream clients of the remote repositories (milestone M2):
-// one client per remote, built from its settings and the secrets stored with it.
-type proxyArea struct{ clients *upstream.Clients }
+// one client per remote, built from its settings and the secrets stored with it, and the background check of the credentials
+// that are read from files (R-REPO-033, Q-REPO-497).
+type proxyArea struct {
+	clients *upstream.Clients
+	check   *upstream.SecretCheck
+}
 
 // wireProxy builds the upstream clients and binds the remote settings of the
 // repository service: it seals the inline secrets of a remote section, probes the
 // upstream for the upstream-test operations (R-REPO-024, R-REPO-033) and records
 // the scope-all invalidation of R-REPO-011 in the transaction of an update that
 // changed what the cached answers are evidence of (the invalidation area). The
-// engine that uses the clients is wired by its own area.
-func (a *App) wireProxy(_ context.Context, in infra, repo repositoryArea, inv invalidationArea) (proxyArea, error) {
-	if err := requireInputs(AreaProxy, given("repository service", repo.service), given("invalidation service", inv.svc)); err != nil {
+// engine that uses the clients is wired by its own area. Every role starts the background check of the credentials read from
+// files: the replica that answers a repository's read shows its own state, and readiness never depends on it.
+func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv invalidationArea) (proxyArea, error) {
+	if err := requireInputs(AreaProxy, given("repository service", repo.service), given("repository snapshot", repo.snapshot),
+		given("invalidation service", inv.svc)); err != nil {
 		return proxyArea{}, err
 	}
 	clients, err := upstream.New(upstream.Options{
@@ -44,5 +51,20 @@ func (a *App) wireProxy(_ context.Context, in infra, repo repositoryArea, inv in
 			return err
 		},
 	})
-	return proxyArea{clients: clients}, nil
+	check := clients.SecretCheck(upstream.SecretCheckOptions{Repos: repo.snapshot, Metrics: a.tele.metrics.Registry(), Replica: a.id.Instance})
+	a.tele.metrics.Repos().OnForget(check.Forget)
+	if err := a.startComponent(ctx, check); err != nil {
+		return proxyArea{}, err
+	}
+	return proxyArea{clients: clients, check: check}, nil
+}
+
+// credentialChecks is the background check of the credentials read from files as the repository read takes it, nil without one (a
+// nil *upstream.SecretCheck in the interface would not be nil).
+func (a *App) credentialChecks() v1.CredentialChecks {
+	c := part[proxyArea](a.parts).check
+	if c == nil {
+		return nil
+	}
+	return c
 }

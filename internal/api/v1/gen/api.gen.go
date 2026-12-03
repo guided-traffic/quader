@@ -4813,6 +4813,24 @@ func (e RepositoryConsumerViewClass) Valid() bool {
 	}
 }
 
+// Defines values for RepositoryCredentialCheckState.
+const (
+	RepositoryCredentialCheckStateResolved   RepositoryCredentialCheckState = "resolved"
+	RepositoryCredentialCheckStateUnresolved RepositoryCredentialCheckState = "unresolved"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryCredentialCheckState enum.
+func (e RepositoryCredentialCheckState) Valid() bool {
+	switch e {
+	case RepositoryCredentialCheckStateResolved:
+		return true
+	case RepositoryCredentialCheckStateUnresolved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepositoryReferenceKind.
 const (
 	RepositoryReferenceKindCiMapping               RepositoryReferenceKind = "ci_mapping"
@@ -17987,7 +18005,7 @@ type ReplicaSummary struct {
 // Repository The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 // read and the base of a patch. A member that does not apply to the class or the format is absent.
 // Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-// `lastActivityAt` and `warnings` are read-only: a body obtained by `GET` can be sent back, and
+// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
 // they are ignored.
 type Repository struct {
 	// AdminNotes Only for holders of `repositories:read-config`.
@@ -18012,6 +18030,9 @@ type Repository struct {
 	// Class Fixed at creation.
 	Class     RepositoryClass `json:"class"`
 	CreatedAt *time.Time      `json:"createdAt,omitempty"`
+
+	// CredentialCheck What the background check of the replica that answered found for a remote repository's credential that is read from a file: a `secretRef` of the password or the files of an account the configuration declares (R-REPO-033, R-REPO-077, Q-REPO-497). Each replica reads the files as often as its clients do (every 10 s), so the state follows a file that appears, changes or goes within that time. Present on the read of one repository by a caller who reads its configuration, once the replica has checked the configuration version read; absent for a sealed password, no credential, a disabled repository and the consumer view. The value itself is never part of it.
+	CredentialCheck *RepositoryCredentialCheck `json:"credentialCheck,omitempty"`
 
 	// Deb The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The
 	// document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember`
@@ -18250,6 +18271,24 @@ type RepositoryConsumerView struct {
 
 // RepositoryConsumerViewClass defines model for RepositoryConsumerView.Class.
 type RepositoryConsumerViewClass string
+
+// RepositoryCredentialCheck What the background check of the replica that answered found for a remote repository's credential that is read from a file: a `secretRef` of the password or the files of an account the configuration declares (R-REPO-033, R-REPO-077, Q-REPO-497). Each replica reads the files as often as its clients do (every 10 s), so the state follows a file that appears, changes or goes within that time. Present on the read of one repository by a caller who reads its configuration, once the replica has checked the configuration version read; absent for a sealed password, no credential, a disabled repository and the consumer view. The value itself is never part of it.
+type RepositoryCredentialCheck struct {
+	// Detail Why the credential cannot be used, naming the file; absent while it resolves.
+	Detail *string `json:"detail,omitempty"`
+
+	// Replica The instance name of the replica whose check this is.
+	Replica string `json:"replica"`
+
+	// Since When this replica first found the current state.
+	Since time.Time `json:"since"`
+
+	// State `unresolved`: the repository's fetches on this replica answer 502 `upstream_secret_unavailable` until the file can be used.
+	State RepositoryCredentialCheckState `json:"state"`
+}
+
+// RepositoryCredentialCheckState `unresolved`: the repository's fetches on this replica answer 502 `upstream_secret_unavailable` until the file can be used.
+type RepositoryCredentialCheckState string
 
 // RepositoryDefaults defines model for RepositoryDefaults.
 type RepositoryDefaults struct {

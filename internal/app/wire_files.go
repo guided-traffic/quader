@@ -150,7 +150,10 @@ func (a *App) registerFiles(r *httpserver.Router) {
 // management API.
 func (a *App) repositoryAPI() v1.RepositoryServices {
 	repo := part[repositoryArea](a.parts)
-	return v1.RepositoryServices{Service: repo.service, Authz: a.decider(), Reader: a.Repositories(), PublicContent: a.publicContent}
+	return v1.RepositoryServices{
+		Service: repo.service, Authz: a.decider(), Reader: a.Repositories(), PublicContent: a.publicContent,
+		Credentials: a.credentialChecks(),
+	}
 }
 
 // registerFilesJobs registers the job that deletes a large subtree (R-STOR-018).

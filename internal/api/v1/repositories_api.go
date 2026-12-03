@@ -50,6 +50,9 @@ type RepositoryServices struct {
 	// caller's endpoint admits requests without a credential (R-AUTH-037, R-AUTHZ-003). An anonymous caller is answered 401
 	// while it is false. Nil means no gate here (a unit test without a decision point).
 	PublicContent func(ctx context.Context) bool
+	// Credentials is this replica's background check of the credentials read from files (R-REPO-033, Q-REPO-497): the read of a
+	// repository shows its state as credentialCheck. Nil shows none.
+	Credentials CredentialChecks
 }
 
 // capabilityReadConfig is the capability of reading configuration and
@@ -128,6 +131,9 @@ type repositoryRep struct {
 	UpdatedAt      time.Time             `json:"updatedAt"`
 	LastActivityAt *time.Time            `json:"lastActivityAt"`
 	Warnings       *[]repository.Warning `json:"warnings,omitempty"`
+	// CredentialCheck is the answering replica's state of a credential read from a file (R-REPO-033, Q-REPO-497); only the read
+	// of one repository carries it.
+	CredentialCheck *credentialCheckRep `json:"credentialCheck,omitempty"`
 }
 
 // MarshalJSON renders the document by its own MarshalJSON (a remote reads back without include and exclude patterns,
@@ -141,13 +147,14 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	added, err := json.Marshal(struct {
-		Project        *string               `json:"project"`
-		Lifecycle      string                `json:"lifecycle"`
-		CreatedAt      time.Time             `json:"createdAt"`
-		UpdatedAt      time.Time             `json:"updatedAt"`
-		LastActivityAt *time.Time            `json:"lastActivityAt"`
-		Warnings       *[]repository.Warning `json:"warnings,omitempty"`
-	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.Warnings})
+		Project         *string               `json:"project"`
+		Lifecycle       string                `json:"lifecycle"`
+		CreatedAt       time.Time             `json:"createdAt"`
+		UpdatedAt       time.Time             `json:"updatedAt"`
+		LastActivityAt  *time.Time            `json:"lastActivityAt"`
+		Warnings        *[]repository.Warning `json:"warnings,omitempty"`
+		CredentialCheck *credentialCheckRep   `json:"credentialCheck,omitempty"`
+	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.Warnings, r.CredentialCheck})
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +170,7 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 
 // readOnlyMembers are the members of the representation that the server adds.
 func readOnlyMembers() []string {
-	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "warnings"}
+	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "warnings", "credentialCheck"}
 }
 
 // toRep renders a stored repository. A caller without repositories:read-config
@@ -363,32 +370,47 @@ func repositoryPrecondition(p Precondition) repository.Precondition {
 }
 
 // repositoryETag is the tag of a read of one repository. The representation
-// carries lastActivityAt, which changes without a new revision, and a strong
+// carries lastActivityAt and credentialCheck, which change without a new revision, and a strong
 // validator must change with every observable change of the representation
 // (RFC 9110 section 8.8.1): the tag is the revision, then the activity time as
-// ".<microseconds>" when there is one. A write answers the plain revision tag,
-// and a write accepts both forms; the suffix is not part of the concurrency
-// check, because a download is no conflict with an edit (R-API-012).
-func repositoryETag(st repository.Stored, view string) string {
+// ".<microseconds>" when there is one; with a credential check, the activity time (0 without one) and the check's
+// ".<mark>" (credentialCheckRep.mark). A write answers the plain revision tag,
+// and a write accepts every form; the suffix is not part of the concurrency
+// check, because a download or a replica's check is no conflict with an edit (R-API-012).
+func repositoryETag(st repository.Stored, view string, check *credentialCheckRep) string {
 	tag := ETag(st.Repository.Version, view)
-	if t := st.Repository.LastActivityAt; !t.IsZero() {
-		tag = tag[:len(tag)-1] + "." + strconv.FormatInt(t.UnixMicro(), 10) + `"`
+	t := st.Repository.LastActivityAt
+	if t.IsZero() && check == nil {
+		return tag
 	}
-	return tag
+	var activity int64
+	if !t.IsZero() {
+		activity = t.UnixMicro()
+	}
+	suffix := "." + strconv.FormatInt(activity, 10)
+	if check != nil {
+		suffix += "." + strconv.FormatInt(check.mark(), 10)
+	}
+	return tag[:len(tag)-1] + suffix + `"`
 }
 
-// withoutActivity removes the activity suffix of repositoryETag from an If-Match
+// withoutActivity removes the suffix of repositoryETag (the activity time and the credential check's mark) from an If-Match
 // tag, so that the tag of a read is the revision of the write.
 func withoutActivity(p Precondition) Precondition {
 	if !p.Present || p.Any {
 		return p
 	}
 	inner := p.Tag[1 : len(p.Tag)-1]
-	if i := strings.LastIndexByte(inner, '.'); i > 0 {
-		if _, err := strconv.ParseInt(inner[i+1:], 10, 64); err == nil {
-			p.Tag = `"` + inner[:i] + `"`
+	head, rest, ok := strings.Cut(inner, ".")
+	if !ok || head == "" {
+		return p
+	}
+	for part := range strings.SplitSeq(rest, ".") {
+		if _, err := strconv.ParseInt(part, 10, 64); err != nil {
+			return p
 		}
 	}
+	p.Tag = `"` + head + `"`
 	return p
 }
 
@@ -957,7 +979,11 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 	if !cfg {
 		view = consumerView
 	}
-	tag := repositoryETag(st, view)
+	var check *credentialCheckRep
+	if cfg {
+		check = s.credentialCheck(st)
+	}
+	tag := repositoryETag(st, view, check)
 	if NotModified(w, r, tag) {
 		return
 	}
@@ -966,7 +992,9 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 		writeJSON(w, r, http.StatusOK, consumerRep(httpserver.InfoFrom(ctx).BaseURL, s.listedBastions(st)))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, toRep(s.listedBastions(st), true, false))
+	rep := toRep(s.listedBastions(st), true, false)
+	rep.CredentialCheck = check
+	writeJSON(w, r, http.StatusOK, rep)
 }
 
 // ReplaceRepository implements PUT /api/v1/projects/{projectKey}/repositories/{repoKey} (R-REPO-011).
@@ -1109,7 +1137,7 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 	}
 	setEpoch(w, epoch)
 	w.Header().Set("Location", repositoryURL(r, to))
-	w.Header().Set("ETag", repositoryETag(st, ""))
+	w.Header().Set("ETag", repositoryETag(st, "", nil))
 	writeJSON(w, r, http.StatusOK, toRep(s.listedBastions(st), true, false))
 }
 

@@ -93,7 +93,6 @@ This page lists what a user meets; the open gaps with their causes end each page
 | A sign-in on the ops listener | The chart's NetworkPolicy; optionally `metrics.auth: static` |
 | Container images, Debian and Ansible on an endpoint with `exposure: rules` | An endpoint with `exposure: all` |
 | Separate credentials for endpoint pools: they hold those of every `api` and `packages` pod | — |
-| Noticing a missing upstream secret at start: the first request answers `502 upstream_secret_unavailable` | The repository's upstream test after a rollout |
 | An unguessable address per file, an expiry or a withdrawal per file of an unlisted repository: its path is the secret | A random segment in the path; delete or move the file, which a Bastion may serve for ten more minutes |
 | Unlisting a repository of a package format: its clients read the listings | A generic repository |
 

@@ -1,5 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
+import { TechnicalDetails } from '../../shared/technical-details';
+import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { DocumentBlock } from '../../shared/document-block';
 import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -12,6 +14,7 @@ import {
   RepositoriesApi,
   Repository,
   RepositoryConsumerView,
+  RepositoryCredentialCheck,
   RepositorySummary,
   RepositoryVisibility,
   Versioned,
@@ -103,6 +106,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     DocumentBlock,
     AnsibleTombstones,
     TimePipe,
+    TechnicalDetails,
     DebIndexStatePanel,
     DebSigningKeys,
     DebUpstreamKeys,
@@ -408,6 +412,19 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly saving = signal<SettingsSection | null>(null);
   protected readonly failure = signal<{ readonly section: SettingsSection; readonly error: ApiError } | null>(null);
   protected readonly warnings = signal<readonly string[]>([]);
+  /**
+   * What the background check of the replica that answered found for a remote's credential read from a file (R-REPO-033, Q-REPO-497):
+   * a file that cannot be used is a banner above the settings, and it is read again while the page is seen (R-UI-213), so the banner
+   * comes and goes with the file.
+   */
+  protected readonly credentialCheck = signal<RepositoryCredentialCheck | null>(null);
+  /** The credential is read from a file: a reference, or a well-known repository whose account the configuration may declare. */
+  private readonly fileCredential = computed(() => {
+    const remote = this.stored()?.remote;
+    if (!remote) return false;
+    const password = remote.password as { secretRef?: unknown } | null | undefined;
+    return this.managed() || password?.secretRef != null;
+  });
   /** The field errors of the section whose save the server refused; the other sections show none. */
   protected errorsOf(section: SettingsSection): ReadonlyMap<string, FieldProblem> {
     const f = this.failure();
@@ -455,6 +472,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
   constructor() {
     // Whether the section Malware scan is shown: an Owner holds no settings:read, so the side bar has not asked (Q-UI-874).
     void this.malwareSwitch.load();
+    // The credential check is the replica's, and changes without the viewer's act: read again while the page is seen (R-UI-213).
+    live({
+      reload: async () => {
+        const read = await this.api.get(this.ref());
+        if (!isConsumerView(read.value)) this.credentialCheck.set(read.value.credentialCheck ?? null);
+      },
+      every: () => (this.fileCredential() ? LIVE_SLOW_MS : null),
+    });
     effect(() => {
       const value = valueOf(this.loaded);
       if (value) untracked(() => this.adopt(value));
@@ -566,6 +591,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     }
     this.consumer.set(null);
     this.stored.set(value.value);
+    this.credentialCheck.set(value.value.credentialCheck ?? null);
     const stored = formOf(value.value);
     this.baseline.set(stored);
     this.form.set(this.drafts.take<RepositoryForm>() ?? stored);

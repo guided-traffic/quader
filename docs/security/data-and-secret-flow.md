@@ -214,7 +214,8 @@ A key ring holds the keys with which the database's sealed columns are encrypted
   refuses to start when sealed rows reference a key ID its ring lacks (`RequireKeys`, which names the missing IDs), and when its ring
   cannot open the canary of a key ID it holds (the same ID with other key material); a key ID without a canary gets one. The restore
   runs the same checks against the backup's key IDs ([restore/checks.go](../../internal/backup/restore/checks.go)). A reference file of
-  a remote repository is not part of the check ([H-280](#h-280--a-secret-that-cannot-be-resolved-is-found-at-its-first-use)).
+  a remote repository is not part of it: each replica resolves those in the background after start, without holding readiness
+  ([Q-REPO-497](../spec/repositories-and-proxy.md#q-repo-497--a-credential-read-from-a-file-is-checked-in-the-background-after-start-and-never-holds-readiness)).
 - **Errors.** Errors name the file or the key ID, never key material. `MismatchError` lists missing key IDs only
   ([keyring.go](../../internal/secrets/keyring.go), `MismatchError`).
 - **Logging.** `KeyRing` implements `String` and `LogValue` with the key IDs only ([keyring.go](../../internal/secrets/keyring.go)).
@@ -453,23 +454,6 @@ the ring as a stub with its head and its original size, while standard output ke
 user agent, path and host before they reach a record ([requestlog.go](../../internal/observability/requestlog.go)), so the
 gap becomes live only with a new attribute that carries client data unclipped, or with a value that a scrubber pattern does not
 match. Subject: the log storage of the platform, which keeps what standard output carries.
-
-### H-280 · A secret that cannot be resolved is found at its first use
-
-Stage: the repository's upstream client, built at the first request after a start or after a change of the repository
-([upstream/clients.go](../../internal/proxy/upstream/clients.go), `buildSaved`).
-
-Live, by design: a replica does not read every repository at start-up ([R-REPO-033](../spec/repositories-and-proxy.md)); it logs the
-failure when the client is built and fails that repository's requests with `502 upstream_secret_unavailable`. Subject: a repository whose reference file is missing on one replica, or whose sealed value was
-sealed under a key that replica's ring lacks, until a request or an upstream test reaches it. Other repositories are unaffected and
-readiness does not depend on it.
-
-What makes it real: a rolled-out secret file that misses a replica, or a key ring that is rolled out in the wrong order (the canary
-check at start-up catches a key that the database references, not a reference file). The upstream test of the repository reports it on
-demand. An account the configuration declares (R-REPO-077) is found the same way, on purpose
-([Q-REPO-485](../spec/repositories-and-proxy.md#q-repo-485--a-missing-empty-or-wrong-file-fails-that-registrys-fetches-and-stops-nothing-else)):
-its Secret may be created after the install; the registry's page in the admin area shows the state of its files on the replica that
-answered.
 
 ### H-300 · The advisory provider's answer is trusted as it is
 

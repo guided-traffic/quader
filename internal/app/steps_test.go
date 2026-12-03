@@ -275,7 +275,7 @@ func TestR_ARCH_024_AStepRefusesANilInput(t *testing.T) {
 			"formathost":         {second(a.wireFormatHost(ctx, infra{}, formatsArea{}, repositoryArea{}, exposureArea{}, filesArea{}, proxyEngineArea{}, virtualEngineArea{}, vulnArea{}, malwareArea{}, signaturesArea{}, downloadLinksArea{})), "formathost: no item store, no decision point, no repository reader, no exposure ceiling"},
 			"proxy-engine":       {second(a.wireProxyEngine(ctx, infra{}, proxyArea{}, invalidationArea{}, filesArea{}, vulnArea{}, downloadLimitsArea{}, upstreamDownloadsArea{})), "proxy-engine: no upstream clients, no invalidation set, no item store"},
 			"virtual":            {second(a.wireVirtual(ctx, infra{}, repositoryArea{})), "virtual: no repository snapshot"},
-			"proxy":              {second(a.wireProxy(ctx, infra{}, repositoryArea{}, invalidationArea{})), "proxy: no repository service, no invalidation service"},
+			"proxy":              {second(a.wireProxy(ctx, infra{}, repositoryArea{}, invalidationArea{})), "proxy: no repository service, no repository snapshot, no invalidation service"},
 			"upstream_downloads": {second(a.wireUpstreamDownloads(ctx, infra{})), "upstream_downloads: no database"},
 		} {
 			if tc.err == nil || !strings.HasPrefix(tc.err.Error(), tc.want) {

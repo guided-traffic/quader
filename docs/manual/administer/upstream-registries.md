@@ -83,7 +83,7 @@ secrets:
 For Docker Hub use a personal access token with **Public Repo Read-only**; ghcr.io a classic token with `read:packages`; GitLab
 `read_registry`; Quay a robot account. The upgrade applies it and removes an account stored on the page. The page shows the source
 **Helm configuration** read-only. A missing Secret starts every pod, and that registry answers `502 upstream_secret_unavailable` until it
-exists. To rotate, update the Secret and wait three minutes before you revoke the old token; the first replica that reads the new value
+exists; each replica logs it once and sets `quader_remote_secret_unresolved{repo} = 1`. To rotate, update the Secret and wait three minutes before you revoke the old token; the first replica that reads the new value
 records `repository.upstream_account.credential_changed` in the audit trail, without the value. Without Helm:
 [`repositories.upstream_accounts`](../reference/configuration.md#repositories).
 

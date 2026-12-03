@@ -69,6 +69,22 @@
           <span i18n="@@repo.detail.deleting">This repository is being deleted. It cannot be changed.</span>
         </p>
       }
+      @if (credentialCheck(); as check) {
+        @if (check.state === 'unresolved') {
+          <!-- A credential read from a file that this replica cannot use (R-REPO-033, Q-REPO-497): the screen's sentence, the server's
+               reason under Technical details. -->
+          <div class="banner-warning" role="status" data-testid="credential-unresolved">
+            <span class="material-icons inline warn" aria-hidden="true">warning</span>
+            <div>
+              <p i18n="@@repo.detail.credential-unresolved">
+                The replica {{ check.replica }} cannot read the upstream credential since {{ check.since | time }}. Its fetches from the
+                upstream fail until the file can be used.
+              </p>
+              <quader-technical-details [text]="check.detail ?? null" code="upstream_secret_unavailable" />
+            </div>
+          </div>
+        }
+      }
       @for (w of warnings(); track w) {
         <p class="banner-warning" role="status">
           <span class="material-icons inline warn" aria-hidden="true">warning</span>

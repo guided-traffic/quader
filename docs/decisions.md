@@ -13031,10 +13031,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-252 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+253 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 252 questions</summary>
+<summary>Q-REPO: 253 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13288,6 +13288,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-493](spec/repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it) | A mounted secret goes only to the domain whose folder holds it | Decided by the owner on 2026-11-29 | (a) A folder per domain: a reference names `<domain>/<file>`, the value goes only to a host equal to the domain or below it on a label boundary, checked at the save (422) and at every hop, redirects included (502); `QUADER_CAC_*` references go | — |
 | [Q-REPO-495](spec/repositories-and-proxy.md#q-repo-495--a-rotation-of-a-declared-accounts-secret-is-one-audit-event-written-by-the-first-replica-that-reads-it) | A rotation of a declared account's Secret is one audit event, written by the first replica that reads it | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Every replica inserts (repository, file, keyed fingerprint) of each value it reads; the insert that adds the row records the event in its transaction | — |
 | [Q-REPO-496](spec/repositories-and-proxy.md#q-repo-496--a-repositorys-share-of-a-replicas-fetch-slots-is-capped-at-a-quarter-of-them) | A repository's share of a replica's fetch slots is capped at a quarter of them | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Cap the share at `max(1, floor(proxy.max_concurrent_fetches ÷ 4))` whatever the budget says; Owners keep the setting | — |
+| [Q-REPO-497](spec/repositories-and-proxy.md#q-repo-497--a-credential-read-from-a-file-is-checked-in-the-background-after-start-and-never-holds-readiness) | A credential read from a file is checked in the background after start and never holds readiness | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Each replica resolves them in the background after start; a failure logs once, sets a gauge per repository and is the repository's state; readiness untouched | — |
 | [Q-REPO-498](spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own) | The circuit counts distinct paths, and pass-through queries have a circuit and a slot share of their own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Count distinct paths in the row; queries get an in-memory circuit per replica and a quarter of the repository's slot share | — |
 | [Q-REPO-499](spec/repositories-and-proxy.md#q-repo-499--a-connect-timeout-gets-no-retry-and-a-code-of-its-own) | A connect timeout gets no retry and a code of its own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A code `connect_timeout` for a dial that timed out, and no retry for it; the default stays 10 s | — |
 

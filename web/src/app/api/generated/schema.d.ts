@@ -13575,11 +13575,28 @@ export interface components {
             pointer?: string;
             detail: string;
         };
+        /** @description What the background check of the replica that answered found for a remote repository's credential that is read from a file: a `secretRef` of the password or the files of an account the configuration declares (R-REPO-033, R-REPO-077, Q-REPO-497). Each replica reads the files as often as its clients do (every 10 s), so the state follows a file that appears, changes or goes within that time. Present on the read of one repository by a caller who reads its configuration, once the replica has checked the configuration version read; absent for a sealed password, no credential, a disabled repository and the consumer view. The value itself is never part of it. */
+        RepositoryCredentialCheck: {
+            /**
+             * @description `unresolved`: the repository's fetches on this replica answer 502 `upstream_secret_unavailable` until the file can be used.
+             * @enum {string}
+             */
+            state: "resolved" | "unresolved";
+            /** @description Why the credential cannot be used, naming the file; absent while it resolves. */
+            detail?: string;
+            /**
+             * Format: date-time
+             * @description When this replica first found the current state.
+             */
+            since: string;
+            /** @description The instance name of the replica whose check this is. */
+            replica: string;
+        };
         /**
          * @description The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
          *     read and the base of a patch. A member that does not apply to the class or the format is absent.
          *     Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-         *     `lastActivityAt` and `warnings` are read-only: a body obtained by `GET` can be sent back, and
+         *     `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
          *     they are ignored.
          */
         Repository: {
@@ -13648,6 +13665,7 @@ export interface components {
             readonly lastActivityAt?: string | null;
             /** @description Findings of the write that did not block it; present on create, replace and update. */
             readonly warnings?: components["schemas"]["RepositoryWarning"][];
+            credentialCheck?: components["schemas"]["RepositoryCredentialCheck"];
         };
         /**
          * @description The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document

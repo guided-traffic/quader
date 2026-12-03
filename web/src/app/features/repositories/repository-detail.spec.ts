@@ -293,6 +293,38 @@ describe('Repository edit form', () => {
     expect(text(r.root)).toContain('If-Match: "1"');
   });
 
+  it('R-REPO-033 a credential file the replica cannot read is a banner with the replica, the time and the server\'s reason; a resolved one shows none', async () => {
+    const withRef = (state: 'resolved' | 'unresolved') => (fake: FakeRepositoriesApi) => {
+      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT];
+      fake.repositories.push({
+        key: 'partner-remote',
+        project: 'web',
+        class: 'remote',
+        format: 'npm',
+        description: 'Partner registry',
+        remote: { url: 'https://registry.partner.example/', authMode: 'bearer', password: { secretRef: { file: 'partner.example/token' } } } as never,
+        credentialCheck: {
+          state,
+          since: '2026-12-03T09:00:00Z',
+          replica: 'quader-api-7d9f-x2',
+          ...(state === 'unresolved' ? { detail: 'the file partner.example/token cannot be read: no such file or directory' } : {}),
+        },
+      });
+    };
+    const failing = await open(withRef('unresolved'), 'partner-remote');
+    const banner = failing.root.querySelector<HTMLElement>('[data-testid="credential-unresolved"]');
+    expect(banner).not.toBeNull();
+    expect(text(banner!)).toContain('The replica quader-api-7d9f-x2 cannot read the upstream credential since');
+    banner!.querySelector<HTMLButtonElement>('quader-technical-details button.inline-toggle')!.click();
+    await settle(failing.fixture);
+    expect(text(banner!)).toContain('partner.example/token cannot be read');
+    expect(text(banner!)).toContain('upstream_secret_unavailable');
+    await expectAccessible(failing.root);
+
+    const fine = await open(withRef('resolved'), 'partner-remote');
+    expect(fine.root.querySelector('[data-testid="credential-unresolved"]')).toBeNull();
+  });
+
   describe('Debian', () => {
     const withDeb = (cls: 'local' | 'remote' | 'virtual', deb?: Record<string, unknown>) => (fake: FakeRepositoriesApi) => {
       fake.formatsResult = [GENERIC_FORMAT, DEB_FORMAT];

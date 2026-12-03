@@ -97,6 +97,22 @@ the request may name a reference is the repository service's to decide before th
 (`Caller.Restricted`, an Owner of the project without `repositories:write-config`) never reaches `Ephemeral` with one (`UpstreamTestUnsaved`
 through `restrictedRemote`, Q-REPO-127), so the client has no rule of its own about the caller.
 
+**The background check** ([secret_check.go](../../internal/proxy/upstream/secret_check.go), R-REPO-033, Q-REPO-497) finds a file
+before a request does. `wireProxy` starts `SecretCheck` on every role; `Start` returns at once and no readiness check reads it.
+
+```mermaid
+flowchart LR
+  T["every RefreshInterval (10 s)"] --> L["snapshot: enabled remotes"]
+  L --> R{"secretRef or declared account?"}
+  R -- no --> X["no state, series deleted"]
+  R -- yes --> F["read the files (resolver, AccountFileValue)"]
+  F -- fails --> U["state unresolved, gauge 1, one Warn per new reason"]
+  F -- reads --> OK["state resolved, gauge 0, Info after a failure"]
+```
+
+`State(repoID)` answers the API's `credentialCheck` (`repositories_credential.go`), shown only for the configuration version the pass
+read; the read's `ETag` carries its mark (`repositoryETag`). A sealed value is not checked: the key ring's canary at start covers it.
+
 ### The cache
 
 `proxy_upstream_clients` is a registered cache (R-ARCH-018, R-ARCH-032, R-REPO-049) in the area `repo_config`, keyed by `(repository id,
@@ -152,6 +168,7 @@ is called from the `M2 proxy` marker of the bootstrap, after the repository comp
 | Tier | Where | Proves |
 |---|---|---|
 | unit | [upstream_test.go](../../internal/proxy/upstream/upstream_test.go) | Basic and Bearer arrive at a TLS test upstream, references (file, variable, rotation, vanishing, escape attempts), sealed values (copied, moved, damaged, unknown key), the hop policy on a redirect, `Allowed`, the cache and its eviction, the source network with an injected lister, the upstream test (reachable, 401, DNS error, `egress_denied`, untrusted certificate, refused, timeout, offline), `Classify`; [probe_handshake_test.go](../../internal/proxy/upstream/probe_handshake_test.go) the login at a token service reached under a second name (`factoryWith` dials `example.com:<port>` to it) |
+| unit | [secret_check_test.go](../../internal/proxy/upstream/secret_check_test.go) | the background check: a missing reference file and a declared account's file set the gauge and log once over several passes, the state carries version, reason, time and replica, a file that appears clears it, a sealed or disabled repository is not checked, a repository that leaves the snapshot loses its series, `Start` returns before a pass ends |
 | integration | [test/integration/repository/remote_test.go](../../test/integration/repository/remote_test.go) | the same against PostgreSQL: nothing of a secret in any table or audit event, a copied sealed value, a rotation and `ResealSecrets`, the upstream test leaving the circuit alone |
 | integration | [test/integration/api/upstream_test.go](../../test/integration/api/upstream_test.go) | both operations over HTTP with the contract validator |
 
