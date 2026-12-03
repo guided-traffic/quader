@@ -224,8 +224,8 @@ Consequences:
   removes, the provenance bundle included (Q-NPM-83).
 - Every stored tarball is an item at its canonical path (storage.md); raw access through
   `/files/<projectKey>/<repoKey>/<path>` (INV-6) uses the same path, and is refused wherever the npm tarball
-  route refuses the tarball: a tombstoned version (R-NPM-015, R-NPM-047) or a version removed
-  upstream (R-NPM-026) answers 404 on `/files` and on the cache view as well. Package documents are
+  route refuses the tarball: a tombstoned version (R-NPM-015, R-NPM-047), or a version removed
+  upstream in a remote with `serveRemovedVersions: false` (R-NPM-026), answers 404 on `/files` and on the cache view as well. Package documents are
   generated and have no item.
 - The package document's canonical path `<name>` is the package-document path the npm catalog
   entry registers (R-REPO-003, written `n` there; R-NPM-023): upstream gone-marking (R-REPO-029)

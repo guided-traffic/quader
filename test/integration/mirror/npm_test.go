@@ -3,6 +3,7 @@
 package mirror
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -167,9 +168,24 @@ func TestR_REPO_051_NpmPublicRegistryFeed(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-051 a read of the deleted package through the remote answers 404", func(t *testing.T) {
-		if a := r.get(web, "@acme%2fb"); a.Status != http.StatusNotFound {
-			t.Errorf("GET @acme/b: %d %s, want 404", a.Status, a.Body)
+	// Q-REPO-494: a remote keeps serving what the upstream deleted (npm.serveRemovedVersions, default true).
+	t.Run("R-REPO-051 the package the upstream deleted stays served from what the mirror stored", func(t *testing.T) {
+		a := r.get(web, "@acme%2fb")
+		if a.Status != http.StatusOK {
+			t.Fatalf("GET @acme/b: %d %s, want 200", a.Status, a.Body)
+		}
+		var doc struct {
+			Versions map[string]json.RawMessage `json:"versions"`
+		}
+		if err := json.Unmarshal(a.Body, &doc); err != nil || doc.Versions["1.0.0"] == nil {
+			t.Errorf("the document of @acme/b does not list 1.0.0 (%v): %s", err, a.Body)
+		}
+		before := r.stub.Counts().Tarballs("@acme/b")
+		if a := r.get(web, tarballPath("@acme/b", "1.0.0")); a.Status != http.StatusOK {
+			t.Errorf("GET the tarball of @acme/b 1.0.0: %d %s, want 200", a.Status, a.Body)
+		}
+		if n := r.stub.Counts().Tarballs("@acme/b") - before; n != 0 {
+			t.Errorf("the cached tarball asked the upstream %d times", n)
 		}
 	})
 }
