@@ -90,6 +90,9 @@ type Server struct {
 	// makes no progress (lingerStall); a test replaces both.
 	queue func(*net.TCPConn) (sendQueue, bool)
 	stall time.Duration
+	// idle holds the idle connections, oldest first; capWake tells the connection cap that one turned idle (conncap.go).
+	idle    idleConns
+	capWake func()
 }
 
 // h2FlushWindow is how long a committing HTTP/2 request counts as flushing after
@@ -118,13 +121,26 @@ type (
 	ctxKeyConn   struct{}
 )
 
-// connState drops a connection from the flushing set once its response is out.
+// connState drops a connection from the flushing set once its response is out, and keeps the idle connections in the order
+// they turned idle on a listener with a connection cap, which closes the oldest of them (Q-ARCH-1081).
 func (s *Server) connState(c net.Conn, st http.ConnState) {
+	capped := s.capWake != nil
+	s.mu.Lock()
 	switch st {
-	case http.StateIdle, http.StateClosed, http.StateHijacked:
-		s.mu.Lock()
+	case http.StateIdle:
 		delete(s.flushing, c)
-		s.mu.Unlock()
+		if capped {
+			s.idle.add(c)
+		}
+	case http.StateClosed, http.StateHijacked:
+		delete(s.flushing, c)
+		s.idle.remove(c)
+	case http.StateActive:
+		s.idle.remove(c)
+	}
+	s.mu.Unlock()
+	if st == http.StateIdle && capped {
+		s.capWake()
 	}
 }
 
@@ -185,7 +201,8 @@ func (s *Server) Bind() error {
 	}
 	s.ln = &lingerListener{Listener: ln, s: s}
 	if n := s.cfg.MaxConnections; n > 0 {
-		s.ln = newCapListener(s.ln, n, s.cfg.Name, s.cfg.Log)
+		cl := newCapListener(s.ln, n, s.cfg.Name, s.cfg.Log, s.closeOldestIdle)
+		s.capWake, s.ln = cl.wake, cl
 	}
 	return nil
 }

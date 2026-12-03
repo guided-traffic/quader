@@ -924,11 +924,13 @@ Listeners (INV-6; Q-ARCH-11 keeps the layout and the ports as they are):
 - An address without a host binds every interface on IPv4 and IPv6 (HA-020).
 - **A connection cap.** A client listener holds at most four connections open per request its in-flight limit admits: 16,384 for
   the default endpoint with `server.max_in_flight` 4,096, four times its own for a further endpoint, 256 for the scan listener. A
-  kept-alive connection holds its place between its requests. At the cap the listener accepts nothing until one closes; nothing is
-  refused. The next connection completes its handshake in the kernel's accept queue and waits there unanswered, and once that queue
-  is full the kernel drops its SYN and the client retries: a client sees a slow connect or a slow first byte, never an error. The
-  listener logs when it reaches the cap and when it accepts at once again. The ops listener and a scanner's listener have no cap
-  ([Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap)).
+  kept-alive connection holds its place between its requests. At the cap a new connection takes the place of the connection that
+  has been idle longest, which is closed; a connection with a request in flight is never closed for it. Without an idle one the new
+  connection waits unanswered until one closes or turns idle, and the ones after it wait in the kernel's accept queue (once that is
+  full the kernel drops their SYN and the client retries); nothing is refused, so a client sees a slow connect or a slow first byte,
+  never an error. The listener logs when it waits at the cap and when it has room again. The ops listener and a scanner's listener
+  have no cap
+  ([Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)).
 - HTTP/1.1 is always on. Both listeners serve TLS when `server.tls` is set, and HTTP/2 is served over
   TLS (R-ARCH-035). A reverse proxy or Ingress in front may end the client's TLS and connect to Quader
   over TLS again, which the chart wires (R-HA-063). TLS at the edge alone is no longer the design: plain
@@ -13875,7 +13877,7 @@ So 25 times the body covers a dense manifest, and 32 MiB covers the largest body
 what the parse returns holds about 2 MiB at the limit. With the defaults a container of 1 GiB (0.8 × 870 MiB with empty caches)
 parses about 21 manifests at that limit at once and admits the rest of its slots for everything else.
 
-### Q-ARCH-1081 · A client listener holds at most four connections per request of its in-flight limit and waits at the cap
+### Q-ARCH-1081 · A client listener holds at most four connections per request of its in-flight limit, and the oldest idle one makes room
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #54, H-324 closed, H-322 kept): a
 question whose answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
@@ -13887,24 +13889,32 @@ agents that reach an installation through one proxy or NAT address.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) At most `4 × max_in_flight` open connections per client listener; at the cap `Accept` waits (chosen) | 16,384 with the defaults; kept-alive connections count | A bound on connections from the one number that already sizes the replica; nothing is refused, a client waits | One client that holds every place delays every other new connection until its own close |
+| (a) At most `4 × max_in_flight` open connections per client listener; at the cap the oldest idle connection is closed for the new one, and without an idle one the new one waits (chosen) | 16,384 with the defaults; kept-alive connections count | A bound on connections from the one number that already sizes the replica; nothing is refused; a new client does not wait for an idle neighbour | A kept-alive client may have to reconnect; one client that holds every place with requests or silent connections delays every other new connection until its own end |
+| (a′) As (a), but always waiting at the cap | The first build of 2026-12-03 | Never closes a connection | A new client waits up to `server.idle_timeout` (120 s) for connections that do nothing |
 | (b) The same cap, refusing beyond it | The connection is closed at once | The waiting client learns at once | A build fails on a burst it would have survived by waiting (D11) |
 | (c) A setting `server.max_connections` | The operator sizes it | Tunable | A knob nobody asked for; `max_in_flight` already sizes the listener |
 | (d) A share per client address, of the slots or of the connections | H-322's fix | One address cannot take every place | Every build agent behind one corporate proxy shares one share |
 | (e) As it was | No cap | Nothing to build | Memory and file descriptors without a bound before the guard |
 
-**Choice:** (a), no new setting; (d) is not built and H-322 stays open with that reason. Four connections per request: a client
-keeps connections alive between its requests (npm about 15, docker 3), so most open connections carry none at a given
-moment. The cap is per client listener and from its own in-flight limit: the default endpoint `server.max_in_flight`, a further
+**Choice:** (a), no new setting; (a) replaced (a′) the same day under the same rule: availability for every principal, and an
+internal process must not wait for an idle neighbour, while an idle kept-alive connection reconnects for the price of a handshake.
+(d) is not built and H-322 stays open with that reason. Four connections per request: a client keeps connections alive between its
+requests (npm about 15, docker 3), so most open connections carry none at a given moment. The cap is per client listener and from its own in-flight limit: the default endpoint `server.max_in_flight`, a further
 endpoint its own, the scan listener 64 (256 connections), a Bastion `server.max_in_flight` (4,096). The ops listener and a scanner's
 listener, whose callers are the kubelet, the metrics scraper and the installation's own replicas, have none.
 
-At the cap the listener takes no connection from the kernel until one closes. A new connection's TCP handshake still completes in
-the kernel's accept queue (`net.core.somaxconn`, 4,096 in the cluster's pods), where its TLS ClientHello or request waits
-unanswered; once that queue is full the kernel drops its SYN and the client retries it after 1 s, 2 s, 4 s and so on. So a client sees a
-slow connect or a slow first byte, never an error from Quader, and its own timeouts decide how long it waits. The listener logs
-`client listener at its connection cap` when an accept finds the cap reached and `client listener below its connection cap again`
-when one finds room at once, one pair per period
+At the cap the listener accepts the new connection and then closes the connection that has been idle longest, in the order the
+connections turned idle (`http.Server.ConnState`): an HTTP/1.1 connection between requests, an HTTP/2 connection without a stream.
+A connection that has sent nothing yet is not idle and stays until `server.read_header_timeout` ends it. A request that arrives on
+the closed connection in the same moment fails as at the idle timeout, and its client retries it. Eviction happens only for a
+connection that has arrived, never ahead of one.
+
+Without an idle connection the new one waits unanswered until a connection closes or turns idle, and the listener accepts nothing
+else meanwhile: the next connections complete their TCP handshake in the kernel's accept queue (`net.core.somaxconn`, 4,096 in the
+cluster's pods), and once that queue is full the kernel drops their SYN and the client retries it after 1 s, 2 s, 4 s and so on. So
+a client sees a slow connect or a slow first byte, never an error from Quader, and its own timeouts decide how long it waits. The
+listener logs `client listener at its connection cap without an idle connection` when a connection starts to wait and `client
+listener below its connection cap again` when one finds room at once, one pair per period
 ([conncap.go](../../internal/httpserver/conncap.go), `TestR_ARCH_005_TheClientListenerCapsItsConnections`).
 
 **Measured once** (2026-12-03, `golang:1.27.4` on Linux arm64 in Docker, 2,000 connections from a second process, the live heap
@@ -13924,7 +13934,7 @@ is high, but the memory slots do not charge it. The cap derives from `max_in_fli
 container the worst row is about a third of the heap gate's mark (1,393 MiB). On 1 GiB with the default caches full (648 MiB), the
 TLS rows at the cap pass the Go limit (870 MiB) and can pass the container's; a client keeps them there only by opening about 1,600
 TLS connections a second per replica, since each that sends nothing is closed after 10 s. A cap from the memory would close that
-case; this decision does not build one.
+case; this decision does not build one ([H-2543](../security/api-edge.md#h-2543--the-connection-cap-derives-from-max_in_flight-not-from-memory)).
 
 ## What this does not cover
 
@@ -14070,9 +14080,10 @@ anonymously or a token with `read`, and enough connections from one place. Rate 
 count requests, not their duration. Mitigation today: a limit on concurrent connections per client
 address at the edge, and more replicas.
 
-Kept open by decision ([Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-waits-at-the-cap)):
-no share of the slots per client address, nor of the connection cap's places, where one address that holds them all makes every
-other new connection wait until its own close (`server.read_header_timeout` 10 s for a connection that sends nothing). An
+Kept open by decision ([Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)):
+no share of the slots per client address, nor of the connection cap's places, where one address that holds them all with requests
+or with connections that send nothing makes every other new connection wait until its own end (`server.read_header_timeout` 10 s
+for a connection that sends nothing; idle ones give their place). An
 enterprise's build agents often reach Quader through one proxy or NAT address, and a share would make their builds fail (the
 owner's rule D11 of 2026-12-02: internal processes must not fail). The main installation is internal; an internet-facing slow
 client is the Bastion's case, bounded at its edge ([bastion.md](bastion.md) R-BAS-038).
