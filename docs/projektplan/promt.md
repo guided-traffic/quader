@@ -1586,6 +1586,9 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   when an address is not the format's API root, the verdict staying green as shown (#119); sorting by grade orders the whole list in a
   repository's, a project's, a namespace's and the search's package lists (#106, #106b); the search's packages show "Wo" as
   `project/repository` and stay a table beside the pinned side bar (#131).
+- **Finding, 2026-12-04: two plan tests left behind by #106** (`TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit`,
+  `TestR_API_029_ThePackageListInTheOrderOfTheNameReadsItsPageAlone`: "no value for the argument after_grade"); found by #112's builder,
+  fixed with #112 before an integration shard on main showed it.
 - **The owner on the upstream registries table, 2026-12-03: "Willst du mich verarschen? Die Toogels unterschiedlich eingerückt, je
   nachdem wie breit das Wort "An" oder "Aus" ist?"** — in the right-aligned column "An" each switch stood left of its word, so it moved
   with the word's width. Every switch in a column now stands on one line whatever its word, in every table that has one; a render check
