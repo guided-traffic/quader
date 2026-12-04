@@ -136,7 +136,8 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 	// Step 9a (R-LIM-022): the fetch is an upstream request of the request that leads it, checked against its budget key and
 	// the remote's ceiling before anything is sent. A refusal is the leader's own: a request that waited for the flight
 	// fetches for itself under its own budget. A background request passes no 9a; its exchanges are the system's (Q-LIM-19),
-	// or those of the probe whose background download it belongs to, decided when the probe was answered (R-LIM-037).
+	// a probe's background download included, or those of the person who started the download, decided when the API was called
+	// (R-LIM-037).
 	f.charge = limits.FromContext(ctx)
 	switch {
 	case rq.background() && rq.Charge != nil:

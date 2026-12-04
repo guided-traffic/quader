@@ -122,8 +122,8 @@ func (e *Engine) Flush(ctx context.Context) {
 				Cached: cached, Uncached: uncached, Upstream: upstream, Background: bg, Limits: res.Figures,
 			}
 			if subj.Kind != KindSystem {
-				// The upstream request step 9a counted is the request's first, also the one a background download's decision
-				// counted for the probe (R-LIM-037); the store counts every exchange.
+				// The upstream request step 9a counted is the request's first, also the one the decision on a person's download
+				// counted (R-LIM-037); the store counts every exchange.
 				d.Upstream += upstreamOf(c)
 			}
 			for _, ev := range events {

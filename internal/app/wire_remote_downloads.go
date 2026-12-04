@@ -288,15 +288,10 @@ func (p probeDownloads) AddProbe(ctx context.Context, d formathost.ProbeDownload
 	if err != nil {
 		return false, false, err
 	}
-	ticket, err := json.Marshal(d.Ticket)
-	if err != nil {
-		return false, false, err
-	}
-	if !d.Ticket.Charged() {
-		ticket = nil
-	}
+	// No ticket: a probe's download is the system's work, its exchanges and bytes charged to the system as the worker reads them
+	// (usage-and-limits.md R-LIM-037).
 	_, err = svc.Add(ctx, nil, queue.NewRow{
-		RepoID: d.RepoID, Name: d.RowName(), Version: d.Version, Origin: remotecuration.OriginProbe, Ticket: ticket,
+		RepoID: d.RepoID, Name: d.RowName(), Version: d.Version, Origin: remotecuration.OriginProbe,
 		Probe: &queue.Probe{Files: d.Files, Document: d.Document, Digest: d.Digest},
 	})
 	var qe *queue.QueuedError

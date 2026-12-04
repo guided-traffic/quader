@@ -53,8 +53,9 @@ the background:
 | Ansible Galaxy | A collection's version document, a `HEAD` of a collection's or a role's archive | The archive |
 | Debian | A `HEAD` of a package file | The package file |
 
-A request for a whole package (`npm install`, `dotnet restore`, `apt-get`) starts nothing. The download is charged to the client that
-asked and runs in the queue with the origin **Probe**. Untick **Start the download when a version is asked for** for an upstream that
+A request for a whole package (`npm install`, `dotnet restore`, `apt-get`) starts nothing. The download starts only while the client
+that asked is within its download limits and runs in the queue with the origin **Probe**. Quader bears it: it is not charged to the
+client, also not for the platforms of an image the client did not pull. Untick **Start the download when a version is asked for** for an upstream that
 counts every request: Docker Hub counts each manifest download as a pull. Through a virtual repository, the remote member that serves the
 version downloads it, under its own settings.
 

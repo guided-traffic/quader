@@ -28,8 +28,9 @@ import (
 // holds the repository's rows until the upstream's time (R-REPO-054, R-CUR-011, Q-CUR-170); every file goes through the format's gate,
 // the vulnerability
 // scanning's rule for a miss (R-CUR-014: a download ahead does not ask the delivery rules) and the populate record of
-// system:background-download. A person's download is charged to the person's budget key with the ticket the API took, a probe's to the
-// probe's (usage-and-limits.md R-LIM-037); a bulk's, a request's and an allow's to nobody: system work (Q-LIM-19).
+// system:background-download. A person's download of one version and the examination a person's request starts are charged to that
+// person's budget key with the ticket the API took (usage-and-limits.md R-LIM-037, R-CUR-015); a probe's, a bulk's and an allow's to
+// nobody: system work (Q-LIM-19, Q-LIM-315).
 
 // DownloadOptions are what a run needs besides the row: the limits engine that charges it and the byte bound of one download.
 type DownloadOptions struct {

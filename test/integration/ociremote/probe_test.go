@@ -14,12 +14,13 @@ import (
 
 // A probe starts the download (repositories-and-proxy.md R-REPO-065, W-25): a client that asks a remote repository for the manifest of a
 // tag, or a HEAD of it, and fetches nothing else, makes the repository download the image of the platforms of oci.platforms in the
-// background, as a row of its download queue that a worker runs (remote-curation.md R-CUR-013), charged to the client (usage-and-limits.md
-// R-LIM-037).
+// background, as a row of its download queue that a worker runs (remote-curation.md R-CUR-013), as the system's work once step 9a of the
+// client admits it (usage-and-limits.md R-LIM-037).
 
-// The repositories of these tests, besides newEnv's: the stub's registry, the platforms linux/amd64 only.
+// The repositories of these tests, besides newEnv's: the stub's registry, the platforms linux/amd64 only, but rProbe2.
 const (
 	rProbe    = "oci-probe"     // the switch on (the default)
+	rProbe2   = "oci-probe-2"   // the platforms linux/amd64 and linux/arm64, the default of oci.platforms
 	rProbeOff = "oci-probe-off" // downloadOnProbe false
 	rProbeX   = "oci-probe-x"   // the delivery rule "package library/nginx block"
 	// Virtual repositories over each of them (Q-REPO-367).
@@ -36,6 +37,7 @@ func probeEnv(t *testing.T) (*renv, *testenv.Replica) {
 	}})
 	for key, extra := range map[string]map[string]any{
 		rProbe:    {},
+		rProbe2:   {},
 		rProbeOff: {"downloadOnProbe": false},
 		rProbeX:   {},
 	} {
@@ -47,14 +49,14 @@ func probeEnv(t *testing.T) (*renv, *testenv.Replica) {
 			SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, key, member)
 	}
 	reader := testenv.Person{ID: e.st.Text(`SELECT id::text FROM principal WHERE kind = 'user' AND name = 'reader'`), Name: "reader", Kind: "user"}
-	e.st.Policy("probe-readers", []string{"read"}, []string{rProbe, rProbeOff, rProbeX, rProbeV, rProbeVOff, rProbeVX}, reader)
+	e.st.Policy("probe-readers", []string{"read"}, []string{rProbe, rProbe2, rProbeOff, rProbeX, rProbeV, rProbeVOff, rProbeVX}, reader)
 	rep := e.st.Start(t, testenv.ReplicaOptions{
 		Name: "all-1", Role: "all", DialOverride: e.dial, Env: []string{"QUADER_STORAGE_STATS_FLUSH_INTERVAL=1s"},
 	})
 	return e, rep
 }
 
-// probeRepo creates a remote of the stub's registry whose oci.platforms is linux/amd64, in the canonical form e.repo writes (the row
+// probeRepo creates a remote of the stub's registry whose oci.platforms is linux/amd64 (rProbe2: and linux/arm64), in the canonical form e.repo writes (the row
 // is written as stored), with members of the remote section replaced.
 func (e *renv) probeRepo(key string, remoteExtra map[string]any) {
 	e.t.Helper()
@@ -77,7 +79,11 @@ func (e *renv) probeRepo(key string, remoteExtra map[string]any) {
 	for k, v := range remoteExtra {
 		remote[k] = v
 	}
-	body := map[string]any{"remote": remote, "oci": map[string]any{"platforms": []string{"linux/amd64"}}}
+	platforms := []string{"linux/amd64"}
+	if key == rProbe2 {
+		platforms = append(platforms, "linux/arm64")
+	}
+	body := map[string]any{"remote": remote, "oci": map[string]any{"platforms": platforms}}
 	doc, err := json.Marshal(body)
 	if err != nil {
 		e.t.Fatal(err)
@@ -173,19 +179,15 @@ func TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackgr
 		}
 	})
 
-	t.Run("R-LIM-037 the probe's caller is charged one background download, its upstream requests and the uncached bytes", func(t *testing.T) {
-		reader := e.st.Text(`SELECT id::text FROM principal WHERE kind = 'user' AND name = 'reader'`)
-		sum := func(column string) int64 {
-			return e.st.Number(`SELECT COALESCE(sum(`+column+`), 0) FROM usage_bucket WHERE granularity = '5m' AND subject_kind = 'user' AND subject_ref = $1`, reader)
-		}
-		// The decision's row arrives with the probe; the download's exchanges and bytes with the flushes after the worker read them.
-		// The probe's own fetch of the tag, the decision's upstream request (the download's first exchange) and one exchange for every
-		// further file: at least as many as the files.
-		testenv.WaitFor(t, "the usage of the background download", 30*time.Second, func() bool {
-			return sum("background_fetches") == 1 && sum("upstream_requests") >= int64(len(want)) && sum("uncached_bytes") > 0
+	t.Run("R-LIM-037 the background download is the system's: one background download, its upstream requests and the uncached bytes", func(t *testing.T) {
+		reader, system := e.usageOf(rProbe, "user", e.readerID()), e.usageOf(rProbe, "system", "system")
+		// The decision's row arrives with the probe; the download's exchanges and bytes with the flushes after the worker read them:
+		// one exchange for every file but the tag's manifest, which the probe fetched.
+		testenv.WaitFor(t, "the system's usage of the background download", 30*time.Second, func() bool {
+			return system("background_fetches") == 1 && system("upstream_requests") >= int64(len(want)-1) && system("uncached_bytes") > 0
 		})
-		if n := sum("background_fetches"); n != 1 {
-			t.Errorf("%d background downloads charged to the reader, want 1", n)
+		if bg, up := reader("background_fetches"), reader("upstream_requests"); bg != 0 || up >= int64(len(want)-1) {
+			t.Errorf("the reader was charged %d background downloads and %d upstream requests, want none and its fetch of the tag", bg, up)
 		}
 	})
 
@@ -334,4 +336,69 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 		testenv.WaitFor(t, "the background download in audit", 60*time.Second, func() bool { return e.stored(rProbe, want...) == int64(len(want)) })
 		testenv.WaitFor(t, "the would_limit of the decision", 30*time.Second, func() bool { return events("audit") >= 1 })
 	})
+}
+
+// readerID is the principal ID of the person reader, the subject_ref of its usage rows.
+func (e *renv) readerID() string {
+	return e.st.Text(`SELECT id::text FROM principal WHERE kind = 'user' AND name = 'reader'`)
+}
+
+// usageOf sums a column of the five-minute usage rows of one subject at the repository key.
+func (e *renv) usageOf(key, kind, ref string) func(column string) int64 {
+	return func(column string) int64 {
+		return e.st.Number(`SELECT COALESCE(sum(b.`+column+`), 0) FROM usage_bucket b JOIN repositories r ON r.id = b.repository_id
+			WHERE b.granularity = '5m' AND b.subject_kind = $1 AND b.subject_ref = $2 AND r.key = $3`, kind, ref, key)
+	}
+}
+
+// R-LIM-037 (revised on 2026-12-04 after the count of R-LIM-042's second table), R-REPO-065: a first pull of a tag whose index names
+// linux/amd64 and linux/arm64, through a remote whose oci.platforms lists both, charges the caller for what it fetched, its platform,
+// and the system for the download ahead of the other. In-process integration, a few seconds, the stub's image of a few kilobytes.
+func TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers(t *testing.T) {
+	e, rep := probeEnv(t)
+	idx, err := e.stub.Image("library/alpine", "3.20")
+	if err != nil {
+		t.Fatal(err)
+	}
+	amd, _ := platformOf(t, idx, "linux/amd64")
+	arm, _ := platformOf(t, idx, "linux/arm64/v8")
+	size := func(m ocistub.ImageInfo) int64 {
+		n := m.Size
+		if m.Config != nil {
+			n += m.Config.Size
+		}
+		for _, l := range m.Layers {
+			n += l.Size
+		}
+		return n
+	}
+	// The client's pull of linux/amd64: the tag (a probe), the platform's manifest by digest, its config and layers.
+	paths := []string{"library/alpine/manifests/3.20", "library/alpine/manifests/" + amd.Digest}
+	for _, b := range blobsOf(amd) {
+		paths = append(paths, "library/alpine/blobs/"+b)
+	}
+	for _, p := range paths {
+		if a := e.get(rep, rProbe2, p); a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %s", p, a.Status, a.Body)
+		}
+	}
+	armPaths := []string{"library/alpine/_manifests/" + arm.Digest}
+	for _, b := range blobsOf(arm) {
+		armPaths = append(armPaths, "library/alpine/_blobs/"+b)
+	}
+	testenv.WaitFor(t, "the download ahead of linux/arm64", 60*time.Second, func() bool {
+		return e.stored(rProbe2, armPaths...) == int64(len(armPaths))
+	})
+	reader, system := e.usageOf(rProbe2, "user", e.readerID()), e.usageOf(rProbe2, "system", "system")
+	testenv.WaitFor(t, "the system's usage of the download ahead", 30*time.Second, func() bool {
+		return system("background_fetches") == 1 && system("uncached_bytes") >= size(arm)
+	})
+	// The caller's own fetches are at most the index and its platform; the download ahead fetched linux/arm64 and may have fetched a
+	// file of linux/amd64 first, which the caller then read from the cache.
+	if got, most := reader("uncached_bytes"), idx.Size+size(amd); got > most {
+		t.Errorf("the reader was charged %d uncached bytes, more than the index and its platform (%d); linux/arm64 is %d", got, most, size(arm))
+	}
+	if n := reader("background_fetches"); n != 0 {
+		t.Errorf("the reader was charged %d background downloads, want none", n)
+	}
 }

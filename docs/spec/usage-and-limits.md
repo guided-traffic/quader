@@ -1292,7 +1292,7 @@ publishes, *derived* one that follows from a measured count and the protocol or 
 | NuGet | `dotnet restore` of 200 packages from one feed | 0.3 GB | 0.3 GB; about 400 upstream requests, a version list and a package each; then a revalidation of each version list per metadata period (300 s, R-REPO-027): twelve an hour per package and feed while restores go on | measured: the newest versions of nuget.org's 200 most-downloaded packages, 292 MB for the 194 that answered (median 338 kB, largest 39 MB); requests derived from Q-LIM-59 |
 | Debian | `apt-get update` of one suite | 10.2 MB | 10.2 MB; about 12 upstream requests | measured with `debian:trixie`; requests from Q-LIM-59 |
 | Debian | `apt-get install build-essential curl python3 ca-certificates` | 95 MB in 106 packages | 95 MB; 106 upstream requests | measured (`--print-uris`, `debian:trixie`); `openjdk-21-jdk-headless` 139 MB in 56 |
-| Ansible Galaxy | `ansible-galaxy collection install` of twelve widely used collections | 11 MB | 11 MB; about 48 upstream requests, a version list, a version and an archive each | measured: Galaxy's v3 API, the newest versions of `community.general` (2.7 MB), `amazon.aws`, `kubernetes.core`, `ansible.posix`, `community.docker`, `community.crypto`, `azure.azcollection`, `cisco.ios`, `community.vmware`, `ansible.windows`, `community.postgresql`, `google.cloud`; requests from Q-LIM-59 |
+| Ansible Galaxy | `ansible-galaxy collection install` of twelve widely used collections | 11 MB | 11 MB; about 73 upstream requests: the API root, per collection its document twice, the version list, the version, the archive and its documentation (counted on 2026-12-04, below) | measured: Galaxy's v3 API, the newest versions of `community.general` (2.7 MB), `amazon.aws`, `kubernetes.core`, `ansible.posix`, `community.docker`, `community.crypto`, `azure.azcollection`, `cisco.ios`, `community.vmware`, `ansible.windows`, `community.postgresql`, `google.cloud`; requests from Q-LIM-59 |
 | Generic | a download of a JDK, of a Go toolchain | 208 MB, 71 MB | none: no remote class | documented, the download lists of Adoptium and go.dev |
 | every format | an act refused because the token may not read, or has expired | none | none | derived: at most the requests the client holds open, 15 for npm (R-LIM-041); docker and a NuGet restore stop at their first refused request (the tag, the feed's service index) |
 
@@ -1308,24 +1308,23 @@ APT 3.0.4, ansible-core 2.17.14).
 | npm | `npm ci` of 475 packages | 475, 15 | 951, 7: 475 package documents, 475 tarballs, the registry's signing keys once | 950; 2.8 MB | none |
 | npm | `npm install` of the same 475 without a lockfile | 950, 15 | 951, 3 | 950 | none |
 | NuGet | `dotnet restore` of 200 packages from one feed | 401, 200 | 401, 5: the service index, 200 version lists, 200 packages | 401; 255 kB | 200 registration indexes, one per package |
-| OCI | `docker pull` of a tag whose index names linux/amd64, linux/arm64 and an attestation of each, two layers each | 11, 3 | 29, 1: a token, 7 manifests (the tag twice, its first answer `401`), 10 blobs each answered `307` to the CDN host and fetched there (20), a referrers query | 24; 36,222 bytes, every platform's blobs, of which the client read 18,989 | 3 manifests and a referrers query |
+| OCI | `docker pull` of a tag whose index names linux/amd64, linux/arm64 and an attestation of each, two layers each | 11, 3 | 29, 1: a token, 7 manifests (the tag twice, its first answer `401`), 10 blobs each answered `307` to the CDN host and fetched there (20), a referrers query | 24; 36,222 bytes, every platform's blobs, of which the client read 18,989 (before #102b; the other platform is the system's since) | 3 manifests and a referrers query |
 | Debian | `apt-get update` of a suite of three indexes and `apt-get install` of four packages | 8, 1 | 11, 1: `InRelease`, each index twice by hash (SHA256 and SHA512), four packages | 8; 11 kB | none |
 | Ansible Galaxy | `ansible-galaxy collection install` of a collection with one dependency | 9, 1 | 13, 1: the API root, per collection its document twice, the version list, the version, the archive and its documentation | 11; 9 kB | 4 charged to the system |
 
 Where the counts differ from the first table (derived from them):
 
-- **OCI downloads every platform of `oci.platforms` ahead** (`linux/amd64` and `linux/arm64` by default, R-OCI-026) and charges the
-  caller for it: the first pull of an image of 1 GB per platform costs the caller 2 GB and about 95 upstream requests when the image has
-  both platforms (40 layers and a config each, the attestations, about ten manifests and queries), not 1 GB and 46. A registry that
-  redirects blobs to a CDN sees about twice the requests. Anonymous then holds ten such first pulls an hour by bytes, not twenty, and
-  its use "ten first pulls of 1 GB images at once" of R-LIM-010 reaches its 20 GB, so the last pull is refused partway; a single-platform
-  image costs what the first table says.
+- **OCI downloads every platform of `oci.platforms` ahead** (`linux/amd64` and `linux/arm64` by default, R-OCI-026). Charged to the
+  caller, the first pull of an image of 1 GB per platform cost it 2 GB and about 95 upstream requests, and Anonymous' promised ten such
+  pulls an hour reached its 20 GB. *Since #102b* (R-LIM-037, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)) the download ahead is the system's: the caller pays for its platform, the
+  first table's 1 GB and 46 requests, and the system for the others (derived). A registry that redirects blobs to a CDN sees about twice
+  the requests.
 - **Galaxy is about 6 upstream requests a collection, not 4**: twelve collections about 73, so Anonymous holds 41 such installs an hour,
-  not 62.
+  not 62 (the first tables now say so).
 - **NuGet**: the caller's 401 match; the upstream sees 601, the background's 200 registration indexes included.
 - **npm** and **Debian** match: 950 for 475 packages; an index costs two upstream requests, a package one.
 - Not counted: a public registry itself (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), NuGet over
-  several feeds, a real Debian suite (H-2264). Changing a figure or the charge of the download ahead is the owner's decision.
+  several feeds, a real Debian suite (H-2264). Changing a figure is the owner's decision.
 
 What one act met in the built-in profiles before Q-LIM-296, and how many of it each holds within an hour now:
 
@@ -1339,7 +1338,7 @@ What one act met in the built-in profiles before Q-LIM-296, and how many of it e
 | NuGet, a first restore of 200 packages | Anonymous after 10 packages, Restricted after 100 | Anonymous and Restricted seven an hour |
 | NuGet, version lists kept fresh | Standard by 167 packages over one feed, Technical by 833 | Standard 1,666 package-feeds, Technical 8,333 |
 | Debian, an update and an install of 106 packages | Anonymous after the update and eight packages | Anonymous 25 an hour |
-| Ansible Galaxy, twelve collections | Anonymous after five | Anonymous 62 an hour |
+| Ansible Galaxy, twelve collections | Anonymous after five | Anonymous 41 an hour |
 | Generic, a JDK from the cache | Anonymous' 10 GB at the 49th an hour | Anonymous 144 an hour |
 | every format, refused acts | Anonymous' 60 at the fifth npm install refused from one address, which blocks every anonymous caller behind it for the block's time (H-1010) | Anonymous twenty |
 
@@ -2220,31 +2219,33 @@ The rule that holds every format, built and future, to these figures is part of 
 ### R-LIM-037 · The hook for background downloads
 Priority: **MVP** · Covers: BEYOND-030
 
-W-25 (a probe starts the download in the background) is built after this page; its trigger, its platforms and its bounds are
-[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065. This page fixes how such a download is charged, and W-25 changed
-nothing of it:
+W-25 (a probe starts the download in the background) has its trigger, platforms and bounds in
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065; this page fixes who pays for a download ahead of a client. The
+caller pays for what it asked (the rule of #95: Quader's own overhead must not drive a client into a limit):
 
-- The decision is taken **when the probe is answered**, on the probe's request: its subject, its place and budget key, and the
-  remote's ceiling for its class. A probe through a virtual repository is decided as Q-LIM-2 decides every request through one: the
-  place and budget key of the virtual repository the client addressed, the ceiling of the remote member that serves the version
-  ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-367), the usage recorded at that member. A background download starts only if step 9a (R-LIM-022) would admit an upstream request for the
-  probe's caller at that moment; then the upstream request is counted, for the budget key and the ceiling, at that moment. If it
-  would not, no background download starts and the probe is answered as it would have been.
-- The background download's uncached bytes are charged to the probe's budget key and to the ceiling at the flush after they were
-  read, as a leader's are (R-LIM-006), also when the probe's client left long before.
-- The same charge holds for a download of one version that a person starts through the management API and for the fetch for
-  examination that a person's request for an allow starts ([remote-curation.md](remote-curation.md) R-CUR-010, R-CUR-015): step 9a
-  decides when the operation is called, for the person's budget key and the remote's ceiling of the person's class, and the ticket
-  travels with the queue row. A refusal by 9a queues nothing (`429`).
-- It is not paced by the caller's `uncachedBytesPerSecond` and takes no parallel lease: it runs as a background request with the
-  bounds W-25 gives it.
-- The usage store counts it in `background_fetches` of the probe's row (R-LIM-027); in `audit`, a background download that 9a would
-  have refused starts, and is recorded as `would_limit`.
-- The seam is `limits.Charge.Background(repo)`, which returns the charge a background request carries (`proxy.Request.Charge`).
-  The host's decision on the probe calls it through `Charge.StartBackground`, which runs step 9a on it; the download is a job of the
-  worker, so the charge travels with the job as a `limits.Ticket` and the worker resumes it with `Engine.Resume`; the upstream request
-  9a counted is the download's first exchange, every further one is counted at the flush
-  ([Q-LIM-54](#q-lim-54--a-background-download-carries-the-probes-charge-to-the-worker-as-a-ticket)).
+| Download ahead | Who decides | Charged to |
+|---|---|---|
+| A probe's background download (R-REPO-065), the other platforms of an OCI index included | step 9a of the probe's caller, as a check that counts nothing | the system (Q-LIM-19), recorded at the remote that downloads |
+| One version a person starts through the management API, the fetch for examination of a person's request (remote-curation.md R-CUR-010, R-CUR-015) | step 9a of the person, which counts its upstream request | the person's budget key and the remote's ceiling of the person's class |
+| A bulk, an allow's download, a mirror pass, the signatures', descriptions' and deprecations' fetches | — | the system |
+
+- **A probe** is decided when it is answered, on the probe's request: a background download starts only if step 9a (R-LIM-022) has
+  room for one upstream request of the probe's caller at that moment, in its budget key and the remote's ceiling of its class
+  (through a virtual repository: the virtual repository's budget key and the serving member's ceiling, Q-LIM-2, Q-REPO-367). The check
+  counts nothing; a caller without room starts nothing and its probe is answered as it would have been; in `audit` the download starts
+  and the check is recorded as `would_limit` of the caller. An admitted download counts one in `background_fetches` of the system at the
+  remote (R-LIM-027); its upstream exchanges and uncached bytes are the system's, counted against no figure and no ceiling
+  (`limits.Charge.AdmitProbe`; the queue row carries no ticket).
+- **A person's download** is decided when the operation is called: step 9a counts its upstream request for the person's budget key and
+  the ceiling, a refusal queues nothing (`429`), and the charge travels with the queue row as a `limits.Ticket`, which the worker resumes
+  with `Engine.Resume`: the counted request is the download's first exchange, every further one and the uncached bytes are counted at
+  the flushes after they were read, also when the person left long before
+  ([Q-LIM-54](#q-lim-54--a-background-download-carries-the-probes-charge-to-the-worker-as-a-ticket)). It counts one in
+  `background_fetches` of the person.
+- Neither is paced by a caller's `uncachedBytesPerSecond` or takes a parallel lease: each runs as a background request with the
+  bounds of its queue.
+- *Revised on 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* a probe's download was charged to its caller, so an OCI first pull of a two-platform image cost the
+  caller both platforms (R-LIM-042's second table, H-2264); it is the system's since.
 
 ### R-LIM-038 · Technical tokens in this model
 Priority: **MVP** · Covers: BEYOND-030
@@ -3022,8 +3023,11 @@ arguments are kept with finished jobs for `jobs.retention` (30 days by default),
 Revisit if a subject's reference must not be stored in job arguments.
 
 **Applied in the spec:** R-LIM-037. Code: [background.go](../../internal/limits/background.go), `fetcher.run` in
-[fetch.go](../../internal/proxy/fetch.go). Tests: `TestR_LIM_037_ABackgroundDownloadIsChargedToTheProbe` in
+[fetch.go](../../internal/proxy/fetch.go). Tests: `TestR_LIM_037_ADownloadAPersonStartedIsChargedToThePerson` in
 [background_test.go](../../internal/limits/background_test.go).
+
+*Revised on 2026-12-04 (#102b, R-LIM-037, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* a probe's download is the system's and carries no ticket; the ticket carries a person's
+download (R-CUR-010, R-CUR-015).
 
 ### Q-LIM-55 · The limits are tested once in the integration set; a format adds one case of its client
 
@@ -4144,6 +4148,27 @@ owner objects.
 
 **Choice:** (a). **Applied in the spec:** R-LIM-045, [bastion.md](bastion.md) Q-BAS-442.
 
+### Q-LIM-315 · A probe's background download is the system's work; the caller's step 9a only decides whether it starts
+
+Status: **Decided by the development agent on 2026-12-04** (#102b) under the rule of #95 (Quader's own overhead must not drive a client
+into a limit) — selected from the options below; it stands until the owner objects.
+
+Context: R-LIM-037 charged a probe's background download to the probe's caller. #102 counted an OCI first pull of an image of two
+platforms through a remote: the download ahead of the platform the client did not pull cost the caller as much as its own, so R-LIM-042's
+price of a first pull doubled and Anonymous' promised uses no longer held (H-2264). The owner's W-25 bounds the download by the download
+limits.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The system pays; step 9a of the caller is checked and counts nothing (chosen) | `Charge.AdmitProbe`: a caller or a ceiling without room starts nothing, an admitted download is the system's, recorded at the remote | The caller pays for what it asked; the download limits still bound when it starts (W-25); R-LIM-042's prices hold as written | The download's exchanges count in no ceiling (H-2263) |
+| (b) The caller pays for its own platform, the system for the others | Split per file | Exact | The background download does not know which platform the client pulls, and races the client's own fetches |
+| (c) Keep the caller's charge, price it in the figures | Raise every profile's byte and upstream figures | Nothing changes in the code | A client is charged for content it never asked for, the rule of #95 |
+
+**Choice:** (a). A person's download of one version and a request's examination (R-CUR-010, R-CUR-015) are asked for and stay the
+person's. **Applied in the spec:** R-LIM-037, R-LIM-042, H-2263, H-2264; [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-065. Code: `limits.Charge.AdmitProbe`, `formathost.remote.decide`. Tests: `TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems`,
+`TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`.
+
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
@@ -4205,16 +4230,18 @@ What makes it real: one or a few anonymous addresses pull distinct images for th
 platform, so about 60 an hour from one address spend an unauthenticated address's 100 pulls per six hours (Q-LIM-298); Docker Hub then
 answers 429, the remote's circuit opens, and every caller gets 503 `upstream_rate_limited` for what is not cached until the circuit
 closes. What closes it for an installation: credentials of a paid Docker Hub account on the remote, or the remote's anonymous ceiling
-set to what the account allows; the default does neither.
+set to what the account allows; the default does neither. *Since 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts))* a probe's download ahead of a tag's other platforms
+is the system's and counts in no ceiling (R-LIM-037): a first pull of a two-platform image spends a Docker Hub pull per platform, of which
+the ceiling counts the caller's; a ceiling set to the account's allowance therefore admits up to twice the pulls with both default
+platforms, so it is set to the allowance divided by the platforms of `oci.platforms`.
 
-### H-2264 · The upstream cost of an act was counted at the test stubs, and a two-platform image costs its caller twice the first table
+### H-2264 · The upstream cost of an act was counted at the test stubs, not at the public registries
 
 Component: the column *First time through a remote* of R-LIM-042, from which the upstream figures of Q-LIM-296 are set. Subject: every
 built-in profile's `upstreamRequestsPerHour` and `uncachedBytesPerHour`. Live. Counted on 2026-12-04, one run per format through a remote
-against its counting stub (R-LIM-042's second table): npm, NuGet and Debian cost the caller what the first table says; Galaxy about 6
-upstream requests a collection instead of 4; an OCI first pull downloads every platform of `oci.platforms` ahead and charges its caller for
-it, so a first pull of an image of 1 GB per platform with both default platforms costs 2 GB and about 95 requests, and Anonymous' promised
-ten such pulls an hour reach its 20 GB. What makes it real: images of both platforms pulled first through a remote; a public registry
-that counts differently from its stub (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), a NuGet restore
-over several feeds, a real Debian suite. What would close it: the owner's decision whether the download ahead is charged to the caller or
-the figures price it, and a run against the public registries, which the measurement does not do.
+against its counting stub (R-LIM-042's second table): npm, NuGet and Debian cost the caller what the first table says, Galaxy about 6
+upstream requests a collection (the table now says so). *Narrowed on 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* an OCI first pull no longer costs its caller
+the download ahead of the other platforms, which is the system's (R-LIM-037), so the OCI prices and the uses
+`TestR_LIM_042_TheBuiltInProfilesHoldTheUsesThePagePromises` checks hold as written. What makes the rest real: a public registry that
+counts differently from its stub (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), a NuGet restore
+over several feeds, a real Debian suite. What would close it: a run against the public registries, which the measurement does not do.

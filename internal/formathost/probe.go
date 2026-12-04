@@ -32,8 +32,9 @@ import (
 //
 // A probe a virtual repository answered (Q-REPO-367) is the probe of the member that serves its content: the decision first finds that
 // member by the tiers of R-REPO-019 step 6 (servingMember), then decides on a request derived for it, so that the member's switch,
-// patterns, platforms and bounds apply, while the charge stays the probe's: the budget key resolved at the addressed repository, the
-// member's ceiling, the usage recorded at the member (usage-and-limits.md Q-LIM-2, R-LIM-037).
+// patterns, platforms and bounds apply, while step 9a stays the probe's caller's: the budget key resolved at the addressed repository and
+// the member's ceiling are checked, and the system's usage of the download is recorded at the member (usage-and-limits.md Q-LIM-2,
+// R-LIM-037).
 
 // The outcomes of a probe's decision (the label outcome of quader_remote_downloads_total with the origin probe, R-CUR-019).
 const (
@@ -52,7 +53,7 @@ const (
 	ProbeActive = "active"
 	// ProbeQueueFull: the repository's waiting rows reach proxy.downloads.max_waiting_per_repository (R-CUR-011).
 	ProbeQueueFull = "queue_full"
-	// ProbeLimited: step 9a refused the probe's caller in Enforce (usage-and-limits.md R-LIM-037).
+	// ProbeLimited: step 9a of the probe's caller has no room in Enforce (usage-and-limits.md R-LIM-037).
 	ProbeLimited = "limited"
 	// ProbeBusy: the replica takes probeDecisions decisions at once already.
 	ProbeBusy = "busy"
@@ -82,7 +83,7 @@ type ProbeCounter interface {
 	Decision(repo, outcome string)
 }
 
-// ProbeDownload is the row a probe queues: the repository, the probe and the ticket of the limits the download is charged with
+// ProbeDownload is the row a probe queues: the repository and the probe. It carries no ticket: the download is the system's work
 // (usage-and-limits.md R-LIM-037). A probe that names no version (a HEAD of an OCI blob) is a row named by its file, so that two blobs
 // of one image are two rows.
 type ProbeDownload struct {
@@ -93,7 +94,6 @@ type ProbeDownload struct {
 	// Document and Digest are the probe's metadata entry and the hex of what it held (formats.Probe).
 	Document string
 	Digest   string
-	Ticket   limits.Ticket
 }
 
 // RowName is the name of the row: the package, or the file of a probe without a version.
@@ -342,7 +342,7 @@ func (r *remote) precheck(rq *formats.Request, p formats.Probe) string {
 }
 
 // decide takes the decision on a probe (R-REPO-065), in the order the requirement lists: the patterns and claims, the populate
-// permission of the probe's caller, what is stored, the queue, step 9a of the caller's limits, the enqueue.
+// permission of the probe's caller, what is stored, the queue, step 9a of the caller's limits as a check, the enqueue.
 func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Probe, charge *limits.Charge) (string, error) {
 	h := r.h
 	f, ok := h.o.Formats(rq.Repo.Format)
@@ -387,15 +387,13 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	case full:
 		return ProbeQueueFull, nil
 	}
-	ticket, _, err := charge.StartBackground(ctx, args.RepoID)
-	if err != nil {
+	if _, err := charge.AdmitProbe(ctx, args.RepoID); err != nil {
 		var be *limits.BudgetError
 		if errors.As(err, &be) {
 			return ProbeLimited, nil
 		}
 		return ProbeFailed, err
 	}
-	args.Ticket = ticket
 	created, full, err := h.o.Downloads.AddProbe(ctx, args)
 	switch {
 	case err != nil:

@@ -12,9 +12,9 @@ import (
 )
 
 // A probe through a virtual repository starts the download at the member that serves it (repositories-and-proxy.md Q-REPO-367): the
-// member's switch, patterns and platforms apply, the content is stored at the member, and the charge is the probe's: the caller's budget
-// key at the repository the client addressed, the member's ceiling, the usage recorded at the member (usage-and-limits.md Q-LIM-2,
-// R-LIM-037).
+// member's switch, patterns and platforms apply, the content is stored at the member, step 9a checks the caller's budget key at the
+// repository the client addressed and the member's ceiling, and the system's usage of the download is recorded at the member
+// (usage-and-limits.md Q-LIM-2, R-LIM-037).
 
 func (e *renv) jobsOf(member string) int64 {
 	return e.st.Number(`SELECT count(*) FROM remote_download d JOIN repositories r ON r.id = d.repo_id
@@ -41,7 +41,6 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 	}, "If-Match", "*")
 	time.Sleep(1500 * time.Millisecond) // the change areas reach the replica's index
 	reader := e.st.Text(`SELECT id::text FROM principal WHERE kind = 'user' AND name = 'reader'`)
-	id := func(key string) string { return e.st.Text(`SELECT id::text FROM repositories WHERE key = $1`, key) }
 
 	img, err := e.stub.Image("acme/a", "1.0")
 	if err != nil {
@@ -63,16 +62,13 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 		}
 	})
 
-	t.Run("the charge is the reader's budget key at the virtual repository, the usage recorded at the member", func(t *testing.T) {
-		row := func(column string) int64 {
-			return e.st.Number(`SELECT COALESCE(sum(`+column+`), 0) FROM usage_bucket WHERE granularity = '5m' AND subject_kind = 'user'
-				AND subject_ref = $1 AND place = 'repository:' || $2 AND repository_id = $3::bigint`, reader, id(rProbeV), id(rProbe))
-		}
-		testenv.WaitFor(t, "the usage of the background download", 30*time.Second, func() bool {
-			return row("background_fetches") == 1 && row("uncached_bytes") > 0
+	t.Run("the download is the system's, its usage recorded at the member", func(t *testing.T) {
+		system := e.usageOf(rProbe, "system", "system")
+		testenv.WaitFor(t, "the system's usage of the background download", 30*time.Second, func() bool {
+			return system("background_fetches") == 1 && system("uncached_bytes") > 0
 		})
-		if n := e.st.Number(`SELECT COALESCE(sum(background_fetches), 0) FROM usage_bucket WHERE granularity = '5m' AND subject_ref = $1`, reader); n != 1 {
-			t.Errorf("%d background downloads charged to the reader in all, want the one at the virtual repository", n)
+		if n := e.st.Number(`SELECT COALESCE(sum(background_fetches), 0) FROM usage_bucket WHERE granularity = '5m' AND subject_ref = $1`, reader); n != 0 {
+			t.Errorf("%d background downloads charged to the reader, want none", n)
 		}
 	})
 

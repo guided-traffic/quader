@@ -26,8 +26,8 @@ type Charge struct {
 	Mode Mode
 	// Addressed is the repository the request named; zero for none.
 	Addressed qname.Repo
-	// bg marks the charge of a background download for a probe (R-LIM-037): not paced, no lease; the one Background makes
-	// counts one in background_fetches, the one Resume makes on the worker none.
+	// bg marks the charge of a background download (R-LIM-037): not paced, no lease; the one Background makes for a person's
+	// download counts one in background_fetches, the one Resume makes on the worker none.
 	bg bool
 
 	id      uint64
@@ -60,7 +60,7 @@ type Charge struct {
 	pendBg       atomic.Int64
 	// upstreamCounted are the upstream requests step 9a counted in Valkey, which the usage store still has to learn.
 	upstreamCounted atomic.Int64
-	// prepaid is 1 on a resumed background download whose first upstream exchange step 9a counted when the probe was answered
+	// prepaid is 1 on a resumed background download whose first upstream exchange step 9a counted when the download was decided
 	// (Engine.Resume, Q-LIM-54).
 	prepaid atomic.Int32
 	// The totals of the request, for the request log.
@@ -326,9 +326,9 @@ func (c *Charge) Retarget(ctx context.Context, caller Caller) {
 	c.e.retarget(ctx, c, s)
 }
 
-// Background returns the charge a background download started for this request's probe carries (R-LIM-037), for the
-// repository repo that fetches: the probe's subject, place and budget key; it takes no lease and is not paced. The seam W-25's
-// trigger calls in the handler of the probe.
+// Background returns the charge of a background download decided on this request (R-LIM-037), for the repository repo that
+// fetches: the request's subject, place and budget key; it takes no lease and is not paced. StartBackground counts a person's
+// download on it, AdmitProbe the check of a probe's.
 func (c *Charge) Background(repoID int64) *Charge {
 	if c == nil {
 		return nil

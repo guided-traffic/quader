@@ -858,28 +858,27 @@ func (f *Fetch) NotSent(ctx context.Context) {
 	})
 }
 
-func (e *Engine) mayFetch(ctx context.Context, c *Charge, repoID int64, artifactGet bool) (*Fetch, error) {
-	if c == nil || c.Subject.Kind == KindSystem {
-		return nil, nil
-	}
-	x := e.index()
+// fetchTake is the take of step 9a for the charge c at the remote repository repoID: the budget key's upstream requests and uncached
+// bytes of the hour, and the remote's ceiling of the caller's class, with the checks that decide them and the ceiling's key ("" when
+// the remote has none for the class). The uncached bytes are only checked; with peek the upstream requests are too, and the take
+// counts nothing.
+func (e *Engine) fetchTake(c *Charge, repoID int64, peek bool) (take cluster.LimitOp, chks []fetchCheck, class CeilingClass, ceilKey string, el float64) {
 	f := c.Figures()
-	class := CeilingSignedIn
+	class = CeilingSignedIn
 	if c.Subject.Kind == KindAnonymous {
 		class = CeilingAnonymous
 	}
-	ceil, hasCeil := x.Ceiling(repoID, class)
-	now := e.now()
-	hIdx, el := cluster.WindowIndex(now, hour)
-	take := cluster.LimitOp{Kind: cluster.OpTake, N: 1}
-	var chks []fetchCheck
+	ceil, hasCeil := e.index().Ceiling(repoID, class)
+	hIdx, el := cluster.WindowIndex(e.now(), hour)
+	take = cluster.LimitOp{Kind: cluster.OpTake, N: 1}
 	add := func(key string, fig Figure, limit int64, ceiling bool) {
-		ctr, peek := ctrUpstreamHour, false
+		ctr := ctrUpstreamHour
 		if fig == UncachedBytesPerHour {
-			ctr, peek = ctrUncachedHour, true // the bytes are counted where they are read; the request needs room in them
+			ctr = ctrUncachedHour // the bytes are counted where they are read; the request needs room in them
 		}
 		take.Windows = append(take.Windows, cluster.WindowTake{
-			Figure: ctr, Bucket: cluster.LimitBucket(key), Window: hour, Index: hIdx, Elapsed: el, Limit: limit, Peek: peek,
+			Figure: ctr, Bucket: cluster.LimitBucket(key), Window: hour, Index: hIdx, Elapsed: el, Limit: limit,
+			Peek: peek || fig == UncachedBytesPerHour,
 		})
 		chks = append(chks, fetchCheck{i: len(take.Windows) - 1, fig: fig, limit: limit, ceiling: ceiling})
 	}
@@ -895,8 +894,42 @@ func (e *Engine) mayFetch(ctx context.Context, c *Charge, repoID int64, artifact
 		if ceil.UncachedBytesPerHour > 0 {
 			add(ceil.Key(), UncachedBytesPerHour, ceil.UncachedBytesPerHour, true)
 		}
+		ceilKey = ceil.Key()
+	}
+	return take, chks, class, ceilKey, el
+}
+
+// checkFetch is step 9a for the charge c at the remote repository repoID without its count (R-LIM-037: the decision on a probe's
+// background download): whether the budget key and the remote's ceiling of the caller's class have room for one upstream request
+// now. It counts nothing, takes no lease and leaves the charge's ceiling as it is; a figure without room refuses in enforce and is
+// recorded as would_limit in audit, as step 9a records it. A nil charge or the system's passes.
+func (e *Engine) checkFetch(ctx context.Context, c *Charge, repoID int64) error {
+	if c == nil || c.Subject.Kind == KindSystem {
+		return nil
+	}
+	take, chks, class, _, el := e.fetchTake(c, repoID, true)
+	if len(take.Windows) == 0 {
+		return nil
+	}
+	var b cluster.LimitBatch
+	op := b.Add(take)
+	res, local, err := e.run(ctx, &b)
+	if err != nil {
+		return err
+	}
+	return e.decideFetch(ctx, c, res[op], chks, class, el, local)
+}
+
+func (e *Engine) mayFetch(ctx context.Context, c *Charge, repoID int64, artifactGet bool) (*Fetch, error) {
+	if c == nil || c.Subject.Kind == KindSystem {
+		return nil, nil
+	}
+	f := c.Figures()
+	now := e.now()
+	take, chks, class, ceilKey, el := e.fetchTake(c, repoID, false)
+	if ceilKey != "" {
 		c.mu.Lock()
-		c.ceiling = ceil.Key()
+		c.ceiling = ceilKey
 		c.mu.Unlock()
 	}
 	var b cluster.LimitBatch

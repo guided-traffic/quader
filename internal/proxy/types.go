@@ -185,9 +185,9 @@ type Request struct {
 	// JobID is the id of the job that runs the pass a background request belongs to: the upstream log record names it
 	// (R-REPO-057).
 	JobID string
-	// Charge is what a background request is charged to: the charge a background download that a probe started carries
-	// (limits.Engine.Resume, R-LIM-037), whose exchanges and uncached bytes count for the probe's budget key. Nil, and every
-	// client request, which carries its charge in its context: a background request's exchanges are the system's (Q-LIM-19).
+	// Charge is what a background request is charged to: the charge a download a person started carries (limits.Engine.Resume,
+	// R-LIM-037), whose exchanges and uncached bytes count for the person's budget key. Nil, and every client request, which carries
+	// its charge in its context: a background request's exchanges are the system's (Q-LIM-19), a probe's background download's too.
 	Charge *limits.Charge
 	// Cause is what caused the request's download from the upstream, if it makes one (operations-and-observability.md R-OPS-049): a
 	// mirror's pass, a queue row's run or the image database task. Nil is a client's: origin client, Caller.Principal.

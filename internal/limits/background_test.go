@@ -53,26 +53,119 @@ func TestR_CUR_010_APersonsDownloadOfOneVersionIsChargedToThePerson(t *testing.T
 	}
 }
 
-func TestR_LIM_037_ABackgroundDownloadIsChargedToTheProbe(t *testing.T) {
+// R-LIM-037 as revised on 2026-12-04: a probe's background download is the system's work. The decision checks step 9a of the
+// probe's caller and counts nothing of it; the system is counted one background download. Unit tier, milliseconds, no data.
+func TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems(t *testing.T) {
 	ctx := context.Background()
 	repo := qname.Repo{Project: "platform", Key: "docker-hub"}
-	t.Run("the decision counts one upstream request and one background download of the probe's budget key", func(t *testing.T) {
+	caller := func(r *rig, addr string) *Charge {
+		c := r.e.Begin(anonCaller(addr), repo)
+		if _, err := c.MayFetch(ctx, 21, false); err != nil { // the probe's own fetch of the tag
+			t.Fatal(err)
+		}
+		return c
+	}
+	t.Run("the decision counts no upstream request and no background download of the caller, one background download of the system", func(t *testing.T) {
 		r := newRig(t, ModeEnforce, BuiltinProfiles()[ProfileAnonymous])
-		probe := r.e.Begin(anonCaller("198.51.100.20"), repo)
-		ticket, ok, err := probe.StartBackground(ctx, 21)
-		if err != nil || !ok || !ticket.Charged() || ticket.Key != probe.Key {
+		probe := caller(r, "198.51.100.40")
+		if ok, err := probe.AdmitProbe(ctx, 21); !ok || err != nil {
+			t.Fatalf("ok %t, err %v", ok, err)
+		}
+		r.e.Finish(probe)
+		r.e.Flush(ctx)
+		requests, bg, _, upstream, events := r.usage.backgroundTotals(probe.Subject.String())
+		if requests != 1 || bg != 0 || upstream != 1 || len(events) != 0 {
+			t.Fatalf("the caller: requests %d, background downloads %d, upstream requests %d, events %v; want 1, 0, 1 (its own fetch), none",
+				requests, bg, upstream, events)
+		}
+		for key, want := range map[string]int64{probe.Key: 1, CeilingKey(21, CeilingAnonymous): 1} {
+			if res, err := r.store.mem.Run(ctx, readUpstream(r, key)); err != nil || res[0].Cur != want {
+				t.Fatalf("the upstream window of %s holds %v (%v), want %d: the probe's own fetch only", key, res, err, want)
+			}
+		}
+		if _, sbg, _, _, _ := r.usage.backgroundTotals(System().String()); sbg != 1 {
+			t.Fatalf("the system was counted %d background downloads, want 1", sbg)
+		}
+	})
+
+	t.Run("R-LIM-022 in enforce the caller's used-up upstream budget or the remote's ceiling starts nothing", func(t *testing.T) {
+		f := BuiltinProfiles()[ProfileAnonymous]
+		f[UpstreamRequestsPerHour] = 1
+		r := newRig(t, ModeEnforce, f)
+		probe := caller(r, "198.51.100.41")
+		if ok, err := probe.AdmitProbe(ctx, 21); !ok || codeOf(err) != CodeUpstreamLimitReached {
+			t.Fatalf("ok %t, err %v; want the refusal of step 9a", ok, err)
+		}
+		r.e.Finish(probe)
+		// The ceiling of repository 21 (3 anonymous upstream requests an hour) is used up by three other addresses' fetches.
+		r2 := newRig(t, ModeEnforce, BuiltinProfiles()[ProfileAnonymous])
+		for _, addr := range []string{"198.51.100.51", "198.51.100.52", "198.51.100.53"} {
+			r2.e.Finish(caller(r2, addr))
+		}
+		other := r2.e.Begin(anonCaller("198.51.100.50"), repo)
+		if _, err := other.AdmitProbe(ctx, 21); codeOf(err) != CodeUpstreamLimitReached {
+			t.Fatalf("err %v; want the ceiling's refusal", err)
+		}
+		r2.e.Finish(other)
+		for _, x := range []*rig{r, r2} {
+			x.e.Flush(ctx)
+			if _, bg, _, _, _ := x.usage.backgroundTotals(System().String()); bg != 0 {
+				t.Fatalf("a refused decision counted %d background downloads of the system", bg)
+			}
+		}
+		if _, _, _, _, events := r.usage.backgroundTotals(probe.Subject.String()); events["enforce:upstreamRequestsPerHour"] != 1 {
+			t.Fatalf("events %v; want the caller's refusal recorded", events)
+		}
+	})
+
+	t.Run("R-LIM-026 in audit it starts and is recorded as would_limit of the caller", func(t *testing.T) {
+		f := BuiltinProfiles()[ProfileAnonymous]
+		f[UpstreamRequestsPerHour] = 1
+		r := newRig(t, ModeAudit, f)
+		probe := caller(r, "198.51.100.42")
+		if ok, err := probe.AdmitProbe(ctx, 5); !ok || err != nil {
+			t.Fatalf("audit refused a background download: %t, %v", ok, err)
+		}
+		r.e.Finish(probe)
+		r.e.Flush(ctx)
+		_, bg, _, _, events := r.usage.backgroundTotals(probe.Subject.String())
+		if bg != 0 || events["audit:upstreamRequestsPerHour"] != 1 {
+			t.Fatalf("background downloads %d, events %v; want none and one would_limit", bg, events)
+		}
+		if _, sbg, _, _, _ := r.usage.backgroundTotals(System().String()); sbg != 1 {
+			t.Fatalf("the system was counted %d background downloads, want 1", sbg)
+		}
+	})
+
+	t.Run("a request without a charge decides nothing", func(t *testing.T) {
+		var c *Charge
+		if ok, err := c.AdmitProbe(ctx, 5); ok || err != nil {
+			t.Fatalf("ok %t err %v", ok, err)
+		}
+	})
+}
+
+// R-LIM-037: a download a person started (R-CUR-010) is charged to the person; the ticket carries the charge to the worker.
+func TestR_LIM_037_ADownloadAPersonStartedIsChargedToThePerson(t *testing.T) {
+	ctx := context.Background()
+	repo := qname.Repo{Project: "platform", Key: "docker-hub"}
+	t.Run("the decision counts one upstream request and one background download of the person's budget key", func(t *testing.T) {
+		r := newRig(t, ModeEnforce, BuiltinProfiles()[ProfileAnonymous])
+		asked := r.e.Begin(anonCaller("198.51.100.20"), repo)
+		ticket, ok, err := asked.StartBackground(ctx, 21)
+		if err != nil || !ok || !ticket.Charged() || ticket.Key != asked.Key {
 			t.Fatalf("ticket %+v, ok %t, err %v", ticket, ok, err)
 		}
 		if ticket.Ceiling != CeilingKey(21, CeilingAnonymous) {
 			t.Fatalf("the ticket names the ceiling %q", ticket.Ceiling)
 		}
-		r.e.Finish(probe)
+		r.e.Finish(asked)
 		r.e.Flush(ctx)
-		requests, bg, _, upstream, _ := r.usage.backgroundTotals(probe.Subject.String())
+		requests, bg, _, upstream, _ := r.usage.backgroundTotals(asked.Subject.String())
 		if requests != 1 || bg != 1 || upstream != 1 {
 			t.Fatalf("requests %d, background downloads %d, upstream requests %d; want 1, 1, 1", requests, bg, upstream)
 		}
-		res, err := r.store.mem.Run(ctx, readUpstream(r, probe.Key))
+		res, err := r.store.mem.Run(ctx, readUpstream(r, asked.Key))
 		if err != nil || res[0].Cur != 1 {
 			t.Fatalf("the budget key's upstream window holds %v (%v), want 1", res, err)
 		}
@@ -80,12 +173,12 @@ func TestR_LIM_037_ABackgroundDownloadIsChargedToTheProbe(t *testing.T) {
 
 	t.Run("the worker's charge counts uncached bytes and every exchange after the first, and no second background download", func(t *testing.T) {
 		r := newRig(t, ModeEnforce, BuiltinProfiles()[ProfileAnonymous])
-		probe := r.e.Begin(anonCaller("198.51.100.21"), repo)
-		ticket, _, err := probe.StartBackground(ctx, 21)
+		asked := r.e.Begin(anonCaller("198.51.100.21"), repo)
+		ticket, _, err := asked.StartBackground(ctx, 21)
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.e.Finish(probe)
+		r.e.Finish(asked)
 		r.e.Flush(ctx)
 		raw, err := json.Marshal(ticket)
 		if err != nil {
@@ -96,8 +189,8 @@ func TestR_LIM_037_ABackgroundDownloadIsChargedToTheProbe(t *testing.T) {
 			t.Fatal(err)
 		}
 		bg := r.e.Resume(back, 21)
-		if bg.Key != probe.Key || bg.Subject.String() != probe.Subject.String() || bg.Resolution.Place.Key() != probe.Resolution.Place.Key() {
-			t.Fatalf("resumed %s at %s, want %s at %s", bg.Subject, bg.Key, probe.Subject, probe.Key)
+		if bg.Key != asked.Key || bg.Subject.String() != asked.Subject.String() || bg.Resolution.Place.Key() != asked.Resolution.Place.Key() {
+			t.Fatalf("resumed %s at %s, want %s at %s", bg.Subject, bg.Key, asked.Subject, asked.Key)
 		}
 		bg.Exchange() // the first: counted by the decision
 		bg.Exchange()
@@ -105,7 +198,7 @@ func TestR_LIM_037_ABackgroundDownloadIsChargedToTheProbe(t *testing.T) {
 		bg.AddUncached(4096)
 		bg.Done()
 		r.e.Flush(ctx)
-		requests, bgs, uncached, upstream, _ := r.usage.backgroundTotals(probe.Subject.String())
+		requests, bgs, uncached, upstream, _ := r.usage.backgroundTotals(asked.Subject.String())
 		if requests != 1 || bgs != 1 || uncached != 4096 || upstream != 3 {
 			t.Fatalf("requests %d, background downloads %d, uncached %d, upstream %d; want 1, 1, 4096, 3", requests, bgs, uncached, upstream)
 		}
@@ -127,14 +220,14 @@ func TestR_LIM_037_ABackgroundDownloadIsChargedToTheProbe(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.e.Finish(first)
-		probe := r.e.Begin(anonCaller("198.51.100.22"), repo)
-		_, ok, err := probe.StartBackground(ctx, 5)
+		asked := r.e.Begin(anonCaller("198.51.100.22"), repo)
+		_, ok, err := asked.StartBackground(ctx, 5)
 		if !ok || codeOf(err) != CodeUpstreamLimitReached {
 			t.Fatalf("ok %t, err %v; want the refusal of step 9a", ok, err)
 		}
-		r.e.Finish(probe)
+		r.e.Finish(asked)
 		r.e.Flush(ctx)
-		_, bg, _, _, events := r.usage.backgroundTotals(probe.Subject.String())
+		_, bg, _, _, events := r.usage.backgroundTotals(asked.Subject.String())
 		if bg != 1 || events["enforce:upstreamRequestsPerHour"] != 1 {
 			t.Fatalf("background downloads %d (want the first only), events %v", bg, events)
 		}
@@ -145,12 +238,12 @@ func TestR_LIM_037_ABackgroundDownloadIsChargedToTheProbe(t *testing.T) {
 		f[UpstreamRequestsPerHour] = 1
 		r := newRig(t, ModeAudit, f)
 		for range 2 {
-			probe := r.e.Begin(anonCaller("198.51.100.23"), repo)
-			ticket, _, err := probe.StartBackground(ctx, 5)
+			asked := r.e.Begin(anonCaller("198.51.100.23"), repo)
+			ticket, _, err := asked.StartBackground(ctx, 5)
 			if err != nil || !ticket.Charged() {
 				t.Fatalf("audit refused a background download: %v", err)
 			}
-			r.e.Finish(probe)
+			r.e.Finish(asked)
 		}
 		r.e.Flush(ctx)
 		_, bg, _, _, events := r.usage.backgroundTotals("anonymous:198.51.100.23")

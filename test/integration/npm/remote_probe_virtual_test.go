@@ -13,8 +13,8 @@ import (
 
 // A probe through a virtual repository starts the download at the member that serves it (repositories-and-proxy.md R-REPO-065,
 // Q-REPO-367): the version document of npm-all, whose members are npm-local and npm-remote, downloads the version's tarball into
-// npm-remote, charged to the caller's budget key at npm-all with the usage recorded at npm-remote (usage-and-limits.md Q-LIM-2,
-// R-LIM-037); a version the local member holds starts nothing.
+// npm-remote once step 9a of the caller's budget key at npm-all has room, as the system's work recorded at npm-remote
+// (usage-and-limits.md Q-LIM-2, R-LIM-037); a version the local member holds starts nothing.
 func TestR_REPO_065_TheVersionDocumentOfAVirtualRepositoryDownloadsTheTarballAtTheRemoteMember(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{Valkey: true, Env: []string{
 		"QUADER_LIMITS_FLUSH_INTERVAL=200ms", "QUADER_LIMITS_USAGE_FLUSH_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms",
@@ -48,14 +48,16 @@ func TestR_REPO_065_TheVersionDocumentOfAVirtualRepositoryDownloadsTheTarballAtT
 		t.Errorf("the tarball was stored in the local member")
 	}
 
-	t.Run("the charge is alice's budget key at npm-all, the usage recorded at npm-remote", func(t *testing.T) {
-		alice := r.alice.ID
+	t.Run("the download is the system's, recorded at npm-remote, and alice is charged none", func(t *testing.T) {
 		id := func(key string) string { return r.st.Text(`SELECT id::text FROM repositories WHERE key = $1`, key) }
-		testenv.WaitFor(t, "the usage of the background download", 30*time.Second, func() bool {
+		testenv.WaitFor(t, "the system's usage of the background download", 30*time.Second, func() bool {
 			return r.st.Number(`SELECT COALESCE(sum(background_fetches), 0) FROM usage_bucket WHERE granularity = '5m'
-				AND subject_kind = 'user' AND subject_ref = $1 AND place = 'repository:' || $2 AND repository_id = $3::bigint`,
-				alice, id(rAll), id(rRemote)) == 1
+				AND subject_kind = 'system' AND repository_id = $1::bigint`, id(rRemote)) == 1
 		})
+		if n := r.st.Number(`SELECT COALESCE(sum(background_fetches), 0) FROM usage_bucket WHERE granularity = '5m'
+			AND subject_kind = 'user' AND subject_ref = $1`, r.alice.ID); n != 0 {
+			t.Errorf("%d background downloads charged to alice, want none", n)
+		}
 	})
 
 	t.Run("a version the local member holds starts nothing", func(t *testing.T) {

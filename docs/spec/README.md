@@ -270,8 +270,8 @@ specified as P2 in [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-022.
 
 **INV-11 · Pull-through proxy.** A remote repository fetches from its upstream on a cache miss, and
 fetches ahead only for a reason: the content of a version a client probed (named exactly that
-version or file without fetching it, directly or through a virtual repository the remote serves it for), in the background right after the probe and charged to that
-client's upstream budget, unless the repository turns it off ([repositories-and-proxy.md](repositories-and-proxy.md)
+version or file without fetching it, directly or through a virtual repository the remote serves it for), in the background right after the probe, while that
+client's upstream budget has room and as the system's work, unless the repository turns it off ([repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-065, [usage-and-limits.md](usage-and-limits.md) R-LIM-037); what a person starts through the management API (a version, every
 version of a package, a sub-section) and what a request for an allow starts for examination, each a row of the repository's download
 queue ([remote-curation.md](remote-curation.md) R-CUR-010, R-CUR-011, R-CUR-015, specified on 2026-11-23, not built); and, in the mode

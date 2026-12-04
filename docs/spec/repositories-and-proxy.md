@@ -2521,7 +2521,7 @@ Priority: **MVP** · Covers: RMT-001, RMT-002, RMT-004, RMT-015
 A remote repository proxies exactly one upstream and caches what clients ask for. In the default mode `pullThrough` it
 fetches the content of a version when a client fetches it, or, when a client only probes the version (names exactly that version
 or file without fetching it, directly or through a virtual repository the remote serves it for, Q-REPO-367), in the background right
-after the probe, charged to that client's upstream budget (R-REPO-065,
+after the probe, as the system's work once that client's upstream budget has room (R-REPO-065,
 [usage-and-limits.md](usage-and-limits.md) R-LIM-037, INV-11); `downloadOnProbe: false` turns the second off. Besides that, it fetches
 ahead only what a person starts through the management API (a version, every version of a package, a sub-section) and what a request
 for an allow starts for examination, each a row of the repository's download queue ([remote-curation.md](remote-curation.md) R-CUR-010, R-CUR-011, R-CUR-015).
@@ -4540,8 +4540,8 @@ A client that asks a remote repository about exactly one version or one file and
 OCI tag, an npm version document, a HEAD of a file - is likely to fetch that content next, or to tell a person that it can. The
 owner's wish of 2026-11-19 (walk item W-25 of the project plan): "wenn jemand wie du nur einen Probe auf ein Image macht, auch wenn
 er den Download nie anstößt, sollte Quader pro-aktiv den Download im Hintergrund schon starten." Such a request is a **probe**; the
-remote then downloads the content of that version in the background, through the same gate and engine as a mirror pass, charged to
-the probe's caller ([usage-and-limits.md](usage-and-limits.md) R-LIM-037).
+remote then downloads the content of that version in the background, through the same gate and engine as a mirror pass, as the
+system's work once step 9a of the probe's caller has room ([usage-and-limits.md](usage-and-limits.md) R-LIM-037).
 
 ### R-REPO-065 · A probe starts the background download of its version
 Priority: **P1** · Covers: quader-only
@@ -4572,9 +4572,9 @@ upstream for it: a local member that holds the file starts nothing, the version 
 holds the file; else, among the remote members the caller may fill, the first whose format's gate finds the version in the member's
 stored documents (the documents a merge read it from), and where the gate reads none (NuGet), the first. The decision below then runs
 on that member as if the probe had been addressed to it: the member's switch, patterns, `oci.platforms` and bounds, one background
-download per version of the member, the content stored in the member. The charge stays the probe's (R-LIM-037,
-[usage-and-limits.md](usage-and-limits.md) Q-LIM-2): the caller's budget key decided at the virtual repository, the member's ceiling,
-the usage recorded at the member. A format whose virtual handler answers from a member's own handler (an OCI manifest or blob, an
+download per version of the member, the content stored in the member. Step 9a stays the probe's caller's (R-LIM-037,
+[usage-and-limits.md](usage-and-limits.md) Q-LIM-2): the caller's budget key decided at the virtual repository and the member's ceiling
+are checked; the system's usage is recorded at the member. A format whose virtual handler answers from a member's own handler (an OCI manifest or blob, an
 Ansible role's archive, a Debian package file by its member path) tells the host of the probe with that member's request, which is
 the same. Every format with the classes remote and virtual answers its probes through a virtual address;
 `TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo` (`internal/formats/all`) pins it.
@@ -4603,8 +4603,8 @@ probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-deci
 5. No row of the version waits or runs in the repository's download queue, and the queue has fewer waiting rows than
    `proxy.downloads.max_waiting_per_repository` (10,000 by default): a row waits for its turn rather than being refused because others
    run ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-013, Q-CUR-18; [Q-REPO-363](#q-repo-363--what-bounds-one-background-download) as revised there).
-6. Step 9a of R-REPO-025 admits an upstream request for the probe's caller at this moment, which counts it for the caller's budget
-   key and the remote's ceiling (R-LIM-037). In `audit` a background download that 9a would have refused starts and is recorded as
+6. Step 9a of R-REPO-025 has room for an upstream request of the probe's caller at this moment, in its budget key and the remote's
+   ceiling, checked and not counted (R-LIM-037). In `audit` a background download that 9a would have refused starts and is recorded as
    `would_limit`.
 
 **The background download** is a row of origin `probe` of the repository's download queue, run by the job `remote-download` of the
@@ -4616,8 +4616,8 @@ every file goes through the format's gate, the claims ([Q-REPO-365](#q-repo-365-
 whose patterns a remote no longer has), the vulnerability scanning's rule for a miss and the integrity checks of a client's fill. A file another fetch stored meanwhile costs
 nothing; a refused file is counted and the rest goes on. One background download stores at most 1,000 files and at most the
 repository's `limits.maxArtifactBytes` (the system value `proxy.max_artifact_bytes`, 10 GiB by default) in sum; what goes beyond is
-not fetched and the job ends `bounded`. Its upstream exchanges and uncached bytes are charged to the probe's budget key and the
-remote's ceiling at the flushes after they were read (R-LIM-037, [Q-LIM-54](usage-and-limits.md#q-lim-54--a-background-download-carries-the-probes-charge-to-the-worker-as-a-ticket)).
+not fetched and the job ends `bounded`. Its upstream exchanges and uncached bytes are the system's, recorded at the remote and counted
+against no figure (R-LIM-037, [Q-LIM-315](usage-and-limits.md#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)).
 
 **What a user sees.** The row on the repository's tab **Downloads** with its counters (files, stored, present, refused, bytes), its
 outcome and its failure in the failure's own words ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-018). The versions it
@@ -4625,7 +4625,7 @@ stored are listed by R-API-081 like a client's fetch: in npm, NuGet, Ansible Gal
 the background download stored the whole content of the tag's document ([api-and-ui.md](api-and-ui.md) R-API-081, migration 00083).
 Their sizes are true by R-API-080: an OCI index counts the platforms held, marked partial while the index names more than the
 repository's list holds. **Last download** and the downloads stay the clients' (R-API-079): a background download is none. The
-usage overview counts it in `background_fetches` of the probe's caller (R-LIM-027).
+usage overview counts it in `background_fetches` of the system at the remote (R-LIM-027).
 
 **Audit and metrics** ([Q-REPO-366](#q-repo-366--a-background-download-is-audited-by-its-fills-and-counted-by-one-metric-family)): no
 audit event of its own; each file it stores records the populate event of a fill (R-AUTHZ-029) with the actor
@@ -4641,8 +4641,9 @@ Acceptance criteria:
   a further client request, the manifests of `linux/amd64` and `linux/arm64`, their configs and layers, and nothing of the third; the
   tag is listed with the size of the two and `sizePartial`; **Last download** is the probe's.
 - Integration: a `HEAD` of the tag alone lists the tag once the background download stored its content, with downloads 0.
-- Integration: the probe's caller is charged one background download, one upstream request at the decision, every further exchange
-  and the uncached bytes; in `enforce` with the caller's `upstreamRequestsPerHour` used up the probe is answered and nothing is
+- Integration: the system is charged the background download, its exchanges and the uncached bytes, the probe's caller none of them;
+  a first pull of `linux/amd64` of a tag whose index names both default platforms charges the caller its platform and the system the
+  other (`TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`); in `enforce` with the caller's `upstreamRequestsPerHour` used up the probe is answered and nothing is
   downloaded; in `audit` it is downloaded and the overview records `would_limit`.
 - Integration: with `downloadOnProbe: false`, and for a tag whose image the exclude patterns refuse, a probe stores nothing.
 - Unit, per format: the requests of the table call `Probed` with the files named there, and the package documents, the version lists

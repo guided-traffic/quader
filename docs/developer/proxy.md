@@ -554,7 +554,7 @@ format handler (a declared probe, answered with success; remote or virtual)
             decide (on the member's request for a virtual repository)
             patterns and claims per file ─ MayPopulateOn (question) ─ Cached per file until one is missing
             ─ Downloads.Queued (a waiting or running row of the version; the bound of waiting rows)
-            ─ limits.Charge.StartBackground (step 9a for the probe's caller) ─ Downloads.AddProbe (a row of origin probe)
+            ─ limits.Charge.AdmitProbe (step 9a of the probe's caller, counted nowhere) ─ Downloads.AddProbe (a row of origin probe)
 row of remote_download, started by queue.Service (remotecuration/queue)        app/wire_remote_downloads.go
 job remote-download (queue downloads, one attempt, exclusive per row)
   └─ MirrorHost.RunDownload                                                       formathost/background_download.go

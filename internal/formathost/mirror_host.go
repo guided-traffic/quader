@@ -356,7 +356,8 @@ func (m *MirrorHost) request(ctx context.Context, repo repository.Repository, p 
 }
 
 // backgroundFacts are what makes a request of the client path's wrapper a background request of a pass, of a probe's background
-// download (R-REPO-065: then charge is the probe's, limits.Engine.Resume, and the fills are recorded for system:background-download) or
+// download or a person's (R-REPO-065, R-CUR-010: a person's carries the person's charge, limits.Engine.Resume, a probe's none since it
+// is the system's work; the fills are recorded for system:background-download) or
 // of the image scanning's database task (R-VULN-044: no charge, so the engine records the system's, and the fills are recorded for
 // system:image-database).
 type backgroundFacts struct {
@@ -454,8 +455,8 @@ type passUpstream struct {
 	// since is when this attempt of the pass began: a stored document that was validated before it is not current for the
 	// pass's discovery, whatever its period says (see Document).
 	since time.Time
-	// charge and fill make the requests those of a probe's background download (R-REPO-065: charged to the probe's budget key and
-	// recorded for system:background-download) or of the image scanning's database task (R-VULN-044).
+	// charge and fill make the requests those of a download of the queue (R-REPO-065, R-CUR-010: a person's charged to the person's
+	// budget key, a probe's to the system, recorded for system:background-download) or of the image scanning's database task (R-VULN-044).
 	charge *limits.Charge
 	fill   filler
 	// queue are the facts of the queue row a run is for (R-OPS-049); zero for a pass and the image database task.
