@@ -46,6 +46,7 @@ import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
 import { malwarePackage, quarantine } from './malware';
+import { widestRow } from './version-widths';
 import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArchivesVersions } from './grade-details';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
 import { markedFile, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
@@ -1245,9 +1246,10 @@ async function* versionsTable(page: Page): AsyncGenerator<string> {
   await expect(table.locator('tbody tr')).toHaveCount(12);
   yield 'filtered';
   await page.getByRole('searchbox', { name: 'Filter versions' }).fill('');
-  // Exact: the column's help button is named "About the column Vulnerabilities", which a name matched as a part also finds.
-  await table.locator('th').getByRole('button', { name: 'Vulnerabilities', exact: true }).click();
-  await table.locator('th').getByRole('button', { name: 'Vulnerabilities', exact: true }).click();
+  // Exact: the column's help button is named "About the column Security", which a name matched as a part also finds. The column of
+  // the grade and the malware scan sorts by the grade (H-2173).
+  await table.locator('th').getByRole('button', { name: 'Security', exact: true }).click();
+  await table.locator('th').getByRole('button', { name: 'Security', exact: true }).click();
   await expect(page).toHaveURL(/sort=-vulnerabilities/);
   yield 'by-grade';
 }
@@ -3691,8 +3693,8 @@ const ver = (base: string, p: { readonly format: string; readonly name: string }
 /** The table of a package's versions where its name opens its newest version (R-UI-218, Q-UI-1242). */
 const table = (base: string, p: { readonly format: string; readonly name: string }): string => `${pkg(base, p)}/-/versions`;
 /**
- * A package's table of versions (R-UI-110): a table at 1,440 px whatever its versions carry, the version's marks and badges wrapping in
- * its cell; at 1,024 px its sortable headers alone need more than the room, and it stands as blocks (H-2173).
+ * A package's table of versions (R-UI-110): a table from 1,024 px beside the side bar whatever its versions carry (H-2173, the owner's
+ * "#114: Option e"), the version's marks and badges wrapping in its cell, its size under it, the grade over the malware scan's word.
  */
 const versionList = 'quader-data-table.versions-table';
 /**
@@ -3948,8 +3950,8 @@ export const screens: readonly Screen[] = [
   // (R-UI-110). An image's, a Debian package's page is its table (R-UI-110). A version's page has its findings, files and details, its
   // command behind the head's button (R-UI-111, Q-UI-1241).
   { id: 'package-npm', path: pkg(P, npmPackage), kinds: all, walk: versionHead, de: true },
-  { id: 'package-npm-versions', path: table(P, npmPackage), kinds: all, tables: versionList, tablesFrom: 1440 },
-  { id: 'package-npm-many', path: table(P, manyVersionsPackage), kinds: all, walk: versionsTable, tables: versionList, tablesFrom: 1440 },
+  { id: 'package-npm-versions', path: table(P, npmPackage), kinds: all, tables: versionList },
+  { id: 'package-npm-many', path: table(P, manyVersionsPackage), kinds: all, walk: versionsTable, tables: versionList },
   { id: 'package-npm-graded', path: pkg(P, gradedPackage), kinds: all },
   { id: 'package-npm-long-name', path: pkg(P, longNamePackage), kinds: ['plain'], walk: versionHead, de: true },
   // The newest version with a long README (tables, code, an image); a package of thirty versions, the switch bounded at ten; one of
@@ -3958,17 +3960,20 @@ export const screens: readonly Screen[] = [
   { id: 'package-npm-thirty', path: pkg(P, npmPackage), kinds: ['plain'], walk: manyVersionsHead(), de: true },
   { id: 'package-npm-prereleases', path: pkg(P, longNamePackage), kinds: ['plain'], walk: manyVersionsHead(true) },
   { id: 'package-npm-three-repositories', path: pkg(P, npmPackage), kinds: all, walk: threeRepositoriesHead, de: true },
-  { id: 'package-oci', path: pkg(P, ociPackage), kinds: all, de: true },
+  { id: 'package-oci', path: pkg(P, ociPackage), kinds: all, de: true, tables: versionList },
   // An image's page of twelve images: every tag in its row, the header's count of tags, the filter by any tag (Q-UI-1130).
   { id: 'package-oci-many', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagsFiltered, de: true },
   { id: 'package-nuget', path: pkg(O, nugetPackage), kinds: all, walk: versionHead, de: true },
   // The panel Badge of a public package (R-API-087): its three pictures and their snippets, naming the profile's Bastion.
   { id: 'package-nuget-badge', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeHead, de: true },
-  { id: 'package-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], tables: versionList, tablesFrom: 1440 },
+  { id: 'package-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], tables: versionList },
+  // The widest row of a table of versions (H-2173): the widest signature badge, long grades and the malware states; a table at 1,024 px
+  // in German, where it needed 705 px of 697 before its cells kept 12 px each side.
+  { id: 'package-nuget-widest-row', path: table(O, nugetPackage), kinds: ['plain'], walk: widestRow, de: ['plain'], tables: versionList },
   // Deprecation (R-API-085, Q-UI-1300 to Q-UI-1302): the banner of each format, the table and the switch with their marks, the act's
   // menu and dialog, the list Packages filtered by it (deprecations.ts).
   { id: 'deprecation-nuget-version', path: ver(O, nugetPackage, nugetPackage.versions[0]), kinds: ['power'], walk: deprecationActs, de: true, states: overlays('install', 'switch', 'acts', 'dialog') },
-  { id: 'deprecation-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], de: true, tables: versionList, tablesFrom: 1440 },
+  { id: 'deprecation-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'deprecation-npm-version', path: ver(P, longNamePackage, '0.3.0'), kinds: ['power'], walk: deprecationActs, de: true, states: overlays('install', 'switch', 'acts', 'dialog') },
   {
     id: 'deprecation-ansible-version',
@@ -3979,11 +3984,11 @@ export const screens: readonly Screen[] = [
     states: overlays('install', 'switch', 'acts', 'dialog'),
   },
   { id: 'deprecation-packages', path: `${P}/packages?deprecated=true`, kinds: ['plain'], de: true },
-  { id: 'package-deb', path: pkg(O, debPackage), kinds: all },
+  { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },
   { id: 'package-ansible', path: pkg(O, { format: 'ansible', name: collectionName }), kinds: all, walk: versionHead, de: true },
   // The head's loads (R-UI-217): the panel while the commands are read, the switch while its versions are.
   { id: 'package-npm-loading', path: pkg(P, npmPackage), kinds: ['plain'], walk: headLoading, de: true },
-  { id: 'package-ansible-versions', path: table(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], tables: versionList, tablesFrom: 1440 },
+  { id: 'package-ansible-versions', path: table(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], tables: versionList },
   // A collection of thirty versions and 96 entries of documentation: the strip, the switch and the panel in German at 1,024 px too.
   { id: 'package-ansible-thirty', path: pkg(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], walk: manyVersionsHead(), de: true },
   // The head of a version's page per format: the verb's button and its panel (Q-UI-1241).
@@ -4046,7 +4051,7 @@ export const screens: readonly Screen[] = [
   { id: 'anonymous-version-image-eol', path: `${ver(O, { format: 'oci', name: `${remoteSource.prefix}/${remoteImage.name}` }, remoteImage.single)}?tab=vulnerabilities`, kinds: ['anonymous'], walk: anonymousEndOfLife, expected: noSession, de: true },
   { id: 'anonymous-version-ansible', path: `${ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1])}?tab=vulnerabilities`, kinds: ['anonymous'], expected: noSession },
   { id: 'anonymous-repository-grades', path: `${O}/repositories/npm-open-source`, kinds: ['anonymous'], expected: noSession, de: true },
-  { id: 'anonymous-package-grades', path: table(O, publicGradedPackage), kinds: ['anonymous'], expected: noSession, tables: versionList, tablesFrom: 1440 },
+  { id: 'anonymous-package-grades', path: table(O, publicGradedPackage), kinds: ['anonymous'], expected: noSession, tables: versionList },
   { id: 'package-oci-cache', path: pkg(O, { format: 'oci', name: remoteImage.name }), kinds: all },
   { id: 'package-version-oci-cache-partial', path: `${ver(O, { format: 'oci', name: remoteImage.name }, remoteImage.partial)}?tab=details`, kinds: all },
   { id: 'package-version-oci-cache-unknown', path: `${ver(O, { format: 'oci', name: remoteImage.name }, remoteImage.unknown)}?tab=details`, kinds: ['plain'] },
@@ -4090,11 +4095,11 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   { id: 'packages-depends-on', path: `${P}/packages?format=npm&dependsOn=${encodeURIComponent(usedByMany.name)}`, kinds: ['plain'], de: true },
-  { id: 'package-npm-facts-versions', path: table(P, factsNpm), kinds: ['plain'], de: true, tables: versionList, tablesFrom: 1440 },
-  { id: 'package-nuget-facts-versions', path: table(O, factsNuget), kinds: ['plain'], de: true, tables: versionList, tablesFrom: 1440 },
-  { id: 'package-ansible-facts-versions', path: table(O, factsCollection), kinds: ['plain'], de: true, tables: versionList, tablesFrom: 1440 },
-  { id: 'package-oci-facts', path: pkg(P, factsImage), kinds: ['plain'], de: true },
-  { id: 'package-deb-facts', path: pkg(O, docsDeb), kinds: ['plain'], de: true },
+  { id: 'package-npm-facts-versions', path: table(P, factsNpm), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-nuget-facts-versions', path: table(O, factsNuget), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-ansible-facts-versions', path: table(O, factsCollection), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-oci-facts', path: pkg(P, factsImage), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-deb-facts', path: pkg(O, docsDeb), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-deb', path: ver(O, debPackage, debPackage.versions[1]), kinds: all, de: true, expected: debRelationLookups },
   // A version a remote cached, described as a published one (R-NPM-050, R-NPM-051, R-DEB-037): the remote alone holds it
   // (cached.ts). npm: the description, the dependencies and links, and the README of its tarball with headings, a table and
@@ -4200,7 +4205,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-ansible-role', path: ver(O, pipRole, pipRole.version), kinds: all, de: ['plain'] },
   { id: 'package-version-ansible-role-details', path: `${ver(O, pipRole, pipRole.version)}?tab=details`, kinds: ['plain'], de: ['plain'] },
   { id: 'package-ansible-role', path: pkg(O, pipRole), kinds: ['plain'] },
-  { id: 'package-ansible-role-versions', path: table(O, pipRole), kinds: ['plain'], tables: versionList, tablesFrom: 1440 },
+  { id: 'package-ansible-role-versions', path: table(O, pipRole), kinds: ['plain'], tables: versionList },
   { id: 'package-version-ansible-role-blocked', path: ver(O, blockedRole, blockedRole.version), kinds: ['plain'], de: ['plain'] },
   { id: 'package-version-ansible-role-bare', path: ver(O, bareRole, bareRole.version), kinds: ['plain'] },
   { id: 'search-results-roles', path: '/ui/search?q=geerlingguy&kind=package', kinds: ['plain'], de: true, tables: searchHits, tablesFrom: 1440 },
@@ -4273,7 +4278,7 @@ export const screens: readonly Screen[] = [
   { id: 'malware-marks-packages', path: `${P}/packages?q=acme`, kinds: ['plain'], walk: markedList('[data-state="malware"]'), de: true },
   { id: 'packages-malware-mark', path: `${O}/packages`, kinds: ['plain'], walk: markedNewest, de: true },
   { id: 'malware-marks-repository', path: `${P}/repositories/${malwarePackage.repo}`, kinds: ['plain'], walk: markedList('[data-state="malware"]'), de: true },
-  { id: 'malware-marks-versions', path: table(P, malwarePackage), kinds: ['plain'], walk: markedList('[data-age="current"]'), de: true, tables: versionList, tablesFrom: 1440 },
+  { id: 'malware-marks-versions', path: table(P, malwarePackage), kinds: ['plain'], walk: markedList('[data-age="current"]'), de: true, tables: versionList },
   { id: 'malware-marks-image-tags', path: pkg(P, ociPackage), kinds: ['plain'], walk: markedList(), de: true },
   { id: 'malware-marks-version', path: ver(P, malwarePackage, '2.2.0'), kinds: ['plain'], walk: markedVersion, de: true },
   { id: 'malware-marks-image', path: ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0]), kinds: ['plain'], walk: markedVersion, de: true },

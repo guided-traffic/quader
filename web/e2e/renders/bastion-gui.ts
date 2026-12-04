@@ -283,6 +283,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-packages-malware-mark', path: `${P}/packages`, kinds: ['anonymous'], walk: markedNewest, de: true },
   // The versions of a package with open findings in some of them, and a version with its findings, signatures and files.
   { id: 'bastion-package', path: pkg(publicGradedPackage), kinds: ['anonymous'], de: true },
+  // Its table of versions: the column Security, the size under the version and the row's command as an icon, a table from 1,024 px.
+  { id: 'bastion-package-versions', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], de: true, tables: 'quader-data-table.versions-table' },
   {
     id: 'bastion-version-findings',
     path: `${ver(publicGradedPackage, publicGradedPackage.version)}?tab=vulnerabilities`,
@@ -296,7 +298,7 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-version-nuget-badge', path: ver(nugetPackage, nugetPackage.versions[1]), kinds: ['anonymous'], walk: badgeHead, expected: lookups, de: true },
   { id: 'bastion-version-deb', path: ver(debian, debian.version), kinds: ['anonymous'], expected: lookups, de: true },
   // An image of the public remote: its tags, then a tag with its platforms and layers.
-  { id: 'bastion-image', path: pkg(image), kinds: ['anonymous'], de: true },
+  { id: 'bastion-image', path: pkg(image), kinds: ['anonymous'], de: true, tables: 'quader-data-table.versions-table' },
   // A row's Pull or Install of the flat list and of an image's tags, its panel open (R-UI-269): how a visitor pulls a public image.
   { id: 'bastion-packages-menu', path: `${P}/packages`, kinds: ['anonymous'], walk: rowCommandFromList, de: true },
   { id: 'bastion-image-menu', path: pkg(image), kinds: ['anonymous'], walk: rowCommandFromList, de: true },

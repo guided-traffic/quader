@@ -383,6 +383,13 @@ td.class-cell .material-icons {
 
 // ---- Data table --------------------------------------------------------------------------
 
+// The table of a package's versions keeps 12 px each side of a cell, not 16 (H-2173): in German, with the widest signature badge
+// ("Verifiziert · öffentlich") and the column Security, its five columns needed 705 px at 1,024 px beside the side bar, which has 697.
+// The 40 px are taken from the spacing, not from a column the owner chose ("#114: Option e", 2026-12-04). Its blocks keep theirs.
+.quader-data-table.versions-table:not(.stacked) table.data :is(th, td) {
+  padding-inline: var(--quader-space-3);
+}
+
 .quader-data-table {
   display: block;
 

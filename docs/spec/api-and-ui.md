@@ -11018,13 +11018,13 @@ Priority: **MVP** · Covers: quader-only
 
 The same owner's rule, for the table of a package's versions (R-UI-110). What the table gains stands under a cell it has
 ([Q-UI-1318](#q-ui-1318--a-versions-downloads-and-an-images-digest-stand-under-a-cell-the-table-has)), so it adds no width; the table
-stands at 1,440 px and as blocks at 1,024 px
-([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)).
+stands from 1,024 px beside the side bar
+([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px), closed).
 
 - **Downloads**: in every format's table, under **Last download**, "410 downloads": `downloadCount` of each version (R-API-079), which
   the list carries already.
 - **Digest**: an image's row names its manifest under its tags: the first twelve hex digits, the whole as its title, as a file's hash
-  stands under its path (Q-UI-1002); its copy button is on the tag's page (Details).
+  stands under its path (Q-UI-1002), and its size after it ("2264eb92ed5e · 291 B"); its copy button is on the tag's page (Details).
 - The date's column is the format's word ([Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen)).
 - The marks **Deprecated** and **Unlisted** of R-API-085 stand beside a version's name as **Pre-release** does, and wrap between each
   other and the signature badge, as an image's tags wrap.
@@ -35233,6 +35233,7 @@ last does not part the sign from its word. The head stands on the first line of 
 | npm, English | 1,020 | 988 | 189 → 156 |
 | NuGet, English | 1,041 | 1,009 | 189 → 156 |
 
+With the rest of the owner's "#114: Option e" of the same day the table of versions is a table from 1,024 px too (H-2173, closed).
 Code: `wraps` and the template of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 Checked by: the fixture `R-UI-171 R-UI-176 a sortable header wraps inside its button, the head on its first line and the sign beside the
 arrow; unmarked or centred it is found` (`make ui-layout-test`); the layout checks `broken` (a sort button of a header that may wrap is
@@ -35530,15 +35531,24 @@ no build: its window follows a new build only where a script is gone (H-2324). L
 
 ### H-2173 · The table of versions stands as blocks at 1,024 px
 
-Stage: the table of a package's versions (R-UI-110) at 1,024 px beside the pinned side bar, 697 px of room, against Q-UI-969. Subject:
-every package whose table shows grades and malware scans (every seeded npm, NuGet and Ansible package). Measured on 2026-12-04 with
-realistic rows, sortable headers wrapping
-([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)):
-npm needs 988 px at its columns' least in English and 1,063 in German, NuGet 1,009 and 1,100. The columns of the row's Install (105 px,
-German 138) and **Malware scan** (148, German 140) came on 2026-11-27, after npm's table was last a table at 1,024 px (Q-UI-1318); the
-version's cell is not the cause (its least is its widest badge). At 1,440 px the table stands in both languages, and the renders hold it
-there (`tablesFrom` of the version lists in `screens.ts`). Live. What closes it: the owner's choice of what leaves a column at 1,024 px
-(a fact under the version, as an image's digest; a column dropped below 64 rem, Q-UI-308).
+Stage: the table of a package's versions (R-UI-110) at 1,024 px beside the pinned side bar, 697 px of room. **Closed on 2026-12-04** by the
+owner's "#114: Option e": sortable headers wrap (Q-UI-1666), the size is a line under the version and the grade and the malware scan one
+column **Security** (Q-UI-450), the row's command an icon (Q-UI-1633), the grade's counts wrap, and the table's cells keep 12 px each side
+instead of 16 (`.versions-table` of [_list-screens.scss](../../web/src/styles/_list-screens.scss)): with the widest signature badge
+("Verifiziert · öffentlich") in German its columns had needed 705 px, 8 more than the room. Measured with realistic rows (grades with long
+counts, every malware state, downloads, a deprecation, that badge) at the columns' least, against 697 px:
+
+| Format | English | German |
+|---|---|---|
+| npm | 612 | 665 |
+| NuGet | 619 | 665 |
+| OCI image | 625 | 650 |
+| Ansible, Debian (Malware scan, no grades) | 603 | 646 |
+
+Before, with the wrapping headers alone, npm and NuGet needed 988 and 1,009 px in English and 1,063 and 1,100 in German. The renders hold every version list from 1,024 px (`tables` of the
+version lists in `screens.ts`, the Bastion's in `bastion-gui.ts`), and `package-nuget-widest-row` holds the German NuGet table with that
+badge, long grades and the malware states. What remains: a German table keeps 32 px; a sixth column (**Repositories** where the versions'
+holders differ, Q-UI-457) stacks it at 1,024 px, as a list of more columns than its room holds does.
 
 ### H-2172 · An image's date word follows the version's holders, not each row
 
