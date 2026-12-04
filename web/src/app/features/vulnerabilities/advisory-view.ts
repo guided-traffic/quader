@@ -39,8 +39,8 @@ export function referenceLinks(advisory: Pick<VulnerabilityAdvisory, 'references
  * The advisory's `details` are Markdown from an untrusted source (R-VULN-006). The API renders them with the sanitizer
  * of the package README and sends the result as `detailsHtml`; the view binds that HTML through the README component
  * (Angular's sanitizer and the Trusted Types policy as further layers, the component's own link and image rules) and
- * never renders `details` itself (Q-VULN-52). A reference is a link only for an http or https address, with
- * `rel="nofollow noopener noreferrer"` and no `target`.
+ * never renders `details` itself (Q-VULN-52). A reference is a link only for an http or https address; it and the
+ * source's link open in a new tab (`target="_blank"`) with `rel="nofollow noopener noreferrer"` (`EXTERNAL_REL`).
  */
 @Component({
   selector: 'quader-advisory',
