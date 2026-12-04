@@ -1783,6 +1783,17 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   order.
 - **The owner on CI P1's preview (version 2, the spacing fix), 2026-12-04: "CI P1 freigegeben"** — the issuer form's and the mapping
   editor's check boxes keep a text field's room before the next field, and a field of one claim starts one line high.
+- **The owner on CI P5's preview, 2026-12-04: "CI P5 freigeben"** — the mapping editor's "Pick from GitHub …" (and GitLab,
+  Bitbucket, Forgejo) searches the provider with the user's connected account: organisation, repository, branch (protected ones
+  marked), environment; the pick pins IDs with the readable name beside them; without an account the editor bounces through the
+  connection and returns with its draft. Before landing, as the preview said: the dialog read "Pick from GitHub" for a mapping of the
+  GitLab issuer `gitlab-internal`; an issuer's picker must search only its own CI system's provider (render seed or a missing check,
+  found and fixed). Lands after CI P4, rebased, its migration numbered in landing order.
+- **Finding, 2026-12-04 (CI P6):** the Entra fixture (`internal/ci/profile/fixtures/entra.json`) carries `aud` = Quader's base URL,
+  while a v2.0 access token's `aud` is always the API's client ID (Microsoft's claims reference); the manual already says so, the
+  fixture and R-CI-034 follow.
+- **Finding, 2026-12-04 (CI P1, run 47359673455):** the access-long journey of the CI issuer still looked for the title "New CI
+  issuer", and the states walk of the admin lists filled the issuances filter's removed `projectId`; P1's builder fixes both.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
