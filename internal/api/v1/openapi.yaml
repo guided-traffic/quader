@@ -29243,7 +29243,7 @@ components:
     CiProfile:
       type: object
       additionalProperties: false
-      required: [id, kind, title, hosts, roles, pinClaims, requiredClaims, singleUseSubjectTokens, publicIssuer, toleratedAudiences, refFormat, unconfirmedProtection, suggestions, fixture]
+      required: [id, kind, title, hosts, roles, pinClaims, requiredClaims, singleUseSubjectTokens, publicIssuer, toleratedAudiences, audienceRequired, refFormat, unconfirmedProtection, suggestions, fixture]
       properties:
         id: {type: string, description: "The kind of a named kind, the recipe's name of a recipe."}
         kind: {type: string, enum: [gitlab, github, bitbucket, generic]}
@@ -29287,6 +29287,7 @@ components:
         singleUseSubjectTokens: {type: boolean}
         publicIssuer: {type: boolean}
         toleratedAudiences: {type: array, items: {type: string}}
+        audienceRequired: {type: boolean, description: "The system's tokens never name this server's URL in `aud` (a v2.0 Entra token's is the client ID of the app registration), so an issuer of it names `allowedAudiences` (R-CI-034)."}
         refFormat: {type: string, enum: [bare, full], description: "`full`: the ref claim writes `refs/heads/<branch>`."}
         unconfirmedProtection: {type: [string, "null"], pattern: "^(branch|identity|unnamed)$", description: The case of R-CI-032 of the profile's writes; null where the system confirms protection.}
         snippet: {type: string, enum: [gitlab-ci, github-actions, bitbucket-pipelines], description: The snippet kind of R-CI-027; absent for a recipe.}

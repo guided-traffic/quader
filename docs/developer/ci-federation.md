@@ -649,7 +649,7 @@ flowchart LR
 |---|---|
 | [internal/ci/profile/profile.go](../../internal/ci/profile/profile.go) | `Profile`, `Host`, `Fixture`; `All`, `ByID`, `Recipes`, `Generic`, `Of` (the profile an issuer evaluates with), `PublicByConstruction`; `check` holds every entry to its fixture at start |
 | [internal/ci/profile/table.go](../../internal/ci/profile/table.go) | the table: `gitlab`, `github`, `bitbucket` and the recipes `forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes` |
-| [internal/ci/profile/fixtures](../../internal/ci/profile/fixtures) | one token per profile, `{"source": "recorded …" or "documented <url>", "claims": …}` (Q-CI-88) |
+| [internal/ci/profile/fixtures](../../internal/ci/profile/fixtures) | one token per profile, `{"source": "recorded …" or "documented <url>", "claims": …}` (Q-CI-88); a profile with `AudienceRequired` (Entra: `aud` is the app registration's client ID) refuses a fixture whose `aud` is a URL |
 | [internal/ci/claims/roles.go](../../internal/ci/claims/roles.go) | `ClaimRef` (a claim path), `Roles` (`Of` the identity, `CrossProject`, `Snapshot`, `Unconfirmed`, `WritePins`), `Identity` |
 | [internal/ci/claims/check.go](../../internal/ci/claims/check.go) | `checkProtection` (R-CI-011 on the profile's protection claim, else R-CI-032), `pinnedBy` (an identity pin counts as a pin), `Unconfirmed` (the note) |
 | [internal/ci/issuers_validate.go](../../internal/ci/issuers_validate.go) | `presetOf`, `buildProfile` (kind, recipe, role claims, tolerated audiences), the profile's defaults in `buildPolicy` |
@@ -673,7 +673,7 @@ flowchart LR
 |---|---|
 | `TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture`, `TestR_CI_031_TheHostsOfAProfile`, `TestR_CI_032_*` ([profile_test.go](../../internal/ci/profile/profile_test.go)) | unit, milliseconds, the fixtures (KB) |
 | `TestR_CI_031_AToleratedAudienceStandsBesideQuadersButNeverAlone` ([subject_test.go](../../internal/ci/subject/subject_test.go)) | unit, 0.1 s |
-| `TestR_CI_031_AnIssuerTakesItsProfilesDefaults`, `TestR_CI_027_TheGitHubAndBitbucketSnippets` ([internal/ci](../../internal/ci)) | unit, milliseconds |
+| `TestR_CI_031_AnIssuerTakesItsProfilesDefaults`, `TestR_CI_034_AnEntraIssuerNamesItsAudience`, `TestR_CI_027_TheGitHubAndBitbucketSnippets` ([internal/ci](../../internal/ci)) | unit, milliseconds |
 | `TestDoubleAnIssuerWithAPathMintsAnotherSystemsClaims` ([stub_test.go](../../test/oidcstub/stub_test.go)) | the double's own, 0.1 s |
 | `TestR_CI_025_*`, `TestR_CI_033_*`, `TestR_CI_034_*`, `TestR_CI_002_TheConnectionTestOfAnUnsavedIssuer` ([providers_test.go](../../test/integration/ci/providers_test.go)) | integration, about 13 s together with their setup; bytes of claims |
 

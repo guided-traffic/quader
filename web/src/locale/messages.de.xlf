@@ -1475,9 +1475,18 @@
         <target>Der Aussteller bietet keinen der erlaubten Signaturalgorithmen an.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.pin-claim-immutable">
+    <unit id="problem.ci.audience-required">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:20</note>
+      </notes>
+      <segment>
+        <source>Enter at least one audience.</source>
+        <target>Geben Sie mindestens eine Audience ein.</target>
+      </segment>
+    </unit>
+    <unit id="problem.ci.pin-claim-immutable">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:22</note>
       </notes>
       <segment>
         <source>A pin claim must be an immutable ID of the CI system, such as GitLab&apos;s project_id or GitHub&apos;s repository_id, never a name or a path.</source>
@@ -1486,7 +1495,7 @@
     </unit>
     <unit id="problem.ci.public-issuer-required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:22</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:24</note>
       </notes>
       <segment>
         <source>This issuer URL is public by construction, so it cannot be marked as a private issuer.</source>
@@ -1495,7 +1504,7 @@
     </unit>
     <unit id="problem.ci.snippet-kind-not-available">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:24</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:26</note>
       </notes>
       <segment>
         <source>This CI snippet is not offered for this issuer: each CI system has its own, and the manual describes the job of another CI system.</source>
@@ -1504,7 +1513,7 @@
     </unit>
     <unit id="problem.ci.issuer-managed-by-configuration">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:26</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:28</note>
       </notes>
       <segment>
         <source>This issuer is declared in config.ci.issuers of the Helm configuration and can only be changed there.</source>
@@ -1513,7 +1522,7 @@
     </unit>
     <unit id="problem.ci.unconfirmed-write-unpinned">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:28</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:30</note>
       </notes>
       <segment>
         <source>This CI system does not confirm that a branch is protected. A mapping that can publish, overwrite or delete must pin the repository and the exact branch with equals (and the environment where there is one), or, where the token names no repository, its identity.</source>
@@ -1522,7 +1531,7 @@
     </unit>
     <unit id="problem.ci.every-job-on-public-issuer">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:30</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:32</note>
       </notes>
       <segment>
         <source>This issuer is public: here “every job” would be every job of every account at this CI service. Give the jobs of one group, organisation or workspace read access with a mapping that pins its ID.</source>
@@ -1531,7 +1540,7 @@
     </unit>
     <unit id="problem.ci.every-job-read-only">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:32</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:34</note>
       </notes>
       <segment>
         <source>Every job of an issuer can only read. Remove the other actions, and any policy or group that grants more than read.</source>
@@ -1540,7 +1549,7 @@
     </unit>
     <unit id="problem.ci.every-job-tier-only">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:34</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:36</note>
       </notes>
       <segment>
         <source>The condition &quot;every job&quot; belongs to the issuer&apos;s own setting for every job and to no other mapping.</source>
@@ -1549,7 +1558,7 @@
     </unit>
     <unit id="problem.ci.pin-required-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:36</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:38</note>
       </notes>
       <segment>
         <source>The issuer is public, so the condition must pin a repository or a group: add an equals or in condition on one of the issuer&apos;s pin claims.</source>
@@ -1558,7 +1567,7 @@
     </unit>
     <unit id="problem.ci.catch-all-condition">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:38</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:40</note>
       </notes>
       <segment>
         <source>This condition matches every job of the issuer. Narrow it down to a project, a namespace or a ref.</source>
@@ -1567,7 +1576,7 @@
     </unit>
     <unit id="problem.ci.unprotected-write-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:40</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:42</note>
       </notes>
       <segment>
         <source>A mapping that can publish, overwrite or delete must require protected refs: add the condition that the issuer&apos;s protection claim (ref_protected) is true, or allow unprotected refs in the options.</source>
@@ -1576,7 +1585,7 @@
     </unit>
     <unit id="problem.ci.unpinned-write-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:42</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:44</note>
       </notes>
       <segment>
         <source>A mapping that can publish, overwrite or delete must pin a repository or a group with an equals or in condition.</source>
@@ -1585,7 +1594,7 @@
     </unit>
     <unit id="problem.ci.empty-grant">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:44</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:46</note>
       </notes>
       <segment>
         <source>The mapping grants nothing. Add a policy, a group or an inline grant.</source>
@@ -1594,7 +1603,7 @@
     </unit>
     <unit id="problem.ci.template-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:46</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:48</note>
       </notes>
       <segment>
         <source>The template is not valid. Check the braces, the claim name and the filter names.</source>
@@ -1603,7 +1612,7 @@
     </unit>
     <unit id="problem.ci.template-unanchored">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:50</note>
       </notes>
       <segment>
         <source>A template in a repository pattern needs literal text next to the claim, for example a fixed suffix after it.</source>
@@ -1612,7 +1621,7 @@
     </unit>
     <unit id="problem.ci.condition-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:50</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:52</note>
       </notes>
       <segment>
         <source>The condition is not valid: an empty list, too deep (4 levels), too many conditions (64), too many values (256), or a pattern that does not compile.</source>
@@ -1621,7 +1630,7 @@
     </unit>
     <unit id="problem.ci.mapping-limit-reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:52</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:54</note>
       </notes>
       <segment>
         <source>This issuer has the maximum number of mappings. Delete one first.</source>
@@ -1630,7 +1639,7 @@
     </unit>
     <unit id="problem.ci.priority-taken">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:54</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:56</note>
       </notes>
       <segment>
         <source>Another mapping of this tier has this priority. Priorities are unique within a tier.</source>
@@ -1639,7 +1648,7 @@
     </unit>
     <unit id="problem.ci.unknown-policy">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:56</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:58</note>
       </notes>
       <segment>
         <source>A policy of the list does not exist.</source>
@@ -1648,7 +1657,7 @@
     </unit>
     <unit id="problem.ci.unknown-group">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:58</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
       </notes>
       <segment>
         <source>A group of the list does not exist.</source>
@@ -1657,7 +1666,7 @@
     </unit>
     <unit id="problem.ci.groups-not-allowed-in-project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:62</note>
       </notes>
       <segment>
         <source>A project&apos;s mapping cannot carry groups. Groups are global grants; use the project&apos;s policies or inline grants.</source>
@@ -1666,7 +1675,7 @@
     </unit>
     <unit id="problem.ci.policy-outside-project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:62</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:64</note>
       </notes>
       <segment>
         <source>A project&apos;s mapping can carry only the project&apos;s own policies.</source>
@@ -1675,7 +1684,7 @@
     </unit>
     <unit id="problem.ci.issuer-not-available">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:64</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:66</note>
       </notes>
       <segment>
         <source>This CI system is not available to projects. An administrator of Quader makes it available; until then a project&apos;s mapping on it can be deleted, not changed.</source>
@@ -1684,7 +1693,7 @@
     </unit>
     <unit id="problem.ci.egress-denied">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:66</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:68</note>
       </notes>
       <segment>
         <source>The server may not reach this address.</source>
@@ -1693,7 +1702,7 @@
     </unit>
     <unit id="problem.ci.connect-required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:68</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:70</note>
       </notes>
       <segment>
         <source>This sign-in has no access to your account at the provider, or the provider no longer accepts it. Connect the account again to go on.</source>
@@ -1702,7 +1711,7 @@
     </unit>
     <unit id="problem.ci.sso-required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:70</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:72</note>
       </notes>
       <segment>
         <source>GitHub shows this organization only after you authorize the app for its single sign-on. Authorize it at GitHub, then search again.</source>
@@ -1711,7 +1720,7 @@
     </unit>
     <unit id="problem.ci.provider-rate-limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:72</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:74</note>
       </notes>
       <segment>
         <source>The provider limits the requests of your account for now. Search again after the time it names.</source>
@@ -1720,7 +1729,7 @@
     </unit>
     <unit id="problem.ci.pick-not-supported">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:74</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:76</note>
       </notes>
       <segment>
         <source>The tokens of this CI system carry no claim for what was picked, so it cannot become a condition.</source>
@@ -1729,7 +1738,7 @@
     </unit>
     <unit id="problem.ci.browse-provider-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:76</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:78</note>
       </notes>
       <segment>
         <source>Choose a provider connection of this CI system&apos;s kind, or none.</source>
@@ -1738,7 +1747,7 @@
     </unit>
     <unit id="problem.ci.invalid-labels">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:78</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:80</note>
       </notes>
       <segment>
         <source>A mapping keeps at most 16 labels of the picker, each of 1 to 256 characters.</source>
@@ -1747,7 +1756,7 @@
     </unit>
     <unit id="problem.ci.invalid-snippet">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:80</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:82</note>
       </notes>
       <segment>
         <source>No snippet can be made for this mapping and client.</source>
@@ -12593,7 +12602,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:54</note>
         <note category="location">src/app/features/ci/issuer-form.ts:106</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:416</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:421</note>
       </notes>
       <segment>
         <source>Available to projects</source>
@@ -12635,7 +12644,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:58</note>
         <note category="location">src/app/features/ci/issuer-form.ts:110</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:409</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:414</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -12911,15 +12920,6 @@
         <target>Akzeptierte Audiences</target>
       </segment>
     </unit>
-    <unit id="ci.form.audiences-hint">
-      <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:236,238</note>
-      </notes>
-      <segment>
-        <source>One per line. Empty: the base URL of this server and npm:host.</source>
-        <target>Eine pro Zeile. Leer: die Basis-URL dieses Servers und npm:Host.</target>
-      </segment>
-    </unit>
     <unit id="ci.form.public-check-any">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:239,240</note>
@@ -13093,7 +13093,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:407</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:412</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -13102,7 +13102,7 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:408</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:413</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
@@ -13111,7 +13111,7 @@
     </unit>
     <unit id="ci.form.public-help-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:412</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:417</note>
       </notes>
       <segment>
         <source>Leave it on unless only trusted people can create groups and repositories on this CI system. Off, a read-only mapping may match by path alone and then also grants to a repository that takes over a freed path.</source>
@@ -13120,7 +13120,7 @@
     </unit>
     <unit id="ci.form.path-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:413</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:418</note>
       </notes>
       <segment>
         <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
@@ -13129,7 +13129,7 @@
     </unit>
     <unit id="ci.form.profiles-loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:414</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:419</note>
       </notes>
       <segment>
         <source>Loading the CI systems…</source>
@@ -13138,7 +13138,7 @@
     </unit>
     <unit id="ci.form.available-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:417</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:422</note>
       </notes>
       <segment>
         <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
@@ -13147,7 +13147,7 @@
     </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:418</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:423</note>
         <note category="location">src/app/features/ci/project-ci.ts:77</note>
       </notes>
       <segment>
@@ -13157,7 +13157,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:419</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:424</note>
         <note category="location">src/app/features/ci/project-ci.ts:78</note>
       </notes>
       <segment>
@@ -13167,7 +13167,7 @@
     </unit>
     <unit id="ci.form.browse-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:444</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:449</note>
       </notes>
       <segment>
         <source>The provider connection the mapping editor searches with for repositories and branches, so that nobody types their IDs. The default is the connection on the host that runs this CI system.</source>
@@ -13176,16 +13176,34 @@
     </unit>
     <unit id="ci.form.browse-none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:465</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:470</note>
       </notes>
       <segment>
         <source>None: the condition is typed by hand</source>
         <target>Keine: die Bedingung wird von Hand geschrieben</target>
       </segment>
     </unit>
+    <unit id="ci.form.audiences-hint">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:491</note>
+      </notes>
+      <segment>
+        <source>One per line. Empty: the base URL of this server and npm:host.</source>
+        <target>Eine pro Zeile. Leer: die Basis-URL dieses Servers und npm:Host.</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.audiences-required-hint">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:492</note>
+      </notes>
+      <segment>
+        <source>One per line. For Entra, the client ID of Quader&apos;s app registration; its tokens never name this server&apos;s address.</source>
+        <target>Eine pro Zeile. Bei Entra die Client-ID der App-Registrierung von Quader; die Token nennen nie die Adresse dieses Servers.</target>
+      </segment>
+    </unit>
     <unit id="ci.form.recipe-other">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:489</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:498</note>
       </notes>
       <segment>
         <source>Another system: name its claims yourself</source>
@@ -13194,7 +13212,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:505</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:514</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -13203,7 +13221,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:510</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:519</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -13212,7 +13230,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:716</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:725</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -13221,7 +13239,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:811</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:820</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -13230,7 +13248,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:833</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:842</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>

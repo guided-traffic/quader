@@ -171,7 +171,7 @@ function issuerConflictFields(): Record<string, string> {
           }
           @if (hostParam(); as param) {
             <quader-text-field
-              [width]="param === 'host' ? 'name' : 'bytes'"
+              [width]="param === 'host' || param === 'tenant' || param === 'organization' ? 'name' : 'bytes'"
               [label]="paramName(param)"
               name="hostValue"
               [value]="hostValue()"
@@ -231,9 +231,9 @@ function issuerConflictFields(): Record<string, string> {
           name="audiences"
           type="textarea" [grow]="true"
           [(value)]="audiences"
+          [required]="audienceRequired()"
           [error]="fieldError('/allowedAudiences')"
-          i18n-hint="@@ci.form.audiences-hint"
-          hint="One per line. Empty: the base URL of this server and npm:host."
+          [hint]="audienceRequired() ? audiencesRequiredHint : audiencesHint"
         />
         <quader-checkbox [checked]="publicIssuer()" [help]="publicHelp" [about]="publicName" (checkedChange)="publicIssuer.set($event)">
           <ng-container i18n="@@ci.form.public-check-any">Public issuer: every mapping must pin an ID of a repository or a group</ng-container>
@@ -339,6 +339,11 @@ function issuerConflictFields(): Record<string, string> {
      */
     quader-checkbox,
     .algorithms {
+      margin-block-end: var(--quader-space-3);
+    }
+    /* A refused save's notice keeps the same room before the form's first field. */
+    quader-error-notice {
+      display: block;
       margin-block-end: var(--quader-space-3);
     }
     quader-checkbox:has(+ quader-checkbox) {
@@ -481,6 +486,10 @@ export class IssuerForm {
   protected readonly profilesLoading = signal(true);
   protected readonly profile = computed(() => profileOf(this.profiles(), this.kind(), this.recipe()));
   protected readonly hosts = computed(() => this.profile()?.hosts ?? []);
+  /** The system's tokens never name this server's URL (R-CI-034): the field has no default and must be filled. */
+  protected readonly audienceRequired = computed(() => this.profile()?.audienceRequired === true);
+  protected readonly audiencesHint = $localize`:@@ci.form.audiences-hint:One per line. Empty: the base URL of this server and npm:host.`;
+  protected readonly audiencesRequiredHint = $localize`:@@ci.form.audiences-required-hint:One per line. For Entra, the client ID of Quader's app registration; its tokens never name this server's address.`;
   protected readonly hostParam = computed(() => this.hosts().find((h) => h.id === this.host())?.param ?? null);
   protected readonly recipeOptions = computed<readonly SelectOption[]>(() => [
     ...this.profiles()

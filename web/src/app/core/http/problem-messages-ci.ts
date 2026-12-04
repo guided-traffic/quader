@@ -16,6 +16,8 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.no-usable-keys:The issuer publishes no signing key that Quader can use. Keys that are too weak or of an unknown type are ignored.`;
     case 'algorithms_not_offered':
       return $localize`:@@problem.ci.algorithms-not-offered:The issuer does not offer any of the allowed signing algorithms.`;
+    case 'audience_required':
+      return $localize`:@@problem.ci.audience-required:Enter at least one audience.`;
     case 'pin_claim_not_immutable':
       return $localize`:@@problem.ci.pin-claim-immutable:A pin claim must be an immutable ID of the CI system, such as GitLab's project_id or GitHub's repository_id, never a name or a path.`;
     case 'public_issuer_required':

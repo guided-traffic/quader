@@ -597,6 +597,21 @@ describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea[name="protectionClaim"]')!.value).toBe('');
   });
 
+  it('R-CI-034 the Entra recipe has no default audience: the field is required and says what goes in it', async () => {
+    const { root, fixture } = await renderScreen(IssuerCreate);
+    await sleep(fixture, 30);
+    const hint = () => text(root.querySelector('textarea[name="audiences"]')!.closest('.field')!.querySelector('.hint')!);
+    expect(hint()).toContain('Empty: the base URL of this server');
+    buttonByText(root, 'Other CI system').click();
+    await settle(fixture);
+    const recipe = root.querySelector<HTMLSelectElement>('select[name="recipe"]')!;
+    recipe.value = 'entra';
+    recipe.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="audiences"]')!.required).toBe(true);
+    expect(hint()).toContain("the client ID of Quader's app registration");
+  });
+
   it('R-CI-032 a mapping that writes where the CI system confirms no protection carries its note in the list', async () => {
     const { root } = await renderScreen(MappingList, {
       inputs: { issuer: 'gitlab-com' },

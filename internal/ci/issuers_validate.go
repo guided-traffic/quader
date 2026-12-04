@@ -230,6 +230,9 @@ func buildProfile(in IssuerInput, is *Issuer) []errs.FieldError {
 func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError {
 	var fe []errs.FieldError
 	switch {
+	case in.AllowedAudiences == nil && presetOf(in.Kind, in.Recipe).AudienceRequired:
+		fe = append(fe, field("/allowedAudiences", "audience_required",
+			"Enter at least one audience. For Entra, the client ID of Quader's app registration; its tokens never name this server's address."))
 	case in.AllowedAudiences == nil:
 		auds, err := defaultAudiences(lim.BaseURL)
 		if err != nil {

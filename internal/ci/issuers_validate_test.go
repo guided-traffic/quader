@@ -322,3 +322,21 @@ func TestR_CI_031_AnIssuerTakesItsProfilesDefaults(t *testing.T) {
 		t.Errorf("an empty protection claim names none: %+v", fj.ProtectionClaim)
 	}
 }
+
+// TestR_CI_034_AnEntraIssuerNamesItsAudience: a v2.0 Entra access token's aud is always the client ID of the app registration it
+// is for, never this server's URL, so an issuer of the Entra recipe without allowed_audiences is refused instead of taking the
+// base URL that no token would carry; with the client ID it is created and the fixture's token is of that audience.
+func TestR_CI_034_AnEntraIssuerNamesItsAudience(t *testing.T) {
+	in := IssuerInput{Name: "ado", Kind: KindGeneric, Recipe: "entra", Issuer: "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0"}
+	if _, fields := buildIssuer(in, limits()); !slices.Contains(codes(fields), "/allowedAudiences audience_required") {
+		t.Fatalf("without audiences: %v", codes(fields))
+	}
+	in.AllowedAudiences = []string{"8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"}
+	is, fields := buildIssuer(in, limits())
+	if len(fields) > 0 {
+		t.Fatal(codes(fields))
+	}
+	if aud, _ := is.Profile().Fixture.Claims["aud"].(string); !slices.Contains(is.AllowedAudiences, aud) {
+		t.Errorf("the fixture's aud %v is not among %v", aud, is.AllowedAudiences)
+	}
+}

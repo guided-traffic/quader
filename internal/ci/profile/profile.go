@@ -93,7 +93,11 @@ type Profile struct {
 	PublicIssuer bool `json:"publicIssuer"`
 	// ToleratedAudiences are audiences that may stand beside Quader's own in aud (R-CI-031).
 	ToleratedAudiences []string `json:"-"`
-	RefFormat          string   `json:"refFormat"`
+	// AudienceRequired marks a system whose tokens never name this server's URL in aud, so the defaults of
+	// allowed_audiences (the base URL and npm:<host>) could never match and an issuer names its audiences (R-CI-034):
+	// a v2.0 Entra access token's aud is always the client ID of the app registration it is for.
+	AudienceRequired bool   `json:"audienceRequired"`
+	RefFormat        string `json:"refFormat"`
 	// Snippet is the snippet kind of R-CI-027 for this profile, "" for a recipe (its job side is a manual page).
 	Snippet     string       `json:"snippet,omitempty"`
 	Suggestions []Suggestion `json:"suggestions"`
@@ -231,6 +235,9 @@ func (p Profile) check() error {
 		if _, ok := r.Value(c); !ok {
 			return fmt.Errorf("profile %s: the fixture does not resolve the role claim %s", p.ID, r)
 		}
+	}
+	if aud, _ := c["aud"].(string); p.AudienceRequired && strings.HasPrefix(aud, "https://") {
+		return fmt.Errorf("profile %s: its tokens never name this server's URL, but the fixture's aud is one", p.ID)
 	}
 	if _, ok := c["jti"]; p.SingleUse && !ok {
 		return fmt.Errorf("profile %s: single use without a jti in the fixture", p.ID)

@@ -125,7 +125,7 @@ cannot be mixed up):
 | `issuer` | Expected `iss`, compared exactly (no trailing-slash or case normalization) | — |
 | `discovery_url` | OIDC discovery document | `null` = `<issuer>/.well-known/openid-configuration` # default (proposed) |
 | `jwks_uri` | Overrides the key-set URL from discovery | `null` # default (proposed) |
-| `allowed_audiences` | Accepted `aud` values, exact string match; at least one entry, so the audience is always checked (R-CI-004 step 7). The second default value serves npm-family trusted publishing (below) | `[<server.base_url>, "npm:<host name of server.base_url>"]` # default (proposed) |
+| `allowed_audiences` | Accepted `aud` values, exact string match; at least one entry, so the audience is always checked (R-CI-004 step 7). The second default value serves npm-family trusted publishing (below). A profile whose tokens never name this server (the Entra recipe, R-CI-034) has no default: the request names them | `[<server.base_url>, "npm:<host name of server.base_url>"]` # default (proposed) |
 | `exclusive_audience` | Every element of `aud` must be an entry of `allowed_audiences`, so the token names no recipient other than Quader (Q-CI-3) | `true` # default (proposed) |
 | `allowed_algorithms` | JWS algorithms accepted | `["RS256"]` # default (proposed) for `gitlab` and `github` |
 | `allowed_typ` | Accepted `typ` header values, compared case-insensitively | `["JWT"]` # default (proposed) |
@@ -2699,7 +2699,8 @@ R-CI-034 prefill it per CI system.
 - An issuer whose audience is shared with other relying parties cannot give exclusivity through `aud`; mappings pin the
   identity exactly, and `generic` issuers default to `single_use_subject_tokens: true` (R-CI-018, Q-CI-4).
 - Microsoft Entra applications that sign with application-specific keys are supported by setting
-  `jwks_uri` explicitly. No separate application-ID setting exists.
+  `jwks_uri` explicitly. No separate application-ID setting exists: the client ID of Quader's app registration is the entry of
+  `allowed_audiences` (R-CI-034).
 
 **Acceptance criteria**
 
@@ -2990,7 +2991,8 @@ Built (package P1): the profile `bitbucket` and the snippet `bitbucket-pipelines
 Priority: **MVP** · Covers: CIOIDC-002, CIOIDC-004
 
 Built (package P1): the recipes of [table.go](../../internal/ci/profile/table.go) and their fixtures; tested by
-`TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture` and `TestR_CI_034_AGenericIssuerFromARecipe`. Every CI system outside the named
+`TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture`, `TestR_CI_034_AGenericIssuerFromARecipe` and
+`TestR_CI_034_AnEntraIssuerNamesItsAudience`. Every CI system outside the named
 kinds is a `generic` issuer (Q-CI-72). A **recipe** prefills the issuer
 form (issuer URL template, `required_claims`, `pin_claims`, the role claims of R-CI-031) and documents the job side on the
 system's manual section. Each recipe has one token, recorded or documented (Q-CI-25's rule that tests run against the double
@@ -3012,6 +3014,14 @@ holds):
 - The Jenkins recipe's recommended claim template (Manage Jenkins → Configure Global Security → OpenID Connect → Claim templates,
   for build tokens): `branch` = `${BRANCH_NAME}` (string) and `job_name` = `${JOB_NAME}` (string), beside the plugin's `sub` (the
   job URL) and build number.
+- **Correction (2026-12-04): the Entra audience.** A v2.0 Entra access token's `aud` is the client ID of the API it is for, never
+  a URL: "In v2.0 tokens, this value is always the client ID of the API. In v1.0 tokens, it can be the client ID or the resource URI
+  used in the request" ([access token claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference),
+  read 2026-12-04). The recipe was checked against a fixture whose `aud` was this server's URL, which no such token carries. The
+  recipe now has no default audience (`audienceRequired` of the profile): an Entra issuer without `allowed_audiences` is refused
+  (422 `audience_required` at `/allowedAudiences`), and the administrator enters the client ID of Quader's app registration, whose manifest
+  sets `requestedAccessTokenVersion: 2` so that the issuer ends in `/v2.0`. The fixture's `aud` is that client ID; the profile's
+  check at start refuses a URL there.
 - Where the token names no repository (Entra, Kubernetes), the owner identity of R-CI-015 is the identity's immutable ID (the service
   principal's `oid`, the service account's `uid`), so a `bind_project` write of such an issuer binds the name to that identity
   ([Q-CI-82](#q-ci-82--a-generic-issuer-records-its-recipe-and-names-its-role-claims-as-paths)).

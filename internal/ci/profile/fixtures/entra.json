@@ -1,9 +1,9 @@
 {
-  "source": "documented https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference (a v2.0 access token of a service principal for Quader's app registration), read 2026-12-04; not yet recorded, uti instead of jti",
+  "source": "documented https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference (a v2.0 access token of a pipeline's service principal for Quader's app registration: aud is always that registration's client ID, azp the client that asked), read 2026-12-04; not yet recorded, uti instead of jti",
   "claims": {
     "aio": "opaque",
-    "aud": "https://packages.example.com",
-    "azp": "8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "aud": "8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "azp": "2e4f6a8b-0c1d-4e3f-a5b6-c7d8e9f0a1b2",
     "azpacr": "2",
     "exp": 1793653994,
     "iat": 1793650394,

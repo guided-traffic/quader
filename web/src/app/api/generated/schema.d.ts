@@ -12704,6 +12704,8 @@ export interface components {
             singleUseSubjectTokens: boolean;
             publicIssuer: boolean;
             toleratedAudiences: string[];
+            /** @description The system's tokens never name this server's URL in `aud` (a v2.0 Entra token's is the client ID of the app registration), so an issuer of it names `allowedAudiences` (R-CI-034). */
+            audienceRequired: boolean;
             /**
              * @description `full`: the ref claim writes `refs/heads/<branch>`.
              * @enum {string}

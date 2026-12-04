@@ -222,9 +222,10 @@ func entra() Profile {
 			TenantID: ref("tid"), RepositoryID: ref("oid"), Identity: []claims.ClaimRef{ref("oid")},
 			Extra: []string{"azp", "idtyp", "ver"},
 		},
-		PinClaims:      []string{"oid", "azp", "tid"},
-		RequiredClaims: []string{"iss", "aud", "exp", "iat", "sub", "tid", "oid", "azp"},
-		RefFormat:      RefBare,
+		PinClaims:        []string{"oid", "azp", "tid"},
+		RequiredClaims:   []string{"iss", "aud", "exp", "iat", "sub", "tid", "oid", "azp"},
+		AudienceRequired: true,
+		RefFormat:        RefBare,
 		Suggestions: sugg(
 			"oid", "The service principal's immutable object ID.",
 			"azp", "The client application's ID.",

@@ -335,7 +335,7 @@ is the registration's client ID.
   kind: generic
   recipe: entra
   issuer: https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0   # example: your tenant's ID
-  allowed_audiences: ["8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"]   # example: the client ID of Quader's registration
+  allowed_audiences: ["8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"]   # example: the client ID of Quader's registration; required, no default
 ```
 
 ```yaml

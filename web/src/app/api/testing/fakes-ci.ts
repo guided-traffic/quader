@@ -258,6 +258,7 @@ export function sampleProfile(over: Partial<CiProfile> = {}): CiProfile {
     singleUseSubjectTokens: false,
     publicIssuer: true,
     toleratedAudiences: [],
+    audienceRequired: false,
     refFormat: 'bare',
     unconfirmedProtection: null,
     snippet: 'gitlab-ci',
@@ -352,6 +353,19 @@ export function sampleProfiles(): CiProfile[] {
       snippet: undefined,
       suggestions: [{ claim: 'kubernetes.io', help: 'The namespace and the service account, as a path.' }],
       fixture: { source: 'documented https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/', claims: { sub: 'system:serviceaccount:ci:publisher', 'kubernetes.io': { namespace: 'ci', serviceaccount: { name: 'publisher', uid: '14ee3fa4' } } } },
+    }),
+    sampleProfile({
+      id: 'entra',
+      kind: 'generic',
+      title: 'Azure DevOps via Microsoft Entra',
+      hosts: [{ id: 'login.microsoftonline.com', template: 'https://login.microsoftonline.com/{tenant}/v2.0', param: 'tenant' }],
+      roles: { tenantId: ['tid'], repositoryId: ['oid'], identity: [['oid']] },
+      pinClaims: ['oid', 'azp', 'tid'],
+      audienceRequired: true,
+      unconfirmedProtection: 'identity',
+      snippet: undefined,
+      suggestions: [{ claim: 'oid', help: "The service principal's immutable object ID." }],
+      fixture: { source: 'documented https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference', claims: { aud: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', oid: '5c6d', tid: '72f9' } },
     }),
   ];
 }

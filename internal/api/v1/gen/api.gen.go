@@ -12952,7 +12952,9 @@ type CiPickCondition struct {
 
 // CiProfile defines model for CiProfile.
 type CiProfile struct {
-	Fixture struct {
+	// AudienceRequired The system's tokens never name this server's URL in `aud` (a v2.0 Entra token's is the client ID of the app registration), so an issuer of it names `allowedAudiences` (R-CI-034).
+	AudienceRequired bool `json:"audienceRequired"`
+	Fixture          struct {
 		// Claims The claims of the token; the claim tester offers them as a sample.
 		Claims map[string]interface{} `json:"claims"`
 
