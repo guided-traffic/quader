@@ -1608,6 +1608,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   ("Parameters", "Default") are drawn by Quader from structured data and stay Quader's frame in the reader's language; the author's prose
   in them stays as written. No format ships a package document in several languages (npm, NuGet, Ansible, Helm, Debian, OCI, generic
   checked); Debian's archive `Translation-<lang>` files translate descriptions, not an author's document, and are not built.
+- **The owner, 2026-12-04: "#131 v2 freigegeben", "#116 · #129 · #129b freigeben", "Project counts freigegeben"** — land: the search
+  results say where a package or a documentation entry is in one column `project/repository` of 7 rem, the packages staying a table beside
+  the pinned side bar (#131); the ClamAV definitions' page shows freshclam's lines as client commands with one copy button each, a
+  manager finds a repository's signing keys, indexes and tombstones and requests a mirror pass on its settings page, every reader of an
+  Ansible repository finds its import tasks there, a mirror's status and the vulnerability scanning share one value column
+  (`.fact-groups`), each fact starts on the line of its name on a narrow screen, and copy buttons of a column stand on one line (#116,
+  #129, #129b); a project counts its members, service accounts and policies only for a caller who may list them. #93 lands with them,
+  on `.fact-groups`.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
