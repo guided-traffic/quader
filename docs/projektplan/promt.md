@@ -1586,6 +1586,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   when an address is not the format's API root, the verdict staying green as shown (#119); sorting by grade orders the whole list in a
   repository's, a project's, a namespace's and the search's package lists (#106, #106b); the search's packages show "Wo" as
   `project/repository` and stay a table beside the pinned side bar (#131).
+- **Finding, 2026-12-04, gating job red: web (Angular) of run 47242379738.** #94's test `bastions.spec.ts` (R-BAS-075) builds a date
+  text from the real clock and fails across a day boundary (at 01:24); its earlier failure, put down to load, was the same. The job was
+  re-run once for the release; the test is made independent of the time of day by #94's builder.
+- **#36b, decided by the development agent under Q-REPO-6's line (as #36):** the shadowing check asks also when an upstream registry that
+  a virtual repository lists is switched on (its packages would start to answer in place of a member's), and when a claim is removed (the
+  names it protected fall to the virtual repository's other members); same 409 with every name, the same confirmation over exactly the set
+  shown.
 - **Finding, 2026-12-04: four more non-gating jobs red after batch seven (run 47226264432, released all the same).** Two docs shots
   stale (`packages-install` after #106b's sortable header, `admin-tokens` after #107's seeded CI token), an access-long journey around
   revoking an issuance (likely #107's singular text), and `TestR_DEB_026_TheDelayOfAVirtualBuildOverALargeIndexStaysWithinItsBound`:
