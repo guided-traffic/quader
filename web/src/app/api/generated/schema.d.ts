@@ -11504,10 +11504,16 @@ export interface components {
             displayName: string;
             description: string;
             visibility: components["schemas"]["VisibilityLevel"];
-            /** @description References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name. */
+            /**
+             * @description References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name; for every
+             *     caller who sees the project, who is told whom to ask for access (Q-UI-323).
+             */
             owners: string[];
-            /** @description The number of members, users and groups. */
-            members: number;
+            /**
+             * @description The number of members, users and groups. Only for a caller who may read the members (a member of the project, a holder
+             *     of `projects:read`); absent for any other.
+             */
+            members?: number;
             /** @description The caller's own role in the project, absent for a caller that is no member (a holder of `projects:read`). */
             role?: components["schemas"]["ProjectRole"];
             /**
@@ -11515,8 +11521,16 @@ export interface components {
              *     repositories its list of the project shows (Q-STOR-545).
              */
             repositories: number;
-            serviceAccounts: number;
-            policies: number;
+            /**
+             * @description The number of the project's service accounts. Only for a caller who may list them (an Owner of the project, a holder of
+             *     `identities:read`); absent for any other.
+             */
+            serviceAccounts?: number;
+            /**
+             * @description The number of the project's policies. Only for a caller who may list them (an Owner of the project, a holder of
+             *     `policies:read`); absent for any other.
+             */
+            policies?: number;
             /**
              * Format: int64
              * @description The size the project is charged (Q-STOR-155): the sum of the sizes of the files in its repositories, in bytes, each

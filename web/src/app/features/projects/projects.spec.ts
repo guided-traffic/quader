@@ -3,7 +3,7 @@ import { ApiError } from '../../api/problem';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
-import { ProjectsApi } from '../../api/projects-api';
+import { Project, ProjectsApi } from '../../api/projects-api';
 import { seriousViolations } from '../../testing/axe';
 import { buttonByText, choosePrincipal, expectAccessible, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
 import { ProjectSettings } from './project-settings';
@@ -74,6 +74,21 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     expect(row.querySelectorAll('td.num')).toHaveLength(3);
     // No Owners and, for this caller, no role: each the dash.
     expect(row.querySelectorAll('td quader-no-value')).toHaveLength(2);
+  });
+
+  it('R-AUTHZ-026 a project whose members the caller may not list shows the dash in Members, never 0', async () => {
+    const visited = sampleProject({ key: 'open', displayName: 'Open', visibility: 'public' });
+    delete visited.members;
+    const r = await renderScreen(ProjectsHome, {
+      capabilities: [],
+      setup: (get) => {
+        (get(ProjectsApi) as FakeProjectsApi).projects = [visited];
+      },
+    });
+    const column = headsOf(r.root).indexOf('Members');
+    const cell = [...r.root.querySelector('tbody tr')!.querySelectorAll('th, td')][column]!;
+    expect(cell.querySelector('quader-no-value')).toBeTruthy();
+    expect(text(cell)).not.toContain('0');
   });
 
   it('R-UI-041 R-STOR-049 shows the gross size of each project without a click, the exact bytes its title', async () => {
@@ -194,6 +209,36 @@ describe('Project settings (R-UI-041)', () => {
     expect(text(value)).toBe('1.5 GiB');
     expect(value.getAttribute('title')).toContain('1,610,612,736 bytes, gross');
     expect(value.getAttribute('title')).toContain('also where the store keeps one copy for several');
+  });
+
+  it('R-AUTHZ-026 the Contents count only what the caller may list: nothing stands for a figure the answer leaves out', async () => {
+    // The counts as read: each count's text, joined as the separator of the component's style shows them (the render checks it).
+    const contents = async (project: Project): Promise<string> => {
+      const { root } = await renderScreen(ProjectSettings, {
+        inputs: { project: 'web' },
+        setup: (g) => {
+          (g(ProjectsApi) as FakeProjectsApi).projects = [project];
+        },
+      });
+      const term = [...root.querySelectorAll('dt')].find((t) => text(t) === 'Contents')!;
+      const counts = [...term.nextElementSibling!.querySelectorAll('span')];
+      return counts.map((c) => text(c)).join(', ');
+    };
+    // A plain member reads the members, not the service accounts and the policies, which only an Owner may list.
+    const plain = sampleProject({ members: 1, repositories: 2 });
+    delete plain.serviceAccounts;
+    delete plain.policies;
+    expect(await contents(plain)).toBe('1 member, 2 repositories');
+    // An Owner reads every figure, a zero one included.
+    expect(await contents(sampleProject({ members: 3, repositories: 1, policies: 0, serviceAccounts: 1 }))).toBe(
+      '3 members, 1 repository, 0 policies, 1 service account',
+    );
+    // A caller who may list none of them reads the repositories alone.
+    const none = sampleProject({ repositories: 0 });
+    delete none.members;
+    delete none.serviceAccounts;
+    delete none.policies;
+    expect(await contents(none)).toBe('0 repositories');
   });
 
   it('R-UI-041 the settings are edited in place: the key is read-only and Save changes waits for a change', async () => {

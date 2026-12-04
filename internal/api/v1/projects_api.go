@@ -27,7 +27,8 @@ import (
 //
 //   - listProjects and getProject are public in the declaration and decided here: a holder of projects:read sees every
 //     project, a member its own, any caller the projects its level admits (R-AUTHZ-035 rule 8); membership=true keeps the
-//     caller's own. The counts of repositories and the size are the caller's (forCaller, Q-STOR-545).
+//     caller's own. The counts of repositories and the size are the caller's (forCaller, Q-STOR-545); the members, the
+//     service accounts and the policies are counted only for a caller who may list them (projectReads, R-AUTHZ-026).
 //   - the member operations are the project service's (last Owner, group and user only, the audit event);
 //     the handler maps the body and the status (201 added, 200 role set).
 //   - the writes: the declaration is the capability or an Owner of the project. They answer
@@ -41,8 +42,10 @@ func (s *Server) projects() (project.Service, error) {
 	return s.o.Authz.Projects, nil
 }
 
-// toProject renders a project; role is the caller's own role in it, "" for a caller that is no member.
-func toProject(p project.Project, role authz.ProjectRole) gen.Project {
+// toProject renders a project; role is the caller's own role in it, "" for a caller that is no member. The members, the service
+// accounts and the policies are counted only where rd lets the caller list them; for any other caller the figure is absent, never
+// 0. The Owners go to every caller who sees the project: they are whom it asks for access (Q-UI-323).
+func toProject(p project.Project, role authz.ProjectRole, rd projectReads) gen.Project {
 	owners := make([]string, 0, len(p.Members))
 	for _, m := range p.Members {
 		if m.Role == authz.ProjectRoleOwner {
@@ -51,10 +54,19 @@ func toProject(p project.Project, role authz.ProjectRole) gen.Project {
 	}
 	out := gen.Project{
 		Key: p.Key, DisplayName: p.DisplayName, Description: p.Description, Visibility: gen.VisibilityLevel(p.Visibility),
-		Members: len(p.Members), Owners: owners, Repositories: p.Repositories, ServiceAccounts: p.ServiceAccounts, Policies: p.Policies,
-		LogicalBytes: p.LogicalBytes,
-		Version:      p.Version,
-		CreatedAt:    utc(p.CreatedAt), CreatedBy: p.CreatedBy, UpdatedAt: utc(p.UpdatedAt), UpdatedBy: p.UpdatedBy,
+		Owners: owners, Repositories: p.Repositories, LogicalBytes: p.LogicalBytes,
+		Version:   p.Version,
+		CreatedAt: utc(p.CreatedAt), CreatedBy: p.CreatedBy, UpdatedAt: utc(p.UpdatedAt), UpdatedBy: p.UpdatedBy,
+	}
+	if rd.members(p.Key) {
+		members := len(p.Members)
+		out.Members = &members
+	}
+	if rd.serviceAccounts(p.Key) {
+		out.ServiceAccounts = &p.ServiceAccounts
+	}
+	if rd.policies(p.Key) {
+		out.Policies = &p.Policies
 	}
 	if role.Valid() {
 		r := gen.ProjectRole(role.String())
@@ -125,12 +137,17 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 			break
 		}
 	}
-	if err := s.forCaller(r.Context(), sight.all, rows); err != nil {
+	err = s.forCaller(r.Context(), sight.all, rows)
+	var rd projectReads
+	if err == nil {
+		rd, err = s.projectReads(r.Context(), sight.roles, sight.all)
+	}
+	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "projects.list"))
 		return
 	}
 	page := NewPage(lq, rows, func(p project.Project) []string { return []string{p.Key} })
-	WritePage(w, r, MapPage(page, func(p project.Project) gen.Project { return toProject(p, sight.roles[p.Key]) }))
+	WritePage(w, r, MapPage(page, func(p project.Project) gen.Project { return toProject(p, sight.roles[p.Key], rd) }))
 }
 
 // projectOrder is the order of the list of projects (Q-UI-837): the built-in project upstream first, whatever the sort, then the
@@ -295,20 +312,72 @@ func (s *Server) oneForCaller(ctx context.Context, all bool, p project.Project) 
 	return ps[0], err
 }
 
-// projectForCaller is oneForCaller for the answer of a write that has committed: a failed read cannot undo the write, so it
-// answers the project with no repository counted and logs why, and the next read shows the figures.
-func (s *Server) projectForCaller(r *http.Request, p project.Project) project.Project {
-	all, err := s.holds(r.Context(), string(authz.ProjectsRead))
+// projectAnswer renders the project of a write that has committed with the caller's figures (oneForCaller, projectReads): a
+// failed read cannot undo the write, so it answers the project with no repository and no member counted and logs why, and the
+// next read shows the figures.
+func (s *Server) projectAnswer(r *http.Request, p project.Project) gen.Project {
+	roles, all, err := s.memberProjects(r.Context(), string(authz.ProjectsRead))
+	var rd projectReads
+	if err == nil {
+		rd, err = s.projectReads(r.Context(), roles, all)
+	}
 	if err == nil {
 		var narrowed project.Project
 		if narrowed, err = s.oneForCaller(r.Context(), all, p); err == nil {
-			return narrowed
+			return toProject(narrowed, authz.ProjectRoleNone, rd)
 		}
 	}
-	httpserver.Logger(r.Context()).Warn("project figures: the readable repositories could not be read, the answer counts none",
+	httpserver.Logger(r.Context()).Warn("project figures: the caller's reads could not be decided, the answer counts none",
 		"project", p.Key, "error", err)
 	p.Repositories, p.LogicalBytes = 0, 0
-	return p
+	return toProject(p, authz.ProjectRoleNone, projectReads{})
+}
+
+// projectReads is what the caller may count of a project beyond its repositories: the rule of the list each figure counts
+// (R-AUTHZ-026). The members a member of the project and a holder of projects:read
+// (GET …/members); the service accounts an Owner of the project and a holder of identities:read (GET …/service-accounts); the
+// policies an Owner and a holder of policies:read (GET …/policies). The zero value counts none of them.
+type projectReads struct {
+	// all, identities and policiesRead are projects:read, identities:read and policies:read.
+	all, identities, policiesRead bool
+	// roles are the caller's memberships, owns the projects of which it is an Owner as projectRoleAdmits decides (Owns).
+	roles map[string]authz.ProjectRole
+	owns  map[string]bool
+}
+
+func (rd projectReads) members(key string) bool {
+	_, member := rd.roles[key]
+	return rd.all || member
+}
+
+func (rd projectReads) serviceAccounts(key string) bool { return rd.identities || rd.owns[key] }
+
+func (rd projectReads) policies(key string) bool { return rd.policiesRead || rd.owns[key] }
+
+// projectReads decides projectReads for the caller with its memberships and whether it holds projects:read, on the request's
+// index: two capabilities and Owns for each project of which the caller is an Owner, no read of the store.
+func (s *Server) projectReads(ctx context.Context, roles map[string]authz.ProjectRole, all bool) (projectReads, error) {
+	rd := projectReads{all: all, roles: roles, owns: map[string]bool{}}
+	var err error
+	if rd.identities, err = s.holds(ctx, string(authz.IdentitiesRead)); err != nil {
+		return projectReads{}, err
+	}
+	if rd.policiesRead, err = s.holds(ctx, string(authz.PoliciesRead)); err != nil {
+		return projectReads{}, err
+	}
+	pa, ok := s.o.Access.(ProjectAccess)
+	if !ok || rd.identities && rd.policiesRead {
+		return rd, nil
+	}
+	for key, role := range roles {
+		if role != authz.ProjectRoleOwner {
+			continue
+		}
+		if rd.owns[key], err = pa.Owns(ctx, key); err != nil {
+			return projectReads{}, err
+		}
+	}
+	return rd, nil
 }
 
 // readableShare is what a project's figures count for a caller: the repositories its list of the project shows, and their
@@ -414,7 +483,7 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 			return Outcome{}, err
 		}
 		return Outcome{
-			Status: http.StatusCreated, Body: toProject(p, authz.ProjectRoleNone),
+			Status: http.StatusCreated, Body: s.projectAnswer(r, p),
 			Header: map[string]string{"Location": projectHref(r, p.Key), "ETag": ETag(p.Version, "")},
 			Finish: finishEpoch(&epoch),
 		}, nil
@@ -447,12 +516,16 @@ func (s *Server) GetProject(w http.ResponseWriter, r *http.Request, key string) 
 	if err == nil {
 		p, err = s.oneForCaller(r.Context(), sight.all, p)
 	}
+	var rd projectReads
+	if err == nil {
+		rd, err = s.projectReads(r.Context(), sight.roles, sight.all)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	SetETag(w, p.Version, "")
-	writeJSON(w, r, http.StatusOK, toProject(p, sight.roles[key]))
+	writeJSON(w, r, http.StatusOK, toProject(p, sight.roles[key], rd))
 }
 
 // ReplaceProject implements PUT /api/v1/projects/{key}. The binder answers 428 for a
@@ -492,7 +565,7 @@ func (s *Server) ReplaceProject(w http.ResponseWriter, r *http.Request, key stri
 	}
 	SetETag(w, p.Version, "")
 	setEpoch(w, epoch)
-	writeJSON(w, r, http.StatusOK, toProject(s.projectForCaller(r, p), authz.ProjectRoleNone))
+	writeJSON(w, r, http.StatusOK, s.projectAnswer(r, p))
 }
 
 // DeleteProject implements DELETE /api/v1/projects/{key}; If-Match is optional.

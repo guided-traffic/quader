@@ -226,7 +226,7 @@ export class FakeProjectsApi extends ProjectsApi {
     this.fail();
     this.calls.push(`delete ${key}`);
     const p = this.find(key);
-    if (p.repositories > 0 || p.serviceAccounts > 0) throw problem(409, 'project_not_empty');
+    if (p.repositories > 0 || (p.serviceAccounts ?? 0) > 0) throw problem(409, 'project_not_empty');
     this.projects = this.projects.filter((x) => x.key !== key);
   }
 

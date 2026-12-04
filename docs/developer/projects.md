@@ -52,9 +52,12 @@ remote repositories are applied by the repository service to a `Restricted` call
   [internal/visibility](../../internal/visibility/visibility.go) (`ReadRules`, `Rules.Allows`), which both services and the settings
   operations share; it imports neither the engine nor the repository package.
 - **The projects a caller sees.** `listProjects` and `getProject` are declared `public: true` and decided in the handler
-  ([projects_api.go](../../internal/api/v1/projects_api.go), `projectListed`): `projects:read` sees every project, a member its own with
+  ([projects_api.go](../../internal/api/v1/projects_api.go), `projectSight.listed`): `projects:read` sees every project, a member its own with
   the role, any caller the projects its level admits without one; `membership=true` keeps the memberships; a project the caller may not
-  see is 404 and a caller without a credential gets 401 while nothing is public (Q-API-249).
+  see is 404 and a caller without a credential gets 401 while nothing is public (Q-API-249). The counts are the caller's
+  (`toProject` with `projectReads`): `members`, `serviceAccounts` and `policies` only where the declaration of their own list would admit
+  the caller (a member or `projects:read`; an Owner by `Owns` or `identities:read`; an Owner or `policies:read`), absent otherwise;
+  `repositories` and `logicalBytes` over its readable repositories (`forCaller`). A write's answer takes the same (`projectAnswer`).
 - **A move refuses, it never rewrites.** Anything of the source project that names the repository refuses it with
   `repository_in_use` and the list of references; for a restricted caller (an Owner without `repositories:write-config`, the
   handler passes `restricted`) a key selector of a global policy as well (`global_policy`, Q-REPO-232). A virtual repository's members

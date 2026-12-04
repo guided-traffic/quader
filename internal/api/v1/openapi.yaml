@@ -27453,7 +27453,7 @@ components:
       type: object
       description: A project (R-AUTHZ-026). `version` is the ETag source; it moves with `displayName` and `description` only.
       additionalProperties: false
-      required: [key, displayName, description, owners, visibility, members, repositories, serviceAccounts, policies, logicalBytes, version, createdAt, createdBy, updatedAt, updatedBy]
+      required: [key, displayName, description, owners, visibility, repositories, logicalBytes, version, createdAt, createdBy, updatedAt, updatedBy]
       properties:
         key:
           type: string
@@ -27471,12 +27471,16 @@ components:
           $ref: "#/components/schemas/VisibilityLevel"
         owners:
           type: array
-          description: References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name.
+          description: |
+            References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name; for every
+            caller who sees the project, who is told whom to ask for access (Q-UI-323).
           items:
             type: string
         members:
           type: integer
-          description: The number of members, users and groups.
+          description: |
+            The number of members, users and groups. Only for a caller who may read the members (a member of the project, a holder
+            of `projects:read`); absent for any other.
         role:
           description: The caller's own role in the project, absent for a caller that is no member (a holder of `projects:read`).
           $ref: "#/components/schemas/ProjectRole"
@@ -27487,8 +27491,14 @@ components:
             repositories its list of the project shows (Q-STOR-545).
         serviceAccounts:
           type: integer
+          description: |
+            The number of the project's service accounts. Only for a caller who may list them (an Owner of the project, a holder of
+            `identities:read`); absent for any other.
         policies:
           type: integer
+          description: |
+            The number of the project's policies. Only for a caller who may list them (an Owner of the project, a holder of
+            `policies:read`); absent for any other.
         logicalBytes:
           type: integer
           format: int64

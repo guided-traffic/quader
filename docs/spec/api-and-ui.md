@@ -6596,7 +6596,7 @@ the model gives the screens:
   (R-UI-054), and a caller with exactly one project starts in it; inside a project the project switcher at the top of the side bar changes it. There is no project filter in the top
   bar, and no list of a project's content is narrowed by a stored choice.
 - Start page: the project (its mark, its display name and its key under it, R-UI-102), description, the visibility, the caller's
-  role (for a member), the number of repositories (those the caller reads, [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)) and of members; the head's search by key or name and **Your projects** (R-UI-100).
+  role (for a member), the number of repositories (those the caller reads, [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)) and of members (the dash for a caller who may not list them, [authorization.md](authorization.md) R-AUTHZ-026); the head's search by key or name and **Your projects** (R-UI-100).
   It is the one list of projects: the admin area has none (the owner's T-25,
   [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). Every reader, an
   anonymous visitor included, sees the column **Size** at the row's end, always (the owner, 2026-12-03: "Die größe aller Artefakte
@@ -6613,7 +6613,8 @@ the model gives the screens:
   settings, by administrators and the project's Owners (Q-UI-215). Delete is offered there to administrators only, and only for
   projects without repositories, service accounts and CI mappings.
 - The project's settings show its **Size**, the gross size it is charged (`logicalBytes`, in binary units, with the exact byte count as
-  its tooltip), for every member and every holder of `projects:read`. The physical size of the object store is a figure of the admin
+  its tooltip), for every member and every holder of `projects:read`, and its **Contents**: the counts the answer carries ("3 members,
+  1 repository"), none for a figure the caller may not list (R-AUTHZ-026). The physical size of the object store is a figure of the admin
   dashboard only.
 - Members screen (`/projects/{project}/members`, Q-UI-214, R-UI-142): the users and groups of the project with their roles, in the
   head and the table of every list, the number of members after the heading, read for every member; an Owner and an

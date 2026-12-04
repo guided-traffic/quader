@@ -17348,23 +17348,31 @@ type Project struct {
 	// `GET /api/v1/system/overview`), not of a project.
 	LogicalBytes int64 `json:"logicalBytes"`
 
-	// Members The number of members, users and groups.
-	Members int `json:"members"`
+	// Members The number of members, users and groups. Only for a caller who may read the members (a member of the project, a holder
+	// of `projects:read`); absent for any other.
+	Members *int `json:"members,omitempty"`
 
-	// Owners References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name.
-	Owners   []string `json:"owners"`
-	Policies int      `json:"policies"`
+	// Owners References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name; for every
+	// caller who sees the project, who is told whom to ask for access (Q-UI-323).
+	Owners []string `json:"owners"`
+
+	// Policies The number of the project's policies. Only for a caller who may list them (an Owner of the project, a holder of
+	// `policies:read`); absent for any other.
+	Policies *int `json:"policies,omitempty"`
 
 	// Repositories Repositories of the project, those being deleted included, for a holder of `projects:read`; for any other caller the
 	// repositories its list of the project shows (Q-STOR-545).
 	Repositories int `json:"repositories"`
 
 	// Role The caller's own role in the project, absent for a caller that is no member (a holder of `projects:read`).
-	Role            *ProjectRole `json:"role,omitempty"`
-	ServiceAccounts int          `json:"serviceAccounts"`
-	UpdatedAt       time.Time    `json:"updatedAt"`
-	UpdatedBy       string       `json:"updatedBy"`
-	Version         int64        `json:"version"`
+	Role *ProjectRole `json:"role,omitempty"`
+
+	// ServiceAccounts The number of the project's service accounts. Only for a caller who may list them (an Owner of the project, a holder of
+	// `identities:read`); absent for any other.
+	ServiceAccounts *int      `json:"serviceAccounts,omitempty"`
+	UpdatedAt       time.Time `json:"updatedAt"`
+	UpdatedBy       string    `json:"updatedBy"`
+	Version         int64     `json:"version"`
 
 	// Visibility A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
 	// principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every

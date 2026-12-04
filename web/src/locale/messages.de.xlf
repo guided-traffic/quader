@@ -20217,7 +20217,7 @@
     <unit id="projects.col.project">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:101</note>
-        <note category="location">src/app/features/projects/projects-home.ts:236</note>
+        <note category="location">src/app/features/projects/projects-home.ts:237</note>
         <note category="location">src/app/features/search/search-results.ts:393</note>
         <note category="location">src/app/features/search/search-results.ts:436</note>
       </notes>
@@ -23025,7 +23025,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-dialog.ts:58,60</note>
         <note category="location">src/app/features/projects/project-settings.ts:65,67</note>
-        <note category="location">src/app/features/projects/project-settings.ts:433</note>
+        <note category="location">src/app/features/projects/project-settings.ts:449</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -23098,7 +23098,7 @@
     <unit id="project-dialog.display-name-invalid">
       <notes>
         <note category="location">src/app/features/projects/project-dialog.ts:163</note>
-        <note category="location">src/app/features/projects/project-settings.ts:406</note>
+        <note category="location">src/app/features/projects/project-settings.ts:422</note>
       </notes>
       <segment>
         <source>The display name is required, 1 to 128 characters.</source>
@@ -23608,7 +23608,7 @@
     <unit id="project.description-optional">
       <notes>
         <note category="location">src/app/features/projects/project-settings.ts:77,79</note>
-        <note category="location">src/app/features/projects/project-settings.ts:434</note>
+        <note category="location">src/app/features/projects/project-settings.ts:450</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -23708,25 +23708,52 @@
     </unit>
     <unit id="project.counts">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:147,149</note>
+        <note category="location">src/app/features/projects/project-settings.ts:147,148</note>
       </notes>
       <segment>
         <source>Contents</source>
         <target>Inhalt</target>
       </segment>
     </unit>
-    <unit id="project.counts-text">
+    <unit id="project.count-members">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:149,150</note>
+        <note category="location">src/app/features/projects/project-settings.ts:151,153</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ p.members }}"/> members, <ph id="1" equiv="INTERPOLATION_1" disp="{{ p.repositories }}"/> repositories, <ph id="2" equiv="INTERPOLATION_2" disp="{{ p.policies }}"/> policies, <ph id="3" equiv="INTERPOLATION_3" disp="{{ p.serviceAccounts }}"/> service accounts</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ p.members }}"/> Mitglieder, <ph id="1" equiv="INTERPOLATION_1" disp="{{ p.repositories }}"/> Repositories, <ph id="2" equiv="INTERPOLATION_2" disp="{{ p.policies }}"/> Berechtigungs&#xAD;richtlinien, <ph id="3" equiv="INTERPOLATION_3" disp="{{ p.serviceAccounts }}"/> Servicekonten</target>
+        <source>{VAR_PLURAL, plural, =1 {1 member} other {<ph id="0" equiv="INTERPOLATION"/> members}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 Mitglied} other {<ph id="0" equiv="INTERPOLATION"/> Mitglieder}}</target>
+      </segment>
+    </unit>
+    <unit id="project.count-repositories">
+      <notes>
+        <note category="location">src/app/features/projects/project-settings.ts:153,154</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 repository} other {<ph id="0" equiv="INTERPOLATION"/> repositories}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 Repository} other {<ph id="0" equiv="INTERPOLATION"/> Repositories}}</target>
+      </segment>
+    </unit>
+    <unit id="project.count-policies">
+      <notes>
+        <note category="location">src/app/features/projects/project-settings.ts:155,157</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 policy} other {<ph id="0" equiv="INTERPOLATION"/> policies}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 Berechtigungs&#xAD;richtlinie} other {<ph id="0" equiv="INTERPOLATION"/> Berechtigungs&#xAD;richtlinien}}</target>
+      </segment>
+    </unit>
+    <unit id="project.count-service-accounts">
+      <notes>
+        <note category="location">src/app/features/projects/project-settings.ts:159,161</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 service account} other {<ph id="0" equiv="INTERPOLATION"/> service accounts}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 Servicekonto} other {<ph id="0" equiv="INTERPOLATION"/> Servicekonten}}</target>
       </segment>
     </unit>
     <unit id="project.size">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:151,152</note>
+        <note category="location">src/app/features/projects/project-settings.ts:163,164</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -23735,7 +23762,7 @@
     </unit>
     <unit id="project.updated">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:153,154</note>
+        <note category="location">src/app/features/projects/project-settings.ts:165,166</note>
       </notes>
       <segment>
         <source>Last changed</source>
@@ -23744,7 +23771,7 @@
     </unit>
     <unit id="project.advanced">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:170,171</note>
+        <note category="location">src/app/features/projects/project-settings.ts:182,183</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -23753,7 +23780,7 @@
     </unit>
     <unit id="project.advanced-hint">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:172,174</note>
+        <note category="location">src/app/features/projects/project-settings.ts:184,186</note>
       </notes>
       <segment>
         <source>Delete this project.</source>
@@ -23762,7 +23789,7 @@
     </unit>
     <unit id="project.delete-note-empty">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:176,178</note>
+        <note category="location">src/app/features/projects/project-settings.ts:188,190</note>
       </notes>
       <segment>
         <source>The project&apos;s policies are deleted with it.</source>
@@ -23771,7 +23798,7 @@
     </unit>
     <unit id="project.delete-note">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:179,181</note>
+        <note category="location">src/app/features/projects/project-settings.ts:191,193</note>
       </notes>
       <segment>
         <source>A project can be deleted when no repository and no service account belongs to it. Move or delete the repositories and delete the service accounts first.</source>
@@ -23780,7 +23807,7 @@
     </unit>
     <unit id="project.delete">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:191,192</note>
+        <note category="location">src/app/features/projects/project-settings.ts:203,204</note>
       </notes>
       <segment>
         <source> Delete project </source>
@@ -23789,7 +23816,7 @@
     </unit>
     <unit id="settings.loading">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:197,200</note>
+        <note category="location">src/app/features/projects/project-settings.ts:209,212</note>
         <note category="location">src/app/features/settings/auth-settings.html:170,172</note>
         <note category="location">src/app/features/settings/malware-settings.html:219,221</note>
         <note category="location">src/app/features/settings/signature-settings.html:195,197</note>
@@ -23801,7 +23828,7 @@
     </unit>
     <unit id="project.visibility-summary-internal">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:273</note>
+        <note category="location">src/app/features/projects/project-settings.ts:289</note>
       </notes>
       <segment>
         <source>This project is internal.</source>
@@ -23810,7 +23837,7 @@
     </unit>
     <unit id="project.visibility-summary-public">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:275</note>
+        <note category="location">src/app/features/projects/project-settings.ts:291</note>
       </notes>
       <segment>
         <source>This project is public.</source>
@@ -23819,7 +23846,7 @@
     </unit>
     <unit id="project.visibility-summary-private">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:277</note>
+        <note category="location">src/app/features/projects/project-settings.ts:293</note>
       </notes>
       <segment>
         <source>This project is private.</source>
@@ -23828,7 +23855,7 @@
     </unit>
     <unit id="project.size-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:298</note>
+        <note category="location">src/app/features/projects/project-settings.ts:314</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="bytes"/> bytes, gross: every file in the project&apos;s repositories in full, also where the store keeps one copy for several.</source>
@@ -23837,7 +23864,7 @@
     </unit>
     <unit id="project.visibility-saved">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:363</note>
+        <note category="location">src/app/features/projects/project-settings.ts:379</note>
       </notes>
       <segment>
         <source>Visibility saved.</source>
@@ -23846,7 +23873,7 @@
     </unit>
     <unit id="project.visibility-saved-lowered-one">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:365</note>
+        <note category="location">src/app/features/projects/project-settings.ts:381</note>
       </notes>
       <segment>
         <source>Visibility saved. 1 repository was lowered with it.</source>
@@ -23855,7 +23882,7 @@
     </unit>
     <unit id="project.visibility-saved-lowered">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:366</note>
+        <note category="location">src/app/features/projects/project-settings.ts:382</note>
       </notes>
       <segment>
         <source>Visibility saved. <ph id="0" equiv="count" disp="result.lowered.length"/> repositories were lowered with it.</source>
@@ -23864,7 +23891,7 @@
     </unit>
     <unit id="project.lower-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:380</note>
+        <note category="location">src/app/features/projects/project-settings.ts:396</note>
       </notes>
       <segment>
         <source>Lower project <ph id="0" equiv="key" disp="project.key"/> to <ph id="1" equiv="level" disp="levelName(level)"/>?</source>
@@ -23873,7 +23900,7 @@
     </unit>
     <unit id="project.lower-none">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:383</note>
+        <note category="location">src/app/features/projects/project-settings.ts:399</note>
       </notes>
       <segment>
         <source>No repository is above the new level. Anyone who reads the project only through its visibility loses access.</source>
@@ -23882,7 +23909,7 @@
     </unit>
     <unit id="project.lower-text">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:384</note>
+        <note category="location">src/app/features/projects/project-settings.ts:400</note>
       </notes>
       <segment>
         <source>These repositories are lowered with the project. Anyone who reads them only through their visibility loses access.</source>
@@ -23891,7 +23918,7 @@
     </unit>
     <unit id="project.lower-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:392</note>
+        <note category="location">src/app/features/projects/project-settings.ts:408</note>
       </notes>
       <segment>
         <source>Lower the visibility</source>
@@ -23900,7 +23927,7 @@
     </unit>
     <unit id="project.saved">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:444</note>
+        <note category="location">src/app/features/projects/project-settings.ts:460</note>
       </notes>
       <segment>
         <source>Project saved.</source>
@@ -23909,7 +23936,7 @@
     </unit>
     <unit id="project.delete-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:458</note>
+        <note category="location">src/app/features/projects/project-settings.ts:474</note>
       </notes>
       <segment>
         <source>Delete project <ph id="0" equiv="key" disp="p.key"/>?</source>
@@ -23918,7 +23945,7 @@
     </unit>
     <unit id="project.delete-text">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:460</note>
+        <note category="location">src/app/features/projects/project-settings.ts:476</note>
       </notes>
       <segment>
         <source>The project, its permission policies and its member entries are deleted. The policies stop granting at once on every replica. This cannot be undone.</source>
@@ -23927,7 +23954,7 @@
     </unit>
     <unit id="project.delete-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:462</note>
+        <note category="location">src/app/features/projects/project-settings.ts:478</note>
       </notes>
       <segment>
         <source>Delete project</source>
@@ -23936,7 +23963,7 @@
     </unit>
     <unit id="project.deleted">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:470</note>
+        <note category="location">src/app/features/projects/project-settings.ts:486</note>
       </notes>
       <segment>
         <source>Project deleted.</source>
@@ -24188,7 +24215,7 @@
     </unit>
     <unit id="projects-home.heading">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:142</note>
+        <note category="location">src/app/features/projects/projects-home.ts:143</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -24197,7 +24224,7 @@
     </unit>
     <unit id="projects-home.hint-anonymous">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:149</note>
+        <note category="location">src/app/features/projects/projects-home.ts:150</note>
       </notes>
       <segment>
         <source>The projects with public content. Sign in to see your own.</source>
@@ -24206,7 +24233,7 @@
     </unit>
     <unit id="projects-home.hint">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:151</note>
+        <note category="location">src/app/features/projects/projects-home.ts:152</note>
       </notes>
       <segment>
         <source>Find a project and explore the repositories and packages it holds.</source>
@@ -24215,7 +24242,7 @@
     </unit>
     <unit id="projects.search">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:181</note>
+        <note category="location">src/app/features/projects/projects-home.ts:182</note>
       </notes>
       <segment>
         <source>Filter projects</source>
@@ -24224,7 +24251,7 @@
     </unit>
     <unit id="projects-home.empty-filtered">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:214</note>
+        <note category="location">src/app/features/projects/projects-home.ts:215</note>
       </notes>
       <segment>
         <source>No project matches.</source>
@@ -24233,7 +24260,7 @@
     </unit>
     <unit id="projects-home.empty-anonymous">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:216</note>
+        <note category="location">src/app/features/projects/projects-home.ts:217</note>
       </notes>
       <segment>
         <source>No project is public. Sign in to see your projects.</source>
@@ -24242,7 +24269,7 @@
     </unit>
     <unit id="projects-home.empty">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:217</note>
+        <note category="location">src/app/features/projects/projects-home.ts:218</note>
       </notes>
       <segment>
         <source>You are not a member of a project yet. An Owner of a project adds you with a role.</source>
@@ -24251,7 +24278,7 @@
     </unit>
     <unit id="projects-home.caption-public">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:222</note>
+        <note category="location">src/app/features/projects/projects-home.ts:223</note>
       </notes>
       <segment>
         <source>Public projects</source>
@@ -24260,7 +24287,7 @@
     </unit>
     <unit id="projects-home.caption">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:223</note>
+        <note category="location">src/app/features/projects/projects-home.ts:224</note>
       </notes>
       <segment>
         <source>Your projects</source>
@@ -24269,7 +24296,7 @@
     </unit>
     <unit id="projects-home.col.description">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:238</note>
+        <note category="location">src/app/features/projects/projects-home.ts:239</note>
         <note category="location">src/app/features/search/search-results.ts:437</note>
       </notes>
       <segment>
@@ -24279,7 +24306,7 @@
     </unit>
     <unit id="projects.col.visibility">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:239</note>
+        <note category="location">src/app/features/projects/projects-home.ts:240</note>
         <note category="location">src/app/features/repositories/repository-class.ts:11</note>
         <note category="location">src/app/features/search/search-results.ts:438</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:366</note>
@@ -24292,7 +24319,7 @@
     </unit>
     <unit id="projects.col.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:242</note>
+        <note category="location">src/app/features/projects/projects-home.ts:243</note>
         <note category="location">src/app/features/search/search-results.ts:441</note>
       </notes>
       <segment>
@@ -24302,7 +24329,7 @@
     </unit>
     <unit id="projects.help.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:243</note>
+        <note category="location">src/app/features/projects/projects-home.ts:244</note>
         <note category="location">src/app/features/search/search-results.ts:442</note>
       </notes>
       <segment>
@@ -24312,7 +24339,7 @@
     </unit>
     <unit id="projects.col.owners">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:246</note>
+        <note category="location">src/app/features/projects/projects-home.ts:247</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -24321,7 +24348,7 @@
     </unit>
     <unit id="projects.col.repositories">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:247</note>
+        <note category="location">src/app/features/projects/projects-home.ts:248</note>
         <note category="location">src/app/features/search/search-results.ts:445</note>
       </notes>
       <segment>
@@ -24331,7 +24358,7 @@
     </unit>
     <unit id="projects.col.members">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:248</note>
+        <note category="location">src/app/features/projects/projects-home.ts:249</note>
         <note category="location">src/app/features/search/search-results.ts:446</note>
       </notes>
       <segment>
@@ -24341,7 +24368,7 @@
     </unit>
     <unit id="projects.col.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:251</note>
+        <note category="location">src/app/features/projects/projects-home.ts:252</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -24350,7 +24377,7 @@
     </unit>
     <unit id="projects.help.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:253</note>
+        <note category="location">src/app/features/projects/projects-home.ts:254</note>
       </notes>
       <segment>
         <source>The gross size of the artifacts in the project&apos;s repositories you can read: every file in full, also where the store keeps one copy for several.</source>

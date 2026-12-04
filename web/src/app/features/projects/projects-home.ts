@@ -118,7 +118,8 @@ const OWNERS_ID = 'projects.owners';
           }
           <td class="num">{{ p.repositories }}</td>
           <td class="num">
-            @if (builtIn(p.key)) {
+            <!-- The members only for a caller who may list them, a member and a holder of projects:read (R-AUTHZ-026). -->
+            @if (builtIn(p.key) || p.members === undefined) {
               <quader-no-value />
             } @else {
               {{ p.members }}

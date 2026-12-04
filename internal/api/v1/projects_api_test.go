@@ -274,3 +274,112 @@ func TestR_API_077_TheLookupAnswersWhatARowShows(t *testing.T) {
 		}
 	})
 }
+
+// TestR_AUTHZ_026_AProjectsFiguresCountWhatTheCallerMayList: the list and the read count a project's members, service accounts
+// and policies only for a caller who may list them, by the rule of their lists: the members for a member and a
+// holder of projects:read, the service accounts for an Owner and a holder of identities:read, the policies for an Owner and a
+// holder of policies:read. Any other caller gets the figure absent, never 0; the repositories are always counted (Q-STOR-545), and
+// the Owners always named, as whom to ask for access (Q-UI-323).
+func TestR_AUTHZ_026_AProjectsFiguresCountWhatTheCallerMayList(t *testing.T) {
+	open := project.Project{
+		ID: "id-web", Key: "web", DisplayName: "Web", Visibility: "public", Version: 1, ServiceAccounts: 2, Policies: 3,
+		Members: []project.Member{
+			{Project: "web", Principal: project.PrincipalRef{Kind: project.KindUser, Name: "olga"}, Role: authz.ProjectRoleOwner},
+			{Project: "web", Principal: project.PrincipalRef{Kind: project.KindUser, Name: "dev"}, Role: authz.ProjectRoleDeveloper},
+		},
+	}
+	all := "members,serviceAccounts,policies"
+	cases := []struct {
+		name   string
+		caller projectCaller
+		want   string // the figures present, in the order of all
+	}{
+		{
+			"a plain member (developer) counts the members, not the service accounts and the policies",
+			projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleDeveloper}},
+			"members",
+		},
+		{
+			"an Owner counts every figure",
+			projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleOwner}, owns: map[string]bool{"web": true}},
+			all,
+		},
+		{
+			"an Owner by membership whose credential does not administer (no session, no admin token) counts the members only",
+			projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleOwner}},
+			"members",
+		},
+		{"a signed-in user who sees the public project and is no member counts none of them", projectCaller{}, ""},
+		{
+			"a holder of projects:read alone (the repository administrator) counts the members only",
+			projectCaller{caps: map[string]bool{"projects:read": true}},
+			"members",
+		},
+		{
+			"the auditor (projects:read, identities:read, policies:read) counts every figure",
+			projectCaller{caps: map[string]bool{"projects:read": true, "identities:read": true, "policies:read": true}},
+			all,
+		},
+		{
+			"a holder of identities:read who is no member counts the service accounts only",
+			projectCaller{caps: map[string]bool{"identities:read": true}},
+			"serviceAccounts",
+		},
+		{
+			"a holder of policies:read who is no member counts the policies only",
+			projectCaller{caps: map[string]bool{"policies:read": true}},
+			"policies",
+		},
+	}
+	values := map[string]string{"members": "2", "serviceAccounts": "2", "policies": "3"}
+	for _, c := range cases {
+		t.Run("R-AUTHZ-026 "+c.name, func(t *testing.T) {
+			s := newSetup(t, func(o *Options) {
+				o.Access = c.caller
+				o.Authz.Projects = fakeProjects{all: []project.Project{open}}
+				o.API.Config = apiConfigForTest()
+			}, authed)
+			read := s.get("/api/v1/projects/web")
+			list := s.get("/api/v1/projects")
+			var doc map[string]any
+			var page struct {
+				Items []map[string]any `json:"items"`
+			}
+			if err := json.Unmarshal(read.Body.Bytes(), &doc); err != nil || read.Code != 200 {
+				t.Fatalf("read: %v %d %s", err, read.Code, read.Body)
+			}
+			if err := json.Unmarshal(list.Body.Bytes(), &page); err != nil || len(page.Items) != 1 {
+				t.Fatalf("list: %v %d %s", err, list.Code, list.Body)
+			}
+			for where, got := range map[string]map[string]any{"read": doc, "list": page.Items[0]} {
+				var present []string
+				for _, field := range strings.Split(all, ",") {
+					v, ok := got[field]
+					if !ok {
+						continue
+					}
+					present = append(present, field)
+					if js := fmtJSON(t, v); js != values[field] {
+						t.Errorf("%s: %s = %s, want %s", where, field, js, values[field])
+					}
+				}
+				if strings.Join(present, ",") != c.want {
+					t.Errorf("%s carries %q, want %q", where, strings.Join(present, ","), c.want)
+				}
+				if got["repositories"] != float64(0) || fmtJSON(t, got["owners"]) != `["user:olga"]` {
+					t.Errorf("%s: repositories %v, owners %v; want 0, present, and the Owner", where, got["repositories"], got["owners"])
+				}
+			}
+		})
+	}
+}
+
+// fmtJSON is the JSON of a decoded value.
+func fmtJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

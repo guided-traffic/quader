@@ -2543,6 +2543,18 @@ of its partners without a system administrator. Delegation per policy (`manage`,
   `project:<projectKey>` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-009). The names of its policies, service accounts
   and CI mappings are unique among the objects of the project, and among those of no project; the same name may exist in
   two projects and once instance-wide. There is no prefix rule and no overlap rule between keys and names.
+- **A project's figures count only what the caller may list.** The `Project` representation (list, read, the answers of
+  create, replace and the level's change) carries each count only to a caller its list admits; to any other the member is
+  absent, never 0, and the screens show nothing in its place. A holder of `projects:read` reads the members of every project,
+  not its service accounts or policies without their capability.
+
+  | Figure | Counted for |
+  |---|---|
+  | `members` | A member of the project, a holder of `projects:read` (`GET …/members`) |
+  | `serviceAccounts` | An Owner of the project (session or `admin: true` token), a holder of `identities:read` (`GET …/service-accounts`) |
+  | `policies` | An Owner of the project, a holder of `policies:read` (`GET …/policies`) |
+  | `repositories`, `logicalBytes` | Everyone who sees the project, over the repositories its list shows ([storage.md](storage.md) Q-STOR-545) |
+  | `owners` (names, not a count) | Everyone who sees the project: whom to ask for access ([api-and-ui.md](api-and-ui.md) Q-UI-323) |
 
 **Members and roles.**
 

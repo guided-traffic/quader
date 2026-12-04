@@ -156,7 +156,7 @@ func (s *Server) SetProjectVisibility(w http.ResponseWriter, r *http.Request, pr
 		httpserver.Problem(w, r, err)
 		return
 	}
-	res := gen.ProjectVisibilityResult{Project: toProject(s.projectForCaller(r, p), authz.ProjectRoleNone)}
+	res := gen.ProjectVisibilityResult{Project: s.projectAnswer(r, p)}
 	res.Lowered = make([]struct {
 		Before     gen.RepositoryVisibility `json:"before"`
 		Repository string                   `json:"repository"`

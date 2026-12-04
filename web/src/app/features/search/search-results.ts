@@ -266,7 +266,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                 </td>
                 <td class="num">{{ p.repositories }}</td>
                 <td class="num">
-                  @if (builtIn(p.key)) {
+                  @if (builtIn(p.key) || p.members === undefined) {
                     <quader-no-value />
                   } @else {
                     {{ p.members }}

@@ -145,8 +145,20 @@ import { Loading } from '../../shared/ui/loading';
             <dt i18n="@@project.your-role">Your role</dt>
             <dd>{{ p.role ? roleText(p.role) : '–' }}</dd>
             <dt i18n="@@project.counts">Contents</dt>
-            <dd>
-              <ng-container i18n="@@project.counts-text">{{ p.members }} members, {{ p.repositories }} repositories, {{ p.policies }} policies, {{ p.serviceAccounts }} service accounts</ng-container>
+            <!-- Every count but the repositories comes only to a caller who may list what it counts (R-AUTHZ-026). -->
+            <dd class="counts">
+              @if (p.members !== undefined) {
+                <span i18n="@@project.count-members">{p.members, plural, =1 {1 member} other {{{ p.members }} members}}</span>
+              }
+              <span i18n="@@project.count-repositories">{p.repositories, plural, =1 {1 repository} other {{{ p.repositories }} repositories}}</span>
+              @if (p.policies !== undefined) {
+                <span i18n="@@project.count-policies">{p.policies, plural, =1 {1 policy} other {{{ p.policies }} policies}}</span>
+              }
+              @if (p.serviceAccounts !== undefined) {
+                <span i18n="@@project.count-service-accounts"
+                  >{p.serviceAccounts, plural, =1 {1 service account} other {{{ p.serviceAccounts }} service accounts}}</span
+                >
+              }
             </dd>
             <dt i18n="@@project.size">Size</dt>
             <dd [attr.title]="exactBytes(p)">{{ size(p.logicalBytes) }}</dd>
@@ -219,6 +231,10 @@ import { Loading } from '../../shared/ui/loading';
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    /* The counts the caller may read, one after the other: "3 members, 2 repositories". */
+    .counts > span + span::before {
+      content: ', ';
     }
   `,
 })
