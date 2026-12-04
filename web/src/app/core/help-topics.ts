@@ -108,9 +108,20 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   // <<< M4b vulnerabilities
 ];
 
+/**
+ * The tabs of a screen whose help is a page of its own, chosen by the query parameter `tab` of the screen's route: the CI view's
+ * Provider connections (R-UI-279) open the page of the provider connections, its other tabs the CI systems' (`HELP_TOPICS`).
+ */
+export const HELP_TABS: readonly (readonly [route: string, tab: string, page: DocPage])[] = [
+  ['/admin/ci', 'providers', 'administer/ci-provider-connections'],
+];
+
 /** The documentation's address for a URL of the application: the matching page, or the documentation's start. */
 export function helpFor(url: string): string {
   const raw = url.split(/[?#]/, 1)[0] ?? '';
+  const tab = new URLSearchParams(/\?([^#]*)/.exec(url)?.[1] ?? '').get('tab');
+  const byTab = HELP_TABS.find(([route, t]) => route === raw && t === tab);
+  if (byTab) return docHref(byTab[2]);
   const inProject = /^\/projects\/[^/]+(\/.*)?$/.exec(raw);
   // The files, Set up client and a remote's tabs Upstream and Downloads of a repository are looked up without the repository:
   // `/project/files`, `/project/setup`, `/project/upstream`, `/project/downloads`.

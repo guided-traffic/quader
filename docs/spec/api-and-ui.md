@@ -35709,7 +35709,8 @@ Context: R-UI-279 makes `/admin/ci` the CI view with the tabs Issuers and Issuan
 the issuer list and `/admin/ci/issuances` as pages and link them; or make them the tabs. Chosen: **tabs**. The issuer list keeps
 **New issuer** in its own toolbar, the issued tokens keep their filters and bulk revoke; the page heading is the view's **CI
 identity**. `/admin/ci/issuances` and `/admin/ci/providers` are gone (pre-alpha, no alias); a link opens `/admin/ci?tab=issuances` or
-`?tab=providers`. A tab chosen by hand opens
+`?tab=providers`. The help of the tab Provider connections is the provider connections' page, chosen by the tab (`HELP_TABS` of
+help-topics.ts); the other tabs' help is the CI systems' page. A tab chosen by hand opens
 unfiltered; a link from one tab to the other carries its filter in the address (`?repository=`, `?pipeline=`).
 **Applied in the spec:** R-UI-279.
 
