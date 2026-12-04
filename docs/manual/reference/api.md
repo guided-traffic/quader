@@ -453,7 +453,7 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>35 operations</summary>
+<summary>37 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|

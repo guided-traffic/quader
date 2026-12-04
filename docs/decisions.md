@@ -11765,10 +11765,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-77 questions on [spec/ci-federation.md](spec/ci-federation.md).
+78 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 77 questions</summary>
+<summary>Q-CI: 78 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11849,6 +11849,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-90](spec/ci-federation.md#q-ci-90--the-every-job-mapping-owns-a-token-before-a-projects-mapping) | The every-job mapping owns a token before a project's mapping | Decided by the development agent | (a) System tier, then every-job, then the longest project contribution | — |
 | [Q-CI-91](spec/ci-federation.md#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set) | The screen edits what every job reads, and keeps what only the API set | Decided by the development agent | (a) The section asks for repositories (one per line, `upstream/*` filled in for the first one) and policies; it writes the repositories as the first inline grant over every package (`**`), and keeps the groups, further inline grants, the paths of the first, the lifetime and the options as stored | — |
 | [Q-CI-92](spec/ci-federation.md#q-ci-92--withdrawing-an-issuer-from-projects-leaves-its-every-job-mapping) | Withdrawing an issuer from projects leaves its every-job mapping | Decided by the development agent | (a) Untouched: it stays live like a system mapping | — |
+| [Q-CI-93](spec/ci-federation.md#q-ci-93--a-pipeline-of-the-ci-view-is-what-the-pin-rules-read-at-the-top-of-a-condition) | A pipeline of the CI view is what the pin rules read at the top of a condition | Decided by the development agent | (a) The top-level pins the pin rules read | — |
 
 </details>
 
@@ -14119,10 +14120,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-896 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+899 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 896 questions</summary>
+<summary>Q-UI: 899 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
