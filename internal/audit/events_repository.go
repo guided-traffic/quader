@@ -146,10 +146,12 @@ func init() {
 // >>> M2 npm
 
 // EventRepositoryRemotePackageShadowed is the security event of a name that a local repository
-// serves in front of what served it in a virtual repository (R-REPO-048): a first publish made on
-// the strength of manage, or a configuration change the caller confirmed (Q-REPO-502). The local
-// repository is the event's repository, package the name, exposure the pairs (virtual, remote)
-// that serve it. A configuration change adds change (the repository whose configuration changed),
+// serves in front of, or beside, another member in a virtual repository (R-REPO-048): a first
+// publish made on the strength of manage, or a change the caller confirmed (Q-REPO-502): of a
+// configuration, the switch-on of a well-known repository, or a claim removed or narrowed. The
+// local repository is the event's repository, package the name, exposure the pairs (virtual,
+// remote) that serve it. A confirmed change adds change (the repository whose configuration or
+// claims changed, or the well-known repository switched on),
 // unchecked (the pairs whose remote member could not be asked) and claimedBy (the pairs (virtual,
 // repository) whose claim the local repository's own claim outranks).
 const EventRepositoryRemotePackageShadowed = "repository.remote_package_shadowed"

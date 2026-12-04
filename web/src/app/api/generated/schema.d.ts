@@ -5010,7 +5010,9 @@ export interface paths {
          *     switched_on`; switching off records `repository.updated` and `repository.disabled`, both with `reason: switched_off`, the
          *     latter with `listedBy` and journaled (R-AUTHZ-031). The level stays as it is. Sets one value and takes no `If-Match`. A
          *     write that changes nothing records nothing. `409 upstream_retired` for a repository the product no longer offers, `409
-         *     managed_by_product` for a system repository, which has no state of its own.
+         *     managed_by_product` for a system repository, which has no state of its own. Switching on a repository that virtual
+         *     repositories list beside local members asks as adding a remote member does: `409 shadowing_unconfirmed` with the names,
+         *     nothing stored, until their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
          */
         put: operations["setUpstreamRepositoryState"];
         post?: never;
@@ -5035,7 +5037,10 @@ export interface paths {
          *     `setUpstreamRepositoryState` and both its levels are set to `internal`; an active one keeps its levels; a system repository
          *     is never touched (R-REPO-068, Q-REPO-384). It never sets `public`. Each repository it changes records its events with the
          *     one `bulkId` of the answer. Making a repository `internal` raises its level, which asks for a recent sign-in where the
-         *     session needs one (R-API-007, inside the write). With nothing off the answer lists nothing and nothing is recorded.
+         *     session needs one (R-API-007, inside the write). With nothing off the answer lists nothing and nothing is recorded. The
+         *     shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
+         *     shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The refusal is
+         *     stored under the `Idempotency-Key`, so the confirmed request carries a key of its own.
          */
         post: operations["switchOnAllUpstreamRepositories"];
         delete?: never;
@@ -5277,7 +5282,10 @@ export interface paths {
          *     keeps, narrows or removes a claim of scope `global` also needs `repositories:write-config`
          *     (`403` otherwise). The warning `claim_overlaps` marks a manual claim that overlaps a claim of
          *     another repository which is in effect together with it. A write that changes nothing keeps
-         *     the tag.
+         *     the tag. A write that removes a claim, or narrows one from `global` to `members`, while a name it
+         *     covers is held by a local member of a virtual repository the claim was in effect in, answers
+         *     `409 shadowing_unconfirmed` with the names that another member would then serve, and stores
+         *     nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
          */
         put: operations["putRepositoryClaims"];
         post?: never;
@@ -21871,7 +21879,8 @@ export interface components {
         IfMatch: string;
         /**
          * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-         *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+         *     claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+         *     Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
          *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
          *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
          *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -28477,7 +28486,8 @@ export interface operations {
             query?: {
                 /**
                  * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+                 *     Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
                  *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
                  *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -28602,7 +28612,8 @@ export interface operations {
             query?: {
                 /**
                  * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+                 *     Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
                  *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
                  *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -28709,7 +28720,8 @@ export interface operations {
             query?: {
                 /**
                  * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+                 *     Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
                  *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
                  *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -32659,7 +32671,18 @@ export interface operations {
     };
     setUpstreamRepositoryState: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+                 *     claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+                 *     Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+                 *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+                 *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+                 *     `confirmation`. A change that shadows nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+            };
             header?: never;
             path: {
                 /**
@@ -32706,7 +32729,18 @@ export interface operations {
     };
     switchOnAllUpstreamRepositories: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+                 *     claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+                 *     Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+                 *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+                 *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+                 *     `confirmation`. A change that shadows nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+            };
             header?: {
                 /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -33165,7 +33199,18 @@ export interface operations {
     };
     putRepositoryClaims: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+                 *     claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+                 *     Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+                 *     `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+                 *     (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+                 *     `confirmation`. A change that shadows nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+            };
             header: {
                 /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
                 "If-Match": components["parameters"]["IfMatch"];

@@ -266,7 +266,7 @@ func (s *Server) GetUpstreamRepository(w http.ResponseWriter, r *http.Request, k
 }
 
 // SetUpstreamRepositoryState implements PUT /api/v1/upstream-repositories/{key}/state.
-func (s *Server) SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Request, key gen.UpstreamRepositoryKey) {
+func (s *Server) SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Request, key gen.UpstreamRepositoryKey, params gen.SetUpstreamRepositoryStateParams) {
 	svc, err := s.repositoryService()
 	var in gen.UpstreamRepositoryStateRequest
 	if err == nil {
@@ -277,7 +277,10 @@ func (s *Server) SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Reque
 	}
 	var it repository.UpstreamItem
 	if err == nil {
-		it, err = svc.SetUpstreamState(r.Context(), repositoryCaller(r), key, in.State == gen.UpstreamRepositoryStateRequestStateOn)
+		// Switching on a repository that virtual repositories list asks before it lets their local packages shadow (R-REPO-048).
+		c := repositoryCaller(r)
+		c.ConfirmShadowing = confirmed(params.ConfirmShadowing)
+		it, err = svc.SetUpstreamState(r.Context(), c, key, in.State == gen.UpstreamRepositoryStateRequestStateOn)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -356,8 +359,8 @@ func (s *Server) upstreamLevel(w http.ResponseWriter, r *http.Request) (string, 
 }
 
 // SwitchOnAllUpstreamRepositories implements POST /api/v1/upstream-repositories/switch-on-all.
-func (s *Server) SwitchOnAllUpstreamRepositories(w http.ResponseWriter, r *http.Request, _ gen.SwitchOnAllUpstreamRepositoriesParams) {
-	s.upstreamBulk(w, r, nil, func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
+func (s *Server) SwitchOnAllUpstreamRepositories(w http.ResponseWriter, r *http.Request, params gen.SwitchOnAllUpstreamRepositoriesParams) {
+	s.upstreamBulk(w, r, nil, confirmed(params.ConfirmShadowing), func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
 		return svc.SwitchOnAllUpstreamTx(ctx, tx, c)
 	})
 }
@@ -382,14 +385,15 @@ func (s *Server) SetAllUpstreamRepositoriesVisibility(w http.ResponseWriter, r *
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.upstreamBulk(w, r, body, func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
+	s.upstreamBulk(w, r, body, "", func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
 		return svc.SetAllUpstreamVisibilityTx(ctx, tx, c, level)
 	})
 }
 
 // upstreamBulk runs a bulk operation in the transaction of its Idempotency-Key (R-API-014, Q-API-361): all or nothing, answered with
-// the repositories it changed and its bulk ID.
-func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byte,
+// the repositories it changed and its bulk ID. confirm is the request's confirmShadowing: a run whose shadowing check asks the
+// remote members rolls back, the Idempotency-Key included, and runs again once they answered (R-REPO-048).
+func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byte, confirm string,
 	run func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error),
 ) {
 	svc, err := s.repositoryService()
@@ -404,19 +408,22 @@ func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byt
 		httpserver.Problem(w, r, err)
 		return
 	}
-	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
-		items, bulkID, err := run(ctx, tx, svc, c)
-		if err != nil {
-			return Outcome{}, err
-		}
-		out := map[string]any{"bulkId": bulkID}
-		list := make([]gen.UpstreamRepository, 0, len(items))
-		for _, it := range items {
-			list = append(list, s.toUpstream(r, it))
-		}
-		out["items"] = list
-		return Outcome{Status: http.StatusOK, Body: out}, nil
-	}})
+	c.ConfirmShadowing = confirm
+	err = svc.WithShadowing(r.Context(), c, func(c repository.Caller) error {
+		return s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			items, bulkID, err := run(ctx, tx, svc, c)
+			if err != nil {
+				return Outcome{}, err
+			}
+			out := map[string]any{"bulkId": bulkID}
+			list := make([]gen.UpstreamRepository, 0, len(items))
+			for _, it := range items {
+				list = append(list, s.toUpstream(r, it))
+			}
+			out["items"] = list
+			return Outcome{Status: http.StatusOK, Body: out}, nil
+		}})
+	})
 	if err != nil {
 		httpserver.Problem(w, r, err)
 	}

@@ -22060,7 +22060,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:77</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:78,79</note>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:41,43</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:42,44</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:60,61</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:74,75</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:201,202</note>
@@ -30395,7 +30395,7 @@
     </unit>
     <unit id="shadowing.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:40,41</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:50,52</note>
       </notes>
       <segment>
         <source>Replace packages in the virtual repository?</source>
@@ -30403,7 +30403,7 @@
     </unit>
     <unit id="shadowing.changed">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:43,45</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:54,56</note>
       </notes>
       <segment>
         <source>The names changed since you were asked. Check them again.</source>
@@ -30411,15 +30411,23 @@
     </unit>
     <unit id="shadowing.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:45,46</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:59,61</note>
       </notes>
       <segment>
         <source>After this change, a local package answers for these names in place of what clients receive today.</source>
       </segment>
     </unit>
+    <unit id="shadowing.switch-on.unchecked">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:74,76</note>
+      </notes>
+      <segment>
+        <source>A registry could not be asked whether it serves these; it may serve them as well.</source>
+      </segment>
+    </unit>
     <unit id="shadowing.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:58,59</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:76,78</note>
       </notes>
       <segment>
         <source>A remote repository could not be asked whether it serves these; they may be replaced as well.</source>
@@ -30427,7 +30435,7 @@
     </unit>
     <unit id="shadowing.hint">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:67,69</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:86,88</note>
       </notes>
       <segment>
         <source>The audit log records each name.</source>
@@ -30435,27 +30443,83 @@
     </unit>
     <unit id="confirm.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:70,71</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:89,90</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:59,60</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:113,114</note>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:49,50</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:50,51</note>
         <note category="location">src/app/shared/confirm-dialog.ts:70,71</note>
       </notes>
       <segment>
         <source>Cancel</source>
       </segment>
     </unit>
-    <unit id="shadowing.confirm">
+    <unit id="shadowing.confirm-switch-on">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:72,74</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:92,94</note>
       </notes>
       <segment>
-        <source> Save and replace </source>
+        <source>Switch on</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:94,96</note>
+      </notes>
+      <segment>
+        <source>Save and replace</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.switch-on.title-one">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:149</note>
+      </notes>
+      <segment>
+        <source>Switch on <ph id="0" equiv="name" disp="name"/> beside local packages?</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.switch-on.title-many">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:150</note>
+      </notes>
+      <segment>
+        <source>Switch on the registries beside local packages?</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.switch-on.what-one">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:156</note>
+      </notes>
+      <segment>
+        <source>After switching on, <ph id="0" equiv="name" disp="name"/> answers for these names in every virtual repository that lists it, beside the local packages clients receive today.</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.switch-on.what-many">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:157</note>
+      </notes>
+      <segment>
+        <source>After switching on, the registries answer for these names in every virtual repository that lists them, beside the local packages clients receive today.</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.switch-on.served-one">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:164</note>
+      </notes>
+      <segment>
+        <source>1 name served from upstream as well</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.switch-on.served-many">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:165</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names served from upstream as well</source>
       </segment>
     </unit>
     <unit id="shadowing.shadowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:123</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:168</note>
       </notes>
       <segment>
         <source>1 name replaced</source>
@@ -30463,7 +30527,7 @@
     </unit>
     <unit id="shadowing.shadowed-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:124</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:169</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names replaced</source>
@@ -30471,7 +30535,7 @@
     </unit>
     <unit id="shadowing.unchecked-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:130</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:175</note>
       </notes>
       <segment>
         <source>1 name not checked</source>
@@ -30479,7 +30543,7 @@
     </unit>
     <unit id="shadowing.unchecked-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:131</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:176</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names not checked</source>
@@ -47587,7 +47651,7 @@
     </unit>
     <unit id="wellknown.set-all.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:36,38</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:37,39</note>
       </notes>
       <segment>
         <source>Set the visibility of every registry</source>
@@ -47595,7 +47659,7 @@
     </unit>
     <unit id="wellknown.set-all.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:38,40</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:39,41</note>
       </notes>
       <segment>
         <source>Every registry that Quader offers takes this level, whether it is on or off.</source>
@@ -47603,7 +47667,7 @@
     </unit>
     <unit id="wellknown.set-all.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:50,54</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:51,55</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:104,106</note>
       </notes>
       <segment>
@@ -47612,7 +47676,7 @@
     </unit>
     <unit id="wellknown.off.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:96</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:101</note>
       </notes>
       <segment>
         <source>Switch off <ph id="0" equiv="name" disp="r.displayName"/>?</source>
@@ -47620,7 +47684,7 @@
     </unit>
     <unit id="wellknown.off.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:99</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:104</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it. It skips it until it is on again; nothing of its own changes.</source>
@@ -47628,7 +47692,7 @@
     </unit>
     <unit id="wellknown.off.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:101</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:106</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it. They skip it until it is on again; nothing of theirs changes.</source>
@@ -47636,7 +47700,7 @@
     </unit>
     <unit id="wellknown.off.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:102</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:107</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it. They skip it until it is on again; nothing of theirs changes.</source>
@@ -47644,8 +47708,8 @@
     </unit>
     <unit id="wellknown.off.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:104</note>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:138</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:109</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:146</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -47653,7 +47717,7 @@
     </unit>
     <unit id="clamav.on.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:124</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:132</note>
       </notes>
       <segment>
         <source>Offer the ClamAV definitions to your ClamAV installations?</source>
@@ -47661,7 +47725,7 @@
     </unit>
     <unit id="clamav.on.address">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:126</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:134</note>
       </notes>
       <segment>
         <source>They update from <ph id="0" equiv="address" disp="a"/>.</source>
@@ -47669,7 +47733,7 @@
     </unit>
     <unit id="clamav.on.public">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:128</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:136</note>
       </notes>
       <segment>
         <source>Public: anyone who reaches this address can download them, without a credential.</source>
@@ -47677,7 +47741,7 @@
     </unit>
     <unit id="clamav.on.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:131</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:139</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -47685,7 +47749,7 @@
     </unit>
     <unit id="clamav.off.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:134</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:142</note>
       </notes>
       <segment>
         <source>Stop serving the ClamAV definitions?</source>
@@ -47693,7 +47757,7 @@
     </unit>
     <unit id="clamav.off.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:136</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:144</note>
       </notes>
       <segment>
         <source>ClamAV installations that update from Quader get 404 until they are on again. Quader&apos;s own malware scan is not affected.</source>
@@ -47701,7 +47765,7 @@
     </unit>
     <unit id="wellknown.public.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:152</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:160</note>
       </notes>
       <segment>
         <source>Make <ph id="0" equiv="name" disp="r.displayName"/> public?</source>
@@ -47709,8 +47773,8 @@
     </unit>
     <unit id="wellknown.public.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:154</note>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:202</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:162</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:213</note>
       </notes>
       <segment>
         <source>Make public</source>
@@ -47718,7 +47782,7 @@
     </unit>
     <unit id="wellknown.all-on.title-one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:169</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:177</note>
       </notes>
       <segment>
         <source>Switch on 1 registry?</source>
@@ -47726,7 +47790,7 @@
     </unit>
     <unit id="wellknown.all-on.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:170</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:178</note>
       </notes>
       <segment>
         <source>Switch on <ph id="0" equiv="count" disp="n"/> registries?</source>
@@ -47734,7 +47798,7 @@
     </unit>
     <unit id="wellknown.all-on.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:172</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:180</note>
       </notes>
       <segment>
         <source>Each is Internal once it is on: everyone signed in who is not marked external, people and their pipelines and service accounts, can pull through it, directly and through every virtual repository that lists it. Quader contacts each registry when a client asks for something it has not stored.</source>
@@ -47742,7 +47806,7 @@
     </unit>
     <unit id="wellknown.all-on.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:175</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:183</note>
       </notes>
       <segment>
         <source>Switch all on</source>
@@ -47750,7 +47814,7 @@
     </unit>
     <unit id="wellknown.all-on.done-one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:182</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:193</note>
       </notes>
       <segment>
         <source>1 registry switched on.</source>
@@ -47758,7 +47822,7 @@
     </unit>
     <unit id="wellknown.all-on.done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:183</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:194</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="changed"/> registries switched on.</source>
@@ -47766,7 +47830,7 @@
     </unit>
     <unit id="wellknown.public.all-title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:200</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:211</note>
       </notes>
       <segment>
         <source>Make every registry public?</source>
@@ -47774,7 +47838,7 @@
     </unit>
     <unit id="wellknown.set-all.done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-actions.ts:208</note>
+        <note category="location">src/app/features/upstream/upstream-actions.ts:219</note>
       </notes>
       <segment>
         <source>Every registry is <ph id="0" equiv="level" disp="name"/>.</source>

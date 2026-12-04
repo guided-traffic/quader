@@ -158,9 +158,9 @@ export class ApiClient {
     return this.send<T>('PATCH', url, body, {});
   }
 
-  /** PUT with a JSON body and no `ETag`: the idempotent member write of a project (Q-AUTHZ-207). */
-  putJson<T>(url: string, body: unknown): Promise<ApiResponse<T>> {
-    return this.send<T>('PUT', url, body, {});
+  /** PUT with a JSON body and no `ETag`: the idempotent member write of a project (Q-AUTHZ-207); `params` as for `patch`. */
+  putJson<T>(url: string, body: unknown, params?: QueryParams): Promise<ApiResponse<T>> {
+    return this.send<T>('PUT', url, body, { params });
   }
 
   /** PUT of a resource that is its own representation and has no body or `ETag` (role bindings). */

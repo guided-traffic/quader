@@ -90,7 +90,7 @@ func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 }
 
 // PutRepositoryClaims implements PUT /api/v1/repositories/{repoKey}/claims.
-func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, _ gen.PutRepositoryClaimsParams) {
+func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.PutRepositoryClaimsParams) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	svc, err := s.repositoryService()
 	var pre Precondition
@@ -108,7 +108,10 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 		httpserver.Problem(w, r, err)
 		return
 	}
-	set, err := svc.PutClaims(r.Context(), repositoryCaller(r), repoKey, repositoryPrecondition(pre), body.input(), s.globalClaimGuard)
+	// A claim removed or narrowed lets another member serve the names it kept: the write asks first (R-REPO-048, Q-REPO-502).
+	c := repositoryCaller(r)
+	c.ConfirmShadowing = confirmed(params.ConfirmShadowing)
+	set, err := svc.PutClaims(r.Context(), c, repoKey, repositoryPrecondition(pre), body.input(), s.globalClaimGuard)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

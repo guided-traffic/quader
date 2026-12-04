@@ -144,6 +144,53 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(text(root)).toContain('Every registry is on.');
   });
 
+  it('R-REPO-048 switching on a registry whose names local packages would replace says the registry answers for every name beside the local packages; Switch on sends their confirmation', async () => {
+    const confirmation = 'c'.repeat(64);
+    const { fixture, root, api } = await render({
+      setup: (a) => (a.shadowing = { shadowed: ['@acme/widget', 'lodash'], unchecked: ['flaky'], confirmation }),
+    });
+    row(root, 'npm public registry').querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await settle(fixture);
+    const asked = overlay().querySelector<HTMLElement>('[data-testid="shadowing-dialog"]')!;
+    // The registry answers for the names, beside the local packages: the dialog says so, not that a local package replaces them.
+    expect(text(overlay().querySelector('h2')!)).toBe('Switch on npm public registry beside local packages?');
+    expect(text(asked)).toContain('After switching on, npm public registry answers for these names in every virtual repository that lists it');
+    expect(text(asked)).toContain('2 names served from upstream as well');
+    expect(text(asked)).not.toContain('a local package answers');
+    expect([...asked.querySelectorAll('[data-testid="shadowing-shadowed"] li')].map((li) => text(li))).toEqual(['@acme/widget', 'lodash']);
+    expect([...asked.querySelectorAll('[data-testid="shadowing-unchecked"] li')].map((li) => text(li))).toEqual(['flaky']);
+    expect(row(root, 'npm public registry').querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+    buttonByText(overlay(), 'Switch on').click();
+    await settle(fixture);
+    expect(api.calls.filter((c) => c.op === 'state')).toEqual([
+      { op: 'state', key: 'npmjs', body: { state: 'on' } },
+      { op: 'state', key: 'npmjs', body: { state: 'on' }, confirmShadowing: confirmation },
+    ]);
+    expect(row(root, 'npm public registry').querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('R-REPO-048 Cancel leaves the registry off and sends nothing more; Switch all on asks the same way and sends the confirmation', async () => {
+    const confirmation = 'd'.repeat(64);
+    const { fixture, root, api } = await render({ setup: (a) => (a.shadowing = { shadowed: ['lodash'], unchecked: [], confirmation }) });
+    row(root, 'npm public registry').querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await settle(fixture);
+    buttonByText(overlay(), 'Cancel').click();
+    await settle(fixture);
+    expect(api.calls.filter((c) => c.op === 'state')).toHaveLength(1);
+    expect(row(root, 'npm public registry').querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+
+    button(root, 'Switch all on').click();
+    await settle(fixture);
+    buttonByText(dialog()!, 'Switch all on').click();
+    await settle(fixture);
+    expect(text(overlay().querySelector('[data-testid="shadowing-shadowed"]')!)).toBe('lodash');
+    expect(text(overlay().querySelector('quader-shadowing-dialog h2')!)).toBe('Switch on the registries beside local packages?');
+    buttonByText(overlay(), 'Switch on').click();
+    await settle(fixture);
+    expect(api.calls.filter((c) => c.op === 'switch-on-all')).toEqual([{ op: 'switch-on-all' }, { op: 'switch-on-all', confirmShadowing: confirmation }]);
+    expect(text(root)).toContain('Every registry is on.');
+  });
+
   it('R-UI-187 choosing Public in a row asks with the owner sentence before it is sent', async () => {
     const { fixture, root, api } = await render();
     type(row(root, 'Quay').querySelector('select')!, 'public');

@@ -10,6 +10,7 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '
 import { VisibilityLevel, VisibilityLevelControl, installationReasons, levelName, restrictedNotes } from '../../shared/ui/visibility-level';
 import { SystemClients } from '../../core/system-clients';
 import { repositoryWarningText } from '../repositories/repository-warnings';
+import { ShadowingConfirm } from '../repositories/shadowing-dialog';
 import { clientsLoweredWarning, clientsSwitchedText, levelSetText, publicSentence, switchedText } from './upstream-words';
 import { valueText } from '../../shared/value-list';
 
@@ -73,6 +74,7 @@ export class UpstreamActions {
   private readonly dialog = inject(QuaderDialog);
   private readonly notifier = inject(Notifier);
   private readonly systemClients = inject(SystemClients);
+  private readonly shadowing = inject(ShadowingConfirm);
 
   /**
    * The levels the caller may choose (R-API-076), for the reasons of a row's select and of the dialog; null when refused (unknown). A
@@ -87,7 +89,10 @@ export class UpstreamActions {
     }
   }
 
-  /** Switches one repository on or off; switching off one that virtual repositories list asks first. */
+  /**
+   * Switches one repository on or off; switching off one that virtual repositories list asks first, and switching on one whose
+   * names local packages would replace there asks after the server's refusal, with those names.
+   */
   async toggle(r: UpstreamRepository, on: boolean): Promise<UpstreamRepository | null> {
     if (!on && r.listedBy > 0) {
       const n = r.listedBy;
@@ -105,7 +110,10 @@ export class UpstreamActions {
       });
       if (answer === null) return null;
     }
-    const saved = (await this.api.setState(r.key, on ? 'on' : 'off')).value;
+    // Switching on a registry that virtual repositories list beside local packages asks which names they replace (R-REPO-048).
+    const loaded = await this.shadowing.run((confirm) => this.api.setState(r.key, on ? 'on' : 'off', confirm), 'switch-on', r.displayName);
+    if (!loaded) return null;
+    const saved = loaded.value;
     this.notifier.status(switchedText(saved));
     return saved;
   }
@@ -175,7 +183,10 @@ export class UpstreamActions {
       confirmLabel: $localize`:@@wellknown.all-on.confirm:Switch all on`,
     });
     if (answer === null) return null;
-    const result = await this.api.switchOnAll(newIdempotencyKey());
+    // One question over the names of every registry it switches on (R-REPO-048); the refusal is stored under its key, so each send
+    // carries a key of its own.
+    const result = await this.shadowing.run((confirm) => this.api.switchOnAll(newIdempotencyKey(), confirm), 'switch-on');
+    if (!result) return null;
     const changed = result.items.length;
     this.notifier.status(
       changed === 1

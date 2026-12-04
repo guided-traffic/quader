@@ -9701,7 +9701,11 @@ action that switches all on and one that sets the visibility of all
   2. **On**: a switch (`role="switch"`, `aria-checked`, the shared `<quader-switch>`, its accessible name "Switch on Docker Hub") with
      the word **On** or **Off** after it and nothing else: the switch says the state, and no badge beside it changes the column's
      width (the owner, 2026-12-03: "das das Repo ausgeschaltet ist, sieht man ja auch davor beim Toggel"). A retired row has no switch
-     and the words **No longer offered** in its place. Read-only callers see the word only.
+     and the words **No longer offered** in its place. Read-only callers see the word only. A switch on (and **Switch all on**) that
+     the server refuses with `shadowing_unconfirmed` opens the dialog of the repository screens with every name, in the words of a
+     switch on: "Switch on npm public registry beside local packages?", "After switching on, npm public registry answers for these
+     names in every virtual repository that lists it, beside the local packages clients receive today." (**Switch all on**: "the
+     registries"), its button **Switch on** (R-REPO-048 "Configuration changes").
   3. **Visibility**: the level's icon and an inline select of Private, Internal and Public without a visible label, named
      "Visibility of Docker Hub", as wide as "Internal" ([Q-UI-839](#q-ui-839--a-rows-level-is-an-inline-select-without-a-visible-label-the-levels-icon-before-it)); a level the caller may not choose is disabled
      (R-UI-141). A row whose repository is `private` and on says under its name,

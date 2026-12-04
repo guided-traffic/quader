@@ -47,10 +47,13 @@ export abstract class UpstreamApi {
   abstract get(key: string): Promise<LoadedUpstreamRepository>;
   /** `GET /api/v1/formats/{format}/upstream-repositories`: the format's presets that are not retired, with state and level. */
   abstract listForFormat(format: string): Promise<readonly UpstreamRepositorySummary[]>;
-  /** `PUT …/{key}/state`: switch on or off. */
-  abstract setState(key: string, state: 'on' | 'off'): Promise<LoadedUpstreamRepository>;
-  /** `POST …/switch-on-all`: every preset repository that is off, switched on and made internal. */
-  abstract switchOnAll(idempotencyKey: string): Promise<UpstreamRepositoryBulkResult>;
+  /**
+   * `PUT …/{key}/state`: switch on or off. `confirmShadowing` is the confirmation of a refusal `shadowing_unconfirmed`: switching on
+   * a repository that virtual repositories list beside local packages asks first (R-REPO-048, Q-REPO-502).
+   */
+  abstract setState(key: string, state: 'on' | 'off', confirmShadowing?: string | null): Promise<LoadedUpstreamRepository>;
+  /** `POST …/switch-on-all`: every preset repository that is off, switched on and made internal; `confirmShadowing` as for `setState`. */
+  abstract switchOnAll(idempotencyKey: string, confirmShadowing?: string | null): Promise<UpstreamRepositoryBulkResult>;
   /**
    * `PUT …/{key}/clients`: the switch **ClamAV definition updates** of `clamav` (R-REPO-075, Q-API-382). On opens it at `level`
    * (`public` when omitted; the highest level the installation allows, with the warning `public_not_allowed_lowered`); off closes it
@@ -117,13 +120,14 @@ export class HttpUpstreamApi extends UpstreamApi {
     return (await this.client.getJson<Schema<'UpstreamRepositorySummaryList'>>(url)).body.items.map(worded);
   }
 
-  override async setState(key: string, state: 'on' | 'off'): Promise<LoadedUpstreamRepository> {
-    const r = await this.client.putJson<UpstreamRepository>(`${item(key)}/state`, { state });
+  override async setState(key: string, state: 'on' | 'off', confirmShadowing: string | null = null): Promise<LoadedUpstreamRepository> {
+    const r = await this.client.putJson<UpstreamRepository>(`${item(key)}/state`, { state }, confirmShadowing ? { confirmShadowing } : undefined);
     return loaded(r);
   }
 
-  override async switchOnAll(idempotencyKey: string): Promise<UpstreamRepositoryBulkResult> {
-    return bulk((await this.client.post<UpstreamRepositoryBulkResult>(`${BASE}/switch-on-all`, undefined, { idempotencyKey })).body);
+  override async switchOnAll(idempotencyKey: string, confirmShadowing: string | null = null): Promise<UpstreamRepositoryBulkResult> {
+    const params = confirmShadowing ? { confirmShadowing } : undefined;
+    return bulk((await this.client.post<UpstreamRepositoryBulkResult>(`${BASE}/switch-on-all`, undefined, { idempotencyKey, params })).body);
   }
 
   override async setClients(key: string, enabled: boolean, level?: UpstreamVisibilityLevel): Promise<LoadedUpstreamRepository> {

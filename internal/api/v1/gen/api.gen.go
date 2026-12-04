@@ -24780,7 +24780,8 @@ type ListProjectRepositoriesParamsView string
 // CreateProjectRepositoryParams defines parameters for CreateProjectRepository.
 type CreateProjectRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -24814,7 +24815,8 @@ type UpdateRepositoryApplicationMergePatchPlusJSONBody map[string]interface{}
 // UpdateRepositoryParams defines parameters for UpdateRepository.
 type UpdateRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -24828,7 +24830,8 @@ type UpdateRepositoryParams struct {
 // ReplaceRepositoryParams defines parameters for ReplaceRepository.
 type ReplaceRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names (R-REPO-048, Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -24928,6 +24931,15 @@ type GetRepositoryClaimsParams struct {
 
 // PutRepositoryClaimsParams defines parameters for PutRepositoryClaims.
 type PutRepositoryClaimsParams struct {
+	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+	// `confirmation`. A change that shadows nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
 }
@@ -26037,6 +26049,15 @@ type SetAllUpstreamRepositoriesVisibilityParams struct {
 
 // SwitchOnAllUpstreamRepositoriesParams defines parameters for SwitchOnAllUpstreamRepositories.
 type SwitchOnAllUpstreamRepositoriesParams struct {
+	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+	// `confirmation`. A change that shadows nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -26066,6 +26087,18 @@ type ResetUpstreamRepositoryAddressParams struct {
 type SetUpstreamRepositoryAddressParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// SetUpstreamRepositoryStateParams defines parameters for SetUpstreamRepositoryState.
+type SetUpstreamRepositoryStateParams struct {
+	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
+	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+	// `confirmation`. A change that shadows nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 }
 
 // ListUsageParams defines parameters for ListUsage.
@@ -28886,7 +28919,7 @@ type ServerInterface interface {
 	SetUpstreamRepositoryClients(w http.ResponseWriter, r *http.Request, key UpstreamRepositoryKey)
 	// SetUpstreamRepositoryState Switch a well-known repository on or off
 	// (PUT /api/v1/upstream-repositories/{key}/state)
-	SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Request, key UpstreamRepositoryKey)
+	SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Request, key UpstreamRepositoryKey, params SetUpstreamRepositoryStateParams)
 	// SetUpstreamRepositoryVisibility Set the level of a well-known repository
 	// (PUT /api/v1/upstream-repositories/{key}/visibility)
 	SetUpstreamRepositoryVisibility(w http.ResponseWriter, r *http.Request, key UpstreamRepositoryKey)
@@ -38399,6 +38432,19 @@ func (siw *ServerInterfaceWrapper) PutRepositoryClaims(w http.ResponseWriter, r 
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params PutRepositoryClaimsParams
+
+	// ------------- Optional query parameter "confirmShadowing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmShadowing", r.URL.Query(), &params.ConfirmShadowing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
+		}
+		return
+	}
 
 	headers := r.Header
 
@@ -48422,6 +48468,19 @@ func (siw *ServerInterfaceWrapper) SwitchOnAllUpstreamRepositories(w http.Respon
 	// Parameter object where we will unmarshal all parameters from the context
 	var params SwitchOnAllUpstreamRepositoriesParams
 
+	// ------------- Optional query parameter "confirmShadowing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmShadowing", r.URL.Query(), &params.ConfirmShadowing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
+		}
+		return
+	}
+
 	headers := r.Header
 
 	// ------------- Optional header parameter "Idempotency-Key" -------------
@@ -48750,8 +48809,24 @@ func (siw *ServerInterfaceWrapper) SetUpstreamRepositoryState(w http.ResponseWri
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetUpstreamRepositoryStateParams
+
+	// ------------- Optional query parameter "confirmShadowing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmShadowing", r.URL.Query(), &params.ConfirmShadowing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetUpstreamRepositoryState(w, r, key)
+		siw.Handler.SetUpstreamRepositoryState(w, r, key, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

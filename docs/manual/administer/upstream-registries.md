@@ -36,7 +36,10 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
 
 - The row's switch saves at once. Switching off a registry that virtual repositories list says how many, in how many projects; they keep
   it as a member and skip it while it is off.
-- **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public.
+- Switching on a registry that virtual repositories list beside local repositories first lists every name it would then answer for
+  there beside the local packages; **Switch on** switches it on, and the audit log records each name.
+- **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
+  the same way, once for all of them.
 - A switched-off registry answers `404 repository_disabled`; its switch says it is off.
 
 **Status** shows a symbol where something needs a look; hover or focus it for its sentence:

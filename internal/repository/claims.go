@@ -439,44 +439,54 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 // repository and removes the named automatic claims, under If-Match on
 // claims_version (R-REPO-023). guard is called, in the transaction, when a global
 // claim is added, kept, narrowed or removed. A write that changes nothing writes
-// nothing and keeps the revision.
+// nothing and keeps the revision. A write that removes or narrows a claim runs the
+// shadowing check of R-REPO-048 (Q-REPO-502): the names the claim kept to the
+// repository answer 409 shadowing_unconfirmed unless c confirms them.
 func (s *Service) PutClaims(ctx context.Context, c Caller, name qname.Repo, pre Precondition, in ClaimInput, guard GlobalGuard) (ClaimSet, error) {
 	if !pre.Any && pre.Version < 1 {
 		return ClaimSet{}, errors.New("repository: a claims write needs a precondition")
 	}
 	var out ClaimSet
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
-		// The lock of the automatic claims first, in the order lockAutoClaim takes it before a repository row: a manual write
-		// and the auto claim of a first publish of the same name then decide one after the other, so neither decides on the
-		// other's uncommitted claim (F-108, Q-REPO-285).
-		if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
+	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		return s.run.InTx(ctx, func(tx meta.Tx) error {
+			var err error
+			out, err = s.putClaimsTx(ctx, tx, c, name, pre, in, guard)
 			return err
-		}
-		qs, err := queries(tx)
-		if err != nil {
-			return err
-		}
-		rows, err := qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: name.Project, Key: name.Key})
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return notFound(name)
-		}
-		row := rows[0]
-		if Lifecycle(row.Lifecycle) == Deleting {
-			return errs.E(errs.Conflict, errs.CodeConflict, "the repository is being deleted")
-		}
-		if !pre.Any && pre.Version != row.ClaimsVersion {
-			return errs.Stale("The claims", row.ClaimsVersion)
-		}
-		out, err = s.putClaims(ctx, tx, qs, c, row, name.Project, in, guard)
-		return err
+		})
 	})
 	if err != nil {
 		return ClaimSet{}, err
 	}
 	return out, nil
+}
+
+// putClaimsTx is one run of PutClaims in its transaction.
+func (s *Service) putClaimsTx(ctx context.Context, tx meta.Tx, c Caller, name qname.Repo, pre Precondition, in ClaimInput, guard GlobalGuard) (ClaimSet, error) {
+	// The lock of the automatic claims first, in the order lockAutoClaim takes it before a repository row: a manual write
+	// and the auto claim of a first publish of the same name then decide one after the other, so neither decides on the
+	// other's uncommitted claim (F-108, Q-REPO-285).
+	if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
+		return ClaimSet{}, err
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	rows, err := qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: name.Project, Key: name.Key})
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	if len(rows) == 0 {
+		return ClaimSet{}, notFound(name)
+	}
+	row := rows[0]
+	if Lifecycle(row.Lifecycle) == Deleting {
+		return ClaimSet{}, errs.E(errs.Conflict, errs.CodeConflict, "the repository is being deleted")
+	}
+	if !pre.Any && pre.Version != row.ClaimsVersion {
+		return ClaimSet{}, errs.Stale("The claims", row.ClaimsVersion)
+	}
+	return s.putClaims(ctx, tx, qs, c, row, name.Project, in, guard)
 }
 
 func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string,
@@ -513,8 +523,17 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	}
 	version := row.ClaimsVersion
 	if len(added) > 0 || len(removed) > 0 {
+		base, sc, err := s.claimsBaseline(ctx, qs, row, existing, added, removed)
+		if err != nil {
+			return ClaimSet{}, err
+		}
 		if version, err = s.applyClaimChange(ctx, tx, qs, c, row, project, added, journaled, removed, touchesGlobal); err != nil {
 			return ClaimSet{}, err
+		}
+		if base != nil {
+			if err := s.checkShadowing(ctx, tx, qs, c, base, sc); err != nil {
+				return ClaimSet{}, err
+			}
 		}
 	}
 	after, err := qs.ListRepositoryClaims(ctx, row.ID)
@@ -522,6 +541,61 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 		return ClaimSet{}, err
 	}
 	return ClaimSet{Claims: toClaims(after), Version: version, Warnings: warnings}, nil
+}
+
+// claimsBaseline is the routing before a write of claims that removes a claim or narrows one from global to members: the names it
+// kept to the repository can fall to another member of a virtual repository (R-REPO-048 "Configuration changes", Q-REPO-502). The
+// scope is the virtual repositories that list the repository and, where a lost claim was global, every virtual repository of the
+// format; of their names, those a lost pattern covers. Nil when nothing is lost or no virtual repository can move.
+func (s *Service) claimsBaseline(ctx context.Context, qs *q.Queries, row q.Repository, existing []q.ListRepositoryClaimsRow,
+	added []claimChange, removed []string,
+) (*shadowBase, shadowScope, error) {
+	scopeOf := make(map[string]string, len(existing))
+	for _, e := range existing {
+		scopeOf[e.Pattern] = e.Scope
+	}
+	lost, global := slices.Clone(removed), false
+	for _, p := range removed {
+		global = global || scopeOf[p] == ScopeGlobal
+	}
+	for _, a := range added {
+		if a.Scope == ScopeMembers && scopeOf[a.Pattern] == ScopeGlobal {
+			lost, global = append(lost, a.Pattern), true
+		}
+	}
+	if len(lost) == 0 {
+		return nil, shadowScope{}, nil
+	}
+	if !global {
+		member, err := qs.RepositoryIsMember(ctx, row.ID)
+		if err != nil || !member {
+			return nil, shadowScope{}, err
+		}
+	}
+	snap, err := s.shadowSnapshot(ctx, qs)
+	if err != nil {
+		return nil, shadowScope{}, err
+	}
+	rows, err := qs.ListNamespaceClaims(ctx)
+	if err != nil {
+		return nil, shadowScope{}, err
+	}
+	var pats []ClaimPattern
+	for _, p := range lost {
+		if cp, err := ParseClaimPattern(p); err == nil {
+			pats = append(pats, cp)
+		}
+	}
+	sc := shadowScope{changed: []int64{row.ID}, cause: causeClaims, names: func(n string) bool {
+		if folded, ok := s.cat.NormalizeName(row.Format, n); ok {
+			n = folded
+		}
+		return slices.ContainsFunc(pats, func(cp ClaimPattern) bool { return cp.Match(n) })
+	}}
+	if global {
+		sc.format = row.Format
+	}
+	return &shadowBase{before: snap, claims: buildClaimIndex(rows, s.log)}, sc, nil
 }
 
 // splitClaims separates the claims of a repository into the manual ones

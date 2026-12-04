@@ -16,7 +16,14 @@ export interface ShadowingData {
   readonly confirmation: string;
   /** The names changed since the caller confirmed the ones shown before: the dialog says so. */
   readonly changed?: boolean;
+  /** What the confirming button does: save the change (the repository screens), or switch a registry on (Upstream registries). */
+  readonly action?: ShadowingAction;
+  /** The display name of the one registry a switch on turns on; absent for Switch all on, which says "the registries". */
+  readonly registry?: string;
 }
+
+/** The act a confirmation completes: `save` a configuration change, `switch-on` a well-known registry. */
+export type ShadowingAction = 'save' | 'switch-on';
 
 /** The names of a refusal `shadowing_unconfirmed`; null for every other error. */
 export function shadowingOf(error: ApiError): ShadowingData | null {
@@ -37,12 +44,20 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
   selector: 'quader-shadowing-dialog',
   imports: [DialogClose, DialogTitle],
   template: `
-    <h2 quaderDialogTitle i18n="@@shadowing.title">Replace packages in the virtual repository?</h2>
+    @if (switchOn) {
+      <h2 quaderDialogTitle>{{ switchOnTitle() }}</h2>
+    } @else {
+      <h2 quaderDialogTitle i18n="@@shadowing.title">Replace packages in the virtual repository?</h2>
+    }
     <div class="dialog-body" data-testid="shadowing-dialog">
       @if (data.changed) {
         <p class="changed" data-testid="shadowing-changed" i18n="@@shadowing.changed">The names changed since you were asked. Check them again.</p>
       }
-      <p i18n="@@shadowing.what">After this change, a local package answers for these names in place of what clients receive today.</p>
+      @if (switchOn) {
+        <p>{{ switchOnWhat() }}</p>
+      } @else {
+        <p i18n="@@shadowing.what">After this change, a local package answers for these names in place of what clients receive today.</p>
+      }
       @if (data.shadowed.length > 0) {
         <h3 id="shadowing-shadowed-head">{{ shadowedHead() }}</h3>
         <div class="names" [class.both]="both()" role="region" tabindex="0" aria-labelledby="shadowing-shadowed-head" data-testid="shadowing-shadowed">
@@ -55,7 +70,11 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
       }
       @if (data.unchecked.length > 0) {
         <h3 id="shadowing-unchecked-head">{{ uncheckedHead() }}</h3>
-        <p class="hint" i18n="@@shadowing.unchecked">A remote repository could not be asked whether it serves these; they may be replaced as well.</p>
+        @if (switchOn) {
+          <p class="hint" i18n="@@shadowing.switch-on.unchecked">A registry could not be asked whether it serves these; it may serve them as well.</p>
+        } @else {
+          <p class="hint" i18n="@@shadowing.unchecked">A remote repository could not be asked whether it serves these; they may be replaced as well.</p>
+        }
         <div class="names" [class.both]="both()" role="region" tabindex="0" aria-labelledby="shadowing-unchecked-head" data-testid="shadowing-unchecked">
           <ul>
             @for (name of data.unchecked; track name) {
@@ -68,8 +87,12 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@confirm.cancel">Cancel</button>
-      <button class="btn btn-confirm" type="button" data-testid="shadowing-confirm" (click)="confirm()" i18n="@@shadowing.confirm">
-        Save and replace
+      <button class="btn btn-confirm" type="button" data-testid="shadowing-confirm" (click)="confirm()">
+        @if (data.action === 'switch-on') {
+          <ng-container i18n="@@shadowing.confirm-switch-on">Switch on</ng-container>
+        } @else {
+          <ng-container i18n="@@shadowing.confirm">Save and replace</ng-container>
+        }
       </button>
     </div>
   `,
@@ -117,8 +140,30 @@ export class ShadowingDialog {
 
   protected readonly both = computed(() => this.data.shadowed.length > 0 && this.data.unchecked.length > 0);
 
+  /** A switch on of a registry: the sentences name the registry, which answers beside the local packages (R-REPO-048). */
+  protected readonly switchOn = this.data.action === 'switch-on';
+
+  protected readonly switchOnTitle = computed(() => {
+    const name = this.data.registry;
+    return name
+      ? $localize`:@@shadowing.switch-on.title-one:Switch on ${name}:name: beside local packages?`
+      : $localize`:@@shadowing.switch-on.title-many:Switch on the registries beside local packages?`;
+  });
+
+  protected readonly switchOnWhat = computed(() => {
+    const name = this.data.registry;
+    return name
+      ? $localize`:@@shadowing.switch-on.what-one:After switching on, ${name}:name: answers for these names in every virtual repository that lists it, beside the local packages clients receive today.`
+      : $localize`:@@shadowing.switch-on.what-many:After switching on, the registries answer for these names in every virtual repository that lists them, beside the local packages clients receive today.`;
+  });
+
   protected readonly shadowedHead = computed(() => {
     const n = this.data.shadowed.length;
+    if (this.switchOn) {
+      return n === 1
+        ? $localize`:@@shadowing.switch-on.served-one:1 name served from upstream as well`
+        : $localize`:@@shadowing.switch-on.served-many:${groupedCount(n)}:count: names served from upstream as well`;
+    }
     return n === 1
       ? $localize`:@@shadowing.shadowed-one:1 name replaced`
       : $localize`:@@shadowing.shadowed-many:${groupedCount(n)}:count: names replaced`;
@@ -139,14 +184,15 @@ export class ShadowingDialog {
 /**
  * Runs a configuration write; a refusal `shadowing_unconfirmed` opens the dialog and, confirmed, runs the write again with the
  * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where the names changed by then, the server refuses again and the dialog
- * opens again with the new names. Every other failure is thrown as it came.
+ * opens again with the new names. Every other failure is thrown as it came. The switch of a well-known registry asks the same way,
+ * with `action` `switch-on`.
  */
 @Injectable({ providedIn: 'root' })
 export class ShadowingConfirm {
   private readonly dialog = inject(QuaderDialog);
 
   /** The write's result, or null when the dialog was cancelled. */
-  async run<T>(write: (confirmation: string | null) => Promise<T>): Promise<T | null> {
+  async run<T>(write: (confirmation: string | null) => Promise<T>, action: ShadowingAction = 'save', registry?: string): Promise<T | null> {
     let confirmation: string | null = null;
     for (;;) {
       try {
@@ -154,7 +200,7 @@ export class ShadowingConfirm {
       } catch (e) {
         const data = shadowingOf(asApiError(e));
         if (!data) throw e;
-        const shown = { ...data, changed: confirmation !== null };
+        const shown: ShadowingData = { ...data, changed: confirmation !== null, action, ...(registry ? { registry } : {}) };
         const ref = this.dialog.open<ShadowingDialog, ShadowingData, true>(ShadowingDialog, { data: shown, width: '36rem' });
         if (!(await firstValueFrom(ref.closed))) return null;
         confirmation = data.confirmation;

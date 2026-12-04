@@ -484,15 +484,63 @@ func (s *Service) upstreamFacts(ctx context.Context, tx meta.Tx, key string) (*U
 }
 
 // SetUpstreamState switches a well-known repository on or off (R-REPO-068). A retired repository is not switched on (409
-// upstream_retired); a system repository has no state (409 managed_by_product).
+// upstream_retired); a system repository has no state (409 managed_by_product). Switching on one that virtual repositories list
+// runs the shadowing check of R-REPO-048 (Q-REPO-502): it answers 409 shadowing_unconfirmed unless c confirms the names.
 func (s *Service) SetUpstreamState(ctx context.Context, c Caller, key string, on bool) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
-		var err error
-		out, err = s.setUpstreamStateTx(ctx, tx, c, key, on, "")
-		return err
+	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		return s.run.InTx(ctx, func(tx meta.Tx) error {
+			write := func() error {
+				var err error
+				out, err = s.setUpstreamStateTx(ctx, tx, c, key, on, "")
+				return err
+			}
+			if !on {
+				return write()
+			}
+			return s.shadowSwitchOn(ctx, tx, c, []string{key}, write)
+		})
 	})
 	return out, err
+}
+
+// shadowSwitchOn runs write, which switches on the well-known repositories of keys, with the shadowing check of a configuration
+// change around it (R-REPO-048, Q-REPO-502): the repositories come to serve beside the local members of the virtual repositories
+// that list them, so the switch asks as adding a remote member does. One check covers every repository of the write, so a switch
+// of all asks once over every name. Nothing is read when no virtual repository lists one of them.
+func (s *Service) shadowSwitchOn(ctx context.Context, tx meta.Tx, c Caller, keys []string, write func() error) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for _, k := range keys {
+		rows, err := qs.GetRepositoryByName(ctx, q.GetRepositoryByNameParams{Project: wellknown.ProjectKey, Key: k})
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			continue // the write answers the missing repository
+		}
+		member, err := qs.RepositoryIsMember(ctx, rows[0].ID)
+		if err != nil {
+			return err
+		}
+		if member {
+			ids = append(ids, rows[0].ID)
+		}
+	}
+	if len(ids) == 0 || c.product.on {
+		return write()
+	}
+	before, err := s.shadowSnapshot(ctx, qs)
+	if err != nil {
+		return err
+	}
+	if err := write(); err != nil {
+		return err
+	}
+	return s.checkShadowing(ctx, tx, qs, c, &shadowBase{before: before}, shadowScope{changed: ids, cause: causeSwitchOn})
 }
 
 func (s *Service) setUpstreamStateTx(ctx context.Context, tx meta.Tx, c Caller, key string, on bool, level string) (UpstreamItem, error) {
@@ -526,7 +574,8 @@ func (s *Service) setUpstreamStateTx(ctx context.Context, tx meta.Tx, c Caller, 
 
 // SwitchOnAllUpstreamTx switches on every preset repository that is neither active nor retired and makes both its levels internal,
 // in the caller's transaction (R-REPO-068, Q-REPO-384, Q-API-361). It answers the repositories it switched on and the bulk ID their
-// events carry; a system repository is never touched.
+// events carry; a system repository is never touched. The shadowing check covers every repository it switches on at once
+// (shadowSwitchOn): the caller runs it under WithShadowing.
 func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Caller) ([]UpstreamItem, string, error) {
 	keys, err := s.upstreamPresets(ctx, tx, func(f *UpstreamFacts) bool {
 		return f.State != wellknown.StateActive && f.State != wellknown.StateRetired
@@ -536,12 +585,18 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 	}
 	c.product.bulkID = newBulkID()
 	out := make([]UpstreamItem, 0, len(keys))
-	for _, k := range keys {
-		it, err := s.setUpstreamStateTx(ctx, tx, c, k, true, LevelInternal)
-		if err != nil {
-			return nil, "", err
+	err = s.shadowSwitchOn(ctx, tx, c, keys, func() error {
+		for _, k := range keys {
+			it, err := s.setUpstreamStateTx(ctx, tx, c, k, true, LevelInternal)
+			if err != nil {
+				return err
+			}
+			out = append(out, it)
 		}
-		out = append(out, it)
+		return nil
+	})
+	if err != nil {
+		return nil, "", err
 	}
 	return out, c.product.bulkID, nil
 }

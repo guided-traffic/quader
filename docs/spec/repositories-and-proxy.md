@@ -1518,6 +1518,8 @@ patterns.
   through remote refusal, in every remote repository of the format. The claims of a repository are
   replaced as one set, so a request that narrows a `global` claim to `members` or leaves it out of the set
   needs `repositories:write-config` as well ([Q-REPO-105](#q-repo-105--a-global-claim-is-changed-only-with-repositorieswrite-config-also-when-it-is-narrowed-or-dropped)).
+  A request that removes or narrows a claim while a local member holds a name it kept asks first (R-REPO-048 "Configuration
+  changes").
 - **In a virtual repository**, for a package name n without an applicable pin rule: if a claim in
   effect in V covers n (a `global` claim of any local repository of the format, or a `members`
   claim of a member of V), only the local members of V whose claims are the most specific match for
@@ -1756,14 +1758,17 @@ before the operation's transaction. No database transaction is held open during 
   needed; an uncommitted publish never causes it to be skipped.
 
 **Configuration changes** ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first)). A change of a
-repository's configuration can make the same shadowing without a publish. Create, replace and update of a repository run the check
-on the names the local members of a virtual repository hold when the change can move that virtual repository's routing:
+repository's configuration, of its claims or of a well-known repository's switch can make the same shadowing without a publish.
+Create, replace and update of a repository, the switch-on of a well-known repository (R-REPO-073: one or **Switch all on**) and a
+write of claims that removes or narrows one run the check on the names the local members of a virtual repository hold when the
+change can move that virtual repository's routing:
 
 | Change | What it shadows |
 |---|---|
 | A local repository added to a virtual repository with remote members, or a virtual repository created with both | Each held name that a remote member serves |
-| A remote member added, or switched on again; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
+| A remote member added, or switched on again, also a well-known repository of the project `upstream`; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
 | A local repository whose exact claim of a name joins a virtual repository where another repository's claim covers it | The name: the more specific claim now decides it (no question to a remote member) |
+| A claim removed, or narrowed from `global` to `members` (`PUT …/claims`, R-REPO-023) | Each held name it covered that a remote member now serves beside the local one; each name another local member now serves where the claim decided it (no question) |
 
 ```mermaid
 sequenceDiagram
@@ -1784,8 +1789,12 @@ sequenceDiagram
 - A name counts when a local member serves it in the virtual repository after the change in front of what the virtual repository
   would resolve it from without that member: a remote member (also one the member's own exact claim now leaves out, the usual case
   with `autoClaim`), or another repository whose claim decides it there. What the member displaced before the change was decided
-  then, by the check of its publish or an earlier change, and is not asked again. Switching a virtual repository itself on again
-  restores routing it had and asks nothing.
+  then, by the check of its publish or an earlier change, and is not asked again, unless a remote member serves the name beside it
+  now and did not before (a claim that kept it out is gone). Switching a virtual repository itself on again restores routing it had
+  and asks nothing.
+- A write of claims looks at the virtual repositories that list the repository and, where the lost claim was `global`, at every
+  virtual repository of the format, and only at the names a lost pattern covers. **Switch all on** asks once, over the names of every
+  repository it switches on.
 - Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with two bounds per change: the
   stored state of at most 10,000 (remote member, name) pairs, then at most 50 probes, 8 at once. A name beyond a bound, an
   undetermined probe and a replica without the remote engine (role `api`) are **unchecked**. Each question is asked once per change;
@@ -1794,14 +1803,19 @@ sequenceDiagram
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted) and `confirmation`, the SHA-256 of the two lists. Sent again with
   `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the
-  pairs and `change`, the repository whose configuration changed. The decision is the caller's: `repositories:write-config`, which a
-  project's Owner holds there ([authorization.md](authorization.md)).
+  pairs and `change`, the repository whose configuration or claims changed, or the well-known repository switched on. The decision is
+  the caller's, who may make the change: `repositories:write-config`, which a project's Owner holds there
+  ([authorization.md](authorization.md)), or for a claim of scope `members` `manage` on its repository, the same decision as the
+  publish that shadows on the strength of `manage`.
 - A confirmation covers exactly the names its answer listed. Where the set differs when the change is sent again (the routing
   changed, or a remote member that could not be asked answered), the resend answers 409 again with the new set and its
   confirmation, and nothing is stored. The dialog of the screens lists every name of both lists, each in a bounded box that
-  scrolls (R-UI-215), with the count in its heading.
-- Not checked: a write of the product (the reconcile, the operations of the project `upstream`, R-REPO-073), a change of claims
-  (R-REPO-023), and a remote's delivery rules, which are no part of the exposure set (as at a publish).
+  scrolls (R-UI-215), with the count in its heading. The answer's `detail` and the dialog say what answers for the names instead,
+  by the cause: local packages in place of what serves them (a configuration change), the switched-on registry beside the local
+  packages (R-UI-187, its button **Switch on**), or the virtual repositories' other members where the claim kept the names (a
+  claim removed or narrowed). No screen removes a claim: the API asks.
+- Not checked: a write of the product (the reconcile, R-REPO-067), switching off, a claim added (the warning `claim_overlaps`
+  marks one that overlaps), and a remote's delivery rules, which are no part of the exposure set (as at a publish).
 
 Acceptance criteria (`npm-all` = [`npm-local`, `npm-remote`], `nuget-all` = [`nuget-local`,
 `nuget-remote`], counting stub upstreams; `ci-bot` holds `deploy` but not `manage` on the local
@@ -1836,6 +1850,12 @@ plays no part):
   409 `shadowing_unconfirmed` with `shadowed: ["left-pad", "lodash"]` and `npm-all`'s members stay; the same `PATCH` with
   `?confirmShadowing=<the confirmation of that answer>` answers 200 and records two `repository.remote_package_shadowed` events with `change: "web/npm-all"`
   (`TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`).
+- `web/npm-all` lists `npm-local` and `upstream/npmjs`, which is off. Switching `npmjs` on answers 409 with `shadowed: ["left-pad",
+  "lodash"]` and leaves it off; confirmed, it is on and each name records the event with `change: "upstream/npmjs"`; **Switch all on**
+  asks once over the names of every registry it switches on (`TestR_REPO_048_SwitchingOnAWellKnownRepositoryAsksFirst`).
+- `npm-local` claims `lodash`. A `PUT …/claims` without it answers 409 with `shadowed: ["lodash"]` and keeps the claim; narrowing a
+  `global` claim `acme-*` asks for `acme-b`, which `npm-sandbox` of another virtual repository then serves, with `claimedBy`
+  (`TestR_REPO_048_RemovingAClaimAsksFirst`).
 
 ## The built-in project `upstream`
 
@@ -2028,7 +2048,9 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
 
 - **Switching on** (`setUpstreamRepositoryState` with `{"state": "on"}`, R-REPO-073) sets `disabled: false` and, when it is null,
   `first_switched_on_at`, raises `config_version`, records `repository.updated` with `changes.disabled` and `reason: switched_on`,
-  and notifies `repo_config` in its transaction, so every replica serves it within the bound of R-REPO-049 (2 s). It leaves the
+  and notifies `repo_config` in its transaction, so every replica serves it within the bound of R-REPO-049 (2 s). Where virtual
+  repositories list it beside local members, it asks first, as adding a remote member does (R-REPO-048 "Configuration changes";
+  **Switch all on** once over all it switches on). It leaves the
   levels as they are; a preset repository nobody lowered is `internal` (Q-REPO-388), so this one switch makes it readable by every
   signed-in subject that is not external, people's pipelines and service accounts included, directly and through every virtual
   repository that lists it ([H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for)). A retired repository is not switched on (409
@@ -11364,7 +11386,9 @@ effect is not.
 
 Context: the check of R-REPO-048 ran at a publish only. Adding a local repository to a virtual repository with remote members, adding
 or switching on a remote member, widening patterns, and a local repository whose exact claims join a virtual repository where another
-repository's prefix claim decided those names, each replaced packages for every client without any decision (H-10).
+repository's prefix claim decided those names, each replaced packages for every client without any decision (H-10). So did, after
+the first decision, the switch-on of a well-known repository of the project `upstream` and the removal of a claim that kept a name
+from a virtual repository's other members (the development agent's follow-up under the same line, 2026-12-04).
 
 | Option | For | Against |
 |---|---|---|
@@ -11373,13 +11397,18 @@ repository's prefix claim decided those names, each replaced packages for every 
 | (c) Warn after the save | One request | The packages are replaced before anyone reads the warning |
 | (d) A setting that turns the check off | Fewer questions | A setting nobody asked for; reopens H-10 |
 
-**Choice:** (a). The routing before and after the write is compared in the write's transaction; the remote members are asked outside
-it, the stored documents first and at most 50 probes per change, and the write runs again with the answers. The answer lists every
+**Choice:** (a), for every such change: a configuration write, the switch-on of a well-known repository (one, or **Switch all on** once
+over all), and a write of claims that removes or narrows one. The routing before and after the write is compared in the write's
+transaction; the remote members are asked outside it, the stored documents first and at most 50 probes per change, and the write runs
+again with the answers. The answer lists every
 name, and its confirmation is the digest of those names, so a resend confirms exactly what its sender was shown (the owner, on the
 dialog's first preview: "Wie soll ein Leser sonst wissen welche Pakete er gerade absegnet"). No new setting. **Applied
 in the spec:** R-REPO-048 "Configuration changes", H-10; the API's `confirmShadowing` and `409 shadowing_unconfirmed`; the event
-`repository.remote_package_shadowed` (`change`, `unchecked`, `claimedBy`). Code: [repository/shadowing.go](../../internal/repository/shadowing.go),
-[virtual/shadow_config.go](../../internal/virtual/shadow_config.go); the dialog `shadowing-dialog.ts` of the repository screens.
+`repository.remote_package_shadowed` (`change`, `unchecked`, `claimedBy`); `confirmShadowing` on `setUpstreamRepositoryState`,
+`switchOnAllUpstreamRepositories` and `putRepositoryClaims`. Code: [repository/shadowing.go](../../internal/repository/shadowing.go)
+(`shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go), `claimsBaseline` of
+[claims.go](../../internal/repository/claims.go)), [virtual/shadow_config.go](../../internal/virtual/shadow_config.go); the dialog
+`shadowing-dialog.ts` of the repository screens and of **Upstream registries**.
 
 ## What this does not cover
 
@@ -11449,9 +11478,10 @@ remains, live with the MVP:
   legitimate. It is audited (`repository.remote_package_shadowed`), not prevented.
 - **Configuration changes ask first.** Closed by [Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first): a
   change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
-  until the caller confirms it, and each confirmed name is audited. What stays: names beyond the bound of 50 probes, and every name
-  on a replica without the remote engine, are confirmed unchecked; the operations of the project `upstream` that switch a
-  well-known repository on do not ask.
+  until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository and removing or
+  narrowing a claim. What stays: names beyond the bound of 50 probes, and every name on a replica without the remote engine, are
+  confirmed unchecked; a removed prefix claim lists only the names a local member holds, so a name under it that nobody holds (an
+  `@acme/` name not yet published) reaches the remote members unasked; deleting a local repository removes its claims without asking.
 - **Offline remotes count as not serving.** A remote in offline mode (R-REPO-030, R-REPO-031) that
   holds no stored document of a name does not count. A name published while it is offline shadows
   that remote's package once it is back online.

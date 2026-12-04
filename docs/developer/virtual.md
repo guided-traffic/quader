@@ -398,7 +398,11 @@ every held name of each local member of the virtual repositories the write can m
 back (`shadowAsk`); `WithShadowing` asks the bound `ShadowGuard`, the engine's `ShadowAnswers` ([shadow_config.go](../../internal/virtual/shadow_config.go):
 stored state first, at most `ConfigShadowProbes` probes), outside every transaction and runs the write again. A change
 that shadows answers 409 `shadowing_unconfirmed` with every name and `shadowToken` of them, unless `Caller.ConfirmShadowing` is that
-token: a confirmation covers exactly the names it was given for. The engine is wired after the repository area,
+token: a confirmation covers exactly the names it was given for. The same check runs around two writes that are no configuration
+update: `shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go) (the switch-on of well-known repositories,
+one `shadowScope` over all a **Switch all on** changes) and `claimsBaseline` of [claims.go](../../internal/repository/claims.go) (a
+claim removed or narrowed: the claim index before the write in `shadowBase.claims`, the names its patterns cover, and for a `global`
+claim every virtual repository of the format). The engine is wired after the repository area,
 so `wireVirtualEngine` binds it (`BindShadowGuard`); `Options.Documents` names a format's package document (`formathost.ShadowDocuments`).
 
 ### The explanation API

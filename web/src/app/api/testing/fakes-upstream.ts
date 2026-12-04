@@ -204,7 +204,12 @@ export class FakeUpstreamApi extends UpstreamApi {
   formatFailure: ApiError | null = null;
   /** The qualified names of the virtual repositories that list a repository, by its key; `listedBy` counts more where it is set so. */
   listedByNames: Record<string, string[]> = {};
-  readonly calls: { op: string; key?: string; body?: unknown; etag?: string; removeAccount?: boolean }[] = [];
+  readonly calls: { op: string; key?: string; body?: unknown; etag?: string; removeAccount?: boolean; confirmShadowing?: string | null }[] = [];
+  /**
+   * The names a switch on would let local packages replace in the virtual repositories that list the registry: set, switching on
+   * answers `409 shadowing_unconfirmed` with them until the request carries `confirmation` (R-REPO-048, Q-REPO-502).
+   */
+  shadowing: { shadowed: readonly string[]; unchecked: readonly string[]; confirmation: string } | null = null;
   testResult: UpstreamTestResult = REACHED;
   /** The installation's registry presets (R-REPO-076) and their version, the `ETag`. */
   presets: RegistryPreset[] = [];
@@ -239,17 +244,19 @@ export class FakeUpstreamApi extends UpstreamApi {
     return this.loaded(this.find(key));
   }
 
-  override async setState(key: string, state: 'on' | 'off'): Promise<LoadedUpstreamRepository> {
-    this.calls.push({ op: 'state', key, body: { state } });
+  override async setState(key: string, state: 'on' | 'off', confirmShadowing: string | null = null): Promise<LoadedUpstreamRepository> {
+    this.calls.push({ op: 'state', key, body: { state }, ...(confirmShadowing ? { confirmShadowing } : {}) });
     this.fail();
+    if (state === 'on') this.askShadowing(confirmShadowing);
     const r = this.find(key);
     const next: UpstreamRepositoryState = state === 'on' ? 'active' : 'switched-off';
     return this.store({ ...r, state: next, configVersion: r.configVersion + 1 });
   }
 
-  override async switchOnAll(): Promise<UpstreamRepositoryBulkResult> {
-    this.calls.push({ op: 'switch-on-all' });
+  override async switchOnAll(_idempotencyKey: string, confirmShadowing: string | null = null): Promise<UpstreamRepositoryBulkResult> {
+    this.calls.push({ op: 'switch-on-all', ...(confirmShadowing ? { confirmShadowing } : {}) });
     this.fail();
+    this.askShadowing(confirmShadowing);
     const changed: UpstreamRepository[] = [];
     this.items = this.items.map((r) => {
       if (r.kind !== 'preset' || r.state === 'active' || r.state === 'retired') return r;
@@ -439,6 +446,23 @@ export class FakeUpstreamApi extends UpstreamApi {
     const r = this.items.find((x) => x.key === key);
     if (!r) throw notFound(key);
     return r;
+  }
+
+  /** A switch on whose names `shadowing` holds is refused until it carries their confirmation (R-REPO-048, Q-REPO-502). */
+  private askShadowing(confirmShadowing: string | null): void {
+    const s = this.shadowing;
+    if (!s || confirmShadowing === s.confirmation) return;
+    throw new ApiError(
+      409,
+      {
+        code: 'shadowing_unconfirmed',
+        detail: 'The change would let a virtual repository serve those names from another member than today.',
+        shadowed: s.shadowed,
+        unchecked: s.unchecked,
+        confirmation: s.confirmation,
+      },
+      null,
+    );
   }
 
   private fail(): void {

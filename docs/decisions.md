@@ -5501,7 +5501,8 @@ every consumer, is narrowed by R-REPO-048:
 
 What H-10 still records:
 - deliberate shadowing by a `manage` holder;
-- configuration changes that make existing names shadow: since [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first)
+- configuration changes that make existing names shadow, a well-known repository switched on and a claim removed: since
+  [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first)
   they answer 409 with the names until the caller confirms, and each name is audited;
 - remotes in offline mode;
 - the `403` as an existence oracle;
@@ -13524,7 +13525,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-499](spec/repositories-and-proxy.md#q-repo-499--a-connect-timeout-gets-no-retry-and-a-code-of-its-own) | A connect timeout gets no retry and a code of its own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A code `connect_timeout` for a dial that timed out, and no retry for it; the default stays 10 s | — |
 | [Q-REPO-500](spec/repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge) | A remote member a merge cannot read is left out, not the whole merge | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The merge names the members it left out | [ADR-325](#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing) |
 | [Q-REPO-501](spec/repositories-and-proxy.md#q-repo-501--stored-already-counts-what-the-stored-manifests-name) | Stored already counts what the stored manifests name | Decided by the development agent under the owner's rule of 2026-11-19 | (a) When every named file is stored, the format's `ProbeContent` expands them over the cache alone and every file it names must be stored too | — |
-| [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a) The save answers 409 with the names and goes through when sent again confirmed; each name is audited | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
+| [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a), for every such change: a configuration write, the switch-on of a well-known repository (one, or **Switch all on** once over all), and a write of claims that removes or narrows one. | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
 
 </details>
 

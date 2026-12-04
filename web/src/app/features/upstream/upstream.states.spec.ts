@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it } from 'vitest';
 import { ApiError } from '../../api/problem';
+import { FakeUpstreamApi } from '../../api/testing/fakes-upstream';
+import { UpstreamApi } from '../../api/upstream-api';
 import { app, dialogPanel, expectState, fieldRefusal, openDialog, serverFailure, submit } from '../../testing/states';
 import { AccountAgainDialog } from './account-again-dialog';
 import { RegistryPresetDialog, RegistryPresetDialogData } from './registry-preset-dialog';
+import { ShadowingDialog } from '../repositories/shadowing-dialog';
 import { UpstreamActions } from './upstream-actions';
 
 /** An entry of the well-known registries with long values, edited at its place in the list (registry-presets.ts). */
@@ -36,6 +39,32 @@ describe('dialogs of the upstream registries in a browser (R-UI-187, R-UI-188, R
       void TestBed.inject(UpstreamActions).setAllVisibility();
       await dialogPanel();
     });
+  });
+
+  it('Switching on a registry whose names local packages would replace: every name of both kinds, long names (R-REPO-048)', async () => {
+    await expectState('upstream-switch-on-shadowing', async () => {
+      const get = await app();
+      const api = get(UpstreamApi) as FakeUpstreamApi;
+      api.shadowing = {
+        shadowed: Array.from({ length: 214 }, (_, i) => `@platform-engineering-frankfurt/release-candidate-artifact-${String(i).padStart(3, '0')}`),
+        unchecked: ['@platform-engineering-frankfurt/internal-build-tooling-for-the-deployment-pipeline', 'left-pad'],
+        confirmation: 'e'.repeat(64),
+      };
+      const npmjs = (await api.list()).find((r) => r.key === 'npmjs')!;
+      // The call site: the switch of a row of Upstream registries and of a registry's page (UpstreamActions.toggle).
+      void TestBed.inject(UpstreamActions).toggle(npmjs, true);
+      await dialogPanel();
+    });
+  });
+
+  it('Switch all on whose names local packages would replace: the registries, one name (R-REPO-048)', async () => {
+    // The call site: UpstreamActions.switchAllOn, after its own question, through ShadowingConfirm (width 36rem).
+    await expectState('upstream-switch-all-on-shadowing', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: { shadowed: ['@platform-engineering-frankfurt/internal-build-tooling'], unchecked: [], confirmation: 'f'.repeat(64), action: 'switch-on' },
+      }),
+    );
   });
 
   it('Enter the account again, after a new address moved the hosts', async () => {
