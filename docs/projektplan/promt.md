@@ -1616,6 +1616,26 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (`.fact-groups`), each fact starts on the line of its name on a narrow screen, and copy buttons of a column stand on one line (#116,
   #129, #129b); a project counts its members, service accounts and policies only for a caller who may list them. #93 lands with them,
   on `.fact-groups`.
+- **The owner on #103's preview, 2026-12-04 (with a screenshot of an audit row and of the storage page's Problems strip): "Zu #103: hier
+  bin ich leider etwas unzufrieden mit der aktuellen Lösung. 1. Das auditlog gehört auch in den Bereich "Security audit" wo er auch vom
+  Auditor gelesen werden kann. 2. Das Aktuelle Row Design gefällt mir nicht, ich finde es unübersichtlich. Das Ziel gehört in die erste
+  Spalte, Also Ziel und Zeit tauschen, auch wenn das Auditlog in der Regel nach Zeit sortiert wird. Bezogen auf den angehefteten
+  Screenshot, wird "Web frontend" zweimal erwähnt und braucht dafür zu viel Platz. Ich denke die obere Erwähnung reicht, "Web frontend"
+  mit Icon kann raus. Dafür sollen "web frontend", "images", "platform" und "release-tools" könnten alle Links in die jeweiligen Bereiche
+  sein, sind es aktuell aber nicht. Wichtig hier, weil wir und gerade im Audit befinden, Links zu den Bereichen sollten einen neuen tab
+  öffnen damit das Audit nicht unterbrochen wird. Der Link unter Action, führt zu den Details des Eintrags, dass ist aktuell nicht
+  ersichtlich. ich fände es besser, wenn jeder Eintrag einen Link mit "Details" bekäme, und die Action ihren Link verliert. Zusätzlich
+  wünsche ich mir neben dem Filter Button eine Suche die technisch überzeugt. Es muss einfach sein, sich den Verlauf eines Tokens oder
+  users anzuzeigen. Beispielfragen deren Klärung einfach umzusetzen sein muss: - Welche Aktivitäten wurden durch Nutzer A in der letzten
+  Zeit durchgeführt - Wann und wie wurde das Token B in letzter Zeit verwendet - Was hat eine bestimmte IP bei uns gemacht? - Was hat ein
+  IP-Subnetz (cidr) bei uns an logs erzeugt. Ich brauche ähnlich wie bei Storage (screenshot 2) eine solche Leiste die konfigurierbar
+  sein muss, vom zeitlichen horizont, und die Quantität von Ereignissen auf der Zeitachse darstellt. Wenn ich zum Beispiel einen User
+  eintrag und die Leiste auf 1 Monat einstellen, dann will ich einfahc erkennen können, ob die Ereignisse kontinuierlich stattgefunden
+  haben oder es eine Zeit gabe in der besonders viele Ereignisse stattgefunden haben. Setz das bitte einmal um und lass mich das ergebnis
+  dann noch einmal einschätzen und bewerten"** — #103 is reworked on its branch (the grouping of reads and runs stays) and comes back as
+  a preview. Decided by me under his rules: the Details link stays in the audit (same tab, the list's search and filters kept in the
+  address so Back returns to them); a person or token in the search is chosen from suggestions with matches (owner, 2026-11-18), an
+  address or a CIDR is recognised as typed; a bar of the strip is not a click target (not asked).
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
