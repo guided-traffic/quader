@@ -157,3 +157,24 @@ func TestRenderRefusesTwoTextsUnderOneID(t *testing.T) {
 		t.Error("render accepted two texts under the unit ID format-setting.npm.a-b.title")
 	}
 }
+
+// TestR_UI_045_ACountOfASchemaTextKeepsItsWord: the generated text puts a no-break space between a number and its noun or unit, as
+// the web's lint asks of every text (count-space-rule.mjs), and leaves the space before a preposition and inside a version; the
+// template literal writes it as an escape. Microseconds.
+func TestR_UI_045_ACountOfASchemaTextKeepsItsWord(t *testing.T) {
+	const nb = "NBSP"
+	for in, want := range map[string]string{
+		"1 KiB to 10 MiB, written like 1MiB":    "1NBSPKiB to 10NBSPMiB, written like 1MiB",
+		"Up to 64 characters, no colon.":        "Up to 64NBSPcharacters, no colon.",
+		"1 to 300 seconds":                      "1 to 300NBSPseconds",
+		"1 of 3 keys, version 1.27.4 of node22": "1 of 3NBSPkeys, version 1.27.4 of node22",
+		"keys 2 and 3":                          "keys 2 and 3",
+	} {
+		if got := strings.ReplaceAll(keepCounts(in), "\u00a0", nb); got != want {
+			t.Errorf("keepCounts(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := localize(text{id: "x", english: keepCounts("32 keys")}); got != "$localize`:@@x:32"+`\u00a0`+"keys`" {
+		t.Errorf("localize wrote %s", got)
+	}
+}

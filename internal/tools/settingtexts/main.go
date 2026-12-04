@@ -96,10 +96,10 @@ func walk(out *[]entry, pointer string, path []string, properties map[string]mem
 		base := "format-setting." + idOf(at)
 		var texts []text
 		if m.Title != "" {
-			texts = append(texts, text{field: "title", id: base + ".title", english: m.Title})
+			texts = append(texts, text{field: "title", id: base + ".title", english: keepCounts(m.Title)})
 		}
 		if m.Description != "" {
-			texts = append(texts, text{field: "description", id: base + ".description", english: m.Description})
+			texts = append(texts, text{field: "description", id: base + ".description", english: keepCounts(m.Description)})
 		}
 		titles := m.EnumTitles
 		if len(titles) == 0 && m.Items != nil {
@@ -112,13 +112,49 @@ func walk(out *[]entry, pointer string, path []string, properties map[string]mem
 		sort.Strings(values)
 		for _, v := range values {
 			if titles[v] != "" {
-				texts = append(texts, text{field: "values", value: v, id: base + ".value." + idSegment(v), english: titles[v]})
+				texts = append(texts, text{field: "values", value: v, id: base + ".value." + idSegment(v), english: keepCounts(titles[v])})
 			}
 		}
 		if len(texts) > 0 {
 			*out = append(*out, entry{pointer: p, texts: texts})
 		}
 		walk(out, p, at, m.Properties)
+	}
+}
+
+// countWord is a number of a schema's text and the word after it: the number not part of a name, an ID, a version or a time.
+var countWord = regexp.MustCompile(`(^|[^\p{L}\d.,:/_#-])(\d+(?:[.,]\d+)*) (\p{L}[\p{L}\d/%-]*)`)
+
+// notNoun holds the words after a number that are no noun of it, as EN_NOT_NOUN of web/scripts/count-space-rule.mjs: the line may
+// break before them ("1 to 300 seconds" breaks after the 1). A word this list lacks gets a no-break space it need not have, which the
+// lint accepts; a word it holds that the lint's list lacks fails `npm run lint` on the generated file's unit.
+var notNoun = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`beside answers lists pass clears under over of to by and or is are was were be been has have had
+		in on at for with without from until than per as into after before so but if when where while that which who not no nor can
+		could will would may might must shall should do does did means passes switches ignores lies a an the this these those its their
+		it`) {
+		notNoun[w] = true
+	}
+}
+
+// keepCounts puts a no-break space between a number of a schema's text and its noun or unit ("up to 32 keys", "1 KiB to 10 MiB"),
+// so the settings form never breaks a count away from its word (api-and-ui.md R-UI-045). The schema keeps its plain spaces: it is
+// the API's document, and the line breaks are the screen's.
+func keepCounts(s string) string {
+	for {
+		next := countWord.ReplaceAllStringFunc(s, func(m string) string {
+			p := countWord.FindStringSubmatch(m)
+			if notNoun[strings.ToLower(p[3])] {
+				return m
+			}
+			return p[1] + p[2] + "\u00a0" + p[3]
+		})
+		if next == s {
+			return s
+		}
+		s = next
 	}
 }
 
@@ -158,7 +194,7 @@ func quote(s string) string {
 
 // localize is the `$localize` call of a text: its unit ID in the metadata block, the English as a template literal's raw text.
 func localize(t text) string {
-	english := strings.NewReplacer("\\", "\\\\", "`", "\\`", "${", "\\${").Replace(t.english)
+	english := strings.NewReplacer("\\", "\\\\", "`", "\\`", "${", "\\${", "\u00a0", `\u00a0`).Replace(t.english)
 	return "$localize`:@@" + t.id + ":" + english + "`"
 }
 

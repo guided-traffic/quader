@@ -54,7 +54,8 @@ test('R-UI-060 R-UI-061 R-UI-062 R-UI-063 R-ANS-046 a collection published with 
     const box = page.getByRole('searchbox', { name: 'Search the documentation' });
     await box.fill('probes');
     await expect(page).toHaveURL(/[?&]q=probes/);
-    await expect(page.locator('.match-count')).toHaveText('1 of 1 entries');
+    // The screen writes "1 of 1 entry" with a no-break space before the noun (R-UI-045); toHaveText with a string folds it, a regex would not.
+    await expect(page.locator('.match-count')).toHaveText('1 of 1 entry');
     await expect(treeRow(page, /^Modules/)).toContainText('1');
     await expect(treeRow(page, /ping_host/)).toBeVisible();
     await box.fill('nothingmatchesthis');
@@ -86,7 +87,7 @@ test('R-UI-060 R-UI-061 R-UI-062 R-UI-063 R-ANS-046 a collection published with 
     await page.reload();
     await expect(page.locator('.doc-title')).toContainText(`${local.name}.ping_host`);
     await expect(page.getByRole('searchbox', { name: 'Search the documentation' })).toHaveValue('probes');
-    await expect(page.locator('.match-count')).toHaveText('1 of 1 entries');
+    await expect(page.locator('.match-count')).toHaveText('1 of 1 entry');
   });
 
   await test.step('Contents lists the module with its count in the tab and links to its page', async () => {

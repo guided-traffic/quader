@@ -1444,7 +1444,9 @@ from the `h1` to the end of step 2, code excluded, as the power user, measured o
   `${n}:count:\u00a0replicas` in `$localize`, `` `${n}\u00a0KiB` `` in code, the character U+00A0 in a German target. `npm run lint`
   names a plain space there ([count-space-rule.mjs](../../web/scripts/count-space-rule.mjs)); a placeholder that is a name, not a count,
   goes into `NO_COUNT` of [plural-rule.mjs](../../web/scripts/plural-rule.mjs) with its reason. `text()` of `testing/screen.ts` folds the
-  no-break space into a space; `textContent`, an attribute and `button()` keep it, so their expectations write `\u00a0`.
+  no-break space into a space; `textContent`, an attribute and `button()` keep it, so their expectations write `\u00a0`. In a
+  journey, Playwright's string matchers fold it (`toHaveText`, `toContainText`, `getByText`, `filter({ hasText })`, a role's name,
+  `selectOption`'s label); a regular expression in `toHaveText` or `hasText` and a raw `textContent()` do not, so they write `\s`.
 - **Bundle budget** (R-UI-001): `build:embed` fails when the gzip size of the scripts that
   `index.html` loads exceeds 400 kB. Angular's own budget measures raw bytes, so `angular.json`
   keeps a loose raw guard (warning 800 kB, error 1500 kB). What only some pages need stays out of the first page's chunk: a route
