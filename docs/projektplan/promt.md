@@ -1602,6 +1602,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   registry's cache size, a registry's page shows it in Details, every reader of the project list sees each project's size; every switch
   in a column stands on one line whatever its word says, the word box as wide as its widest word (render check `switch-apart`); the
   ClamAV definitions' switch no longer runs into the sentence under it.
+- **The owner on #123's second preview, 2026-12-04: "#123 freigegeben"** — lands: a collection's changelog keeps the titles, the order and
+  the summary title its own `changelogs/config.yaml` gives it, in whatever language that writes them, and is never translated; a category
+  the config does not name still shows under its key. Decided by me under his rule: the headings of Ansible module and role pages
+  ("Parameters", "Default") are drawn by Quader from structured data and stay Quader's frame in the reader's language; the author's prose
+  in them stays as written. No format ships a package document in several languages (npm, NuGet, Ansible, Helm, Debian, OCI, generic
+  checked); Debian's archive `Translation-<lang>` files translate descriptions, not an author's document, and are not built.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
