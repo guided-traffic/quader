@@ -39,7 +39,7 @@ export function periodWord(p: StoragePeriod): string {
   return $localize`:@@storage.period.1y:1\u00a0year`;
 }
 
-/** The period's name for a screen reader and a tooltip: "the last 30 days". */
+/** The whole period, a period button's tooltip and description (its name is the word it shows): "the last 30 days". */
 export function periodLong(p: StoragePeriod): string {
   switch (p) {
     case '24h':

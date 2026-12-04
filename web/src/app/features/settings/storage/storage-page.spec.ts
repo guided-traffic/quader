@@ -126,6 +126,15 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-265 a period button is named by the words it shows, the whole period its description', async () => {
+    const { root } = await renderScreen(StoragePage);
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.period button')];
+    expect(buttons.map((b) => text(b))).toEqual(['24 h', '7 d', '30 d', '90 d', '1 year']);
+    // WCAG 2.5.3 (axe's label-content-name-mismatch): no name of its own beside the visible words.
+    expect(buttons.every((b) => b.getAttribute('aria-label') === null)).toBe(true);
+    expect(document.getElementById(buttons[0]!.getAttribute('aria-describedby') ?? '')?.textContent).toBe('the last 24 hours');
+  });
+
   it('R-UI-263 two connections: the role with the marks of the links, the use against the capacity nearly full and full, an unreachable and a filling one, and the loss line', async () => {
     const { root } = await renderScreen(StoragePage, { setup: two });
     expect(tile(root, 'connections')).toContain('Degraded');

@@ -43315,7 +43315,7 @@
     </unit>
     <unit id="storage.figures-at">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:25,26</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:27,28</note>
       </notes>
       <segment>
         <source>Figures counted <ph id="0" equiv="INTERPOLATION" disp="{{ at | time }}"/></source>
@@ -43323,7 +43323,7 @@
     </unit>
     <unit id="storage.figures-none">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:27,29</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:29,31</note>
       </notes>
       <segment>
         <source>Figures not counted yet</source>
@@ -43331,7 +43331,7 @@
     </unit>
     <unit id="storage.counting">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:32,33</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:34,35</note>
       </notes>
       <segment>
         <source>Counting…</source>
@@ -43339,7 +43339,7 @@
     </unit>
     <unit id="storage.count-now">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:34,36</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:36,38</note>
       </notes>
       <segment>
         <source>Count now</source>
@@ -43347,7 +43347,7 @@
     </unit>
     <unit id="storage.summary.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:40,41</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:42,43</note>
       </notes>
       <segment>
         <source>Summary</source>
@@ -43355,7 +43355,7 @@
     </unit>
     <unit id="storage.connections.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:46,47</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:48,49</note>
       </notes>
       <segment>
         <source>Connections</source>
@@ -43363,7 +43363,7 @@
     </unit>
     <unit id="storage.connections.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:51,52</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:53,54</note>
       </notes>
       <segment>
         <source>About the connections</source>
@@ -43371,7 +43371,7 @@
     </unit>
     <unit id="storage.connections.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:60,64</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:62,66</note>
       </notes>
       <segment>
         <source>Loading the connections.</source>
@@ -43379,7 +43379,7 @@
     </unit>
     <unit id="storage.availability.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:66,67</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:68,69</note>
       </notes>
       <segment>
         <source>Availability</source>
@@ -43387,7 +43387,7 @@
     </unit>
     <unit id="storage.availability.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:67,68</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:69,70</note>
       </notes>
       <segment>
         <source>About the availability</source>
@@ -43395,7 +43395,7 @@
     </unit>
     <unit id="storage.availability.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:83,85</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:85,87</note>
       </notes>
       <segment>
         <source>Loading the copies.</source>
@@ -43403,7 +43403,7 @@
     </unit>
     <unit id="storage.encryption.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:96,97</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:98,99</note>
       </notes>
       <segment>
         <source>Encryption</source>
@@ -43411,7 +43411,7 @@
     </unit>
     <unit id="storage.encryption.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:97,98</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:99,100</note>
       </notes>
       <segment>
         <source>About the encryption</source>
@@ -43419,7 +43419,7 @@
     </unit>
     <unit id="storage.encryption.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:104,108</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:106,110</note>
       </notes>
       <segment>
         <source>Loading the encryption.</source>
@@ -43427,7 +43427,7 @@
     </unit>
     <unit id="storage.integrity.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:110,111</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:112,113</note>
       </notes>
       <segment>
         <source>Integrity</source>
@@ -43435,7 +43435,7 @@
     </unit>
     <unit id="storage.integrity.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:111,112</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:113,114</note>
       </notes>
       <segment>
         <source>About the integrity</source>
@@ -43443,7 +43443,7 @@
     </unit>
     <unit id="storage.integrity.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:130,134</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:132,136</note>
       </notes>
       <segment>
         <source>Loading the checks.</source>
@@ -43451,7 +43451,7 @@
     </unit>
     <unit id="storage.problems.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:136,137</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:138,139</note>
       </notes>
       <segment>
         <source>Problems</source>
@@ -43459,7 +43459,7 @@
     </unit>
     <unit id="storage.problems.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:137,138</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:139,140</note>
       </notes>
       <segment>
         <source>About the problems</source>
@@ -43467,7 +43467,7 @@
     </unit>
     <unit id="storage.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:148,150</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:150,152</note>
       </notes>
       <segment>
         <source>Loading the storage.</source>

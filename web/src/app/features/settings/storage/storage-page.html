@@ -1,11 +1,13 @@
 <quader-page-header heading="Storage" i18n-heading="@@storage.settings.heading">
+  <!-- A button is named by its word ("24 h"; WCAG 2.5.3, the visible label is the name) in the group of periods; the whole phrase is its
+       tooltip and description, as the audit log's time range buttons (R-UI-265). -->
   <div actions class="period segmented" role="group" [attr.aria-label]="periodLabel">
     @for (p of periods; track p) {
       <button
         class="btn btn-default btn-sm"
         type="button"
         [attr.aria-pressed]="activePeriod() === p"
-        [attr.aria-label]="periodTitle(p)"
+        [quaderTooltip]="periodTitle(p)"
         (click)="setPeriod(p)"
       >
         {{ periodWord(p) }}
