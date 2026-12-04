@@ -124,9 +124,14 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
     await expect(page.getByText('Not available yet')).toHaveCount(0);
     await accessible(page, 'CI issuers');
     await page.getByRole('link', { name: 'New issuer' }).click();
-    await expect(page.getByRole('heading', { name: 'New CI issuer', level: 1 })).toBeVisible();
+    // The form starts with the CI system (R-CI-031): the double is a GitLab instance of its own, so the administrator keeps GitLab,
+    // picks "Your own instance" and enters its host; the issuer URL follows from the host, and the title names the system.
+    await expect(page.getByRole('heading', { name: 'New GitLab issuer', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'GitLab', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Your own instance', exact: true }).click();
+    await page.getByLabel('Host name', { exact: true }).fill(issuerUrl.replace(/^https:\/\//, ''));
+    await expect(page.getByLabel('Issuer URL')).toHaveValue(issuerUrl);
     await page.getByLabel('Name', { exact: true }).fill(issuerName);
-    await page.getByLabel('Issuer URL').fill(issuerUrl);
     await page.getByLabel('Description').fill('browser journey: the issuer double');
     // The project's Owner uses this issuer below: only an issuer available to projects is offered to one (R-CI-035).
     await page.getByRole('checkbox', { name: /^Available to projects/ }).check();

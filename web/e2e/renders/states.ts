@@ -326,7 +326,7 @@ export async function* adminLists(page: Page): AsyncGenerator<string> {
   await page.goto('/ui/admin/ci/issuances');
   drawer = await drawerOf(page, page.locator('main quader-list-head'));
   await drawer.locator('input[name="issuer"]').fill(ciIssuer);
-  await drawer.locator('input[name="projectId"]').fill('4711');
+  await drawer.locator('input[name="repositoryId"]').fill('4711');
   await drawer.locator('button[type="submit"]').click();
   await expect(drawer).toHaveCount(0);
   const revoke = page.locator('main quader-list-head button.btn-default:not(.filter-toggle)');
