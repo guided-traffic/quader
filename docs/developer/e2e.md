@@ -993,7 +993,7 @@ translation files do not hold as a plain text and one whose words in the code di
 ([journey-texts-rule.mjs](../../web/scripts/journey-texts-rule.mjs)), so a change of the words is followed by the journeys, and a
 change that was not extracted is named before a cluster runs. A text with a placeholder, and a value the journey made itself (a
 repository's key, an advisory's ID), stays written out. Converted so far: the security dashboard's journey, the one a change of
-words broke on 2026-11-23; every other journey still writes its words, and its texts move to `ui()` when it is next changed.
+words broke on 2026-11-23, and the bulk revoke of `13-ci`, broken by the singular of one token on 2026-12-03; every other journey still writes its words, and its texts move to `ui()` when it is next changed.
 
 ### The local administrator rotation
 

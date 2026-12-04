@@ -1,4 +1,4 @@
-import { bobPassword, expect, expectAccessible, applyFilters, openFilters, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, unique, watchCsp } from '../support';
+import { bobPassword, expect, expectAccessible, applyFilters, openFilters, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
 
 // R-UI-047 journey "ci" (R-UI-035, R-UI-036, R-CI-019, R-CI-020, Q-CI-26): against the real backend and the issuer double of
 // test/oidcstub, an administrator registers the double as a CI issuer (with the CA of its certificate), creates the reference
@@ -257,10 +257,11 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
     await expect(page.getByRole('button', { name: 'Revoke matching tokens' })).toBeEnabled();
     await page.getByRole('button', { name: 'Revoke matching tokens' }).click();
     const confirm = page.getByRole('dialog');
-    await expect(confirm.getByRole('heading', { name: /Revoke 1 tokens\?/ })).toBeVisible();
+    // One token is the singular of the page's own words (Q-UI-1046).
+    await expect(confirm.getByRole('heading', { name: ui('ci.issuances.revoke-title-one'), exact: true })).toBeVisible();
     await accessible(page, 'bulk revoke confirmation');
-    await confirm.getByRole('button', { name: /Revoke 1 tokens/ }).click();
-    await expect(page.getByText('1 tokens revoked.')).toBeVisible();
+    await confirm.getByRole('button', { name: ui('ci.issuances.revoke-confirm-one'), exact: true }).click();
+    await expect(page.getByText(ui('ci.issuances.revoked-one'), { exact: true })).toBeVisible();
     await expect(
       page.getByRole('row', { name: /acme-release-publish/ }).getByText('Revoked'),
     ).toBeVisible();
