@@ -1715,6 +1715,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `@any-remote:npm`, a policy), never writes; it is allowed on an issuer that is not public (his own instance XY). On a public issuer
   (gitlab.com, github.com, bitbucket.org) "every job" would be every account on the internet, so the broadest such mapping there is
   "every job of one group, organisation or workspace", pinned by its ID. Folded into the CI plan.
+- **The owner on #103's second preview, 2026-12-04: "#103 freigegeben"** — lands: the audit log under Security audit too (the auditor
+  reads it); each row starts with its target, whose parts open their pages in a new tab, then time, actor, action as text, outcome and
+  Details; one search beside Filters for a person, a service account, a token, an address or a network (chips, server-side filters with
+  an index each, migrations 00196 and 00197); a strip of the search's events over 24 hours to a year, the storage page's strip shared.
+  Decided by the builder and named in the preview: 24 hours by default, Details under the outcome, the resource's name stored on the event.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
