@@ -217,7 +217,7 @@ func cutLines(s string, max int) (string, bool) {
 
 // changelogDefaultSections are antsibull-changelog's DEFAULT_SECTIONS: the categories, in order, with their titles, of a collection whose
 // changelogs/config.yaml has no sections.
-var changelogDefaultSections = [][2]string{
+var changelogDefaultSections = [...][2]string{
 	{"major_changes", "Major Changes"},
 	{"minor_changes", "Minor Changes"},
 	{"breaking_changes", "Breaking Changes / Porting Guide"},
@@ -240,7 +240,7 @@ type changelogConfig struct {
 // readChangelogConfig reads changelogs/config.yaml; a file that is absent, past its bound or not readable gives antsibull-changelog's
 // defaults, and nothing in it is a reason to refuse the changelog.
 func readChangelogConfig(body []byte) changelogConfig {
-	out := changelogConfig{prelude: "release_summary", preludeTitle: "Release Summary", trivial: "trivial", sections: changelogDefaultSections}
+	out := changelogConfig{prelude: "release_summary", preludeTitle: "Release Summary", trivial: "trivial", sections: changelogDefaultSections[:]}
 	if body == nil || len(body) > changelogConfigSource || !utf8.Valid(body) {
 		return out
 	}
