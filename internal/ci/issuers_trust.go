@@ -73,7 +73,7 @@ func (s *Service) checkPinsTx(ctx context.Context, qs *q.Queries, before, next I
 	detail := fmt.Sprintf("The change would leave %d mappings of the issuer %q unpinned (%s): pin them on one of %s, or delete them, first.",
 		len(names), next.Name, strings.Join(names, ", "), strings.Join(next.PinClaims, ", "))
 	if everyJob {
-		// R-CI-039: every job of a public issuer would be every account of the CI service; that mapping cannot be pinned.
+		// R-CI-039: "every job" of a public issuer would be every job of every account at the CI service; that mapping cannot be pinned.
 		detail += " The issuer's every-job mapping lets every job of the issuer read and exists only on an issuer that is not public: delete it first."
 	}
 	return errs.E(errs.Conflict, errs.CodeMappingsUnpinned, detail, errs.WithExtension("mappings", names))

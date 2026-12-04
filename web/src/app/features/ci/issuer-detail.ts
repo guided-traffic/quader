@@ -1,13 +1,12 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { TabContent, TabGroup, TabPage } from '../../shared/ui/tabs';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { CiApi, CiIssuer } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
-import { ciRoutes } from './ci-common';
 import { IssuanceList } from './issuance-list';
 import { ciNewIssuerTitle } from './ci-system-names';
 import { IssuerForm } from './issuer-form';
@@ -33,11 +32,10 @@ export type IssuerTab = (typeof ISSUER_TABS)[number];
  */
 @Component({
   selector: 'quader-ci-issuer-detail',
-  imports: [Loading, Busy, PageHeader, TabContent, TabGroup, TabPage, RouterLink, ErrorNotice, IssuanceList, IssuerForm, IssuerKeys, EveryJob, MappingList, Disclosure, Unavailable],
+  imports: [Loading, Busy, PageHeader, TabContent, TabGroup, TabPage, ErrorNotice, IssuanceList, IssuerForm, IssuerKeys, EveryJob, MappingList, Disclosure, Unavailable],
   template: `
     <quader-page-header [heading]="issuer()" [name]="true">
       <span meta class="badge" i18n="@@ci.issuer.heading">CI issuer</span>
-      <a actions class="btn btn-default" [routerLink]="testLink()" i18n="@@ci.issuer.test">Test with claims</a>
     </quader-page-header>
 
     @if (error(); as e) {
@@ -149,10 +147,6 @@ export class IssuerDetail {
       this.issuer();
       untracked(() => void this.load());
     });
-  }
-
-  protected testLink(): string[] {
-    return ciRoutes.test(null, this.issuer());
   }
 
   protected async load(): Promise<void> {

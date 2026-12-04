@@ -1,10 +1,8 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { CiApi, CiIssuerChoice } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
-import { ciRoutes } from './ci-common';
 import { IssuanceList } from './issuance-list';
 import { MappingList } from './mapping-list';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -17,11 +15,9 @@ import { PageHeader } from '../../shared/ui/page-header';
  */
 @Component({
   selector: 'quader-project-ci',
-  imports: [PageHeader, RouterLink, ErrorNotice, DataTable, IssuanceList, MappingList],
+  imports: [PageHeader, ErrorNotice, DataTable, IssuanceList, MappingList],
   template: `
-    <quader-page-header heading="CI identity" i18n-heading="@@ci.project.heading">
-      <a actions class="btn btn-default" [routerLink]="testLink()" i18n="@@ci.project.test">Test with claims</a>
-    </quader-page-header>
+    <quader-page-header heading="CI identity" i18n-heading="@@ci.project.heading" />
     <p class="subject" translate="no">{{ project() }}</p>
     <p i18n="@@ci.project.hint">
       Jobs of your CI pipelines exchange their ID token for a short-lived token. The mappings below decide what such a job may do in the repositories of this project. They apply next to the administrators' mappings; yours can never take anything away from theirs.
@@ -94,10 +90,6 @@ export class ProjectCi {
       this.project();
       untracked(() => void this.load());
     });
-  }
-
-  protected testLink(): string[] {
-    return ciRoutes.test(this.project(), '');
   }
 
   protected async load(): Promise<void> {

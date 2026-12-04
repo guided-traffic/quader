@@ -27,7 +27,7 @@ export function describeCiProblem(code: string | null): string | null {
     case 'unconfirmed_write_unpinned':
       return $localize`:@@problem.ci.unconfirmed-write-unpinned:This CI system does not confirm that a branch is protected. A mapping that can publish, overwrite or delete must pin the repository and the exact branch with equals (and the environment where there is one), or, where the token names no repository, its identity.`;
     case 'every_job_on_public_issuer':
-      return $localize`:@@problem.ci.every-job-on-public-issuer:This issuer is public: every job of it would be every account of the CI service. Give the jobs of one group, organisation or workspace read with a mapping that pins its ID.`;
+      return $localize`:@@problem.ci.every-job-on-public-issuer:This issuer is public: here “every job” would be every job of every account at this CI service. Give the jobs of one group, organisation or workspace read access with a mapping that pins its ID.`;
     case 'every_job_read_only':
       return $localize`:@@problem.ci.every-job-read-only:Every job of an issuer can only read. Remove the other actions, and any policy or group that grants more than read.`;
     case 'every_job_tier_only':

@@ -814,7 +814,9 @@ describe('The CI identity of a project (R-UI-035)', () => {
     // Only the tokens of the project's mappings, and no bulk revoke.
     expect([...sections[2]!.querySelectorAll('tbody tr')]).toHaveLength(1);
     expect(sections[2]!.textContent).not.toContain('Revoke matching tokens');
-    expect(root.querySelector('a[href="/projects/web/ci/test"]')).toBeTruthy();
+    // "Test with claims" stands once, beside the mappings it tests.
+    expect(root.querySelectorAll('a[href="/projects/web/ci/test"]').length).toBe(1);
+    expect(root.querySelector('a[href="/projects/web/ci/test"]')!.closest('quader-ci-mapping-list')).toBeTruthy();
     await expectAccessible(root);
   });
 

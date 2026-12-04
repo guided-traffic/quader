@@ -147,7 +147,7 @@ func checkEveryJobTier(f IssuerFacts, match Node) error {
 		return refuse(reason.EveryJobTierOnly, "/match", "the every-job mapping's condition is exactly {\"everyJob\": true}; a mapping that tests claims belongs to the system tier")
 	}
 	if f.PublicIssuer {
-		return refuse(reason.EveryJobOnPublicIssuer, "/match", "the issuer is public: every job of it would be every account of the CI service; pin one group, organisation or workspace by its ID in a system mapping instead (R-CI-005)")
+		return refuse(reason.EveryJobOnPublicIssuer, "/match", "the issuer is public: \"every job\" would be every job of every account at the CI service; pin one group, organisation or workspace by its ID in a system mapping instead (R-CI-005)")
 	}
 	return nil
 }
@@ -418,7 +418,7 @@ func checkProtection(f IssuerFacts, in SaveInput) error {
 func PinViolation(f IssuerFacts, in SaveInput) error {
 	if f.EveryJob {
 		if f.PublicIssuer {
-			return refuse(reason.EveryJobOnPublicIssuer, "/match", "every job of a public issuer would be every account of the CI service")
+			return refuse(reason.EveryJobOnPublicIssuer, "/match", "the issuer is public: \"every job\" would be every job of every account at the CI service")
 		}
 		return nil
 	}

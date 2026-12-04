@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { PolicyApi } from '../../api/authz-api';
-import { CiApi, CiIssuer, CiMapping, CiMappingInput } from '../../api/ci-api';
+import { CiApi, CiGrants, CiIssuer, CiMapping, CiMappingInput } from '../../api/ci-api';
 import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
@@ -13,7 +13,6 @@ import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
-import { summarizeGrants } from './ci-model';
 import { NamePicker } from './name-picker';
 
 /** The repositories a first every-job mapping reads: the project of the upstream repositories (R-CI-039, the owner's words). */
@@ -41,6 +40,57 @@ export function everyJobInput(current: CiMapping | null, repositories: readonly 
   };
 }
 
+/** One repository (or pattern) every job reads, with the packages or paths it is narrowed to where the API narrowed it. */
+export interface EveryJobRepository {
+  readonly repository: string;
+  /** "only the packages …", "except the paths …", or "" where the grant reads all of it. */
+  readonly narrowed: string;
+}
+
+/** What every job reads, in words (R-CI-039): the repositories one per line, the policies and the groups by name. */
+export interface EveryJobReads {
+  readonly repositories: readonly EveryJobRepository[];
+  readonly policies: readonly string[];
+  readonly groups: readonly string[];
+}
+
+/**
+ * The grants of the every-job mapping as the screen says them: every repository of its inline grants once, the policies and the groups
+ * by name. A grant over every package (`**`) is the plain case and says nothing more; one the API narrowed says to what, so the
+ * screen never claims more than the mapping gives. Every grant is read only, which the section says once.
+ */
+export function everyJobReads(g: CiGrants): EveryJobReads {
+  const repositories: EveryJobRepository[] = [];
+  for (const grant of g.inline ?? []) {
+    const packages = grant.paths === undefined;
+    const set = packages ? grant.packages : grant.paths;
+    // An include list that is empty or holds `**` admits all of the repository (R-AUTHZ-005): the plain case says nothing more.
+    const include = set?.include ?? [];
+    const only = include.length > 0 && !include.includes('**') ? include.join(', ') : '';
+    const except = (set?.exclude ?? []).join(', ');
+    const parts: string[] = [];
+    if (only) {
+      parts.push(
+        packages
+          ? $localize`:@@ci.every-job.only-packages:only the packages ${only}:list:`
+          : $localize`:@@ci.every-job.only-paths:only the paths ${only}:list:`,
+      );
+    }
+    if (except) {
+      parts.push(
+        packages
+          ? $localize`:@@ci.every-job.except-packages:except the packages ${except}:list:`
+          : $localize`:@@ci.every-job.except-paths:except the paths ${except}:list:`,
+      );
+    }
+    const narrowed = parts.join(', ');
+    for (const repository of grant.repositories) {
+      if (!repositories.some((r) => r.repository === repository && r.narrowed === narrowed)) repositories.push({ repository, narrowed });
+    }
+  }
+  return { repositories, policies: [...(g.policies ?? [])], groups: [...(g.groups ?? [])] };
+}
+
 /** The lines of a textarea: one repository or pattern per line, blank lines dropped. */
 function lines(text: string): string[] {
   return text
@@ -64,8 +114,8 @@ function lines(text: string): string[] {
       <h2 id="ci-every-job" i18n="@@ci.every-job.heading">Every job of this issuer</h2>
       @if (issuer().publicIssuer) {
         <p class="muted" data-testid="every-job-public" i18n="@@ci.every-job.public">
-          This issuer is public: every job of it would be every account of the CI service. Give the jobs of one group, organisation or
-          workspace read with a mapping below that pins its ID.
+          This issuer is public: here “every job” would be every job of every account at this CI service. Give the jobs of one group,
+          organisation or workspace read access with a mapping below that pins its ID.
         </p>
       } @else if (loadError(); as e) {
         <quader-error-notice [error]="e" (retry)="load()" />
@@ -114,11 +164,38 @@ function lines(text: string): string[] {
             <span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.every-job.disabled">Disabled</ng-container></span>
           }
         </p>
-        <ul class="grants" translate="no">
-          @for (line of grantLines(); track $index) {
-            <li>{{ line }}</li>
+        <dl class="facts reads" data-testid="every-job-reads">
+          @if (reads().repositories.length > 0) {
+            <dt i18n="@@ci.every-job.reads-repositories">Repositories</dt>
+            <dd>
+              <ul class="plain">
+                @for (r of reads().repositories; track r.repository + r.narrowed) {
+                  <li><code translate="no">{{ r.repository }}</code>@if (r.narrowed) {<span class="muted">, {{ r.narrowed }}</span>}</li>
+                }
+              </ul>
+            </dd>
           }
-        </ul>
+          @if (reads().policies.length > 0) {
+            <dt i18n="@@ci.every-job.reads-policies">Policies</dt>
+            <dd>
+              <ul class="plain" translate="no">
+                @for (p of reads().policies; track p) {
+                  <li>{{ p }}</li>
+                }
+              </ul>
+            </dd>
+          }
+          @if (reads().groups.length > 0) {
+            <dt i18n="@@ci.every-job.reads-groups">Groups</dt>
+            <dd>
+              <ul class="plain" translate="no">
+                @for (group of reads().groups; track group) {
+                  <li>{{ group }}</li>
+                }
+              </ul>
+            </dd>
+          }
+        </dl>
         <p class="muted" i18n="@@ci.every-job.internal">
           Like every CI token, it also reads every repository whose visibility is internal, and a job of a project created later reads
           the same.
@@ -146,10 +223,14 @@ function lines(text: string): string[] {
     .editor {
       max-inline-size: var(--quader-settings-measure);
     }
-    .grants {
-      margin-block: 0 var(--quader-space-2);
-      padding-inline-start: var(--quader-space-4);
+    .reads {
+      margin-block: 0 var(--quader-space-3);
       overflow-wrap: anywhere;
+    }
+    .plain {
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
     .row-actions {
       display: flex;
@@ -183,7 +264,7 @@ export class EveryJob {
   protected readonly loadingPolicies = $localize`:@@ci.every-job.policies-loading:Loading policies…`;
 
   protected readonly writable = computed(() => this.session.has('ci:write'));
-  protected readonly grantLines = computed(() => summarizeGrants(this.current()?.grants ?? {}));
+  protected readonly reads = computed(() => everyJobReads(this.current()?.grants ?? {}));
 
   constructor() {
     effect(() => {

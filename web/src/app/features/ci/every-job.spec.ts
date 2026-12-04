@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CiApi } from '../../api/ci-api';
 import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
 import { buttonByText, expectAccessible, renderScreen, settle, sleep, text, type } from '../../testing/screen';
-import { everyJobInput } from './every-job';
+import { everyJobInput, everyJobReads } from './every-job';
 import { IssuerDetail } from './issuer-detail';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -46,7 +46,12 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     expect(saved.grants.inline).toEqual([{ repositories: ['upstream/*', 'mirrors/npm-proxy'], packages: { include: ['**'] }, actions: ['read'] }]);
     const on = text(root.querySelector('[data-testid="every-job-on"]')!);
     expect(on).toContain('Every valid job of this issuer receives a token that reads:');
-    expect(text(root)).toContain('read: upstream/*, mirrors/npm-proxy · **');
+    // In words: the repositories one per line, no grant syntax (`read:`, `· **`).
+    const reads = root.querySelector('[data-testid="every-job-reads"]')!;
+    expect([...reads.querySelectorAll('dt')].map((d) => text(d))).toEqual(['Repositories']);
+    expect([...reads.querySelectorAll('li')].map((l) => text(l))).toEqual(['upstream/*', 'mirrors/npm-proxy']);
+    expect(text(root)).not.toContain('read:');
+    expect(text(root)).not.toContain('**');
     expect(text(root)).toContain('Like every CI token, it also reads every repository whose visibility is internal');
     await expectAccessible(root);
   });
@@ -59,8 +64,9 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
       },
     });
     await settle(fixture);
-    expect(text(root)).toContain('Policy ci-read-internal');
-    expect(text(root)).toContain('Group ci-readers');
+    const reads = root.querySelector('[data-testid="every-job-reads"]')!;
+    expect([...reads.querySelectorAll('dt')].map((d) => text(d))).toEqual(['Repositories', 'Policies', 'Groups']);
+    expect([...reads.querySelectorAll('dd')].map((d) => text(d))).toEqual(['upstream/*', 'ci-read-internal', 'ci-readers']);
     expect([...root.querySelectorAll('tbody tr th')].map((r) => text(r))).toEqual(['team-a-release']);
     buttonByText(root, 'Edit').click();
     await settle(fixture);
@@ -89,7 +95,7 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     });
     await settle(fixture);
     expect(text(root.querySelector('[data-testid="every-job-public"]')!)).toContain('This issuer is public');
-    expect(text(root.querySelector('[data-testid="every-job-public"]')!)).toContain('with a mapping below that pins its ID');
+    expect(text(root.querySelector('[data-testid="every-job-public"]')!)).toContain('here “every job” would be every job of every account at this CI service');
     expect(root.querySelectorAll('a[href="/admin/ci/gitlab-com/mappings/new"]').length).toBe(1);
     expect(ci(get).calls.filter((c) => c.includes('EveryJob'))).toEqual([]);
   });
@@ -120,5 +126,24 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
       m.grants.inline![0],
     ]);
     expect(everyJobInput(null, [], ['ci-read-internal']).grants).toEqual({ policies: ['ci-read-internal'], groups: [], inline: [] });
+  });
+
+  it('R-CI-039 a grant the API narrowed says to what, and a repository named twice stands once', () => {
+    const reads = everyJobReads({
+      policies: ['ci-read-internal'],
+      inline: [
+        { repositories: ['upstream/*'], packages: { include: ['**'] }, actions: ['read'] },
+        { repositories: ['upstream/*'], packages: { include: [] }, actions: ['read'] },
+        { repositories: ['web/npm-internal'], packages: { include: ['@acme/*'], exclude: ['@acme/secret'] }, actions: ['read'] },
+        { repositories: ['generic-local'], paths: { include: ['tools/**'] }, actions: ['read'] },
+      ],
+    });
+    expect(reads.repositories).toEqual([
+      { repository: 'upstream/*', narrowed: '' },
+      { repository: 'web/npm-internal', narrowed: 'only the packages @acme/*, except the packages @acme/secret' },
+      { repository: 'generic-local', narrowed: 'only the paths tools/**' },
+    ]);
+    expect(reads.policies).toEqual(['ci-read-internal']);
+    expect(reads.groups).toEqual([]);
   });
 });

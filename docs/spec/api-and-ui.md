@@ -5983,10 +5983,12 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   (`POST /api/v1/ci/issuers:test`) and says how many keys the issuer publishes; the advanced settings stay behind **More settings**.
   Creation validates discovery and keys.
 - Mappings per issuer in evaluation order, with conditions summary (`namespace_path in [4711]`,
-  `ref_protected = true`), grants summary and maximum token lifetime.
+  `ref_protected = true`), grants summary and maximum token lifetime. **Test with claims** stands once, in the toolbar of the mappings
+  it tests, on an issuer's page and on a project's CI page alike, never in the page header as well (owner, 2026-12-04).
 - Above the mappings, **Every job of this issuer** ([ci-federation.md](ci-federation.md) R-CI-039, built, package P7): one state.
-  Off, "Only jobs that a mapping matches receive a token." and **Let every job read**; on, the repositories and policies every
-  valid job reads, the sentence that a CI token also reads every `internal` repository, **Edit** and **Stop** (asked first). The
+  Off, "Only jobs that a mapping matches receive a token." and **Let every job read**; on, what every valid job reads in words: the
+  repositories one per line (with the packages or paths an API write narrowed them to), the policies and the groups by name, never
+  the grant syntax (owner, 2026-12-04); the sentence that a CI token also reads every `internal` repository, **Edit** and **Stop** (asked first). The
   editor takes repositories (one per line, `upstream/*` filled in) and policies, never a condition or an action but read; on a
   public issuer the section says why there is no every job and points to the mappings below, where one pins one group
   ([Q-CI-91](ci-federation.md#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set)). The mapping list

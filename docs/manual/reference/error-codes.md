@@ -31,7 +31,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `discovery_unreachable` | **Discovery unreachable.** The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body. |
 | `duplicate_principal` | **Duplicate principal.** A policy holds at most one entry per principal. |
 | `empty_grant` | **Empty grant.** A mapping needs at least one policy, group or inline grant. |
-| `every_job_on_public_issuer` | **Every job on a public issuer.** Every job of a public issuer would be every account of the CI service: an every-job mapping exists only on an issuer with public\_issuer false. On a public issuer the broadest mapping pins one group, organisation or workspace by its ID. |
+| `every_job_on_public_issuer` | **Every job on a public issuer.** On a public issuer "every job" would be every job of every account at the CI service: an every-job mapping exists only on an issuer with public\_issuer false. On a public issuer the broadest mapping pins one group, organisation or workspace by its ID. |
 | `every_job_read_only` | **Every job reads only.** An every-job mapping grants read and nothing else, inline, through its policies or through its groups. |
 | `every_job_tier_only` | **Every job only in its own mapping.** The condition {"everyJob": true} is the whole condition of an issuer's every-job mapping and stands nowhere else; that mapping has no other condition. |
 | `exceeds_ceiling` | **Exceeds the configured ceiling.** A runtime value must not exceed the ceiling set in the Helm configuration. |

@@ -159,7 +159,7 @@ describe('The project rows of an issuer\'s mappings (R-UI-035, R-CI-019, R-CI-03
 });
 
 describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
-  it('R-UI-035 opens on the mappings and offers settings, keys, mappings and issuances as tabs', async () => {
+  it('R-UI-035 opens on the mappings and offers settings, keys, mappings and issuances as tabs, "Test with claims" once beside the mappings', async () => {
     const { root } = await renderScreen(IssuerDetail, { inputs: { issuer: 'gitlab-com' } });
     const labels = [...root.querySelectorAll('[role="tab"]')].map((t) => text(t));
     expect(labels).toEqual(['Settings', 'Keys', 'Mappings', 'Issuances']);
@@ -167,6 +167,9 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     expect(text(root)).toContain('namespace_id in [4711] and ref_protected = true');
     expect(text(root)).toContain('Policy ci-read-internal');
     expect(text(root)).toContain('30 minutes');
+    const testLinks = [...root.querySelectorAll('a')].filter((a) => text(a) === 'Test with claims');
+    expect(testLinks).toHaveLength(1);
+    expect(testLinks[0]!.closest('quader-ci-mapping-list')).toBeTruthy();
     await expectAccessible(root);
   });
 

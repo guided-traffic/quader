@@ -128,7 +128,7 @@ func TestR_CI_039_AJobTheSystemTierMatchesGetsBothContributions(t *testing.T) {
 	}
 	mustStatus(t, "the release mapping's own publish", e.publish(g.Token, "npm-internal", "@acme-billing/invoice-client"), 201)
 
-	t.Run("R-CI-035 withdrawing the issuer from projects leaves every job reading (Q-CI-92)", func(t *testing.T) {
+	t.Run("R-CI-035 withdrawing the issuer from projects leaves every job reading", func(t *testing.T) {
 		e.setAvailable(t, a, xIssuer, true)
 		e.setAvailable(t, a, xIssuer, false)
 		e.settled()
