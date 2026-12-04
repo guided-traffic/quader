@@ -120,6 +120,7 @@ import { versionCommandReads } from './version-command';
                   [version]="row.latestVersion"
                   [verb]="verbOf(row.format)"
                   [resolve]="readCommand(row.id, row.latestVersion)"
+                  [icon]="true"
                 />
               }
             </td>

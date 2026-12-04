@@ -1,4 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { Tooltip } from '../../shared/ui/tooltip';
 import { NgTemplateOutlet } from '@angular/common';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, FlexibleConnectedPositionStrategy, OverlayRef } from '@angular/cdk/overlay';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, resource, signal, untracked, viewChild } from '@angular/core';
@@ -111,6 +112,7 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
     RouterLink,
     TabGroup,
     TabPage,
+    Tooltip,
   ],
   template: `
     <!-- A split button where the page has a main act of its own (a file's download in the browser, a folder's upload dialog): the act,
@@ -124,18 +126,25 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
         [class.btn-sm]="size() === 'row'"
         [class.on-line]="size() === 'row'"
         [class.chevron-only]="split()"
+        [class.icon-only]="icon()"
         aria-haspopup="dialog"
         [attr.aria-expanded]="open()"
         [attr.aria-controls]="open() ? panelId : null"
-        [attr.aria-label]="split() ? splitLabel() : null"
+        [attr.aria-label]="split() ? splitLabel() : icon() ? rowLabel() + ': ' + verb() : null"
+        [quaderTooltip]="icon() ? verb() : ''"
         (pointerenter)="warm()"
         (pointerdown)="warm()"
         (focus)="warm()"
         (click)="toggle()"
       >
-        @if (!split()) {
-          <span class="visually-hidden">{{ rowLabel() }}: </span>{{ verb() }}
-        }<span class="material-icons" aria-hidden="true">keyboard_arrow_down</span>
+        @if (icon()) {
+          <!-- A list's row (H-2173): the terminal sign alone, named "1.4.0: Install" and with the verb as its tooltip. -->
+          <span class="material-icons" aria-hidden="true">terminal</span>
+        } @else {
+          @if (!split()) {
+            <span class="visually-hidden">{{ rowLabel() }}: </span>{{ verb() }}
+          }<span class="material-icons" aria-hidden="true">keyboard_arrow_down</span>
+        }
       </button>
     </span>
     <ng-template
@@ -340,6 +349,14 @@ export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, pan
     .command-trigger.chevron-only {
       padding-inline: var(--quader-space-1);
     }
+    /* A row's icon button: a square of the small button's height (24 px), the sign at the size of a row's icons. */
+    .command-trigger.icon-only {
+      inline-size: 24px;
+      padding: 0;
+    }
+    .command-trigger.icon-only .material-icons {
+      font-size: 1.125rem;
+    }
     .command-trigger {
       gap: var(--quader-space-1);
       padding-inline-end: var(--quader-space-1);
@@ -492,6 +509,11 @@ export class ClientCommandMenu {
    * button is the chevron after it, named by `splitLabel` (Q-UI-1330).
    */
   readonly split = input(false);
+  /**
+   * The button is the terminal sign alone, at the end of a list's row (H-2173, the owner's "#114: Option e" of 2026-12-04): its name is the
+   * row's and the verb ("1.4.0: Install"), the verb its tooltip; the panel it opens is the same.
+   */
+  readonly icon = input(false);
 
   protected readonly positions = POSITIONS;
   protected readonly margin = MARGIN;

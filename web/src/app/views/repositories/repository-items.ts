@@ -145,6 +145,7 @@ export type ItemSort = PackageSort;
                 [kind]="p.kind ?? null"
                 [repository]="repository()"
                 [verb]="shape().commandVerb"
+                [icon]="true"
               />
             </td>
           }

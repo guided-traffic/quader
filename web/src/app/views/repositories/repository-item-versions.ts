@@ -133,6 +133,7 @@ export const OPENED_OTHER_TAGS = 4;
                 [kind]="v.kind ?? null"
                 [repository]="repository()"
                 [verb]="shape().commandVerb"
+                [icon]="true"
               />
             </td>
           }

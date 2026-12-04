@@ -8209,7 +8209,7 @@ owner's reference screen's; its look is Quader's own.
   repositories that hold them ([Q-UI-457](#q-ui-457--the-column-repositories-appears-only-when-the-versions-are-held-by-different-repositories);
   never while the views name no repository, [Q-UI-1632](#q-ui-1632--the-views-learn-whether-they-may-name-a-repository-from-one-token)).
   An image's digest stands under its tags (R-UI-222). At the row's end the button of the format's client verb, **Pull** or **Install**,
-  whose panel reads the row's version when it opens ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command),
+  as the terminal sign with the verb as its tooltip, whose panel reads the row's version when it opens ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command),
   [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)).
 - **Sort**: the highest version first by the format's precedence (the server's order); every column but Repositories sorts both
   ways in the browser over the whole list, **Security** by the grade; equal keys keep the highest version first. The sort is the
@@ -12647,9 +12647,12 @@ packages had none either, at the Bastion and at the main installation alike (the
 
 - **Where.** Every row of the flat list of a project's packages (`<quader-package-table>`, the command of the row's latest version) and
   every row of a package's versions table (R-UI-110; an image's row by its leading tag, with the pull by the image's digest, R-OCI-041)
-  ends with the button of the format's client verb, **Pull** or **Install**, and its chevron, in a column **Actions** whose header is for
-  assistive technology only, as a repository's list has it (R-UI-052,
-  [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)). A format without clients has
+  ends with the button of the format's client verb, in a column **Actions** whose header is for assistive technology only, as a
+  repository's list has it (R-UI-052,
+  [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)). In a list's row the button is
+  the terminal sign alone (24 px), named by the row and the verb ("2.3.0: Install", "1.4.0: Pull") and with the verb as its tooltip; the
+  panel it opens is the same (the owner's "#114: Option e" of 2026-12-04, H-2173). A repository's list and its opened versions show it the
+  same way; a page's head keeps the word with its chevron. A format without clients has
   none, and so has a generic file, whose command needs its path (its list is the files view's, R-UI-229).
 - **Which repository.** Such a row knows the version, not whether its holders are disabled, refused by a remote's rules or a system
   repository. Its panel reads the version's details when it first opens (`GET /api/v1/packages/{id}/versions/{version}`, at the Bastion its
@@ -34405,6 +34408,12 @@ decided at one place holds at every place that shows the same thing.
 **Choice:** (b), the column **Actions** with its header for assistive technology only, as a repository's list has it. **Applied in the
 spec:** R-UI-269, R-UI-110. Code: [package-table.ts](../../web/src/app/views/packages/package-table.ts),
 [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html).
+
+*Revised by the owner on 2026-12-04* ("#114: Option e", H-2173): the button of a list's row is the terminal sign alone, the verb its
+tooltip and, after the row's version, its accessible name ("2.3.0: Install"); the column it stands in takes 56 px where the word with its
+chevron took 105 (German **Installieren**, 138). Every list's row shows it so: a project's packages, a package's versions, a repository's
+list and its opened versions, at the main installation and at a Bastion (`icon` of
+[client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts)).
 
 ### Q-UI-1634 · A row's command is resolved when its panel opens
 

@@ -78,14 +78,14 @@ follows an upload or a deletion within seconds.
 | **Settings** | The repository's settings, or its facts if you may use it but not read its configuration |
 | **More actions** | **Files**, the raw files ([Files](../formats/files.md)), and **Vulnerabilities** |
 | The list | **Images**, **Packages** or **Files** with a filter; a row opens on its ten newest versions, highest first, and **All N versions** |
-| **Pull**, **Install**, **Download** | The command for that version, a tab per client, without credentials ([The command of a version](packages.md#the-command-of-a-version)) |
+| The terminal sign (**Pull**, **Install**), **Download** | The command for that version, a tab per client, without credentials ([The command of a version](packages.md#the-command-of-a-version)) |
 | **Upstream**, **Downloads** | A remote's tabs: what the upstream offers and what this repository delivers ([Curating a remote repository](../security/remote-curation.md)) |
 | **Details** | The other addresses with copy buttons, what a remote caches, what a virtual repository resolves from |
 
 An image's row is one image with all its tags (`5.4.7 · 5.4 · 5 · latest`). A remote lists only what clients or a mirror fetched;
 a virtual repository lists what its members hold. The **Security** column shows the [grade](../security/vulnerabilities.md#grades)
-and the open findings, and under them the [malware scan](../security/malware-scanning.md); sorting by it orders the whole list by grade, the worst first or last, and a package whose grade is not stored yet (seconds
-after a push or a scan) comes last. An empty repository says who fills it.
+and the open findings, and under them the [malware scan](../security/malware-scanning.md). Sorting by it orders the whole list by grade,
+the worst first or last; a package whose grade is not stored yet (seconds after a push or a scan) comes last. An empty repository says who fills it.
 
 ## Distribute a repository through a Bastion
 

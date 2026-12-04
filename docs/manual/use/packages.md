@@ -17,7 +17,7 @@ hold it, counted only from the versions you may see. Generic files have no packa
 | **Recently opened** | Your last 10 packages, in this browser |
 | **Saved views** | Up to 8 named filters and sorts, in this browser; **Make default** opens **Packages** with one |
 | **Security** at a row | The latest version's [grade](../security/vulnerabilities.md) and under it its [malware scan](../security/malware-scanning.md); open either for its details. Without grades the column is **Malware scan** |
-| **Install**, **Pull** at a row | The command of the latest version ([below](#the-command-of-a-version)) |
+| The terminal sign at a row (**Install**, **Pull**) | The command of the latest version ([below](#the-command-of-a-version)) |
 
 Filters, sort and tab stand in the address, so a link shows a colleague the same list of what they may read.
 
@@ -65,7 +65,7 @@ file, each with its reason.
 
 ## The command of a version
 
-1. Select **Install** (**Pull** for an image) in the head, or at a row.
+1. Select **Install** (**Pull** for an image) in the head, or the terminal sign at a row.
 2. Under **Repository**, choose where to install from; Quader offers only repositories that deliver the version and preselects a virtual
    one. Under **From**, choose this installation or a Bastion that distributes the repository.
 3. Choose your client's tab (**npm**, **pnpm**, **Yarn Berry**, **Yarn Classic**; **.NET CLI**, **NuGet CLI**, **Visual Studio**;

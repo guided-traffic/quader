@@ -101,6 +101,29 @@ describe('The commands menu of a version', () => {
     expect(writeText).toHaveBeenCalledWith('npm install @team-a/ui@1.4.0');
   });
 
+  it('R-UI-269 a list row\'s button is the terminal sign, named by its version and the verb, the verb its tooltip, and opens the same panel', async () => {
+    @Component({
+      imports: [ClientCommandMenu],
+      template: `<quader-client-command-menu format="npm" name="@team-a/ui" version="1.4.0" repository="web/npm-local" verb="Install" [icon]="true" />`,
+    })
+    class Icon {}
+    const r = await renderScreen(Icon);
+    document.body.appendChild(r.root);
+    const trigger = r.root.querySelector<HTMLButtonElement>('quader-client-command-menu button')!;
+    // The sign alone: no word, no chevron; the name "1.4.0: Install" (the owner's "#114: Option e"), the verb its description.
+    expect([...trigger.querySelectorAll('.material-icons')].map((i) => i.textContent?.trim())).toEqual(['terminal']);
+    expect(trigger.classList.contains('icon-only')).toBe(true);
+    expect(spokenText(trigger)).toBe('1.4.0: Install');
+    const described = document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(described).toBe('Install');
+    trigger.click();
+    await settle(r.fixture);
+    const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    expect(panel.getAttribute('aria-label')).toBe('Install @team-a/ui 1.4.0');
+    await waitUntil(r.fixture, () => panel.querySelectorAll('[role="tab"]').length > 1, 'the clients');
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-052 a tab shows its client\'s command and the setup follows it; the tab is kept when the panel opens again', async () => {
     const r = await render();
     const panel = await r.open();
