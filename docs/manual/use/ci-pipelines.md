@@ -143,21 +143,21 @@ unless **Pipelines from other projects** is `read_only`.
 
 **Who:** holders of `ci:write`, on an issuer with **Public issuer** off
 
-Every valid job of an instance reads the upstream repositories, named once, without a mapping per project:
+Every valid job of an instance reads repositories named once, without a mapping per project:
 
-1. Open the issuer. Above **Mappings**, **Every job of this issuer** says "Only jobs that a mapping matches receive a token."
-2. **Let every job read**. **Repositories** holds `upstream/*`; add one repository or pattern per line, and policies if you like.
-3. **Save**. Every job of the instance, of projects created later too, now gets a token that reads them.
+1. Open the issuer and choose **Let every job read** above **Mappings**.
+2. **Repositories** holds `upstream/*`; add one repository or pattern per line, and policies if you like.
+3. **Save**. Every job, of projects created later too, now gets a token that reads them.
 
 | What | Rule |
 |---|---|
 | Actions | `read` only, also through its policies and groups (`every_job_read_only`; a policy that would widen it answers `409 mappings_widened`) |
 | Issuer | Only with **Public issuer** off. On gitlab.com every job would be everyone: give one group read by its `namespace_id` instead |
-| Available to projects | Not needed, and withdrawing it leaves every job reading: it is your grant, not a project's mapping |
+| Available to projects | Not needed; withdrawing it leaves every job reading |
 | Other mappings | Unchanged: it is a tier of its own, so a job a publishing mapping matches gets both |
 | `internal` repositories | Read as well, as by every CI token |
 
-**Stop** ends what the tokens already issued got from it. The API is `GET`, `PUT` and `DELETE /api/v1/ci/issuers/{issuer}/every-job`;
+**Stop** ends what issued tokens got from it. The API is `GET`, `PUT` and `DELETE /api/v1/ci/issuers/{issuer}/every-job`;
 the body is a mapping with `"match": {"everyJob": true}`.
 
 ## Test a mapping with the dry run
