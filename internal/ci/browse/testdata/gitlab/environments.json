@@ -1,0 +1,17 @@
+[
+ {
+  "id": 1,
+  "name": "review/fix-foo",
+  "slug": "review-fix-foo-dfjre3",
+  "external_url": "https://review-fix-foo-dfjre3.gitlab.example.com",
+  "state": "available",
+  "tier": "development"
+ },
+ {
+  "id": 2,
+  "name": "production",
+  "slug": "production",
+  "state": "available",
+  "tier": "production"
+ }
+]

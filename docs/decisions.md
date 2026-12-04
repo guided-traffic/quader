@@ -11765,10 +11765,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-74 questions on [spec/ci-federation.md](spec/ci-federation.md).
+77 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 74 questions</summary>
+<summary>Q-CI: 77 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11837,8 +11837,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-78](spec/ci-federation.md#q-ci-78--bitbuckets-workspace-audience-is-tolerated-never-accepted-alone) | Bitbucket's workspace audience is tolerated, never accepted alone | Decided by the development agent | (c) A new issuer field `tolerated_audiences` (globs): such an element may stand beside an allowed audience, never satisfy the check alone | — |
 | [Q-CI-79](spec/ci-federation.md#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens) | A withdrawn issuer suspends the project's mappings and ends their tokens | Decided by the development agent under the owner's words of 2026-12-04 | (a) Suspend, end the tokens, keep the rows | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-80](spec/ci-federation.md#q-ci-80--provider-connections-are-declared-in-the-values-only) | Provider connections are declared in the values only | Decided by the development agent | (a) `ci.providers` in the values, the client secret a mounted file in `api` pods, read-only in API and UI | — |
+| [Q-CI-81](spec/ci-federation.md#q-ci-81--browsing-exists-only-where-a-pick-becomes-a-pin) | Browsing exists only where a pick becomes a pin | Decided by the development agent | (a) Only where a pick becomes a pin: GitHub, GitLab, Bitbucket, Forgejo and Codeberg | — |
 | [Q-CI-82](spec/ci-federation.md#q-ci-82--a-generic-issuer-records-its-recipe-and-names-its-role-claims-as-paths) | A generic issuer records its recipe and names its role claims as paths | Decided by the development agent | (b) The issuer records its `recipe`; the recipe gives every role, the four fields override theirs, each a claim path (a list of members) | — |
 | [Q-CI-83](spec/ci-federation.md#q-ci-83--the-issuer-double-stands-for-another-ci-system-by-its-path-and-the-claim-set-it-mints) | The issuer double stands for another CI system by its path and the claim set it mints | Decided by the development agent | (b) One double per issuer, `Config.Path` for an issuer URL with a path and `MintOptions.Base` for the claim set, which the test takes from the profile's fixture | — |
+| [Q-CI-84](spec/ci-federation.md#q-ci-84--the-picker-stores-display-labels-beside-the-ids) | The picker stores display labels beside the IDs | Decided by the development agent | (a), bounded at 16 entries of 256 characters. | — |
+| [Q-CI-85](spec/ci-federation.md#q-ci-85--a-browse-key-travels-as-a-query-parameter-and-a-cursor-is-a-page-value) | A browse key travels as a query parameter, and a cursor is a page value | Decided by the development agent | (a) `…/browse/branches?repository=owner/name`; the next page is the provider's page value, checked against `^[A-Za-z0-9_-]{1,128}$` | — |
 | [Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity) | A write where the token names no repository or branch pins the identity | Decided by the owner on 2026-12-04 | (b), the owner's decision: the note says that the CI system names no repository or branch and every pipeline that may use that identity can write; the gap gets an H-entry. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once) | Every valid job of a private issuer may read a set of repositories named once | Decided by the development agent under the owner's words of 2026-12-04 | (a) A tier `every-job` with one mapping per issuer, condition `{"everyJob": true}`, `read` only, on an issuer that is not public | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-88](spec/ci-federation.md#q-ci-88--a-profiles-token-is-recorded-where-it-can-be-reached-else-documented-and-marked-so) | A profile's token is recorded where it can be reached, else documented and marked so | Decided by the development agent | (b) Record what can be reached, take the rest from the providers' documentation, each fixture naming its source (`recorded <date> on <system>` or `documented <url>`) | — |
@@ -14116,10 +14119,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-892 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+896 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 892 questions</summary>
+<summary>Q-UI: 896 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15015,6 +15018,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1693](spec/api-and-ui.md#q-ui-1693--the-provider-connections-are-a-page-of-the-ci-identity-area) | The provider connections are a page of the CI identity area | Decided by the development agent | — | — |
 | [Q-UI-1694](spec/api-and-ui.md#q-ui-1694--a-connect-returns-to-the-page-with-its-outcome-shown-once) | A connect returns to the page with its outcome, shown once | Decided by the development agent | — | — |
 | [Q-UI-1695](spec/api-and-ui.md#q-ui-1695--a-connection-is-named-by-its-provider-its-address-only-where-it-says-more) | A connection is named by its provider, its address only where it says more | Decided by the development agent after the owner's look at the first renders (2026-12-04: "Nach github verbinden steht github.com ... also sehr sehr ähnlich. Da muss auch ne andere Lösung her.") | — | — |
+| [Q-UI-1696](spec/api-and-ui.md#q-ui-1696--the-picker-is-one-dialog-whose-steps-open-one-after-another) | The picker is one dialog whose steps open one after another | Decided by the development agent | — | — |
+| [Q-UI-1697](spec/api-and-ui.md#q-ui-1697--a-pick-replaces-the-condition-and-its-labels-stand-beside-the-ids) | A pick replaces the condition, and its labels stand beside the IDs | Decided by the development agent | — | — |
+| [Q-UI-1698](spec/api-and-ui.md#q-ui-1698--the-connect-bounce-keeps-the-draft-and-opens-the-picker-again) | The connect bounce keeps the draft and opens the picker again | Decided by the development agent | — | — |
+| [Q-UI-1699](spec/api-and-ui.md#q-ui-1699--the-picker-connection-of-an-issuer-is-a-setting-under-more-settings) | The picker connection of an issuer is a setting under More settings | Decided by the development agent | — | — |
 
 </details>
 

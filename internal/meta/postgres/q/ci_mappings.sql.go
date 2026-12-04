@@ -183,7 +183,7 @@ func (q *Queries) CiIssuersNotAvailable(ctx context.Context, ids []string) ([]st
 const ciMappingByID = `-- name: CiMappingByID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -205,6 +205,7 @@ type CiMappingByIDRow struct {
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
 	Options      json.RawMessage
+	Labels       json.RawMessage
 	Description  string
 	Version      int64
 	GrantVersion int64
@@ -237,6 +238,7 @@ func (q *Queries) CiMappingByID(ctx context.Context, id string) ([]CiMappingByID
 			&i.Grants,
 			&i.MaxTtlSecs,
 			&i.Options,
+			&i.Labels,
 			&i.Description,
 			&i.Version,
 			&i.GrantVersion,
@@ -257,7 +259,7 @@ func (q *Queries) CiMappingByID(ctx context.Context, id string) ([]CiMappingByID
 const ciMappingByName = `-- name: CiMappingByName :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -285,6 +287,7 @@ type CiMappingByNameRow struct {
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
 	Options      json.RawMessage
+	Labels       json.RawMessage
 	Description  string
 	Version      int64
 	GrantVersion int64
@@ -318,6 +321,7 @@ func (q *Queries) CiMappingByName(ctx context.Context, arg CiMappingByNameParams
 			&i.Grants,
 			&i.MaxTtlSecs,
 			&i.Options,
+			&i.Labels,
 			&i.Description,
 			&i.Version,
 			&i.GrantVersion,
@@ -432,12 +436,12 @@ func (q *Queries) CiMappingHasIssuances(ctx context.Context, arg CiMappingHasIss
 
 const ciMappingInsert = `-- name: CiMappingInsert :many
 INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, name, priority, enabled, match, grants, max_ttl,
-                         options, description, created_by)
+                         options, labels, description, created_by)
 VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text, NULLIF($5::text, '')::uuid, $6::text,
         $7::int, $8::boolean, $9::text::jsonb,
         $10::text::jsonb,
         CASE WHEN $11::bigint > 0 THEN make_interval(secs => $11::bigint::float8) END,
-        $12::text::jsonb, $13::text, $14::text)
+        $12::text::jsonb, $13::text::jsonb, $14::text, $15::text)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version
 `
@@ -455,6 +459,7 @@ type CiMappingInsertParams struct {
 	Grants      string
 	MaxTtlSecs  int64
 	Options     string
+	Labels      string
 	Description string
 	CreatedBy   string
 }
@@ -480,6 +485,7 @@ func (q *Queries) CiMappingInsert(ctx context.Context, arg CiMappingInsertParams
 		arg.Grants,
 		arg.MaxTtlSecs,
 		arg.Options,
+		arg.Labels,
 		arg.Description,
 		arg.CreatedBy,
 	)
@@ -505,7 +511,7 @@ const ciMappingList = `-- name: CiMappingList :many
 
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -528,6 +534,7 @@ type CiMappingListRow struct {
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
 	Options      json.RawMessage
+	Labels       json.RawMessage
 	Description  string
 	Version      int64
 	GrantVersion int64
@@ -567,6 +574,7 @@ func (q *Queries) CiMappingList(ctx context.Context, issuer string) ([]CiMapping
 			&i.Grants,
 			&i.MaxTtlSecs,
 			&i.Options,
+			&i.Labels,
 			&i.Description,
 			&i.Version,
 			&i.GrantVersion,
@@ -588,7 +596,7 @@ const ciMappingListOfProject = `-- name: CiMappingListOfProject :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier,
        COALESCE(m.project_id::text, '')::text AS project_id, COALESCE(m.delegation_id::text, '')::text AS delegation_id,
        m.name, m.priority, m.enabled, m.match, m.grants,
-       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -611,6 +619,7 @@ type CiMappingListOfProjectRow struct {
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
 	Options      json.RawMessage
+	Labels       json.RawMessage
 	Description  string
 	Version      int64
 	GrantVersion int64
@@ -644,6 +653,7 @@ func (q *Queries) CiMappingListOfProject(ctx context.Context, projectKey string)
 			&i.Grants,
 			&i.MaxTtlSecs,
 			&i.Options,
+			&i.Labels,
 			&i.Description,
 			&i.Version,
 			&i.GrantVersion,
@@ -804,9 +814,9 @@ UPDATE ci_mappings
    SET priority = $1::int, enabled = $2::boolean,
        match = $3::text::jsonb, grants = $4::text::jsonb,
        max_ttl = CASE WHEN $5::bigint > 0 THEN make_interval(secs => $5::bigint::float8) END,
-       options = $6::text::jsonb, description = $7::text,
+       options = $6::text::jsonb, labels = $7::text::jsonb, description = $8::text,
        version = version + 1, updated_at = now()
- WHERE id = $8::text::uuid
+ WHERE id = $9::text::uuid
 RETURNING version
 `
 
@@ -817,6 +827,7 @@ type CiMappingUpdateParams struct {
 	Grants      string
 	MaxTtlSecs  int64
 	Options     string
+	Labels      string
 	Description string
 	ID          string
 }
@@ -831,6 +842,7 @@ func (q *Queries) CiMappingUpdate(ctx context.Context, arg CiMappingUpdateParams
 		arg.Grants,
 		arg.MaxTtlSecs,
 		arg.Options,
+		arg.Labels,
 		arg.Description,
 		arg.ID,
 	)
@@ -925,7 +937,7 @@ func (q *Queries) CiMappingsActive(ctx context.Context) ([]CiMappingsActiveRow, 
 const ciMappingsOfIssuerID = `-- name: CiMappingsOfIssuerID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -948,6 +960,7 @@ type CiMappingsOfIssuerIDRow struct {
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
 	Options      json.RawMessage
+	Labels       json.RawMessage
 	Description  string
 	Version      int64
 	GrantVersion int64
@@ -982,6 +995,7 @@ func (q *Queries) CiMappingsOfIssuerID(ctx context.Context, issuerID string) ([]
 			&i.Grants,
 			&i.MaxTtlSecs,
 			&i.Options,
+			&i.Labels,
 			&i.Description,
 			&i.Version,
 			&i.GrantVersion,
@@ -1002,7 +1016,7 @@ func (q *Queries) CiMappingsOfIssuerID(ctx context.Context, issuerID string) ([]
 const ciMappingsOfIssuerIDShare = `-- name: CiMappingsOfIssuerIDShare :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -1026,6 +1040,7 @@ type CiMappingsOfIssuerIDShareRow struct {
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
 	Options      json.RawMessage
+	Labels       json.RawMessage
 	Description  string
 	Version      int64
 	GrantVersion int64
@@ -1060,6 +1075,7 @@ func (q *Queries) CiMappingsOfIssuerIDShare(ctx context.Context, issuerID string
 			&i.Grants,
 			&i.MaxTtlSecs,
 			&i.Options,
+			&i.Labels,
 			&i.Description,
 			&i.Version,
 			&i.GrantVersion,
@@ -1085,7 +1101,7 @@ WITH named AS (
 )
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -1109,6 +1125,7 @@ type CiMappingsOfPolicyRow struct {
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
 	Options      json.RawMessage
+	Labels       json.RawMessage
 	Description  string
 	Version      int64
 	GrantVersion int64
@@ -1143,6 +1160,7 @@ func (q *Queries) CiMappingsOfPolicy(ctx context.Context, policyID string) ([]Ci
 			&i.Grants,
 			&i.MaxTtlSecs,
 			&i.Options,
+			&i.Labels,
 			&i.Description,
 			&i.Version,
 			&i.GrantVersion,

@@ -172,6 +172,7 @@ type CIIssuer struct {
 	RefClaim               []string `yaml:"ref_claim" json:"ref_claim,omitempty" doc:"Only for kind generic: the claim path of the branch. Left out: the recipe's."`
 	EnvironmentClaim       []string `yaml:"environment_claim" json:"environment_claim,omitempty" doc:"Only for kind generic: the claim path of the deployment environment. Left out: the recipe's."`
 	ToleratedAudiences     []string `yaml:"tolerated_audiences" json:"tolerated_audiences,omitempty" doc:"Globs of audiences that may stand beside Quader's own in aud without making a token non-exclusive, never alone. Default the profile's (Bitbucket: its workspace audience)."`
+	BrowseProvider         *string  `yaml:"browse_provider" json:"browse_provider,omitempty" doc:"The provider connection of ci.providers the mapping editor's picker browses this CI system with (R-CI-038). Left out: the connection of the issuer's kind whose web address is on the host that runs it; empty: none."`
 	AvailableToProjects    *bool    `yaml:"available_to_projects" json:"available_to_projects,omitempty" doc:"Default false: true offers the issuer to the Owners of every project, whose mappings on it then contribute. Switched off, the project mappings of the issuer stay and contribute nothing, and the tokens they gave end."`
 }
 
@@ -282,6 +283,9 @@ func (c CI) validateIssuers(r *Report) {
 			r.Add(key+".issuer", "%q is also the issuer of ci.issuers[%d]", is.Issuer, j)
 		}
 		urls[is.Issuer] = i
+		if is.BrowseProvider != nil && *is.BrowseProvider != "" {
+			c.validateBrowseProvider(r, key, is)
+		}
 		for _, alg := range is.AllowedAlgorithms {
 			if !slices.Contains(CIAlgorithms(), alg) {
 				r.Add(key+".allowed_algorithms", "%q is not an accepted algorithm (%s); none and the HMAC algorithms never are (RFC 8725)", alg, strings.Join(CIAlgorithms(), ", "))
@@ -322,4 +326,33 @@ func retiredEnv(name string) (path, why string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// browseKindOf is the connection kind an issuer's picker browses with (R-CI-038, Q-CI-81): the CI system's own provider, a
+// generic issuer's by its recipe (forgejo); "" for a CI system without a picker.
+func browseKindOf(kind, recipe string) string {
+	switch kind {
+	case "github", "gitlab", "bitbucket":
+		return kind
+	case "generic":
+		if recipe == CIProviderForgejo {
+			return CIProviderForgejo
+		}
+	}
+	return ""
+}
+
+// validateBrowseProvider holds an issuer's browse_provider to a connection of ci.providers of the issuer's own CI system: a
+// GitLab issuer's picker searches at GitLab, never at GitHub (R-CI-038).
+func (c CI) validateBrowseProvider(r *Report, key string, is CIIssuer) {
+	name, want := *is.BrowseProvider, browseKindOf(is.Kind, is.Recipe)
+	i := slices.IndexFunc(c.Providers, func(p CIProvider) bool { return p.Name == name })
+	switch {
+	case want == "":
+		r.Add(key+".browse_provider", "%q: an issuer of kind %s (recipe %q) has no pipeline picker (R-CI-038)", name, is.Kind, is.Recipe)
+	case i < 0:
+		r.Add(key+".browse_provider", "%q is not a connection of ci.providers (R-CI-038)", name)
+	case c.Providers[i].Kind != want:
+		r.Add(key+".browse_provider", "%q is a %s connection; an issuer of kind %s browses a %s connection (R-CI-038)", name, c.Providers[i].Kind, is.Kind, want)
+	}
 }

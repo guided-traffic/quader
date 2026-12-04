@@ -64,6 +64,18 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.issuer-not-available:This CI system is not available to projects. An administrator of Quader makes it available; until then a project's mapping on it can be deleted, not changed.`;
     case 'egress_denied':
       return $localize`:@@problem.ci.egress-denied:The server may not reach this address.`;
+    case 'connect_required':
+      return $localize`:@@problem.ci.connect-required:This sign-in has no access to your account at the provider, or the provider no longer accepts it. Connect the account again to go on.`;
+    case 'ci_provider_sso_required':
+      return $localize`:@@problem.ci.sso-required:GitHub shows this organization only after you authorize the app for its single sign-on. Authorize it at GitHub, then search again.`;
+    case 'ci_provider_rate_limited':
+      return $localize`:@@problem.ci.provider-rate-limited:The provider limits the requests of your account for now. Search again after the time it names.`;
+    case 'pick_not_supported':
+      return $localize`:@@problem.ci.pick-not-supported:The tokens of this CI system carry no claim for what was picked, so it cannot become a condition.`;
+    case 'browse_provider_invalid':
+      return $localize`:@@problem.ci.browse-provider-invalid:Choose a provider connection of this CI system's kind, or none.`;
+    case 'invalid_labels':
+      return $localize`:@@problem.ci.invalid-labels:A mapping keeps at most 16\u00a0labels of the picker, each of 1 to 256\u00a0characters.`;
     case 'invalid_snippet':
       return $localize`:@@problem.ci.invalid-snippet:No snippet can be made for this mapping and client.`;
     default:

@@ -1,0 +1,19 @@
+{
+ "ok": true,
+ "data": [
+  {
+   "id": 177,
+   "owner": {
+    "id": 12,
+    "login": "forgejo",
+    "username": "forgejo"
+   },
+   "name": "forgejo",
+   "full_name": "forgejo/forgejo",
+   "private": false,
+   "fork": false,
+   "default_branch": "forgejo",
+   "html_url": "https://codeberg.org/forgejo/forgejo"
+  }
+ ]
+}

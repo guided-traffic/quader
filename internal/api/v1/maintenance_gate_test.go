@@ -11,12 +11,12 @@ import (
 // exchange, the invalidation of a remote cache, the switch itself, and the operations that only evaluate. A new write is refused in
 // maintenance mode until it is added here and in the document on purpose.
 var maintenanceAllowed = []string{
-	"bastionCheck", "bastionDownloads", "checkExposure", "checkPermissions", "createBastionToken", "createProjectServiceAccountTechnicalToken",
+	"bastionCheck", "bastionDownloads", "checkExposure", "checkPermissions", "ciConditionFromPick", "createBastionToken", "createProjectServiceAccountTechnicalToken",
 	"createProjectServiceAccountTechnicalTokenSecret", "createRepositoryServiceAccountTechnicalToken", "createRepositoryServiceAccountTechnicalTokenSecret",
 	"createServiceAccountTechnicalToken", "createServiceAccountTechnicalTokenSecret", "createToken", "deleteProjectServiceAccountTechnicalToken",
 	"deleteRepositoryServiceAccountTechnicalToken", "deleteServiceAccountTechnicalToken", "disconnectOwnCiAccount",
 	"disconnectUserCiAccount", "endOwnSession", "endOwnSessions", "endUserSessions", "evaluateCiMappings",
-	"evaluateProjectCiMappings", "exchangeCiToken", "invalidateRepositoryCache", "putSystemMaintenance", "revokeBastionToken",
+	"evaluateProjectCiMappings", "exchangeCiToken", "invalidateRepositoryCache", "projectCiConditionFromPick", "putSystemMaintenance", "revokeBastionToken",
 	"revokeCiIssuances", "revokeCurrentToken", "revokeOwnTokens", "revokeProjectServiceAccountTokens", "revokeServiceAccountTokens",
 	"revokeToken", "revokeTokenByValue", "revokeUserTokens", "rotateCurrentToken", "rotateToken", "testRepositoryUpstream", "testUpstream",
 	"validatePermissionPolicy",

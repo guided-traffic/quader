@@ -180,7 +180,7 @@ func New(o Options) (*Service, error) {
 }
 
 func (s *Service) limits() issuerLimits {
-	return issuerLimits{BaseURL: s.o.BaseURL, TokenMaxTTL: s.o.Config.Token.MaxTTL, TokenMinTTL: s.o.Config.Token.MinTTL}
+	return issuerLimits{BaseURL: s.o.BaseURL, TokenMaxTTL: s.o.Config.Token.MaxTTL, TokenMinTTL: s.o.Config.Token.MinTTL, Providers: s.o.Config.Providers}
 }
 
 // state returns the throttle state of an issuer.

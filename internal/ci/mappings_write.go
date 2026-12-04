@@ -203,7 +203,7 @@ func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries
 			ID: id, IssuerID: is.ID, PrincipalID: principalID, Tier: tr.tier, ProjectID: projectID, Name: in.Name,
 			Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
 			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
-			Options: optionsJSON(sv.checked.Options), Description: in.Description, CreatedBy: mappingLabel(caller),
+			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description, CreatedBy: mappingLabel(caller),
 		})
 		if err != nil {
 			return err
@@ -450,7 +450,7 @@ func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Querie
 		rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 			ID: before.ID, Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
 			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
-			Options: optionsJSON(sv.checked.Options), Description: in.Description,
+			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description,
 		})
 		if err != nil {
 			return err

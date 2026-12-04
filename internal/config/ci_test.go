@@ -222,3 +222,26 @@ func TestR_CI_037_ProviderConnectionsFromTheConfiguration(t *testing.T) {
 		t.Errorf("a duplicate name: %v", err)
 	}
 }
+
+// R-CI-038: an issuer's browse_provider names a connection of ci.providers of the issuer's own CI system; another name, a connection
+// of another CI system and a CI system without a picker are refused at load.
+func TestR_CI_038_AnIssuersBrowseProviderIsADeclaredConnection(t *testing.T) {
+	issuer := "ci:\n  providers:\n    - name: github\n      kind: github\n      client_id: app\n      client_secret_file: /run/secret\n" +
+		"  issuers:\n    - name: gh\n      kind: github\n      issuer: https://token.actions.githubusercontent.com\n      browse_provider: "
+	if l, err := loadCI(t, issuer+"github\n"); err != nil || *l.Config.CI.Issuers[0].BrowseProvider != "github" {
+		t.Fatalf("a declared connection: %v", err)
+	}
+	if _, err := loadCI(t, issuer+"gitlab-corp\n"); err == nil || !strings.Contains(err.Error(), "ci.issuers[0].browse_provider") {
+		t.Fatalf("an undeclared connection: %v", err)
+	}
+	gitlab := "ci:\n  providers:\n    - name: github\n      kind: github\n      client_id: app\n      client_secret_file: /run/secret\n" +
+		"  issuers:\n    - name: gl\n      kind: gitlab\n      issuer: https://gitlab.example.com\n      browse_provider: github\n"
+	if _, err := loadCI(t, gitlab); err == nil || !strings.Contains(err.Error(), "is a github connection; an issuer of kind gitlab browses a gitlab connection") {
+		t.Fatalf("a GitLab issuer naming a GitHub connection: %v", err)
+	}
+	jenkins := "ci:\n  providers:\n    - name: github\n      kind: github\n      client_id: app\n      client_secret_file: /run/secret\n" +
+		"  issuers:\n    - name: j\n      kind: generic\n      recipe: jenkins\n      issuer: https://jenkins.example.com/oidc\n      browse_provider: github\n"
+	if _, err := loadCI(t, jenkins); err == nil || !strings.Contains(err.Error(), "has no pipeline picker") {
+		t.Fatalf("a Jenkins issuer with a picker: %v", err)
+	}
+}

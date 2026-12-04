@@ -38,15 +38,16 @@ func (s *Server) ciMappingService() (ci.Mappings, error) {
 // ciMappingIn is the request body of a create and a replace (CiMappingInput). The members a GET shows and
 // the client may send back are accepted and ignored (R-CI-019).
 type ciMappingIn struct {
-	Name        string          `json:"name"`
-	Description *string         `json:"description"`
-	Priority    int             `json:"priority"`
-	Enabled     *bool           `json:"enabled"`
-	Match       json.RawMessage `json:"match"`
-	Grants      claims.Spec     `json:"grants"`
-	MaxTTL      *int64          `json:"maxTtlSeconds"`
-	Options     *claims.Options `json:"options"`
-	Issuer      *string         `json:"issuer"`
+	Name        string            `json:"name"`
+	Description *string           `json:"description"`
+	Priority    int               `json:"priority"`
+	Enabled     *bool             `json:"enabled"`
+	Match       json.RawMessage   `json:"match"`
+	Grants      claims.Spec       `json:"grants"`
+	MaxTTL      *int64            `json:"maxTtlSeconds"`
+	Options     *claims.Options   `json:"options"`
+	Labels      map[string]string `json:"labels"`
+	Issuer      *string           `json:"issuer"`
 
 	// The members a read shows and a client may send back; they are ignored.
 	ReadOnlyTier      json.RawMessage `json:"tier"`
@@ -69,7 +70,7 @@ func (s *Server) decodeMapping(w http.ResponseWriter, r *http.Request) (ci.Mappi
 	}
 	in := ci.MappingInput{
 		Issuer: derefStr(body.Issuer), Name: body.Name, Description: derefStr(body.Description), Priority: body.Priority,
-		Enabled: body.Enabled, Grants: body.Grants, MaxTTLSeconds: body.MaxTTL, Options: body.Options,
+		Enabled: body.Enabled, Grants: body.Grants, MaxTTLSeconds: body.MaxTTL, Options: body.Options, Labels: body.Labels,
 	}
 	if len(body.Match) == 0 || string(body.Match) == "null" {
 		return ci.MappingInput{}, errs.E(errs.Invalid, errs.CodeValidation, "The member match is required.",
@@ -174,6 +175,7 @@ type ciMappingOut struct {
 	Grants        ciGrantsOut       `json:"grants"`
 	MaxTTLSeconds *int64            `json:"maxTtlSeconds"`
 	Options       ciOptionsOut      `json:"options"`
+	Labels        map[string]string `json:"labels"`
 	Tier          string            `json:"tier"`
 	Project       string            `json:"project,omitempty"`
 	Issuer        string            `json:"issuer"`
@@ -192,8 +194,12 @@ func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOu
 		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: m.Enabled,
 		Match: m.Match, Grants: grantsOut(m.Grants), MaxTTLSeconds: m.MaxTTLSeconds,
 		Options: ciOptionsOut{CrossProjectSource: m.Options.CrossProjectSource, AllowUnprotectedRefs: m.Options.AllowUnprotectedRefs},
+		Labels:  m.Labels,
 		Tier:    m.Tier, Project: m.Project, Issuer: m.Issuer, Suspended: m.Suspended, Version: m.Version, CreatedBy: m.CreatedBy,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+	}
+	if out.Labels == nil {
+		out.Labels = map[string]string{}
 	}
 	if m.Unconfirmed != claims.Confirmed {
 		v := string(m.Unconfirmed)

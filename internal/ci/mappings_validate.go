@@ -75,6 +75,7 @@ func (s *MappingService) shapeFields(in MappingInput) []errs.FieldError {
 	if utf8.RuneCountInString(in.Description) > maxDescription {
 		fe = append(fe, field("/description", "invalid_description", "The description has at most 1024 characters."))
 	}
+	fe = append(fe, labelFields(in.Labels)...)
 	if in.MaxTTLSeconds != nil {
 		// The floor is ci.token.min_ttl (R-CI-016, Q-CI-47): a bound below it would refuse every exchange the mapping
 		// owns with ttl_below_minimum, or give a contribution shorter than any token is worth.
@@ -86,6 +87,26 @@ func (s *MappingService) shapeFields(in MappingInput) []errs.FieldError {
 		}
 	}
 	return fe
+}
+
+// The bounds of a mapping's labels (R-CI-038, Q-CI-84): the column's check holds the same.
+const (
+	maxLabels      = 16
+	maxLabelLength = 256
+)
+
+// labelFields refuses labels beyond their bounds: at most 16 entries, each key and text 1 to 256 characters.
+func labelFields(labels map[string]string) []errs.FieldError {
+	if len(labels) > maxLabels {
+		return []errs.FieldError{field("/labels", "invalid_labels", fmt.Sprintf("A mapping has at most %d labels.", maxLabels))}
+	}
+	for k, v := range labels {
+		if n, m := utf8.RuneCountInString(k), utf8.RuneCountInString(v); n < 1 || n > maxLabelLength || m < 1 || m > maxLabelLength {
+			return []errs.FieldError{field("/labels", "invalid_labels",
+				fmt.Sprintf("A label's value and text have 1 to %d characters each.", maxLabelLength))}
+		}
+	}
+	return nil
 }
 
 // withDefaults fills the defaults of a mapping (R-CI-009): enabled, options

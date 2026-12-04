@@ -1,7 +1,14 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
-import { Router, RouterLink } from '@angular/router';
-import { CiApi, CiCondition, CiGrants, CiMapping, CiMappingInput, CiProfile, CiWarning, SnippetFormat } from '../../api/ci-api';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { CiAccountsApi, CiProviderChoice, ConnectedAccount } from '../../api/ci-accounts-api';
+import { BrowserNavigation } from '../../core/browser-navigation';
+import { providerName } from '../../shared/ci-account-words';
+import { QuaderDialog } from '../../shared/ui/dialog';
+import { ConnectTokenDialog } from '../profile/connected-accounts-dialogs';
+import { PickerData, PipelinePicker } from './pipeline-picker';
+import { CiApi, CiCondition, CiGrants, CiMapping, CiMappingInput, CiPickCondition, CiProfile, CiWarning, SnippetFormat } from '../../api/ci-api';
 import { PolicyApi } from '../../api/authz-api';
 import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
@@ -95,7 +102,25 @@ export class MappingEditor implements HasUnsavedChanges {
   private readonly drafts = inject(DraftStore);
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly accountsApi = inject(CiAccountsApi);
+  private readonly dialog = inject(QuaderDialog);
+  private readonly navigation = inject(BrowserNavigation);
   protected readonly session = inject(SessionStore);
+
+  /**
+   * The picker of R-UI-281: the provider connection the issuer's CI system is browsed with and the user's accounts there, null where
+   * the issuer has none (a CI system without a picker, Q-CI-81) or the editor is read-only.
+   */
+  protected readonly browse = signal<{ readonly provider: CiProviderChoice; readonly accounts: readonly ConnectedAccount[] } | null>(null);
+  protected readonly pickLabel = computed(() => {
+    const b = this.browse();
+    return b ? $localize`:@@ci.editor.pick:Pick from ${providerName(b.provider.kind)}:provider:…` : '';
+  });
+  /** What a connect that came back without an account says, once (R-UI-281). */
+  protected readonly connectOutcome = signal<string | null>(null);
+  /** The editor came back from a connect to pick (`?pick=1`): the picker opens once the issuer's picker is known. */
+  private pickAfterLoad = false;
 
   protected readonly issuerChoice = signal('');
   protected readonly issuerName = computed(() => this.issuer() || this.issuerChoice());
@@ -200,7 +225,7 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly sharedOwnership = computed(() => this.form().inline.some((r) => r.ownership === 'none' && r.actions.some((a) => a !== 'read' && a !== 'annotate')));
   protected readonly tooDeep = computed(() => depthOf(this.form().match) > 4);
   protected readonly tooMany = computed(() => leafCount(this.form().match) > 64);
-  protected readonly summary = computed(() => summarizeCondition(conditionFromNode(this.form().match)));
+  protected readonly summary = computed(() => summarizeCondition(conditionFromNode(this.form().match), true, this.form().labels));
   protected readonly writesGrants = computed(() => writes(this.form()));
   protected readonly testQuery = computed(() => ({
     mapping: this.form().name,
@@ -343,6 +368,7 @@ export class MappingEditor implements HasUnsavedChanges {
       // The failure stays until the answer, so the notice stays in place while it reads again (R-UI-216).
       this.loadError.set(null);
       this.restoreDraft();
+      this.returnFromConnect();
     } catch (e) {
       this.loaded.set(null);
       this.loadError.set(asApiError(e));
@@ -354,7 +380,15 @@ export class MappingEditor implements HasUnsavedChanges {
     if (!this.writable()) return;
     const draft = this.drafts.take<CiMappingInput>();
     if (!draft || typeof draft !== 'object') return;
-    this.form.set(formFromMapping({ ...draft, description: draft.description ?? '', maxTtlSeconds: draft.maxTtlSeconds ?? null, options: draft.options ?? {} } as unknown as CiMapping));
+    this.form.set(
+      formFromMapping({
+        ...draft,
+        description: draft.description ?? '',
+        maxTtlSeconds: draft.maxTtlSeconds ?? null,
+        options: draft.options ?? {},
+        labels: draft.labels ?? {},
+      } as unknown as CiMapping),
+    );
     this.jsonText.set(JSON.stringify(conditionFromNode(this.form().match), null, 2));
     this.notifier.status($localize`:@@ci.editor.draft-restored:Your entries were restored. Save the mapping again.`);
   }
@@ -421,7 +455,109 @@ export class MappingEditor implements HasUnsavedChanges {
       }
     };
     await Promise.all(project ? [policies(), repositories(), issuers(), profiles()] : [policies(), audience(), profiles()]);
+    try {
+      await this.loadBrowse();
+    } catch (e) {
+      fail(e);
+    }
     this.contextError.set(failed);
+  }
+
+  /** The picker's connection of the issuer and the user's accounts there; none where the issuer names no connection (R-CI-038). */
+  private async loadBrowse(): Promise<void> {
+    const name = this.issuerFacts()?.browseProvider;
+    if (!name || !this.writable()) {
+      this.browse.set(null);
+      return;
+    }
+    const [offer, own] = await Promise.all([this.accountsApi.offer(), this.accountsApi.own()]);
+    const provider = offer.items.find((p) => p.name === name);
+    this.browse.set(provider ? { provider, accounts: own.filter((a) => a.provider === name) } : null);
+    if (this.pickAfterLoad && provider) {
+      this.pickAfterLoad = false;
+      void this.openPicker();
+    }
+  }
+
+  /**
+   * Back from the connect flow (R-UI-281): the draft is in the form again (restoreDraft); a connected account opens the picker, any
+   * other outcome is said once. The query of the bounce is removed, so a reload repeats nothing.
+   */
+  private returnFromConnect(): void {
+    const q = this.route.snapshot.queryParamMap;
+    if (q.get('pick') !== '1') return;
+    const outcome = q.get('connect');
+    if (outcome === 'connected') {
+      this.pickAfterLoad = true;
+    } else if (outcome) {
+      this.connectOutcome.set(
+        outcome === 'denied'
+          ? $localize`:@@ci.editor.connect-denied:The provider was not allowed to connect your account, so nothing can be picked. You can write the condition by hand.`
+          : $localize`:@@ci.editor.connect-failed:Your account could not be connected, so nothing can be picked. Try again, or write the condition by hand.`,
+      );
+    }
+    void this.router.navigate([], { queryParams: { pick: null, connect: null, provider: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /**
+   * **Pick from GitHub…** (R-UI-281): without access in this sign-in the account is connected first: through the app, the editor
+   * leaves for the provider with its draft kept and comes back to pick; with a pasted token (Forgejo) the token dialog asks for it.
+   */
+  protected async openPicker(): Promise<void> {
+    const b = this.browse();
+    if (!b) return;
+    let account = b.accounts.find((a) => a.activeUntil !== null) ?? null;
+    if (!account) {
+      account = await this.connect(b.provider);
+      if (!account) return;
+    }
+    const facts = this.facts();
+    const data: PickerData = {
+      issuer: this.issuerName(),
+      project: this.project(),
+      account,
+      provider: b.provider,
+      only: this.workspaceOf(this.issuerFacts()?.issuer),
+      environments: facts.environment !== null,
+      write: writes(this.form()),
+      unconfirmed: writes(this.form()) && facts.unconfirmed === 'branch' ? 'branch' : null,
+      reconnect: () => {
+        ref.close();
+        void this.connect(b.provider).then((a) => (a ? this.openPicker() : undefined));
+      },
+    };
+    const ref = this.dialog.open<PipelinePicker, PickerData, CiPickCondition>(PipelinePicker, { data, maxWidth: '40rem', width: '40rem' });
+    const picked = await firstValueFrom(ref.closed);
+    if (picked) this.applyPick(picked);
+  }
+
+  /** Connects an account at the provider: the app's flow leaves the page and returns null; a pasted token returns the account. */
+  private async connect(provider: CiProviderChoice): Promise<ConnectedAccount | null> {
+    if (provider.startUrl) {
+      this.drafts.keep(inputFromForm(this.form(), this.project()));
+      const here = new URL(this.navigation.current(), 'https://quader.invalid');
+      here.searchParams.set('pick', '1');
+      if (this.project() && this.isNew() && this.issuerName()) here.searchParams.set('issuer', this.issuerName());
+      this.navigation.assign(`${provider.startUrl}?return_to=${encodeURIComponent(here.pathname + here.search)}`);
+      return null;
+    }
+    const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: provider, maxWidth: '36rem' });
+    const connected = await firstValueFrom(ref.closed);
+    if (connected) this.browse.update((b) => (b ? { ...b, accounts: [...b.accounts, connected] } : b));
+    return connected ?? null;
+  }
+
+  /** Bitbucket's issuer is one workspace's: the picker lists that workspace alone (R-UI-281). */
+  private workspaceOf(issuer: string | undefined): string | null {
+    const m = /^https:\/\/api\.bitbucket\.org\/2\.0\/workspaces\/([^/]+)\/pipelines-config\/identity\/oidc$/.exec(issuer ?? '');
+    return m ? decodeURIComponent(m[1]!) : null;
+  }
+
+  /** The pick fills the condition with its pins and keeps their labels (R-CI-038). */
+  private applyPick(picked: CiPickCondition): void {
+    this.patch({ labels: picked.labels });
+    this.setMatch(nodeFromCondition(picked.match));
+    this.notifier.status($localize`:@@ci.editor.picked:The condition now pins what you picked.`);
   }
 
   protected chooseIssuer(name: string): void {
@@ -430,7 +566,7 @@ export class MappingEditor implements HasUnsavedChanges {
       (all) => this.issuerFacts.set(all.find((i) => i.name === name) ?? null),
       // The audience of the chosen issuer is unknown: the notice says so, and its Retry reads the issuers again (R-UI-216).
       (e: unknown) => this.contextError.set(asApiError(e)),
-    );
+    ).then(() => this.loadBrowse().catch((e: unknown) => this.contextError.set(asApiError(e))));
   }
 
   /* ---- the condition: builder and JSON ---- */

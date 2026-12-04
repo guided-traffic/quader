@@ -486,3 +486,14 @@ run a pipeline on that instance, today or later, reads through it. What bounds i
 exists only where an administrator set `public_issuer: false` under its criterion (R-CI-005), and it grants `read` only; the issuer page
 shows it above the mappings with the sentence that a CI token also reads every `internal` repository, and its create, replace and
 delete are audited as any mapping's (`ci.mapping.created`, `.updated`, `.deleted` with the tier `every-job`).
+
+### H-2575 · A mapping's labels are what its writer says, not what the provider says
+
+Component: the labels of [R-CI-038](../spec/ci-federation.md#r-ci-038--picking-a-pipeline-at-the-provider)
+([Q-CI-84](../spec/ci-federation.md#q-ci-84--the-picker-stores-display-labels-beside-the-ids)). Subject: every mapping that carries
+labels. The picker writes `repository_id = 812734 (acme/app)` from what the provider listed, but the API takes any text a writer sends,
+and the provider may rename the repository later; the label is never evaluated, the ID decides. Live once a mapping carries labels.
+What makes it real: a writer of the mapping (`ci:write`, or an Owner of the project for the project's tier) who sends a label naming
+another repository, or a rename at the provider, misleads a reader of the list or the CI view about which repository the pin names.
+What bounds it: only those who may change the mapping's grants write its labels, the ID stands beside the label wherever it is shown,
+and a pick writes the label again.

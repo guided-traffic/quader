@@ -1,0 +1,34 @@
+{
+ "total_count": 2,
+ "installations": [
+  {
+   "id": 1,
+   "account": {
+    "login": "octocat",
+    "id": 1,
+    "node_id": "MDQ6VXNlcjE=",
+    "type": "User",
+    "site_admin": false
+   },
+   "repository_selection": "all",
+   "app_id": 1,
+   "target_type": "User",
+   "permissions": {
+    "metadata": "read",
+    "contents": "read"
+   }
+  },
+  {
+   "id": 3,
+   "account": {
+    "login": "github",
+    "id": 9919,
+    "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+    "type": "Organization"
+   },
+   "repository_selection": "selected",
+   "app_id": 1,
+   "target_type": "Organization"
+  }
+ ]
+}

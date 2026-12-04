@@ -85,6 +85,9 @@ type Issuer struct {
 	// offered to a project's Owner and accepts a project-tier mapping, and only then do its project-tier mappings
 	// contribute.
 	AvailableToProjects bool
+	// BrowseProvider names the provider connection the mapping editor browses the issuer's CI system with (R-CI-038), ""
+	// for none.
+	BrowseProvider string
 	// ToleratedAudiences are globs of audiences that may stand beside Quader's own in aud (R-CI-031).
 	ToleratedAudiences       []string
 	Source                   string
@@ -171,6 +174,9 @@ type IssuerInput struct {
 	EnvironmentClaim    claims.ClaimRef
 	ToleratedAudiences  []string
 	AvailableToProjects *bool
+	// BrowseProvider names the provider connection of the picker (R-CI-038): nil takes the one whose host runs the issuer's
+	// CI system, "" names none.
+	BrowseProvider *string
 }
 
 // DeclaredIssuer is an issuer of ci.issuers in the system configuration (R-CI-001, Q-CI-16): the
@@ -242,8 +248,11 @@ type Mapping struct {
 	GroupIDs      []string
 	MaxTTLSeconds *int64
 	Options       claims.Options
-	Description   string
-	Version       int64
+	// Labels are the picker's display texts of the values the condition's pins compare (R-CI-038, Q-CI-84): a
+	// repository's or a tenant's ID → its path. Shown beside the ID, never evaluated.
+	Labels      map[string]string
+	Description string
+	Version     int64
 	// GrantVersion moves with every edit that is not a pure widening; a token's contribution counts only at the
 	// version it was issued at (R-CI-017).
 	GrantVersion int64
@@ -296,6 +305,8 @@ type MappingInput struct {
 	GroupIDs      []string
 	MaxTTLSeconds *int64
 	Options       *MappingOptions
+	// Labels are the picker's display texts (R-CI-038); nil keeps none.
+	Labels map[string]string
 }
 
 // MappingResult is a saved mapping with the warnings of its save (R-CI-010, R-CI-011).
@@ -314,6 +325,8 @@ type IssuerChoice struct {
 	Recipe                                                       string
 	PinClaims                                                    []string
 	ProtectionClaim, RepositoryClaim, RefClaim, EnvironmentClaim claims.ClaimRef
+	// BrowseProvider is the provider connection the picker browses the issuer's CI system with (R-CI-038), "" for none.
+	BrowseProvider string
 }
 
 // MappingSet is the mapping set of one issuer as a replica evaluates it: the enabled and the

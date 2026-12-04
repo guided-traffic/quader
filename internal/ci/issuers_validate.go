@@ -53,6 +53,8 @@ type issuerLimits struct {
 	// below the floor would refuse every exchange of the issuer with ttl_below_minimum (R-CI-016, Q-CI-47). A zero
 	// TokenMinTTL bounds at 1 s.
 	TokenMaxTTL, TokenMinTTL time.Duration
+	// Providers are ci.providers: an issuer's browse_provider names one of them (R-CI-038).
+	Providers []config.CIProvider
 }
 
 // publicByConstruction reports whether an issuer URL is public by construction: anyone can obtain a
@@ -78,7 +80,7 @@ func field(pointer, code, detail string) errs.FieldError {
 // them; any other field error answers validation_failed with errors[].
 func managementCodes() []string {
 	return []string{
-		string(reason.PinClaimNotImmutable), string(reason.PublicIssuerRequired),
+		string(reason.PinClaimNotImmutable), string(reason.PublicIssuerRequired), string(reason.BrowseProviderInvalid),
 	}
 }
 
@@ -155,6 +157,7 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 	}
 	is.UseOutboundProxy = pick(in.UseOutboundProxy, false)
 	is.AvailableToProjects = pick(in.AvailableToProjects, false)
+	fe = append(fe, resolveBrowseProvider(in, &is, lim.Providers)...)
 	is.Enabled = pick(in.Enabled, true)
 	return is, fe
 }

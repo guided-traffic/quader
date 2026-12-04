@@ -229,6 +229,7 @@ export interface DocPages {
     | 'declare-the-connection'
     | 'register-the-app-at-the-provider'
     | 'what-quader-keeps'
+    | 'which-ci-issuer-searches-where'
     | 'who-does-what';
   'administer/repositories':
     | 'after-a-restore'

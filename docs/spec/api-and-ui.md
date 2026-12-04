@@ -3392,6 +3392,8 @@ Owned by [ci-federation.md](ci-federation.md):
 | GET | `/api/v1/users/me/ci-providers` | The connections the caller can connect an account at, and whether **Connected accounts** is offered ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047) | authenticated |
 | GET, POST | `/api/v1/users/me/ci-accounts` | The caller's connected accounts; connect one with a pasted token | a UI session only (`403 session_required`) |
 | DELETE | `/api/v1/users/me/ci-accounts/{id}` | Disconnect, revoking this session's access at the provider where it can | a UI session only |
+| GET | `/api/v1/users/me/ci-accounts/{id}/browse/{tenants,repositories,branches,environments}` | One page of the provider's tenants, a tenant's repositories, a repository's branches or environments with the account ([ci-federation.md](ci-federation.md) R-CI-038); `409 connect_required` without this sign-in's access | a UI session only |
+| POST | `/api/v1/ci/issuers/{issuer}/conditions:from-pick`, `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick` | The condition and the labels of a pick (R-CI-038); stores nothing | `ci:read`; the project's form for its Owners |
 | GET, DELETE | `/api/v1/users/{username}/ci-accounts[/{id}]` | A user's connected accounts, metadata only; disconnect | `identities:read`, `identities:write` |
 
 The permission column names the role that holds the capabilities of the operations: the issuer, mapping,
@@ -13463,7 +13465,7 @@ Acceptance criteria:
 ### R-UI-281 · Picking a pipeline at the provider
 Priority: **P1** · Covers: quader-only
 
-Not built (package P5). In the mapping editor's Condition section, **Pick from GitHub…** (per kind) of
+In the mapping editor's Condition section, **Pick from GitHub…** (per kind) of
 [ci-federation.md](ci-federation.md) R-CI-038.
 
 - Steps: tenant, repository, branch (protected ones marked), environment; each a search field that lists matches as it is typed
@@ -13474,6 +13476,18 @@ Not built (package P5). In the mapping editor's Condition section, **Pick from G
   claim shows the note of R-CI-032 before it is saved.
 - Errors say what the provider answered in full: an expired access leads to reconnecting, GitHub's SAML refusal names the
   organization to authorize the app for, a rate limit names the provider's retry time (R-UI-216).
+
+Built (package P5): [pipeline-picker.ts](../../web/src/app/features/ci/pipeline-picker.ts) (one dialog, the steps one after another,
+[Q-UI-1696](#q-ui-1696--the-picker-is-one-dialog-whose-steps-open-one-after-another)), [pick-field.ts](../../web/src/app/features/ci/pick-field.ts)
+(a step: the matches after a pause of 300 ms, one request in flight, **Show more**), in [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts)
+the button, the pick that replaces the condition and keeps its labels ([Q-UI-1697](#q-ui-1697--a-pick-replaces-the-condition-and-its-labels-stand-beside-the-ids))
+and the bounce through the connect flow ([Q-UI-1698](#q-ui-1698--the-connect-bounce-keeps-the-draft-and-opens-the-picker-again)); the issuer's
+**Pipeline picker** under **More settings** of [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts)
+([Q-UI-1699](#q-ui-1699--the-picker-connection-of-an-issuer-is-a-setting-under-more-settings)). The mapping list and **Reads as** show a
+label beside its ID (`repository_id = 812734 (acme/app)`). Tests: [pipeline-picker.spec.ts](../../web/src/app/features/ci/pipeline-picker.spec.ts).
+Rendered ([ci-picker.ts](../../web/e2e/renders/ci-picker.ts)): `admin-ci-picker` (each step at GitHub and the filled condition),
+`admin-ci-picker-empty` (no match, a second page), `admin-ci-picker-errors` (GitHub's single sign-on), `admin-ci-picker-bounce` (an
+access the provider no longer takes, a connect that failed), `admin-ci-picker-bitbucket` (a writing pick with the note of R-CI-032).
 
 Acceptance criteria:
 
@@ -35657,6 +35671,42 @@ from the kind's public host. Chosen: **the last**: "GitHub", "Bitbucket", "Codeb
 self-hosted instance carries its host under its name ("GitLab", gitlab.example.com), from the connection's kind and host
 (`providerLabel` of [ci-account-words.ts](../../web/src/app/shared/ci-account-words.ts)). The administrator's **Provider connections**
 keeps every address as a fact of the configuration. **Applied in the spec:** R-UI-280.
+
+### Q-UI-1696 · The picker is one dialog whose steps open one after another
+
+Status: **Decided by the development agent** (package P5 of the CI plan, 2026-12-04).
+
+Options: a page of its own with a step per screen; a dialog with all four fields at once; a dialog whose next field appears when the one
+before is chosen. Chosen: **the dialog whose steps open one after another**. Each step is a search field that lists the provider's matches as
+the person search does (R-UI-150), so the user types a part of a name and takes a row; a later step may stay empty (every repository, every
+branch, every environment), and the sentence under the steps says in words what the pick pins. **Applied in the spec:** R-UI-281.
+
+### Q-UI-1697 · A pick replaces the condition, and its labels stand beside the IDs
+
+Status: **Decided by the development agent** (package P5, 2026-12-04).
+
+Options: add the pick's leaves to the condition there is; replace it. Chosen: **replace**: a pick is the whole answer to "which pipeline",
+and leaves added to an older condition would pin two repositories at once, which no job matches. The condition stays editable in the
+builder after it. **Reads as** and the mapping list show each picked ID with its label ([ci-federation.md](ci-federation.md) Q-CI-84).
+**Applied in the spec:** R-UI-281.
+
+### Q-UI-1698 · The connect bounce keeps the draft and opens the picker again
+
+Status: **Decided by the development agent** (package P5, 2026-12-04).
+
+Without access in this sign-in, **Pick from GitHub…** leaves for the provider: the editor keeps its entries as for a re-authentication
+(R-UI-042, session storage of the route) and the return path carries `pick=1`, so the editor comes back with its entries and opens the
+picker; any other outcome is said once above the builder. A connection without an app asks for the pasted token in place. **Applied in
+the spec:** R-UI-281.
+
+### Q-UI-1699 · The picker connection of an issuer is a setting under More settings
+
+Status: **Decided by the development agent** (package P5, 2026-12-04).
+
+Options: a main setting of the issuer; a setting under **More settings**. Chosen: **More settings**: the default, the connection on the host
+that runs the CI system, is a value in the field and right for a standard installation; an administrator changes it only where two
+connections serve one host (the owner's rule of 2026-11-12, details on demand). **Applied in the spec:** R-UI-281, [ci-federation.md](ci-federation.md)
+R-CI-001.
 
 ## What this does not cover
 

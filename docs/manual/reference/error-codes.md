@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>98 codes</summary>
+<summary>99 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -18,6 +18,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_interface_mismatch` | **Bastion interface mismatch.** The request names another version of the Bastion interface than this installation speaks, or none; the member interfaceVersion is this installation's. Upgrade the Bastion or the installation so that they speak the same version. |
 | `bastion_not_allowed` | **Bastion not allowed.** The Bastion named in the repository's member bastions does not allow the repository's project; an administrator allows the project for that Bastion first. |
 | `batch_too_large` | **Batch too large.** A batch operation names more repositories than repositories.batch\_limit. |
+| `browse_provider_invalid` | **Pipeline picker of another CI system.** browse\_provider names a connection of ci.providers of the issuer's own CI system: a GitLab issuer a gitlab connection, a GitHub issuer a github one, a Bitbucket issuer a bitbucket one, a Forgejo recipe a forgejo one; a CI system without a picker names none. |
 | `browser_mismatch` | **Browser mismatch.** The login callback arrived in a browser other than the one that started the login. Start the login again in one browser. |
 | `catalogue_not_offered` | **Not offered by the upstream.** The upstream of this remote repository does not answer this call of the catalogue, for example a search where it has none. Look the package up by its exact name. |
 | `catch_all_condition` | **Catch-all condition.** A condition needs at least one leaf; a mapping that matches every token is refused. |
@@ -134,11 +135,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>27 codes</summary>
+<summary>28 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `break_glass_restricted` | **Not allowed for the local administrator.** The local administrator can neither own nor create tokens nor approve command-line logins. |
+| `ci_provider_sso_required` | **Single sign-on required.** GitHub shows the organization's data only after the app is authorized for its SAML single sign-on: authorize it at GitHub (authorizeUrl), then search again. |
 | `ci_token_restricted` | **CI token restricted.** A CI token cannot create or rotate tokens. |
 | `csrf_failed` | **CSRF check failed.** A cookie-authenticated request that changes state needs the X-CSRF-Token header of the session and a same-origin Origin or Sec-Fetch-Site. |
 | `deb_members_unreadable` | **Debian members unreadable.** The index of a virtual Debian repository is one for every caller, so reading it needs read without package restriction on every member. |
@@ -207,7 +209,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>86 codes</summary>
+<summary>87 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -228,6 +230,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
 | `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
+| `connect_required` | **Connect the account.** This sign-in holds no access to the account at the provider, or the provider no longer accepts it: connect the account again (startUrl), or paste a token where the connection has no app. |
 | `connection_unavailable` | **Connection unavailable.** The connection to the object store is failing on the replica that answered (its circuit is open, or the probe could not be written), so no test link was made. Try again when the connection works; the System page shows its state. |
 | `database_repository_invalid` | **Database repository invalid.** vulnerabilities.images.database.repository names a repository that does not exist, is not of the format oci, or is virtual; every run of vuln-sync-trivy-db fails until it names a local or remote OCI repository, and the database in use stays in force. |
 | `database_repository_off` | **Database repository switched off.** The repository the image scanning's database comes from is disabled; every run of vuln-sync-trivy-db fails until it is enabled, and the database in use stays in force. |
@@ -362,7 +365,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>25 codes</summary>
+<summary>26 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -384,6 +387,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_name` | **Invalid name.** The name is not a package name of the repository's format. Write it as the format's clients name it; a pattern belongs in a section rule. |
 | `invalid_query` | **Invalid search text.** The search text is shorter than two characters or longer than 512 characters. |
 | `invalid_version` | **Invalid version.** The version is not one the repository's format can read. Write it as the format's clients name it; a range is not a version. |
+| `pick_not_supported` | **Cannot be picked.** The tokens of the issuer's CI system carry no claim for what was picked, so it cannot become a pin. |
 | `principal_not_allowed` | **Principal not allowed.** A Bastion registration holds no grant, role, ownership or group membership: it owns Bastion tokens only. Nor can anonymous or authenticated be named in a policy, a role binding, a membership or an owner record: a visibility level opens content to everyone or to every internal user. |
 | `reserved_name` | **Reserved name.** The name is reserved because a route of the collection uses it as a literal path segment. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
@@ -408,7 +412,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 429 Too Many Requests
 
 <details>
-<summary>7 codes</summary>
+<summary>8 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -416,6 +420,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `auth_timeout` | **Authentication timeout.** Too many failed authentications came from this address; unverified credentials are refused until the Retry-After has passed. |
 | `break_glass_locked` | **Local administrator locked.** Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it. |
 | `catalogue_budget_exhausted` | **Catalogue budget used up.** The upstream catalogue's requests of this repository or of this person within the last minute reached their bound, or the upstream rate limits Quader. Try again after the Retry-After period; an answer from the catalogue's cache costs nothing. |
+| `ci_provider_rate_limited` | **Provider rate limit.** The provider limits the requests of this account; try again after the time it names (retryAt, Retry-After). |
 | `download_queue_full` | **Download queue full.** The repository's download queue holds as many waiting downloads as it may (proxy.downloads.max\_waiting\_per\_repository). Wait until rows finish, or cancel some. |
 | `rate_limited` | **Too many requests.** Retry after the period in the Retry-After header. |
 | `too_many_requests` | **Too many open requests.** You hold the most open requests you may in this repository (proxy.delivery.open\_requests\_per\_person). Withdraw one, or wait for a decision. |

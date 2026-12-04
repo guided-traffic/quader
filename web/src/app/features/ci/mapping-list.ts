@@ -191,7 +191,7 @@ export class MappingList {
   }
 
   protected tier = tierLabel;
-  protected condition = (m: CiMapping): string => summarizeCondition(m.match);
+  protected condition = (m: CiMapping): string => summarizeCondition(m.match, true, m.labels ?? {});
   protected grants = (m: CiMapping): string[] => summarizeGrants(m.grants);
   protected lifetime = (m: CiMapping): string => (m.maxTtlSeconds ? formatDuration(m.maxTtlSeconds, this.locale) : '–');
 

@@ -197,7 +197,14 @@ export interface SelectOption {
   host: { '[class.full]': "width() === 'full'" },
   template: `
     <div class="field">
-      <label class="field-label" [for]="id">{{ label() }}</label>
+      @if (help()) {
+        <!-- As a text field's (R-UI-267): the help sign after the label's last word, outside the label. -->
+        <span class="field-label-line"
+          ><label class="field-label help-anchor" [for]="id">{{ label() }}</label><quader-help [text]="help()" [about]="label()"
+        /></span>
+      } @else {
+        <label class="field-label" [for]="id">{{ label() }}</label>
+      }
       <span class="field-busy-wrap">
       <select
         class="select-input"
@@ -229,7 +236,7 @@ export interface SelectOption {
       <p class="field-error" [id]="id + '-error'">{{ text }}</p>
     }
   `,
-  imports: [Spinner],
+  imports: [Help, Spinner],
   styles: `
     :host {
       display: inline-block;
@@ -265,6 +272,8 @@ export class SelectField {
   readonly width = input<Extract<FieldWidth, 'name' | 'full'>>('name');
   /** What the select says while its options load, such as "Loading projects…"; null once they are there. */
   readonly loading = input<string | null>(null);
+  /** What the setting does, behind the help sign after the label (R-UI-267); empty for none. */
+  readonly help = input('');
 
   protected readonly id = `quader-select-${nextFieldId++}`;
   protected readonly rule = revealRule();

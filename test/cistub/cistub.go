@@ -14,7 +14,7 @@
 // kind has it, the PKCE challenge; the token endpoint checks the client's authentication, the code (single use), the redirect URI
 // and the PKCE verifier, and returns an expiring access token and a refresh token, so a test can show that Quader keeps no refresh
 // token. The call log records each call's kind, path and the token it carried. A test serves it with httptest; it never enters an
-// image or a chart (dev aids stay out of the product). The listing endpoints of the picker (R-CI-038) are not here yet.
+// image or a chart (dev aids stay out of the product). The listing endpoints of the picker (R-CI-038) are in browse.go.
 package cistub
 
 import (
@@ -74,6 +74,9 @@ type Stub struct {
 	revoked   []string
 	calls     []Call
 	failNext  map[string]int // per kind: the status of the next call
+	// failHeader are the headers of the next failure of a kind (FailNextWith).
+	failHeader map[string]map[string]string
+	corpus     []Tenant
 }
 
 // New returns a double whose apps all have the client ID and secret given.
@@ -81,6 +84,7 @@ func New(clientID, clientSecret string) *Stub {
 	return &Stub{
 		clientID: clientID, clientSecret: clientSecret, users: map[string]User{}, callbacks: map[string]string{},
 		codes: map[string]grant{}, tokens: map[string]issued{}, failNext: map[string]int{},
+		failHeader: map[string]map[string]string{}, corpus: DefaultCorpus(),
 	}
 }
 
@@ -163,6 +167,7 @@ func (s *Stub) Handler() http.Handler {
 	mux.HandleFunc("GET /bitbucket/2.0/user", s.user(Bitbucket, "Bearer "))
 	// Forgejo: the user endpoint of a pasted token.
 	mux.HandleFunc("GET /forgejo/api/v1/user", s.user(Forgejo, "token "))
+	s.browseRoutes(mux)
 	return mux
 }
 
@@ -177,6 +182,10 @@ func (s *Stub) failed(kind string, w http.ResponseWriter, r *http.Request) bool 
 		return false
 	}
 	delete(s.failNext, kind)
+	for k, v := range s.failHeader[kind] {
+		w.Header().Set(k, v)
+	}
+	delete(s.failHeader, kind)
 	s.record(kind, r, "", st)
 	http.Error(w, `{"message":"failure asked for by the test"}`, st)
 	return true

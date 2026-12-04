@@ -15,7 +15,7 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
        COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
-       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects, COALESCE(i.browse_provider, '')::text AS browse_provider,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -50,6 +50,7 @@ type CiIssuerByIDRow struct {
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
 	AvailableToProjects      bool
+	BrowseProvider           string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -96,6 +97,7 @@ func (q *Queries) CiIssuerByID(ctx context.Context, id string) ([]CiIssuerByIDRo
 			&i.EnvironmentClaim,
 			&i.ToleratedAudiences,
 			&i.AvailableToProjects,
+			&i.BrowseProvider,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -120,7 +122,7 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
        COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
-       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects, COALESCE(i.browse_provider, '')::text AS browse_provider,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -155,6 +157,7 @@ type CiIssuerByIDShareRow struct {
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
 	AvailableToProjects      bool
+	BrowseProvider           string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -203,6 +206,7 @@ func (q *Queries) CiIssuerByIDShare(ctx context.Context, id string) ([]CiIssuerB
 			&i.EnvironmentClaim,
 			&i.ToleratedAudiences,
 			&i.AvailableToProjects,
+			&i.BrowseProvider,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -227,7 +231,7 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
        COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
-       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects, COALESCE(i.browse_provider, '')::text AS browse_provider,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -262,6 +266,7 @@ type CiIssuerByIssuerRow struct {
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
 	AvailableToProjects      bool
+	BrowseProvider           string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -310,6 +315,7 @@ func (q *Queries) CiIssuerByIssuer(ctx context.Context, issuer string) ([]CiIssu
 			&i.EnvironmentClaim,
 			&i.ToleratedAudiences,
 			&i.AvailableToProjects,
+			&i.BrowseProvider,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -334,7 +340,7 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
        COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
-       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects, COALESCE(i.browse_provider, '')::text AS browse_provider,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -369,6 +375,7 @@ type CiIssuerByNameRow struct {
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
 	AvailableToProjects      bool
+	BrowseProvider           string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -415,6 +422,7 @@ func (q *Queries) CiIssuerByName(ctx context.Context, name string) ([]CiIssuerBy
 			&i.EnvironmentClaim,
 			&i.ToleratedAudiences,
 			&i.AvailableToProjects,
+			&i.BrowseProvider,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -512,7 +520,7 @@ const ciIssuerInsert = `-- name: CiIssuerInsert :many
 INSERT INTO ci_issuers (id, name, kind, issuer, discovery_url, jwks_uri, allowed_audiences, exclusive_audience, allowed_algorithms,
                         allowed_typ, allow_missing_typ, clock_skew, required_claims, public_issuer, pin_claims,
                         single_use_subject_tokens, max_ttl, ca_bundle_ref, use_outbound_proxy, recipe, protection_claim,
-                        repository_claim, ref_claim, environment_claim, tolerated_audiences, available_to_projects, enabled, description, source)
+                        repository_claim, ref_claim, environment_claim, tolerated_audiences, available_to_projects, browse_provider, enabled, description, source)
 VALUES ($1::text::uuid, $2::text, $3::text, $4::text,
         NULLIF($5::text, ''), NULLIF($6::text, ''), $7::text[], $8::boolean,
         $9::text[], $10::text[], $11::boolean,
@@ -521,8 +529,8 @@ VALUES ($1::text::uuid, $2::text, $3::text, $4::text,
         CASE WHEN $17::bigint > 0 THEN make_interval(secs => $17::bigint::float8) END,
         NULLIF($18::text, ''), $19::boolean, NULLIF($20::text, ''),
         $21::text[], $22::text[], $23::text[],
-        $24::text[], $25::text[], $26::boolean,
-        $27::boolean, $28::text, $29::text)
+        $24::text[], $25::text[], $26::boolean, NULLIF($27::text, ''),
+        $28::boolean, $29::text, $30::text)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version
 `
@@ -554,6 +562,7 @@ type CiIssuerInsertParams struct {
 	EnvironmentClaim       []string
 	ToleratedAudiences     []string
 	AvailableToProjects    bool
+	BrowseProvider         string
 	Enabled                bool
 	Description            string
 	Source                 string
@@ -593,6 +602,7 @@ func (q *Queries) CiIssuerInsert(ctx context.Context, arg CiIssuerInsertParams) 
 		arg.EnvironmentClaim,
 		arg.ToleratedAudiences,
 		arg.AvailableToProjects,
+		arg.BrowseProvider,
 		arg.Enabled,
 		arg.Description,
 		arg.Source,
@@ -621,7 +631,7 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
        COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
-       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences, i.available_to_projects, COALESCE(i.browse_provider, '')::text AS browse_provider,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us,
@@ -662,6 +672,7 @@ type CiIssuerListRow struct {
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
 	AvailableToProjects      bool
+	BrowseProvider           string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -722,6 +733,7 @@ func (q *Queries) CiIssuerList(ctx context.Context) ([]CiIssuerListRow, error) {
 			&i.EnvironmentClaim,
 			&i.ToleratedAudiences,
 			&i.AvailableToProjects,
+			&i.BrowseProvider,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -828,10 +840,11 @@ UPDATE ci_issuers
        recipe = NULLIF($18::text, ''), protection_claim = $19::text[],
        repository_claim = $20::text[], ref_claim = $21::text[],
        environment_claim = $22::text[], tolerated_audiences = $23::text[],
-       available_to_projects = $24::boolean, enabled = $25::boolean,
-       description = $26::text, removed_from_configuration = $27::boolean,
+       available_to_projects = $24::boolean,
+       browse_provider = NULLIF($25::text, ''), enabled = $26::boolean,
+       description = $27::text, removed_from_configuration = $28::boolean,
        version = version + 1, updated_at = now()
- WHERE id = $28::text::uuid
+ WHERE id = $29::text::uuid
 RETURNING version, (extract(epoch FROM updated_at) * 1000000)::bigint AS updated_us
 `
 
@@ -860,6 +873,7 @@ type CiIssuerUpdateParams struct {
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
 	AvailableToProjects      bool
+	BrowseProvider           string
 	Enabled                  bool
 	Description              string
 	RemovedFromConfiguration bool
@@ -899,6 +913,7 @@ func (q *Queries) CiIssuerUpdate(ctx context.Context, arg CiIssuerUpdateParams) 
 		arg.EnvironmentClaim,
 		arg.ToleratedAudiences,
 		arg.AvailableToProjects,
+		arg.BrowseProvider,
 		arg.Enabled,
 		arg.Description,
 		arg.RemovedFromConfiguration,

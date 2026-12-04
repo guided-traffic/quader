@@ -158,3 +158,15 @@ quader-select-field {
   max-inline-size: 44rem;
   inline-size: 100%;
 }
+
+/* The picker's button and its sentence above the builder (R-UI-281): one line where it fits, the sentence under it where not. */
+.pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--quader-space-2) var(--quader-space-3);
+  margin-block: var(--quader-space-2) var(--quader-space-3);
+}
+.pick-row .btn .material-icons {
+  font-size: 1.125rem;
+}

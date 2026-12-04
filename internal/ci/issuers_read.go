@@ -114,6 +114,7 @@ func choicesOf(list []Issuer) []IssuerChoice {
 		out = append(out, IssuerChoice{
 			Name: is.Name, Kind: is.Kind, Issuer: is.Issuer, PublicIssuer: is.PublicIssuer, Recipe: is.Recipe, PinClaims: is.PinClaims,
 			ProtectionClaim: is.ProtectionClaim, RepositoryClaim: is.RepositoryClaim, RefClaim: is.RefClaim, EnvironmentClaim: is.EnvironmentClaim,
+			BrowseProvider: is.BrowseProvider,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

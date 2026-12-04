@@ -1,0 +1,20 @@
+[
+ {
+  "name": "forgejo",
+  "commit": {
+   "id": "b4a8aefb1c",
+   "message": "Update"
+  },
+  "protected": true,
+  "required_approvals": 1,
+  "user_can_push": false,
+  "effective_branch_protection_name": "forgejo"
+ },
+ {
+  "name": "v12.0/forgejo",
+  "commit": {
+   "id": "ad1d"
+  },
+  "protected": false
+ }
+]

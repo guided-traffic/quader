@@ -43,6 +43,13 @@ secrets:
 The client secret is mounted into the `api` pods only. Every field: [`ci.providers`](../reference/configuration.md#ci). Removing an
 entry disconnects its accounts.
 
+## Which CI issuer searches where
+
+An issuer's **More settings › Pipeline picker** (`browse_provider`) names the connection its mappings are picked with. It is always a
+connection of the issuer's own CI system: a GitLab issuer searches at GitLab, never at GitHub (`browse_provider_invalid`). It
+defaults to the connection on the host that runs the CI system. Jenkins, CircleCI, Buildkite, Azure DevOps and Kubernetes have no
+picker. How a user picks: [CI pipelines](../use/ci-pipelines.md#what-a-mapping-pins).
+
 ## What Quader keeps
 
 Quader holds a user's access at the provider only while the user is signed in, and never a refresh token. **Disconnect** revokes the

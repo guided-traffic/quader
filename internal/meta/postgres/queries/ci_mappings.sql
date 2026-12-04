@@ -9,7 +9,7 @@
 -- The mappings of an issuer in evaluation order: the system tier first, then the projects' tiers by key, each by ascending priority (R-CI-009).
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -21,7 +21,7 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
 -- issuer's versions are read in one transaction by the caller.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -32,7 +32,7 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
 -- A name is unique within the issuer's tier (R-CI-009): the same name may be a system mapping and one of each project.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -71,12 +71,12 @@ UPDATE ci_mappings SET grant_version = grant_version + 1 WHERE id = sqlc.arg(id)
 -- No row back means the name or the priority of the tier is taken; the caller tells them apart
 -- (409 already_exists or priority_taken).
 INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, name, priority, enabled, match, grants, max_ttl,
-                         options, description, created_by)
+                         options, labels, description, created_by)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.arg(principal_id)::text::uuid, sqlc.arg(tier)::text, NULLIF(sqlc.arg(project_id)::text, '')::uuid, sqlc.arg(name)::text,
         sqlc.arg(priority)::int, sqlc.arg(enabled)::boolean, sqlc.arg(match)::text::jsonb,
         sqlc.arg(grants)::text::jsonb,
         CASE WHEN sqlc.arg(max_ttl_secs)::bigint > 0 THEN make_interval(secs => sqlc.arg(max_ttl_secs)::bigint::float8) END,
-        sqlc.arg(options)::text::jsonb, sqlc.arg(description)::text, sqlc.arg(created_by)::text)
+        sqlc.arg(options)::text::jsonb, sqlc.arg(labels)::text::jsonb, sqlc.arg(description)::text, sqlc.arg(created_by)::text)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version;
 
@@ -110,7 +110,7 @@ DELETE FROM principal WHERE id = sqlc.arg(id)::text::uuid AND kind = 'ci_mapping
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier,
        COALESCE(m.project_id::text, '')::text AS project_id, COALESCE(m.delegation_id::text, '')::text AS delegation_id,
        m.name, m.priority, m.enabled, m.match, m.grants,
-       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -132,7 +132,7 @@ SELECT version, mappings_version FROM ci_issuers WHERE id = sqlc.arg(issuer_id):
 -- concurrent write of one of them waits for the exchange.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -147,7 +147,7 @@ UPDATE ci_mappings
    SET priority = sqlc.arg(priority)::int, enabled = sqlc.arg(enabled)::boolean,
        match = sqlc.arg(match)::text::jsonb, grants = sqlc.arg(grants)::text::jsonb,
        max_ttl = CASE WHEN sqlc.arg(max_ttl_secs)::bigint > 0 THEN make_interval(secs => sqlc.arg(max_ttl_secs)::bigint::float8) END,
-       options = sqlc.arg(options)::text::jsonb, description = sqlc.arg(description)::text,
+       options = sqlc.arg(options)::text::jsonb, labels = sqlc.arg(labels)::text::jsonb, description = sqlc.arg(description)::text,
        version = version + 1, updated_at = now()
  WHERE id = sqlc.arg(id)::text::uuid
 RETURNING version;
@@ -239,7 +239,7 @@ WITH named AS (
 )
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
@@ -267,7 +267,7 @@ SELECT i.id::text AS id, i.allowed_audiences, i.kind, i.enabled FROM ci_issuers 
 -- name: CiMappingByID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
-       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id

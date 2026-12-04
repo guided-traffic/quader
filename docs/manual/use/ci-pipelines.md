@@ -72,6 +72,12 @@ The condition builder suggests each CI system's claims. These are the ones a pin
 | Azure DevOps via Entra | — (the service principal `oid`) | `tid` | — | — |
 | Kubernetes | — (path `kubernetes.io` › `serviceaccount` › `uid`) | path `kubernetes.io` › `namespace` | — | — |
 
+**Pick from GitHub…** (or GitLab, Bitbucket, Forgejo) in the condition fills these pins for you: it searches with your own account
+at the issuer's CI system, connected in **User settings › Connected accounts**. Choose the organization or group, then the
+repository, the branch and the environment; a later step left empty means every one. The pick replaces the condition and keeps the
+names beside the IDs. A mapping that publishes on a system without a protection claim must name its branch. Jenkins, CircleCI,
+Buildkite, Azure DevOps and Kubernetes have no picker.
+
 ![A Bitbucket issuer's mapping that publishes: its condition pins repositoryUuid and branchName, and the note says the branch is not confirmed as protected](../shots/ci-mapping-unconfirmed.light.png)
 
 Where the column **Protected** is empty, a writing mapping pins with `equals` in its top-level `all`, and the mapping list shows a note:

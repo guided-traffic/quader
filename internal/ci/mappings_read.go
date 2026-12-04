@@ -166,7 +166,7 @@ func listRows[R ~struct {
 	Enabled                                                                bool
 	Match, Grants                                                          json.RawMessage
 	MaxTtlSecs                                                             int64
-	Options                                                                json.RawMessage
+	Options, Labels                                                        json.RawMessage
 	Description                                                            string
 	Version, GrantVersion                                                  int64
 	CreatedBy                                                              string

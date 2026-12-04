@@ -1,0 +1,22 @@
+[
+ {
+  "id": 9,
+  "description": "foo",
+  "default_branch": "main",
+  "tag_list": [],
+  "archived": false,
+  "visibility": "internal",
+  "http_url_to_repo": "http://gitlab.example.com/h5bp/html5-boilerplate.git",
+  "name": "Html5 Boilerplate",
+  "path": "html5-boilerplate",
+  "path_with_namespace": "h5bp/html5-boilerplate"
+ },
+ {
+  "id": 10,
+  "default_branch": "master",
+  "visibility": "public",
+  "name": "Public Site",
+  "path": "site",
+  "path_with_namespace": "h5bp/site"
+ }
+]

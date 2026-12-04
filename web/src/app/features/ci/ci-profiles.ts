@@ -20,6 +20,9 @@ export interface IssuerProfileInput {
   readonly repositoryClaim?: ClaimPath | null;
   readonly refClaim?: ClaimPath | null;
   readonly environmentClaim?: ClaimPath | null;
+  /** The issuer URL and the provider connection its picker browses with (R-CI-038). */
+  readonly issuer?: string;
+  readonly browseProvider?: string | null;
 }
 
 /** The case of R-CI-032 an issuer's writes are in; null where the CI system confirms protection. */
@@ -37,6 +40,8 @@ export interface ProfileFacts {
   readonly unconfirmed: Unconfirmed;
   /** The claims a write pins with equals where protection is not confirmed (R-CI-032): repository, ref, environment; or the identity. */
   readonly writePins: readonly ClaimPath[];
+  /** The claim of the deployment environment, null where the CI system's tokens carry none (the picker's last step, R-UI-281). */
+  readonly environment: ClaimPath | null;
   /** The claims whose value is a boolean (the protection claim; GitLab writes it as a string, the comparison normalizes). */
   readonly booleanClaims: ReadonlySet<string>;
 }
@@ -90,6 +95,7 @@ export function factsOf(profiles: readonly CiProfile[], issuer: IssuerProfileInp
     protection: present(protection) ? protection : null,
     unconfirmed,
     writePins,
+    environment: present(environment) ? environment : null,
     booleanClaims: new Set<string>(present(protection) && protection.length === 1 && protection[0] ? [protection[0], 'environment_protected'] : []),
   };
 }

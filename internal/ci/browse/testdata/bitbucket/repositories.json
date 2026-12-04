@@ -1,0 +1,31 @@
+{
+ "pagelen": 10,
+ "page": 1,
+ "size": 2,
+ "next": "https://api.bitbucket.org/2.0/repositories/bbworkspace1?pagelen=10&page=2",
+ "values": [
+  {
+   "type": "repository",
+   "uuid": "{3b3a2ea5-9d72-4e8c-b56f-7f1f4cbd3c4a}",
+   "full_name": "bbworkspace1/app",
+   "name": "app",
+   "slug": "app",
+   "is_private": true,
+   "scm": "git",
+   "mainbranch": {
+    "type": "branch",
+    "name": "main"
+   }
+  },
+  {
+   "type": "repository",
+   "uuid": "{9e0c8b60-4f34-4f0d-9a87-1a2b3c4d5e6f}",
+   "full_name": "bbworkspace1/empty",
+   "name": "empty",
+   "slug": "empty",
+   "is_private": false,
+   "scm": "git",
+   "mainbranch": null
+  }
+ ]
+}

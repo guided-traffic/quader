@@ -3,6 +3,8 @@ import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { CI_NAME_PATTERN, CiApi, CiIssuer, CiIssuerCreate, CiIssuerInput, CiIssuerKind, CiKeyStatus, CiProfile } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
+import { CiAccountsApi, CiProvider } from '../../api/ci-accounts-api';
+import { providerHost } from '../../shared/ci-account-words';
 import { Versioned } from '../../api/repositories-api';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -62,6 +64,7 @@ function issuerConflictFields(): Record<string, string> {
     '/jwksUri': $localize`:@@ci.form.jwks:Key set URL`,
     '/caBundleRef': $localize`:@@ci.form.ca:CA bundle`,
     '/useOutboundProxy': $localize`:@@ci.form.proxy:Outbound proxy`,
+    '/browseProvider': $localize`:@@ci.form.browse:Pipeline picker`,
     '/singleUseSubjectTokens': $localize`:@@ci.form.single-use:Reject a second exchange of the same ID token`,
     '/toleratedAudiences': $localize`:@@ci.form.tolerated:Audiences beside this server's`,
     '/protectionClaim': $localize`:@@ci.form.protection-claim:Claim of a protected branch`,
@@ -113,6 +116,7 @@ function issuerConflictFields(): Record<string, string> {
           <quader-text-field width="full" i18n-label="@@ci.form.jwks" label="Key set URL" name="ro-jwks" [value]="i.jwksUri ?? '–'" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.ca" label="CA bundle" name="ro-ca" [value]="i.caBundleRef ?? '–'" [readonly]="true" />
           <quader-text-field width="full" i18n-label="@@ci.form.proxy" label="Outbound proxy" name="ro-proxy" [value]="i.useOutboundProxy ? yes : no" [readonly]="true" />
+          <quader-text-field width="name" i18n-label="@@ci.form.browse" label="Pipeline picker" name="ro-browse" [value]="i.browseProvider ?? '–'" [readonly]="true" [help]="browseHelp" />
           @if (i.toleratedAudiences.length > 0) {
             <quader-text-field width="full" i18n-label="@@ci.form.tolerated" label="Audiences beside this server's" name="ro-tolerated" [value]="i.toleratedAudiences.join(', ')" [readonly]="true" />
           }
@@ -280,6 +284,18 @@ function issuerConflictFields(): Record<string, string> {
           <quader-checkbox [checked]="singleUse()" (checkedChange)="singleUse.set($event)" i18n="@@ci.form.single-use">Reject a second exchange of the same ID token</quader-checkbox>
           <quader-checkbox [checked]="useOutboundProxy()" (checkedChange)="useOutboundProxy.set($event)" i18n="@@ci.form.proxy-check">Fetch discovery and keys through the outbound proxy</quader-checkbox>
           <quader-text-field width="name" i18n-label="@@ci.form.ca" label="CA bundle" name="caBundleRef" [(value)]="caBundleRef" [error]="fieldError('/caBundleRef')" i18n-hint="@@ci.form.ca-hint" hint="A reference such as file:/path or env:NAME, for an instance behind a private CA" />
+          @if (browseKind()) {
+            <quader-select-field
+              i18n-label="@@ci.form.browse"
+              label="Pipeline picker"
+              name="browseProvider"
+              [options]="browseOptions()"
+              [value]="browseProvider()"
+              (valueChange)="chooseBrowse($event)"
+              [error]="fieldError('/browseProvider')"
+              [help]="browseHelp"
+            />
+          }
         </quader-disclosure>
 
         @if (isNew()) {
@@ -381,6 +397,7 @@ export class IssuerForm {
   readonly saved = output<Versioned<CiIssuer>>();
 
   private readonly api = inject(CiApi);
+  private readonly accounts = inject(CiAccountsApi);
   private readonly conflicts = inject(ConflictResolver);
   private readonly drafts = inject(DraftStore);
   private readonly notifier = inject(Notifier);
@@ -419,6 +436,34 @@ export class IssuerForm {
   protected readonly singleUse = signal(false);
   protected readonly useOutboundProxy = signal(false);
   protected readonly caBundleRef = signal('');
+  /** The provider connection of the mapping editor's picker (R-CI-038): "" for none. */
+  protected readonly browseProvider = signal('');
+  /** A choice of the administrator stands; until then the field follows the default of the host. */
+  private browseTouched = false;
+  private readonly connections = signal<readonly CiProvider[]>([]);
+  protected readonly browseHelp = $localize`:@@ci.form.browse-help:The provider connection the mapping editor searches with for repositories and branches, so that nobody types their IDs. The default is the connection on the host that runs this CI system.`;
+  /** The kind of connection the issuer's CI system is browsed with (Q-CI-81); none for a CI system without a picker. */
+  protected readonly browseKind = computed(() => {
+    switch (this.kind()) {
+      case 'github':
+      case 'gitlab':
+      case 'bitbucket':
+        return this.kind();
+      case 'generic':
+        return this.recipe() === 'forgejo' ? 'forgejo' : null;
+    }
+    return null;
+  });
+  protected readonly browseOptions = computed<readonly SelectOption[]>(() => [
+    ...this.connections()
+      .filter((c) => c.kind === this.browseKind())
+      // The address only where it says what the kind does not: a self-hosted instance (the owner on CI P4's preview, 2026-12-04).
+      .map((c) => {
+        const host = providerHost(c.webUrl);
+        return { value: c.name, label: ['github.com', 'gitlab.com', 'bitbucket.org'].includes(host) ? c.name : `${c.name} · ${host}` };
+      }),
+    { value: '', label: $localize`:@@ci.form.browse-none:None: the condition is typed by hand` },
+  ]);
   protected readonly validate = signal(true);
   protected readonly kind = signal<CiIssuerKind>('gitlab');
   protected readonly recipe = signal('');
@@ -474,7 +519,58 @@ export class IssuerForm {
     return Object.keys(changedMembers(this.body(), stored)).length > 0;
   }
 
+  /** The administrator's choice of the picker's connection; it stands from now on. */
+  protected chooseBrowse(name: string): void {
+    this.browseTouched = true;
+    this.browseProvider.set(name);
+  }
+
+  /**
+   * The default of the picker's connection, as the server takes it (R-CI-038): the connection of the issuer's kind whose web address is
+   * on the host that runs the CI system: github.com for GitHub's own and an enterprise's issuer, the subdomain of GHE.com, the host
+   * of a self-managed GitLab, GitHub Enterprise Server and Forgejo, bitbucket.org for every workspace.
+   */
+  private defaultBrowse(): string {
+    const kind = this.browseKind();
+    if (!kind) return '';
+    let host = '';
+    const value = this.hostValue().trim();
+    switch (this.host()) {
+      case 'github.com':
+      case 'enterprise-cloud':
+        host = 'github.com';
+        break;
+      case 'ghe.com':
+        host = value ? `${value}.ghe.com` : '';
+        break;
+      case 'bitbucket.org':
+      case 'gitlab.com':
+      case 'codeberg.org':
+        host = this.host();
+        break;
+      default:
+        host = value;
+    }
+    const match = this.connections()
+      .filter((c) => c.kind === kind && providerHost(c.webUrl).toLowerCase() === host.toLowerCase())
+      .map((c) => c.name)
+      .sort();
+    return match[0] ?? '';
+  }
+
   constructor() {
+    // The connections the picker can browse with (ci:read); without them the field offers none.
+    void this.accounts.providers().then(
+      (list) => this.connections.set(list),
+      () => this.connections.set([]),
+    );
+    // A new issuer's picker follows the host until the administrator chooses (R-UI-035: a default is a value in the field).
+    effect(() => {
+      const next = this.defaultBrowse();
+      untracked(() => {
+        if (!this.browseTouched && this.isNew()) this.browseProvider.set(next);
+      });
+    });
     // The entries of an open, changed form: kept across a re-authentication and offered as "Copy draft as JSON" (R-UI-042).
     this.drafts.track(() => (this.dirty() ? { ...this.body(), validate: this.validate() } : null), inject(DestroyRef));
     effect(() => {
@@ -605,6 +701,10 @@ export class IssuerForm {
     this.singleUse.set(d.singleUseSubjectTokens ?? false);
     this.useOutboundProxy.set(d.useOutboundProxy ?? false);
     this.caBundleRef.set(d.caBundleRef ?? '');
+    if (d.browseProvider !== undefined) {
+      this.browseProvider.set(d.browseProvider ?? '');
+      this.browseTouched = true;
+    }
     this.validate.set(d.validate ?? true);
     this.kind.set(d.kind);
     this.recipe.set(d.recipe ?? '');
@@ -635,6 +735,8 @@ export class IssuerForm {
     this.singleUse.set(i.singleUseSubjectTokens);
     this.useOutboundProxy.set(i.useOutboundProxy);
     this.caBundleRef.set(i.caBundleRef ?? '');
+    this.browseProvider.set(i.browseProvider ?? '');
+    this.browseTouched = true;
     this.kind.set(i.kind);
     this.recipe.set(i.recipe ?? '');
     this.tolerated.set(i.toleratedAudiences.join('\n'));
@@ -691,6 +793,7 @@ export class IssuerForm {
       caBundleRef: this.caBundleRef().trim() || null,
       useOutboundProxy: this.useOutboundProxy(),
       availableToProjects: this.availableToProjects(),
+      browseProvider: this.browseKind() ? this.browseProvider() : '',
     };
   }
 

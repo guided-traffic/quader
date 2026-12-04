@@ -1995,6 +1995,8 @@ export const bitbucketIssuer = 'bitbucket-acme';
 export const privateIssuer = 'gitlab-onprem';
 /** The policy the every-job mapping of the private issuer lists beside its repositories. */
 export const everyJobPolicy = 'shared-build-assets-for-every-pipeline';
+/** The third CI issuer of the renders: GitHub Actions on github.com, whose mappings the pipeline picker fills at GitHub (R-CI-038). */
+export const githubIssuer = 'github-acme';
 export const bitbucketMapping = 'portal-cli-main-branch-publishes';
 /**
  * The policies and the CI mappings whose own pages the renders show (R-AUTHZ-004, R-CI-009): a policy of the main project and one of
@@ -2071,6 +2073,13 @@ SELECT gen_random_uuid(), ${lit(privateIssuer)}, 'gitlab', 'https://gitlab.onpre
        '{project_id,namespace_id}', false, false, false,
        'The company''s own GitLab, where only the platform team creates groups: disabled, its key set is never fetched.'
  WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(privateIssuer)});
+INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, public_issuer,
+                        description)
+SELECT gen_random_uuid(), ${lit(githubIssuer)}, 'github', 'https://token.actions.githubusercontent.com', '{quader}',
+       '{iss,sub,aud,exp,iat,jti,repository,repository_id,repository_owner,repository_owner_id,ref,ref_type,event_name,run_id}',
+       '{repository_id,repository_owner_id,enterprise_id}', true, false, true,
+       'The GitHub Actions workflows of Acme: disabled, its key set is never fetched.'
+ WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(githubIssuer)});
 `;
 }
 

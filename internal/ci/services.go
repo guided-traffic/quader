@@ -192,6 +192,10 @@ type Mappings interface {
 	// claims, then the scope narrowing and the TTL. It issues nothing, records no jti and writes no
 	// audit event.
 	Evaluate(ctx context.Context, issuer string, req EvaluateRequest) (EvaluateResult, error)
+	// FromPick turns what the picker picked at the provider into a condition of the issuer's mapping with its labels
+	// (R-CI-038); FromPickIn the same for a mapping of the project's tier, on an issuer available to projects. They store nothing.
+	FromPick(ctx context.Context, issuer string, p Pick) (PickCondition, error)
+	FromPickIn(ctx context.Context, project, issuer string, p Pick) (PickCondition, error)
 	// Snippet renders the CI snippet of a mapping as text/plain (R-API-035, R-UI-035).
 	Snippet(ctx context.Context, issuer string, req SnippetRequest) (string, error)
 

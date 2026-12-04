@@ -6478,6 +6478,241 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /api/v1/users/me/ci-accounts/{id}/browse/tenants:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The connected account.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: browseCiTenants
+      tags: [ci-accounts]
+      summary: List the tenants an account sees at its provider
+      description: |
+        One page of the groups, organizations, users or workspaces the connected account sees (R-CI-038): GitHub the app's installations, GitLab its namespaces with subgroups, Bitbucket its workspaces, Forgejo the user and its organizations.
+        Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      parameters:
+        - name: only
+          in: query
+          description: "The one tenant a per-tenant issuer allows, by its slug (Bitbucket's workspace of the issuer URL): the list holds it alone."
+          schema: {type: string, maxLength: 128}
+        - name: q
+          in: query
+          description: The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+          schema: {type: string, maxLength: 100}
+        - name: cursor
+          in: query
+          description: The `next` of the previous page; omitted asks for the first.
+          schema: {type: string, pattern: "^[A-Za-z0-9_-]{1,128}$"}
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiBrowseTenantPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/users/me/ci-accounts/{id}/browse/repositories:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The connected account.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: browseCiRepositories
+      tags: [ci-accounts]
+      summary: List a tenant's repositories at the provider
+      description: |
+        One page of the tenant's repositories (GitLab's projects) the account sees, with their immutable IDs (R-CI-038).
+        Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      parameters:
+        - name: tenant
+          in: query
+          required: true
+          description: The `key` of a tenant of `browseCiTenants`.
+          schema: {type: string, minLength: 1, maxLength: 256}
+        - name: q
+          in: query
+          description: The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+          schema: {type: string, maxLength: 100}
+        - name: cursor
+          in: query
+          description: The `next` of the previous page; omitted asks for the first.
+          schema: {type: string, pattern: "^[A-Za-z0-9_-]{1,128}$"}
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiBrowseRepositoryPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/users/me/ci-accounts/{id}/browse/branches:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The connected account.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: browseCiBranches
+      tags: [ci-accounts]
+      summary: List a repository's branches at the provider
+      description: |
+        One page of the repository's branches, each with whether the provider protects it (`null` where its list does not say, Bitbucket) (R-CI-038).
+        Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      parameters:
+        - name: repository
+          in: query
+          required: true
+          description: "The `key` of a repository of `browseCiRepositories`: GitHub's, Bitbucket's and Forgejo's hold a slash, so it is a query parameter."
+          schema: {type: string, minLength: 1, maxLength: 256}
+        - name: q
+          in: query
+          description: The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+          schema: {type: string, maxLength: 100}
+        - name: cursor
+          in: query
+          description: The `next` of the previous page; omitted asks for the first.
+          schema: {type: string, pattern: "^[A-Za-z0-9_-]{1,128}$"}
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiBrowseBranchPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/users/me/ci-accounts/{id}/browse/environments:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The connected account.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: browseCiEnvironments
+      tags: [ci-accounts]
+      summary: List a repository's environments at the provider
+      description: |
+        One page of the repository's deployment environments (R-CI-038); empty for a CI system whose tokens carry no environment claim (Bitbucket, Forgejo).
+        Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      parameters:
+        - name: repository
+          in: query
+          required: true
+          description: The `key` of a repository of `browseCiRepositories`.
+          schema: {type: string, minLength: 1, maxLength: 256}
+        - name: q
+          in: query
+          description: The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+          schema: {type: string, maxLength: 100}
+        - name: cursor
+          in: query
+          description: The `next` of the previous page; omitted asks for the first.
+          schema: {type: string, pattern: "^[A-Za-z0-9_-]{1,128}$"}
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiBrowseEnvironmentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/users/{username}/ci-accounts:
     get:
       operationId: listUserCiAccounts
@@ -10053,6 +10288,61 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/ci/issuers/{issuer}/conditions:from-pick:
+    parameters:
+      - name: issuer
+        in: path
+        required: true
+        description: The CI issuer name.
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"
+    post:
+      operationId: ciConditionFromPick
+      x-quader-maintenance: allowed
+      tags: [ci]
+      summary: Turn a pick at the provider into a mapping's condition
+      description: |
+        Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+        issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+        with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+        protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+        answers `422 pick_not_supported`.
+      x-quader-permission:
+        permission: ci:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CiPick"
+      responses:
+        "200":
+          description: The condition and its labels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiPickCondition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/ci/issuers/{issuer}/snippets/{kind}:
     parameters:
       - name: issuer
@@ -10663,6 +10953,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CiEvaluateResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick:
+    parameters:
+      - name: projectKey
+        in: path
+        required: true
+        description: The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable.
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$"
+          minLength: 2
+          maxLength: 32
+      - name: issuer
+        in: path
+        required: true
+        description: The CI issuer name.
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"
+    post:
+      operationId: projectCiConditionFromPick
+      x-quader-maintenance: allowed
+      tags: [ci]
+      summary: Turn a pick at the provider into a condition of the project's mapping
+      description: |
+        As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+      x-quader-permission:
+        permission: ci:read
+        project: path.projectKey
+        projectRole: owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CiPick"
+      responses:
+        "200":
+          description: The condition and its labels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiPickCondition"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -28438,6 +28790,7 @@ components:
         caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material.", maxLength: 1024}
         useOutboundProxy: {type: boolean, default: false}
         availableToProjects: {type: boolean, default: false, description: "`true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035)."}
+        browseProvider: {type: [string, "null"], maxLength: 64, description: "The provider connection of `ci.providers` the mapping editor's picker browses this CI system with (R-CI-038). A connection of the issuer's own CI system only (`gitlab` for a GitLab issuer, `forgejo` for the recipe `forgejo`); another answers `422 browse_provider_invalid`. Omitted or null on create: the connection of the issuer's kind on the host that runs it; `\"\"` names none."}
         recipe: {type: string, maxLength: 32, description: "Only for `generic`: the recipe of R-CI-034 (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`) whose values fill what the body leaves out."}
         protectionClaim: {type: [array, "null"], maxItems: 16, items: {type: string, maxLength: 256}, description: "Only for `generic`: the claim path that is true when the CI system confirms the ref is protected (R-CI-011); absent or null takes the recipe's, `[]` names none (R-CI-032)."}
         repositoryClaim: {type: [array, "null"], maxItems: 16, items: {type: string, maxLength: 256}, description: "Only for `generic`: the claim path of the repository's immutable ID (R-CI-031)."}
@@ -28466,7 +28819,7 @@ components:
       type: object
       description: A CI issuer with all defaults filled in (R-CI-001). `version` is the ETag source.
       additionalProperties: false
-      required: [name, kind, issuer, description, enabled, discoveryUrl, jwksUri, allowedAudiences, exclusiveAudience, allowedAlgorithms, allowedTyp, allowMissingTyp, clockSkewSeconds, requiredClaims, publicIssuer, pinClaims, singleUseSubjectTokens, maxTtlSeconds, caBundleRef, useOutboundProxy, availableToProjects, recipe, protectionClaim, repositoryClaim, refClaim, environmentClaim, toleratedAudiences, unconfirmedProtection, source, removedFromConfiguration, version, createdAt, updatedAt]
+      required: [name, kind, issuer, description, enabled, discoveryUrl, jwksUri, allowedAudiences, exclusiveAudience, allowedAlgorithms, allowedTyp, allowMissingTyp, clockSkewSeconds, requiredClaims, publicIssuer, pinClaims, singleUseSubjectTokens, maxTtlSeconds, caBundleRef, useOutboundProxy, availableToProjects, browseProvider, recipe, protectionClaim, repositoryClaim, refClaim, environmentClaim, toleratedAudiences, unconfirmedProtection, source, removedFromConfiguration, version, createdAt, updatedAt]
       properties:
         name: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
         kind: {type: string, enum: [gitlab, github, bitbucket, generic]}
@@ -28489,6 +28842,7 @@ components:
         caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material."}
         useOutboundProxy: {type: boolean, default: false}
         availableToProjects: {type: boolean, default: false, description: "`true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035)."}
+        browseProvider: {type: [string, "null"], description: "The provider connection the picker browses this CI system with (R-CI-038), null for none."}
         recipe: {type: [string, "null"], description: "The recipe a `generic` issuer was made from (R-CI-034), null for a named kind and a generic issuer without one."}
         protectionClaim: {type: [array, "null"], items: {type: string}, description: "The claim path of the confirmed protection, null where the CI system asserts none (R-CI-032); fixed by the profile for a named kind and null there (the profile names it)."}
         repositoryClaim: {type: [array, "null"], items: {type: string}, description: "A `generic` issuer's claim path of the repository ID; null for a named kind."}
@@ -28615,6 +28969,11 @@ components:
           properties:
             crossProjectSource: {type: string, enum: [deny, read_only], default: deny}
             allowUnprotectedRefs: {type: boolean, default: false}
+        labels:
+          type: object
+          additionalProperties: {type: string, minLength: 1, maxLength: 256}
+          maxProperties: 16
+          description: "The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`)."
         tier: {type: string, readOnly: true, maxLength: 64}
         project: {type: string, readOnly: true, maxLength: 32}
         issuer: {type: string, description: "Required to create a project mapping; the issuer routes take it from the path.", maxLength: 64}
@@ -28628,7 +28987,7 @@ components:
       type: object
       description: An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
       additionalProperties: false
-      required: [name, description, priority, enabled, match, grants, maxTtlSeconds, options, tier, issuer, version, createdBy, createdAt, updatedAt, unconfirmedProtection]
+      required: [name, description, priority, enabled, match, grants, maxTtlSeconds, options, labels, tier, issuer, version, createdBy, createdAt, updatedAt, unconfirmedProtection]
       properties:
         name: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
         description: {type: string}
@@ -28643,6 +29002,10 @@ components:
           properties:
             crossProjectSource: {type: string, enum: [deny, read_only], default: deny}
             allowUnprotectedRefs: {type: boolean, default: false}
+        labels:
+          type: object
+          additionalProperties: {type: string}
+          description: "The picker's display texts of the values the condition compares (R-CI-038), empty for none."
         tier: {type: string, description: "`system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1."}
         project: {type: string, description: The project key of a project mapping.}
         issuer: {type: string}
@@ -28965,6 +29328,7 @@ components:
         repositoryClaim: {type: [array, "null"], items: {type: string}}
         refClaim: {type: [array, "null"], items: {type: string}}
         environmentClaim: {type: [array, "null"], items: {type: string}}
+        browseProvider: {type: [string, "null"], description: "The provider connection the picker browses this CI system with (R-CI-038), null for none."}
     CiIssuerChoiceList:
       type: object
       additionalProperties: false
@@ -28974,6 +29338,39 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CiIssuerChoice"
+    CiPick:
+      type: object
+      description: "What the picker picked at the provider (R-CI-038): a tenant, or a repository with a branch and an environment."
+      additionalProperties: false
+      properties:
+        tenant:
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: string, maxLength: 256, description: "The tenant's immutable ID as the job's token carries it."}
+            name: {type: string, maxLength: 256}
+        repository:
+          type: object
+          additionalProperties: false
+          required: [id, path]
+          properties:
+            id: {type: string, maxLength: 256, description: "The repository's immutable ID as the job's token carries it."}
+            path: {type: string, maxLength: 256}
+        branch: {type: string, maxLength: 256, description: "The branch's name; the condition writes it in the profile's ref form."}
+        environment: {type: string, maxLength: 256}
+        write: {type: boolean, default: false, description: "The mapping's grants write: the protection claim is pinned where the CI system confirms protection."}
+    CiPickCondition:
+      type: object
+      additionalProperties: false
+      required: [match, labels]
+      properties:
+        match: {$ref: "#/components/schemas/CiCondition"}
+        labels:
+          type: object
+          additionalProperties: {type: string, maxLength: 256}
+          maxProperties: 16
+          description: The display texts of the IDs the condition compares (Q-CI-84).
     # <<< M4 ci
     ServiceAccount:
       type: object
@@ -30033,6 +30430,66 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConnectedAccount"
+    CiBrowseTenant:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind, key]
+      properties:
+        id: {type: string, description: "The immutable ID as the job's token carries it."}
+        name: {type: string, description: "Its path, login or slug."}
+        kind: {type: string, description: "`organization`, `user`, `group` or `workspace`."}
+        key: {type: string, description: "What `browseCiRepositories` takes as `tenant`."}
+    CiBrowseTenantPage:
+      type: object
+      additionalProperties: false
+      required: [items, next]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CiBrowseTenant"}}
+        next: {type: [string, "null"], description: "The cursor of the next page, `null` on the last."}
+    CiBrowseRepository:
+      type: object
+      additionalProperties: false
+      required: [id, path, key, private]
+      properties:
+        id: {type: string, description: "The immutable ID as the job's token carries it."}
+        path: {type: string}
+        key: {type: string, description: "What `browseCiBranches` and `browseCiEnvironments` take as `repository`."}
+        private: {type: boolean}
+        defaultBranch: {type: [string, "null"]}
+    CiBrowseRepositoryPage:
+      type: object
+      additionalProperties: false
+      required: [items, next]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CiBrowseRepository"}}
+        next: {type: [string, "null"]}
+    CiBrowseBranch:
+      type: object
+      additionalProperties: false
+      required: [name, protected]
+      properties:
+        name: {type: string}
+        protected: {type: [boolean, "null"], description: "Whether the provider protects the branch; `null` where its list does not say."}
+    CiBrowseBranchPage:
+      type: object
+      additionalProperties: false
+      required: [items, next]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CiBrowseBranch"}}
+        next: {type: [string, "null"]}
+    CiBrowseEnvironment:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string}
+    CiBrowseEnvironmentPage:
+      type: object
+      additionalProperties: false
+      required: [items, next]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CiBrowseEnvironment"}}
+        next: {type: [string, "null"]}
     ConnectedAccountPaste:
       type: object
       additionalProperties: false

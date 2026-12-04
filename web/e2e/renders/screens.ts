@@ -34,6 +34,7 @@ import {
   blockedAddress,
   certificateSubject,
   bitbucketIssuer,
+  githubIssuer,
   ciIssuer,
   ciProject,
   privateIssuer,
@@ -63,6 +64,7 @@ import { withVerify } from './verify';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
+import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
 import { mirrorFilled } from './mirror';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
@@ -4837,6 +4839,31 @@ export const screens: readonly Screen[] = [
     expected: [{ match: /^GET \/api\/v1\/ci\/issuers\/gitlab-onprem\/every-job answered 404$/, why: 'the state off, which the walk answers in the browser' }],
   },
   { id: 'admin-ci-issuer-every-job-public', path: `/ui/admin/ci/${ciIssuer}?tab=mappings`, kinds: ['admin'], de: true },
+  // The pipeline picker of the mapping editor (R-UI-281, renders/ci-picker.ts): each step at GitHub, an empty search and a second page,
+  // the provider's refusals, the connect bounce, and a writing pick on the Bitbucket issuer with the note of R-CI-032; in German too.
+  { id: 'admin-ci-picker', path: `/ui/admin/ci/${githubIssuer}/mappings/new`, kinds: ['admin'], walk: pickerSteps, de: true },
+  { id: 'admin-ci-picker-empty', path: `/ui/admin/ci/${githubIssuer}/mappings/new`, kinds: ['admin'], walk: pickerEmpty, de: true },
+  {
+    id: 'admin-ci-picker-errors',
+    path: `/ui/admin/ci/${githubIssuer}/mappings/new`,
+    kinds: ['admin'],
+    walk: pickerErrors,
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/users\/me\/ci-accounts\/\S+\/browse\/tenants\S* answered 403$/, why: "GitHub's single sign-on, answered in the browser" }],
+    notices: [{ match: /./, why: "the provider's refusal, which the walk answers in the browser" }],
+  },
+  {
+    id: 'admin-ci-picker-bounce',
+    path: `/ui/admin/ci/${githubIssuer}/mappings/new`,
+    kinds: ['admin'],
+    walk: pickerBounce,
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/users\/me\/ci-accounts\/\S+\/browse\/tenants\S* answered 409$/, why: 'an access the provider no longer takes, answered in the browser' }],
+    notices: [{ match: /./, why: 'connect_required, which the walk answers in the browser' }],
+  },
+  { id: 'admin-ci-picker-gitlab', path: `/ui/admin/ci/${ciIssuer}/mappings/new`, kinds: ['admin'], walk: pickerGitLab, de: true },
+  { id: 'admin-ci-picker-bitbucket', path: editorPaths.bitbucketMapping, kinds: ['admin'], walk: pickerBitbucket, de: true },
+  { id: 'admin-ci-picker-setting', path: '/ui/admin/ci/new', kinds: ['admin'], walk: pickerSetting, de: true },
   { id: 'project-ci-test', path: `${P}/ci/test`, kinds: ['power'] },
   {
     id: 'project-ci-mapping',

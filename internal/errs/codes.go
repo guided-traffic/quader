@@ -140,6 +140,16 @@ const (
 	CodeCIProviderTokenRejected = "ci_provider_token_rejected" //nolint:gosec // G101: a problem code, not a credential
 	// CodeCIProviderUnavailable: the provider did not answer, or answered with an error (502).
 	CodeCIProviderUnavailable = "ci_provider_unavailable"
+	// CodeConnectRequired: a browse call while this sign-in holds no access to the account, or the provider no longer accepts
+	// it; the problem names the connection and, for an app, the start URL of a connect (409, R-CI-038).
+	CodeConnectRequired = "connect_required"
+	// CodeCIProviderSSORequired: GitHub refuses an organization's data until the user authorizes the app for its SAML single
+	// sign-on (403, R-CI-038).
+	CodeCIProviderSSORequired = "ci_provider_sso_required"
+	// CodeCIProviderRateLimited: the provider limits the account's requests; Retry-After and retryAt name its time (429).
+	CodeCIProviderRateLimited = "ci_provider_rate_limited"
+	// CodePickNotSupported: a pick names a role the issuer's CI system has no claim for (422, R-CI-038).
+	CodePickNotSupported = "pick_not_supported"
 )
 
 // <<< M1 login
@@ -232,6 +242,9 @@ const (
 	CodePinClaimNotImmutable = "pin_claim_not_immutable"
 	// CodePublicIssuerRequired: public_issuer false on an issuer URL that is public by construction.
 	CodePublicIssuerRequired = "public_issuer_required"
+	// CodeBrowseProviderInvalid: an issuer's browse_provider names no declared connection, a connection of another CI system than
+	// the issuer's, or the issuer's CI system has no picker (R-CI-038).
+	CodeBrowseProviderInvalid = "browse_provider_invalid"
 	// CodeKindNotAvailable: the issuer kind github or generic, which are P1.
 	CodeKindNotAvailable = "kind_not_available"
 	// CodeIssuerManagedByConfiguration: a write of an issuer that ci.issuers declares.
@@ -972,6 +985,10 @@ var registry = []CodeInfo{
 	{CodeCIProviderAppOnly, Conflict, "Connect through the app", "The provider connection has an app registration: connect through it instead of pasting a token."},
 	{CodeCIProviderTokenRejected, Unprocessable, "Token rejected by the provider", "The provider did not accept the token: it is unknown, expired or lacks read access to the user's account."},
 	{CodeCIProviderUnavailable, UpstreamFailed, "Provider unavailable", "The provider did not answer or answered with an error. Try again; the detail names the call and the status."},
+	{CodeConnectRequired, Conflict, "Connect the account", "This sign-in holds no access to the account at the provider, or the provider no longer accepts it: connect the account again (startUrl), or paste a token where the connection has no app."},
+	{CodeCIProviderSSORequired, Forbidden, "Single sign-on required", "GitHub shows the organization's data only after the app is authorized for its SAML single sign-on: authorize it at GitHub (authorizeUrl), then search again."},
+	{CodeCIProviderRateLimited, RateLimited, "Provider rate limit", "The provider limits the requests of this account; try again after the time it names (retryAt, Retry-After)."},
+	{CodePickNotSupported, Unprocessable, "Cannot be picked", "The tokens of the issuer's CI system carry no claim for what was picked, so it cannot become a pin."},
 	// <<< M1 login
 	//
 	// >>> M1 authz
@@ -1007,6 +1024,7 @@ var registry = []CodeInfo{
 	{CodeCINotImplemented, NotImplemented, "CI operation not implemented", "The operation is part of the CI federation and is not built in this release yet."},
 	{CodePinRequired, Invalid, "Pin required", "A mapping of a public CI issuer needs an equals or in leaf on an immutable ID claim (project_id, namespace_id) at the top level of its all."},
 	{CodePinClaimNotImmutable, Invalid, "Pin claim not immutable", "pin_claims may name only the immutable ID claims of the issuer kind; a path or name claim changes on rename and transfer."},
+	{CodeBrowseProviderInvalid, Invalid, "Pipeline picker of another CI system", "browse_provider names a connection of ci.providers of the issuer's own CI system: a GitLab issuer a gitlab connection, a GitHub issuer a github one, a Bitbucket issuer a bitbucket one, a Forgejo recipe a forgejo one; a CI system without a picker names none."},
 	{CodePublicIssuerRequired, Invalid, "Public issuer required", "An issuer whose URL is public by construction (gitlab.com) is a public issuer."},
 	{CodeKindNotAvailable, Invalid, "Issuer kind not available", "The kinds github and generic are not available in this release."},
 	{CodeIssuerManagedByConfiguration, Conflict, "Issuer managed by the Helm configuration", "The issuer is declared in config.ci.issuers of the Helm configuration and applied by quader migrate; change or remove it there. Its mappings stay writable."},

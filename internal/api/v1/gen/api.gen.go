@@ -12182,6 +12182,73 @@ type ChildrenPage struct {
 	NextCursor *string `json:"nextCursor"`
 }
 
+// CiBrowseBranch defines model for CiBrowseBranch.
+type CiBrowseBranch struct {
+	Name string `json:"name"`
+
+	// Protected Whether the provider protects the branch; `null` where its list does not say.
+	Protected *bool `json:"protected"`
+}
+
+// CiBrowseBranchPage defines model for CiBrowseBranchPage.
+type CiBrowseBranchPage struct {
+	Items []CiBrowseBranch `json:"items"`
+	Next  *string          `json:"next"`
+}
+
+// CiBrowseEnvironment defines model for CiBrowseEnvironment.
+type CiBrowseEnvironment struct {
+	Name string `json:"name"`
+}
+
+// CiBrowseEnvironmentPage defines model for CiBrowseEnvironmentPage.
+type CiBrowseEnvironmentPage struct {
+	Items []CiBrowseEnvironment `json:"items"`
+	Next  *string               `json:"next"`
+}
+
+// CiBrowseRepository defines model for CiBrowseRepository.
+type CiBrowseRepository struct {
+	DefaultBranch *string `json:"defaultBranch,omitempty"`
+
+	// Id The immutable ID as the job's token carries it.
+	Id string `json:"id"`
+
+	// Key What `browseCiBranches` and `browseCiEnvironments` take as `repository`.
+	Key     string `json:"key"`
+	Path    string `json:"path"`
+	Private bool   `json:"private"`
+}
+
+// CiBrowseRepositoryPage defines model for CiBrowseRepositoryPage.
+type CiBrowseRepositoryPage struct {
+	Items []CiBrowseRepository `json:"items"`
+	Next  *string              `json:"next"`
+}
+
+// CiBrowseTenant defines model for CiBrowseTenant.
+type CiBrowseTenant struct {
+	// Id The immutable ID as the job's token carries it.
+	Id string `json:"id"`
+
+	// Key What `browseCiRepositories` takes as `tenant`.
+	Key string `json:"key"`
+
+	// Kind `organization`, `user`, `group` or `workspace`.
+	Kind string `json:"kind"`
+
+	// Name Its path, login or slug.
+	Name string `json:"name"`
+}
+
+// CiBrowseTenantPage defines model for CiBrowseTenantPage.
+type CiBrowseTenantPage struct {
+	Items []CiBrowseTenant `json:"items"`
+
+	// Next The cursor of the next page, `null` on the last.
+	Next *string `json:"next"`
+}
+
 // CiClaimPath A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
 type CiClaimPath = []string
 
@@ -12444,6 +12511,9 @@ type CiIssuer struct {
 	// AvailableToProjects `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
 	AvailableToProjects bool `json:"availableToProjects"`
 
+	// BrowseProvider The provider connection the picker browses this CI system with (R-CI-038), null for none.
+	BrowseProvider *string `json:"browseProvider"`
+
 	// CaBundleRef A reference to a PEM bundle (file or environment variable), never key material.
 	CaBundleRef      *string   `json:"caBundleRef"`
 	ClockSkewSeconds int       `json:"clockSkewSeconds"`
@@ -12514,6 +12584,8 @@ type CiIssuerSource string
 
 // CiIssuerChoice What an Owner of a project sees of an issuer (Q-CI-26), with what a mapping of it needs (R-CI-031).
 type CiIssuerChoice struct {
+	// BrowseProvider The provider connection the picker browses this CI system with (R-CI-038), null for none.
+	BrowseProvider   *string   `json:"browseProvider,omitempty"`
 	EnvironmentClaim *[]string `json:"environmentClaim,omitempty"`
 	Issuer           string    `json:"issuer"`
 	Kind             string    `json:"kind"`
@@ -12542,6 +12614,9 @@ type CiIssuerCreate struct {
 
 	// AvailableToProjects `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
 	AvailableToProjects *bool `json:"availableToProjects,omitempty"`
+
+	// BrowseProvider The provider connection of `ci.providers` the mapping editor's picker browses this CI system with (R-CI-038). A connection of the issuer's own CI system only (`gitlab` for a GitLab issuer, `forgejo` for the recipe `forgejo`); another answers `422 browse_provider_invalid`. Omitted or null on create: the connection of the issuer's kind on the host that runs it; `""` names none.
+	BrowseProvider *string `json:"browseProvider,omitempty"`
 
 	// CaBundleRef A reference to a PEM bundle (file or environment variable), never key material.
 	CaBundleRef      *string    `json:"caBundleRef,omitempty"`
@@ -12625,6 +12700,9 @@ type CiIssuerInput struct {
 
 	// AvailableToProjects `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
 	AvailableToProjects *bool `json:"availableToProjects,omitempty"`
+
+	// BrowseProvider The provider connection of `ci.providers` the mapping editor's picker browses this CI system with (R-CI-038). A connection of the issuer's own CI system only (`gitlab` for a GitLab issuer, `forgejo` for the recipe `forgejo`); another answers `422 browse_provider_invalid`. Omitted or null on create: the connection of the issuer's kind on the host that runs it; `""` names none.
+	BrowseProvider *string `json:"browseProvider,omitempty"`
 
 	// CaBundleRef A reference to a PEM bundle (file or environment variable), never key material.
 	CaBundleRef      *string    `json:"caBundleRef,omitempty"`
@@ -12750,6 +12828,9 @@ type CiMapping struct {
 	Grants CiGrants `json:"grants"`
 	Issuer string   `json:"issuer"`
 
+	// Labels The picker's display texts of the values the condition compares (R-CI-038), empty for none.
+	Labels map[string]string `json:"labels"`
+
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
 	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
@@ -12798,6 +12879,9 @@ type CiMappingInput struct {
 	// Issuer Required to create a project mapping; the issuer routes take it from the path.
 	Issuer *string `json:"issuer,omitempty"`
 
+	// Labels The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`).
+	Labels *map[string]string `json:"labels,omitempty"`
+
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
 	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
@@ -12833,6 +12917,37 @@ type CiMappingList struct {
 type CiPatternSet struct {
 	Exclude *[]string `json:"exclude,omitempty"`
 	Include *[]string `json:"include,omitempty"`
+}
+
+// CiPick What the picker picked at the provider (R-CI-038): a tenant, or a repository with a branch and an environment.
+type CiPick struct {
+	// Branch The branch's name; the condition writes it in the profile's ref form.
+	Branch      *string `json:"branch,omitempty"`
+	Environment *string `json:"environment,omitempty"`
+	Repository  *struct {
+		// Id The repository's immutable ID as the job's token carries it.
+		Id   string `json:"id"`
+		Path string `json:"path"`
+	} `json:"repository,omitempty"`
+	Tenant *struct {
+		// Id The tenant's immutable ID as the job's token carries it.
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"tenant,omitempty"`
+
+	// Write The mapping's grants write: the protection claim is pinned where the CI system confirms protection.
+	Write *bool `json:"write,omitempty"`
+}
+
+// CiPickCondition defines model for CiPickCondition.
+type CiPickCondition struct {
+	// Labels The display texts of the IDs the condition compares (Q-CI-84).
+	Labels map[string]string `json:"labels"`
+
+	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
+	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
+	Match CiCondition `json:"match"`
 }
 
 // CiProfile defines model for CiProfile.
@@ -26870,6 +26985,54 @@ type CreateUserParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// BrowseCiBranchesParams defines parameters for BrowseCiBranches.
+type BrowseCiBranchesParams struct {
+	// Repository The `key` of a repository of `browseCiRepositories`: GitHub's, Bitbucket's and Forgejo's hold a slash, so it is a query parameter.
+	Repository string `form:"repository" json:"repository"`
+
+	// Q The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor The `next` of the previous page; omitted asks for the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// BrowseCiEnvironmentsParams defines parameters for BrowseCiEnvironments.
+type BrowseCiEnvironmentsParams struct {
+	// Repository The `key` of a repository of `browseCiRepositories`.
+	Repository string `form:"repository" json:"repository"`
+
+	// Q The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor The `next` of the previous page; omitted asks for the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// BrowseCiRepositoriesParams defines parameters for BrowseCiRepositories.
+type BrowseCiRepositoriesParams struct {
+	// Tenant The `key` of a tenant of `browseCiTenants`.
+	Tenant string `form:"tenant" json:"tenant"`
+
+	// Q The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor The `next` of the previous page; omitted asks for the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// BrowseCiTenantsParams defines parameters for BrowseCiTenants.
+type BrowseCiTenantsParams struct {
+	// Only The one tenant a per-tenant issuer allows, by its slug (Bitbucket's workspace of the issuer URL): the list holds it alone.
+	Only *string `form:"only,omitempty" json:"only,omitempty"`
+
+	// Q The text typed in the picker's search field; the list holds the matches. Omitted lists every entry.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor The `next` of the previous page; omitted asks for the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // GetMyLimitsParams defines parameters for GetMyLimits.
 type GetMyLimitsParams struct {
 	// Repository `<projectKey>/<repoKey>`.
@@ -27142,6 +27305,9 @@ type RevokeCiIssuancesJSONRequestBody = CiRevokeRequest
 // CreateCiIssuerJSONRequestBody defines body for CreateCiIssuer for application/json ContentType.
 type CreateCiIssuerJSONRequestBody = CiIssuerCreate
 
+// CiConditionFromPickJSONRequestBody defines body for CiConditionFromPick for application/json ContentType.
+type CiConditionFromPickJSONRequestBody = CiPick
+
 // EvaluateCiMappingsJSONRequestBody defines body for EvaluateCiMappings for application/json ContentType.
 type EvaluateCiMappingsJSONRequestBody = CiEvaluateRequest
 
@@ -27225,6 +27391,9 @@ type CreateProjectJSONRequestBody = ProjectInput
 
 // ReplaceProjectJSONRequestBody defines body for ReplaceProject for application/json ContentType.
 type ReplaceProjectJSONRequestBody = ProjectInput
+
+// ProjectCiConditionFromPickJSONRequestBody defines body for ProjectCiConditionFromPick for application/json ContentType.
+type ProjectCiConditionFromPickJSONRequestBody = CiPick
 
 // EvaluateProjectCiMappingsJSONRequestBody defines body for EvaluateProjectCiMappings for application/json ContentType.
 type EvaluateProjectCiMappingsJSONRequestBody = CiEvaluateRequest
@@ -28486,6 +28655,9 @@ type ServerInterface interface {
 	// CreateCiIssuer Create a CI issuer
 	// (POST /api/v1/ci/issuers)
 	CreateCiIssuer(w http.ResponseWriter, r *http.Request)
+	// CiConditionFromPick Turn a pick at the provider into a mapping's condition
+	// (POST /api/v1/ci/issuers/{issuer}/conditions:from-pick)
+	CiConditionFromPick(w http.ResponseWriter, r *http.Request, issuer string)
 	// EvaluateCiMappings Dry-run the mappings of a CI issuer against a claim set
 	// (POST /api/v1/ci/issuers/{issuer}/evaluate)
 	EvaluateCiMappings(w http.ResponseWriter, r *http.Request, issuer string)
@@ -28804,6 +28976,9 @@ type ServerInterface interface {
 	// ListProjectCiIssuers List the CI issuers an Owner of a project can choose from
 	// (GET /api/v1/projects/{projectKey}/ci/issuers)
 	ListProjectCiIssuers(w http.ResponseWriter, r *http.Request, projectKey string)
+	// ProjectCiConditionFromPick Turn a pick at the provider into a condition of the project's mapping
+	// (POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick)
+	ProjectCiConditionFromPick(w http.ResponseWriter, r *http.Request, projectKey string, issuer string)
 	// EvaluateProjectCiMappings Dry-run the project's mappings against a claim set
 	// (POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate)
 	EvaluateProjectCiMappings(w http.ResponseWriter, r *http.Request, projectKey string, issuer string)
@@ -29623,6 +29798,18 @@ type ServerInterface interface {
 	// DisconnectOwnCiAccount Disconnect one of the caller's accounts
 	// (DELETE /api/v1/users/me/ci-accounts/{id})
 	DisconnectOwnCiAccount(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// BrowseCiBranches List a repository's branches at the provider
+	// (GET /api/v1/users/me/ci-accounts/{id}/browse/branches)
+	BrowseCiBranches(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params BrowseCiBranchesParams)
+	// BrowseCiEnvironments List a repository's environments at the provider
+	// (GET /api/v1/users/me/ci-accounts/{id}/browse/environments)
+	BrowseCiEnvironments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params BrowseCiEnvironmentsParams)
+	// BrowseCiRepositories List a tenant's repositories at the provider
+	// (GET /api/v1/users/me/ci-accounts/{id}/browse/repositories)
+	BrowseCiRepositories(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params BrowseCiRepositoriesParams)
+	// BrowseCiTenants List the tenants an account sees at its provider
+	// (GET /api/v1/users/me/ci-accounts/{id}/browse/tenants)
+	BrowseCiTenants(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params BrowseCiTenantsParams)
 	// ListOwnCiProviders List the providers the caller can connect an account at
 	// (GET /api/v1/users/me/ci-providers)
 	ListOwnCiProviders(w http.ResponseWriter, r *http.Request)
@@ -32022,6 +32209,32 @@ func (siw *ServerInterfaceWrapper) CreateCiIssuer(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCiIssuer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CiConditionFromPick operation middleware
+func (siw *ServerInterfaceWrapper) CiConditionFromPick(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CiConditionFromPick(w, r, issuer)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36920,6 +37133,41 @@ func (siw *ServerInterfaceWrapper) ListProjectCiIssuers(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListProjectCiIssuers(w, r, projectKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProjectCiConditionFromPick operation middleware
+func (siw *ServerInterfaceWrapper) ProjectCiConditionFromPick(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProjectCiConditionFromPick(w, r, projectKey, issuer)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50555,6 +50803,278 @@ func (siw *ServerInterfaceWrapper) DisconnectOwnCiAccount(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// BrowseCiBranches operation middleware
+func (siw *ServerInterfaceWrapper) BrowseCiBranches(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BrowseCiBranchesParams
+
+	// ------------- Required query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BrowseCiBranches(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BrowseCiEnvironments operation middleware
+func (siw *ServerInterfaceWrapper) BrowseCiEnvironments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BrowseCiEnvironmentsParams
+
+	// ------------- Required query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BrowseCiEnvironments(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BrowseCiRepositories operation middleware
+func (siw *ServerInterfaceWrapper) BrowseCiRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BrowseCiRepositoriesParams
+
+	// ------------- Required query parameter "tenant" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "tenant", r.URL.Query(), &params.Tenant, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tenant"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenant", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BrowseCiRepositories(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BrowseCiTenants operation middleware
+func (siw *ServerInterfaceWrapper) BrowseCiTenants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BrowseCiTenantsParams
+
+	// ------------- Optional query parameter "only" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "only", r.URL.Query(), &params.Only, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "only"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "only", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BrowseCiTenants(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOwnCiProviders operation middleware
 func (siw *ServerInterfaceWrapper) ListOwnCiProviders(w http.ResponseWriter, r *http.Request) {
 
@@ -52430,6 +52950,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/ci-accounts", wrapper.ListOwnCiAccounts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users/me/ci-accounts", wrapper.ConnectOwnCiAccount)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/me/ci-accounts/{id}", wrapper.DisconnectOwnCiAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/ci-accounts/{id}/browse/tenants", wrapper.BrowseCiTenants)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/ci-accounts/{id}/browse/repositories", wrapper.BrowseCiRepositories)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/ci-accounts/{id}/browse/branches", wrapper.BrowseCiBranches)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/ci-accounts/{id}/browse/environments", wrapper.BrowseCiEnvironments)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/{username}/ci-accounts", wrapper.ListUserCiAccounts)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/{username}/ci-accounts/{id}", wrapper.DisconnectUserCiAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/preferences", wrapper.GetPreferences)
@@ -52493,6 +53017,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.GetCiEveryJob)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.PutCiEveryJob)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/evaluate", wrapper.EvaluateCiMappings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/conditions:from-pick", wrapper.CiConditionFromPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/snippets/{kind}", wrapper.GetCiSnippet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuances", wrapper.ListCiIssuances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuances/{tokenId}", wrapper.GetCiIssuance)
@@ -52505,6 +53030,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}", wrapper.GetProjectCiMapping)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}", wrapper.ReplaceProjectCiMapping)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate", wrapper.EvaluateProjectCiMappings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick", wrapper.ProjectCiConditionFromPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}", wrapper.GetProjectCiSnippet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuances", wrapper.ListProjectCiIssuances)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/items", wrapper.DeleteItem)

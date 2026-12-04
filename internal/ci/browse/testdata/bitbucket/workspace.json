@@ -1,0 +1,12 @@
+{
+ "type": "workspace",
+ "uuid": "{a15fb181-db1f-48f7-b41f-e1eff06929d6}",
+ "name": "Atlassian Bitbucket",
+ "slug": "bitbucket",
+ "is_private": false,
+ "links": {
+  "html": {
+   "href": "https://bitbucket.org/bitbucket/"
+  }
+ }
+}

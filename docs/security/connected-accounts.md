@@ -1,7 +1,7 @@
 # Connected accounts at CI providers
 
 Built ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-047; [ci-federation.md](../spec/ci-federation.md)
-R-CI-037; the browse of R-CI-038 is not built yet). This page answers who can use a user's access at a CI provider, which Quader holds
+R-CI-037; the browse of R-CI-038, built by package P5). This page answers who can use a user's access at a CI provider, which Quader holds
 so the user can pick pipelines there, and what binds it to that user.
 
 ## What the access is for, and what it is not
@@ -48,6 +48,7 @@ a row under a key the ring lost is an access that no longer opens, not a replica
 | an operator with the database and the key ring | no | the cookie's value is nowhere at rest | the first test opens the row with the ring and the stored SHA-256 (raw and hex) and fails; `TestR_AUTH_047_SessionSealedAccess` (unit) also with the ring's own `Open` |
 | a personal access token, a service-account or CI token, a job of the same user | no | no cookie in the request; the routes answer 403 `session_required` | the first test (PAT, service account's token over HTTP); `TestR_AUTH_047_OnlyAUISessionReachesAConnectedAccount` (unit, the CI token) |
 | whoever holds the session cookie | yes, for the session | it is the session | — |
+| the picker's browse calls (R-CI-038) | read only, one page per request, with this session's access | each call opens the access with the request's cookie and records `ci_account.used`; a key or a cursor from the browser is a page value or a repository's name, never a URL the server follows (Q-CI-85) | `TestR_CI_038_BrowsingNeedsThisSignInsAccess` (another session and a personal access token reach no list) and `TestR_CI_038_ACursorIsAPageValueNeverAURL` (unit) |
 | a script in Quader's origin | can browse through the API with the session, never reads the token | the token never reaches the browser; a pasted token is in the page while it is typed (H-297) | — |
 | code running inside an `api` replica | yes, for the sessions it serves while it runs | H-2571 | — |
 | an administrator of the identity provider | not the existing access; can sign in as the user and connect anew, which needs the user's provider login | where the provider's login is the same identity provider, that administrator holds both identities already | — |

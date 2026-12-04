@@ -109,19 +109,20 @@ export function conditionFromNode(n: CondNode): CiCondition {
 }
 
 /** A readable one-line form of a condition: `namespace_id in [4711] and ref_protected = true`. */
-export function summarizeCondition(c: CiCondition, top = true): string {
+export function summarizeCondition(c: CiCondition, top = true, labels: Readonly<Record<string, string>> = {}): string {
   const wrap = (s: string): string => (top ? s : `(${s})`);
   if (c.everyJob) return EVERY_JOB;
-  if (c.all) return wrap(c.all.map((x) => summarizeCondition(x, false)).join(` ${AND} `));
-  if (c.any) return wrap(c.any.map((x) => summarizeCondition(x, false)).join(` ${OR} `));
-  if (c.not) return `${NOT} ${summarizeCondition(c.not, false)}`;
+  if (c.all) return wrap(c.all.map((x) => summarizeCondition(x, false, labels)).join(` ${AND} `));
+  if (c.any) return wrap(c.any.map((x) => summarizeCondition(x, false, labels)).join(` ${OR} `));
+  if (c.not) return `${NOT} ${summarizeCondition(c.not, false, labels)}`;
   const subject = c.path ? c.path.join('.') : (c.claim ?? '');
   const fold = c.ignoreCase ? ` ${IGNORE_CASE}` : '';
   if (c.in !== undefined) return `${subject} in [${c.in.map(String).join(', ')}]${fold}`;
   if (c.glob !== undefined) return `${subject} ${GLOB} "${c.glob}"${fold}`;
   if (c.regex !== undefined) return `${subject} ${MATCHES} /${c.regex}/${fold}`;
   if (c.present !== undefined) return `${subject} ${c.present ? PRESENT : ABSENT}`;
-  return `${subject} = ${String(c.equals)}${fold}`;
+  const label = labels[String(c.equals)];
+  return `${subject} = ${String(c.equals)}${label ? ` (${label})` : ''}${fold}`;
 }
 const EVERY_JOB = $localize`:@@ci.summary.every-job:every job of the issuer`;
 const AND = $localize`:@@ci.summary.and:and`;
@@ -185,6 +186,8 @@ export interface MappingForm {
   readonly maxTtlSeconds: string;
   readonly crossProjectSource: 'deny' | 'read_only';
   readonly allowUnprotectedRefs: boolean;
+  /** The picker's display texts of the values the condition compares (R-CI-038): a repository's ID → its path. */
+  readonly labels: Readonly<Record<string, string>>;
 }
 
 export function newInlineRow(over: Partial<InlineRow> = {}): InlineRow {
@@ -233,6 +236,7 @@ export function emptyMappingForm(priority: number, firstClaim = ''): MappingForm
     maxTtlSeconds: '',
     crossProjectSource: 'deny',
     allowUnprotectedRefs: false,
+    labels: {},
   };
 }
 
@@ -249,6 +253,7 @@ export function formFromMapping(m: CiMapping): MappingForm {
     maxTtlSeconds: m.maxTtlSeconds ? String(m.maxTtlSeconds) : '',
     crossProjectSource: m.options.crossProjectSource ?? 'deny',
     allowUnprotectedRefs: m.options.allowUnprotectedRefs === true,
+    labels: m.labels ?? {},
   };
 }
 
@@ -269,7 +274,29 @@ export function inputFromForm(f: MappingForm, project: string | null): CiMapping
     },
     maxTtlSeconds: Number.isFinite(ttl) && ttl > 0 ? ttl : null,
     options: { crossProjectSource: f.crossProjectSource, allowUnprotectedRefs: f.allowUnprotectedRefs },
+    labels: labelsInUse(f.match, f.labels),
   };
+}
+
+/** The literals of the condition's equals and in leaves. */
+function literals(n: CondNode): string[] {
+  const c = conditionFromNode(n);
+  const out: string[] = [];
+  const walk = (x: CiCondition): void => {
+    x.all?.forEach(walk);
+    x.any?.forEach(walk);
+    if (x.not) walk(x.not);
+    if (x.equals !== undefined) out.push(String(x.equals));
+    x.in?.forEach((v) => out.push(String(v)));
+  };
+  walk(c);
+  return out;
+}
+
+/** The labels of the values the condition still compares: an edit that removes a pin drops its label (R-CI-038). */
+export function labelsInUse(match: CondNode, labels: Readonly<Record<string, string>>): Record<string, string> {
+  const used = new Set(literals(match));
+  return Object.fromEntries(Object.entries(labels).filter(([k]) => used.has(k)));
 }
 
 /* ---- the hints that mirror the save-time rules (the server decides) ---- */

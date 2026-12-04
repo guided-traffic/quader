@@ -795,6 +795,51 @@ To add a provider kind: a `config.CIProvider*` constant and its defaults (`Effec
 | `TestR_CI_037_ProviderConnectionSecrets` ([ci_test.go](../../test/chart/ci_test.go)) | chart | seconds |
 | [connected-accounts.spec.ts](../../web/src/app/features/profile/connected-accounts.spec.ts) | web | under a second |
 
+## P5: the pipeline picker
+
+R-CI-038, R-UI-281, Q-CI-81, Q-CI-84, Q-CI-85. The mapping editor's **Pick from GitHub…** browses with the user's connected account
+(P4's `Service.Open`) and turns the pick into the condition on the server; the mapping keeps the IDs' labels.
+
+```mermaid
+flowchart LR
+    E[mapping editor] -->|"GET …/ci-accounts/{id}/browse/*"| B[browse.Service]
+    B -->|Open: this session's access| A[account.Service]
+    B -->|one page, outbound client| P[(provider)]
+    B -->|Used: ci_account.used| A
+    E -->|"POST …/conditions:from-pick"| M[MappingService.FromPick]
+    M -->|ConditionOfPick: the profile's roles| C[condition + labels]
+    E -->|save with labels| S[(ci_mappings.labels)]
+```
+
+| File | Responsibility |
+|---|---|
+| [browse/browse.go](../../internal/ci/browse/browse.go) | `Tenant`, `Repository`, `Branch`, `Environment`, `Page`, `Query` (a cursor is a page value, never a URL), `get`, `classify` (401, GitHub's SSO 403, rate limits, 404) |
+| [browse/github.go](../../internal/ci/browse/github.go), [gitlab.go](../../internal/ci/browse/gitlab.go), [bitbucket.go](../../internal/ci/browse/bitbucket.go), [forgejo.go](../../internal/ci/browse/forgejo.go) | per kind: the calls, the documented shapes, the pagination (`Link`, `X-Next-Page`, `next`) |
+| [browse/service.go](../../internal/ci/browse/service.go) | `Service`: opens the session's access, calls once, records `Used`; `connect_required`, `ci_provider_sso_required`, `ci_provider_rate_limited` |
+| [mappings_pick.go](../../internal/ci/mappings_pick.go) | `FromPick`, `FromPickIn` (availability), `ConditionOfPick` (the leaves per profile) |
+| [issuers_browse.go](../../internal/ci/issuers_browse.go) | `BrowseKind` (Q-CI-81), `DefaultBrowseProvider` (the host match), the validation of `browse_provider`: only a connection of the issuer's own CI system (`422 browse_provider_invalid`; `validateBrowseProvider` of [config/ci.go](../../internal/config/ci.go) for a declared issuer) |
+| [api/v1/ci_browse_api.go](../../internal/api/v1/ci_browse_api.go) | the four browse operations and the two `conditions:from-pick` |
+| the migration `ci_browse` | `ci_issuers.browse_provider` (`ON DELETE SET NULL`), `ci_mappings.labels` with `ci_labels_bounded` |
+| [test/cistub/browse.go](../../test/cistub/browse.go) | the double's lists over a corpus of two tenants × three repositories × three branches, pages of two; `FailNextWith` |
+| [pick-field.ts](../../web/src/app/features/ci/pick-field.ts), [pipeline-picker.ts](../../web/src/app/features/ci/pipeline-picker.ts) | a step's search field (300 ms pause, one request in flight, **Show more**), the dialog of the four steps |
+
+`quader migrate` applies `ci.providers` before `ci.issuers` now, because a declared issuer names its `browse_provider` among them. The
+connect bounce keeps the editor's draft in the `DraftStore` (session storage of the route) and returns with `?pick=1`, which opens the
+picker again ([mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts), `returnFromConnect`). The renders answer the
+browse in the browser ([ci-picker.ts](../../web/e2e/renders/ci-picker.ts)); no double runs in the UI profile.
+
+To add a browsable kind: its file in `internal/ci/browse` with a fixture per call in `testdata` (and its source in `sources.json`),
+`For`, `BrowseKind`, its routes in `test/cistub/browse.go`, one integration case, the tenant's label in
+[pipeline-picker.ts](../../web/src/app/features/ci/pipeline-picker.ts).
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_038_{GitHub,GitLab,Bitbucket,Forgejo}ListsFromItsDocumentedShapes`, `TestR_UI_281_TheProvidersRefusalsAreToldApart`, `TestR_CI_038_ACursorIsAPageValueNeverAURL` ([browse_test.go](../../internal/ci/browse/browse_test.go)) | unit | under a second together; 18 fixtures, 7 KiB |
+| `TestR_CI_038_APickBecomesThePinsOfTheProfile`, `…APickIsRefusedWhereItCannotBecomeAPin`, `…TheBrowseProviderOfAnIssuer`, `…LabelsAreBounded` ([mappings_pick_test.go](../../internal/ci/mappings_pick_test.go)) | unit | milliseconds, none |
+| `TestR_CI_038_BrowseGitHubThroughTheApp`, `…BrowseGitLabAndBitbucket`, `…BrowseForgejoWithAPastedToken`, `…BrowsingNeedsThisSignInsAccess` ([ci_browse_test.go](../../test/integration/login/ci_browse_test.go)) | integration, area `login`, two replicas | about 4.7 s, 4.4 s, 3.7 s and 4 s; bytes |
+| `TestR_CI_038_APickSavesAWriteMappingThatMatchesItsJob` ([pick_test.go](../../test/integration/ci/pick_test.go)) | integration, area `ci` | about 3.2 s; one ID token |
+| [pipeline-picker.spec.ts](../../web/src/app/features/ci/pipeline-picker.spec.ts) | web | about 3 s |
+
 ## The CI entries of the revocation journal
 
 The issuer and mapping entries of R-CI-020 are replayed by [journal_replay.go](../../internal/ci/journal_replay.go) (the backup lane's

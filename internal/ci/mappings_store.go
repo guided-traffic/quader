@@ -51,6 +51,11 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 	if err := json.Unmarshal(r.Options, &m.Options); err != nil {
 		return Mapping{}, fmt.Errorf("ci: the stored options of the mapping %s/%s do not decode: %w", r.Issuer, r.Name, err)
 	}
+	if len(r.Labels) > 0 {
+		if err := json.Unmarshal(r.Labels, &m.Labels); err != nil {
+			return Mapping{}, fmt.Errorf("ci: the stored labels of the mapping %s/%s do not decode: %w", r.Issuer, r.Name, err)
+		}
+	}
 	if m.Options.CrossProjectSource == "" {
 		m.Options.CrossProjectSource = claims.CrossProjectDeny
 	}
@@ -70,22 +75,31 @@ func optionsJSON(o claims.Options) string { return string(mustJSON(o)) }
 
 func conditionJSON(n claims.Node) string { return string(mustJSON(n)) }
 
+// labelsJSON is the stored form of the picker's labels (R-CI-038): an object, empty for none.
+func labelsJSON(l map[string]string) string {
+	if l == nil {
+		return "{}"
+	}
+	return string(mustJSON(l))
+}
+
 // mappingRecord is the wire form of a mapping as the audit events carry it (R-CI-020): the members of
 // the API, the resolved defaults, the version; it holds no secret.
 type mappingRecord struct {
-	ID            string         `json:"id"`
-	Name          string         `json:"name"`
-	Issuer        string         `json:"issuer"`
-	Tier          string         `json:"tier"`
-	Project       string         `json:"project,omitempty"`
-	Description   string         `json:"description"`
-	Priority      int            `json:"priority"`
-	Enabled       bool           `json:"enabled"`
-	Match         claims.Node    `json:"match"`
-	Grants        claims.Spec    `json:"grants"`
-	MaxTTLSeconds *int64         `json:"maxTtlSeconds"`
-	Options       claims.Options `json:"options"`
-	Version       int64          `json:"version"`
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	Issuer        string            `json:"issuer"`
+	Tier          string            `json:"tier"`
+	Project       string            `json:"project,omitempty"`
+	Description   string            `json:"description"`
+	Priority      int               `json:"priority"`
+	Enabled       bool              `json:"enabled"`
+	Match         claims.Node       `json:"match"`
+	Grants        claims.Spec       `json:"grants"`
+	MaxTTLSeconds *int64            `json:"maxTtlSeconds"`
+	Options       claims.Options    `json:"options"`
+	Labels        map[string]string `json:"labels,omitempty"`
+	Version       int64             `json:"version"`
 }
 
 func recordOfMapping(m *Mapping) *mappingRecord {
@@ -95,7 +109,7 @@ func recordOfMapping(m *Mapping) *mappingRecord {
 	return &mappingRecord{
 		ID: m.ID, Name: m.Name, Issuer: m.Issuer, Tier: m.Tier, Project: m.Project, Description: m.Description,
 		Priority: m.Priority, Enabled: m.Enabled, Match: m.Match, Grants: m.Grants,
-		MaxTTLSeconds: m.MaxTTLSeconds, Options: m.Options, Version: m.Version,
+		MaxTTLSeconds: m.MaxTTLSeconds, Options: m.Options, Labels: m.Labels, Version: m.Version,
 	}
 }
 

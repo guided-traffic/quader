@@ -203,6 +203,7 @@ func mergeIssuer(cur Issuer, after record) Issuer {
 	next.Recipe, next.ToleratedAudiences = after.Recipe, after.ToleratedAudiences
 	next.ProtectionClaim, next.RepositoryClaim, next.RefClaim, next.EnvironmentClaim = after.ProtectionClaim, after.RepositoryClaim, after.RefClaim, after.EnvironmentClaim
 	next.AvailableToProjects = after.AvailableToProjects
+	next.BrowseProvider = after.BrowseProvider
 	return next
 }
 
@@ -224,6 +225,15 @@ func (w ciReplayWriter) validIssuer(next Issuer) bool {
 		}
 		return r
 	}
+	// The picker's connection is no authority (R-CI-038): one the values no longer declare is left out, not a reason to refuse
+	// the record.
+	browse := func(is Issuer) *string {
+		v := is.BrowseProvider
+		if v != "" && browseProviderField(v, is.Kind, is.Recipe, w.issuers.limits().Providers) != nil {
+			v = ""
+		}
+		return &v
+	}
 	skew := next.ClockSkewSeconds
 	_, fields := buildIssuer(IssuerInput{
 		Name: next.Name, Kind: next.Kind, Issuer: next.Issuer, Description: next.Description, Enabled: flag(next.Enabled),
@@ -234,7 +244,7 @@ func (w ciReplayWriter) validIssuer(next Issuer) bool {
 		MaxTTLSeconds: next.MaxTTLSeconds, CABundleRef: next.CABundleRef, UseOutboundProxy: flag(next.UseOutboundProxy),
 		Recipe: next.Recipe, ProtectionClaim: role(next.ProtectionClaim), RepositoryClaim: role(next.RepositoryClaim),
 		RefClaim: role(next.RefClaim), EnvironmentClaim: role(next.EnvironmentClaim), ToleratedAudiences: list(next.ToleratedAudiences),
-		AvailableToProjects: flag(next.AvailableToProjects),
+		AvailableToProjects: flag(next.AvailableToProjects), BrowseProvider: browse(next),
 	}, w.issuers.limits())
 	return len(fields) == 0
 }
@@ -409,7 +419,7 @@ func (w ciReplayWriter) writeMapping(ctx context.Context, tx meta.Tx, qs *q.Quer
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 		ID: m.ID, Priority: int32(m.Priority), Enabled: m.Enabled, //nolint:gosec // a stored priority, 1 to 1000000
 		Match: conditionJSON(m.Match), Grants: storedGrants(after.Grants, rg.groupIDs), MaxTtlSecs: derefInt(after.MaxTTLSeconds),
-		Options: optionsJSON(after.Options), Description: m.Description,
+		Options: optionsJSON(after.Options), Labels: labelsJSON(m.Labels), Description: m.Description,
 	})
 	if err != nil {
 		return err
@@ -521,7 +531,7 @@ func (w ciReplayWriter) disableOne(ctx context.Context, tx meta.Tx, qs *q.Querie
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 		ID: m.ID, Priority: int32(m.Priority), Enabled: false, //nolint:gosec // a stored priority, 1 to 1000000
 		Match: conditionJSON(m.Match), Grants: storedGrants(m.Grants, m.GroupIDs), MaxTtlSecs: derefInt(m.MaxTTLSeconds),
-		Options: optionsJSON(m.Options), Description: m.Description,
+		Options: optionsJSON(m.Options), Labels: labelsJSON(m.Labels), Description: m.Description,
 	})
 	if err != nil {
 		return err

@@ -1,4 +1,15 @@
-import { CiAccountsApi, CiProvider, CiProviderChoices, ConnectedAccount } from '../ci-accounts-api';
+import {
+  CiAccountsApi,
+  CiBrowseBranch,
+  CiBrowseEnvironment,
+  CiBrowsePage,
+  CiBrowseQuery,
+  CiBrowseRepository,
+  CiBrowseTenant,
+  CiProvider,
+  CiProviderChoices,
+  ConnectedAccount,
+} from '../ci-accounts-api';
 import { ApiError } from '../problem';
 
 /** A connected account of the fakes: GitHub through the app, active in this sign-in. */
@@ -88,5 +99,49 @@ export class FakeCiAccountsApi extends CiAccountsApi {
   override async providers(): Promise<readonly CiProvider[]> {
     this.fail();
     return this.providerList;
+  }
+
+  /** The corpus of the picker's lists (R-CI-038): pages of two, the typed text filters by name. */
+  tenantList: CiBrowseTenant[] = [
+    { id: '9001', name: 'acme', kind: 'organization', key: '1:acme' },
+    { id: '583231', name: 'octo-alice', kind: 'user', key: '2:octo-alice' },
+  ];
+  repositoryList: CiBrowseRepository[] = [
+    { id: '812734', path: 'acme/app', key: 'acme/app', private: true, defaultBranch: 'main' },
+    { id: '812735', path: 'acme/infra', key: 'acme/infra', private: true, defaultBranch: 'main' },
+    { id: '812736', path: 'acme/web', key: 'acme/web', private: false, defaultBranch: 'main' },
+  ];
+  branchList: CiBrowseBranch[] = [
+    { name: 'main', protected: true },
+    { name: 'release/1.x', protected: true },
+    { name: 'feature/login', protected: false },
+  ];
+  environmentList: CiBrowseEnvironment[] = [{ name: 'production' }, { name: 'staging' }];
+
+  private page<T>(list: readonly T[], name: (t: T) => string, query: CiBrowseQuery, call: string): CiBrowsePage<T> {
+    this.fail();
+    this.calls.push(`${call} ${query.q ?? ''} ${query.cursor ?? ''}`.trim());
+    const q = (query.q ?? '').toLowerCase();
+    const found = list.filter((t) => name(t).toLowerCase().includes(q));
+    const from = query.cursor ? Number(query.cursor) : 0;
+    const next = from + 2 < found.length ? String(from + 2) : null;
+    return { items: found.slice(from, from + 2), next };
+  }
+
+  override async tenants(account: string, query: CiBrowseQuery & { readonly only?: string }): Promise<CiBrowsePage<CiBrowseTenant>> {
+    const list = query.only ? this.tenantList.filter((t) => t.name === query.only) : this.tenantList;
+    return this.page(list, (t) => t.name, query, `tenants ${account}`);
+  }
+
+  override async repositories(account: string, tenant: string, query: CiBrowseQuery): Promise<CiBrowsePage<CiBrowseRepository>> {
+    return this.page(this.repositoryList, (r) => r.path, query, `repositories ${tenant}`);
+  }
+
+  override async branches(account: string, repository: string, query: CiBrowseQuery): Promise<CiBrowsePage<CiBrowseBranch>> {
+    return this.page(this.branchList, (b) => b.name, query, `branches ${repository}`);
+  }
+
+  override async environments(account: string, repository: string, query: CiBrowseQuery): Promise<CiBrowsePage<CiBrowseEnvironment>> {
+    return this.page(this.environmentList, (e) => e.name, query, `environments ${repository}`);
   }
 }

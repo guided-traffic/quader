@@ -273,6 +273,10 @@ operation in this one table.
 | `GET /api/v1/users/me/ci-accounts` | `listOwnCiAccounts` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
 | `POST /api/v1/users/me/ci-accounts` | `connectOwnCiAccount` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
 | `DELETE /api/v1/users/me/ci-accounts/{id}` | `disconnectOwnCiAccount` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
+| `GET /api/v1/users/me/ci-accounts/{id}/browse/tenants` | `browseCiTenants` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
+| `GET /api/v1/users/me/ci-accounts/{id}/browse/repositories` | `browseCiRepositories` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
+| `GET /api/v1/users/me/ci-accounts/{id}/browse/branches` | `browseCiBranches` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
+| `GET /api/v1/users/me/ci-accounts/{id}/browse/environments` | `browseCiEnvironments` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
 | `GET /api/v1/users/{username}/ci-accounts` | `listUserCiAccounts` | `identities:read` |
 | `DELETE /api/v1/users/{username}/ci-accounts/{id}` | `disconnectUserCiAccount` | `identities:write` |
 
@@ -347,6 +351,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `PUT /api/v1/ci/issuers/{issuer}/every-job` | `putCiEveryJob` | `ci:write` · recent sign-in; creates without `If-Match`, replaces with it |
 | `DELETE /api/v1/ci/issuers/{issuer}/every-job` | `deleteCiEveryJob` | `ci:write` · recent sign-in |
 | `POST /api/v1/ci/issuers/{issuer}/evaluate` | `evaluateCiMappings` | `ci:read` |
+| `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ciConditionFromPick` | `ci:read` |
 | `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` | `getCiSnippet` | `ci:read` |
 | `GET /api/v1/ci/issuances` | `listCiIssuances` | `tokens:read` |
 | `GET /api/v1/ci/issuances/{tokenId}` | `getCiIssuance` | `tokens:read` |
@@ -359,6 +364,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `replaceProjectCiMapping` | `ci:write` or Owner of the project · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `deleteProjectCiMapping` | `ci:write` or Owner of the project · recent sign-in |
 | `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | `evaluateProjectCiMappings` | `ci:read` or Owner of the project |
+| `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick` | `projectCiConditionFromPick` | `ci:read` or Owner of the project |
 | `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}` | `getProjectCiSnippet` | `ci:read` or Owner of the project |
 | `GET /api/v1/projects/{projectKey}/ci/issuances` | `listProjectCiIssuances` | `tokens:read` or Owner of the project |
 

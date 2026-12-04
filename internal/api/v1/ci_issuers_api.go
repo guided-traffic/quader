@@ -54,6 +54,10 @@ func issuerBody(is ci.Issuer) gen.CiIssuer {
 		r := is.Recipe
 		out.Recipe = &r
 	}
+	if is.BrowseProvider != "" {
+		b := is.BrowseProvider
+		out.BrowseProvider = &b
+	}
 	if c := is.Profile().Roles.Unconfirmed(); c != claims.Confirmed {
 		u := string(c)
 		out.UnconfirmedProtection = &u
@@ -128,6 +132,7 @@ type issuerFields struct {
 	AllowedAlgorithms                                                  []string
 	ExclusiveAudience, AllowMissingTyp, PublicIssuer, SingleUse, Proxy *bool
 	AvailableToProjects                                                *bool
+	BrowseProvider                                                     *string
 	ClockSkewSeconds                                                   *int
 	MaxTTLSeconds                                                      *int64
 	Recipe                                                             *string
@@ -148,7 +153,7 @@ func (f issuerFields) input() ci.IssuerInput {
 		SingleUseSubjectTokens: f.SingleUse, UseOutboundProxy: f.Proxy, AvailableToProjects: f.AvailableToProjects, ClockSkewSeconds: f.ClockSkewSeconds,
 		MaxTTLSeconds: f.MaxTTLSeconds, Recipe: derefStr(f.Recipe), ProtectionClaim: refIn(f.ProtectionClaim),
 		RepositoryClaim: refIn(f.RepositoryClaim), RefClaim: refIn(f.RefClaim), EnvironmentClaim: refIn(f.EnvironmentClaim),
-		ToleratedAudiences: deref(f.ToleratedAudiences),
+		ToleratedAudiences: deref(f.ToleratedAudiences), BrowseProvider: f.BrowseProvider,
 	}
 }
 
@@ -191,7 +196,7 @@ func createFields(b gen.CiIssuerCreate) issuerFields {
 		SingleUse: b.SingleUseSubjectTokens, Proxy: b.UseOutboundProxy, ClockSkewSeconds: b.ClockSkewSeconds, MaxTTLSeconds: b.MaxTtlSeconds,
 		Recipe: b.Recipe, ProtectionClaim: b.ProtectionClaim, RepositoryClaim: b.RepositoryClaim, RefClaim: b.RefClaim,
 		EnvironmentClaim: b.EnvironmentClaim, ToleratedAudiences: b.ToleratedAudiences,
-		AvailableToProjects: b.AvailableToProjects,
+		AvailableToProjects: b.AvailableToProjects, BrowseProvider: b.BrowseProvider,
 	}
 	return f
 }
@@ -206,7 +211,7 @@ func inputFields(b gen.CiIssuerInput) issuerFields {
 		SingleUse: b.SingleUseSubjectTokens, Proxy: b.UseOutboundProxy, ClockSkewSeconds: b.ClockSkewSeconds, MaxTTLSeconds: b.MaxTtlSeconds,
 		Recipe: b.Recipe, ProtectionClaim: b.ProtectionClaim, RepositoryClaim: b.RepositoryClaim, RefClaim: b.RefClaim,
 		EnvironmentClaim: b.EnvironmentClaim, ToleratedAudiences: b.ToleratedAudiences,
-		AvailableToProjects: b.AvailableToProjects,
+		AvailableToProjects: b.AvailableToProjects, BrowseProvider: b.BrowseProvider,
 	}
 	return f
 }

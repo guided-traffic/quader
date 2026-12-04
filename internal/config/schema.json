@@ -1501,6 +1501,10 @@
                 "description": "Default false: true offers the issuer to the Owners of every project, whose mappings on it then contribute. Switched off, the project mappings of the issuer stay and contribute nothing, and the tokens they gave end.",
                 "type": "boolean"
               },
+              "browse_provider": {
+                "description": "The provider connection of ci.providers the mapping editor's picker browses this CI system with (R-CI-038). Left out: the connection of the issuer's kind whose web address is on the host that runs it; empty: none.",
+                "type": "string"
+              },
               "ca_bundle_ref": {
                 "description": "A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material.",
                 "type": "string"

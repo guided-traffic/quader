@@ -17,6 +17,8 @@ import {
   CiMapping,
   CiMappingInput,
   CiProfile,
+  CiPick,
+  CiPickCondition,
   CiRevokeRequest,
   CiTraceEntry,
   CiWarning,
@@ -66,6 +68,7 @@ export function sampleIssuer(over: Partial<CiIssuer> = {}): CiIssuer {
     caBundleRef: null,
     useOutboundProxy: false,
     availableToProjects: true,
+    browseProvider: null,
     recipe: null,
     protectionClaim: null,
     repositoryClaim: null,
@@ -111,6 +114,7 @@ export function sampleMapping(over: Partial<CiMapping> = {}): CiMapping {
     },
     maxTtlSeconds: 1800,
     options: { crossProjectSource: 'deny', allowUnprotectedRefs: false },
+    labels: {},
     tier: 'system',
     issuer: 'gitlab-com',
     version: 1,
@@ -679,6 +683,28 @@ export class FakeCiApi extends CiApi {
     if (!current) throw problem(404, 'not_found');
     if (etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
     this.mappings = this.mappings.filter((x) => x !== current);
+  }
+
+  /** The picks the editor sent (R-CI-038). */
+  readonly picks: { issuer: string; project: string | null; pick: CiPick }[] = [];
+
+  /** As the server for a GitHub issuer: the repository's ID or the tenant's, the full ref, the protection for a write, the environment. */
+  override async fromPick(issuer: string, pick: CiPick, project: string | null): Promise<CiPickCondition> {
+    this.gate();
+    this.picks.push({ issuer, project, pick });
+    const all: CiCondition[] = [];
+    const labels: Record<string, string> = {};
+    if (pick.repository) {
+      all.push({ claim: 'repository_id', equals: pick.repository.id });
+      labels[pick.repository.id] = pick.repository.path;
+    } else if (pick.tenant) {
+      all.push({ claim: 'repository_owner_id', equals: pick.tenant.id });
+      labels[pick.tenant.id] = pick.tenant.name;
+    }
+    if (pick.branch) all.push({ claim: 'ref', equals: `refs/heads/${pick.branch}` }, { claim: 'ref_type', equals: 'branch' });
+    if (pick.write) all.push({ claim: 'ref_protected', equals: true });
+    if (pick.environment) all.push({ claim: 'environment', equals: pick.environment });
+    return { match: { all }, labels };
   }
 
   override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult> {

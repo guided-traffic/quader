@@ -2,9 +2,10 @@
 
 Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and R-CI-028 to R-CI-030, see the contract page
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
-R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2 and the read of every job of an issuer
-(R-CI-039) by package P7. Specified and not built: the CI view (R-CI-036), the provider connections and the pipeline picker
-(R-CI-037, R-CI-038), each marked with the package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
+R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the read of every job of an issuer
+(R-CI-039) by package P7, the provider connections (R-CI-037) by package P4 and the pipeline picker (R-CI-038) by package P5.
+Specified and not built: the CI view (R-CI-036), marked with the package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond
+GitLab stay P1. R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
@@ -114,7 +115,7 @@ Settings of a CI issuer (API field names; durations over the API are integer sec
 cannot be mixed up):
 
 <details>
-<summary>CI issuer settings (27)</summary>
+<summary>CI issuer settings (28)</summary>
 
 | Field | Meaning | Value |
 |---|---|---|
@@ -138,6 +139,7 @@ cannot be mixed up):
 | `ca_bundle_ref` | Reference to a PEM bundle for instances behind a private CA: `file:<absolute path>` or `env:QUADER_CIC_<NAME>`, a variable that holds the PEM text ([Q-CI-31](#q-ci-31--the-syntax-of-ca_bundle_ref-and-the-trust-an-issuers-fetches-use)). It adds to the installation's trust (system roots and `proxy.outbound.tls.ca_files`), never replaces it | `null` # default (proposed) |
 | `use_outbound_proxy` | Route discovery, key and GitLab API calls through the system outbound proxy ([repositories-and-proxy.md](repositories-and-proxy.md)) | `false` # default (proposed) |
 | `available_to_projects` | Offered to the Owners of every project and accepts their mappings; off, the issuer's project mappings are suspended (R-CI-035) | `false` # default |
+| `browse_provider` | The provider connection of `ci.providers` the mapping editor's picker browses this CI system with (R-CI-038): a connection of the issuer's own CI system (`gitlab` for a GitLab issuer, `github`, `bitbucket`, `forgejo` for a `generic` issuer of the recipe `forgejo`); any other connection, or one on a CI system without a picker (Q-CI-81), is refused, by the configuration's check and by `422 browse_provider_invalid`; `""` names none | the connection of the issuer's kind whose web address is on the host that runs it, else none # default |
 | `protection_claim`, `repository_claim`, `ref_claim`, `environment_claim` | Only for `generic`: the claim path of each role of R-CI-031 (a list of members; one member is a top-level claim); `[]` names none. Null for a named kind, whose profile fixes them | the recipe's # default |
 | `tolerated_audiences` | Globs of audiences that may stand beside an allowed audience in `aud` without making a token non-exclusive, never alone (R-CI-004 step 7) | the profile's (`bitbucket`: `ari:cloud:bitbucket::workspace/*`) # default |
 | `enabled` | Disabled issuers reject every exchange | `true` # default (proposed) |
@@ -243,6 +245,7 @@ CREATE TABLE ci_issuers (
   environment_claim          text[],
   tolerated_audiences        text[] NOT NULL DEFAULT '{}',  -- R-CI-031
   available_to_projects      boolean NOT NULL DEFAULT false, -- R-CI-035
+  browse_provider            text REFERENCES ci_provider_connections (name) ON DELETE SET NULL,  -- R-CI-038
   enabled                    boolean NOT NULL DEFAULT true,
   description                text NOT NULL DEFAULT '',
   source                     text NOT NULL DEFAULT 'api' CHECK (source IN ('api', 'configuration')),  -- Q-CI-16
@@ -1110,6 +1113,7 @@ CREATE TABLE ci_mappings (
   grants         jsonb NOT NULL,                      -- inline grants; groups by principal ID (R-CI-013)
   max_ttl        interval CHECK (max_ttl > interval '0 seconds'),   -- NULL: unbounded (Q-CI-69)
   options        jsonb NOT NULL DEFAULT '{}',
+  labels         jsonb NOT NULL DEFAULT '{}' CHECK (ci_labels_bounded(labels)),  -- R-CI-038: display only, never evaluated
   description    text NOT NULL DEFAULT '',
   version        bigint NOT NULL DEFAULT 1,
   grant_version  bigint NOT NULL DEFAULT 1 CHECK (grant_version >= 1),  -- moved by every edit but a pure widening (R-CI-017)
@@ -2043,6 +2047,10 @@ delete answers 409 `project_not_empty`. What an Owner reads of an issuer adds wh
 Every read of a mapping carries the derived `unconfirmedProtection` (R-CI-032): `branch` or `identity` when the mapping writes
 (inline, through its policies or its groups) and its issuer's profile names no protection claim, `null` otherwise. It is never
 stored and never written; a client may send it back unchanged.
+
+A mapping carries `labels` (R-CI-038): the picker's display texts of values its condition compares, such as
+`{"812734": "acme/app"}`, at most 16, each key and text 1 to 256 characters (`422 invalid_labels`). They are never evaluated; a
+change of labels alone ends no issued grant (it is a widening, as a description is).
 
 Mapping record sketch:
 
@@ -3106,19 +3114,46 @@ Built (package P4): [config/ci.go](../../internal/config/ci.go) (`CIProvider`, `
 ### R-CI-038 · Picking a pipeline at the provider
 Priority: **P1** · Covers: quader-only
 
-Not built (package P5). In the mapping editor, a user picks tenant, repository, branch and environment at the provider with their
-connected account (R-AUTH-047), and the pick becomes the mapping's pins, so nobody types an ID:
+In the mapping editor, a user picks tenant, repository, branch and environment at the provider with their connected account
+(R-AUTH-047), and the pick becomes the mapping's pins, so nobody types an ID:
 
-- Offered where a pick can become a pin: GitHub, GitLab, Bitbucket (their logins) and Forgejo or Codeberg (a pasted token). Not
-  for Azure DevOps: its tokens name no repository or branch (R-CI-032).
-- `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` turns a pick into top-level leaves per profile: the repository claim
-  `equals` its ID, the ref claim `equals` the ref in the profile's form, `ref_type equals branch` where present, the protection
-  claim `equals true` for a write where the issuer has one, the environment where picked. A tenant without a repository gives the
-  tenant pin alone, the broadest mapping on a public issuer (R-CI-005). The mapping keeps `labels` (claim value → display text,
-  never evaluated, at most 16 entries of 256 characters).
-- The browse calls (`GET /api/v1/users/me/ci-accounts/{id}/browse/…`) accept the session only (403 `session_required` otherwise) and
-  answer 409 `connect_required` with the start URL when this sign-in holds no access; one page per request, never a full
-  enumeration; through the outbound client with the connection's CA and proxy.
+- Offered where a pick can become a pin ([Q-CI-81](#q-ci-81--browsing-exists-only-where-a-pick-becomes-a-pin)): GitHub, GitLab,
+  Bitbucket (their logins) and Forgejo or Codeberg (a pasted token). Not for Azure DevOps, Jenkins, CircleCI, Buildkite or
+  Kubernetes: their tokens name no repository a user could pick at a provider, or the provider has no connection kind (R-CI-032).
+- The issuer names the connection in `browse_provider` (R-CI-001), always one of its own CI system: a GitLab issuer's picker
+  searches at GitLab, never at GitHub. A connection of another kind, an undeclared one, or one on an issuer without a picker is a
+  configuration error for a declared issuer and `422 browse_provider_invalid` in the API; the issuer editor offers only the
+  connections of the issuer's kind. Omitted, it is the connection of the issuer's kind whose web
+  address is on the host that runs the CI system (`github.com` for GitHub's own and an enterprise's issuer, the subdomain of
+  GHE.com, the host of a self-managed GitLab, GitHub Enterprise Server or Forgejo, `bitbucket.org` for every workspace).
+- `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` (`ci:read`; the project's form for its Owners, on an issuer available to
+  projects) turns a pick into top-level leaves per profile: the repository claim `equals` its ID, the ref claim `equals` the ref in
+  the profile's form, `ref_type equals branch` where present, the protection claim `equals true` for a write where the issuer has
+  one, the environment where picked. A tenant without a repository gives the tenant pin alone, the broadest mapping on a public
+  issuer (R-CI-005). A role the tokens do not carry answers 422 `pick_not_supported`. It stores nothing; the answer carries the
+  `labels` the mapping keeps ([Q-CI-84](#q-ci-84--the-picker-stores-display-labels-beside-the-ids)).
+- The browse calls `GET /api/v1/users/me/ci-accounts/{id}/browse/{tenants|repositories|branches|environments}` accept the session
+  only (403 `session_required` otherwise) and answer 409 `connect_required` with the connection, how it connects and, for an app,
+  `startUrl`, when this sign-in holds no access or the provider answers 401. One page per request, never a full enumeration,
+  through the outbound client with the connection's CA and proxy; the next page is a cursor the server handed out, never a URL of
+  the provider ([Q-CI-85](#q-ci-85--a-browse-key-travels-as-a-query-parameter-and-a-cursor-is-a-page-value)). GitHub's single
+  sign-on refusal answers 403 `ci_provider_sso_required` with `authorizeUrl`, a rate limit 429 `ci_provider_rate_limited` with
+  `retryAt` and `Retry-After`, any other failure 502 `ci_provider_unavailable` naming the call and the status. Each answer records
+  `ci_account.used` (R-AUTH-041).
+
+| Kind | Tenants | Repositories | Branches | Environments | Next page |
+|---|---|---|---|---|---|
+| `github` | the app's installations (`GET /user/installations`) | `GET /user/installations/{id}/repositories`; a search `GET /search/repositories?q=<text> in:name user:<owner>` | `GET /repos/{owner}/{repo}/branches`, its `protected` | `GET /repos/{owner}/{repo}/environments` | `Link` |
+| `gitlab` | `GET /namespaces?search=`, subgroups each by its ID | `GET /groups/{id}/projects`, `GET /users/{name}/projects` | `GET /projects/{id}/repository/branches?search=`, its `protected` | `GET /projects/{id}/environments` | `X-Next-Page` |
+| `bitbucket` | the issuer's workspace alone (`GET /workspaces/{slug}`), else `GET /user/permissions/workspaces` | `GET /repositories/{workspace}?q=name~"…"` | `GET /repositories/{workspace}/{slug}/refs/branches`, protection not said | none: the tokens carry no environment claim | `next` |
+| `forgejo` | the user and `GET /user/orgs` | `GET /repos/search?uid=&exclusive=true&q=` | `GET /repos/{owner}/{repo}/branches`, its `protected` | none | `Link` |
+
+Built (package P5): [browse](../../internal/ci/browse) (one file per kind, `Service`), [mappings_pick.go](../../internal/ci/mappings_pick.go)
+(`ConditionOfPick`), [issuers_browse.go](../../internal/ci/issuers_browse.go) (`BrowseKind`, `DefaultBrowseProvider`),
+[ci_browse_api.go](../../internal/api/v1/ci_browse_api.go), migration `ci_browse`. The REST shapes come from the providers'
+documentation, not from recordings ([testdata](../../internal/ci/browse/testdata/sources.json)). Tests: the adapters on those shapes
+and the pick per profile (unit), `TestR_CI_038_Browse*` against the provider double (`test/cistub`, integration area `login`) and
+`TestR_CI_038_APickSavesAWriteMappingThatMatchesItsJob` (area `ci`).
 
 **Acceptance criteria**
 
@@ -5413,6 +5448,68 @@ would revisit (a) if administrators had to register connections more often than 
 **Applied in the spec:** R-CI-037; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047;
 [ha-and-helm.md](ha-and-helm.md) (the chart's mounts).
 
+### Q-CI-81 · Browsing exists only where a pick becomes a pin
+
+Status: **Decided by the development agent** (decision e of the CI plan, package P5); it stands until the owner objects.
+
+Context: the owner asked that a user can search the CI providers made available, "z.B. bei Github eine private Organisation zu
+durchsuchen und dort Repositories und Branches auszuwählen um mit der Rechtevergabe zu beginnen". Which CI systems get a picker?
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Only where a pick becomes a pin: GitHub, GitLab, Bitbucket, Forgejo and Codeberg (chosen) | `browse_provider` takes a connection of the issuer's kind; the other recipes have none | The picker's only purpose is an ID-pinned condition; every picked thing is a claim the token carries | Azure DevOps users type the service connection's ID |
+| (b) Every CI system with a provider API, Azure DevOps through an Entra app | A fifth connection kind | One flow for all | Its tokens (Entra path) carry no repository or branch: nothing picked there could become a condition (R-CI-032) |
+
+**Choice:** (a). An issuer's connection defaults to the one on the host that runs its CI system, so the administrator of a
+standard installation sets nothing.
+
+**Rationale:** the pick is worth what it pins. The development agent would revisit (a) for a CI system whose tokens name a
+repository at a provider Quader can browse.
+
+**Applied in the spec:** R-CI-001 (`browse_provider`), R-CI-038; [api-and-ui.md](api-and-ui.md) R-UI-281.
+
+### Q-CI-84 · The picker stores display labels beside the IDs
+
+Status: **Decided by the development agent** (decision h of the CI plan, package P5); it stands until the owner objects.
+
+Context: a picked condition compares IDs (`repository_id equals "812734"`). A reader of the mapping list or the CI view sees the
+number and no name until a job has run.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `ci_mappings.labels`: value → text, display only (chosen) | The pick's answer carries them, the save keeps them, a read returns them | Lists show `repository_id = 812734 (acme/app)` before the first run; no call to a provider at read time | The text is the writer's word, not the provider's (H-2575) |
+| (b) Resolve the IDs at read time | Each list asks the provider | Always current | A provider call per row, with whose account? |
+| (c) No labels | Nothing stored | Nothing to keep current | The pick's names are lost at save |
+
+**Choice:** (a), bounded at 16 entries of 256 characters. An edit that removes a pin drops its label (the editor sends only the
+labels of values the condition still compares); a change of labels alone ends no issued grant.
+
+**Rationale:** the reader of a mapping needs the name, and the pick knew it. The development agent would revisit (a) if labels
+were taken for the truth (H-2575).
+
+**Applied in the spec:** R-CI-019, R-CI-038; [api-and-ui.md](api-and-ui.md) R-UI-281.
+
+### Q-CI-85 · A browse key travels as a query parameter, and a cursor is a page value
+
+Status: **Decided by the development agent** (package P5); it stands until the owner objects.
+
+Context: the plan named the routes `…/browse/repositories/{rid}/branches`. GitHub's, Bitbucket's and Forgejo's repository key is
+`owner/name`, and the providers page by a URL they hand out.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `…/browse/branches?repository=owner/name`; the next page is the provider's page value, checked against `^[A-Za-z0-9_-]{1,128}$` (chosen) | One route per list; a cursor is never a URL | A slash in a key survives every proxy; the server never follows a URL a provider or a client gave | The path does not nest |
+| (b) The key in the path, `%2F`-escaped | Nested routes | As planned | Proxies and routers decode `%2F` differently |
+| (c) The provider's next URL as the cursor | No parsing | Exact | The server would call a URL the client sent: a request to any host |
+
+**Choice:** (a). A list the provider cannot search (GitHub's branches and environments and installations, Forgejo's organizations
+and branches) is filtered within the page the provider sends, and **Show more** reads the next page.
+
+**Rationale:** a key or a cursor from the browser must never name another host. The development agent would revisit the filter
+within a page if a provider offers a search for it.
+
+**Applied in the spec:** R-CI-038.
+
 ### Q-CI-86 · A write where the token names no repository or branch pins the identity
 
 Status: **Decided by the owner on 2026-12-04** — "CI decision 4: Option b." (his CI decision 4).
@@ -5694,10 +5791,9 @@ A mapping meant for "every project below group `acme`" on a public issuer must e
 list every subgroup's `namespace_id` or project ID, or fall back on `namespace_path` globs. Path
 globs can be satisfied by a group created later under a released path. The pinning rule forces at
 least one ID, so the exposure is limited to subgroups added later and not yet listed. Keeping
-those ID lists current is a manual task. Resolving a group's ID to its subgroups through the GitLab API is parked in
-[FULL.md](../projektplan/FULL.md#m10--identity-access-and-ci-breadth) as a topic the owner wants to discuss first
-(2026-11-02), not as a decided feature: a lookup with a credential of Quader's own could show a user groups and projects
-that the user cannot see in GitLab, so each user would likely bring their own GitLab token.
+those ID lists current is a manual task. The pipeline picker (R-CI-038) lists a group's subgroups and projects by ID with the
+user's own GitLab login, so nobody types the IDs and nobody sees what their own login does not; the gap stays: a subgroup created
+later is not in a condition written before it.
 
 ### H-30 · Path-only read mappings on private issuers follow released paths
 

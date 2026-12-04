@@ -67,6 +67,7 @@ const (
 	PinRequired                  Reason = "pin_required"
 	PinClaimNotImmutable         Reason = "pin_claim_not_immutable"
 	PublicIssuerRequired         Reason = "public_issuer_required"
+	BrowseProviderInvalid        Reason = "browse_provider_invalid" // R-CI-038: a connection of another CI system
 	KindNotAvailable             Reason = "kind_not_available"
 	IssuerManagedByConfiguration Reason = "issuer_managed_by_configuration"
 	DiscoveryUnreachable         Reason = "discovery_unreachable"

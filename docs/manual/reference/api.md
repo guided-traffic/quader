@@ -364,7 +364,7 @@ The UI sessions of a user.
 The accounts users connect at CI providers to pick pipelines.
 
 <details>
-<summary>6 operations</summary>
+<summary>10 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -372,6 +372,10 @@ The accounts users connect at CI providers to pick pipelines.
 | List the caller's connected accounts | `GET` `/api/v1/users/me/ci-accounts` | Signed in |
 | Connect an account with a pasted token | `POST` `/api/v1/users/me/ci-accounts` | Signed in |
 | Disconnect one of the caller's accounts | `DELETE` `/api/v1/users/me/ci-accounts/{id}` | Signed in |
+| List the tenants an account sees at its provider | `GET` `/api/v1/users/me/ci-accounts/{id}/browse/tenants` | Signed in |
+| List a tenant's repositories at the provider | `GET` `/api/v1/users/me/ci-accounts/{id}/browse/repositories` | Signed in |
+| List a repository's branches at the provider | `GET` `/api/v1/users/me/ci-accounts/{id}/browse/branches` | Signed in |
+| List a repository's environments at the provider | `GET` `/api/v1/users/me/ci-accounts/{id}/browse/environments` | Signed in |
 | List a user's connected accounts | `GET` `/api/v1/users/{username}/ci-accounts` | `identities:read` |
 | Disconnect a user's account | `DELETE` `/api/v1/users/{username}/ci-accounts/{id}` | `identities:write` |
 
@@ -449,7 +453,7 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>33 operations</summary>
+<summary>35 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -472,6 +476,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | Let every job of a CI issuer read | `PUT` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
 | Stop letting every job of a CI issuer read | `DELETE` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
 | Dry-run the mappings of a CI issuer against a claim set | `POST` `/api/v1/ci/issuers/{issuer}/evaluate` | `ci:read` |
+| Turn a pick at the provider into a mapping's condition | `POST` `/api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ci:read` |
 | Read a ready-to-paste CI snippet | `GET` `/api/v1/ci/issuers/{issuer}/snippets/{kind}` | `ci:read` |
 | List the issued CI tokens | `GET` `/api/v1/ci/issuances` | `tokens:read` |
 | Read one issuance record with its usage | `GET` `/api/v1/ci/issuances/{tokenId}` | `tokens:read` |
@@ -484,6 +489,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | Replace a CI mapping of a project | `PUT` `/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `ci:write`, or Owner of the project; a recent sign-in |
 | Delete a CI mapping of a project | `DELETE` `/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `ci:write`, or Owner of the project; a recent sign-in |
 | Dry-run the project's mappings against a claim set | `POST` `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | `ci:read`, or Owner of the project |
+| Turn a pick at the provider into a condition of the project's mapping | `POST` `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick` | `ci:read`, or Owner of the project |
 | Read a ready-to-paste CI snippet for a mapping of a project | `GET` `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}` | `ci:read`, or Owner of the project |
 | List the CI tokens issued through a project's mappings | `GET` `/api/v1/projects/{projectKey}/ci/issuances` | `tokens:read`, or Owner of the project |
 

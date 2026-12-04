@@ -1,0 +1,20 @@
+{
+ "note": "The providers' documented example answers, trimmed to a few members beside the ones Quader reads; none is a recording (Q-CI-88: documented, not recorded).",
+ "github/installations.json": "documented https://docs.github.com/en/rest/apps/installations#list-app-installations-accessible-to-the-user-access-token",
+ "github/repositories.json": "documented https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-user-access-token",
+ "github/search.json": "documented https://docs.github.com/en/rest/search/search#search-repositories",
+ "github/branches.json": "documented https://docs.github.com/en/rest/branches/branches#list-branches",
+ "github/environments.json": "documented https://docs.github.com/en/rest/deployments/environments#list-environments",
+ "gitlab/namespaces.json": "documented https://docs.gitlab.com/api/namespaces/#list-all-namespaces",
+ "gitlab/projects.json": "documented https://docs.gitlab.com/api/groups/#list-projects",
+ "gitlab/branches.json": "documented https://docs.gitlab.com/api/branches/#list-repository-branches",
+ "gitlab/environments.json": "documented https://docs.gitlab.com/api/environments/#list-environments",
+ "bitbucket/workspace.json": "documented https://developer.atlassian.com/cloud/bitbucket/rest/api-group-workspaces/#api-workspaces-workspace-get",
+ "bitbucket/workspaces.json": "documented https://developer.atlassian.com/cloud/bitbucket/rest/api-group-workspaces/#api-user-permissions-workspaces-get",
+ "bitbucket/repositories.json": "documented https://developer.atlassian.com/cloud/bitbucket/rest/api-group-repositories/#api-repositories-workspace-get",
+ "bitbucket/branches.json": "documented https://developer.atlassian.com/cloud/bitbucket/rest/api-group-refs/#api-repositories-workspace-repo-slug-refs-branches-get",
+ "forgejo/user.json": "documented https://codeberg.org/api/swagger#/user/userGetCurrent",
+ "forgejo/orgs.json": "documented https://codeberg.org/api/swagger#/organization/orgListCurrentUserOrgs",
+ "forgejo/repos-search.json": "documented https://codeberg.org/api/swagger#/repository/repoSearch",
+ "forgejo/branches.json": "documented https://codeberg.org/api/swagger#/repository/repoListBranches"
+}

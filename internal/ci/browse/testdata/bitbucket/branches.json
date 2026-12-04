@@ -1,0 +1,21 @@
+{
+ "pagelen": 10,
+ "page": 1,
+ "size": 1,
+ "values": [
+  {
+   "type": "branch",
+   "name": "master",
+   "target": {
+    "type": "commit",
+    "hash": "9d3e7b3a2f0bd1b5d6ad5eec7f9e1c32d1b8ff0a"
+   },
+   "merge_strategies": [
+    "merge_commit",
+    "squash",
+    "fast_forward"
+   ],
+   "default_merge_strategy": "merge_commit"
+  }
+ ]
+}

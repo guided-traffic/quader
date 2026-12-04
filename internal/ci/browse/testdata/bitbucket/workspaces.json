@@ -1,0 +1,23 @@
+{
+ "pagelen": 10,
+ "page": 1,
+ "size": 11,
+ "next": "https://api.bitbucket.org/2.0/user/permissions/workspaces?pagelen=10&page=2",
+ "values": [
+  {
+   "type": "workspace_membership",
+   "permission": "owner",
+   "user": {
+    "type": "user",
+    "uuid": "{470c176d-3574-44ea-bb41-89e8638bcca4}",
+    "nickname": "evzijst"
+   },
+   "workspace": {
+    "type": "workspace",
+    "uuid": "{a15fb181-db1f-48f7-b41f-e1eff06929d6}",
+    "slug": "bbworkspace1",
+    "name": "Atlassian Bitbucket"
+   }
+  }
+ ]
+}

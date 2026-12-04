@@ -92,6 +92,21 @@
         <p class="muted" i18n="@@ci.editor.condition-hint">
           The mapping applies to a job when this is true of the claims of its ID token. Pin a repository or a group by its ID, which a rename cannot change.
         </p>
+        @if (browse() && writable()) {
+          <div class="pick-row">
+            <button type="button" class="btn btn-default" data-testid="ci-pick" (click)="openPicker()">
+              <span class="material-icons" aria-hidden="true">travel_explore</span>
+              {{ pickLabel() }}
+            </button>
+            <span class="muted" i18n="@@ci.editor.pick-hint">Find the repository and the branch at the provider instead of typing their IDs.</span>
+          </div>
+        }
+        @if (connectOutcome(); as text) {
+          <p class="hint warn" role="status" data-testid="ci-connect-outcome">
+            <span class="material-icons" aria-hidden="true">info</span>
+            <span>{{ text }}</span>
+          </p>
+        }
         <div class="view-switch segmented" role="group" aria-label="View" i18n-aria-label="@@ci.editor.view">
           <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'builder'" (click)="showBuilder()" i18n="@@ci.editor.view-builder">Builder</button>
           <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'json'" (click)="showJson()" i18n="@@ci.editor.view-json">JSON</button>

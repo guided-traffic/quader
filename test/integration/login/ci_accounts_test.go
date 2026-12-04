@@ -30,7 +30,7 @@ import (
 )
 
 // The connected accounts at CI providers against the provider double (identity-and-authentication.md R-AUTH-047, R-CI-037): two
-// replicas behind the edge, a GitHub connection with an app, a GitLab one with an app and a Forgejo one where users paste a token.
+// replicas behind the edge, a GitHub, a GitLab and a Bitbucket connection with an app and a Forgejo one where users paste a token.
 // Each test proves one row of the threat table of docs/security/connected-accounts.md.
 
 const ciAppSecret = "app-secret-of-the-double"
@@ -49,7 +49,11 @@ func ciEnv(t *testing.T, mut ...func(*config.Auth)) (*env, *cistub.Stub) {
 		{Name: "gh", Kind: "github", WebURL: srv.URL + "/github", APIURL: srv.URL + "/github/api", ClientID: "quader-app", ClientSecretFile: secretFile},
 		{Name: "gl", Kind: "gitlab", WebURL: srv.URL + "/gitlab", ClientID: "quader-app", ClientSecretFile: secretFile},
 		{Name: "forge", Kind: "forgejo", WebURL: srv.URL + "/forgejo"},
+		// Bitbucket's authorization request names no redirect URI: the double returns to the callback registered for its app.
+		{Name: "bb", Kind: "bitbucket", WebURL: srv.URL + "/bitbucket", APIURL: srv.URL + "/bitbucket/2.0", ClientID: "quader-app", ClientSecretFile: secretFile},
 	}
+	stub.RegisterCallback(cistub.Bitbucket, e.baseURL+"/auth/connect/bb/callback")
+	stub.SignIn(cistub.Bitbucket, cistub.User{ID: "{470c176d-3574-44ea-bb41-89e8638bcca4}", Login: "alice-bb"})
 	stub.SignIn(cistub.GitHub, cistub.User{ID: "583231", Login: "octo-alice"})
 	stub.SignIn(cistub.GitLab, cistub.User{ID: "77", Login: "alice-gl"})
 	auth := e.defaultAuth()
@@ -460,7 +464,7 @@ func TestR_AUTH_047_DisconnectPasteAndRemoval(t *testing.T) {
 			var err error
 			removed, err = account.ApplyDeclared(ctx, tx, e.audit, audit.Actor{Kind: "system", Name: "configuration"}, e.ciProviders[:1])
 			return err
-		}); err != nil || removed != 2 {
+		}); err != nil || removed != int64(len(e.ciProviders)-1) {
 			t.Fatalf("apply: %d, %v", removed, err)
 		}
 		if l := alice.accounts(); len(l) != 0 || e.tokenRows(t) != 0 {

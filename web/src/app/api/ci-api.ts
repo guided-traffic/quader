@@ -34,6 +34,9 @@ export type CiIssuance = Schema<'CiIssuance'>;
 export type CiIssuanceDetail = Schema<'CiIssuanceDetail'>;
 export type CiRevokeRequest = Schema<'CiRevokeRequest'>;
 export type CiProfile = Schema<'CiProfile'>;
+/** What the pipeline picker picked at the provider, and the condition the server makes of it (R-CI-038). */
+export type CiPick = Schema<'CiPick'>;
+export type CiPickCondition = Schema<'CiPickCondition'>;
 export type CiIssuerKind = CiIssuer['kind'];
 
 /** The issuer name pattern (R-CI-002), checked live in the form; the server decides. */
@@ -90,6 +93,8 @@ export abstract class CiApi {
   abstract putEveryJob(issuer: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>>;
   abstract deleteEveryJob(issuer: string, etag: string): Promise<void>;
   abstract evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult>;
+  /** The condition of a pick at the provider and its labels (R-CI-038); stores nothing. */
+  abstract fromPick(issuer: string, pick: CiPick, project: string | null): Promise<CiPickCondition>;
   /**
    * The text of the snippet of `mapping` (R-UI-035): the system route for the system tier, the project's
    * route (`getProjectCiSnippet`, readable by the project's administrators) with a project key.
@@ -217,6 +222,13 @@ export class HttpCiApi extends CiApi {
       ? `/api/v1/projects/${seg(project)}/ci/issuers/${seg(issuer)}/evaluate`
       : `/api/v1/ci/issuers/${seg(issuer)}/evaluate`;
     return (await this.client.post<CiEvaluateResult>(url, request)).body;
+  }
+
+  override async fromPick(issuer: string, pick: CiPick, project: string | null): Promise<CiPickCondition> {
+    const url = project
+      ? `/api/v1/projects/${seg(project)}/ci/issuers/${seg(issuer)}/conditions:from-pick`
+      : `/api/v1/ci/issuers/${seg(issuer)}/conditions:from-pick`;
+    return (await this.client.post<CiPickCondition>(url, pick)).body;
   }
 
   override async snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind = 'gitlab-ci'): Promise<string> {

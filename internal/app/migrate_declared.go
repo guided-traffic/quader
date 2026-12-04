@@ -61,10 +61,11 @@ func DeclaredState(cfg *config.Config, instance string, log *slog.Logger) func(c
 		if err := endRemovedLoginProviders(ctx, s, changes, recorder, cfg, log); err != nil {
 			return err
 		}
-		if err := applyDeclaredCIIssuers(ctx, s, changes, recorder, cfg, log); err != nil {
+		// The provider connections first: a declared issuer names its browse_provider among them (R-CI-038).
+		if err := applyDeclaredCIProviders(ctx, s, recorder, cfg, log); err != nil {
 			return err
 		}
-		if err := applyDeclaredCIProviders(ctx, s, recorder, cfg, log); err != nil {
+		if err := applyDeclaredCIIssuers(ctx, s, changes, recorder, cfg, log); err != nil {
 			return err
 		}
 		if err := applySignatureAnchors(ctx, s, changes, recorder, cfg, log); err != nil {

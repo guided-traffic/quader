@@ -51,6 +51,10 @@ func (s *Server) ListProjectCiIssuers(w http.ResponseWriter, r *http.Request, _ 
 			r := c.Recipe
 			item.Recipe = &r
 		}
+		if c.BrowseProvider != "" {
+			b := c.BrowseProvider
+			item.BrowseProvider = &b
+		}
 		items = append(items, item)
 	}
 	writeJSON(w, r, http.StatusOK, gen.CiIssuerChoiceList{Items: items})

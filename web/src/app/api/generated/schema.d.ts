@@ -2447,6 +2447,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/ci-accounts/{id}/browse/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the tenants an account sees at its provider
+         * @description One page of the groups, organizations, users or workspaces the connected account sees (R-CI-038): GitHub the app's installations, GitLab its namespaces with subgroups, Bitbucket its workspaces, Forgejo the user and its organizations.
+         *     Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+         */
+        get: operations["browseCiTenants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/ci-accounts/{id}/browse/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List a tenant's repositories at the provider
+         * @description One page of the tenant's repositories (GitLab's projects) the account sees, with their immutable IDs (R-CI-038).
+         *     Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+         */
+        get: operations["browseCiRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/ci-accounts/{id}/browse/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List a repository's branches at the provider
+         * @description One page of the repository's branches, each with whether the provider protects it (`null` where its list does not say, Bitbucket) (R-CI-038).
+         *     Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+         */
+        get: operations["browseCiBranches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/ci-accounts/{id}/browse/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List a repository's environments at the provider
+         * @description One page of the repository's deployment environments (R-CI-038); empty for a CI system whose tokens carry no environment claim (Bitbucket, Forgejo).
+         *     Only a UI session: any other credential answers `403 session_required`. Without access in this sign-in, or when the provider no longer accepts it, `409 connect_required` names the connection (`provider`), how it connects (`connect`) and, for an app, `startUrl`. GitHub's single sign-on answers `403 ci_provider_sso_required` with `authorizeUrl`; a provider's rate limit `429 ci_provider_rate_limited` with `retryAt`; another failure `502 ci_provider_unavailable` naming the call and the status. Each answer records `ci_account.used`.
+         */
+        get: operations["browseCiEnvironments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{username}/ci-accounts": {
         parameters: {
             query?: never;
@@ -3677,6 +3773,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ci/issuers/{issuer}/conditions:from-pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a pick at the provider into a mapping's condition
+         * @description Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+         *     issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+         *     with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+         *     protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+         *     answers `422 pick_not_supported`.
+         */
+        post: operations["ciConditionFromPick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ci/issuers/{issuer}/snippets/{kind}": {
         parameters: {
             query?: never;
@@ -3905,6 +4028,31 @@ export interface paths {
          * @description As `evaluateCiMappings`, over the project's tier only: the trace shows nothing of the system tier or of another project (Q-CI-26). An issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
          */
         post: operations["evaluateProjectCiMappings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+                /** @description The CI issuer name. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a pick at the provider into a condition of the project's mapping
+         * @description As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+         */
+        post: operations["projectCiConditionFromPick"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12021,6 +12169,8 @@ export interface components {
              * @default false
              */
             availableToProjects: boolean;
+            /** @description The provider connection of `ci.providers` the mapping editor's picker browses this CI system with (R-CI-038). A connection of the issuer's own CI system only (`gitlab` for a GitLab issuer, `forgejo` for the recipe `forgejo`); another answers `422 browse_provider_invalid`. Omitted or null on create: the connection of the issuer's kind on the host that runs it; `""` names none. */
+            browseProvider?: string | null;
             /** @description Only for `generic`: the recipe of R-CI-034 (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`) whose values fill what the body leaves out. */
             recipe?: string;
             /** @description Only for `generic`: the claim path that is true when the CI system confirms the ref is protected (R-CI-011); absent or null takes the recipe's, `[]` names none (R-CI-032). */
@@ -12108,6 +12258,8 @@ export interface components {
              * @default false
              */
             availableToProjects: boolean;
+            /** @description The provider connection the picker browses this CI system with (R-CI-038), null for none. */
+            browseProvider: string | null;
             /** @description The recipe a `generic` issuer was made from (R-CI-034), null for a named kind and a generic issuer without one. */
             recipe: string | null;
             /** @description The claim path of the confirmed protection, null where the CI system asserts none (R-CI-032); fixed by the profile for a named kind and null there (the profile names it). */
@@ -12241,6 +12393,10 @@ export interface components {
                 /** @default false */
                 allowUnprotectedRefs: boolean;
             };
+            /** @description The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`). */
+            labels?: {
+                [key: string]: string;
+            };
             readonly tier?: string;
             readonly project?: string;
             /** @description Required to create a project mapping; the issuer routes take it from the path. */
@@ -12278,6 +12434,10 @@ export interface components {
                 crossProjectSource: "deny" | "read_only";
                 /** @default false */
                 allowUnprotectedRefs: boolean;
+            };
+            /** @description The picker's display texts of the values the condition compares (R-CI-038), empty for none. */
+            labels: {
+                [key: string]: string;
             };
             /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1. */
             tier: string;
@@ -12584,9 +12744,39 @@ export interface components {
             repositoryClaim?: string[] | null;
             refClaim?: string[] | null;
             environmentClaim?: string[] | null;
+            /** @description The provider connection the picker browses this CI system with (R-CI-038), null for none. */
+            browseProvider?: string | null;
         };
         CiIssuerChoiceList: {
             items: components["schemas"]["CiIssuerChoice"][];
+        };
+        /** @description What the picker picked at the provider (R-CI-038): a tenant, or a repository with a branch and an environment. */
+        CiPick: {
+            tenant?: {
+                /** @description The tenant's immutable ID as the job's token carries it. */
+                id: string;
+                name: string;
+            };
+            repository?: {
+                /** @description The repository's immutable ID as the job's token carries it. */
+                id: string;
+                path: string;
+            };
+            /** @description The branch's name; the condition writes it in the profile's ref form. */
+            branch?: string;
+            environment?: string;
+            /**
+             * @description The mapping's grants write: the protection claim is pinned where the CI system confirms protection.
+             * @default false
+             */
+            write: boolean;
+        };
+        CiPickCondition: {
+            match: components["schemas"]["CiCondition"];
+            /** @description The display texts of the IDs the condition compares (Q-CI-84). */
+            labels: {
+                [key: string]: string;
+            };
         };
         /**
          * @description A service account (R-AUTH-020, R-AUTH-046) of the instance, a project or a repository. `name` is the name within its place:
@@ -13387,6 +13577,50 @@ export interface components {
         };
         ConnectedAccountList: {
             items: components["schemas"]["ConnectedAccount"][];
+        };
+        CiBrowseTenant: {
+            /** @description The immutable ID as the job's token carries it. */
+            id: string;
+            /** @description Its path, login or slug. */
+            name: string;
+            /** @description `organization`, `user`, `group` or `workspace`. */
+            kind: string;
+            /** @description What `browseCiRepositories` takes as `tenant`. */
+            key: string;
+        };
+        CiBrowseTenantPage: {
+            items: components["schemas"]["CiBrowseTenant"][];
+            /** @description The cursor of the next page, `null` on the last. */
+            next: string | null;
+        };
+        CiBrowseRepository: {
+            /** @description The immutable ID as the job's token carries it. */
+            id: string;
+            path: string;
+            /** @description What `browseCiBranches` and `browseCiEnvironments` take as `repository`. */
+            key: string;
+            private: boolean;
+            defaultBranch?: string | null;
+        };
+        CiBrowseRepositoryPage: {
+            items: components["schemas"]["CiBrowseRepository"][];
+            next: string | null;
+        };
+        CiBrowseBranch: {
+            name: string;
+            /** @description Whether the provider protects the branch; `null` where its list does not say. */
+            protected: boolean | null;
+        };
+        CiBrowseBranchPage: {
+            items: components["schemas"]["CiBrowseBranch"][];
+            next: string | null;
+        };
+        CiBrowseEnvironment: {
+            name: string;
+        };
+        CiBrowseEnvironmentPage: {
+            items: components["schemas"]["CiBrowseEnvironment"][];
+            next: string | null;
         };
         ConnectedAccountPaste: {
             /** @description The connection's name. */
@@ -27346,6 +27580,162 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    browseCiTenants: {
+        parameters: {
+            query?: {
+                /** @description The one tenant a per-tenant issuer allows, by its slug (Bitbucket's workspace of the issuer URL): the list holds it alone. */
+                only?: string;
+                /** @description The text typed in the picker's search field; the list holds the matches. Omitted lists every entry. */
+                q?: string;
+                /** @description The `next` of the previous page; omitted asks for the first. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiBrowseTenantPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    browseCiRepositories: {
+        parameters: {
+            query: {
+                /** @description The `key` of a tenant of `browseCiTenants`. */
+                tenant: string;
+                /** @description The text typed in the picker's search field; the list holds the matches. Omitted lists every entry. */
+                q?: string;
+                /** @description The `next` of the previous page; omitted asks for the first. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiBrowseRepositoryPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    browseCiBranches: {
+        parameters: {
+            query: {
+                /** @description The `key` of a repository of `browseCiRepositories`: GitHub's, Bitbucket's and Forgejo's hold a slash, so it is a query parameter. */
+                repository: string;
+                /** @description The text typed in the picker's search field; the list holds the matches. Omitted lists every entry. */
+                q?: string;
+                /** @description The `next` of the previous page; omitted asks for the first. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiBrowseBranchPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    browseCiEnvironments: {
+        parameters: {
+            query: {
+                /** @description The `key` of a repository of `browseCiRepositories`. */
+                repository: string;
+                /** @description The text typed in the picker's search field; the list holds the matches. Omitted lists every entry. */
+                q?: string;
+                /** @description The `next` of the previous page; omitted asks for the first. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The connected account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiBrowseEnvironmentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listUserCiAccounts: {
         parameters: {
             query?: never;
@@ -30278,6 +30668,43 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    ciConditionFromPick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiPick"];
+            };
+        };
+        responses: {
+            /** @description The condition and its labels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiPickCondition"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getCiSnippet: {
         parameters: {
             query: {
@@ -30753,6 +31180,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CiEvaluateResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    projectCiConditionFromPick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+                /** @description The CI issuer name. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiPick"];
+            };
+        };
+        responses: {
+            /** @description The condition and its labels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiPickCondition"];
                 };
             };
             400: components["responses"]["BadRequest"];

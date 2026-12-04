@@ -555,6 +555,7 @@ type CiIssuer struct {
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
 	AvailableToProjects      bool
+	BrowseProvider           pgtype.Text
 }
 
 type CiIssuerKey struct {
@@ -588,6 +589,7 @@ type CiMapping struct {
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
 	GrantVersion int64
+	Labels       json.RawMessage
 }
 
 type CiProviderConnection struct {
