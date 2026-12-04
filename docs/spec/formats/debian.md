@@ -1,11 +1,11 @@
 # Debian and Ubuntu APT repositories
 
 Status: specification — built (phase T-17, closed; FULL.md block D row "Debian / APT repositories"): local, remote (modes `pullThrough` and `mirror`) and virtual repositories for
-`apt` and `apt-get` on Debian and Ubuntu; what stays is in [Deferred](#deferred) and in the gaps below. Not built:
+`apt` and `apt-get` on Debian and Ubuntu; what stays is in [Deferred](#deferred) and in the gaps below.
 [R-DEB-036](#r-deb-036--the-upstream-catalogue-and-the-delivery-rules-of-a-debian-remote), the upstream catalogue and the delivery
-rules of a Debian remote (a package of T-24, [remote-curation.md](../remote-curation.md)); of it only the tables are laid, by migration
-[00114](../../../internal/meta/postgres/migrations/00114_remote_curation.sql), and the parse that fills them, the search and the rules
-are not built
+rules of a Debian remote (T-24, [remote-curation.md](../remote-curation.md)), is built except the parse of `Translation-en` (the long
+descriptions the search would match) and **Read the index**
+([Q-CUR-62](../remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait))
 
 This page specifies how Quader serves APT repositories: the format `deb` for local, remote and virtual repositories in the
 Debian repository format; how a local repository takes `.deb` uploads and lists them in suites and components; how Quader

@@ -45,9 +45,10 @@ on:
         description: >-
           The full run on the commit that closes a phase (Q-NPM-46): adds the legs the roadmap reserves for it, the npm
           scenario list and cold-cache install with Valkey stopped, the read-only subset against the public registry, the
-          5-minute Valkey outage under the npm load, the NuGet closing leg (nuget-closing), and the 30-minute fuzz runs of
-          npm's Match and Inspect, of the NuGet readers and version rules and of the reader of a NuGet signature. Choose the
-          closing commit as the ref of the run.
+          npm HA tests on that commit (npm-ha-closing: TestNPMHA with its 5-minute Valkey outage under the npm load, the
+          20-minute pod crash and the npm load scripts; the nightly runs each of them as well), the NuGet closing leg
+          (nuget-closing), and the 30-minute fuzz runs of npm's Match and Inspect, of the NuGet readers and version rules and
+          of the reader of a NuGet signature. Choose the closing commit as the ref of the run.
         type: boolean
         default: false
 
@@ -1845,8 +1846,8 @@ jobs:
   # npm-ha nightly and on dispatch (owner, 2026-11-01). The three-force-delete crash has no CI leg after that and is run
   # by hand (make e2e SET=npm-ha-crash). A dispatch with closing=true (Q-NPM-46) replaces the matrix with the legs of the
   # commit that closes the phase: npm-closing (the scenario list and the cold-cache install with Valkey stopped, and the
-  # read-only subset against the public registry) and npm-ha-closing (npm-ha, the 20-minute pod crash and the 5-minute
-  # Valkey outage under the npm load). The closing run also runs fuzz-npm, below.
+  # read-only subset against the public registry) and npm-ha-closing (TestNPMHA, whose 5-minute Valkey outage under the npm
+  # load the nightly's npm-ha runs as well, the 20-minute pod crash and TestNPMPerf). The closing run also runs fuzz-npm, below.
   # The ports differ from the e2e job's (8080, 8086) so that the jobs can share a runner host.
   e2e-npm:
     name: e2e (${{ matrix.set }})

@@ -2,8 +2,8 @@
 
 Status: built, except R-NUGET-011 (autocomplete), R-NUGET-021 and R-NUGET-022 (the symbol server and the symbol proxy), the pass-through
 of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025 (the metadata reindex),
-R-NUGET-029 (upstream package digests from catalog leaves) and R-NUGET-035 (the upstream catalogue and the delivery rules of a remote, in
-work); NuGet v2 is deferred (INV-14)
+and R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
+[remote-curation.md](../remote-curation.md)) is built; NuGet v2 is deferred (INV-14)
 
 This page specifies how Quader serves NuGet packages: the NuGet v3 server API for local, remote
 and virtual repositories under `/api/nuget/<projectKey>/<repoKey>/`, package ingestion and `.nuspec` parsing,

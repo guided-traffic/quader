@@ -1,6 +1,6 @@
 # OCI and Docker registry
 
-Status: built, except R-OCI-038 (the upstream catalogue and the delivery rules of a remote, in work); phase T-16, FULL.md block B F4:
+Status: built, R-OCI-038 (the upstream catalogue and the delivery rules of a remote, [remote-curation.md](../remote-curation.md)) among it; phase T-16, FULL.md block B F4:
 local, remote (modes `pullThrough` and `mirror`) and virtual repositories for container images and other OCI content, Docker CLI and
 Podman as tested clients; what stays is in [Deferred](#deferred) and in [What this does not cover](#what-this-does-not-cover)
 

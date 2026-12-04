@@ -2,8 +2,8 @@
 
 Status: built, except R-NPM-020 and R-NPM-021 (web login, legacy login and logout), R-NPM-022 (trusted
 publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata), R-NPM-036 (a deploy of a
-tarball without the npm client), R-NPM-037 (search), R-NPM-039 (the build-tool lookup) and R-NPM-049 (the upstream catalogue and the
-delivery rules of a remote, in work)
+tarball without the npm client), R-NPM-037 (search) and R-NPM-039 (the build-tool lookup); R-NPM-049 (the upstream catalogue and the
+delivery rules of a remote, [remote-curation.md](../remote-curation.md)) is built
 
 This page specifies how Quader speaks the npm registry protocol for local, remote and virtual
 npm repositories: the endpoints below `/api/npm/<projectKey>/<repoKey>/`, how the npm format plug-in classifies

@@ -1,7 +1,7 @@
 # Ansible Galaxy repositories
 
-Status: built (block B, unit F0 of [FULL.md](../../projektplan/FULL.md)), except R-ANS-047 (the upstream catalogue and the delivery
-rules of a remote, in work) and the restore of a version from the trash
+Status: built (block B, unit F0 of [FULL.md](../../projektplan/FULL.md)), R-ANS-047 (the upstream catalogue and the delivery rules of a
+remote, [remote-curation.md](../remote-curation.md)) among it, except the restore of a version from the trash
 ([H-852](#h-852--the-restore-of-a-version-from-the-trash-is-not-served)): the format skeleton, the local class (publish, import tasks, the
 three read operations, tombstones, the reindex, the package screens), the remote class with the mirror and roles by translation, the
 virtual class, the client surface, the import of an existing Galaxy (R-ANS-027) and the hub token exchange (R-ANS-019, never run against

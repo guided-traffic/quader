@@ -32,7 +32,7 @@
 #   e2e.sh npm-ha-soak  the pod crash with ten force-deletes over 20 minutes, then the npm load scripts of R-ARCH-027
 #                       (perf/k6/npm.js, reported), and the clients-first measurement of a mirror (TestNPMMirror_R_REPO_055_ClientsFirst, R-REPO-055,
 #                       with its install-time ratio enforced when the job sets QUADER_PERF_GATE=1); the nightly Performance workflow runs it. npm-ha-closing
-#                       runs npm-ha, npm-ha-soak and the Valkey outage in one go
+#                       runs TestNPMHA (with its 5-minute Valkey outage), the pod crash and TestNPMPerf in one go
 #   e2e.sh ha-suite    the failure scenarios of R-HA-052 that npm-ha does not run, under the npm load (TestHASuite_...): the audit forward of
 #                       R-NPM-038 cut by a pod deletion, the object-store outage (30 s, and 5 min with a replica deleted), the PostgreSQL
 #                       and the Valkey primary loss and the loss of a node (docker stop); the scatter profile, three client pods, the counting
@@ -201,7 +201,7 @@ case "$set_name" in
   # (TestNPMHA_..., test/e2e/npm_ha_worker_pool*_test.go; CI: e2e-npm leg npm-ha of the nightly HA and Performance workflow); the pod crash in a set of its own (npm-ha-crash, three force-deletes,
   # run by hand). The soak
   # (nightly) runs the pod crash with ten force-deletes, then perf/k6/npm.js against one replica (TestNPMPerf, reported,
-  # not gated) and the clients-first measurement of a mirror, whose install-time ratio the job enforces (QUADER_PERF_GATE=1 in performance.yml, Q-REPO-197). npm-ha-closing runs all of it and adds the 5-minute Valkey outage of the full suite (closing run).
+  # not gated) and the clients-first measurement of a mirror, whose install-time ratio the job enforces (QUADER_PERF_GATE=1 in performance.yml, Q-REPO-197). npm-ha-closing runs TestNPMHA (its 5-minute Valkey outage with a packages pod deleted among them), the crash and TestNPMPerf on the closing commit.
   npm-ha) run='^TestNPMHA($|_)'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NPMSTUB=1 ;;
   npm-ha-crash) run='^TestNPMHACrash$'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NPMSTUB=1 ;;
   npm-ha-soak) run='^TestNPM(HACrash|Perf|Mirror_R_REPO_055_ClientsFirst)$'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NPMSTUB=1 QUADER_E2E_NPM_CRASH_SOAK=1 ;;

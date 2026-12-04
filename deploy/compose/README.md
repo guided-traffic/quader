@@ -9,6 +9,9 @@ This setup is **not** highly available. It is one node with one copy of each ser
 logs as meant for development. When a container fails, it restarts and its clients wait. For production on Kubernetes use the
 [Helm chart](../../README.md#-install-with-helm).
 
+Where Quader's screens say "Helm configuration", this setup means [quader.yaml](quader.yaml) and [quader.env](quader.env) (with the
+profile `malware-scan`, [quader.malware-scan.env](quader.malware-scan.env)).
+
 ```mermaid
 flowchart LR
   client["browser, npm, docker, …"] -- "https :8443" --> quader["quader<br/>serve --role all"]
