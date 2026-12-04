@@ -13,13 +13,16 @@ describe('Connected accounts (R-UI-280)', () => {
   it('R-UI-280 a row says the provider, the login, how it was connected, what Quader may do and that this sign-in holds the access', async () => {
     const { root } = await renderScreen(ConnectedAccounts);
     const t = text(root);
-    for (const want of ['GitHub', 'github.com', 'octo-alice', 'Authorized app', 'Read repositories, branches and workflows', 'Active for this sign-in until']) {
+    for (const want of ['GitHub', 'octo-alice', 'Authorized app', 'Read repositories, branches and workflows', 'Active', 'until']) {
       expect(t).toContain(want);
     }
+    // The public host of a kind says nothing the name does not; a self-hosted instance's address stands under its name.
+    expect(t).not.toContain('github.com');
+    expect(t).toContain('code.example.com');
     // An app connects through the provider and returns here; a provider without one takes a pasted token.
     const app = root.querySelector<HTMLAnchorElement>('[data-testid="connect-app"]');
     expect(app?.getAttribute('href')).toBe('/auth/connect/github/start?return_to=%2Fui%2Fuser-settings%2Fconnected-accounts');
-    expect(root.querySelector('[data-testid="connect-token"]')?.textContent).toContain('Connect Forgejo');
+    expect(root.querySelector('[data-testid="connect-token"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Connect Forgejo');
     expect(await seriousViolations(root)).toEqual([]);
   });
 
@@ -70,7 +73,7 @@ describe('Connected accounts (R-UI-280)', () => {
     const { root, get, fixture } = await renderScreen(UserCiAccounts, { inputs: { username: 'alice' } });
     const t = text(root);
     expect(t).toContain('octo-alice');
-    expect(t).not.toContain('Active for this sign-in');
+    expect(t).not.toContain('until');
     buttonByText(root, 'Disconnect octo-alice').click();
     await settle(fixture);
     expect(text(overlay())).toContain('Nothing is revoked at the provider');

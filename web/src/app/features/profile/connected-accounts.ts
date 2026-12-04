@@ -5,7 +5,7 @@ import { ApiError } from '../../api/problem';
 import { CiAccountsOffer } from '../../core/ci-accounts-offer';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
-import { howConnected, providerHost, providerMay, providerName } from '../../shared/ci-account-words';
+import { howConnected, providerLabel, providerMay } from '../../shared/ci-account-words';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
@@ -59,31 +59,34 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
       @for (a of accounts(); track a.id) {
         <tr>
           <th scope="row">
-            <span class="provider">{{ name(a.kind) || a.provider }} <span class="muted" translate="no">· {{ host(a.webUrl) }}</span></span>
-            <span class="login" translate="no">{{ a.login }}</span>
+            <span>{{ label(a).name }}</span>
+            @if (label(a).host; as host) {
+              <span class="secondary" translate="no">{{ host }}</span>
+            }
+            <span class="secondary" translate="no">{{ a.login }}</span>
           </th>
           <td>
             {{ how(a.how) }}
-            <span class="muted may">{{ may(a.kind) }}</span>
+            <span class="secondary">{{ may(a.kind) }}</span>
           </td>
           <td>
             @if (a.activeUntil) {
-              <span class="ok"><span class="material-icons" aria-hidden="true">check_circle</span><ng-container i18n="@@ci-accounts.active">Active for this sign-in until</ng-container></span>
-              <time class="when" [attr.datetime]="a.activeUntil">{{ a.activeUntil | time }}</time>
+              <span class="badge ok"><span class="material-icons" aria-hidden="true">check_circle</span><ng-container i18n="@@ci-accounts.active">Active</ng-container></span>
+              <span class="secondary"><ng-container i18n="@@ci-accounts.until">until</ng-container>&ngsp;<time [attr.datetime]="a.activeUntil">{{ a.activeUntil | time }}</time></span>
             } @else {
-              <span class="muted" i18n="@@ci-accounts.idle">Connects when you browse</span>
+              <span class="no-time muted" i18n="@@ci-accounts.idle">Connects when you browse</span>
             }
           </td>
           <td>
-            <time class="when" [attr.datetime]="a.connectedAt">{{ a.connectedAt | time }}</time>
+            <time [attr.datetime]="a.connectedAt">{{ a.connectedAt | time }}</time>
             @if (a.lastUsedAt) {
-              <span class="muted used"><ng-container i18n="@@ci-accounts.used">Last used</ng-container>&ngsp;<time [attr.datetime]="a.lastUsedAt">{{ a.lastUsedAt | time }}</time></span>
+              <span class="secondary"><ng-container i18n="@@ci-accounts.used">Last used</ng-container>&ngsp;<time [attr.datetime]="a.lastUsedAt">{{ a.lastUsedAt | time }}</time></span>
             } @else {
-              <span class="muted used" i18n="@@ci-accounts.never">Never used</span>
+              <span class="secondary" i18n="@@ci-accounts.never">Never used</span>
             }
           </td>
           <td class="actions">
-            <button class="btn btn-tertiary" type="button" (click)="disconnect(a)">
+            <button class="btn btn-tertiary act" type="button" (click)="disconnect(a)">
               <ng-container i18n="@@ci-accounts.disconnect">Disconnect</ng-container>
               <span class="visually-hidden" translate="no"> {{ a.login }}</span>
             </button>
@@ -92,28 +95,45 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
       }
     </quader-data-table>
 
+    <!-- The connections to connect at, a list like the one above: the provider, its address only where the name does not say it,
+         how the account is connected, and Connect at the row's end, where Disconnect stands above. -->
     <section class="connect" aria-labelledby="connect-heading">
       <h2 id="connect-heading" i18n="@@ci-accounts.connect-heading">Connect an account</h2>
-      @if (offer.providers().length === 0) {
-        <p class="muted" i18n="@@ci-accounts.no-providers">No CI provider is registered. An administrator registers them in the Helm configuration.</p>
-      } @else {
-        <ul class="providers">
-          @for (p of offer.providers(); track p.name) {
-            <li>
+      <quader-data-table
+        [caption]="connectCaption"
+        [columns]="connectColumns"
+        [empty]="offer.providers().length === 0"
+        emptyText="No CI provider is registered. An administrator registers them in the Helm configuration."
+        i18n-emptyText="@@ci-accounts.no-providers"
+      >
+        @for (p of offer.providers(); track p.name) {
+          <tr>
+            <th scope="row">
+              <span>{{ label(p).name }}</span>
+              @if (label(p).host; as host) {
+                <span class="secondary" translate="no">{{ host }}</span>
+              }
+            </th>
+            <td>
+              {{ connectWith(p) }}
+              <span class="secondary">{{ may(p.kind) }}</span>
+            </td>
+            <td class="actions">
               @if (p.startUrl) {
-                <a class="btn btn-default" [href]="startHref(p)" data-testid="connect-app">
-                  <ng-container i18n="@@ci-accounts.connect">Connect {{ name(p.kind) }}</ng-container>
+                <a class="btn btn-default act" [href]="startHref(p)" data-testid="connect-app">
+                  <ng-container i18n="@@ci-accounts.connect">Connect</ng-container>
+                  <span class="visually-hidden"> {{ label(p).name }}</span>
                 </a>
               } @else {
-                <button class="btn btn-default" type="button" (click)="paste(p)" data-testid="connect-token">
-                  <ng-container i18n="@@ci-accounts.connect">Connect {{ name(p.kind) }}</ng-container>
+                <button class="btn btn-default act" type="button" (click)="paste(p)" data-testid="connect-token">
+                  <ng-container i18n="@@ci-accounts.connect">Connect</ng-container>
+                  <span class="visually-hidden"> {{ label(p).name }}</span>
                 </button>
               }
-              <span class="muted" translate="no">{{ host(p.webUrl) }}</span>
-            </li>
-          }
-        </ul>
-      }
+            </td>
+          </tr>
+        }
+      </quader-data-table>
     </section>
   `,
   styleUrl: '../../shared/access/access.scss',
@@ -126,39 +146,23 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
       gap: var(--quader-space-2);
       align-items: flex-start;
     }
-    .provider,
-    .login,
-    .may {
-      display: block;
+    /* A cell's second line as Upstream registries set it (upstream.scss): muted, a space below the first. */
+    :is(th, td) > .secondary {
+      margin-block-start: var(--quader-space-2);
       overflow-wrap: anywhere;
+      white-space: normal;
     }
-    .used {
-      display: block;
-    }
-    time.when {
-      display: block;
-      white-space: nowrap;
+    /* Connect and Disconnect are one width, at the rows' end of both lists. */
+    .act {
+      min-inline-size: 7rem;
+      justify-content: center;
     }
     .connect {
-      margin-block-start: var(--quader-space-6);
+      margin-block-start: var(--quader-space-8);
     }
     .connect h2 {
-      font-size: var(--quader-text-heading-3, 1rem);
+      font-size: 1rem;
       margin-block: 0 var(--quader-space-3);
-    }
-    .providers {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: var(--quader-space-2);
-    }
-    .providers li {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--quader-space-3);
     }
   `,
 })
@@ -166,11 +170,17 @@ export class ConnectedAccounts {
   protected readonly heading = $localize`:@@ci-accounts.heading:Connected accounts`;
   protected readonly caption = $localize`:@@ci-accounts.caption:Your accounts at CI providers`;
   protected readonly columns: readonly TableColumn[] = [
-    { id: 'account', label: $localize`:@@ci-accounts.col.account:Account`, width: '12rem' },
+    { id: 'account', label: $localize`:@@ci-accounts.col.account:Account`, width: '11rem' },
     { id: 'how', label: $localize`:@@ci-accounts.col.how:Connected through`, width: '13rem' },
     { id: 'state', label: $localize`:@@ci-accounts.col.state:Access`, width: '11rem' },
     { id: 'connected', label: $localize`:@@ci-accounts.col.connected:Connected`, width: '12rem' },
-    { id: 'actions', label: $localize`:@@ci-accounts.col.actions:Actions`, hideLabel: true, width: '7rem' },
+    { id: 'actions', label: $localize`:@@ci-accounts.col.actions:Actions`, hideLabel: true, width: '9rem' },
+  ];
+  protected readonly connectCaption = $localize`:@@ci-accounts.connect-caption:CI providers you can connect an account at`;
+  protected readonly connectColumns: readonly TableColumn[] = [
+    { id: 'provider', label: $localize`:@@ci-accounts.col.provider:Provider`, width: '11rem' },
+    { id: 'with', label: $localize`:@@ci-accounts.col.with:Connects`, width: '24rem' },
+    { id: 'actions', label: $localize`:@@ci-accounts.col.connect-actions:Actions`, hideLabel: true, width: '9rem' },
   ];
 
   private readonly api = inject(CiAccountsApi);
@@ -183,15 +193,21 @@ export class ConnectedAccounts {
   protected readonly loaded = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 
-  protected readonly name = providerName;
-  protected readonly host = providerHost;
   protected readonly may = providerMay;
+  protected readonly label = (x: { kind?: string | null; webUrl?: string | null }): { name: string; host: string | null } =>
+    providerLabel(x.kind, x.webUrl);
+  protected readonly connectWith = (p: CiProviderChoice): string =>
+    p.startUrl ? $localize`:@@ci-accounts.with-app:Through its app` : $localize`:@@ci-accounts.with-token:With a token you paste`;
   protected readonly how = howConnected;
 
   /** What the connect that returned here ended with (`?connect=<outcome>&provider=<name>`). */
   protected readonly outcome = computed(() => {
     const result = this.query.get('connect');
-    const provider = this.query.get('provider') ?? '';
+    const name = this.query.get('provider') ?? '';
+    // The connection by its label (GitHub, GitLab · gitlab.example.com), its name of the values until the offer is read.
+    const known = this.offer.providers().find((p) => p.name === name);
+    const l = known ? providerLabel(known.kind, known.webUrl) : null;
+    const provider = l ? (l.host ? `${l.name} · ${l.host}` : l.name) : name;
     switch (result) {
       case 'connected':
         return { ok: true, text: $localize`:@@ci-accounts.outcome.connected:Your account at ${provider}:provider: is connected for this sign-in.` };

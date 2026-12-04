@@ -13429,17 +13429,21 @@ The page **Connected accounts** of the user settings ([identity-and-authenticati
 shown to a user who can write mappings somewhere (`ci:write` or Owner of a project) or who has an account connected
 ([Q-UI-1692](#q-ui-1692--connected-accounts-is-a-page-of-the-user-settings-offered-by-the-servers-rule)).
 
-- A row per account: provider and host, the login at the provider, how it was connected (authorized app or pasted token), what
-  Quader may do in words ("Read repositories, branches and workflows"), its state ("Active for this sign-in until" a time, or
-  "Connects when you browse"), connected and last used in the reader's time form (R-UI-250).
+- A row per account: the provider (its address only where the name does not say it,
+  [Q-UI-1695](#q-ui-1695--a-connection-is-named-by-its-provider-its-address-only-where-it-says-more)) and under it the login at the
+  provider; how it was connected (authorized app or pasted token) and under it what Quader may do ("Read repositories, branches and
+  workflows"); its state, the badge **Active** with "until" a time under it, or "Connects when you browse"; connected, and under it
+  last used, in the reader's time form (R-UI-250). A cell's second line is muted, a space below the first, as on Upstream registries.
 - **Disconnect** opens a dialog that says what happens (Quader forgets the account, ends its access in every sign-in, revokes this
   sign-in's access at the provider where it can) and links the provider's own page where the provider has no revocation call or the
   account was connected with a pasted token.
-- **Connect an account**: a button per connection the administrator registered. An app goes through the provider and returns to the
+- **Connect an account**: a list like the one above, a row per connection the administrator registered (the provider, how the
+  account is connected and what Quader may do) with **Connect** at the row's end, as wide as **Disconnect** above. An app goes
+  through the provider and returns to the
   page with the outcome, shown once ([Q-UI-1694](#q-ui-1694--a-connect-returns-to-the-page-with-its-outcome-shown-once)); a connection
   without an app opens a dialog that takes a pasted token in a password field and links the provider's token page.
 - Empty state: "No connected accounts." above the providers. An administrator sees a user's accounts in the section **Connected
-  accounts** of the user's page, with the count of active sign-ins and **Disconnect**, never a token. The provider connections are the
+  accounts** of the user's page, with how many of the user's sign-ins hold the access and **Disconnect**, never a token. The provider connections are the
   page **Provider connections** of the CI identity area ([Q-UI-1693](#q-ui-1693--the-provider-connections-are-a-page-of-the-ci-identity-area)):
   read-only, the Helm configuration mark, the callback URL with a copy button.
 
@@ -35641,6 +35645,17 @@ Options: an error page of the connect route, as the sign-in's; a redirect into t
 and the connection's name. Chosen: **the redirect**: the user is signed in and stays in the application, the page says the outcome in
 one sentence and replaces the address, so a reload does not repeat it. **Applied in the spec:** R-UI-280,
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047.
+
+### Q-UI-1695 · A connection is named by its provider, its address only where it says more
+
+Status: **Decided by the development agent** after the owner's look at the first renders (2026-12-04: "Nach github verbinden steht
+github.com ... also sehr sehr ähnlich. Da muss auch ne andere Lösung her.").
+
+Options: the provider's name with its host everywhere (the first renders); the name alone; the name, and the host only where it differs
+from the kind's public host. Chosen: **the last**: "GitHub", "Bitbucket", "Codeberg" (Forgejo at codeberg.org) stand alone, a
+self-hosted instance carries its host under its name ("GitLab", gitlab.example.com), from the connection's kind and host
+(`providerLabel` of [ci-account-words.ts](../../web/src/app/shared/ci-account-words.ts)). The administrator's **Provider connections**
+keeps every address as a fact of the configuration. **Applied in the spec:** R-UI-280.
 
 ## What this does not cover
 

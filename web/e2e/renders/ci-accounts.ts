@@ -64,7 +64,7 @@ async function answer(page: Page, count: number): Promise<void> {
   await page.route('**/api/v1/users/me/ci-providers', (route) => json(route, offer));
   await page.route('**/api/v1/users/me/ci-accounts', (route) => json(route, { items: accounts().slice(0, count) }));
   await page.reload();
-  await expect(page.locator('main quader-data-table')).toBeVisible();
+  await expect(page.locator('main quader-data-table').first()).toBeVisible();
   await expect(page.locator('main [data-testid="connect-app"]').first()).toBeVisible();
 }
 

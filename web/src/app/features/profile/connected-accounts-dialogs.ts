@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CiAccountsApi, CiProviderChoice, ConnectedAccount } from '../../api/ci-accounts-api';
 import { ApiError } from '../../api/problem';
 import { TextField } from '../../shared/access/fields';
-import { providerHost, providerName, tokenPage } from '../../shared/ci-account-words';
+import { providerLabel, tokenPage } from '../../shared/ci-account-words';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
@@ -17,7 +17,7 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/u
   selector: 'quader-connect-token-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@ci-accounts.paste.title">Connect {{ name }} · {{ host }}</h2>
+    <h2 quaderDialogTitle i18n="@@ci-accounts.paste.title">Connect {{ label }}</h2>
     <form (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
@@ -55,8 +55,9 @@ export class ConnectTokenDialog {
   private readonly api = inject(CiAccountsApi);
   private readonly ref = inject<DialogRef<ConnectedAccount, ConnectTokenDialog>>(DialogRef);
 
-  protected readonly name = providerName(this.provider.kind);
-  protected readonly host = providerHost(this.provider.webUrl);
+  protected readonly name = providerLabel(this.provider.kind, this.provider.webUrl).name;
+  /** The provider's name, with its address where the name does not say it. */
+  protected readonly label = labelText(this.provider.kind, this.provider.webUrl);
   protected readonly page = tokenPage(this.provider.kind, this.provider.webUrl);
   protected readonly token = signal('');
   protected readonly busy = signal(false);
@@ -81,6 +82,12 @@ export class ConnectTokenDialog {
       this.busy.set(false);
     }
   }
+}
+
+/** A connection's label in one line: "GitHub", "GitLab · gitlab.example.com". */
+function labelText(kind: string | null | undefined, webUrl: string | null | undefined): string {
+  const l = providerLabel(kind, webUrl);
+  return l.host ? `${l.name} · ${l.host}` : l.name;
 }
 
 /** What the disconnect dialog needs: the account, whose view it is, and the call that disconnects. */
@@ -143,7 +150,7 @@ export class DisconnectAccountDialog {
   protected readonly data = inject<DisconnectData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<boolean, DisconnectAccountDialog>>(DialogRef);
   protected readonly account = this.data.account;
-  protected readonly name = providerName(this.account.kind) || this.account.provider;
+  protected readonly name = labelText(this.account.kind, this.account.webUrl) || this.account.provider;
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 

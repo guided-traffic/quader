@@ -29,6 +29,31 @@ export function providerHost(webUrl: string | null | undefined): string {
   }
 }
 
+/** The public host of a kind: a connection there needs no address beside the provider's name (codeberg.org is Forgejo's). */
+function publicHost(kind: string | null | undefined): string {
+  switch (kind) {
+    case 'github':
+      return 'github.com';
+    case 'gitlab':
+      return 'gitlab.com';
+    case 'bitbucket':
+      return 'bitbucket.org';
+    case 'forgejo':
+      return 'codeberg.org';
+  }
+  return '';
+}
+
+/**
+ * How a connection is named on the screens: the provider's name, and its host only where the host says what the name does not (a
+ * self-hosted GitLab, a GitHub Enterprise Server); Forgejo at its public host is Codeberg.
+ */
+export function providerLabel(kind: string | null | undefined, webUrl: string | null | undefined): { name: string; host: string | null } {
+  const host = providerHost(webUrl);
+  if (host !== '' && host === publicHost(kind)) return { name: kind === 'forgejo' ? 'Codeberg' : providerName(kind), host: null };
+  return { name: providerName(kind), host: host === '' ? null : host };
+}
+
 /** What Quader may do with the account, in words (the scopes are fixed per kind, R-CI-037). */
 export function providerMay(kind: string | null | undefined): string {
   switch (kind) {

@@ -42,13 +42,13 @@ import { PageHeader } from '../../shared/ui/page-header';
         <tr>
           <th scope="row">
             <span class="block" translate="no">{{ p.name }}</span>
-            <span class="block muted">{{ kind(p.kind) }}</span>
+            <span class="secondary">{{ kind(p.kind) }}</span>
           </th>
           <td translate="no" class="wrap">{{ p.webUrl }}</td>
           <td>
             @if (p.connect === 'app') {
               <ng-container i18n="@@ci.providers.app">App</ng-container>
-              <code class="client" translate="no">{{ p.clientId }}</code>
+              <code class="secondary client" translate="no">{{ p.clientId }}</code>
             } @else {
               <ng-container i18n="@@ci.providers.token">Pasted token</ng-container>
             }
@@ -75,9 +75,12 @@ import { PageHeader } from '../../shared/ui/page-header';
     code {
       overflow-wrap: anywhere;
     }
-    .client,
     .block {
       display: block;
+    }
+    /* A cell's second line as Upstream registries set it (upstream.scss): muted, a space below the first. */
+    :is(th, td) > .secondary {
+      margin-block-start: var(--quader-space-2);
     }
     .callback {
       display: flex;

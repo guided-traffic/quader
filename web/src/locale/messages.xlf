@@ -13163,7 +13163,7 @@
     </unit>
     <unit id="ci.providers.caption">
       <notes>
-        <note category="location">src/app/features/ci/provider-list.ts:98</note>
+        <note category="location">src/app/features/ci/provider-list.ts:101</note>
       </notes>
       <segment>
         <source>Provider connections</source>
@@ -13171,7 +13171,7 @@
     </unit>
     <unit id="ci.providers.col.name">
       <notes>
-        <note category="location">src/app/features/ci/provider-list.ts:100</note>
+        <note category="location">src/app/features/ci/provider-list.ts:103</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13179,7 +13179,7 @@
     </unit>
     <unit id="ci.providers.col.address">
       <notes>
-        <note category="location">src/app/features/ci/provider-list.ts:101</note>
+        <note category="location">src/app/features/ci/provider-list.ts:104</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -13187,7 +13187,7 @@
     </unit>
     <unit id="ci.providers.col.connect">
       <notes>
-        <note category="location">src/app/features/ci/provider-list.ts:102</note>
+        <note category="location">src/app/features/ci/provider-list.ts:105</note>
       </notes>
       <segment>
         <source>Users connect with</source>
@@ -13195,7 +13195,7 @@
     </unit>
     <unit id="ci.providers.col.callback">
       <notes>
-        <note category="location">src/app/features/ci/provider-list.ts:103</note>
+        <note category="location">src/app/features/ci/provider-list.ts:106</note>
       </notes>
       <segment>
         <source>Callback URL</source>
@@ -13203,7 +13203,7 @@
     </unit>
     <unit id="ci.providers.col.accounts">
       <notes>
-        <note category="location">src/app/features/ci/provider-list.ts:104</note>
+        <note category="location">src/app/features/ci/provider-list.ts:107</note>
       </notes>
       <segment>
         <source>Accounts</source>
@@ -21145,7 +21145,7 @@
         <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:20,21</note>
       </notes>
       <segment>
-        <source>Connect <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> · <ph id="1" equiv="INTERPOLATION_1" disp="{{ host }}"/></source>
+        <source>Connect <ph id="0" equiv="INTERPOLATION" disp="{{ label }}"/></source>
       </segment>
     </unit>
     <unit id="ci-accounts.paste.text">
@@ -21190,7 +21190,7 @@
     </unit>
     <unit id="ci-accounts.paste.rejected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:67</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:68</note>
       </notes>
       <segment>
         <source>The provider did not accept this token. Check that it is valid and may read your account.</source>
@@ -21198,7 +21198,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.title">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:103,104</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:110,111</note>
       </notes>
       <segment>
         <source>Disconnect <ph id="0" equiv="INTERPOLATION" disp="{{ account.login }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ name }}"/>?</source>
@@ -21206,7 +21206,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.admin">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:110,113</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:117,120</note>
       </notes>
       <segment>
         <source> Quader forgets the account and ends its access in every sign-in of the user. Nothing is revoked at the provider: you hold no sign-in of the user, and the provider ends the access within hours. </source>
@@ -21214,7 +21214,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.forget">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:114,116</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:121,123</note>
       </notes>
       <segment>
         <source>Quader forgets the account and ends its access in every sign-in.</source>
@@ -21222,7 +21222,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.revoke">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:116,118</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:123,125</note>
       </notes>
       <segment>
         <source>The access of this sign-in is also revoked at <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> now.</source>
@@ -21230,7 +21230,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.token">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:120,121</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:127,128</note>
       </notes>
       <segment>
         <source>The token stays valid at the provider. Delete it there if you no longer need it:</source>
@@ -21238,7 +21238,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.page">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:125</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:132</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> has no call that ends the authorization. End it on its own page:</source>
@@ -21246,7 +21246,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.cancel">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:132,133</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:139,140</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -21254,7 +21254,7 @@
     </unit>
     <unit id="ci-accounts.disconnect.confirm">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:133,137</note>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:140,144</note>
       </notes>
       <segment>
         <source>Disconnect</source>
@@ -21286,15 +21286,23 @@
     </unit>
     <unit id="ci-accounts.active">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:71,72</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:74,75</note>
       </notes>
       <segment>
-        <source>Active for this sign-in until</source>
+        <source>Active</source>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.until">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:75</note>
+      </notes>
+      <segment>
+        <source>until</source>
       </segment>
     </unit>
     <unit id="ci-accounts.idle">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:74,76</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:77,79</note>
       </notes>
       <segment>
         <source>Connects when you browse</source>
@@ -21302,7 +21310,7 @@
     </unit>
     <unit id="ci-accounts.used">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:80</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:83</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -21310,7 +21318,7 @@
     </unit>
     <unit id="ci-accounts.never">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:82,84</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:85,87</note>
       </notes>
       <segment>
         <source>Never used</source>
@@ -21318,7 +21326,7 @@
     </unit>
     <unit id="ci-accounts.disconnect">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:87,88</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:90,91</note>
       </notes>
       <segment>
         <source>Disconnect</source>
@@ -21326,7 +21334,7 @@
     </unit>
     <unit id="ci-accounts.connect-heading">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:96,97</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:101,103</note>
       </notes>
       <segment>
         <source>Connect an account</source>
@@ -21334,7 +21342,7 @@
     </unit>
     <unit id="ci-accounts.no-providers">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:98,100</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:106,107</note>
       </notes>
       <segment>
         <source>No CI provider is registered. An administrator registers them in the Helm configuration.</source>
@@ -21342,16 +21350,16 @@
     </unit>
     <unit id="ci-accounts.connect">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:105,106</note>
-        <note category="location">src/app/features/profile/connected-accounts.ts:109,110</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:124,125</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:129,130</note>
       </notes>
       <segment>
-        <source>Connect <ph id="0" equiv="INTERPOLATION" disp="{{ name(p.kind) }}"/></source>
+        <source>Connect</source>
       </segment>
     </unit>
     <unit id="ci-accounts.heading">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:166</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:170</note>
       </notes>
       <segment>
         <source>Connected accounts</source>
@@ -21359,7 +21367,7 @@
     </unit>
     <unit id="ci-accounts.caption">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:167</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:171</note>
       </notes>
       <segment>
         <source>Your accounts at CI providers</source>
@@ -21367,7 +21375,7 @@
     </unit>
     <unit id="ci-accounts.col.account">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:169</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:173</note>
       </notes>
       <segment>
         <source>Account</source>
@@ -21375,7 +21383,7 @@
     </unit>
     <unit id="ci-accounts.col.how">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:170</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:174</note>
       </notes>
       <segment>
         <source>Connected through</source>
@@ -21383,7 +21391,7 @@
     </unit>
     <unit id="ci-accounts.col.state">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:171</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:175</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -21391,7 +21399,7 @@
     </unit>
     <unit id="ci-accounts.col.connected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:172</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:176</note>
       </notes>
       <segment>
         <source>Connected</source>
@@ -21399,15 +21407,63 @@
     </unit>
     <unit id="ci-accounts.col.actions">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:173</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:177</note>
       </notes>
       <segment>
         <source>Actions</source>
       </segment>
     </unit>
+    <unit id="ci-accounts.connect-caption">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:179</note>
+      </notes>
+      <segment>
+        <source>CI providers you can connect an account at</source>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.provider">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:181</note>
+      </notes>
+      <segment>
+        <source>Provider</source>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.with">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:182</note>
+      </notes>
+      <segment>
+        <source>Connects</source>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.connect-actions">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:183</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.with-app">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:200</note>
+      </notes>
+      <segment>
+        <source>Through its app</source>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.with-token">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:200</note>
+      </notes>
+      <segment>
+        <source>With a token you paste</source>
+      </segment>
+    </unit>
     <unit id="ci-accounts.outcome.connected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:197</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:213</note>
       </notes>
       <segment>
         <source>Your account at <ph id="0" equiv="provider" disp="provider"/> is connected for this sign-in.</source>
@@ -21415,7 +21471,7 @@
     </unit>
     <unit id="ci-accounts.outcome.denied">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:199</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:215</note>
       </notes>
       <segment>
         <source>The provider <ph id="0" equiv="provider" disp="provider"/> did not grant the access. Nothing was connected.</source>
@@ -21423,7 +21479,7 @@
     </unit>
     <unit id="ci-accounts.outcome.expired">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:203</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:219</note>
       </notes>
       <segment>
         <source>The connection to <ph id="0" equiv="provider" disp="provider"/> took longer than ten minutes or ran in another sign-in. Connect again.</source>
@@ -21431,7 +21487,7 @@
     </unit>
     <unit id="ci-accounts.outcome.failed">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:208</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:224</note>
       </notes>
       <segment>
         <source>The connection to <ph id="0" equiv="provider" disp="provider"/> failed. Try again; if it fails again, ask an administrator to check the provider connection.</source>
@@ -21439,7 +21495,7 @@
     </unit>
     <unit id="ci-accounts.pasted">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:241</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:257</note>
       </notes>
       <segment>
         <source>Your account <ph id="0" equiv="login" disp="connected.login"/> is connected for this sign-in.</source>
@@ -21447,7 +21503,7 @@
     </unit>
     <unit id="ci-accounts.disconnected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:252</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:268</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="login" disp="a.login"/> is disconnected.</source>
@@ -51856,7 +51912,7 @@
     </unit>
     <unit id="user.ci-accounts.used">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:50</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:56</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -51864,7 +51920,7 @@
     </unit>
     <unit id="user.ci-accounts.never">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:52,54</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:58,60</note>
       </notes>
       <segment>
         <source>Never used</source>
@@ -51872,15 +51928,39 @@
     </unit>
     <unit id="user.ci-accounts.disconnect">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:59,60</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:64,65</note>
       </notes>
       <segment>
         <source>Disconnect</source>
       </segment>
     </unit>
-    <unit id="user.ci-accounts-caption">
+    <unit id="user.ci-accounts.active-none">
       <notes>
         <note category="location">src/app/features/users/user-ci-accounts.ts:99</note>
+      </notes>
+      <segment>
+        <source>No active sign-in</source>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.active-one">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:101</note>
+      </notes>
+      <segment>
+        <source>Active in one sign-in</source>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.active-many">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:102</note>
+      </notes>
+      <segment>
+        <source>Active in <ph id="0" equiv="count" disp="n"/> sign-ins</source>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts-caption">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:105</note>
       </notes>
       <segment>
         <source>Accounts of this user at CI providers</source>
@@ -51888,7 +51968,7 @@
     </unit>
     <unit id="user.ci-accounts.col.account">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:101</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:107</note>
       </notes>
       <segment>
         <source>Account</source>
@@ -51896,7 +51976,7 @@
     </unit>
     <unit id="user.ci-accounts.col.how">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:102</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:108</note>
       </notes>
       <segment>
         <source>Connected through</source>
@@ -51904,23 +51984,15 @@
     </unit>
     <unit id="user.ci-accounts.col.connected">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:103</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:109</note>
       </notes>
       <segment>
         <source>Connected</source>
       </segment>
     </unit>
-    <unit id="user.ci-accounts.col.sessions">
-      <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:104</note>
-      </notes>
-      <segment>
-        <source>Active sign-ins</source>
-      </segment>
-    </unit>
     <unit id="user.ci-accounts.col.actions">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:105</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:110</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -51928,7 +52000,7 @@
     </unit>
     <unit id="user.ci-accounts.disconnected">
       <notes>
-        <note category="location">src/app/features/users/user-ci-accounts.ts:131</note>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:136</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="login" disp="a.login"/> is disconnected.</source>
@@ -57100,7 +57172,7 @@
     </unit>
     <unit id="ci-accounts.may.github">
       <notes>
-        <note category="location">src/app/shared/ci-account-words.ts:36</note>
+        <note category="location">src/app/shared/ci-account-words.ts:61</note>
       </notes>
       <segment>
         <source>Read repositories, branches and workflows</source>
@@ -57108,7 +57180,7 @@
     </unit>
     <unit id="ci-accounts.may.gitlab">
       <notes>
-        <note category="location">src/app/shared/ci-account-words.ts:38</note>
+        <note category="location">src/app/shared/ci-account-words.ts:63</note>
       </notes>
       <segment>
         <source>Read groups, projects and branches</source>
@@ -57116,7 +57188,7 @@
     </unit>
     <unit id="ci-accounts.may.bitbucket">
       <notes>
-        <note category="location">src/app/shared/ci-account-words.ts:40</note>
+        <note category="location">src/app/shared/ci-account-words.ts:65</note>
       </notes>
       <segment>
         <source>Read workspaces, repositories and pipelines</source>
@@ -57124,7 +57196,7 @@
     </unit>
     <unit id="ci-accounts.may.token">
       <notes>
-        <note category="location">src/app/shared/ci-account-words.ts:42</note>
+        <note category="location">src/app/shared/ci-account-words.ts:67</note>
       </notes>
       <segment>
         <source>What the token you pasted allows</source>
@@ -57132,7 +57204,7 @@
     </unit>
     <unit id="ci-accounts.how.app">
       <notes>
-        <note category="location">src/app/shared/ci-account-words.ts:47</note>
+        <note category="location">src/app/shared/ci-account-words.ts:72</note>
       </notes>
       <segment>
         <source>Authorized app</source>
@@ -57140,7 +57212,7 @@
     </unit>
     <unit id="ci-accounts.how.token">
       <notes>
-        <note category="location">src/app/shared/ci-account-words.ts:48</note>
+        <note category="location">src/app/shared/ci-account-words.ts:73</note>
       </notes>
       <segment>
         <source>Token you pasted</source>
@@ -57148,7 +57220,7 @@
     </unit>
     <unit id="ci-accounts.how.token-admin">
       <notes>
-        <note category="location">src/app/shared/ci-account-words.ts:48</note>
+        <note category="location">src/app/shared/ci-account-words.ts:73</note>
       </notes>
       <segment>
         <source>Pasted token</source>

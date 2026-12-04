@@ -14116,10 +14116,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-891 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+892 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 891 questions</summary>
+<summary>Q-UI: 892 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15014,6 +15014,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1692](spec/api-and-ui.md#q-ui-1692--connected-accounts-is-a-page-of-the-user-settings-offered-by-the-servers-rule) | Connected accounts is a page of the user settings, offered by the server's rule | Decided by the development agent | — | — |
 | [Q-UI-1693](spec/api-and-ui.md#q-ui-1693--the-provider-connections-are-a-page-of-the-ci-identity-area) | The provider connections are a page of the CI identity area | Decided by the development agent | — | — |
 | [Q-UI-1694](spec/api-and-ui.md#q-ui-1694--a-connect-returns-to-the-page-with-its-outcome-shown-once) | A connect returns to the page with its outcome, shown once | Decided by the development agent | — | — |
+| [Q-UI-1695](spec/api-and-ui.md#q-ui-1695--a-connection-is-named-by-its-provider-its-address-only-where-it-says-more) | A connection is named by its provider, its address only where it says more | Decided by the development agent after the owner's look at the first renders (2026-12-04: "Nach github verbinden steht github.com ... also sehr sehr ähnlich. Da muss auch ne andere Lösung her.") | — | — |
 
 </details>
 
