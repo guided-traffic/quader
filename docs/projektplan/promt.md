@@ -1841,6 +1841,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   ceiling counts what the remote really spends at the upstream; the caller still pays only its platform, #95); (c) a separate system
   ceiling per remote (a new figure). Recommended (b). **The owner's answer: "b".** R-LIM-015 gains this one exception to "system work
   is in neither class"; H-2263's advice to divide by the platforms goes. Builds in the next free slot.
+- **A project's package list at 1,024 px presented, 2026-12-05** (preview https://claude.ai/artifact/CqG12AezXCDMvvuNx3or1T,
+  measured: 697 px of room, the columns need up to 870; Format as wide as the longest format name, Updated as its relative time):
+  options now (stacks), (a) the time under the version, Updated gone, (b) the format after the name, Format gone, (d) spacing only,
+  (e) a and b together; all but "now" with the version table's 12 px cells (H-2173). Recommended (b). **The owner's answer:
+  "Paketliste bei 1024 px: Option e".** By his rule a pattern decided at one place applies wherever the same thing shows: every
+  package list with these columns (a project's, the search results, a namespace, a repository's packages and images, the Bastion).
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
