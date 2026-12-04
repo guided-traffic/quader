@@ -1720,6 +1720,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   Details; one search beside Filters for a person, a service account, a token, an address or a network (chips, server-side filters with
   an index each, migrations 00196 and 00197); a strip of the search's events over 24 hours to a year, the storage page's strip shared.
   Decided by the builder and named in the preview: 24 hours by default, Details under the outcome, the resource's name stored on the event.
+- **The owner on #114 (e)'s preview, 2026-12-04: "#114 freigegeben"** — lands: sortable headers wrap in every table; one column
+  Security (grade over malware word) in the version tables and every list showing the same row (project, repository, namespace, search,
+  Bastion); the size under the version; Install/Pull as a terminal icon in list rows; the version table's cells 12 px a side while it is
+  a table, held by the render case `package-nuget-widest-row`. Seen in the preview and left for the owner: a project's package list
+  still stacks at 1,024 px (not part of #114); the initial bundle is 807 kB against its 800 kB warning.
+- **Finding, 2026-12-04 (Bastion edge test, landed as a5dce94a8):** every HAProxy Ingress replica in front of a Bastion counts an
+  address on its own, so N edge replicas give an address about N times each per-address figure (H-432); the e2e flood now overruns the
+  in-flight limit at every replica. Left open: EdgeLimit's replica-health check fails on any restart before the flood, not only during it.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
