@@ -1745,6 +1745,17 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   marked suspended and give nothing, the rights they put into issued tokens end at once; the project rows of an issuer's Mappings tab
   open, test and delete through the project's routes. His installation declares no CI issuer in its values (`apps/quader`), so the
   release needs no values change there; an issuer he created in the UI needs "Available to projects" switched on.
+- **The owner, 2026-12-04: "Wir müssen jetzt alle Subagents anhalten und später dann an der aktuellen Stelle weiter machen"** —
+  every agent is stopped; each worktree keeps its state, and each agent resumes from its own transcript. Where each stands:
+  - **#103b** landed (92580718c, with the nbsp selector fix); its run is watched.
+  - **#114's layout check fix** (agent-a8c69cca7b1425033, from main 3d69231bc, uncommitted): exclude `th.wrap-label` from the check's
+    kind "number" (`web/e2e/renders/layout.ts`); it was at the fixture run, then the usage renders and one full render. Main's UI layout
+    checks stay red on the usage screens until it lands (run 47329405495).
+  - **CI P1** (agent-a075a8c7f847321dd): committed (c543d127a, migration 00198), at its final gates; no preview yet.
+  - **CI P2** (agent-a426f74fd172f61e2): done and approved (f944d78f2, migration 00199), lands after P1.
+  - **CI P4** (agent-aa2fe546fe0ebdf20): one commit (1fe217e82) and uncommitted work, at its renders.
+  - **CI P7, P5, P6, P3** not started.
+  - The builders' UI instances 2, 3 and 5 are stopped (containers kept); the owner's instance 1 runs.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
