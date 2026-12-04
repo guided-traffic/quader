@@ -39,7 +39,7 @@ func names(t *testing.T, a testenv.Answer) []string {
 // by every word as a prefix of its namespace and name, its tags or its description, and ranks a name before a description; a hit carries
 // its tags and, for a version with a verified signature, its badge (R-ANS-057, R-UI-220).
 func TestR_ANS_057_CollectionsAreFoundAsOnGalaxy(t *testing.T) {
-	e := newEnvOpts(t, envOpts{env: []string{"QUADER_SIGNATURES_TRUST_ROOT_REFRESH=false"}})
+	e := newEnv(t)
 	e.collection("acme", "tools", "Tools for hosts.", "linux", "tools")
 	e.collection("acme", "net", "Manage docker networks.", "networking")
 	e.collection("other", "docker", "Run containers.", "containers")

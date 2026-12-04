@@ -262,6 +262,10 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		// maintenance worker while it downloads the public archives; a test of the scanning sets the test advisory source.
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=https://osv.invalid/",
 		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=https://kev.invalid/known_exploited_vulnerabilities.json",
+		// The task signature-trust-root fetches the public Sigstore root at a new database's first scheduler tick; a stored newer root
+		// raises the anchor epoch, and the trust job then judges a test's signatures again under it. The replicas hold the release's
+		// snapshot instead; no integration test exercises the refresh (TestR_SIG_017_TheTrustRootTask in internal/signatures/job does).
+		"QUADER_SIGNATURES_TRUST_ROOT_REFRESH=false",
 		"QUADER_HEALTH_CHECK_INTERVAL=300ms", "QUADER_HEALTH_CHECK_TIMEOUT=200ms",
 		// No edge routes to a replica of the harness, so a stop has nobody to drain for; a test of the drain sets the delay in
 		// StackOptions.Env or ReplicaOptions.Env, which come after this and win (Q-ARCH-582).
