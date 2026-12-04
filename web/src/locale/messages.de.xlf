@@ -14795,7 +14795,7 @@
     <unit id="ci.mappings.disabled">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:73,74</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:151,152</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:150,151</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -14806,7 +14806,7 @@
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:77,78</note>
         <note category="location">src/app/features/ci/mapping-list.ts:166</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:154,155</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:153,154</note>
       </notes>
       <segment>
         <source>Suspended</source>
@@ -14835,7 +14835,7 @@
     <unit id="ci.mappings.delete">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:111,112</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:199,200</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:198,199</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -14980,7 +14980,7 @@
     <unit id="ci.mappings.delete-title">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:241</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:602</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:601</note>
       </notes>
       <segment>
         <source>Delete mapping <ph id="0" equiv="name" disp="m.name"/>?</source>
@@ -14990,7 +14990,7 @@
     <unit id="ci.mappings.delete-text">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:243</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:604</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:603</note>
       </notes>
       <segment>
         <source>The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.</source>
@@ -15000,7 +15000,7 @@
     <unit id="ci.mappings.delete-confirm">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:245</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:606</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:605</note>
       </notes>
       <segment>
         <source>Delete mapping</source>
@@ -15010,7 +15010,7 @@
     <unit id="ci.mappings.deleted">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:251</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:614</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:613</note>
       </notes>
       <segment>
         <source>Mapping deleted.</source>
@@ -15194,7 +15194,7 @@
     <unit id="ci.view.f.issuer">
       <notes>
         <note category="location">src/app/features/ci/pipeline-list.ts:81</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:459</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:458</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:47</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:176</note>
       </notes>
@@ -15206,7 +15206,7 @@
     <unit id="ci.view.f.project">
       <notes>
         <note category="location">src/app/features/ci/pipeline-list.ts:82</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:460</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:459</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:48</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:177</note>
       </notes>
@@ -15221,7 +15221,7 @@
     <unit id="ci.view.f.repository">
       <notes>
         <note category="location">src/app/features/ci/pipeline-list.ts:83</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:461</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:460</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -15436,7 +15436,7 @@
     <unit id="ci.view.f.writes">
       <notes>
         <note category="location">src/app/features/ci/pipeline-list.ts:84,85</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:462</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:461</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:49,50</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:178</note>
       </notes>
@@ -15448,7 +15448,7 @@
     <unit id="ci.view.loading">
       <notes>
         <note category="location">src/app/features/ci/pipeline-list.ts:99,100</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:118,119</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:117,118</note>
       </notes>
       <segment>
         <source>Loading the pipelines.</source>
@@ -15457,8 +15457,8 @@
     </unit>
     <unit id="ci.view.unconfirmed">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:158,159</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:484</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:157,158</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:483</note>
       </notes>
       <segment>
         <source>Unconfirmed</source>
@@ -15467,7 +15467,7 @@
     </unit>
     <unit id="ci.view.edit">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:191,192</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:190,191</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -15476,7 +15476,7 @@
     </unit>
     <unit id="ci.view.disable">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:194,195</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:193,194</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -15485,7 +15485,7 @@
     </unit>
     <unit id="ci.view.enable">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:196,197</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:195,196</note>
       </notes>
       <segment>
         <source>Enable</source>
@@ -15494,7 +15494,7 @@
     </unit>
     <unit id="ci.view.priority">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:216</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:215</note>
       </notes>
       <segment>
         <source>priority <ph id="0" equiv="INTERPOLATION" disp="{{ m.mapping.priority }}"/></source>
@@ -15503,7 +15503,7 @@
     </unit>
     <unit id="ci.view.unprotected">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:222,223</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:221,222</note>
       </notes>
       <segment>
         <source>Writes from unprotected refs too.</source>
@@ -15512,7 +15512,7 @@
     </unit>
     <unit id="ci.view.cross-project">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:225,226</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:224,225</note>
       </notes>
       <segment>
         <source>Pipelines of another project read with it.</source>
@@ -15521,7 +15521,7 @@
     </unit>
     <unit id="ci.view.and-more">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:239</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:238</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="INTERPOLATION" disp="{{ g.repositoryCount - g.repositories.length }}"/> more</source>
@@ -15530,7 +15530,7 @@
     </unit>
     <unit id="ci.view.narrowed">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:245,246</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:244,245</note>
       </notes>
       <segment>
         <source>some packages or paths</source>
@@ -15539,7 +15539,7 @@
     </unit>
     <unit id="ci.view.change-actions">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:256,257</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:255,256</note>
       </notes>
       <segment>
         <source>Change actions</source>
@@ -15548,7 +15548,7 @@
     </unit>
     <unit id="ci.view.remove-repository">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:260</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:259</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -15557,7 +15557,7 @@
     </unit>
     <unit id="ci.view.remove-grant">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:265,266</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:264,265</note>
       </notes>
       <segment>
         <source>Remove grant</source>
@@ -15566,7 +15566,7 @@
     </unit>
     <unit id="ci.view.no-grant">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:271,272</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:270,271</note>
       </notes>
       <segment>
         <source>No grant reaches a repository.</source>
@@ -15575,7 +15575,7 @@
     </unit>
     <unit id="ci.view.all-repositories">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:278,279</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:277,278</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {The repository of this pipeline} other {All <ph id="0" equiv="INTERPOLATION"/> repositories of this pipeline}}</source>
@@ -15584,7 +15584,7 @@
     </unit>
     <unit id="ci.view.search">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:430</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:429</note>
       </notes>
       <segment>
         <source>Filter pipelines</source>
@@ -15593,7 +15593,7 @@
     </unit>
     <unit id="ci.view.caption">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:431</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:430</note>
       </notes>
       <segment>
         <source>Pipelines</source>
@@ -15602,7 +15602,7 @@
     </unit>
     <unit id="ci.view.empty-none">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:432</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:431</note>
       </notes>
       <segment>
         <source>No mapping yet, so no pipeline receives a token.</source>
@@ -15611,7 +15611,7 @@
     </unit>
     <unit id="ci.view.empty">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:433</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:432</note>
       </notes>
       <segment>
         <source>No pipeline matches.</source>
@@ -15620,7 +15620,7 @@
     </unit>
     <unit id="ci.view.col.pipeline">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:438</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:437</note>
       </notes>
       <segment>
         <source>Pipeline</source>
@@ -15629,7 +15629,7 @@
     </unit>
     <unit id="ci.view.col.pipeline-help">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:440</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:439</note>
       </notes>
       <segment>
         <source>What the mappings pin: a repository, every repository of a group, organisation or workspace, or nothing. Mappings that pin the same repository, ref and environment are one pipeline.</source>
@@ -15638,7 +15638,7 @@
     </unit>
     <unit id="ci.view.col.mappings">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:442</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:441</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -15647,7 +15647,7 @@
     </unit>
     <unit id="ci.view.col.grants">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:445</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:444</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -15656,7 +15656,7 @@
     </unit>
     <unit id="ci.view.col.grants-help">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:447</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:446</note>
       </notes>
       <segment>
         <source>What the mappings give together, through their policies, their groups and their inline grants, and on how many repositories.</source>
@@ -15665,7 +15665,7 @@
     </unit>
     <unit id="ci.view.col.last">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:449</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:448</note>
       </notes>
       <segment>
         <source>Last exchange</source>
@@ -15674,7 +15674,7 @@
     </unit>
     <unit id="ci.view.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:450</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:449</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -15683,7 +15683,7 @@
     </unit>
     <unit id="ci.view.f.any">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:453</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:452</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:169</note>
       </notes>
       <segment>
@@ -15693,7 +15693,7 @@
     </unit>
     <unit id="ci.view.f.yes">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:462</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:461</note>
         <note category="location">src/app/features/ci/repository-reach-list.ts:178</note>
       </notes>
       <segment>
@@ -15703,7 +15703,7 @@
     </unit>
     <unit id="ci.view.caption-of">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:504</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:503</note>
       </notes>
       <segment>
         <source>Pipelines of <ph id="0" equiv="issuer" disp="g.issuer"/></source>
@@ -15712,7 +15712,7 @@
     </unit>
     <unit id="ci.view.open">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:520</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:519</note>
       </notes>
       <segment>
         <source>Grants of <ph id="0" equiv="pipeline" disp="pipelineName(p)"/></source>
@@ -15721,7 +15721,7 @@
     </unit>
     <unit id="ci.view.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:523</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:522</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="pipeline" disp="pipelineName(p)"/></source>
@@ -15730,7 +15730,7 @@
     </unit>
     <unit id="ci.view.grant-actions-of">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:526</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:525</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="grant" disp="grantSource(g)"/> of <ph id="1" equiv="mapping" disp="m.mapping.name"/></source>
@@ -15739,7 +15739,7 @@
     </unit>
     <unit id="ci.view.enabled">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:596</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:595</note>
       </notes>
       <segment>
         <source>Mapping enabled.</source>
@@ -15748,7 +15748,7 @@
     </unit>
     <unit id="ci.view.disabled">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:596</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:595</note>
       </notes>
       <segment>
         <source>Mapping disabled.</source>
@@ -15757,9 +15757,9 @@
     </unit>
     <unit id="ci.view.saved">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:621</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:633</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:643</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:620</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:632</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:642</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -15768,7 +15768,7 @@
     </unit>
     <unit id="ci.view.remove-repository-title">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:628</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:627</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="repository" disp="selector"/> from inline grant <ph id="1" equiv="number" disp="(g.ordinal ?? 0) + 1"/>?</source>
@@ -15777,8 +15777,8 @@
     </unit>
     <unit id="ci.view.remove-text">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:629</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:639</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:628</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:638</note>
       </notes>
       <segment>
         <source>The tokens the mapping gave lose what it no longer gives.</source>
@@ -15787,8 +15787,8 @@
     </unit>
     <unit id="ci.view.remove-confirm">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:630</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:640</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:629</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:639</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -15797,7 +15797,7 @@
     </unit>
     <unit id="ci.view.remove-grant-title">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:638</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:637</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="grant" disp="grantSource(g)"/> from <ph id="1" equiv="mapping" disp="m.mapping.name"/>?</source>
@@ -68591,7 +68591,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:214</note>
+        <note category="location">src/app/shared/ui/data-table.ts:213</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -68600,7 +68600,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:217</note>
+        <note category="location">src/app/shared/ui/data-table.ts:216</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
