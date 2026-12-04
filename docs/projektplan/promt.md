@@ -1835,6 +1835,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   recorded as a runner fault. `ci-provider-connections` went stale with P3 (the screen became a tab; the gate's render filter missed
   `ci-providers`), retaken in the commit after this one.
 - **All tasks of this run are landed (2026-12-04):** the nightly is enabled again (`gh workflow enable 401928269`), as the owner set.
+- **#102b's open question presented, 2026-12-04: does a probe's download ahead (an OCI tag's other platforms) count in the remote's
+  ceiling of the caller's class?** Options: (a) as now, in no ceiling (system work stays outside every class; the admin divides the
+  upstream's allowance by the platforms); (b) in the ceiling of the caller's class at the remote, not in the caller's own budget (the
+  ceiling counts what the remote really spends at the upstream; the caller still pays only its platform, #95); (c) a separate system
+  ceiling per remote (a new figure). Recommended (b). **The owner's answer: "b".** R-LIM-015 gains this one exception to "system work
+  is in neither class"; H-2263's advice to divide by the platforms goes. Builds in the next free slot.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
