@@ -1267,7 +1267,14 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
   headers the main installation's `Vary` named for that path (`Accept`, `Accept-Encoding` for npm documents). The host is
   constant. A replica learns the names from the responses it receives and, for a target it has not seen, from the entry that a peer
   also stored under the key without the values, so a document one replica kept is a hit on every replica that shares the backend
-  (`TestR_BAS_023_AnotherReplicaServesTheDocumentAPeerKeptWithoutKnowingItsVary`).
+  (`TestR_BAS_023_AnotherReplicaServesTheDocumentAPeerKeptWithoutKnowingItsVary`). An artifact's answer names no `Vary`, so a
+  client's `Accept-Encoding` is no part of an artifact's key: a client that asks for `gzip` and one that does not share one entry,
+  and after the conditional request of a stale entry the next read of either is a hit (`TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache`).
+  That measurement closed H-464 on 2026-12-04, an end-to-end run in which every tarball read of a `gzip` client had been a `304` and
+  none a hit: no `Vary` on the main installation's `200` or `304` of an npm tarball, the `gzip` forwarded, the key the path alone. The
+  run's pattern is that of F-116, a feed entry applied again that made every entry validated within 15 s before it unusable
+  ([Q-BAS-152](#q-bas-152--the-id-of-an-applied-entry-is-kept-until-a-read-behind-which-it-lies-no-longer-returns-it)); that
+  cause is inferred, not measured.
 
 Acceptance criteria:
 
@@ -18232,18 +18239,6 @@ Live on every Bastion. The estimate is `previous x (1 - elapsed) + current` over
 `current <= limit x elapsed` more events in the next window, so a true sliding minute that spans the boundary can hold up to twice the limit (a measured cold start with a 30-a-minute limit: 37 in 60 s). The counted-in-fixed-window bound of the acceptance holds (at most the limit
 per window), and the concurrency budget (R-BAS-025) bounds what reaches the main installation either way. Before Q-BAS-127 the refusals also counted, which hid the effect behind starvation. What makes it real: an attacker who times its bursts to the boundary
 (window = one minute for the misses; `burst / rate` for the request limits), gaining at most one more budget per boundary; a smaller error needs more counters per key.
-
-### H-464 · A client that sends `Accept-Encoding: gzip` was asked about at the main installation on every artifact read, cause not found
-
-Stage: R-BAS-022, a read of a cached artifact. Subject: the load on the main installation, not a confidentiality property.
-
-Observed once by the end-to-end run (`TestBastion_R_BAS_049_RoutingByPath` before it used `curl` from a client pod): 36 tarballs requested twice by the Go client of the test
-machine, which sends `Accept-Encoding: gzip` by default, caused 72 conditional requests (every one answered `304`) and no hit, on the volume Bastion, while the same paths requested
-without that header by `curl` caused one conditional request per stale path and hits afterwards (a probe of one path, and a loop of 20 requests, checked in the cluster). The package
-managers of the suite (npm, pnpm, Yarn 4, `dotnet restore`) were served from the cache as the acceptance requires. The cache key carries the values of the headers the main
-installation's `Vary` names (R-BAS-018); the cause is probably a variant that is keyed by `Accept-Encoding` and never becomes fresh, and it was not found. Live for a client that sends the header
-and reads a cached artifact: it costs the main installation one conditional request per read, never the bytes. What makes it real: a client built on a library that compresses by default
-and reads the same artifacts many times; the Bastion's concurrency budget (R-BAS-025) bounds what reaches the main installation.
 
 ### H-1102 · The Bastion serves what it cached for up to ten minutes after the switch is turned on
 

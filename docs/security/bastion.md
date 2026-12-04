@@ -835,8 +835,6 @@ marked [derived] are calculated from the defaults, not measured.
   packages of the main installation it never starts;
 - [H-474](../spec/bastion.md#h-474--the-sliding-estimate-of-a-limit-admits-more-than-the-limit-in-a-minute-that-spans-a-boundary): the sliding
   estimate of a limit admits more than the limit in a minute that spans a boundary;
-- [H-464](../spec/bastion.md#h-464--a-client-that-sends-accept-encoding-gzip-was-asked-about-at-the-main-installation-on-every-artifact-read-cause-not-found): a client that sends
-  `Accept-Encoding: gzip` was asked about at the main installation on every artifact read, cause not found;
 - [H-1242](../spec/bastion.md#h-1242--every-pull-with-a-registry-token-costs-the-main-installation-its-token-request-and-one-check):
   every pull with a registry token costs the main installation its token request and the first read of the new token, two requests for a
   warm Docker pull since the anonymous `HEAD` is answered at the Bastion (live for every image pulled with a registry token; a load and not

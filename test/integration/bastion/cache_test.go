@@ -28,7 +28,8 @@ func variants() []variant {
 // caller: a cold run fetches every package and document once from the main installation; a second run with
 // an empty client cache within metadata_revalidate_after sends no request for a tarball, a package or a
 // document; after that period only conditional requests that transfer no artifact reach the main
-// installation. $FULL reads everything; $PART reads what its policy covers and is refused the rest with the
+// installation; after artifact_revalidate_after a client that asks for gzip pays one conditional request per tarball and is served
+// its next read from the cache (gzipReadsAreHitsAfterTheirRevalidation). $FULL reads everything; $PART reads what its policy covers and is refused the rest with the
 // main installation's own answer; $NONE and the anonymous caller are refused.
 func TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache(t *testing.T) {
 	w := newWorld(t, worldOptions{})
@@ -97,6 +98,9 @@ func TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache(t *testing.T) {
 			if n := len(w.front.Artifacts(m)); n != 0 {
 				t.Fatalf("revalidation transferred %d artifacts", n)
 			}
+
+			// After artifact_revalidate_after: a client that asks for gzip is served from the cache once its read was revalidated.
+			gzipReadsAreHitsAfterTheirRevalidation(t, w, b)
 		})
 	}
 }

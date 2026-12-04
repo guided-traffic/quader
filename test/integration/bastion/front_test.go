@@ -52,7 +52,8 @@ type rec struct {
 	Method string
 	Path   string
 	Query  string
-	Header http.Header
+	Header http.Header // the request's headers as the Bastion sent them
+	Answer http.Header // the headers of the main installation's answer
 	Status int
 	Bytes  int64
 	Kind   string // handshake, check, feed, downloads or forward
@@ -120,8 +121,8 @@ func newFront(t *testing.T, dir, target string) *front {
 		rw.record = func() {
 			f.mu.Lock()
 			f.recs = append(f.recs, rec{
-				Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery, Header: r.Header.Clone(), Status: rw.status,
-				Kind: kindOf(r), At: time.Now(),
+				Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery, Header: r.Header.Clone(), Answer: w.Header().Clone(),
+				Status: rw.status, Kind: kindOf(r), At: time.Now(),
 			})
 			rw.idx = len(f.recs) - 1
 			f.mu.Unlock()
