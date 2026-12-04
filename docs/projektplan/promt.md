@@ -1648,6 +1648,9 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (2) `TestBastion_R_BAS_049_EdgeLimit`: the ingress refused nothing of 20,000 requests in 12 s. #102b's Bastion limits
   (`ee2a14b7c`) kept the e2e volume Bastion at 256 in flight but raised requests per second 1,000 → 2,500 there too, above the flood's
   about 1,650 a second; the Bastion leg did not run on that push. A builder takes it next.
+- **The owner on #107c's preview, 2026-12-04: "#107c approved"** — lands: a count stays on one line with its noun or unit (a no-break
+  space in about 620 texts per language and in the code's own figures), R-UI-045 says so, and the web lint refuses a text that would let
+  them break apart.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
